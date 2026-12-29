@@ -686,7 +686,8 @@ coincident distinct points and excludes the exact radius. See
 Give `flight(d, scope, law, rows, {unit: "kg", value: 2})` a mass per
 grain. Use `undefined` for the default rows. Its three results are the
 reading, the launch input and the transfer endpoint. The last two address
-the **same** owner. Withdrawing it ends both uses. Each received
+the **same** owner. Withdrawing it ends both uses. Only a two-ended
+transfer can use the impulse endpoint. Each received
 `GrainImpulse` supplies world X and Y in N s and the two live IDs.
 The `from` grain loses that vector and the `to` grain gains it.
 Each owner sums its own impulses before any flight, then admits births.
@@ -834,6 +835,13 @@ returns zero, the supply decides whether to deliver it. `example/exchange.ts`
 shows both cases with the same receivers.
 In `example/exchange.ts` drag samples air at the interval start and uses
 its duration. A prescribed wind needs only the one-way form.
+
+A `TransferEnd<W, Q>` accepts its side of the pair. An ordinary
+`Receiving<W, Flow<Q>>` also permits single submissions. A mixed
+receiver can supply `externalInput` to select its one-sided data
+before reduction. The declared route supplies the direction for
+paired amounts. See `example/grain-reaction.ts` for a one-sided
+credit refused by the grain owner.
 
 Use `draft.transferEach` with the same arguments when one operation
 produces an iterable of amounts for the two owners. Each amount has its

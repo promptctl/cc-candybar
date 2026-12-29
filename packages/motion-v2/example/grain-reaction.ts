@@ -47,6 +47,7 @@ const copy = (flow: Flow<GrainImpulse>) => ({
   ...flow,
   amount: captureGrainImpulse(flow.amount),
 });
+// @ts-expect-error This endpoint can only participate in a pair.
 if (w.edit((d) => d.submit(to, "credit", credit, copy)).accepted)
   throw Error("direct credit");
 const one = () => true;
@@ -89,6 +90,7 @@ for (const mode of ["single", "stale", "partial"] as const) {
       return [
         mode === "single"
           ? d.contribute(
+              // @ts-expect-error A single contribution would omit the reaction.
               to,
               sender,
               () => credit,

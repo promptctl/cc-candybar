@@ -75,8 +75,14 @@ export type Transformation<W extends symbol, R> = Access<
   W,
   Retire & Produces<R>
 >;
-export interface Inlet<Q> {
+// A transfer may use a receiving endpoint without giving its holder
+// the authority to submit a one-sided amount.
+interface Accepts<Q> {
   readonly receive: (amount: Q) => void;
+}
+export type InputEnd<W extends symbol, Q> = Access<W, Retire & Accepts<Q>>;
+export interface Inlet<Q> extends Accepts<Q> {
+  readonly external: true;
 }
 export type Receiving<W extends symbol, Q> = Access<W, Retire & Inlet<Q>>;
 // A client may give away fewer commands. A restore must still pair the

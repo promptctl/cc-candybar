@@ -5,6 +5,7 @@ import {
   type Identity,
   type Events,
   type Receiving,
+  type InputEnd,
   type Lifetime,
   type Local,
   type Reference,
@@ -52,7 +53,9 @@ type Data<R> =
   R extends Lifetime<symbol>
     ? [
         R extends Reference<symbol, infer T, never> ? [T] : [],
-        R extends Receiving<symbol, infer Q> ? [Q] : [],
+        R extends InputEnd<symbol, infer Q>
+          ? [Q, R extends Receiving<symbol, never> ? true : false]
+          : [],
         R extends Events<symbol, infer E> ? [E] : [],
       ]
     : never;

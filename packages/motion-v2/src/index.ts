@@ -71,6 +71,7 @@ export type {
   Recipients,
   Supply,
   Flow,
+  TransferEnd,
   Route,
 } from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";

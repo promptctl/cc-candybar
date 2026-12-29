@@ -474,11 +474,11 @@ export function additions<W extends symbol>(
         capture: () => submitted({ to: ref }, source, amount, policy),
       });
     },
-    contribute(single, supply, operation, roles, provider, project, ...policy) {
+    contribute(to, supply, operation, roles, provider, project, ...policy) {
       return computed(
-        { single },
+        { single: to },
         supply,
-        (value) => [operation(value)],
+        single(operation),
         roles,
         provider,
         project,
@@ -489,7 +489,7 @@ export function additions<W extends symbol>(
       return computed(
         { pair },
         supply,
-        (value) => [operation(value)],
+        single(operation),
         roles,
         provider,
         project,

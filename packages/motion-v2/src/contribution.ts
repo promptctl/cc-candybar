@@ -5,6 +5,7 @@ import type { Exchange } from "./evolution.js";
 import { checkedAccess, savedData, attempt, Unsupported } from "./provision.js";
 import type {
   Identity,
+  InputEnd,
   Lifetime,
   Local,
   Receiving,
@@ -25,9 +26,13 @@ export interface Flow<Q> {
 export type Port<W extends symbol, Q> =
   | Receiving<W, Q>
   | Local<Receiving<W, Q>>;
+export type TransferEnd<W extends symbol, Q> = InputEnd<W, Flow<Q>>;
+type Partner<W extends symbol, Q> =
+  | TransferEnd<W, Q>
+  | Local<TransferEnd<W, Q>>;
 export interface Route<W extends symbol, Q> {
-  readonly from: Port<W, Flow<Q>>;
-  readonly to: Port<W, Flow<Q>>;
+  readonly from: Partner<W, Q>;
+  readonly to: Partner<W, Q>;
 }
 interface Ends<End> {
   readonly to: End;

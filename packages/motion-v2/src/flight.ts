@@ -1,6 +1,6 @@
 import type { Local, Reference, Receiving } from "./access.js";
 import { inUnit, type Quantity, type Receiver } from "./description.js";
-import type { Flow } from "./contribution.js";
+import type { Flow, TransferEnd } from "./contribution.js";
 import { collect, type GrainImpulse, type Kicks } from "./grain-impulse.js";
 import { total } from "./total.js";
 import type { TimedEdit } from "./edit.js";
@@ -190,7 +190,7 @@ export function flight<W extends symbol, const P extends symbol>(
   policy: FlightLaw,
   template: GrainRows | undefined,
   mass: Quantity<"kg">,
-): readonly [...Flying<W, P>, Local<Receiving<W, Flow<GrainImpulse>>>];
+): readonly [...Flying<W, P>, Local<TransferEnd<W, GrainImpulse>>];
 export function flight<W extends symbol, const P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
   scope: P,
@@ -199,7 +199,7 @@ export function flight<W extends symbol, const P extends symbol>(
   mass?: Quantity<"kg">,
 ):
   | Flying<W, P>
-  | readonly [...Flying<W, P>, Local<Receiving<W, Flow<GrainImpulse>>>] {
+  | readonly [...Flying<W, P>, Local<TransferEnd<W, GrainImpulse>>] {
   let kg: number | undefined;
   let law: FlightLaw;
   const store = grainStore<P, Launch, Fliers<P>>((prior, command) =>
@@ -217,15 +217,15 @@ export function flight<W extends symbol, const P extends symbol>(
   );
   function birth(value: FlightInput) {
     if (!("number" in value)) throw Error("an exchange requires a transfer");
-    return captureLaunch(value);
+    return value;
   }
   const incoming: Receiver<FlightInput, Arrivals, readonly [Flight<P>]> = {
-    externalInput: birth,
+    externalInput: (value) => captureLaunch(birth(value)),
     submissionKey: (value) => birth(value).number,
     validateSubmission: {
       output: 0,
       check(value, frame) {
-        if (frame.member(birth(value).number))
+        if (frame.member(captureLaunch(birth(value)).number))
           throw Error("occupied grain number");
       },
     },
