@@ -27,6 +27,7 @@ import {
   type MenuCalls,
 } from "./loader/menu-synth.js";
 import { presetNames, presetRoot } from "./presets.js";
+import { FIRST_PAGE, menuOfKey, menuPageKey } from "./menu-keys.js";
 
 // One key a disclosure inside a parent holds, and the values it holds for a
 // disclosure OUTSIDE that parent — the one accordion key can hold disclosures
@@ -46,6 +47,9 @@ export interface DisclosureNest {
   // rows a frame counts as menu rows and flashes. A toggle that hangs neither
   // (edit mode, its `☑ Live View`, an author's `when` gate) is not one.
   readonly menus: readonly Disclosure[];
+  // The selected disclosures and their pages, independent of what the
+  // controls currently display.
+  readonly destination: (read: (key: string) => string | null) => string;
 }
 
 // A session with no rendered config has nothing nested to close.
@@ -53,6 +57,7 @@ export const NO_NEST: DisclosureNest = {
   inside: () => [],
   defaultOf: () => DISCLOSURE_CLOSED,
   menus: [],
+  destination: () => "[]",
 };
 
 const idOf = (d: Disclosure): string => `${d.key}\0${d.member}`;
@@ -127,11 +132,17 @@ export function buildDisclosureNest(config: DslConfig): DisclosureNest {
   for (const preset of presetNames(config.presets)) {
     walk(preset, presetRoot(config, preset).node, []);
   }
+  const menus = [...hung.values()];
+  const selectors = new Set(menus.map((menu) => menu.key));
   // A disclosure the bar toggles from where it is not hung (edit mode, from
   // the door's ✎ arrange) is known by its toggle.
   for (const decl of Object.values(config.actions)) {
     const toggled = disclosureOfAction(decl);
-    if (toggled !== undefined) known(toggled);
+    if (!toggled) continue;
+    known(toggled);
+    // About and Arrange replace content within a parent without hanging
+    // their own band. Other state scoped to a menu needn't be navigation.
+    if (declaredWithin.has(toggled.key)) selectors.add(toggled.key);
   }
   // [LAW:one-source-of-truth] A within declaration owns a state key even
   // when no disclosure-shaped action enumerates that key's values.
@@ -182,12 +193,28 @@ export function buildDisclosureNest(config: DslConfig): DisclosureNest {
     closures.set(idOf(parent), keys);
     return keys;
   };
+  const defaultOf = (key: string) => defaults.get(key) ?? DISCLOSURE_CLOSED;
+  const choices = [...selectors].sort().map((key) => ({
+    key,
+    initial: defaultOf(key),
+    options: members.get(key)!,
+    page: menuOfKey(key) ? menuPageKey(key) : undefined,
+  }));
   return {
     inside: closure,
-    menus: [...hung.values()],
+    menus,
     // A disclosure that declares no default starts closed: its toggle counts
     // an unknown value as its first member, `closed`.
-    defaultOf: (key) => defaults.get(key) ?? DISCLOSURE_CLOSED,
+    defaultOf,
+    destination(read) {
+      const active = [];
+      for (const { key, initial, options, page } of choices) {
+        const value = read(key) ?? initial;
+        if (!options.has(value)) continue;
+        active.push([key, value, page ? (read(page) ?? FIRST_PAGE) : null]);
+      }
+      return JSON.stringify(active);
+    },
   };
 }
 

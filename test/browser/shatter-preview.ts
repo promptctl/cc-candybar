@@ -2,7 +2,7 @@ import type { Frame } from "@promptctl/motion";
 import { controls, device } from "../../src/window-app/controls.js";
 import { partKey } from "../../src/render/part.js";
 import type { PanelRow, PanelRun } from "../../src/render/picture.js";
-import { handClock, land, motionLayerOf } from "./runner";
+import { handClock, land } from "./runner";
 
 const label = "Shatter & Assemble";
 function row(
@@ -44,7 +44,7 @@ async function exercise() {
     bar,
     gpu,
     (frame) => {
-      current = frame;
+      if (frame) current = frame;
     },
     (error) => {
       throw error;
@@ -67,7 +67,9 @@ async function exercise() {
   const links = [5, 33].map((x) => at(x, 11)?.at.run);
 
   function pixel(x: number, y: number) {
-    const canvas = motionLayerOf(bar);
+    const canvas = bar.querySelector<HTMLCanvasElement>(
+      "canvas[data-motion-view]",
+    )!;
     const scale = canvas.width / bar.getBoundingClientRect().width;
     return canvas.getContext("2d")!.getImageData(x * scale, y * scale, 1, 1)
       .data;

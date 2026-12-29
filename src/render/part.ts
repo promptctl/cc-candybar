@@ -6,6 +6,8 @@ export type Part =
   | {
       readonly kind: "body";
       readonly key: string;
+      // One placement can own both the trigger and several dropped rows.
+      readonly menuRow?: string;
       readonly motion?: Omit<FittedWebMotion, "key">;
     }
   | { readonly kind: "join"; readonly left: string; readonly right?: string }

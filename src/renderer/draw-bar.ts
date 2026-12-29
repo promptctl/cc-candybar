@@ -2,6 +2,7 @@ import { dealOrigin } from "../renderer-interface/settings-transition.js";
 import { originKey } from "../config-hint.js";
 import { settingsFrame, shownGlobals } from "./settings-presentation.js";
 import { settingSpelling } from "../config/dsl-types.js";
+import { disclosureNest } from "../config/disclosure-nest.js";
 import { perFamily } from "../config/globals-fields.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
 import { layerIdentities } from "../config/config-snapshot.js";
@@ -78,11 +79,11 @@ import {
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
 import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
+import { WINDOW_FPS } from "../render/encodings.js";
 import {
   drawingCadence,
   drawingRenderer,
   visibleAnimationRenderer,
-  MOVING_FPS,
   feedsFact,
   runsEffects,
   type Drawing,
@@ -203,6 +204,8 @@ export function windowFrame(
   pointer: Pointer,
 ): {
   frame: Frame;
+  menu: string | null;
+  startupSeed?: number;
   preview?: WindowPreview;
   sample?: SceneSample;
   commit(shown?: (events: readonly DaemonEvent[]) => void): void;
@@ -218,7 +221,7 @@ export function windowFrame(
     const { drawn, candidate, sample, eventsShown, clickShown } = drawRender(
       parts,
       setup,
-      { by: "feed", fps: MOVING_FPS, surface: "window" },
+      { by: "feed", fps: WINDOW_FPS, surface: "window" },
       following,
       lanes,
       pointer,
@@ -227,6 +230,16 @@ export function windowFrame(
     const order = parts.renderCache.presentations.nextOrder();
     return {
       frame: drawn.body,
+      menu: drawn.body.rows.some((row) => row.kind === "menu")
+        ? disclosureNest(setup.state.config).destination((key) =>
+            parts.sessionState.get(session, key),
+          )
+        : null,
+      startupSeed:
+        candidate.startup?.from.lane === "window" &&
+        candidate.startup.event === "started"
+          ? candidate.startup.from.seed
+          : undefined,
       preview: drawn.preview,
       sample,
       // The panel accepts the frame after this draw returns. A new clock

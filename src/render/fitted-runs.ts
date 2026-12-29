@@ -1,7 +1,12 @@
 import { joinOwners, type JoinOwners } from "@promptctl/rich-js";
 import { partKey, type Part } from "./part.js";
 import { placementKeyScope } from "../config/placement-identity.js";
-import { animationAt, type FrameClock, type RowItem } from "./effect.js";
+import {
+  animationAt,
+  type FrameClock,
+  type RowItem,
+  type RowName,
+} from "./effect.js";
 import { runOf } from "./frame.js";
 
 // [LAW:parse-dont-validate] rich-js describes the two edges independently.
@@ -29,6 +34,7 @@ export function fittedRuns(
   clock: FrameClock,
   transitions: boolean,
   trace?: (id: string) => Readonly<Record<symbol, unknown>> | undefined,
+  menuRow?: RowName,
 ): typeof runOf {
   const owners = new Map(
     items.map(({ owner, placement }) => {
@@ -42,6 +48,7 @@ export function fittedRuns(
       const part: Part = {
         kind: "body",
         key: placementKeyScope(placement),
+        menuRow,
         motion: reading && { ...reading, transitions, clock: flow },
       };
       const metadata = {

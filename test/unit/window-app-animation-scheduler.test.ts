@@ -1,10 +1,152 @@
-import { animatePanel } from "../../src/window-app/animation-scheduler";
+import {
+  animatePanel,
+  playFrames,
+} from "../../src/window-app/animation-scheduler";
 import {
   displayClock,
   displayWake,
   nextAnimationSchedule,
   scheduleAnimation,
 } from "../../src/render/animation-scheduler";
+
+test("a display supplies target times on demand and a retired request cannot advance the replacement", async () => {
+  const requests: string[] = [];
+  const pending: ((target: number) => void)[] = [];
+  const displayFrame = {
+    postMessage(action: string) {
+      requests.push(action);
+      if (action === "stop") return Promise.resolve(null);
+      return new Promise<number>((resolve) => pending.push(resolve));
+    },
+  };
+  const unexpected = (): never => {
+    throw Error("Unexpected browser wake");
+  };
+  const child = {
+    document: Object.assign(new EventTarget(), {
+      visibilityState: "visible" as const,
+    }),
+    performance: { now: () => 3000 },
+    requestAnimationFrame: unexpected,
+    cancelAnimationFrame: unexpected,
+    setTimeout: unexpected,
+    clearTimeout: unexpected,
+  };
+  const draws: number[] = [];
+  const fail = (error: Error) => {
+    throw error;
+  };
+  const retire = playFrames(child, displayFrame, (at) => draws.push(at), fail);
+  expect(requests).toEqual(["next"]);
+  retire();
+  const stop = playFrames(
+    child,
+    displayFrame,
+    (at) => {
+      expect(pending).toHaveLength(0);
+      draws.push(at);
+      if (draws.length === 3) stop();
+    },
+    fail,
+  );
+  pending.shift()!(900);
+  await Promise.resolve();
+  expect(draws).toEqual([]);
+  // One interval at 120 Hz, then two and three. The host can miss a
+  // refresh without producing a queue of stale pictures.
+  for (const target of [1000 / 120, 25, 50]) {
+    expect(pending).toHaveLength(1);
+    pending.shift()!(target);
+    await Promise.resolve();
+  }
+  stop();
+  expect(draws).toEqual([1000 / 120, 25, 50]);
+  expect(requests).toEqual(["next", "stop", "next", "next", "next", "stop"]);
+});
+
+test("a transfer holds at most one display request and cancellation wins a late refusal", async () => {
+  const transfer = Promise.withResolvers<boolean>();
+  const requestAnimationFrame = jest.fn();
+  const child = {
+    document: Object.assign(new EventTarget(), {
+      visibilityState: "visible" as const,
+    }),
+    performance: { now: () => 0 },
+    requestAnimationFrame,
+    cancelAnimationFrame: jest.fn(),
+    setTimeout: jest.fn(),
+    clearTimeout: jest.fn(),
+  };
+  const postMessage = jest.fn().mockResolvedValue(8);
+  const paint = jest.fn();
+  const stop = playFrames(
+    child,
+    { postMessage },
+    paint,
+    (e) => {
+      throw e;
+    },
+    () => transfer.promise,
+  );
+  await Promise.resolve();
+  expect(paint).toHaveBeenCalledWith(8);
+  expect(postMessage.mock.calls).toEqual([["next"]]);
+  stop();
+  transfer.resolve(false);
+  await Promise.resolve();
+  expect(postMessage.mock.calls).toEqual([["next"], ["stop"]]);
+  expect(requestAnimationFrame).not.toHaveBeenCalled();
+});
+
+test.each(["first request", "next request", "upload"])(
+  "the browser keeps time spent waiting for a failed %s and stops on the last draw",
+  async (failure) => {
+    let now = 2800;
+    const frames: Array<() => void> = [];
+    const draws: number[] = [];
+    const targets = failure === "first request" ? [null] : [25, null];
+    const expected = failure === "first request" ? [717] : [25, 542];
+    const child = {
+      document: Object.assign(new EventTarget(), {
+        visibilityState: "visible" as const,
+      }),
+      performance: { now: () => now },
+      requestAnimationFrame: (fn: () => void) => frames.push(fn),
+      cancelAnimationFrame: (id: number) => frames.splice(id - 1, 1),
+      setTimeout: () => {
+        throw Error("A visible panel should use a frame");
+      },
+      clearTimeout() {},
+    };
+    const stop = playFrames(
+      child,
+      {
+        async postMessage() {
+          return targets.shift() ?? null;
+        },
+      },
+      (at) => {
+        draws.push(at);
+        if (draws.length === expected.length) stop();
+      },
+      (error) => {
+        throw error;
+      },
+      failure === "upload" ? async () => false : undefined,
+    );
+    if (failure !== "first request") {
+      now = 3000;
+      await Promise.resolve();
+      expect(draws).toEqual([25]);
+    }
+    now = 3500;
+    await Promise.resolve();
+    now += 17;
+    frames.shift()!();
+    expect(draws).toEqual(expected);
+    expect(frames).toHaveLength(0);
+  },
+);
 
 test("a ready native panel samples by timer when WebKit hides its child document", () => {
   expect(nextAnimationSchedule("hidden", 0)).toEqual({

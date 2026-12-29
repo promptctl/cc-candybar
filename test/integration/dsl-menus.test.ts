@@ -25,6 +25,8 @@
 //      LOAD errors naming the new form — never silently reinterpreted.
 
 import { textOf } from "../../src/render/frame";
+import { partOf } from "../../src/render/part";
+import { placementKeyScope } from "../../src/config/placement-identity";
 import { atRest } from "../helpers/decor";
 import type { Frame } from "../../src/render/frame";
 import { linkUrls } from "../helpers/frame";
@@ -72,7 +74,7 @@ import {
   menuStateKey,
   sharedMenuStateKey,
 } from "../../src/config/menu-keys";
-import { menuKeyOf } from "../helpers/menu-key";
+import { DRAWN_PRESET, menuKeyOf } from "../helpers/menu-key";
 
 import {
   sessionIdOf,
@@ -1016,6 +1018,44 @@ describe('the "theme tester" — N menus in one segment', () => {
     expect(lines[0]).toContain("TEST ▾ | ▸ | ▸ END");
     expect(lines[0]).not.toContain("✕"); // the opened body is not on row 0
     expect(lines[1]).toContain("✕"); // it dropped below
+  });
+
+  test("each drop keeps its own fitted identity when another menu opens above it", async () => {
+    const { render, clickToggle } = menuBar(TESTER_SRC);
+    const owner = placementKeyScope({
+      preset: DRAWN_PRESET,
+      id: "tester",
+      segment: "tester",
+    });
+    const names = (frame: Frame) =>
+      frame.rows.map(({ runs }) => {
+        const rows = new Set(
+          runs.flatMap((run) => {
+            const part = partOf(run);
+            return part?.kind === "body" && part.key === owner
+              ? [part.menuRow]
+              : [];
+          }),
+        );
+        expect(rows.size).toBe(1);
+        return [...rows][0];
+      });
+    await clickToggle(
+      render(),
+      menuKeyOf("tester", "applyEndcaps"),
+      "applyEndcaps",
+    );
+    const one = render();
+    const first = names(one);
+    expect(first).toEqual([undefined, expect.any(String)]);
+    const theme = menuKeyOf("tester", "applyTheme");
+    await clickToggle(one, theme, "applyTheme");
+    const both = render();
+    const second = names(both);
+    expect(second).toEqual([undefined, expect.any(String), first[1]]);
+    expect(second[1]).not.toBe(first[1]);
+    await clickToggle(both, theme, "closed");
+    expect(names(render())).toEqual(first);
   });
 
   test("all three open independently: three bodies stack below one inline row", async () => {

@@ -1834,7 +1834,15 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        fittedPaint ? fittedRuns(items, clock, transitions, trace) : undefined,
+        fittedPaint
+          ? fittedRuns(
+              items,
+              clock,
+              transitions,
+              trace,
+              kind === "menu" ? line.row : undefined,
+            )
+          : undefined,
       );
       return {
         ...drawn,
