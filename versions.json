@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4b6d9b20cd13497e402f6dd3808f54b04acb6b6e",
-      "timestamp": "2026-12-29T08:50:06.566Z",
+      "sha": "df17a424438e3b8273ea04e6a3effe593304f042",
+      "timestamp": "2026-12-29T08:58:52.251Z",
       "commits": [
         {
-          "sha": "4b6d9b20cd13497e402f6dd3808f54b04acb6b6e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T01:47:42-07:00",
-          "message": "fix(webkit): keep Shatter stable as Shimmer repaints the bar (#1323)\n\n* fix(webkit): keep Shatter stable as Shimmer repaints the bar\n\nKeep color ranges on one measured sheet, update the live preview's menu rules on refits and keep flying pieces behind new controls. Repainting no longer moves assembly targets or delays completion.\n\nLit: candybar-webkit-bar-dq9j.l90\n\n* fix(webkit): keep measured text, hit regions and system colors together\n\nUse the visual rectangles of logical ranges for ink and links. Preserve glyph shaping, concealment and color scheme changes while keeping the fitted button stable.\n\n* fix(motion): keep overhanging glyphs in their own ink\n\nA Prism triangle extends into the preceding color interval. Keep that stroke with its glyph and retain visual clipping for disjoint bidirectional ranges.\n\n* style(motion): use the project array syntax for measured spans\n\n* fix(webkit): bind each fitted placement to one physical sheet\n\nCompose individually styled and actionable button spans into one sheet per placement. Resolve hits in the occupied spans of the moving sheet and keep shared joins on one owner. Cover reassembly, wrapped targets and disabled gaps during color sampling."
+          "sha": "df17a424438e3b8273ea04e6a3effe593304f042",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T08:54:48Z",
+          "message": "chore(release): set `package.json` to 1.391.1\n\n## [1.391.1](https://github.com/promptctl/cc-candybar/compare/v1.391.0...v1.391.1) (2026-12-29)\n\n### Bug Fixes\n\n* **webkit:** keep Shatter stable as Shimmer repaints the bar ([#1323](https://github.com/promptctl/cc-candybar/issues/1323)) ([4b6d9b2](https://github.com/promptctl/cc-candybar/commit/4b6d9b20cd13497e402f6dd3808f54b04acb6b6e))\n"
         }
       ]
     },
