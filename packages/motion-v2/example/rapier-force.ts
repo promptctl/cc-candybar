@@ -80,3 +80,45 @@ result(w.dispose());
   expect(pose().x - first.x, 0.125);
   result(w.dispose());
 }
+
+// Individually finite submissions can sum outside native precision.
+// A balanced retry is possible without entering a damaged solver.
+for (const [density, height, values] of [
+  [1, 0, [2e38, 2e38]],
+  [1, 1.5, [1.5e38, 1.5e38]],
+  [1, 0, [2e38]],
+  [0.001, 0, [1e20]],
+] as const) {
+  const { w, port, id, pose } = setup([
+    { ...body, motion: { kind: "dynamic", density } },
+  ]);
+  const start = pose();
+  function push(n: number) {
+    result(
+      w.edit((d) =>
+        d.submit(
+          port,
+          "large",
+          force(id, { ...point, y: point.y + height }, n),
+          copy,
+        ),
+      ),
+    );
+  }
+  values.forEach(push);
+  const refused = w.time.advance(1);
+  if (
+    refused.accepted ||
+    refused.cause !== "provider refused" ||
+    refused.transfers.length ||
+    pose() !== start ||
+    w.time.tick.value !== 0
+  )
+    throw Error("overflow reported as delivery");
+  values.forEach((value) => push(-value));
+  const retry = w.time.advance(1);
+  result(retry);
+  if (retry.transfers.length !== 2 * values.length || pose().vx || pose().spin)
+    throw Error("lost cancellation");
+  result(w.dispose());
+}

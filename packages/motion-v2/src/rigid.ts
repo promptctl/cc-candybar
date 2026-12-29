@@ -122,8 +122,13 @@ interface Load {
   readonly moment: number;
 }
 type Batch = Partial<Record<"N" | "N s", Load[]>>;
-type Loads = ReadonlyMap<number, Batch>;
-const empty: Loads = new Map();
+interface MotionInput {
+  readonly handle: number;
+  readonly impulse?: Load;
+  readonly force?: Load;
+}
+type Loads = readonly MotionInput[];
+const empty: Loads = [];
 
 // Reduce each component in a reproducible order before touching velocity.
 // Retain small residuals even when two large terms cancel.
@@ -139,27 +144,35 @@ function total(terms: number[]) {
   return sum + correction;
 }
 
-function resultant(parts: Load[]) {
+function resultant(parts: Load[] | undefined) {
+  if (!parts) return;
   if (parts.length === 1) return parts[0]!;
   return {
-    x: total(parts.map((p) => p.x)),
-    y: total(parts.map((p) => p.y)),
-    moment: total(parts.map((p) => p.moment)),
+    x: finite(total(parts.map((p) => p.x))),
+    y: finite(total(parts.map((p) => p.y))),
+    moment: finite(total(parts.map((p) => p.moment))),
   };
 }
+
 function integrate(world: R.World, loads: Loads) {
-  for (const [handle, batch] of loads) {
+  for (const { handle, impulse, force } of loads) {
     const body = world.getRigidBody(handle);
-    const impulses = batch["N s"];
-    if (impulses) {
-      const impulse = resultant(impulses);
+    if (impulse) {
       body.applyImpulse(impulse, true);
       body.applyTorqueImpulse(impulse.moment, true);
       // The next native step can reset an infinite velocity to zero.
       velocity(body);
     }
-    if (batch.N) {
-      const force = resultant(batch.N);
+    if (force) {
+      // Rapier can clamp an infinite squared speed to zero. Refuse an
+      // out-of-range velocity increment rather than publish that reset.
+      const dt = world.timestep;
+      const inverse = body.invMass();
+      const dx = finite(force.x * inverse) * dt;
+      const dy = finite(force.y * inverse) * dt;
+      const spin = finite(force.moment * body.invPrincipalInertia()) * dt;
+      finite(dx * dx + dy * dy);
+      finite(spin * spin);
       body.addForce(force, true);
       body.addTorque(force.moment, true);
     }
@@ -167,8 +180,8 @@ function integrate(world: R.World, loads: Loads) {
   world.step();
   // Rapier retains applied forces and torques until they are cleared.
   // Replay must see the same one-interval lifetime as the live step.
-  for (const [handle, batch] of loads)
-    if (batch.N) {
+  for (const { handle, force } of loads)
+    if (force) {
       const body = world.getRigidBody(handle);
       body.resetForces(false);
       body.resetTorques(false);
@@ -401,7 +414,7 @@ function command(
 function observe(engine: Engine, world: R.World, pushes: Loads) {
   const { current, dynamic } = engine;
   const changed = new Set(current.moving.keys());
-  for (const handle of pushes.keys()) changed.add(dynamic.get(handle)!);
+  for (const { handle } of pushes) changed.add(dynamic.get(handle)!);
   world.forEachActiveRigidBody((body) =>
     changed.add(dynamic.get(body.handle)!),
   );
@@ -495,7 +508,11 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
         if (!perBody) grouped.set(handle, (perBody = {}));
         (perBody[unit] ??= []).push(load);
       }
-      return grouped;
+      return Array.from(grouped, ([handle, parts]) => ({
+        handle,
+        impulse: resultant(parts["N s"]),
+        force: resultant(parts.N),
+      }));
     },
   };
   const rule: Evolution<undefined, Loads | undefined, readonly [Frame]> = {
