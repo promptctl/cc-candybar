@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1370",
+      "ref": "refs/pull/1370/merge",
+      "sha": "6836bd6add0f1aee86cd04cdd5326a7bf339860c",
+      "timestamp": "2026-12-29T10:07:04.519Z",
+      "commits": [
+        {
+          "sha": "6836bd6add0f1aee86cd04cdd5326a7bf339860c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T03:04:12-07:00",
+          "message": "Merge dfd0f5a2bd539b7bb9b5483fef89fc8f5fa970e3 into e1f63b5ecf105484b2a05448ca2c367448422901\n"
+        },
+        {
+          "sha": "dfd0f5a2bd539b7bb9b5483fef89fc8f5fa970e3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T03:03:37-07:00",
+          "message": "fix(daemon): keep bar placement and input with each Claude process sharing a conversation\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e1f63b5ecf105484b2a05448ca2c367448422901",
