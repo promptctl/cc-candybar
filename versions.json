@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1372",
+      "ref": "refs/pull/1372/merge",
+      "sha": "9d4a4601f9943346dba2b55670f7035a5181eec2",
+      "timestamp": "2026-12-29T12:55:06.302Z",
+      "commits": [
+        {
+          "sha": "9d4a4601f9943346dba2b55670f7035a5181eec2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:51:44-07:00",
+          "message": "Merge d44502de6b571759744071c5acb80a5ce83b2b20 into 787b9d1f08bfcb84c935c58fa6e965164019f019\n"
+        },
+        {
+          "sha": "d44502de6b571759744071c5acb80a5ce83b2b20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:49:18-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into word-police\n"
+        },
+        {
+          "sha": "ccde48d294243549c719a6d792ae054af651fa76",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:49:06-07:00",
+          "message": "refactor: align user-facing strings to professional technical English\n\nRewrite narrative and anthropomorphic message strings across the daemon, renderer, CLI help, and segment descriptions in standard technical terms: rejected for not taken, persisted for landed, received/notified/assigned for heard/told/handed, and condition-then-action remediation guidance in place of idiomatic prompts.\n\nTests that pinned exact message wording no longer do so. The one wording-only test (saturatedText substrings) is deleted; mixed tests keep their behavioural assertions (persisted writes, exit codes, refusal kinds, log levels) and drop the text expectations.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "787b9d1f08bfcb84c935c58fa6e965164019f019",
