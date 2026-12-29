@@ -4,15 +4,22 @@
     {
       "version": "pr-1380",
       "ref": "refs/pull/1380/merge",
-      "sha": "2129630e97a5d0298d7ca757bf273450a24bbc28",
-      "timestamp": "2026-12-29T17:54:22.526Z",
+      "sha": "4bbc3f77e4bda679ea04952d14f1b6fdf17754d8",
+      "timestamp": "2026-12-29T18:04:03.167Z",
       "commits": [
         {
-          "sha": "2129630e97a5d0298d7ca757bf273450a24bbc28",
+          "sha": "4bbc3f77e4bda679ea04952d14f1b6fdf17754d8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T10:52:02-07:00",
-          "message": "Merge 097aec5f6853ea39005f79fb1574c5be756ea53e into f129a86da8ead2877b9f9295bd34c8b0e8c0d02c\n"
+          "timestamp": "2026-12-29T18:01:38Z",
+          "message": "Merge 8624718c49f4a3cff6cfdbdd52133278ac5a61f1 into f129a86da8ead2877b9f9295bd34c8b0e8c0d02c\n"
+        },
+        {
+          "sha": "8624718c49f4a3cff6cfdbdd52133278ac5a61f1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T11:01:25-07:00",
+          "message": "fix(motion): reject incompatible pending firings and preserve axial ties\n"
         },
         {
           "sha": "097aec5f6853ea39005f79fb1574c5be756ea53e",
