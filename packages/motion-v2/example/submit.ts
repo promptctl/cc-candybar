@@ -276,14 +276,18 @@ for (const select of [true, false]) {
       retire() {},
     })),
   );
+  let selected = 0;
   const guarded: Receiver<number, number, readonly [number, number]> = {
     receive: (q) => q[0],
     validateSubmission: select
       ? {
           output: 0,
-          check(q, max) {
-            checks++;
-            if (q > max) throw Error("over capacity");
+          get check() {
+            if (++selected !== 1) throw Error("reselected rule");
+            return (q: number, max: number): undefined => {
+              checks++;
+              if (q > max) throw Error("over capacity");
+            };
           },
         }
       : () => {
@@ -316,7 +320,7 @@ for (const select of [true, false]) {
   if (checks !== 1 || reads)
     throw Error("unchecked submission or unrelated output read");
   const debit = world.set(value, 0);
-  if (debit.accepted === select || reads)
+  if (debit.accepted === select || reads || selected !== Number(select))
     throw Error("ignored pending requirement");
   result(world.dispose());
 }

@@ -187,6 +187,31 @@ export interface Outstanding {
   readonly origin: Submission<symbol>["origin"];
   readonly amount: unknown;
 }
+function constraint<
+  W extends symbol,
+  Q = unknown,
+  T extends readonly unknown[] = readonly unknown[],
+>(
+  owner: Lifetime<W>,
+  receiver: Receiver<Q, unknown, T>,
+  outputs: ReadonlyArray<Destination<W>>,
+  get: ReturnType<typeof checkedAccess>,
+) {
+  const rule = get(receiver, "validateSubmission");
+  if (!rule || typeof rule === "function") return rule;
+  const target = outputs[get(rule, "output")];
+  if (!target) throw Error("missing required output");
+  const check = get(rule, "check");
+  return {
+    target,
+    verify(value: unknown, source: Read<unknown> | undefined) {
+      attempt(owner, () => {
+        if (!source) throw Error("inactive required output");
+        Reflect.apply(check, rule, [value, target.select(source.read())]);
+      });
+    },
+  };
+}
 export function inbox<
   W extends symbol,
   Q = unknown,
@@ -195,6 +220,7 @@ export function inbox<
   owner: Lifetime<W>,
   receiver: Receiver<Q, unknown, T>,
   outputs: ReadonlyArray<Destination<W>>,
+  get: ReturnType<typeof checkedAccess>,
 ) {
   const pending: Array<Submission<W>> = [];
   function copy(amount: unknown) {
@@ -207,25 +233,12 @@ export function inbox<
       );
     return policy.exact(amount as Q);
   }
-  const rule = receiver.validateSubmission;
-  const condition = typeof rule === "object" ? rule : undefined;
-  const target = condition && outputs[condition.output];
-  if (condition && !target) throw Error("missing required output");
-  function verify(value: unknown, source: Read<unknown> | undefined) {
-    if (!condition || !target || !source)
-      throw Error("missing required output");
-    attempt(owner, () =>
-      Reflect.apply(condition.check, condition, [
-        value,
-        target.select(source.read()),
-      ]),
-    );
-  }
+  const rule = constraint(owner, receiver, outputs, get);
   return {
     checkPending(output: Destination<W>, value: Read<unknown>) {
-      if (target === output)
+      if (typeof rule === "object" && rule.target === output)
         for (const { offer } of pending)
-          verify(attempt(owner, offer.read), value);
+          rule.verify(attempt(owner, offer.read), value);
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
@@ -240,7 +253,8 @@ export function inbox<
       }
       return {
         item,
-        validate: (read: Proposed<W>) => verify(value, read(target!.reading)),
+        validate: (read: Proposed<W>) =>
+          rule.verify(value, read(rule.target.reading)),
       };
     },
     snapshot(): Outstanding[] {
