@@ -4,6 +4,7 @@ import { capturePoint, type Selection, type Matches } from "./geometry.js";
 import {
   rightNormal,
   constructed,
+  fraction,
   turn,
   order,
   coordinates,
@@ -224,21 +225,28 @@ function integrateArea(
       y = nextY;
     }
   }
-  const area = ratio(twice, 2n * scale ** 2n);
+  return { twice, scale };
+}
+
+function squareUnits(
+  { twice, scale }: { twice: bigint; scale: bigint },
+  factor = 1n,
+) {
+  const area = ratio(twice * factor ** 2n, 2n * scale ** 2n);
   if (!(area > 0) || !Number.isFinite(area))
     throw new RangeError("unrepresentable area");
-  return { area, twice, scale };
+  return area;
 }
 
 export function area(region: Region<symbol>) {
-  return integrateArea(region).area;
+  return squareUnits(integrateArea(region));
 }
 
 function moments<R extends symbol>(region: Region<R>, polar: boolean) {
   let mx = 0n,
     my = 0n,
     second = 0n;
-  const { area, twice, scale } = integrateArea(region, (weight, x, y, u, v) => {
+  const { twice, scale } = integrateArea(region, (weight, x, y, u, v) => {
     mx += weight * (x + u);
     my += weight * (y + v);
     if (polar)
@@ -248,26 +256,32 @@ function moments<R extends symbol>(region: Region<R>, polar: boolean) {
   const centroid = constructed(region.representation, mx, my, denominator);
   if (!Number.isFinite(centroid.x) || !Number.isFinite(centroid.y))
     throw new RangeError("unrepresentable centroid");
-  return { area, centroid, twice, scale, mx, my, second };
+  return { centroid, twice, scale, mx, my, second };
 }
 
 export function measure<R extends symbol>(region: Region<R>) {
-  const { area, centroid } = moments(region, false);
-  return { area, centroid };
+  const values = moments(region, false);
+  return { area: squareUnits(values), centroid: values.centroid };
 }
 
 // The origin moment is second / 12. Subtract area times the squared
 // centroid distance on the same exact grid before returning to metres.
-export function polarMeasure<R extends symbol>(region: Region<R>) {
-  const { area, centroid, twice, scale, mx, my, second } = moments(
-    region,
-    true,
-  );
+export function polarMeasure<R extends symbol>(
+  region: Region<R>,
+  unit: number,
+) {
+  const { centroid, twice, scale, mx, my, second } = moments(region, true);
+  const [factor, denominator] = fraction(unit);
+  const grid = scale * denominator;
   const central = ratio(
-    3n * twice * second - 2n * (mx * mx + my * my),
-    36n * twice * scale ** 4n,
+    (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
+    36n * twice * grid ** 4n,
   );
-  return { area, centroid, central };
+  return {
+    area: squareUnits({ twice, scale: grid }, factor),
+    centroid,
+    central,
+  };
 }
 
 // Rotation of a contour's starting row, winding and loop order are

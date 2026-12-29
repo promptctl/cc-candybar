@@ -75,18 +75,15 @@ export function lamina<S extends symbol>(
   region: Region<S>,
   material: Material<NoInfer<S>>,
 ) {
-  const { area, centroid, central } = polarMeasure(region);
-  const {
-    metresPerUnit: scale,
-    origin = centroid,
-    kilogramsPerSquareMetre: density,
-  } = material;
+  const scale = material.metresPerUnit;
+  const { area, centroid, central } = polarMeasure(region, scale);
+  const { origin = centroid, kilogramsPerSquareMetre: density } = material;
   const profile = collision(rapier, region, { metresPerUnit: scale, origin });
   const centre = profile.metres(centroid);
   const collider = new rapier.ColliderDesc(profile.shape).setMassProperties(
-    positive(density * area * scale ** 2),
+    positive(density * area),
     { x: finite(centre.x), y: finite(centre.y) },
-    positive(density * central * scale ** 4),
+    positive(density * central),
   );
   return { ...profile, collider };
 }

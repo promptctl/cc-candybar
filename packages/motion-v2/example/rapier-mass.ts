@@ -67,3 +67,22 @@ const bracket = new Region(sheet, [
 ]);
 verify(bracket, 6, 12.5, at(1.5, 1));
 verify(bracket, 24, 200, at(1.5, 1), 2);
+
+// The same physical triangle in two different coordinate units.
+for (const unit of [2 ** 300, 2 ** -300]) {
+  const region = new Region(sheet, [[at(0, 0), at(unit, 0), at(0, unit)]]);
+  const world = new R.World({ x: 0, y: 0 });
+  try {
+    world.timestep = 0.01;
+    const { collider } = lamina(R, region, {
+      metresPerUnit: 1 / unit,
+      kilogramsPerSquareMetre: 1,
+    });
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic());
+    world.createCollider(collider, body);
+    close(body.mass(), 0.5);
+    close(body.principalInertia(), 1 / 18, 2e-5);
+  } finally {
+    world.free();
+  }
+}

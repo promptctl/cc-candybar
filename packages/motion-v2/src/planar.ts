@@ -28,6 +28,11 @@ function integer(n: number, shift: number) {
     own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
   return BigInt(mantissa) << BigInt(shift - own);
 }
+export function fraction(n: number) {
+  if (!Number.isFinite(n)) throw RangeError("expected a finite factor");
+  const shift = bits(n);
+  return [integer(n, shift), 1n << BigInt(shift)] as const;
+}
 // A finite quotient can have two operands larger than Number.MAX_VALUE.
 // Round once to the nearest binary64 significand, ties to even.
 export function ratio(n: bigint, d: bigint): number {
