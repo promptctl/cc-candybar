@@ -201,7 +201,7 @@ export const inForceInputs = (settings: InForce) =>
   publishEffective(FAMILY_NAMES, settings);
 
 // [LAW:single-enforcer] The lane a session's renderer selects admits its
-// feed, however that renderer was chosen: a click, a config file or a preset.
+// feed, whether the renderer came from a click or a config file.
 // The renderer is the one the session can draw on (drawableRenderer), given
 // whether its agent shows its statusline.
 export function declaredLane(

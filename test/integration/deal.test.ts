@@ -243,7 +243,7 @@ test("deal and reset in Look and Arrange, then save a refined look", async () =>
   }
 });
 
-test("Reset Look restores a saved look and leaves the session renderer on web", async () => {
+test("Deal and Reset Look keep the session renderer on web, even with a saved look", async () => {
   const { env } = prepareIsolatedDaemonEnv("ccb-reset-look");
   const root = testDir("ccb-reset-look-");
   const sid = "saved-look";
@@ -256,10 +256,10 @@ test("Reset Look restores a saved look and leaves the session renderer on web", 
       segments: {
         a: {
           template:
-            '{{ .theme.effective }}/{{ .settings.theme }}/{{ .settings.leftEndcap }} {{ action "reset" "RESET" }}',
+            '{{ .theme.effective }}/{{ .settings.theme }}/{{ .settings.leftEndcap }} {{ action "reset" "RESET" }} {{ action "mix" "MIX" }}',
         },
       },
-      actions: { reset: { revert: "look" } },
+      actions: { reset: { revert: "look" }, mix: { deal: BUNDLED_DEAL_SCOPE } },
       root: "a",
     }),
   );
@@ -283,11 +283,16 @@ test("Reset Look restores a saved look and leaves the session renderer on web", 
     const before = await draw();
     expect(textOf(before)).toContain("nord/cyberpunk/prism");
     await click(daemon, linkTo(before, "RESET"));
-    expect(textOf(await draw())).toContain("tokyo-night/bar/bar");
-    const picks = picksOf(
-      readSessionConfig(fs.readFileSync(sessionFile, "utf8")),
-    );
-    expect(picks.get("renderer")).toBe("web");
+    const restored = await draw();
+    expect(textOf(restored)).toContain("tokyo-night/bar/bar");
+    const renderer = () =>
+      picksOf(readSessionConfig(fs.readFileSync(sessionFile, "utf8"))).get(
+        "renderer",
+      );
+    expect(renderer()).toBe("web");
+    await click(daemon, linkTo(restored, "MIX"));
+    expect(textOf(await draw())).not.toContain("tokyo-night/bar/bar");
+    expect(renderer()).toBe("web");
   } finally {
     await daemon.stop();
   }

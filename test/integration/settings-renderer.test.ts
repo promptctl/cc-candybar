@@ -89,6 +89,36 @@ describe("the renderer", () => {
     }
   });
 
+  test("reset all clears padding and leaves the saved renderer to its own reset", async () => {
+    const durable = durableConfig("cc-candybar-reset-all-");
+    const r = rig("{ globals: { renderer: 'web', padding: 4 } }", durable);
+    const link = (label: string) =>
+      linksOf(r.render()).find(({ text }) => text === label);
+    try {
+      r.tmuxPane = EVERYWHERE.tmuxPane;
+      r.displays = EVERYWHERE.displays;
+      await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
+      await r.click(link("⟲")!.url);
+      await r.click(link("⟲ reset all?")!.url);
+      expect(durable.parsed().globals).toEqual({ renderer: "web" });
+      expect(link("⟲")).toBeUndefined();
+
+      await showSetting(r, "renderer");
+      const reset = linksOf(r.render()).find(
+        ({ text, url }) =>
+          text === "↺" &&
+          effectsOf(url).some(
+            (e) => e.verb === "reset-config" && e.args[2] === "renderer",
+          ),
+      );
+      await r.click(reset!.url);
+      expect(durable.parsed()).not.toHaveProperty("globals.renderer");
+    } finally {
+      r.dispose();
+      durable.dispose();
+    }
+  });
+
   test("a local Claude outside tmux offers a process-bound restart only on the juiced row", async () => {
     const { r } = await openRenderer({
       displays: { ...NO_DISPLAY_ISSUES, attached: false, relaunchPid: 314 },

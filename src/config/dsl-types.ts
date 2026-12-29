@@ -28,6 +28,7 @@ import type { SegmentGroup } from "./segment-groups.js";
 import type { Tagged } from "../utils/plain.js";
 import type { LayerRole } from "./layer-role.js";
 import type {
+  CoreField,
   GlobalFieldRows,
   GlobalsOf,
   ThemeDefaultField,
@@ -441,7 +442,7 @@ export interface PresetDecl {
   // Absent ⇒ no display-default changes. Shallow-merged OVER the config's own
   // globals when this preset is active, so a preset naming `padding` says
   // nothing about `endcaps`.
-  readonly globals?: Globals;
+  readonly globals?: Omit<Globals, CoreField>;
 }
 
 // [LAW:types-are-the-program] One theme's default look: a globals fragment

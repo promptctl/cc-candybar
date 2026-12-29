@@ -1782,9 +1782,8 @@ function gatePlacements(
 
 // Save as preset (brandon-save-undo-bwi.o6u): the bar the session renders
 // becomes `presets.<name>` in its config file (presetSnapshot), and the
-// session switches to it. Once the file holds every setting the session had
-// picked, those picks are released — the preset now renders them — so the
-// session is left with one pick: the preset itself.
+// session switches to it. Picks the preset now renders are released.
+// Unsaved core preferences remain with the session.
 // [LAW:no-ambient-temporal-coupling] The pick and the preset it names land
 // together, as a save's do (changeLanded): no frame draws a pick of a preset
 // the loaded file lacks.

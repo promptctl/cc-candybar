@@ -47,10 +47,8 @@ const presetRootSpec: FieldSpec<NonNullable<PresetDecl["root"]>> = {
       : validateRootFragment(ctx, `${path}.${field}`, raw[field]),
 };
 
-// [LAW:one-source-of-truth] A preset's `globals` runs through the globals field
-// table, minus `preset` itself (a preset cannot select a preset — see
-// validatePresetGlobals). A field added to Globals is preset-settable the same
-// day, with no edit here.
+// [LAW:one-source-of-truth] The globals loader decides which fields
+// a preset can carry, including when it reads older configurations.
 const presetGlobalsSpec: FieldSpec<NonNullable<PresetDecl["globals"]>> = {
   required: false,
   json: presetGlobalsJson(),

@@ -418,12 +418,11 @@ a save that asks which layer it writes binds the layer as its value
 `{ preset: "save" }` keeps the bar your session renders as a new preset. It
 takes the first free name `custom-1`, `custom-2`, … (rename it in the file) and
 copies the preset you are in — its arrangement, comments included, and its
-`globals` — then pins over those every setting your session renders
-differently, drafts included. The new preset also keeps the active theme,
+`globals` — then applies your session’s display settings, drafts included. The new preset also keeps the active theme,
 even when it came from the global settings or the built-in default. If a
 template chooses the theme, the preset keeps that template. The session
-switches to the new preset and drops the picks it now holds, so the only draft
-left is the switch itself.
+switches to the new preset and drops the picks it now holds. Your renderer
+stays with the bar. Use regular Save to keep a new renderer choice across sessions.
 `{ preset: "delete", name }` removes a preset your file declares — and
 `globals.preset` too when it selects that preset — but never a bundled one.
 Each click is one undo step. Neither click writes a file that would not load:
@@ -745,6 +744,8 @@ one as your default with `globals: { preset: "compact" }`.
 }
 ```
 
+The renderer is a core setting shared across presets. Choose it in the renderer picker or set `globals.renderer` at the top level. Saving a preset leaves your renderer choice in the session. Older presets with a `renderer` entry still load and keep that entry in the file. Candybar ignores it when switching presets.
+
 A preset may supply a layout in `root`, display defaults in `globals`, and
 looks for the settings door, rate indicator, and click-mode toggle in
 `fixedPlacements`. The bar resolves all three fields for the active preset.
@@ -1040,7 +1041,7 @@ Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** 
 
 Deal spreads themes across placements before repeating one. When themes repeat, it looks for unused combinations of theme, palette adjustment, variation, and shade.
 
-Click **↺ reset look** beside Deal to restore the active preset’s default look, even after saving a Deal. The renderer and other settings stay in place. You can undo the reset in one step. Save to keep the restored look across sessions.
+Click **↺ reset look** beside Deal to restore the active preset’s default look, even after saving a Deal. Deal and Reset Look share the same style settings. Both leave the renderer and other settings in place. You can undo the reset in one step. Save to keep the restored look across sessions.
 
 Each reel in a deal runs on elapsed **real seconds** from the click. It cycles through its choices, then leaves progressively longer gaps between clicks. Each setting has its own starting position and lands between three and eight seconds after receipt. A placement can keep changing shade after its theme has landed. A join can hold its final shape while its neighbours still change its colours.
 
@@ -1788,10 +1789,10 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   `save`" above). `↩ revert`, shown
   while this session holds any pick at all, drops every one of them, so the
   bar draws what your files give. Beside them, `↶` and `↷`
-  undo and redo every one of those changes, saves included, and `⟲` resets
-  every setting to the bundled default — a second click, `⟲ reset all?`,
-  confirms. Each part shows only while it has something to do: `⟲` whenever a
-  setting holds a draft or your config file holds a value for it.
+  undo and redo every one of those changes, saves included. Click `⟲` and
+  confirm `⟲ reset all?` to restore the defaults while keeping your renderer.
+  This button appears when it can reset at least one setting. To reset the
+  renderer itself, use `↺` beside the renderer picker.
 - **`🎨 look`** holds, on its first row, the theme picker with its `⚙` (style,
   variation, shade, and `⤓ default for <theme>` while the look differs from
   the theme's default), the endcaps and the effect. On its

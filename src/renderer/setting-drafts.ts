@@ -39,7 +39,7 @@ import {
   type ThemeDefaultField,
   effectiveName,
 } from "../config/globals-fields.js";
-import { isPresetGlobalsField } from "../config/loader/globals.js";
+import { isPresetSetting } from "../config/loader/globals.js";
 import {
   parsePersistTarget,
   persistPath,
@@ -477,9 +477,9 @@ export function presetSnapshot(
   const session = sessionGlobals(config, sessionPick);
   const preset = presetByName(config.presets, session.preset);
   const globals = preset.globals ?? {};
-  // A preset cannot select another preset. Its schema excludes that row.
+  // A preset carries only the settings its own fragment can hold.
   const picks = differing(
-    SETTING_ROWS.filter(([name]) => name !== "preset"),
+    SETTING_ROWS.filter(([, row]) => isPresetSetting(row.configKey)),
     session,
     baseOf(config, sessionPick),
     (row) => row.configKey,
@@ -594,7 +594,7 @@ export function resetLayers(key: string): ResetLayers {
     sessionKeys: settings.map((p) => p.sessionKey),
     fileKeys: [
       key,
-      ...(isPresetGlobalsField(key)
+      ...(isPresetSetting(key)
         ? BUNDLED_PRESETS.map((preset) => presetGlobalsKey(preset, key))
         : []),
       ...(isThemeDefaultField(key)
