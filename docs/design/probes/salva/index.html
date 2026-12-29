@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>Liquid glass · CandyMotion</title>
+  <title>Photon wheel · CandyMotion</title>
   <style>
     * {
       box-sizing: border-box;
@@ -263,14 +263,14 @@
       width: 1px;
       height: 1px;
     }
-    #cut {
+    #spin {
       min-height: 48px;
       background: #ff925a;
       border-color: #ff925a;
       color: #321c12;
       font-size: 15px;
     }
-    #cut:hover {
+    #spin:hover {
       background: #ffab75;
     }
     .note {
@@ -349,16 +349,16 @@
         >CandyMotion</b
       ><small>Fluid study &nbsp; / &nbsp; v0.4</small>
     </header>
-    <h1>Liquid glass</h1>
+    <h1>Photon wheel</h1>
     <p id="help">
-      Drag the tank to throw it. Pull a corner to turn it, or cut the tag
-      mid-swing.
+      Spin the four lights through the water. Reverse mid-sweep, lift the axle
+      clear or drag a corner to tip the tank.
     </p>
     <div class="grid">
       <section>
         <div class="stage">
           <canvas
-            aria-label="Tank and statusline views of the same simulation"
+            aria-label="Paddle wheel in tank and statusline views of the same simulation"
           ></canvas>
           <div class="caps">
             <span>Panel</span><span id="state" role="status">Loading</span>
@@ -390,7 +390,7 @@
             </div>
           </fieldset>
           <fieldset class="group">
-            <legend>Payload density</legend>
+            <legend>Paddle density</legend>
             <div class="choices">
               <label
                 ><input type="radio" name="density" value="400" />Light ·
@@ -405,13 +405,27 @@
             </p>
           </fieldset>
           <fieldset class="group">
-            <legend>Release</legend>
-            <button type="button" id="cut">✂ &nbsp; Cut tag</button>
-            <div class="row">
-              <button type="button" id="drop">Drop inside</button
-              ><button type="button" id="miss">Drop outside</button>
+            <legend>Axle height</legend>
+            <div class="choices">
+              <label
+                ><input
+                  type="radio"
+                  name="axle"
+                  value="skim"
+                  checked
+                />Skim</label
+              >
+              <label
+                ><input type="radio" name="axle" value="clear" />Clear</label
+              >
             </div>
-            <p class="note">Each drop starts with a fresh tank.</p>
+            <div class="row">
+              <button type="button" id="spin">↺ Spin</button>
+              <button type="button" id="reverse">↻ Reverse</button>
+            </div>
+            <p class="note">
+              Rotor &nbsp;<output id="speed">0.0 rad/s</output>
+            </p>
           </fieldset>
           <fieldset class="group">
             <legend>Contents</legend>
@@ -440,7 +454,7 @@
           </fieldset>
           <div class="row">
             <button type="button" id="pause">Pause</button
-            ><button type="button" id="reset">Reset tag</button>
+            ><button type="button" id="reset">Reset wheel</button>
           </div>
         </fieldset>
       </form>

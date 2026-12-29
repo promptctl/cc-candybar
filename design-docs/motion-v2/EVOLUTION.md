@@ -27,6 +27,12 @@ Run the repository’s `lit-workflow` skill for the current phase. Lit dependenc
 
 Record the last line only after Brandon approves the complete candidate. Recheck the delivered revision before closing the specification and when starting the foundation. Later implementation evidence can refine individual clauses under the decision table below. The initial approval remains a historical record.
 
+**Tranche review.** For the [second tranche](INTERACTIONS.md), keep the first child on `needs-design` and verify that every sibling is open and blocked. From the repository root run `node scripts/check-tranche.mjs index <epic> <contract.md>`. Append the output to the proposal in the epic plan. The plan digest now covers the contract path and contents, the epic and child titles, descriptions and prompts, and the complete child plans in delivery order. A change to any of those promises requires a revised proposal.
+
+Use the same comment sequence on the tranche epic with its own plan digest. Replace `index` with `exercise`, `simplify` and `candidate` in turn. Exercise the proposed revision before simplifying. Refresh the index if simplification changes the proposal. Keep the hold until Brandon approves the resulting digest. Each implementation check below verifies that parent decision against the current promises as well as the independent review of the child.
+
+After approval, append implementation details to the child plan under a final `## Implementation notes` heading separated by a blank line. Keep every `Behavior:` declaration in the approved portion. The independent reviewer judges the complete updated plan. If predecessor results require changing the promised outcome or work sequence, return to tranche review.
+
 **Implementation.** Assign the ticket to the implementing session. Write each planned behavior on its own `Behavior: name` line, in order, with distinct names. Challenge it with the relevant [foundation review cases](FOUNDATION-REVIEW.md). An independent reviewer records the plan decision under their own session using `lit workflows show motion-investigate`. Check it before implementation. Use inspectable revisions or diffs for each behavior. Keep the fields free of the pipe separator.
 
 | Check | Evidence or next action |

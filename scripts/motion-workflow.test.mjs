@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { checkCycle, checkDesign, checkPhase, checkSignoff, records } from './motion-evidence.mjs'
+import { checkCandidate, implementationPlan } from './motion-tranche.mjs'
 
 test('the current plan needs its own independent decision before the first build', () => {
   const digest = 'a'.repeat(64)
@@ -108,6 +110,120 @@ test('each behavior needs two passes starting from the result actually received'
     ['pass', 'wake', 'wake2', 'wake3', ''],
     ['pass', 'wake', 'wake3', '100', 'checks', 'removed an import']
   ]) assert.throws(() => checkCycle(plan, steps.toSpliced(2, 1, invalid), 'review'))
+})
+
+// [LAW:behavior-not-structure] Exercise the two independent Lit histories without releasing a live hold.
+const hash = text => createHash('sha256').update(text).digest('hex')
+
+function proposal() {
+  const epic = { id: 'rigid', title: 'Moving joints', description: 'Free carriage', prompt: '', plan: '' }
+  const child = (id, plan, ...labels) => ({
+    id, parent: epic.id, lane: 'candymotion', labels: ['motion-v2', 'motion-build', ...labels],
+    title: id, description: 'The carriage is free', prompt: 'Verify its velocity', plan
+  })
+  const first = child('fixed', 'Behavior: Attach the plate', 'needs-design')
+  const second = child('pin', 'Behavior: Swing the plate')
+  const tranche = { epic, children: [first, second], path: 'rigid.md', bytes: Buffer.from('Two free bodies\n') }
+  const state = 'fixed | open | blocked\npin | open | blocked'
+  epic.plan = 'Joint proposal\n\n' + checkCandidate(tranche, 'index', state)
+  return { epic, first, second, tranche, state }
+}
+
+function design(plan, length = 4) {
+  const digest = hash(plan)
+  const comments = ['design', 'exercise', 'simplify', 'approved'].slice(0, length)
+    .map(step => `- cmt-${step} [owner] Motion ${step} | ${digest} | free carriage`)
+  return records(`plan (v1, digest ${digest}):\ncomments:\n` + comments.join('\n'))
+}
+
+function reviewed(plan, verdict = plan) {
+  return records(`plan (v1, digest ${hash(plan)}):\ncomments:\n- cmt-a [R] Architecture plan | ${hash(verdict)} | approved | velocity`)
+}
+
+test('each proposal stage requires the exact held draft and matching evidence', () => {
+  const { epic, tranche, first, second, state } = proposal()
+  for (const [i, step] of ['exercise', 'simplify', 'candidate'].entries()) {
+    const history = design(epic.plan, i + 1)
+    assert(checkCandidate(tranche, step, state, history).includes(hash(epic.plan)))
+    assert.throws(() => checkCandidate(tranche, step, state, design(epic.plan, i)), /Missing/)
+    assert.throws(() => checkCandidate(tranche, step, state, design('previous', i + 1)), /digest/)
+  }
+  assert.throws(() => checkCandidate(tranche, 'index', state.replace('blocked', '-')), /open and blocked/)
+  assert.throws(() => checkCandidate(tranche, 'index', state.replace('open', 'closed')), /open and blocked/)
+  for (const change of [
+    { lane: 'elsewhere' }, { parent: 'elsewhere' }, { labels: ['motion-v2'] }, { labels: ['motion-build'] },
+    { labels: [...second.labels, 'motion-spec'] }, { plan: 'Behavior: path | other' },
+    { plan: 'Behavior: swing\nBehavior: swing' }
+  ]) {
+    const invalid = { ...tranche, children: [first, { ...second, ...change }] }
+    assert.throws(() => checkCandidate(invalid, 'index', state))
+  }
+  first.labels.pop()
+  assert.throws(() => checkCandidate(tranche, 'candidate', state, design(epic.plan, 3)), /needs-design/)
+})
+
+test('lifting the hold and approving a child cannot bypass the current parent decision', () => {
+  const { epic, tranche, first } = proposal()
+  first.labels.pop()
+  const ticket = reviewed(first.plan)
+  const start = history => implementationPlan(tranche, history, first.id, ticket, 'A')
+  assert.throws(() => start(design(epic.plan, 3)), /Missing approved evidence on rigid/)
+  const prior = design(epic.plan)
+  assert.equal(start(prior), first.plan)
+  assert.throws(() => implementationPlan(tranche, prior, 'other', ticket, 'A'), /current tranche/)
+  epic.plan = 'Changed scope\n\n' + epic.plan
+  assert.throws(() => start({ ...prior, digest: hash(epic.plan) }), /changed/)
+  const current = design(epic.plan, 3)
+  assert.throws(() => start({ ...current, steps: [...prior.steps, ...current.steps] }), /approved/)
+  assert.equal(start(design(epic.plan)), first.plan)
+})
+
+test('a consumer keeps independent review while a tranche child cannot lose its decision by moving', () => {
+  const { first } = proposal()
+  const application = { id: 'bar', plan: 'Run on an installed package' }
+  const consumer = { ...first, id: 'bar.study', parent: 'bar', lane: 'shatter-consumer', labels: ['motion-build', 'motion-v2'] }
+  const start = (child, parent, verdict = first.plan) =>
+    implementationPlan({ epic: parent, children: [child] }, records(''), child.id, reviewed(child.plan, verdict), 'A')
+  assert.equal(start(consumer, application), first.plan)
+  assert.throws(() => start(consumer, application, 'previous'), /current plan/)
+  assert.throws(() => start({ ...consumer, labels: [] }, application), /build workflow/)
+  const id = 'candybar-motion-interactions-j9av'
+  const managed = { ...first, id: id + '.bwv', parent: id }
+  assert.throws(() => start(managed, { id, plan: 'Lost the contract' }), /Missing contract/)
+  assert.throws(() => start({ ...managed, parent: application.id }, application), /original parent/)
+})
+
+test('both gates detect a changed promise, even with an independently approved child plan', () => {
+  const { epic, first, second, tranche, state } = proposal()
+  for (const field of ['title', 'description', 'prompt', 'plan']) {
+    const change = { ...second, [field]: second[field] + '\nWeld the carriage to world space' }
+    const altered = { ...tranche, children: [first, change] }
+    assert.throws(() => checkCandidate(altered, 'candidate', state, design(epic.plan, 3)), /contents changed/)
+    assert.throws(() => implementationPlan(altered, design(epic.plan), second.id, reviewed(change.plan), 'A'), /contents changed/)
+  }
+  for (const change of [
+    { bytes: Buffer.from('Two free bodies') }, { path: 'alias.md' }, { children: [second, first] }, { children: [first] },
+    { epic: { ...epic, title: 'New proposal' } }, { epic: { ...epic, description: 'Static' } },
+    { epic: { ...epic, prompt: 'Static' } }
+  ]) {
+    assert.throws(() => implementationPlan({ ...tranche, ...change }, design(epic.plan), first.id, reviewed(first.plan), 'A'),
+      /contents changed/)
+  }
+})
+
+test('appended implementation notes require current child signoff and cannot change the behavior list', () => {
+  const { tranche, epic, first, state } = proposal()
+  const prior = first.plan
+  first.plan += '\n\n## Implementation notes\nMeasure velocity in the world frame.'
+  assert.throws(() => checkCandidate(tranche, 'candidate', state, design(epic.plan, 3)), /Implementation notes/)
+  const start = ticket => implementationPlan(tranche, design(epic.plan), first.id, ticket, 'A')
+  assert.throws(() => start(reviewed(first.plan, prior)), /current plan/)
+  assert.equal(start(reviewed(first.plan)), first.plan)
+  const valid = first.plan
+  first.plan = valid + '\nBehavior: Add an unreviewed spring'
+  assert.throws(() => start(reviewed(first.plan)), /behavior declarations/)
+  first.plan = valid.replace('Attach', 'Remove')
+  assert.throws(() => start(reviewed(first.plan)), /contents changed/)
 })
 
 // [LAW:behavior-not-structure] Use the installed Lit resolver, including its other layers.

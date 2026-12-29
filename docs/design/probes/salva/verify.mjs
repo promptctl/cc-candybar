@@ -81,11 +81,16 @@ for (const engine of [chromium, webkit]) {
     await click("shake");
     await click("save");
     assert.match(await page.locator("#saved").textContent(), /s$/);
-    await click("cut");
-    assert.ok(await page.locator("#cut").isDisabled());
+    await click("reverse");
+    await page
+      .locator("#speed")
+      .filter({ hasText: /^-[1-9]/ })
+      .waitFor({ timeout: 3000 });
+    await page.locator("label").filter({ hasText: "Clear" }).click();
     await click("restore");
-    assert.ok(await page.locator("#cut").isEnabled());
-    const normal = await page.evaluate(() => window.measure("drop", true));
+    assert.ok(await page.locator('input[value="skim"]').isChecked());
+    await click("reset");
+    const normal = await page.evaluate(() => window.measure("spin", true));
     await click("reset");
     const rect = await page.locator("canvas").boundingBox();
     const x = rect.x + rect.width * 0.43,
@@ -100,7 +105,7 @@ for (const engine of [chromium, webkit]) {
     await click("save");
     await page.locator("label").filter({ hasText: "10×" }).click();
     assert.match(await page.locator("#count").textContent(), /2,100/);
-    const dense = await page.evaluate(() => window.measure("drop", false));
+    const dense = await page.evaluate(() => window.measure("spin", false));
     console.log(engine.name(), "playback", JSON.stringify({ normal, dense }));
     await click("restore");
     assert.ok(await page.locator('input[value="water"]').isChecked());
@@ -110,7 +115,8 @@ for (const engine of [chromium, webkit]) {
     assert.ok(
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );
-    await click("miss");
+    await page.locator("label").filter({ hasText: "Clear" }).click();
+    await click("spin");
     const [loaded, remaining] = await page.evaluate(() =>
       window.disposeStudy(),
     );

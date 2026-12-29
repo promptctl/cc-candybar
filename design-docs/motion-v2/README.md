@@ -8,6 +8,10 @@ Start with [geometry and correspondence](CORE.DESIGN.md#38-geometry-and-correspo
 
 [Sparks and apparent heat](CORE.DESIGN.md#heat-as-a-visual-effect) are appearance controls. Visual realism and low cost guide the effect. A physical particle is only needed when its motion must affect the simulation.
 
+## Application design under review
+
+Review [A plate on a moving arm](INTERACTIONS.md), the proposed second tranche. The [twelve comparisons](application/comparison/README.md) explain the experiments behind it. Choose future work from the [capabilities in prerequisite order](application/discovery/ORDER.md). The [capability review](application/discovery/README.md) and [detailed choices](application/discovery/REGISTER.md) cover the wider search through Blender, Unreal Engine and Houdini. The [application study](application/README.md) and [worked example](application/LIVE-WORLD.md) follow a menu change through release, flight, interaction, reception and rest.
+
 ## Approved initial specification
 
 Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar-motion-contracts-21t5`. The [original revision](https://github.com/promptctl/cc-candybar/tree/e031de88c607ded248cfdf7dd7b777af2e1f4d46/design-docs/motion-v2) included the working process. Its five design files have revision `77ceebe644581655`. The process in EVOLUTION.md evolves separately. The examples describe behavior to prove during implementation.
@@ -20,7 +24,7 @@ Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar
 | [Conformance](CONFORMANCE.md) | All section 9 cases, [five live studies](CONFORMANCE.md#live-applications) and an independent combined application |
 | [Evolution](EVOLUTION.md) | How to challenge and simplify the model, record the review decision and refactor the whole codebase twice per behavior |
 
-Run `node scripts/check-motion.mjs approved` from the repository root to verify the initial handoff against the recorded decision. Run `node --test scripts/motion-workflow.test.mjs` to exercise the workflow checks with the installed Lit. Subsequent revisions follow the [evolution process](EVOLUTION.md).
+The illustrated trials now use a letterpress, a split star and a paddle wheel. Run `node scripts/check-motion.mjs` on this checkout for the current examples. To check the initial handoff against the recorded approval, run `node scripts/check-motion.mjs approved` on the original design files. Run `node --test scripts/motion-workflow.test.mjs` to exercise the workflow checks with the installed Lit. Subsequent revisions follow the [evolution process](EVOLUTION.md).
 
 ## Two independent codebases in this repository
 
@@ -41,9 +45,10 @@ Apply `motion-v2` and exactly one workflow label to each ticket. Use `motion-spe
 
 1. **Specify the foundation** (`candybar-motion-contracts-21t5`). Define the fundamental representations and participation contracts from the approved design and the behaviors the library has to support. Trace geometry, derived facts, retained state, relationships, views and external actions through the same contracts. Review what each participant supplies and what the world provides with Brandon before implementation.
 2. **Build the foundation in isolation** (`candybar-motion-foundation-lejn`, complete through [#1357](https://github.com/promptctl/cc-candybar/pull/1357)). Independently authored participants can compose in a running world, rest, wake and continue from saved state without a renderer or transition. Keep the checks for forbidden imports and independent builds and tests.
-3. **Build fundamental capabilities** (`candybar-motion-capabilities-0tz4`, approved). Start with our Rapier fork on `.xbz`. Watch a box fall, collide, settle and wake. Then measure and cut a planar part, locate a material point, apply an offset load, observe a solved impact and wake the part with a second strike. Show the moving part through the same small view and verify the same physical history headlessly. Removing a view leaves physics alone. Removing the floor can wake a sleeping body. The geometry also works without a solver. Brandon approved the [first tranche](CAPABILITIES.md) at Lit revision `59d4bfc6541b42826b32b35a0e8e6c15f944fffc5dff30e4d82b18899d710417`. [Run the supported box](../../packages/motion-v2/README.md#watch-a-supported-box).
+3. **Build fundamental capabilities** (`candybar-motion-capabilities-0tz4`, complete through [#1366](https://github.com/promptctl/cc-candybar/pull/1366)). Start with our Rapier fork on `.xbz`. Watch a box fall, collide, settle and wake. Then measure and cut a planar part, locate a material point, apply an offset load, observe a solved impact and wake the part with a second strike. Show the moving part through the same small view and verify the same physical history headlessly. Removing a view leaves physics alone. Removing the floor can wake a sleeping body. The geometry also works without a solver. Brandon approved the [first tranche](CAPABILITIES.md) at Lit revision `59d4bfc6541b42826b32b35a0e8e6c15f944fffc5dff30e4d82b18899d710417`. [Run the supported box](../../packages/motion-v2/README.md#watch-a-supported-box).
+4. **Connect, separate and interact** (`candybar-motion-interactions-j9av`, awaiting review). [The second proposal](INTERACTIONS.md) covers three fundamentals each for connections, fracture, particle populations and fields, followed by an independent public-package study. The [tranche planning skill](../../.agents/skills/motion-tranche/SKILL.md) follows the decisions from selection through review.
 
-Read [A cut part in motion](CAPABILITIES.md) for the proposed contracts and physical predictions. See the order with `lit children candybar-motion-capabilities-0tz4` and each ticket's plan with `lit show <id> --field plan`. The early mechanical test forces refusal after a native step. Matching pose and velocity alone can hide damaged solver history. Require the same subsequent sleep and wake decisions before expanding the integration.
+Read [A cut part in motion](CAPABILITIES.md) for the first tranche’s contracts and physical predictions. See proposed delivery order with `lit children candybar-motion-interactions-j9av` and each ticket's plan with `lit show <id> --field plan`. The early mechanical test forces refusal after a native step. Matching pose and velocity alone can hide damaged solver history. Require the same subsequent sleep and wake decisions before expanding the integration.
 
 ## How to use earlier work
 

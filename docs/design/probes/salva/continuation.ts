@@ -1,6 +1,14 @@
 import { rapier as R } from "../../../../packages/motion/src/ready";
 import { Playback } from "../../../../packages/motion/src/playback";
-import { Tank, hz, initial, tank, tagRadius, type TankState } from "./tank";
+import {
+  Tank,
+  hz,
+  initial,
+  tank,
+  paddleRadius,
+  reach,
+  type TankState,
+} from "./tank";
 
 type Case = "splash" | "pending" | "loaded" | "hand" | "replace";
 function same(a: ArrayLike<number>, b: ArrayLike<number>, label: string) {
@@ -23,7 +31,9 @@ export function trace(
   let replacement: R.FluidHandle | undefined;
   if (scenario === "replace") {
     const c = t.world.createCollider(
-      R.ColliderDesc.ball(tagRadius).setDensity(t.setup.density),
+      R.ColliderDesc.ball(paddleRadius)
+        .setTranslation(reach, 0)
+        .setDensity(t.setup.density),
       t.body,
     );
     pipeline.couple(c);
@@ -34,7 +44,7 @@ export function trace(
   for (let i = 0; i < 150; i++) {
     if (scenario === "hand" && i === 2) t.move(-0.15, 0.65);
     if (scenario === "hand" && i === 12) t.release();
-    if (i === 26) t.cut();
+    if (i === 26) t.spin(-1);
     if (i === 56) t.driveVessel("turn");
     // This first interval needs the fraction carried across the checkpoint.
     const previous = t.tick;
@@ -80,7 +90,7 @@ export async function continuations(source: string) {
         ticks(28);
         switch (scenario) {
           case "splash":
-            t.cut();
+            t.spin(1);
             ticks(70);
             break;
           case "pending":
@@ -136,6 +146,7 @@ export function branches() {
   a.current.driveVessel("shake");
   const saved = a.capture(14.125);
   let b = Playback.restore(structuredClone(saved), Tank.open, hz, 500);
+  const before = a.current.body.angvel();
   const invalid = new Error("failed draft");
   try {
     a.edit((t) => {
@@ -143,7 +154,7 @@ export function branches() {
       if (!drive || drive.kind !== "shake") throw Error("missing saved shake");
       Object.assign(drive.center, { 0: 0.5 });
       Object.assign(drive.pulls[0].uv, { 0: 0.7 });
-      t.cut();
+      t.spin(1);
       Object.assign(t.setup, { load: "dense" });
       t.liquid!.pipeline.removeFluid(t.liquid!.id);
       throw invalid;
@@ -154,7 +165,7 @@ export function branches() {
   }
   if (a.current.setup.load !== "water" || saved.state.setup.load !== "water")
     throw Error("draft changed load");
-  if (!a.current.joint) throw Error("draft leaked its cut");
+  if (a.current.body.angvel() !== before) throw Error("draft leaked its spin");
   a.advance(17);
   b.advance(502.875);
   if (a.current.tick !== 2 || b.current.tick !== 2)
@@ -165,9 +176,14 @@ export function branches() {
     b.current.world.takeSnapshot(),
     "rollback rigid",
   );
-  b.edit((t) => t.cut());
+  const held = a.current.body.angvel();
+  b.edit((t) => t.spin(1));
   b.advance(538);
-  if (b.current.joint || !a.current.joint || a.current.tick !== 2)
+  if (
+    b.current.body.angvel() < 1 ||
+    a.current.body.angvel() !== held ||
+    a.current.tick !== 2
+  )
     throw Error("branch leaked");
   a.current.dispose();
   b.current.dispose();
@@ -186,7 +202,8 @@ export function branches() {
   b.current.dispose();
 
   // Go to sleep on the first of three elapsed ticks, then wake after a long gap.
-  const last = tank({ ...initial, payload: "drop" });
+  const last = tank(initial);
+  last.spin(1);
   last.step();
   last.step();
   const playback = new Playback(last, Tank.open, hz, 0);

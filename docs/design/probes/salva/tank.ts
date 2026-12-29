@@ -17,20 +17,24 @@ export const hz = 120,
   fill = 0.42;
 export const area = width * height * fill,
   density = 1000;
-export const anchor = { x: 0, y: 2.2 },
-  length = 0.66,
-  tagRadius = 0.145;
+// [LAW:one-source-of-truth] The renderer and the coupled collider use the same four paddle centres.
+export const paddleRadius = 0.1,
+  reach = 0.36;
+export const paddles = Array.from({ length: 4 }, (_, i) => {
+  const angle = (i * Math.PI) / 2;
+  return { x: reach * Math.cos(angle), y: reach * Math.sin(angle), angle };
+});
 export const halfStage = 2.15,
   top = 2.32,
   floor = -wall;
 export type Load = "water" | "dense" | "ballast";
-export type Payload = "tag" | "drop" | "miss";
+export type Axle = "skim" | "clear";
 export interface Setup {
   readonly load: Load;
-  readonly payload: Payload;
+  readonly axle: Axle;
   readonly density: number;
 }
-export const initial: Setup = { load: "water", payload: "tag", density: 1750 };
+export const initial: Setup = { load: "water", axle: "skim", density: 1750 };
 
 function water(world: R.World, load: Exclude<Load, "ballast">) {
   const [columns, rows] = load === "water" ? [30, 7] : [100, 21];
@@ -95,42 +99,36 @@ export function tank(setup: Setup) {
       vessel,
     );
   }
-  const angle = -0.74;
-  const hanging = setup.payload === "tag";
+  const axle: Vec = [0, setup.axle === "skim" ? 0.835 : 1.12];
   const body = world.createRigidBody(
     dynamic()
-      .setTranslation(
-        hanging
-          ? anchor.x + length * Math.sin(angle)
-          : setup.payload === "miss"
-            ? 1.56
-            : 0.24,
-        hanging ? anchor.y - length * Math.cos(angle) : 1.98,
-      )
-      .setRotation(hanging ? angle : 0)
-      .setLinearDamping(hanging ? 0.95 : 0)
-      .setAngularDamping(hanging ? 1.4 : 9),
+      .setTranslation(...axle)
+      .setRotation(Math.PI / 4)
+      .setAngularDamping(1.6),
   );
-  const tag = world.createCollider(
-    R.ColliderDesc.ball(tagRadius)
-      .setDensity(setup.density)
-      .setRestitution(0.08),
+  for (const { x, y } of paddles) {
+    const paddle = world.createCollider(
+      R.ColliderDesc.ball(paddleRadius)
+        .setTranslation(x, y)
+        .setDensity(setup.density),
+      body,
+    );
+    liquid?.pipeline.couple(paddle);
+  }
+  // [LAW:decomposition] The axle travels with the vessel. The solid ballast
+  // occupies the same display plane but cannot block the wheel.
+  const axleJoint = world.createImpulseJoint(
+    constraint(
+      { kind: "pivot" },
+      { body: vessel, local: axle },
+      { body, local: [0, 0] },
+    ),
+    vessel,
     body,
+    true,
   );
-  liquid?.pipeline.couple(tag);
-  const joint = hanging
-    ? world.createImpulseJoint(
-        constraint(
-          { kind: "pivot" },
-          { body: origin, local: [anchor.x, anchor.y] },
-          { body, local: [0, length] },
-        ),
-        origin,
-        body,
-        true,
-      )
-    : undefined;
-  return new Tank(setup, world, origin, vessel, body, joint, liquid);
+  axleJoint.setContactsEnabled(false);
+  return new Tank(setup, world, origin, vessel, body, liquid);
 }
 
 type Drive<P> =
@@ -153,7 +151,6 @@ export interface TankState {
   origin: number;
   vessel: number;
   body: number;
-  joint?: number;
   drive?: Drive<Pull>;
   tick: number;
   quiet: number;
@@ -172,7 +169,6 @@ export class Tank {
     readonly origin: R.RigidBody,
     readonly vessel: R.RigidBody,
     readonly body: R.RigidBody,
-    public joint: R.ImpulseJoint | undefined,
     readonly liquid: ReturnType<typeof water> | undefined,
     saved?: TankState,
   ) {
@@ -216,7 +212,6 @@ export class Tank {
       origin: this.origin.handle,
       vessel: this.vessel.handle,
       body: this.body.handle,
-      joint: this.joint?.handle,
       drive: structuredClone(
         mapDrive(this.drive, (grip) => {
           const { partId, uv, handle } = pulls!.find((p) => p.id === grip.id)!;
@@ -245,9 +240,6 @@ export class Tank {
         world.getRigidBody(saved.origin),
         world.getRigidBody(saved.vessel),
         world.getRigidBody(saved.body),
-        saved.joint === undefined
-          ? undefined
-          : world.getImpulseJoint(saved.joint),
         liquid,
         saved,
       );
@@ -278,7 +270,7 @@ export class Tank {
       this.vessel.rotation(),
       b.x,
       b.y,
-      this.body.rotation() * tagRadius,
+      this.body.rotation() * (reach + paddleRadius),
     ]);
     if (xy) state.set(xy, 6);
     const last = this.reference;
@@ -295,12 +287,13 @@ export class Tank {
     }
     this.quiet = sum / state.length < 0.0025 ** 2 ? this.quiet + 1 : 0;
   }
-  cut() {
-    if (!this.joint) return;
-    this.world.removeImpulseJoint(this.joint, true);
-    this.joint = undefined;
-    this.body.setAngularDamping(9);
-    this.body.setLinearDamping(0);
+  // [LAW:verifiable-goals] The motor exchanges angular impulse with its mount.
+  // A second pulse aims for the requested speed even while the wheel spins.
+  spin(direction: -1 | 1) {
+    const impulse =
+      (direction * 10 - this.body.angvel()) * this.body.principalInertia();
+    this.body.applyTorqueImpulse(impulse, true);
+    this.vessel.applyTorqueImpulse(-impulse, true);
     this.wake();
   }
   private pull(local: Vec) {

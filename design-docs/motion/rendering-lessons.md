@@ -14,7 +14,7 @@ Evidence below comes from the [F07 code](https://github.com/promptctl/cc-candyba
 
 ### Start with one bit of text
 
-The [RichJS adapter](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/rich.ts) gets fitted lines, owners and spans from the same draw. It keeps the final anchor lookup for hit testing. For painting, it takes text out of the body runs and gives it to styled spans. That is enough for A17. A string by itself cannot tell the next renderer which cells belong to a powerline join, which run supplied the color or which glyphs belong on a broken piece.
+The [RichJS adapter](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/rich.ts) gets fitted lines, owners and spans from the same draw. It keeps the final anchor lookup for hit testing. For painting, it takes text out of the body runs and gives it to styled spans. That is enough for a short gauge label. A string by itself cannot tell the next renderer which cells belong to a powerline join, which run supplied the color or which glyphs belong on a broken piece.
 
 **Lesson.** Decide what survives text layout before deciding how to get ink onto a surface. Try a real joined segment, a wide character, a changing percentage and a two-line label on day one. Compare the visible cells, the action under the pointer and the physical surface in the gap. Picking a texture or glyph strategy first would quietly decide which of those questions the API can answer.
 
@@ -38,9 +38,9 @@ The [DOM presenter](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d
 
 ### Sharing the world is different from sharing a picture
 
-Water already reacts to Rapier. Fibers already react to the vane through moving air. Yet Crosswind draws water as a CSS polygon clipped into label spans, air and particles on a canvas, the [tow and rail](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/guides.ts) with positioned elements, and text on buttons. None of that tells the light where an occluding surface is or which way the water faces.
+Water already reacts to Rapier. Fibers already react to the vane through moving air. Yet Crosswind draws water as a CSS polygon clipped into label spans, air and particles on a canvas, and text on buttons. None of that tells the light where an occluding surface is or which way the water faces.
 
-**Lesson.** Work from one accepted set of surfaces, transforms, materials and sources. A second hand-maintained copy of the arrangement for shadows would drift under refit or drag. The decisive observation is whether an independently added receiver gets the right shadow when the vane moves, including when the shuttle is untouched.
+**Lesson.** Work from one accepted set of surfaces, transforms, materials and sources. A second hand-maintained copy of the arrangement for shadows would drift under refit or drag. The decisive observation is whether an independently added receiver gets the right shadow when the vane moves, even when the gauge is untouched.
 
 ### Writing a value and seeing a frame are separate events
 
@@ -58,7 +58,7 @@ On one M4 Max the runtime probe found that two session panels shared a budget of
 
 ### Measure where the work moved
 
-The [F07 timing record](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/README.md#check-behavior-and-cost-offscreen) covers two views. In 0.5.0 the first transfer took 1.3 ms p95 in the measured callbacks. The [normal release](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/tracers.ts) launches 36 pairs per view. The [busy run](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/browser/crosswind.ts) launches 180 pairs per view on the return trip. Those runs took 3.1 and 5.3 ms p95 respectively. The burst sizes count launches, including grains which may have left the scene before sampling ends. The callbacks stopped at rest. These are local observations of CPU work, excluding later browser paint.
+The [F07 timing record](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/README.md#check-behavior-and-cost-offscreen) covers two views. In 0.5.0 the first run took 1.3 ms p95 in the measured callbacks. The [normal release](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/tracers.ts) launches 36 pairs per view. The [busy run](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/browser/crosswind.ts) launches 180 pairs per view. Those runs took 3.1 and 5.3 ms p95 respectively. The burst sizes count launches, including grains which may have left the scene before sampling ends. The callbacks stopped at rest. These are local observations of CPU work, excluding later browser paint.
 
 **Lesson.** Reuse the interventions. Measure what gets rebuilt when only one digit changes, what gets uploaded when only the lamp moves, and what gets presented when the water keeps moving after the shell stops. A shorter JavaScript callback can simply mean the cost moved into a texture upload or later GPU work.
 

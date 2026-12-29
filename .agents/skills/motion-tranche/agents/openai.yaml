@@ -1,0 +1,4 @@
+interface:
+  display_name: "CandyMotion Tranche Planning"
+  short_description: "Select, research and plan fundamental motion capabilities"
+  default_prompt: "Use $motion-tranche to plan a CandyMotion tranche from the latest reviewed decisions and pause at the next review boundary."

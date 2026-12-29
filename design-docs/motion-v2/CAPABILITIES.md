@@ -229,6 +229,6 @@ The proposal and all eight Lit plans form one review candidate. They cover 29 ob
 
 The combined demonstration tests composition. It must require no additional runtime behavior. A missing capability belongs with the ticket that owns it.
 
-The specification files behind revision `77ceebe644581655` remain unchanged. Earlier CandyMotion implementations, APIs and physical models are excluded. Use the existing v2 contracts, our [Rapier fork](../motion/rapier-bindings.md) and new work written from scratch. The early probes used `@promptctl/rapier2d-compat@0.21.0-promptctl.10`.
+The first tranche used specification revision `77ceebe644581655`. Earlier CandyMotion implementations, APIs and physical models are excluded. Use the existing v2 contracts, our [Rapier fork](../motion/rapier-bindings.md) and new work written from scratch. The early probes used `@promptctl/rapier2d-compat@0.21.0-promptctl.10`.
 
 Brandon reviews the combined proposal before implementation. At each ticket, check the plan against the actual preceding delivery. An independent reviewer must challenge its current digest before code. Each observable behavior gets a working revision and two fresh [whole-application passes](EVOLUTION.md#the-full-pass) before the next. The reviewer examines both comparisons and the proposed commit directly. Check the installed consumer with `npm --prefix packages/motion-v2 test`, run `npm run check:motion` and the root typecheck and lint. The last proof belongs to an independent author given the installed public package, approved contracts and physical problem.

@@ -79,7 +79,7 @@ function installConsumer(site: string) {
     ["undo", "Undo a collision"],
     ["stop", "Change a moving stop’s speed"],
     ["hang", "Hang one control from another"],
-    ["tow", "Cut a moving tow"],
+    ["press", "Fire a letterpress punch"],
     ["beam", "Bend a loaded strip"],
     ["heat", "Cool a heated control"],
     ["light", "Light neighboring controls"],
@@ -193,7 +193,7 @@ function installConsumer(site: string) {
     export { movingStop } from "./stop";
     export { pinJob } from "./undo";
     export { hangTag } from "./hang";
-    export { tow } from "./tow";
+    export { typePress, stamped } from "./press";
     export { suspendLoad } from "./beam";
     export { heatRow } from "./heat";
     export { lightRow } from "./light";

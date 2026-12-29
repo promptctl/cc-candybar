@@ -29,7 +29,7 @@ async function start() {
   let held: number | undefined;
   let saved: SavedPlayback<TankState> | undefined;
   const animation = display(window, frame);
-  const cut = document.querySelector<HTMLButtonElement>("#cut")!;
+  const speed = byId("speed");
   const pause = byId("pause");
   const save = document.querySelector<HTMLButtonElement>("#save")!;
   const restore = document.querySelector<HTMLButtonElement>("#restore")!;
@@ -40,6 +40,7 @@ async function start() {
     advance();
     const t = playback.current;
     painter.draw(t, t.positions(), t.setup.density < 1000);
+    speed.textContent = t.body.angvel().toFixed(1) + " rad/s";
     const label = playback.status;
     if (state.textContent !== label) state.textContent = label;
     graph.frame(t.tick);
@@ -48,7 +49,6 @@ async function start() {
   }
   function refresh() {
     pause.textContent = playback.status === "Paused" ? "Resume" : "Pause";
-    cut.disabled = !playback.current.joint;
     animation.schedule();
   }
   function wake() {
@@ -71,7 +71,7 @@ async function start() {
     byId("count").textContent = t.liquid
       ? (t.positions()!.length / 2).toLocaleString("en-US") + " particles"
       : "Rigid ballast";
-    for (const name of ["load", "density"] as const) {
+    for (const name of ["load", "density", "axle"] as const) {
       document.querySelector<HTMLInputElement>(
         `input[name="${name}"][value="${t.setup[name]}"]`,
       )!.checked = true;
@@ -96,14 +96,13 @@ async function start() {
       playback.current.driveVessel(id);
       wake();
     });
-  on("cut", () => {
-    advance();
-    playback.edit((draft) => draft.cut());
-    wake();
-  });
-  for (const payload of ["drop", "miss"] as const)
-    on(payload, () => reset({ ...playback.current.setup, payload }));
-  on("reset", () => reset({ ...playback.current.setup, payload: "tag" }));
+  for (const id of ["spin", "reverse"] as const)
+    on(id, () => {
+      advance();
+      playback.edit((draft) => draft.spin(id === "spin" ? 1 : -1));
+      wake();
+    });
+  on("reset", () => reset(playback.current.setup));
   on("save", () => {
     saved = playback.capture(performance.now());
     byId("saved").textContent =
@@ -136,7 +135,7 @@ async function start() {
       const load = selector("load");
       reset({
         load: load === "dense" || load === "ballast" ? load : "water",
-        payload: "tag",
+        axle: selector("axle") === "clear" ? "clear" : "skim",
         density: Number(selector("density")),
       });
     },
