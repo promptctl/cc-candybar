@@ -18,6 +18,8 @@ export {
   assembly,
   type Body,
   type BodyEdit,
+  type BodyId,
+  type BodyImpulse,
   type Assembly,
   type Box,
   type Scene,

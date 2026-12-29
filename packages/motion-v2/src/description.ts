@@ -4,10 +4,17 @@ export type Operation<Input, Output> = (input: Input) => Output;
 // [LAW:composability] The receiving domain determines how compatible inputs
 // combine. Evaluating this operation only proposes a result.
 type Batch<T> = readonly [T, ...T[]];
-export interface Receiver<Input, Result> {
+export interface Receiver<
+  Input,
+  Result,
+  Outputs extends readonly unknown[] = readonly unknown[],
+> {
   readonly receive: Operation<Batch<Input>, Result>;
   // An impossible command must not enter an inbox and poison every retry.
-  readonly validateSubmission?: (value: Input) => undefined;
+  readonly validateSubmission?: (
+    value: Input,
+    output: <K extends number>(index: K) => Outputs[K],
+  ) => undefined;
   readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 

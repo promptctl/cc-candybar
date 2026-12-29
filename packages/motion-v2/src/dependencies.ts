@@ -15,6 +15,7 @@ import type { PreparedEvolution } from "./evolution.js";
 import type {
   Applied,
   Incoming,
+  Proposed,
   Delivery,
   Submission,
 } from "./contribution.js";
@@ -50,6 +51,19 @@ function listening<W extends symbol>(
   needs = "needs" in step.rule ? step.rule.needs : undefined,
 ) {
   return !needs || listens(needs, input);
+}
+// Validate against the selected destinations of this receiver in
+// the proposed revision. A single write can invalidate an earlier input.
+function destinations<W extends symbol>(
+  step: Calculation<W>,
+  read: Proposed<W>,
+) {
+  return (index: number) => {
+    const output = step.outputs[index];
+    const source = output && read(output.reading);
+    if (!source) throw Error("inactive output");
+    return output.select(source.read());
+  };
 }
 export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   let plan = empty<W>();
@@ -120,6 +134,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
       prior: Sample<W>,
       retiring: ReadonlySet<Lifetime<W>>,
+      read: Proposed<W>,
       overrides:
         | ((target: Reading<W, unknown>, coverage: Span | undefined) => boolean)
         | undefined,
@@ -137,8 +152,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               changedOutput = true;
               continue;
             }
+            if (!overrides?.(reading, output.coverage)) continue;
+            if ("receiving" in writer.rule)
+              writer.rule.receiving?.checkPending(destinations(writer, read));
             if (
-              overrides?.(reading, output.coverage) &&
               differs(
                 output,
                 () => prior(output)(),
@@ -212,8 +229,8 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               target: request.to,
               role: "receiver",
             } as const;
-          request.prepare = (check) =>
-            resolved.inbox.accept(request.capture, () => {
+          request.prepare = (check) => {
+            const accepted = resolved.inbox.accept(request.capture, () => {
               check();
               // A nested topology edit can retire the selected receiver.
               // A receiver declared in this edit is still provisional.
@@ -223,6 +240,13 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 added.includes(resolved.step)
               );
             });
+            if (accepted?.validate) {
+              const { validate } = accepted;
+              request.validate = (read) =>
+                validate(destinations(resolved.step, read));
+            }
+            return accepted?.item;
+          };
         }
       if (!next) return undefined;
       const ordered = order(next);

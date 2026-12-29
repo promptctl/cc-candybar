@@ -2,7 +2,14 @@ import type { Span } from "./coverage.js";
 import type { AdvanceNeed } from "./needs.js";
 import type { Exchange } from "./evolution.js";
 import { checkedAccess, savedData, attempt, Unsupported } from "./provision.js";
-import type { Identity, Lifetime, Local, Receiving } from "./access.js";
+import type {
+  Identity,
+  Lifetime,
+  Local,
+  Receiving,
+  Read,
+  Reading,
+} from "./access.js";
 import type { Interval, Receiver } from "./description.js";
 import { hold, isScalar, type Capture } from "./values.js";
 
@@ -31,7 +38,11 @@ export interface Contribution<W extends symbol> extends Path<W> {
   readonly source: string;
   readonly read: () => unknown;
 }
+export type Proposed<W extends symbol> = (
+  ref: Reading<W, unknown>,
+) => Read<unknown> | undefined;
 export interface Incoming<W extends symbol> {
+  validate?: (read: Proposed<W>) => void;
   readonly to: Lifetime<W>;
   readonly capture: () => Contribution<W>;
   prepare?: (check: () => void) => Contribution<W> | undefined;
@@ -175,10 +186,11 @@ export interface Outstanding {
   readonly origin: Submission<symbol>["origin"];
   readonly amount: unknown;
 }
-export function inbox<W extends symbol, Q = unknown>(
-  owner: Lifetime<W>,
-  receiver: Receiver<Q, unknown>,
-) {
+export function inbox<
+  W extends symbol,
+  Q = unknown,
+  T extends readonly unknown[] = readonly unknown[],
+>(owner: Lifetime<W>, receiver: Receiver<Q, unknown, T>) {
   const pending: Array<Submission<W>> = [];
   function copy(amount: unknown) {
     if (isScalar(amount)) return amount;
@@ -190,19 +202,40 @@ export function inbox<W extends symbol, Q = unknown>(
       );
     return policy.exact(amount as Q);
   }
+  const validate = receiver.validateSubmission;
+  function check(value: unknown, select: (index: number) => unknown) {
+    let current: typeof select | undefined = select;
+    try {
+      attempt(owner, () =>
+        Reflect.apply(validate!, receiver, [
+          value,
+          (index: number) => {
+            if (!current) throw Error("completed submission");
+            return current(index);
+          },
+        ]),
+      );
+    } finally {
+      current = undefined;
+    }
+  }
   return {
+    checkPending(select: (index: number) => unknown) {
+      if (validate)
+        for (const { offer } of pending)
+          check(attempt(owner, offer.read), select);
+    },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
       const item = capture();
       if (!live()) return;
-      const validate = receiver.validateSubmission;
-      if (validate) {
-        if (!live()) return;
-        const value = item.read() as Q;
-        if (!live()) return;
-        Reflect.apply(validate, receiver, [value]);
-      }
-      return live() ? item : undefined;
+      if (!validate) return { item };
+      const value = item.read();
+      if (!live()) return;
+      return {
+        item,
+        validate: (select: (index: number) => unknown) => check(value, select),
+      };
     },
     snapshot(): Outstanding[] {
       return pending.map(({ offer, origin }) => ({
@@ -251,7 +284,7 @@ export function inbox<W extends symbol, Q = unknown>(
 
 // Admission paired each quantity with this receiver. Keep each attempt's
 // working copies separate from the pending input and accepted report.
-export function reduction<Q, R>(receiver: Receiver<Q, R>) {
+export function reduction<Q, R>(receiver: Pick<Receiver<Q, R>, "receive">) {
   const receive = receiver.receive;
   return (values: readonly unknown[]) => {
     if (!values.length) return undefined;
