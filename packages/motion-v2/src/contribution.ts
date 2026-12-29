@@ -35,6 +35,13 @@ interface Ends<End> {
 }
 export type Path<W extends symbol> = Ends<Lifetime<W>>;
 export type Recipients<W extends symbol> = Ends<Identity<W>>;
+// A missing input prevents calculation. A measured zero remains a quantity.
+export const skipContribution = Symbol.for(
+  "@promptctl/candymotion/skip-contribution",
+);
+export type SupplyProjection<Args extends unknown[], I> = (
+  ...values: [...Args, Interval]
+) => I | typeof skipContribution;
 export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait";
@@ -61,10 +68,12 @@ export interface Delivery<W extends symbol> {
   readonly needs: readonly AdvanceNeed[];
 }
 
-export function sender<W extends symbol, Q, Sample>(
+export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
   path: Path<W>,
   supply: Supply<Q>,
-  run: (sample: Sample, check: () => void, interval: Interval) => Q,
+  select: (sample: Sample, check: () => void) => Args,
+  project: SupplyProjection<Args, I>,
+  operation: (value: I) => Q,
   policy: Capture<Q>,
   get: ReturnType<typeof checkedAccess>,
 ) {
@@ -74,7 +83,10 @@ export function sender<W extends symbol, Q, Sample>(
     path,
     needs: [],
     send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
-      const amount = run(sample, check, interval);
+      const input = project(...select(sample, check), interval);
+      check();
+      if (input === skipContribution) return { needs: [] };
+      const amount = operation(input);
       check();
       const choice = Reflect.apply(decide, supply, [amount]);
       check();

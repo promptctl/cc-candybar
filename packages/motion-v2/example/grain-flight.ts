@@ -194,8 +194,15 @@ for (const n of [108, 216]) {
   let reads = 0,
     visits = 0;
   function countedRows(store = addressed()): GrainRows {
+    const other = {
+      sample() {
+        throw Error("unrelated provider operation");
+      },
+    };
+
     return {
       ...store,
+      ...other,
       copy: () => countedRows(store.copy()),
       visit(use) {
         store.visit((name, x, y) => {
@@ -230,6 +237,7 @@ for (const n of [108, 216]) {
     reads !== 1 ||
     active.count() !== 1 ||
     reading(after, id).join() !== "0.25,0,1,0" ||
+    reading(after, after.member(0)!).join() !== "0,0,0,0" ||
     reading(before, id).join() !== "0,0,1,0"
   )
     throw Error("swept stationary grains");

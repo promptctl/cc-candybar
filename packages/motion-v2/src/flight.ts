@@ -136,42 +136,23 @@ function visitFlight(
   accelerates: boolean,
   apply: (name: number, x: number, y: number, vx: number, vy: number) => void,
 ) {
-  let active: typeof apply | undefined = apply;
-  function advance(n: number, x: number, y: number, vx: number, vy: number) {
-    if (!active) throw Error("finished grain traversal");
-    active(n, x, y, vx, vy);
+  const pair = { x: 0, y: 0 };
+  // Only gravity or another rule that acts at rest needs all positions.
+  if (!accelerates) {
+    speeds.visit((name, vx, vy) => {
+      const position = rows.get(name, pair);
+      if (!position) throw Error("missing grain position");
+      apply(name, position.x, position.y, vx, vy);
+    });
+    return;
   }
+  let active: typeof apply | undefined = apply;
   try {
-    // Gravity can start every grain. In its absence the non-zero velocities
-    // already give the complete set of positions this interval can change.
-    if (accelerates) {
-      let x = 0,
-        y = 0;
-      const moving = (n: number, vx: number, vy: number) =>
-        advance(n, x, y, vx, vy);
-      rows.visit((name, px, py) => {
-        x = px;
-        y = py;
-        if (!speeds.sample(name, moving)) advance(name, x, y, 0, 0);
-      });
-    } else {
-      let vx = 0,
-        vy = 0;
-      const position = (n: number, x: number, y: number) =>
-        advance(n, x, y, vx, vy);
-      speeds.visit((name, ux, uy) => {
-        vx = ux;
-        vy = uy;
-        if (rows.sample) {
-          if (!rows.sample(name, position))
-            throw Error("missing grain position");
-        } else {
-          const at = rows.get(name);
-          if (!at) throw Error("missing grain position");
-          position(name, at.x, at.y);
-        }
-      });
-    }
+    rows.visit((name, x, y) => {
+      if (!active) throw Error("finished grain traversal");
+      const v = speeds.get(name, pair);
+      active(name, x, y, v?.x ?? 0, v?.y ?? 0);
+    });
   } finally {
     active = undefined;
   }

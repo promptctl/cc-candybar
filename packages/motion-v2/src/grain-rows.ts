@@ -3,9 +3,13 @@
 export type VisitRow = (number: number, x: number, y: number) => void;
 export interface GrainRows {
   copy(): GrainRows;
-  get(name: number): { readonly x: number; readonly y: number } | undefined;
+  // A packed provider may fill the optional scratch pair. The returned
+  // coordinates are read before any subsequent row access.
+  get(
+    name: number,
+    into?: { x: number; y: number },
+  ): { readonly x: number; readonly y: number } | undefined;
   visit(read: VisitRow): void;
-  sample?(name: number, take: VisitRow): boolean;
   put(name: number, x: number, y: number): void;
   remove(name: number): void;
 }
@@ -63,20 +67,15 @@ export class PackedGrains implements GrainRows {
   get size() {
     return this.#order.names.length;
   }
-  sample(name: number, take: VisitRow) {
-    const slot = this.#order.slots.get(name);
-    if (slot === undefined) return false;
-    const { data } = this.#blocks[page(slot)]!,
-      i = start(slot);
-    take(name, data[i]!, data[i + 1]!);
-    return true;
-  }
-  get(name: number) {
+  get(name: number, into?: { x: number; y: number }) {
     const slot = this.#order.slots.get(name);
     if (slot === undefined) return undefined;
     const { data } = this.#blocks[page(slot)]!,
       i = start(slot);
-    return { x: data[i]!, y: data[i + 1]! };
+    const point = into ?? { x: 0, y: 0 };
+    point.x = data[i]!;
+    point.y = data[i + 1]!;
+    return point;
   }
   visit(read: VisitRow) {
     const { names } = this.#order;

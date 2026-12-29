@@ -557,7 +557,9 @@ The default storage packs coordinates into blocks of 32 pairs of doubles.
 Snapshots share unchanged blocks and the slot index. A sparse edit copies
 the affected blocks. Changing membership also copies the indexes. Supply an empty
 `GrainRows` template for a different layout. Its `copy()` must give the owner
-independently writable data. The provider addresses rows by local number and
+independently writable data. A lookup returns coordinates for the requested
+number. A provider may reuse the optional second argument of `get` to
+return a pair without allocating a record. The provider addresses rows by local number and
 owns compaction. `example/grains.ts` admits both layouts in one world and
 removes their emitter.
 
@@ -647,6 +649,16 @@ method at admission and copies each result before sampling another grain.
 A refusal leaves the last accepted frame and its velocities intact.
 `example/grain-flight.ts` exercises different step sizes, storage layouts,
 independent stops and a rejected step followed by a retry.
+
+For a clocked birth, take the second result of `flight` as the receiving
+port. Send a `Launch` with `draft.contribute` and `captureLaunch`. The
+population advances existing rows, then adds the newborn at the end of that
+interval. The first flight begins on the next interval. In
+`example/rapier-launch.ts` a scheduled input arms the emitter at tick 3.
+Its contribution reads the spinning mark's current pose at tick 4, inherits
+`pointVelocity` there and adds a kick in world axes. The emitter can then
+leave without changing the flight. A direct queued launch reserves its local
+number until delivery. See `example/grain-arrival.ts` for competing senders.
 
 ## Propose inputs to a receiver
 
@@ -774,7 +786,12 @@ For a two-way transfer give `draft.transfer` the pair `{ from, to }`.
 Both receivers consume `Flow<Q>`. They see separate views of one amount
 with directions `"debit"` and `"credit"`. If either refuses, the whole
 interval remains unspent. The transfer record identifies both ends.
-The projection gets the actual interval after its declared readings.
+For both contributions and transfers, the projection gets the actual
+interval after its declared readings. It can return `skipContribution` when
+a required sample is absent or an emission is not due. This skips the
+operation and the supply decision until an input changes. If a measurement
+returns zero, the supply decides whether to deliver it. `example/exchange.ts`
+shows both cases with the same receivers.
 In `example/exchange.ts` drag samples air at the interval start and uses
 its duration. A prescribed wind needs only the one-way form.
 

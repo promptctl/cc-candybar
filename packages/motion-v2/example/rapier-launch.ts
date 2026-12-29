@@ -7,7 +7,7 @@ import {
   worldPoint,
   type Flight,
   type Launch,
-  type Receiving,
+  skipContribution,
   type GrainId,
 } from "@promptctl/candymotion";
 import { type Pose } from "@promptctl/candymotion/rapier";
@@ -18,12 +18,6 @@ import { ms } from "./drive.js";
 import { result } from "./result.js";
 
 const scope = Symbol("sparks");
-type Timed = Launch & { due: boolean };
-function source<W extends symbol>(
-  port: Receiving<W, Launch>,
-): Receiving<W, Timed> {
-  return port;
-}
 function close(
   actual: readonly number[],
   expected: readonly number[],
@@ -70,18 +64,19 @@ function fire(
   result(w.set(cloud, { kind: "emit", grains: [launch(1, 1)] }));
   const read = () => result(w.read(cloud));
   const old = read().member(1)!;
+  let measurements = 0;
   const [gate, sender] = result(
     w.edit((d) => {
       const armed = d.install<boolean>({ id: Symbol("clock"), initial: false });
       d.at({ unit: "simulation tick", value: armAt }, "arm", armed, () => true);
       const send = d.contribute(
-        source(port),
-        { source: "spark", decide: (a) => (a.due ? "once" : "wait") },
-        ({ p, due }: { p: Pose; due: boolean }) => {
+        port,
+        { source: "spark", decide: () => "once" },
+        (p: Pose) => {
+          measurements++;
           const velocity = pointVelocity(p, mark);
           return {
             number: 0,
-            due,
             at: worldPoint(p, mark),
             velocity: { ...velocity, xPerSecond: velocity.xPerSecond + 1 },
           };
@@ -91,11 +86,9 @@ function fire(
           arm: accepted(armed),
           pose: current(state, (f) => f.get(id), Object.is),
         },
-        (ready, p, interval) => ({
-          p: p!,
-          due: ready && interval.end.value === 4,
-        }),
-        (a) => ({ ...captureLaunch(a), due: a.due }),
+        (ready, p, interval) =>
+          ready && p && interval.end.value === 4 ? p : skipContribution,
+        captureLaunch,
       );
       return [armed, send] as const;
     }),
@@ -105,7 +98,12 @@ function fire(
   result(first);
   const before = read(),
     previous = pose();
-  if (first.transfers.length || before.member(0) || first.tick.value !== 3)
+  if (
+    measurements ||
+    first.transfers.length ||
+    before.member(0) ||
+    first.tick.value !== 3
+  )
     throw Error("early start");
   close(sample(before, old), [0.3, -0.09, 1, -0.6]);
   if (!turned)
@@ -208,8 +206,11 @@ function fire(
   ]);
   result(
     w.edit((d) => {
-      d.withdraw(sender);
-      d.withdraw(gate);
+      // A live sender can lose its source. A withdrawn one has no future use.
+      if (!keyed) {
+        d.withdraw(sender);
+        d.withdraw(gate);
+      }
       d.set(state, { kind: "remove", id });
       return [] as const;
     }),
@@ -217,6 +218,7 @@ function fire(
   const next = veto || changedRate ? w.time.elapse(ms(90)) : w.time.advance(1);
   result(next);
   if (
+    measurements !== (veto ? 2 : 1) ||
     next.tick.value !== 5 ||
     next.transfers.length ||
     pose() ||

@@ -1,6 +1,7 @@
 import {
   accepted,
   createTimedWorld,
+  skipContribution,
   type Flow,
   type Interval,
   type Receiver,
@@ -122,6 +123,60 @@ const invalid = w.edit((d) => {
 });
 if (invalid.accepted) throw Error("self exchange");
 
+// A missing partner has no impulse measurement. A present partner can
+// measure zero, which reaches both owners and has a transfer record.
+{
+  const partner = result(
+    w.install<number | undefined>({ id: Symbol(), initial: undefined }),
+  );
+  let measurements = 0;
+  const beforeA = a.calls,
+    beforeB = b.calls;
+  const [sender] = result(
+    w.edit(
+      (d) =>
+        [
+          d.transfer(
+            route,
+            always,
+            (speed: number) => {
+              measurements++;
+              return impulse(speed);
+            },
+            [0],
+            [accepted(partner)],
+            (v) => v ?? skipContribution,
+            copy,
+          ),
+        ] as const,
+    ),
+  );
+  const absent = w.time.advance(1);
+  result(absent);
+  if (
+    measurements ||
+    absent.transfers.length ||
+    a.calls !== beforeA ||
+    b.calls !== beforeB ||
+    w.time.wake
+  )
+    throw Error("measured missing partner");
+  result(w.set(partner, 0));
+  const present = w.time.advance(1);
+  result(present);
+  if (
+    measurements !== 1 ||
+    present.transfers.length !== 1 ||
+    a.calls !== beforeA + 1 ||
+    b.calls !== beforeB + 1 ||
+    (present.transfers[0]!.amount as Impulse).value !== 0 ||
+    a.amount !== 6 ||
+    b.amount !== 5
+  )
+    throw Error("missing zero measurement");
+  result(w.withdraw(sender));
+  result(w.withdraw(partner));
+}
 const times: number[] = [];
 const wind: Air = {
   sample(_point, time) {
@@ -278,7 +333,7 @@ void wrong;
         [accepted(x)],
         (n) => n,
       );
-      if (false) {
+      const incompatible = () => {
         // @ts-expect-error A numeric inlet does not take a directed flow.
         d.transfer(
           { from, to },
@@ -288,7 +343,8 @@ void wrong;
           [accepted(x)],
           (n) => n,
         );
-      }
+      };
+      void incompatible;
     }),
   );
   const tick = live.time.advance(1);
