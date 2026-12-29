@@ -28,6 +28,7 @@ const root = mkdtempSync(join(tmpdir(), "shatter-"));
 try {
   cpSync("scripts/bar-web/fonts", root, { recursive: true });
   cpSync("src/window-app/panel.css", join(root, "panel.css"));
+  cpSync("src/window-app/pointer.css", join(root, "pointer.css"));
   writeFileSync(
     join(root, "index.html"),
     `<!doctype html><meta charset=utf-8><link rel="stylesheet" href="panel.css"><body><main></main><script src="bench.js"></script>`,

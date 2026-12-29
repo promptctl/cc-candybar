@@ -25,7 +25,7 @@ import {
 import { cellLen } from "@promptctl/rich-js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import type { PanelRow, PanelRun } from "../render/picture.js";
-import { motionOf } from "../render/part.js";
+import { motionOf, partOf, placementIdentity } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
 import { menuStyle, type ShatterStyle } from "./shatter-style.js";
 import { hashUtf16 } from "../utils/seed.js";
@@ -53,6 +53,15 @@ export function device() {
     );
   }
   return shared;
+}
+
+// A row can start with a join. Only its bodies carry the fitted row name.
+function menuName(runs: readonly PanelRun[]) {
+  for (const run of runs) {
+    const part = partOf(run);
+    if (part?.kind === "body") return part.menuRow ?? "";
+  }
+  return "";
 }
 
 // [LAW:one-source-of-truth] A colour boundary can vanish during a press.
@@ -447,13 +456,14 @@ export function controls(
           ? CLAUDE_STATUSLINE_INSET * terminalWidth + "px"
           : "";
         const base = original[y]?.runs ?? [];
+        const menuRow = role === "menu" ? menuName(base) : undefined;
         const preview = participates(role, y);
         const line = labels(y, runs, base, !!terminalWidth);
         line.forEach((label, x) => {
           const { index, text } = label;
           const [run] = label.runs;
           const owner = base[index];
-          const key = role === "menu" ? "@menu/" + label.owner : label.owner;
+          const key = placementIdentity(label.owner, menuRow);
           let segment = segments.get(key);
           if (!segment) {
             segment = {

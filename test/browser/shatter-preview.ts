@@ -245,6 +245,32 @@ async function exercise() {
       throw Error("The second glyph kept stale paint on frame " + frame);
   }
   const idle = panel.idle() && at(50, 55)?.action === "piece";
+  // Two menus hung from the same placement can be opened in either order.
+  const drop = (name: string): PanelRow => ({
+    role: "menu",
+    runs: [
+      {
+        ...row("menu", name, name).runs[0]!,
+        [partKey]: { kind: "body", key: "tester", menuRow: name },
+      },
+    ],
+  });
+  const lower = drop("endcaps");
+  panel.show([lower, body]);
+  clock.turn(16);
+  const retained = bar.querySelector('[data-action="endcaps"]');
+  for (const drops of [[drop("theme"), lower], [lower]]) {
+    panel.show([...drops, body]);
+    clock.turn(16);
+    if (
+      !retained ||
+      bar.querySelector('[data-action="endcaps"]') !== retained ||
+      at(8, drops.length * 22 - 11)?.action !== "endcaps"
+    )
+      throw Error(
+        "Inserting or closing a sibling menu replaced the retained control",
+      );
+  }
   panel.dispose();
   return JSON.stringify({
     before,

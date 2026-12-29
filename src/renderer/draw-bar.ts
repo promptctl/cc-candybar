@@ -32,7 +32,11 @@ import {
 import { hookSectionsError } from "../daemon/foundations/hook-sections.js";
 import { rateLimitsSeen } from "../daemon/foundations/sightings.js";
 import { type SessionId } from "../daemon/foundations/session-id";
-import type { EffectId } from "../renderer-interface/interface";
+import type {
+  EffectId,
+  RendererDiagnostics,
+} from "../renderer-interface/interface";
+import type { TurnLog } from "./turn-log.js";
 import { repoQuestions } from "../config/repo-question";
 import {
   writableRoles,
@@ -198,7 +202,7 @@ export interface RendererParts {
 // refreshes no source — the collector's triggers made those refreshes,
 // and an event, never a frame, opened the view it draws.
 export function windowFrame(
-  parts: RendererParts,
+  parts: RendererParts & { readonly turnLog: TurnLog },
   session: SessionId,
   readings: Readings,
   pointer: Pointer,
@@ -208,7 +212,7 @@ export function windowFrame(
   startupSeed?: number;
   preview?: WindowPreview;
   sample?: SceneSample;
-  commit(shown?: (events: readonly DaemonEvent[]) => void): void;
+  commit(shown?: (events: readonly DaemonEvent[]) => void): RendererDiagnostics;
 } | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
   // turns draw. An attached WebKit view owns neither a copy nor a feed.
@@ -242,13 +246,16 @@ export function windowFrame(
           : undefined,
       preview: drawn.preview,
       sample,
-      // The panel accepts the frame after this draw returns. A new clock
-      // checkpoint can wake the feed, which reads the accepted frame's tick.
+      // The panel accepts the frame between renderer turns. The receipt
+      // owns its startup diagnostics and the tick of the frame it accepts.
       commit: (shown) =>
-        parts.time.during(readings, () => {
-          const accepted = deliver(parts, { order, candidate, clickShown });
-          if (accepted && eventsShown) shown?.(eventsShown);
-        }),
+        parts.turnLog.during(() =>
+          parts.time.during(readings, () => {
+            const accepted = deliver(parts, { order, candidate, clickShown });
+            if (accepted && eventsShown) shown?.(eventsShown);
+            return {};
+          }),
+        ),
     };
   });
 }

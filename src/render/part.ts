@@ -45,6 +45,14 @@ export function bodyOf(run: FittedRun) {
   return part?.kind === "body" ? part.key : undefined;
 }
 
+// Several drops can belong to the same placement. Reflow moves the
+// controls and their artwork together without changing their identity.
+export function placementIdentity(owner: string, menuRow?: string) {
+  return menuRow === undefined
+    ? owner
+    : "@menu/" + JSON.stringify([menuRow, owner]);
+}
+
 // [LAW:one-source-of-truth] A motion reading belongs to its fitted body.
 // Reading a separator can never create another copy of a meter.
 export function motionOf(run: FittedRun): FittedWebMotion | undefined {

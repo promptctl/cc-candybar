@@ -1,3 +1,4 @@
+import { placementIdentity } from "../render/part.js";
 import type { Segment } from "./shatter-layout.js";
 import {
   shatterMotion,
@@ -45,7 +46,7 @@ function changing(layout: readonly Label[], other: readonly Label[]) {
 }
 
 function identity({ menuRow, segment }: Label) {
-  return JSON.stringify([menuRow, segment.group]);
+  return placementIdentity(segment.group, menuRow);
 }
 
 const hidden: Retained = { kind: "hidden", scramble: false };

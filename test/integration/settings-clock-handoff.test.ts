@@ -2,7 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Timeline } from "@promptctl/rich-js";
-import { POLLING, MOVING_FPS, UNFOLLOWED_FEEDS } from "../../src/config/lanes";
+import { POLLING, UNFOLLOWED_FEEDS } from "../../src/config/lanes";
+import { WINDOW_FPS } from "../../src/render/encodings";
 import { SETTINGS_TRANSITION_KEY } from "../../src/config/reserved-names";
 import { originKey } from "../../src/config-hint";
 import { textOf } from "../../src/render/frame";
@@ -179,7 +180,7 @@ test("a WebKit presentation uses its accepted feed cadence and queues just one s
   expect(sessionState.drain()).toEqual([]);
   expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "native", fps: 1, source: "cold" });
   frame.commit();
-  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "web", fps: MOVING_FPS, source: "accepted" });
+  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "web", fps: WINDOW_FPS, source: "accepted" });
   const [write] = sessionState.drain();
   if (write?.store !== "session-state")
     throw Error("missing window checkpoint");
