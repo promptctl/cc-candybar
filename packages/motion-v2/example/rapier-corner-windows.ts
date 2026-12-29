@@ -363,6 +363,7 @@ for (const [rate, wait] of [
   if (
     samples.join() !== "0,1" ||
     callbacks.length !== 1 ||
+    !clock.stopped ||
     failures.join() !== "numerical fault" ||
     run.time.backlog !== 1
   )

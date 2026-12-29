@@ -248,9 +248,9 @@
           ><small>Speed</small>
           <select id="rate">
             <option value="1">1×</option>
-            <option value=".5">0.5×</option>
-            <option value=".25">0.25×</option>
-            <option value=".045">0.045×</option>
+            <option value="0.5">0.5×</option>
+            <option value="0.25">0.25×</option>
+            <option value="0.045">0.045×</option>
           </select></label
         >
         <button id="glow" hidden>Highlight</button>
@@ -343,6 +343,7 @@
         const glow = light ? "Stop highlight" : "Highlight";
         if (find("glow").textContent !== glow) find("glow").textContent = glow;
         const { box, revision, tick } = shot;
+        find("glow").disabled = !box;
         if (!box) {
           find("status").dataset.state = "Withdrawn";
           find("status").textContent = "Withdrawn";
@@ -378,13 +379,14 @@
       find("status").textContent = "";
       find("stamp").textContent = "";
       find("glow").textContent = "Highlight";
+      find("glow").disabled = true;
       for (const output of document.querySelectorAll("output"))
         output.value = "—";
     }
     new ResizeObserver(() => paint?.resize()).observe(find("stage"));
     find("toggle").onclick = () => {
       attached = !attached;
-      controls();
+      find("toggle").disabled = clock.stopped;
       find("toggle").textContent = attached ? "Detach view" : "Attach view";
       find("detached").hidden = attached;
       if (attached) mount();
@@ -394,7 +396,8 @@
       find("error").textContent = "";
       const present = !!run.read().box;
       const ready = !run.time.wake && present;
-      find("glow").disabled = !attached || !present;
+      find("toggle").disabled = false;
+      find("rate").disabled = false;
       find("strike").disabled = !ready;
       find("withdraw").disabled = !ready;
     }
@@ -414,7 +417,14 @@
 
       if (attached) mount();
       clock = onDemand(run, at, window, controls, (reason) => {
+        find("rate").value = String(run.time.rate);
         find("error").textContent = reason;
+        if (clock.stopped) {
+          find("toggle").disabled = !attached;
+          find("strike").disabled = true;
+          find("withdraw").disabled = true;
+          find("rate").disabled = true;
+        }
       });
       find("strike").onclick = clock.input(run.strike);
       find("withdraw").onclick = run.withdraw

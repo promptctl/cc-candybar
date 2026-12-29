@@ -213,8 +213,8 @@
         </select>
         <select aria-label="Playback rate" id="speed">
           <option value="1">1×</option>
-          <option value=".25">0.25×</option>
-          <option value=".045">0.045×</option>
+          <option value="0.25">0.25×</option>
+          <option value="0.045">0.045×</option>
         </select>
         <button id="toggle">Detach view</button
         ><button id="release">Release</button
@@ -419,6 +419,7 @@
     }
     find("toggle").onclick = () => {
       attached = !attached;
+      find("toggle").disabled = clock.stopped;
       find("toggle").textContent = attached ? "Detach view" : "Attach view";
       find("absent").hidden = attached;
       if (attached) view = mount();
@@ -474,6 +475,8 @@
         window,
         () => {
           find("error").textContent = "";
+          find("toggle").disabled = false;
+          find("speed").disabled = false;
           const { a, b, joint } = run.read();
           const held = !!joint;
           find("release").disabled = !held;
@@ -491,7 +494,15 @@
             !launch && (!b || (!hinged && !!run.time.wake));
         },
         (reason) => {
+          find("speed").value = String(run.time.rate);
           find("error").textContent = "Refused · " + reason;
+          if (clock.stopped) {
+            find("toggle").disabled = !attached;
+            find("action").disabled = !launch;
+            if (launch) find("action").onclick = start;
+            find("release").disabled = true;
+            find("speed").disabled = true;
+          }
         },
       );
       find("release").onclick = clock.input(run.release);

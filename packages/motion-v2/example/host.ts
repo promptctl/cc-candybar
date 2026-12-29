@@ -60,6 +60,7 @@ export function onDemand(
     if (stopped) return;
     const cause = outcome && !outcome.accepted ? outcome.cause : undefined;
     if (cause === "numerical fault" || cause === "disposed world") {
+      stopped = true;
       arm.cancel();
       refused(cause);
       return;
@@ -74,6 +75,9 @@ export function onDemand(
   }
   update(start, undefined);
   return {
+    get stopped() {
+      return stopped;
+    },
     input(action: (now: number) => Outcome<unknown> | void) {
       return () => {
         if (stopped) return;
