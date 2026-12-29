@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "d57c07cdac1646c06385902383f34934450c0bd9",
+      "timestamp": "2026-12-29T10:17:22.483Z",
+      "commits": [
+        {
+          "sha": "d57c07cdac1646c06385902383f34934450c0bd9",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T10:13:40Z",
+          "message": "chore(release): set `package.json` to 1.393.0\n\n## [1.393.0](https://github.com/promptctl/cc-candybar/compare/v1.392.0...v1.393.0) (2026-12-29)\n\n### Features\n\n* **bar:** animate WebKit startup and menu changes with Shatter ([e1f63b5](https://github.com/promptctl/cc-candybar/commit/e1f63b5ecf105484b2a05448ca2c367448422901))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1370",
       "ref": "refs/pull/1370/merge",
       "sha": "9e2ddcac24fb5c19c73798661b0e5be694674123",
@@ -27,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-29T03:03:37-07:00",
           "message": "fix(daemon): keep bar placement and input with each Claude process sharing a conversation\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e1f63b5ecf105484b2a05448ca2c367448422901",
-      "timestamp": "2026-12-29T10:05:17.987Z",
-      "commits": [
-        {
-          "sha": "e1f63b5ecf105484b2a05448ca2c367448422901",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T03:02:20-07:00",
-          "message": "feat(bar): animate WebKit startup and menu changes with Shatter\n\nRetain live WebKit controls across menu reflow and animate only changing placements. Preserve the existing seeded effects and native presentation without adding CandyMotion v2 to the bar."
         }
       ]
     },
