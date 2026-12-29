@@ -940,7 +940,11 @@ timed edit. Provide a gravity vector in m/s², centre coordinates and half
 extents in metres, and density in kg/m² for dynamic bodies. Initial velocity
 is in m/s. The returned pair names a read-only pose collection and its
 numerical owner. Use `frame.get(id)` for a frozen pose or `undefined` for a
-missing body. Angle and angular velocity use radians and radians per second.
+missing body. Each installation gives the box a fresh identity, available
+as `frame.member(key)` and `pose.id`. The fixed roster also accepts
+the original box key for reads and world-space strikes. Use the live
+identity for body-local coordinates. Angle and angular velocity use
+radians and radians per second.
 A failed installation leaves the previous world intact. Withdraw both names
 in one edit to release the solve and its storage. An individual reading
 already captured from the collection survives their retirement.

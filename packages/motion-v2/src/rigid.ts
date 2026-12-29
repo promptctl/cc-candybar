@@ -126,16 +126,22 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
 function frame(
   moving: Map<symbol, Pose<BodyId>>,
   still: Map<symbol, Pose<BodyId>>,
-  { bodies, links }: { bodies: Roster; links: Connections },
+  {
+    bodies,
+    links,
+    byName = false,
+  }: { bodies: Roster; links: Connections; byName?: boolean },
   contacts = quiet,
 ) {
+  const { member } = bodies;
+  const pose = (id: symbol) => moving.get(id) ?? still.get(id);
   const value: AssemblyFrame = Object.freeze({
-    member: bodies.member,
+    member,
     connection: links.connection,
     contacts,
-    get: (id: symbol) => moving.get(id) ?? still.get(id),
+    get: byName ? (id: symbol) => pose(member(id) ?? id) : pose,
   });
-  return { moving, still, bodies, links, value };
+  return { moving, still, bodies, links, byName, value };
 }
 
 // A finite vector can still produce infinite squared speed in Rapier's
@@ -211,12 +217,14 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 function populate(
   rapier: Pick<Native, "RigidBodyDesc">,
   world: R.World,
-  prior?: AssemblyState,
+  source: "boxes" | "assembly" | AssemblyState,
 ) {
+  const prior = typeof source === "string" ? undefined : source;
   const bodies = new Roster(prior?.bodies);
   const current = frame(new Map(prior?.moving), new Map(prior?.still), {
     bodies,
     links: prior?.links ?? new Connections(),
+    byName: source === "boxes",
   });
   return {
     current,
@@ -227,7 +235,6 @@ function populate(
     },
     add(
       spec: Pick<Box, "id" | "motion" | "x" | "y">,
-      id: symbol,
       angle: number,
       shape: R.ColliderDesc,
     ) {
@@ -248,7 +255,7 @@ function populate(
         inertial(body.principalInertia());
       }
       const dynamic = motion.kind === "dynamic";
-      const live = bodies.add(id, { key, handle: body.handle, dynamic });
+      const live = bodies.add({ key, handle: body.handle, dynamic });
       const poses = dynamic ? current.moving : current.still;
       poses.set(live, sample(live, body));
     },
@@ -278,11 +285,12 @@ type Engine = ReturnType<typeof own>;
 function create(
   rapier: Native,
   { x, y }: Scene["gravity"],
+  source: "boxes" | "assembly",
   configure: (draft: ReturnType<typeof populate>, world: R.World) => void,
 ) {
   const world = new rapier.World({ x: finite(x), y: finite(y) });
   return own(rapier, world, (w) => {
-    const draft = populate(rapier, w);
+    const draft = populate(rapier, w, source);
     configure(draft, w);
     return draft.current;
   });
@@ -304,7 +312,7 @@ function insert(
   const { friction, restitution } = body;
   if (friction !== undefined) desc.setFriction(nonnegative(friction));
   if (restitution !== undefined) desc.setRestitution(nonnegative(restitution));
-  draft.add({ id, x, y, motion }, Symbol("body"), angle, desc);
+  draft.add({ id, x, y, motion }, angle, desc);
 }
 function nonnegative(n: number) {
   if (n < 0) throw RangeError("negative contact coefficient");
@@ -456,8 +464,8 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   }
   function resolve(frame: Frame) {
     return (id: symbol) => {
-      const member = engine.current.bodies.get(id);
       const pose = frame.get(id);
+      const member = pose && engine.current.bodies.get(pose.id);
       if (member?.dynamic && pose) return { handle: member.handle, pose };
       return undefined;
     };
@@ -526,10 +534,10 @@ export function boxes<W extends symbol>(
   const { install, receiver, rule } = participant<Strike>();
   const state = draft.admit<AssemblyFrame>(() =>
     install(
-      create(rapier, scene.gravity, (draft) => {
+      create(rapier, scene.gravity, "boxes", (draft) => {
         for (const box of scene.bodies) {
           const { id, x, y, motion } = box;
-          draft.add({ id, x, y, motion }, id, 0, cuboid(rapier, box, motion));
+          draft.add({ id, x, y, motion }, 0, cuboid(rapier, box, motion));
         }
       }),
     ),
@@ -557,7 +565,7 @@ export function assembly<W extends symbol>(
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
   const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
     install(
-      create(rapier, scene.gravity, (draft, world) => {
+      create(rapier, scene.gravity, "assembly", (draft, world) => {
         const iterations = scene.solverIterations;
         if (iterations !== undefined) {
           if (

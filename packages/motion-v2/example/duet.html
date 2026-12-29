@@ -115,6 +115,13 @@
       border-radius: 18px;
       background: radial-gradient(ellipse at 50% 50%, #20323d, #151d24 80%);
     }
+    #error:empty,
+    #error:not(:empty) + #state {
+      display: none;
+    }
+    #error {
+      color: var(--sun);
+    }
     aside {
       padding: 20px;
       color: var(--sub);
@@ -213,7 +220,8 @@
     </nav>
     <figure>
       <aside>
-        <strong id="state">Loading plates</strong><span id="stamp"></span>
+        <strong id="error" role="alert"></strong
+        ><strong id="state">Loading plates</strong><span id="stamp"></span>
       </aside>
       <div id="stage">
         <div id="art" hidden>
@@ -408,13 +416,14 @@
         at,
         window,
         () => {
+          find("error").textContent = "";
           find("action").disabled = !free && !!run.time.wake;
         },
         (reason) => {
-          find("state").textContent = reason;
+          find("error").textContent = "Stopped · " + reason;
         },
       );
-      find("action").onclick = free ? start : clock.input(run.strike);
+      find("action").onclick = clock.input(free ? start : run.strike);
       find("speed").onchange = clock.input((now) =>
         run.speed(now, Number(find("speed").value)),
       );

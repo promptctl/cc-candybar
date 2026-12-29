@@ -1,6 +1,13 @@
-import { accepted, createTimedWorld, Region } from "@promptctl/candymotion";
+import {
+  accepted,
+  createTimedWorld,
+  Region,
+  worldPoint,
+} from "@promptctl/candymotion";
 import {
   assembly,
+  boxes,
+  captureLoad,
   type Body,
   type BodyId,
   type Fasten,
@@ -23,6 +30,95 @@ function square(x: number, vx = 0): Body {
 
 function anchor<I extends BodyId>(local: I, x: number) {
   return { frame: { local }, x, y: 0 };
+}
+
+// A box key can be any symbol, including a different owner's live body.
+// Naming a box cannot give its pose that other body's local frame.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const cost = nativeCost();
+  const left = square(-0.5),
+    right = square(0.5);
+  const [state] = result(
+    w.edit((d) =>
+      assembly(
+        d,
+        { ...R, ...counted(R, () => cost) },
+        { gravity, bodies: [left, right] },
+      ),
+    ),
+  );
+  const read = () => result(w.read(state));
+  const a = read().member(left.id)!,
+    b = read().member(right.id)!;
+  const scene = {
+    gravity,
+    bodies: [
+      {
+        id: b,
+        x: 20,
+        y: 0,
+        halfWidth: 0.5,
+        halfHeight: 0.5,
+        motion: right.motion,
+      },
+    ],
+  };
+  const other = () => result(w.edit((d) => boxes(d, R, scene)));
+  const [one, port] = other(),
+    [two] = other();
+  const peers = result(w.read(one));
+  const peer = peers.get(b)!;
+  if (
+    peer.id === b ||
+    peers.member(b) !== peer.id ||
+    peers.get(peer.id) !== peer ||
+    result(w.read(two)).get(b)!.id === peer.id
+  )
+    throw Error("box name reused as live identity");
+  const key = Symbol();
+  const mount = {
+    kind: "fasten",
+    key,
+    a: anchor(a, 0.5),
+    b: anchor(b, -0.5),
+    angle: 0,
+    contacts: false,
+  } as const;
+  if (
+    w.set(state, { ...mount, b: anchor(peer.id, -0.5) }).accepted ||
+    cost.snapshots ||
+    cost.joints
+  )
+    throw Error("foreign pose joined a live assembly");
+  result(w.set(state, mount));
+  let wrong = false;
+  try {
+    worldPoint(peer, read().connection(key)!.b);
+  } catch (error) {
+    wrong = error instanceof RangeError;
+  }
+  if (!wrong) throw Error("foreign local point");
+  result(
+    w.edit((d) =>
+      d.submit(
+        port,
+        "tap",
+        {
+          target: { id: b, accepts: "N s" },
+          at: { frame: "world", x: 20, y: 0 },
+          x: { unit: "N s", value: 1 },
+          y: { unit: "N s", value: 0 },
+        },
+        captureLoad,
+      ),
+    ),
+  );
+  result(w.time.advance(1));
+  expect(result(w.read(one)).get(peer.id)!.vx, 1);
+  expect(result(w.read(two)).get(b)!.vx, 0);
+  expect(read().get(b)!.vx, 0);
+  result(w.dispose());
 }
 
 // The free ends coincide at 40 ms. The edit leaves their separate velocities

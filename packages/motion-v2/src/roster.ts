@@ -41,12 +41,12 @@ export class Roster {
     return body;
   }
 
-  add(id: symbol, body: Member) {
+  add(body: Member) {
     if (this.#names.has(body.key)) throw Error("duplicate body");
-    const live = id as BodyId;
+    const live = Symbol("body") as BodyId;
     this.#names.set(body.key, live);
     this.#handles.set(body.handle, live);
-    this.#bodies.set(id, body);
+    this.#bodies.set(live, body);
     return live;
   }
 
