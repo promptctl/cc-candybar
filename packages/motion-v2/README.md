@@ -1120,7 +1120,13 @@ Submit `world.set(state, { kind: "replace", id, body })`, or use
 the change with other writes. A change of membership stages an independent
 native copy and copies the affected assembly's indexes. An ordinary step
 shares those indexes. Retained frames remain readable after disposal.
-See `example/rapier-members.ts` for slot reuse, rejection and a moving peer.
+A queued submission keeps its target until delivery. For example, submit a
+load to B with `world.edit(d => d.submit(owner, "push", load, captureLoad))`.
+You can replace A before delivery, even after a refused step. Replacing B
+would strand the load, so that edit fails. After delivery you can replace B
+and use the new identity for the next submission. See
+`example/rapier-members.ts` for slot reuse and retry with zero elapsed time.
+
 ## Apply an impulse at a point
 
 The second binding from `assembly` receives a `BodyImpulse`. Read the
@@ -1141,6 +1147,7 @@ The index selects one destination. The rule sees that proposed reading
 when admitting an input and when editing the selected output while
 the input is pending. Throw to refuse the edit. Ordinary reduction needs
 only `receive`. See `example/submit.ts` for unrelated storage and direct use.
+
 ### Force duration
 
 Use `captureLoad` from the Rapier entry point to retain a point load
@@ -1159,6 +1166,7 @@ and retried before a tick is committed. A nonfinite velocity already
 observed on the native body is a numerical fault. The fork retains its
 own speed limits. At large world coordinates, short displacements can
 round away even if the local moment is accurately represented.
+
 ### Combine independent loads
 
 An authored `draft.submit` and a `draft.contribute` operation can target the

@@ -1,5 +1,5 @@
-import { accepted } from "@promptctl/candymotion";
 import {
+  accepted,
   createTimedWorld,
   cut,
   materialFrame,
@@ -10,10 +10,11 @@ import {
   loadRapier,
   type Body,
   type BodyImpulse,
+  type Frame,
 } from "@promptctl/candymotion/rapier";
 import { impulse, copy, expect } from "./rapier-load.js";
 import { at, plate } from "./plate.js";
-import { step } from "./drive.js";
+import { ms, step } from "./drive.js";
 import { result } from "./result.js";
 const R = await loadRapier();
 let removed: number | undefined, added: number | undefined;
@@ -325,25 +326,26 @@ for (const site of ["ordinary", "live", "copy"]) {
 
 // The numeric slot and the description are reused while B has an
 // unconsumed input. Only the new admission can accept C's load.
-function pending(trial: "retain" | "replace" | "together" | "both") {
+function pending(trial: "retain" | "replace" | "together" | "both" | "retry") {
   const { w, state, read, a, b, owner } = build();
   const load = impulse(b, { frame: { local: b }, x: 1 / 3, y: 0.5 });
   const old = impulse(a, { frame: "world", x: 0, y: 0 });
   const change = { kind: "replace" as const, id: a, body: replacement };
   const before = w.revision;
-  for (const submitFirst of [true, false]) {
-    const invalid = w.edit((d) => {
-      if (submitFirst) d.submit(owner, "old", old, copy);
-      d.set(state, change);
-      if (!submitFirst) d.submit(owner, "old", old, copy);
-    });
-    if (
-      invalid.accepted ||
-      w.revision !== before ||
-      read().member(first.id) !== a
-    )
-      throw Error("accepted a strand");
-  }
+  if (trial === "replace")
+    for (const submitFirst of [true, false]) {
+      const invalid = w.edit((d) => {
+        if (submitFirst) d.submit(owner, "old", old, copy);
+        d.set(state, change);
+        if (!submitFirst) d.submit(owner, "old", old, copy);
+      });
+      if (
+        invalid.accepted ||
+        w.revision !== before ||
+        read().member(first.id) !== a
+      )
+        throw Error("accepted a strand");
+    }
   const payment = w.edit((d) => {
     if (trial === "both") d.submit(owner, "also A", old, copy);
     d.submit(owner, "for B", load, copy);
@@ -359,11 +361,42 @@ function pending(trial: "retain" | "replace" | "together" | "both") {
     )
       throw Error("lost a pending target");
   }
-  if (trial === "replace") result(w.set(state, change));
+  if (trial === "retry") {
+    const before = read();
+    let refusedSpeed: number | undefined;
+    const veto = result(
+      w.connect(
+        [
+          {
+            role: "assembly",
+            accepts(frame: Frame) {
+              const { vx } = frame.get(b)!;
+              if (vx === 1) return true;
+              refusedSpeed = vx;
+              return false;
+            },
+          },
+        ] as const,
+        { assembly: state },
+      ),
+    );
+    const attempt = w.time.elapse(ms(step.value));
+    if (
+      attempt.accepted ||
+      refusedSpeed === undefined ||
+      attempt.transfers.length ||
+      w.time.tick.value ||
+      read() !== before
+    )
+      throw Error("published before replacement");
+    expect(refusedSpeed, 1 + 1 / 6);
+    result(w.withdraw(veto));
+  }
+  if (trial === "replace" || trial === "retry") result(w.set(state, change));
   const start = read().get(b);
   if (!start || start.vx !== 1 || read().member(other.id) !== b)
     throw Error("B identity");
-  const paid = w.time.advance(1);
+  const paid = trial === "retry" ? w.time.elapse(ms(0)) : w.time.advance(1);
   result(paid);
   if (trial === "both") {
     expect(read().get(a)!.vx, 1 + 1 / 6);
@@ -424,6 +457,6 @@ function pending(trial: "retain" | "replace" | "together" | "both") {
   return JSON.stringify([survivor, end]);
 }
 const retained = pending("retain");
-for (const test of ["replace", "together", "both"] as const)
+for (const test of ["replace", "together", "both", "retry"] as const)
   if (pending(test) !== retained) throw Error("B changed during replacement");
 if (allocations !== releases) throw Error("leaked solve");
