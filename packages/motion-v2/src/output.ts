@@ -14,7 +14,15 @@ export interface Measurement<W extends symbol> extends Use<W> {
   readonly select: (whole: unknown) => unknown;
   readonly same: (a: unknown, b: unknown) => boolean;
 }
+interface Reaction {
+  readonly from: symbol;
+  readonly to: symbol;
+  readonly source: string;
+  readonly amount: unknown;
+}
+type Report<T> = (sample: T, emit: (reaction: Reaction) => void) => void;
 export interface Destination<W extends symbol> extends Measurement<W> {
+  readonly report?: Report<unknown>;
   readonly coverage?: Span;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }
@@ -98,6 +106,22 @@ export function whole<W extends symbol, T>(
   return new Portion<W, T>((owner, resolve) =>
     entire(target, same, owner, resolve),
   );
+}
+// One covered output can hold several independently admitted members.
+// Read their exchanges from the same proposed sample used by the write.
+export function group<W extends symbol, T>(
+  target: Target<W, T>,
+  report: Report<NoInfer<T>>,
+) {
+  return new Portion<W, T>((owner, resolve) => {
+    const output = entire(target, Object.is, owner, resolve);
+    return (
+      output && {
+        ...output,
+        report: (sample, emit) => report(sample as T, emit),
+      }
+    );
+  });
 }
 export function portion<W extends symbol, Whole, T>(
   target: Target<W, Whole>,

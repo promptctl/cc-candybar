@@ -100,6 +100,7 @@ interface Solved {
   readonly solver: Identity<symbol>;
   readonly from: Identity<symbol>;
   readonly to: Identity<symbol>;
+  readonly members?: { readonly from: symbol; readonly to: symbol };
   readonly fromSpan?: Span;
   readonly toSpan?: Span;
   readonly source: string;

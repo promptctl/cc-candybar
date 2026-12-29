@@ -453,6 +453,18 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 const value = values[index];
                 checkActive();
                 output.assign(destinations, value);
+                output.report?.(value, ({ from, to, source, amount }) => {
+                  if (from === to) throw Error("self exchange");
+                  transfers.push({
+                    kind: "solved",
+                    solver: step.owner,
+                    from: output.reading,
+                    to: output.reading,
+                    members: Object.freeze({ from, to }),
+                    source,
+                    amount,
+                  });
+                });
               }
             for (const { reading } of step.outputs)
               for (const { input, step: consumer } of plan.consumers.get(

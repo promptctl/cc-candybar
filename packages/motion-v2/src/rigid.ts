@@ -10,7 +10,7 @@ import {
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
-import { whole } from "./output.js";
+import { whole, group } from "./output.js";
 import type { Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
 import type { Receiver, Step } from "./description.js";
@@ -54,6 +54,8 @@ type Fork = Native &
 export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
   readonly angle?: number;
   readonly sensor?: boolean;
+  readonly friction?: number;
+  readonly restitution?: number;
   readonly shape:
     | {
         readonly kind: "box";
@@ -72,6 +74,7 @@ export type BodyEdit =
   | { readonly kind: "add"; readonly body: Body }
   | { readonly kind: "replace"; readonly id: symbol; readonly body: Body };
 export interface Assembly {
+  readonly solverIterations?: number;
   readonly gravity: Scene["gravity"];
   readonly bodies: readonly Body[];
 }
@@ -274,12 +277,12 @@ function own(world: R.World, initialize: (world: R.World) => Engine) {
 function build(
   rapier: Native,
   world: R.World,
-  configure: (draft: ReturnType<typeof populate>) => void,
+  configure: (draft: ReturnType<typeof populate>, world: R.World) => void,
   prior?: Engine,
 ) {
   return own(world, (w) => {
     const draft = populate(rapier, w, prior);
-    configure(draft);
+    configure(draft, w);
     return draft.engine;
   });
 }
@@ -293,18 +296,21 @@ function insert(
   id = body.id,
 ) {
   const { x, y, motion, angle = 0, shape } = body;
-  draft.add(
-    { id, x, y, motion },
-    Symbol("body"),
-    angle,
-    collider(rapier, shape, motion)
-      .setSensor(body.sensor ?? false)
-      .setActiveEvents(
-        rapier.ActiveEvents.COLLISION_EVENTS |
-          rapier.ActiveEvents.CONTACT_FORCE_EVENTS,
-      )
-      .setContactForceEventThreshold(0),
-  );
+  const desc = collider(rapier, shape, motion)
+    .setSensor(body.sensor ?? false)
+    .setActiveEvents(
+      rapier.ActiveEvents.COLLISION_EVENTS |
+        rapier.ActiveEvents.CONTACT_FORCE_EVENTS,
+    )
+    .setContactForceEventThreshold(0);
+  const { friction, restitution } = body;
+  if (friction !== undefined) desc.setFriction(nonnegative(friction));
+  if (restitution !== undefined) desc.setRestitution(nonnegative(restitution));
+  draft.add({ id, x, y, motion }, Symbol("body"), angle, desc);
+}
+function nonnegative(n: number) {
+  if (n < 0) throw RangeError("negative contact coefficient");
+  return finite(n);
 }
 
 // Resolve the request before touching live native state. Even taking
@@ -542,11 +548,29 @@ export function assembly<W extends symbol>(
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
   const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
     install(
-      build(rapier, create(rapier, scene.gravity), (draft) => {
+      build(rapier, create(rapier, scene.gravity), (draft, world) => {
+        const iterations = scene.solverIterations;
+        if (iterations !== undefined) {
+          if (
+            !Number.isInteger(iterations) ||
+            iterations < 1 ||
+            iterations > 0xffffffff
+          )
+            throw RangeError("invalid iteration count");
+          world.numSolverIterations = iterations;
+        }
         for (const body of scene.bodies) insert(rapier, draft, body);
       }),
     ),
   );
-  const owner = draft.receive([whole(state, Object.is)], receiver, rule);
+  const bodies = group(state, (frame, emit) => {
+    for (const hit of frame.contacts) {
+      if (hit.kind !== "solved") continue;
+      const { from, to } = hit;
+      if (!frame.get(from) || !frame.get(to)) throw Error("uncovered body");
+      emit({ from, to, source: "contact", amount: hit });
+    }
+  });
+  const owner = draft.receive([bodies], receiver, rule);
   return [state, owner];
 }

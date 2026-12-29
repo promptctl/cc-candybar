@@ -27,6 +27,12 @@ export type Contact = Pair &
     | {
         readonly kind: "solved";
         readonly began: boolean;
+        readonly impulse: {
+          readonly unit: "N s";
+          readonly frame: "world";
+          readonly x: number;
+          readonly y: number;
+        };
         readonly patches: ReadonlyArray<Patch<Reaction>>;
       }
   );
@@ -101,6 +107,31 @@ function reaction(m: R.TempContactManifold, i: number): Reaction {
   };
 }
 
+// The queue's totalForce omits friction. Each geometric slot owns its
+// normal impulse and signed component along the positive tangent (-ny,nx).
+function solved(world: R.World, a: R.Collider, b: R.Collider) {
+  const measured = patches(world, a, b, reaction);
+  let x = 0,
+    y = 0;
+  for (const { normal: n, points } of measured) {
+    for (const point of points) {
+      x += n.x * point.normal - n.y * point.tangent;
+      y += n.y * point.normal + n.x * point.tangent;
+    }
+  }
+  if (!measured.length || !Number.isFinite(x) || !Number.isFinite(y))
+    throw Error("unavailable contact impulse");
+  return {
+    patches: measured,
+    impulse: Object.freeze({
+      unit: "N s" as const,
+      frame: "world" as const,
+      x,
+      y,
+    }),
+  };
+}
+
 export const quiet: readonly Contact[] = Object.freeze([]);
 
 // A sleeping pair can retain nonzero impulses indefinitely. Only an
@@ -151,7 +182,7 @@ export function records(
           ...ends,
           kind: "solved",
           began: entry.began,
-          patches: patches(world, a, b, reaction),
+          ...solved(world, a, b),
         }
       : a.isSensor() || b.isSensor()
         ? { ...ends, kind: "overlap" }
