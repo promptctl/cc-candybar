@@ -21,6 +21,7 @@ import {
   type Attachment,
   type Follow,
 } from "./connection.js";
+import { ownedOutput } from "./owned-output.js";
 import { Roster, type BodyId, type Plate } from "./roster.js";
 import { plateCollider, collision } from "./profile.js";
 import type { Separation } from "./separation.js";
@@ -598,20 +599,18 @@ function readPoses(
 function participant<Kick extends AssemblyInput>(rapier?: Fork) {
   let engine: Engine;
   let events: R.EventQueue | undefined;
-  let proposed: AssemblyState | undefined;
+  const output = ownedOutput(() => engine.current.value);
   let retired = false;
   function install(
     value: Engine,
   ): Location<AssemblyFrame, AssemblyFrame | BodyEdit> {
     engine = value;
     return {
-      read: () => engine.current.value,
-      retain() {
-        const frame = engine.current.value;
-        return () => frame;
-      },
+      read: output.read,
+      retain: output.retain,
       prepare(next) {
-        if ("kind" in next && rapier) {
+        if ("kind" in next) {
+          if (!rapier) throw Error("fixed box roster");
           const base = engine;
           const change = amend(rapier, base.current, next);
           if (retired || engine !== base) throw RangeError("inactive assembly");
@@ -643,17 +642,7 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
             },
           };
         }
-        const trial = proposed;
-        if (!trial || next !== trial.value)
-          throw Error("only the solver can write mechanical state");
-        proposed = undefined;
-        return {
-          read: () => next,
-          publish() {
-            engine.simulation.publish();
-            engine.current = trial;
-          },
-        };
+        return output.prepare(next);
       },
       retire() {
         retired = true;
@@ -732,14 +721,19 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
         finish,
       );
       if (outcome.kind === "lost state") return outcome;
-      proposed = frame(outcome.reading, {
+      const proposed = frame(outcome.reading, {
         contacts,
         participants: active.bodies,
         applied: input?.applied,
       });
       return {
         next: prior,
-        output: [proposed.value] as const,
+        output: [
+          output.stage(proposed.value, () => {
+            engine.simulation.publish();
+            engine.current = proposed;
+          }),
+        ] as const,
         occurrences: contactEvents(proposed.value.contacts),
         needs:
           proposed.moving.size || finish

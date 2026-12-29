@@ -31,6 +31,21 @@ function run(packed: boolean, veto: boolean) {
   result(w.set(state, { kind: "emit", grains: seed }));
   result(w.set(other, { kind: "emit", grains: seed }));
   result(w.withdraw(source));
+  let copies = 0;
+  const template = addressed();
+  const counted = {
+    ...template,
+    copy() {
+      copies++;
+      return template.copy();
+    },
+  };
+  const invalid = w.edit((d) => {
+    d.set(source, 4);
+    return population(d, cloud, counted);
+  });
+  if (invalid.accepted || invalid.cause !== "inactive reference" || copies)
+    throw Error("early allocation");
   if (w.time.wake) throw Error("membership work");
   const old = read(),
     a = old.member(0)!,
@@ -46,6 +61,8 @@ function run(packed: boolean, veto: boolean) {
       (sample) => history.push(sample.result!),
     ),
   );
+  // @ts-expect-error A reading has no authority to replace population state.
+  if (w.set(state, old).accepted) throw Error("replayed an old frame");
   const move = { id: c, frame: "world" as const, dx: 2, dy: 0 };
   const submit = (id: Id) =>
     w.edit((d) =>

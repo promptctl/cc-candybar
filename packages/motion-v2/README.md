@@ -567,6 +567,43 @@ ember leaves, its binding gives no impulse, even if the next ember starts
 at the same point under the same number. An air reading that matches
 the ember's speed gives a measured zero impulse.
 
+For a timed population, submit a world displacement in metres. The local
+number selects the initial grain. Keep the issued ID across edits.
+
+```ts
+import { createTimedWorld, population, captureDisplacement } from "@promptctl/candymotion"
+
+const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 })
+const dust = Symbol("dust")
+const setup = w.edit(d => population(d, dust))
+if (!setup.accepted) throw Error(setup.cause)
+const [cloud, port] = setup.result
+const emit = w.set(cloud, {
+  kind: "emit", grains: [{number: 7, at: {frame: "world", x: 3, y: 2}}]
+})
+if (!emit.accepted) throw Error(emit.cause)
+const before = w.read(cloud)
+if (!before.accepted) throw Error(before.cause)
+const id = before.result.member(7)!
+const move = w.edit(d => d.submit(
+  port, "shift", {id, frame: "world", dx: 2, dy: 0}, captureDisplacement
+))
+if (!move.accepted) throw Error(move.cause)
+const paid = w.time.advance(1)
+const after = w.read(cloud)
+if (!paid.accepted || paid.transfers.length !== 1 ||
+    !after.accepted || after.result.get(id)?.x !== 5) throw Error("missing shift")
+w.dispose()
+```
+
+One grain accepts one requested displacement per interval. A second direct
+request or a withdrawal of that target refuses before changing the inbox.
+Other grains can leave. The receiver resolves the lifetime again on delivery.
+`example/grain-move.ts` compacts twice, grows the array and retries a refused
+interval. `example/grain-cost.ts` counts the actual coordinate reads, writes,
+moves and buffer allocations in a separate process. It excludes JavaScript
+indexes, object headers and runtime overhead.
+
 ## Propose inputs to a receiver
 
 `propose` gives a nonempty batch of compatible inputs to the receiver's

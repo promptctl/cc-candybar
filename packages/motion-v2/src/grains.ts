@@ -1,11 +1,11 @@
 import { PackedGrains, type GrainRows } from "./grain-rows.js";
 import { whole } from "./output.js";
 import type { TimedEdit } from "./edit.js";
-import type { Receiver } from "./description.js";
+import { ownedOutput } from "./owned-output.js";
 import type { Local, Receiving, Reference, Location } from "./access.js";
-import type { Point } from "./description.js";
-
+import type { Receiver, Point } from "./description.js";
 import { Admissions } from "./admissions.js";
+
 declare const group: unique symbol;
 export type GrainId<P extends symbol = symbol> = symbol & {
   readonly [group]: P;
@@ -139,26 +139,18 @@ function shift<P extends symbol>(
   return snapshot(members, rows);
 }
 
-function storage<P extends symbol>(scope: P, template?: GrainRows) {
-  if (typeof scope !== "symbol") throw TypeError("expected population name");
-  let current = initial<P>(template),
-    pending: Population<P> | undefined;
-  const allocate = () =>
-    ({
-      read: () => current.frame,
-      retain() {
-        const { frame } = current;
-        return () => frame;
-      },
+function storage<P extends symbol>() {
+  let current: Population<P>;
+  const output = ownedOutput(() => current.frame);
+  function allocate(scope: P, template?: GrainRows) {
+    if (typeof scope !== "symbol") throw TypeError("expected population name");
+    current = initial<P>(template);
+    return {
+      read: output.read,
+      retain: output.retain,
       prepare(change: GrainEdit<P> | Grains<P>) {
-        const next =
-          "kind" in change
-            ? edit(current, change)
-            : pending?.frame === change
-              ? pending
-              : undefined;
-        if (!next) throw Error("only the population can supply a frame");
-        pending = undefined;
+        if (!("kind" in change)) return output.prepare(change);
+        const next = edit(current, change);
         return {
           read: () => next.frame,
           publish() {
@@ -167,12 +159,15 @@ function storage<P extends symbol>(scope: P, template?: GrainRows) {
         };
       },
       retire() {},
-    }) satisfies Location<Grains<P>, GrainEdit<P> | Grains<P>>;
+    } satisfies Location<Grains<P>, GrainEdit<P> | Grains<P>>;
+  }
   return {
     allocate,
     propose(input: ReadonlyArray<Displacement<P>> | undefined) {
-      pending = input ? shift(current, input) : current;
-      return pending.frame;
+      const next = input ? shift(current, input) : current;
+      return output.stage(next.frame, () => {
+        current = next;
+      });
     },
   };
 }
@@ -181,7 +176,7 @@ export function grains<const P extends symbol>(
   scope: P,
   template?: GrainRows,
 ): () => Location<Grains<P>, GrainEdit<P>> {
-  return () => storage(scope, template).allocate();
+  return () => storage<P>().allocate(scope, template);
 }
 
 export function population<W extends symbol, const P extends symbol>(
@@ -192,8 +187,8 @@ export function population<W extends symbol, const P extends symbol>(
   Local<Reference<W, Grains<P>, GrainEdit<P>>>,
   Local<Receiving<W, Displacement<P>>>,
 ] {
-  const { allocate, propose } = storage(scope, template);
-  const state = draft.admit(allocate);
+  const { allocate, propose } = storage<P>();
+  const state = draft.admit(() => allocate(scope, template));
   const receiver: Receiver<
     Displacement<P>,
     ReadonlyArray<Displacement<P>>,
