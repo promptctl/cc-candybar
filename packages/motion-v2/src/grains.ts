@@ -109,56 +109,70 @@ function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
   return { members, rows, frame };
 }
 
-export function grains<const P extends symbol>(
-  scope: P,
-  template?: GrainRows,
-): Location<Grains<P>, GrainEdit<P>> {
-  if (typeof scope !== "symbol") throw TypeError("expected population name");
+function initial<P extends symbol>(template?: GrainRows) {
   const empty = template ? template.copy() : new PackedGrains();
   if (template)
     empty.visit(() => {
       throw Error("expected empty storage");
     });
-  let current = snapshot<P>(new Admissions((n) => n), empty);
-  return {
-    read: () => current.frame,
-    retain() {
-      const { frame } = current;
-      return () => frame;
-    },
-    prepare(change) {
-      const names = current.members.copy();
-      const next = current.rows.copy();
-      switch (change.kind) {
-        case "emit":
-          for (const {
-            number,
-            at: { frame, x, y },
-          } of change.grains) {
-            if (!Number.isSafeInteger(number))
-              throw Error("invalid grain number");
-            if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-              throw Error("invalid grain position");
-            names.add(number);
-            next.put(number, x, y);
-          }
-          break;
-        case "retire": {
-          const { id } = change;
-          next.remove(names.remove(id));
-          break;
-        }
-        default:
-          throw Error("unknown grain edit");
+  return snapshot<P>(new Admissions((n) => n), empty);
+}
+function edit<P extends symbol>(
+  prior: ReturnType<typeof snapshot<P>>,
+  change: GrainEdit<P>,
+) {
+  switch (change.kind) {
+    case "retire": {
+      const { id } = change;
+      if (!prior.members.has(id)) throw Error("inactive grain");
+      const members = prior.members.copy();
+      const rows = prior.rows.copy();
+      rows.remove(members.remove(id));
+      return snapshot(members, rows);
+    }
+    case "emit": {
+      let next: ReturnType<typeof snapshot<P>> | undefined;
+      for (const {
+        number,
+        at: { frame, x, y },
+      } of change.grains) {
+        if (!Number.isSafeInteger(number)) throw Error("invalid grain number");
+        if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
+          throw Error("invalid grain position");
+        next ??= snapshot(prior.members.copy(), prior.rows.copy());
+        next.members.add(number);
+        next.rows.put(number, x, y);
       }
-      const updated = snapshot(names, next);
-      return {
-        read: () => updated.frame,
-        publish() {
-          current = updated;
-        },
-      };
-    },
-    retire() {},
+      return next ?? prior;
+    }
+    default:
+      throw Error("unknown grain edit");
+  }
+}
+
+export function grains<const P extends symbol>(
+  scope: P,
+  template?: GrainRows,
+): () => Location<Grains<P>, GrainEdit<P>> {
+  return () => {
+    if (typeof scope !== "symbol") throw TypeError("expected population name");
+    let current = initial<P>(template);
+    return {
+      read: () => current.frame,
+      retain() {
+        const { frame } = current;
+        return () => frame;
+      },
+      prepare(change) {
+        const next = edit(current, change);
+        return {
+          read: () => next.frame,
+          publish() {
+            current = next;
+          },
+        };
+      },
+      retire() {},
+    };
   };
 }

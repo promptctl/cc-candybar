@@ -13,8 +13,9 @@ const dust = Symbol("dust"),
   seeds = Symbol("seeds");
 const w = createTimedWorld(Symbol(), step);
 const source = result(w.install({ id: Symbol("jet"), initial: 3 }));
-const a = result(w.admit(() => grains(dust)));
-const b = result(w.admit(() => grains(seeds, addressed())));
+const allocate = grains(dust);
+const a = result(w.admit(allocate));
+const b = result(w.admit(grains(seeds, addressed())));
 const first = () => result(w.read(a));
 const second = () => result(w.read(b));
 
@@ -42,11 +43,15 @@ const before = first(),
   captured = before.get(last)!;
 result(w.withdraw(source));
 const supplied = new PackedGrains();
-const other = result(w.admit(() => grains(dust, supplied)));
+const other = result(w.admit(grains(dust, supplied)));
+const independent = result(w.admit(allocate));
+if (result(w.read(independent)).member(0)) throw Error("shared allocation");
+result(w.withdraw(independent));
+result(w.set(a, { kind: "emit", grains: [] }));
 const blank = result(w.read(other));
 supplied.put(2, 42, 0);
 if (
-  w.admit(() => grains(dust, supplied)).accepted ||
+  w.admit(grains(dust, supplied)).accepted ||
   blank.member(2) ||
   blank.get(last)
 )

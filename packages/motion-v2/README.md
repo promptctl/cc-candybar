@@ -541,9 +541,29 @@ from the same accepted revision. A plate supplies projected area directly.
 A flake population supplies it from the selected row's area and orientation.
 The result retains the point of application in the world frame.
 
-`example/wind.ts` binds the same drag operation to a dust particle and a row
-from an ember population. An analytic field and a table agree at the supplied
-instant. Changing one spatial sample affects only the particle at that point.
+## Address grains across storage changes
+
+Use `world.admit(grains(scope))` for one population. Reusing the allocator
+gives each admission its own lifetimes. Emit a batch with
+`{kind: "emit", grains: [{number: 7, at: {frame: "world", x: 3, y: 2}}]}`.
+The coordinates are metres. Look up the issued ID once with
+`frame.member(7)`. Use that ID with `frame.get(id)` or
+`{kind: "retire", id}`. Reusing number 7 issues a new ID.
+`frame.visit((id, x, y) => ...)` traverses the current records in storage
+order. The visit supplies primitive values. A selected point or a retained
+frame stays readable after retirement.
+
+The default storage packs coordinates into a Float64Array. Supply an empty
+`GrainRows` template for a different layout. Its `copy()` must give the owner
+independently writable data. The provider addresses rows by local number and
+owns compaction. `example/grains.ts` admits both layouts in one world and
+removes their emitter.
+
+`example/wind.ts` binds the same drag operation to a dust particle and an
+ember by its live ID. It tracks that ember through compaction. Once the
+ember leaves, its binding gives no impulse, even if the next ember starts
+at the same point under the same number. An air reading that matches
+the ember's speed gives a measured zero impulse.
 
 ## Propose inputs to a receiver
 
