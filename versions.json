@@ -4,15 +4,22 @@
     {
       "version": "pr-1360",
       "ref": "refs/pull/1360/merge",
-      "sha": "0425ceb7e22622ee5426c647f5e5136ecb65e18a",
-      "timestamp": "2026-12-28T23:54:19.261Z",
+      "sha": "dde428909ff350272450928133494e8305d7ea20",
+      "timestamp": "2026-12-29T00:02:06.668Z",
       "commits": [
         {
-          "sha": "0425ceb7e22622ee5426c647f5e5136ecb65e18a",
+          "sha": "dde428909ff350272450928133494e8305d7ea20",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:52:09-07:00",
-          "message": "Merge 17746450c992664a02fa1d59b8a0e3cb8be7e33f into 3f2c72f4d30ae91028798432de4ec1b9c1131e8a\n"
+          "timestamp": "2026-12-28T23:58:40Z",
+          "message": "Merge 4ae66ad29ef0bacce80088d9f6cf6670b6e1db1e into 3f2c72f4d30ae91028798432de4ec1b9c1131e8a\n"
+        },
+        {
+          "sha": "4ae66ad29ef0bacce80088d9f6cf6670b6e1db1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:58:29-07:00",
+          "message": "fix(motion): retain exact wall directions and measure relocated triangles\n"
         },
         {
           "sha": "17746450c992664a02fa1d59b8a0e3cb8be7e33f",
