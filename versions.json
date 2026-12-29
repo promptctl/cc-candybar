@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e71c2c16676df8a67131cdcf5959c7194cbe979d",
-      "timestamp": "2026-12-29T02:32:20.604Z",
+      "sha": "43ad0bcc3b116ed960c8cc8f06bf2333ac0e7cac",
+      "timestamp": "2026-12-29T02:41:19.999Z",
       "commits": [
         {
-          "sha": "e71c2c16676df8a67131cdcf5959c7194cbe979d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:30:17-07:00",
-          "message": "feat(motion): report accepted contact impulses and retain their measurements (#1364)\n\n* feat(motion): distinguish overlap, contact onset and a fresh solver reaction\n\n* fix(motion): release borrowed contact data before refusing a reading\n\n* refactor(motion): keep contact readings specific to the assembly\n\n* feat(motion): read world velocity at a chosen physical point\n\n* refactor(motion): use one physical lever for velocity and moment\n\n* fix(motion): expose point velocity to independent structural consumers\n\n* feat(motion): account for the contact impulse between admitted bodies\n\n* refactor(motion): share solved accounting with packed solver outputs\n\n* test(motion): balance friction across the cut lamina's contact patches\n\n* fix(motion): preserve output comparison when reporting members\n\n* feat(motion): retain the contact with its accepted occurrence\n\n* refactor(motion): let each occurrence producer capture and read its own samples\n\n* test(motion): read contact evidence across module copies and retained facts across branches\n\n* fix(motion): return explicit absence for empty measurement queries\n\n* fix(motion): require detached data for saved unread measurements\n\n* fix(motion): resolve exchanges from staged readings and capture event offsets"
+          "sha": "43ad0bcc3b116ed960c8cc8f06bf2333ac0e7cac",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T02:37:44Z",
+          "message": "chore(release): set `package.json` to 1.388.0\n\n## [1.388.0](https://github.com/promptctl/cc-candybar/compare/v1.387.0...v1.388.0) (2026-12-29)\n\n### Features\n\n* **motion:** report accepted contact impulses and retain their measurements ([#1364](https://github.com/promptctl/cc-candybar/issues/1364)) ([e71c2c1](https://github.com/promptctl/cc-candybar/commit/e71c2c16676df8a67131cdcf5959c7194cbe979d))\n"
         }
       ]
     },
