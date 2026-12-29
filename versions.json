@@ -2,95 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1383",
-      "ref": "refs/pull/1383/merge",
-      "sha": "1b35ee1465a277d3acc68bcac88693a71d1467b9",
-      "timestamp": "2026-12-29T21:13:17.105Z",
-      "commits": [
-        {
-          "sha": "1b35ee1465a277d3acc68bcac88693a71d1467b9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T21:10:46Z",
-          "message": "Merge 45ca286183c8b1e9b11b29457cf3e0ea6048b6ab into 90ab32cf5ab0a9f73be0f50c39c01e30536a253e\n"
-        },
-        {
-          "sha": "45ca286183c8b1e9b11b29457cf3e0ea6048b6ab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:10:36-07:00",
-          "message": "fix(motion): require complete synchronous grain storage before publication\n"
-        },
-        {
-          "sha": "df83f1a7edf1accad6ceb4c00d10b478c220c6bd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:59:59-07:00",
-          "message": "fix(motion): require an iterable for explicit grain emissions\n"
-        },
-        {
-          "sha": "9db6033e2e97a51978bf11813e22ccb06697f2c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:54:10-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/grain-flight\n"
-        },
-        {
-          "sha": "2332455a9c360641af95ef128bd8e6e109b2a48f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:54:02-07:00",
-          "message": "refactor(motion): distinguish an absent input from a measured quantity\n"
-        },
-        {
-          "sha": "68734b535f7f16dec5d10b3b3052784a87898e13",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:49:02-07:00",
-          "message": "refactor(motion): stage grain motion and admissions in one writable layout\n"
-        },
-        {
-          "sha": "682bebd31dd40a1b587fd9d94d14ce7421015bec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:45:13-07:00",
-          "message": "feat(motion): launch grains from a moving mark at the solved boundary\n"
-        },
-        {
-          "sha": "647475df3c840e538721913055b12459ee9c5ce5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:42:07-07:00",
-          "message": "refactor(motion): publish grain frames once and let flight settle directly\n"
-        },
-        {
-          "sha": "1e4275cf3ab58b2d3e654e03f9a85a11e4189b1b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:38:24-07:00",
-          "message": "refactor(motion): advance active grains through a synchronous flight rule\n"
-        },
-        {
-          "sha": "8549984018ceba67bcf9025fb2d873e0a3cf2ad3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:32:31-07:00",
-          "message": "feat(motion): advance live grains under an authored flight rule\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "90ab32cf5ab0a9f73be0f50c39c01e30536a253e",
-      "timestamp": "2026-12-29T20:36:38.399Z",
+      "sha": "45bdad57e79c7f95c9ff2ba666f68ae011726d9f",
+      "timestamp": "2026-12-29T21:21:04.134Z",
       "commits": [
         {
-          "sha": "90ab32cf5ab0a9f73be0f50c39c01e30536a253e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T20:33:07Z",
-          "message": "chore(release): set `package.json` to 1.402.0\n\n## [1.402.0](https://github.com/promptctl/cc-candybar/compare/v1.401.0...v1.402.0) (2026-12-29)\n\n### Features\n\n* **motion:** address live grains through compaction and retry ([#1382](https://github.com/promptctl/cc-candybar/issues/1382)) ([3f8c2f2](https://github.com/promptctl/cc-candybar/commit/3f8c2f270d7043cb66066cb0907c95df3ae7a7fe))\n"
+          "sha": "45bdad57e79c7f95c9ff2ba666f68ae011726d9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T14:18:58-07:00",
+          "message": "feat(motion): launch grains from a moving mark and advance independent flights (#1383)\n\n* feat(motion): advance live grains under an authored flight rule\n\n* refactor(motion): advance active grains through a synchronous flight rule\n\n* refactor(motion): publish grain frames once and let flight settle directly\n\n* feat(motion): launch grains from a moving mark at the solved boundary\n\n* refactor(motion): stage grain motion and admissions in one writable layout\n\n* refactor(motion): distinguish an absent input from a measured quantity\n\n* fix(motion): require an iterable for explicit grain emissions\n\n* fix(motion): require complete synchronous grain storage before publication"
         }
       ]
     },
