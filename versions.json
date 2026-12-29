@@ -2,144 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1376",
-      "ref": "refs/pull/1376/merge",
-      "sha": "1ff818ac2e440957f67a317a49023729be8d5201",
-      "timestamp": "2026-12-29T15:15:35.399Z",
-      "commits": [
-        {
-          "sha": "1ff818ac2e440957f67a317a49023729be8d5201",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T15:12:49Z",
-          "message": "Merge 37cef08e84c92bd70d84d82d1fd7d8651935849b into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
-        },
-        {
-          "sha": "37cef08e84c92bd70d84d82d1fd7d8651935849b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T08:12:38-07:00",
-          "message": "fix(motion): resolve box names only at explicit membership lookup\n"
-        },
-        {
-          "sha": "d057f25879b98db668b1a26afb927a23a094b674",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T08:09:46-07:00",
-          "message": "fix(motion): direct every strike to a live body\n"
-        },
-        {
-          "sha": "e4d06b755e88e3a3ef4f700b57b6a9c3ea85e2c8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T08:02:51-07:00",
-          "message": "fix(motion): distinguish strikes by box name from live body targets\n"
-        },
-        {
-          "sha": "64f5a9a4f2999d3baab6e2322da748a33a07fd45",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:58:42-07:00",
-          "message": "fix(motion): distinguish box keys from live identities and retire superseded launches\n"
-        },
-        {
-          "sha": "6021915e0b330fbd7cfec7192dd9a87adfd01286",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:48:45-07:00",
-          "message": "refactor(motion): close each display with its reader and retire host controls\n"
-        },
-        {
-          "sha": "efe70c0d20defed034bf9b3b36e3a4b04fe4918f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:45:10-07:00",
-          "message": "refactor(motion): let both live windows share one timer and input contract\n"
-        },
-        {
-          "sha": "89a486e563dad1dab8119e01ff1a412c2b7dedc7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:42:36-07:00",
-          "message": "feat(motion): follow the joined plates in an optional Sun and Tide window\n"
-        },
-        {
-          "sha": "224a34b4e1353fb7db8c33c94cce223dcf1eb4e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:37:51-07:00",
-          "message": "refactor(motion): give native assembly creation and edits one recovery owner\n"
-        },
-        {
-          "sha": "beaf72962841049905c163164d15885c426b1f14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:33:20-07:00",
-          "message": "refactor(motion): share checked placement between marks and moving anchors\n"
-        },
-        {
-          "sha": "e485d1cd18ab50883136ca417098700030eebc45",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:31:27-07:00",
-          "message": "test(motion): measure a corner strike through rest and refused native steps\n"
-        },
-        {
-          "sha": "ef466d8c551416e7a7aad7db084c9e0e0e6fd87d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:25:12-07:00",
-          "message": "refactor(motion): carry roster-issued body identity through edits and observations\n"
-        },
-        {
-          "sha": "baf9d3b17de3129d9d71ccec856ead25be35f3d1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:22:20-07:00",
-          "message": "refactor(motion): let body and connection membership own their lookups\n"
-        },
-        {
-          "sha": "91e9c7734cfabd9915c525a4c69a0bb76fbe7220",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:19:34-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/live-fixed-links\n"
-        },
-        {
-          "sha": "2b41b1ba5d9ab2e1714a3e802c56ba1fd504101a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:17:08-07:00",
-          "message": "test(motion): challenge admission after native joint creation\n"
-        },
-        {
-          "sha": "51962ad9c1924cd8e9efc577c78e18ed9658c4ba",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:15:53-07:00",
-          "message": "fix(motion): keep connection observers idle across unrelated body changes\n"
-        },
-        {
-          "sha": "91d66ceb4e6ea72a13c5eea73e9e843ce3ef30b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:13:46-07:00",
-          "message": "feat(motion): fasten live bodies under their shared Rapier solver\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8c143cc386c2d521a49ef5880b5b148edecd3fe6",
-      "timestamp": "2026-12-29T14:20:37.410Z",
+      "sha": "c8cdea27ba3952a379efb0011e948dfa26822352",
+      "timestamp": "2026-12-29T15:22:54.855Z",
       "commits": [
         {
-          "sha": "8c143cc386c2d521a49ef5880b5b148edecd3fe6",
+          "sha": "c8cdea27ba3952a379efb0011e948dfa26822352",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:17:59-07:00",
-          "message": "docs(motion): plan Glasswing and bind the third tranche to review (#1375)\n\ndocs(motion): plan Glasswing and bind the third tranche to its review"
+          "timestamp": "2026-12-29T08:19:16-07:00",
+          "message": "feat(motion): connect live plates under one Rapier solver (#1376)\n\n* feat(motion): fasten live bodies under their shared Rapier solver\n\n* fix(motion): keep connection observers idle across unrelated body changes\n\n* test(motion): challenge admission after native joint creation\n\n* refactor(motion): let body and connection membership own their lookups\n\n* refactor(motion): carry roster-issued body identity through edits and observations\n\n* test(motion): measure a corner strike through rest and refused native steps\n\n* refactor(motion): share checked placement between marks and moving anchors\n\n* refactor(motion): give native assembly creation and edits one recovery owner\n\n* feat(motion): follow the joined plates in an optional Sun and Tide window\n\n* refactor(motion): let both live windows share one timer and input contract\n\n* refactor(motion): close each display with its reader and retire host controls\n\n* fix(motion): distinguish box keys from live identities and retire superseded launches\n\n* fix(motion): distinguish strikes by box name from live body targets\n\n* fix(motion): direct every strike to a live body\n\n* fix(motion): resolve box names only at explicit membership lookup"
         }
       ]
     },
