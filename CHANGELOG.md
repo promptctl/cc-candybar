@@ -1,3 +1,9 @@
+## [1.391.1](https://github.com/promptctl/cc-candybar/compare/v1.391.0...v1.391.1) (2026-12-29)
+
+### Bug Fixes
+
+* **webkit:** keep Shatter stable as Shimmer repaints the bar ([#1323](https://github.com/promptctl/cc-candybar/issues/1323)) ([4b6d9b2](https://github.com/promptctl/cc-candybar/commit/4b6d9b20cd13497e402f6dd3808f54b04acb6b6e))
+
 ## [1.391.0](https://github.com/promptctl/cc-candybar/compare/v1.390.0...v1.391.0) (2026-12-29)
 
 ### Features
