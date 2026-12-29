@@ -21,4 +21,4 @@ export {
   type Strike,
   type Pose,
 } from "./rigid.js";
-export { collision, type Scale } from "./profile.js";
+export { collision, lamina, type Material, type Scale } from "./profile.js";

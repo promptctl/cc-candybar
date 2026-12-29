@@ -198,7 +198,7 @@ export function boundaryNormal<R extends symbol>(
 // when nested contours have nearly equal areas.
 function integrateArea(
   region: Region<symbol>,
-  moment?: (weight: bigint, x: bigint, y: bigint) => void,
+  moment?: (weight: bigint, x: bigint, y: bigint, u: bigint, v: bigint) => void,
 ) {
   let scale = 1n;
   const loops = region.contours.map((loop) =>
@@ -219,7 +219,7 @@ function integrateArea(
       const [nextX, nextY] = lift(p);
       const weight = x * nextY - y * nextX;
       twice += weight;
-      moment?.(weight, x + nextX, y + nextY);
+      moment?.(weight, x, y, nextX, nextY);
       x = nextX;
       y = nextY;
     }
@@ -234,18 +234,40 @@ export function area(region: Region<symbol>) {
   return integrateArea(region).area;
 }
 
-export function measure<R extends symbol>(region: Region<R>) {
+function moments<R extends symbol>(region: Region<R>, polar: boolean) {
   let mx = 0n,
-    my = 0n;
-  const { area, twice, scale } = integrateArea(region, (weight, x, y) => {
-    mx += weight * x;
-    my += weight * y;
+    my = 0n,
+    second = 0n;
+  const { area, twice, scale } = integrateArea(region, (weight, x, y, u, v) => {
+    mx += weight * (x + u);
+    my += weight * (y + v);
+    if (polar)
+      second += weight * (x * x + x * u + u * u + y * y + y * v + v * v);
   });
   const denominator = 3n * twice * scale;
   const centroid = constructed(region.representation, mx, my, denominator);
   if (!Number.isFinite(centroid.x) || !Number.isFinite(centroid.y))
     throw new RangeError("unrepresentable centroid");
+  return { area, centroid, twice, scale, mx, my, second };
+}
+
+export function measure<R extends symbol>(region: Region<R>) {
+  const { area, centroid } = moments(region, false);
   return { area, centroid };
+}
+
+// The origin moment is second / 12. Subtract area times the squared
+// centroid distance on the same exact grid before returning to metres.
+export function polarMeasure<R extends symbol>(region: Region<R>) {
+  const { area, centroid, twice, scale, mx, my, second } = moments(
+    region,
+    true,
+  );
+  const central = ratio(
+    3n * twice * second - 2n * (mx * mx + my * my),
+    36n * twice * scale ** 4n,
+  );
+  return { area, centroid, central };
 }
 
 // Rotation of a contour's starting row, winding and loop order are

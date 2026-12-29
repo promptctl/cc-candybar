@@ -3,7 +3,7 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { finite, positive } from "./native.js";
 import { translate } from "./planar.js";
-import { Region, measure } from "./region.js";
+import { Region, measure, polarMeasure } from "./region.js";
 import { triangles } from "./triangles.js";
 
 type Shapes = Pick<typeof R, "Compound" | "CompoundFlags" | "Triangle">;
@@ -64,4 +64,29 @@ export function collision<S extends symbol>(
     rapier.CompoundFlags.FIX_INTERNAL_EDGES,
   );
   return { shape, metres, material };
+}
+
+export interface Material<S extends symbol> extends Scale<S> {
+  readonly kilogramsPerSquareMetre: number;
+}
+
+export function lamina<S extends symbol>(
+  rapier: Shapes & Pick<typeof R, "ColliderDesc">,
+  region: Region<S>,
+  material: Material<NoInfer<S>>,
+) {
+  const { area, centroid, central } = polarMeasure(region);
+  const {
+    metresPerUnit: scale,
+    origin = centroid,
+    kilogramsPerSquareMetre: density,
+  } = material;
+  const profile = collision(rapier, region, { metresPerUnit: scale, origin });
+  const centre = profile.metres(centroid);
+  const collider = new rapier.ColliderDesc(profile.shape).setMassProperties(
+    positive(density * area * scale ** 2),
+    { x: finite(centre.x), y: finite(centre.y) },
+    positive(density * central * scale ** 4),
+  );
+  return { ...profile, collider };
 }
