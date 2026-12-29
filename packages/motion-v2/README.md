@@ -553,7 +553,9 @@ The coordinates are metres. Look up the issued ID once with
 order. The visit supplies primitive values. A selected point or a retained
 frame stays readable after retirement.
 
-The default storage packs coordinates into a Float64Array. Supply an empty
+The default storage packs coordinates into blocks of 32 pairs of doubles.
+Snapshots share unchanged blocks and the slot index. A sparse edit copies
+the affected blocks. Changing membership also copies the indexes. Supply an empty
 `GrainRows` template for a different layout. Its `copy()` must give the owner
 independently writable data. The provider addresses rows by local number and
 owns compaction. `example/grains.ts` admits both layouts in one world and

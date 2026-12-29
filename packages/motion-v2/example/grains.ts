@@ -9,6 +9,26 @@ import { addressed, emission } from "./grain-rows.js";
 import { step } from "./drive.js";
 import { result } from "./result.js";
 
+// An owner may keep using either side after a fork. Compact across a
+// block boundary, release the tail block, then grow both independently.
+const current = new PackedGrains();
+for (let i = 0; i < 33; i++) current.put(i, i, i);
+const fork = current.copy();
+current.remove(0);
+current.put(0, 90, 91);
+fork.put(32, 92, 93);
+const held = fork.copy();
+fork.remove(1);
+if (
+  current.get(32)?.x !== 32 ||
+  current.get(0)?.y !== 91 ||
+  fork.get(0)?.y !== 0 ||
+  fork.get(32)?.x !== 92 ||
+  held.get(1)?.y !== 1 ||
+  held.get(32)?.y !== 93
+)
+  throw Error("shared mutable packet");
+
 const dust = Symbol("dust"),
   seeds = Symbol("seeds");
 const w = createTimedWorld(Symbol(), step);

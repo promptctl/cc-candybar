@@ -14,7 +14,6 @@ const costs = () => ({
   arrays: 0,
   allocated: 0,
   sliced: 0,
-  growth: 0,
   moved: 0,
   reads: 0,
   writes: 0,
@@ -24,11 +23,8 @@ const costs = () => ({
 });
 let cost = costs();
 // [LAW:effects-at-boundaries] Count the actual packed arrays in this isolated consumer.
-const raw = new WeakMap<Float64Array, Float64Array>();
-let latest: Float64Array;
 const row = (a: Float64Array, offset: number) => [a[offset], a[offset + 1]];
 function instrument(a: Float64Array): Float64Array {
-  latest = a;
   cost.arrays++;
   cost.allocated += a.byteLength;
   const view: Float64Array = new Proxy(a, {
@@ -39,29 +35,16 @@ function instrument(a: Float64Array): Float64Array {
           cost.sliced += b.byteLength;
           return instrument(b);
         };
+      if (k === "subarray") return t.subarray.bind(t);
       if (k === "set")
-        return (src: Float64Array, offset?: number) => {
-          const s = raw.get(src) ?? src;
-          t.set(s, offset);
-          cost.growth += s.byteLength;
-        };
-      if (k === "copyWithin")
-        return (to: number, from: number, end: number) => {
-          check(
-            to >= 0 &&
-              from >= 0 &&
-              end === from + 2 &&
-              end <= t.length &&
-              to + 2 <= t.length,
-          );
-          const before = row(t, to),
-            moved = row(t, from);
-          t.copyWithin(to, from, end);
-          cost.moved += (end - from) * t.BYTES_PER_ELEMENT;
-          const after = row(t, to);
-          check(after[0] === moved[0] && after[1] === moved[1]);
-          cost.move = [from / 2, to / 2, ...before, ...after];
-          return view;
+        return (src: Float64Array, at: number) => {
+          const from = row(src, 0),
+            before = row(t, at);
+          t.set(src, at);
+          cost.moved += src.byteLength;
+          const after = row(t, at);
+          check(after[0] === from[0] && after[1] === from[1]);
+          cost.move = [...before, ...after];
         };
       if (typeof k === "string" && /^\d+$/.test(k)) cost.reads++;
       return Reflect.get(t, k, t);
@@ -71,7 +54,6 @@ function instrument(a: Float64Array): Float64Array {
       return Reflect.set(t, k, v, t);
     },
   });
-  raw.set(view, a);
   return view;
 }
 const Native = Float64Array;
@@ -100,6 +82,11 @@ function run(n: number) {
   const members = result(w.inspect()).members.length;
   sample("emit", () => result(w.set(a, { kind: "emit", grains: seed })));
   check(members === 4 && result(w.inspect()).members.length === members);
+  function tags() {
+    const order: number[] = [];
+    read().visit((_id, _x, y) => order.push(y));
+    return order;
+  }
   const id = read().member(n - 1)!,
     retired = read().member(n - 2)!;
   const selected = sample("selected", () => read().get(id)!);
@@ -127,9 +114,10 @@ function run(n: number) {
   const fill = (...rows: Array<ReturnType<typeof emission>>) =>
     result(w.set(a, { kind: "emit", grains: rows }));
   sample("compact", () => retire(n - 2));
-  check(cost.moved === 16 && cost.move[0] === n - 1 && cost.move[1] === n - 2);
+  check(cost.moved === 16 && cost.move[1] === n - 2 && cost.move[3] === n - 1);
   sample("reuse", () => fill(emission(n - 2, 3, -1)));
-  check(latest[2 * (n - 2) + 1] === n - 1 && latest[2 * (n - 1) + 1] === -1);
+  const first = tags();
+  check(first[n - 2] === n - 1 && first[n - 1] === -1);
   sample("stale", () =>
     check(!w.set(a, { kind: "retire", id: retired }).accepted),
   );
@@ -153,15 +141,17 @@ function run(n: number) {
   sample("dropTail", () => retire(n - 2));
   check(cost.moved === 0);
   sample("compactAgain", () => retire(0));
-  check(cost.moved === 16 && cost.move[0] === n - 2 && cost.move[1] === 0);
+  check(cost.moved === 16 && cost.move[1] === 0 && cost.move[3] === n - 1);
   sample("reuseAgain", () => fill(emission(n - 2, 3, -2), emission(0, 3, -3)));
-  check(
-    latest[1] === n - 1 &&
-      latest[2 * (n - 2) + 1] === -2 &&
-      latest[2 * (n - 1) + 1] === -3,
-  );
+  const second = tags();
+  check(second[0] === n - 1 && second[n - 2] === -2 && second[n - 1] === -3);
   const paid = sample("retry", () => w.time.elapse(ms(0)));
   result(paid);
+  check(
+    cost.sliced < 16 * n &&
+      cost.arrays === 1 &&
+      samples.refuse?.sliced === cost.sliced,
+  );
   check(
     paid.transfers.length === 1 &&
       read().get(id)?.x === 5 &&
