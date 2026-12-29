@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "af8b04952f64c6b9d97de836dea3cfa21308be23",
+      "timestamp": "2026-12-29T13:05:12.518Z",
+      "commits": [
+        {
+          "sha": "af8b04952f64c6b9d97de836dea3cfa21308be23",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T13:01:15Z",
+          "message": "chore(release): set `package.json` to 1.394.0\n\n## [1.394.0](https://github.com/promptctl/cc-candybar/compare/v1.393.1...v1.394.0) (2026-12-29)\n\n### Features\n\n* **settings:** default to WebKit and keep the renderer when resetting a saved Deal ([#1371](https://github.com/promptctl/cc-candybar/issues/1371)) ([787b9d1](https://github.com/promptctl/cc-candybar/commit/787b9d1f08bfcb84c935c58fa6e965164019f019))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1372",
       "ref": "refs/pull/1372/merge",
       "sha": "38cb3ebb9cf3cf6e8cf16444b01a30e29d509171",
@@ -34,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-29T05:49:06-07:00",
           "message": "refactor: align user-facing strings to professional technical English\n\nRewrite narrative and anthropomorphic message strings across the daemon, renderer, CLI help, and segment descriptions in standard technical terms: rejected for not taken, persisted for landed, received/notified/assigned for heard/told/handed, and condition-then-action remediation guidance in place of idiomatic prompts.\n\nTests that pinned exact message wording no longer do so. The one wording-only test (saturatedText substrings) is deleted; mixed tests keep their behavioural assertions (persisted writes, exit codes, refusal kinds, log levels) and drop the text expectations.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "787b9d1f08bfcb84c935c58fa6e965164019f019",
-      "timestamp": "2026-12-29T12:54:37.762Z",
-      "commits": [
-        {
-          "sha": "787b9d1f08bfcb84c935c58fa6e965164019f019",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T05:51:24-07:00",
-          "message": "feat(settings): default to WebKit and keep the renderer when resetting a saved Deal (#1371)\n\nRestore the default appearance after a saved Deal, including per-segment styles. Derive Deal and Reset Look from the style declarations and preserve the core renderer across resets and presets.\n\nPrefer WebKit on hosts that advertise window support and keep the native statusline available elsewhere. A shared conversation keeps its chosen renderer across terminal polls."
         }
       ]
     },
