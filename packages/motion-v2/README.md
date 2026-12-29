@@ -1159,3 +1159,14 @@ and retried before a tick is committed. A nonfinite velocity already
 observed on the native body is a numerical fault. The fork retains its
 own speed limits. At large world coordinates, short displacements can
 round away even if the local moment is accurately represented.
+### Combine independent loads
+
+An authored `draft.submit` and a `draft.contribute` operation can target the
+same binding. Give each its own source and application point. The moment
+uses the offset from the body's centre to that point, with positive angles
+counterclockwise. The receiver sums components and moments separately for
+each member and unit before the native conversion. An interval with two
+forces and two impulses on one member applies one resultant of each kind
+and returns four individual transfers. See `example/rapier-couple.ts`.
+If a later requirement refuses the interval, the next attempt retains
+submitted data and evaluates computed loads from the new starting state.

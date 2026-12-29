@@ -1,6 +1,14 @@
 import { accepted } from "@promptctl/candymotion";
 import type { BodyImpulse, Frame } from "@promptctl/candymotion/rapier";
-import { copy, expect, impulse, rectangle, setup } from "./rapier-load.js";
+import {
+  copy,
+  expect,
+  impulse,
+  rectangle,
+  setup,
+  R,
+  force,
+} from "./rapier-load.js";
 import { result } from "./result.js";
 
 // A hand and a sensor-driven actuator act at different physical points.
@@ -10,26 +18,28 @@ function pair(lower: number, reverse: boolean, bothSubmitted: boolean) {
   const upper = impulse(id, { frame: { local: id }, x: 0.5, y: 0 });
   const below = (n: number) =>
     impulse(id, { frame: "world", x: rectangle.x, y: rectangle.y - 0.5 }, n);
-  const input = result(w.install({ id: Symbol(), initial: lower }));
+  const input = result(w.install({ id: Symbol(), initial: -lower }));
   const issued = w.edit((d) => {
     const hand = () => d.submit(port, "hand", upper, copy);
     if (!reverse) hand();
     if (bothSubmitted) d.submit(port, "lower", below(lower), copy);
-    else
-      d.contribute(
-        port,
-        { source: "lower", decide: () => "once" },
-        below,
-        [0],
-        [accepted(input)],
-        (v) => v,
-        copy,
-      );
+    const sender = bothSubmitted
+      ? undefined
+      : d.contribute(
+          port,
+          { source: "lower", decide: () => "once" },
+          below,
+          [0],
+          [accepted(input)],
+          (v) => v,
+          copy,
+        );
     if (reverse) hand();
+    return sender ? ([sender] as const) : ([] as const);
   });
-  result(issued);
+  const [owner] = result(issued);
   result(w.set(state, { kind: "rotate", id, angle: Math.PI / 2 }));
-  let staged = false;
+  let staged: ReturnType<typeof pose> | undefined;
   const brake = result(
     w.connect(
       [
@@ -37,8 +47,9 @@ function pair(lower: number, reverse: boolean, bothSubmitted: boolean) {
           role: "bar",
           accepts(frame: Frame) {
             const p = frame.get(id)!;
-            staged = p.vx !== 0 || p.spin !== 0;
-            return !staged;
+            if (!p.vx && !p.spin) return true;
+            staged = p;
+            return false;
           },
         },
       ] as const,
@@ -55,7 +66,11 @@ function pair(lower: number, reverse: boolean, bothSubmitted: boolean) {
     pose() !== before
   )
     throw Error("published rejected motion");
+  const initialLower = bothSubmitted ? lower : -lower;
+  expect(staged.vx, (1 + initialLower) / 2);
+  expect(staged.spin, 0.6 * (initialLower - 1));
   result(w.withdraw(brake));
+  result(w.set(input, lower));
   const done = w.time.elapse({ unit: "host ms", value: 0 });
   result(done);
   const after = pose();
@@ -89,7 +104,7 @@ function pair(lower: number, reverse: boolean, bothSubmitted: boolean) {
       throw Error("misattributed load");
     if (
       source === "lower" && !bothSubmitted
-        ? receipt.origin.kind !== "computed"
+        ? receipt.origin.kind !== "computed" || receipt.origin.owner !== owner
         : receipt.origin.kind !== "submission" ||
           receipt.origin.revision !== issued.revision
     )
@@ -147,4 +162,52 @@ for (const throughPoint of [true, false]) {
   expect(pose().vx, throughPoint ? 0 : 0.5);
   expect(pose().spin, throughPoint ? -1.2 : -0.6);
   result(w.dispose());
+}
+
+// Native call counts in this isolated consumer include the first
+// unforced step. A force and an impulse must retain their distinct laws.
+{
+  const journal: string[] = [];
+  const proto = R.RigidBody.prototype;
+  const apply = proto.applyImpulse,
+    add = proto.addForce;
+  proto.applyImpulse = function (value, wake) {
+    journal.push("J" + value.x);
+    apply.call(this, value, wake);
+  };
+  proto.addForce = function (value, wake) {
+    journal.push("F" + value.x);
+    add.call(this, value, wake);
+  };
+  const { w, id, port, pose } = setup([{ ...rectangle, x: 0 }], 100);
+  const at = { frame: "world" as const, x: 0, y: rectangle.y };
+  const paint = result(w.install({ id: Symbol(), initial: "grey" }));
+  result(
+    w.edit((d) => {
+      d.submit(port, "wind", force(id, at, 1), copy);
+      d.submit(port, "tap", impulse(id, at, 0.25), copy);
+      d.submit(port, "pressure", force(id, at, 3), copy);
+      d.submit(port, "hit", impulse(id, at, 0.75), copy);
+    }),
+  );
+  result(w.set(paint, "blue"));
+  result(w.calculate());
+  const hit = w.time.advance(1);
+  result(hit);
+  expect(pose().vx, 0.7);
+  expect(pose().x, 0.0625);
+  const coast = w.time.advance(1);
+  result(coast);
+  expect(pose().vx, 0.7);
+  if (
+    hit.transfers.length !== 4 ||
+    coast.transfers.length ||
+    journal.length !== 2 ||
+    !journal.includes("J1") ||
+    !journal.includes("F4")
+  )
+    throw Error("native combination");
+  result(w.dispose());
+  proto.applyImpulse = apply;
+  proto.addForce = add;
 }
