@@ -36,7 +36,17 @@ for (const reverse of [false, true]) {
     two = Symbol();
   function install<S extends symbol>(solver: S) {
     const costs = nativeCost();
-    const fork = { ...R, ...counted(R, () => costs) };
+    const native = counted(R, () => costs);
+    class World extends native.World {
+      override createImpulseJoint(
+        ...args: Parameters<InstanceType<typeof R.World>["createImpulseJoint"]>
+      ) {
+        const link = super.createImpulseJoint(...args);
+        if (costs.joints === 1) throw Error("failed after native admission");
+        return link;
+      }
+    }
+    const fork = { ...R, ...native, World };
     const [state] = result(
       w.edit((d) =>
         assembly(d, fork, { solver, gravity, bodies, solverIterations: 16 }),
@@ -100,6 +110,12 @@ for (const reverse of [false, true]) {
     before !== JSON.stringify([costs, peer.costs])
   )
     throw Error("invalid pair touched a solver");
+  // Failure inside the private copy precedes any prepared output.
+  const freed = costs.releases;
+  const interrupted = w.set(state, mount);
+  if (interrupted.accepted || read() !== start || costs.releases !== freed + 1)
+    throw Error("leaked incomplete native assembly");
+
   // A provider can reject an otherwise complete proposal after native
   // admission. The attachment takes no effect until all parties agree.
   const veto = result(
@@ -120,7 +136,7 @@ for (const reverse of [false, true]) {
     refused.accepted ||
     read() !== start ||
     costs.releases !== releases + 1 ||
-    attempted !== 1
+    attempted !== 2
   )
     throw Error("leaked rejected connection");
   result(w.withdraw(veto));

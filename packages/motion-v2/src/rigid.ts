@@ -208,19 +208,18 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 
 // Membership edits use a private native copy. Ordinary steps share the
 // accepted roster and only visit moving or newly awakened members.
-function populate(rapier: Native, world: R.World, prior?: Engine) {
-  const bodies = new Roster(prior?.current.bodies);
-  const current = frame(
-    new Map(prior?.current.moving),
-    new Map(prior?.current.still),
-    { bodies, links: prior?.current.links ?? new Connections() },
-  );
-  const engine = {
-    simulation: recoverable(rapier.World, world, integrate),
-    current,
-  };
+function populate(
+  rapier: Pick<Native, "RigidBodyDesc">,
+  world: R.World,
+  prior?: AssemblyState,
+) {
+  const bodies = new Roster(prior?.bodies);
+  const current = frame(new Map(prior?.moving), new Map(prior?.still), {
+    bodies,
+    links: prior?.links ?? new Connections(),
+  });
   return {
-    engine,
+    current,
     remove(id: symbol) {
       world.removeRigidBody(world.getRigidBody(bodies.remove(id)));
       current.moving.delete(id);
@@ -256,33 +255,37 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
   };
 }
 
-interface Engine {
-  simulation: ReturnType<typeof recoverable<Loads>>;
-  current: ReturnType<typeof frame>;
-}
+type AssemblyState = ReturnType<typeof frame>;
+type Initialization = (world: R.World) => AssemblyState;
 
-function own(world: R.World, initialize: (world: R.World) => Engine) {
+// The initial world and every accepted branch use the same replay law.
+// A membership change needs only a private world and the prior snapshot.
+function own(
+  rapier: Pick<Native, "World">,
+  world: R.World,
+  initialize: Initialization,
+) {
   try {
-    return initialize(world);
+    const current = initialize(world);
+    return { current, simulation: recoverable(rapier.World, world, integrate) };
   } catch (error) {
     world.free();
     throw error;
   }
 }
-function build(
+type Engine = ReturnType<typeof own>;
+
+function create(
   rapier: Native,
-  world: R.World,
+  { x, y }: Scene["gravity"],
   configure: (draft: ReturnType<typeof populate>, world: R.World) => void,
-  prior?: Engine,
 ) {
-  return own(world, (w) => {
-    const draft = populate(rapier, w, prior);
+  const world = new rapier.World({ x: finite(x), y: finite(y) });
+  return own(rapier, world, (w) => {
+    const draft = populate(rapier, w);
     configure(draft, w);
-    return draft.engine;
+    return draft.current;
   });
-}
-function create(rapier: Native, { x, y }: Scene["gravity"]) {
-  return new rapier.World({ x: finite(x), y: finite(y) });
 }
 function insert(
   rapier: Fork,
@@ -312,37 +315,28 @@ function nonnegative(n: number) {
 // a snapshot can trap. Pose changes preserve the entire membership.
 function amend(
   rapier: Fork,
-  base: Engine,
+  base: AssemblyState,
   edit: BodyEdit,
-): ((world: R.World) => Engine) | undefined {
-  const { bodies, links } = base.current;
+): Initialization | undefined {
+  const { bodies, links } = base;
   const { kind } = edit;
   if (kind === "fasten") {
     const join = links.fasten(edit, bodies);
     return (world) =>
-      own(world, (w) => {
-        const links = join(w, rapier.JointData);
-        const { moving, still } = base.current;
-        return {
-          simulation: recoverable(rapier.World, w, integrate),
-          current: frame(moving, still, { bodies, links }),
-        };
+      frame(base.moving, base.still, {
+        bodies,
+        links: join(world, rapier.JointData),
       });
   }
   if (kind === "rotate") {
     const { id } = edit;
     const { handle } = bodies.require(id);
     const angle = finite(edit.angle);
-    if (angle === base.current.value.get(id)!.angle) return undefined;
-    return (world) =>
-      own(world, (w) => {
-        const body = w.getRigidBody(handle);
-        body.setRotation(angle, true);
-        return {
-          simulation: recoverable(rapier.World, w, integrate),
-          current: readPoses(base, w, [id], new Map(base.current.moving)),
-        };
-      });
+    if (angle === base.value.get(id)!.angle) return undefined;
+    return (world) => {
+      world.getRigidBody(handle).setRotation(angle, true);
+      return readPoses(base, world, [id], new Map(base.moving));
+    };
   }
   if (kind !== "add" && kind !== "remove" && kind !== "replace")
     throw RangeError("unknown body edit");
@@ -357,16 +351,12 @@ function amend(
   const occupant = key && bodies.member(key);
   if (kind !== "remove" && (!key || (occupant && occupant !== removed)))
     throw RangeError("missing or occupied body key");
-  return (world) =>
-    build(
-      rapier,
-      world,
-      (draft) => {
-        if (removed) draft.remove(removed);
-        if (body && key) insert(rapier, draft, body, key);
-      },
-      base,
-    );
+  return (world) => {
+    const draft = populate(rapier, world, base);
+    if (removed) draft.remove(removed);
+    if (body && key) insert(rapier, draft, body, key);
+    return draft.current;
+  };
 }
 
 function seconds(step: Step) {
@@ -376,12 +366,11 @@ function seconds(step: Step) {
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
 function observe(
-  engine: Engine,
+  current: AssemblyState,
   world: R.World,
   pushes: Loads,
   contacts: readonly Contact[],
 ) {
-  const { current } = engine;
   const { bodies } = current;
   const changed = new Set<BodyId>();
   for (const { id } of current.moving.values()) changed.add(id);
@@ -389,11 +378,11 @@ function observe(
   world.forEachActiveRigidBody((body) =>
     changed.add(bodies.identity(body.handle)),
   );
-  return readPoses(engine, world, changed, new Map(), contacts);
+  return readPoses(current, world, changed, new Map(), contacts);
 }
 
 function readPoses(
-  { current }: Engine,
+  current: AssemblyState,
   world: R.World,
   changed: Iterable<BodyId>,
   moving: Map<symbol, Pose<BodyId>>,
@@ -420,7 +409,7 @@ function readPoses(
 function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   let engine: Engine;
   let events: R.EventQueue | undefined;
-  let proposed: Engine["current"] | undefined;
+  let proposed: AssemblyState | undefined;
   let retired = false;
   function install(
     value: Engine,
@@ -431,10 +420,10 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       prepare(next) {
         if ("kind" in next && rapier) {
           const base = engine;
-          const change = amend(rapier, base, next);
+          const change = amend(rapier, base.current, next);
           if (retired || engine !== base) throw RangeError("inactive assembly");
           if (!change) return { read: () => base.current.value, publish() {} };
-          const updated = change(base.simulation.copy());
+          const updated = own(rapier, base.simulation.copy(), change);
           return {
             read: () => updated.current.value,
             publish() {
@@ -502,7 +491,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
         pushes,
         (world) =>
           observe(
-            engine,
+            engine.current,
             world,
             pushes,
             events
@@ -537,7 +526,7 @@ export function boxes<W extends symbol>(
   const { install, receiver, rule } = participant<Strike>();
   const state = draft.admit<AssemblyFrame>(() =>
     install(
-      build(rapier, create(rapier, scene.gravity), (draft) => {
+      create(rapier, scene.gravity, (draft) => {
         for (const box of scene.bodies) {
           const { id, x, y, motion } = box;
           draft.add({ id, x, y, motion }, id, 0, cuboid(rapier, box, motion));
@@ -568,7 +557,7 @@ export function assembly<W extends symbol>(
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
   const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
     install(
-      build(rapier, create(rapier, scene.gravity), (draft, world) => {
+      create(rapier, scene.gravity, (draft, world) => {
         const iterations = scene.solverIterations;
         if (iterations !== undefined) {
           if (

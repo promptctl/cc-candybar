@@ -44,7 +44,7 @@ export function counted(
       current().worlds++;
       current().restores++;
       current().restoredBytes += data.byteLength;
-      Object.setPrototypeOf(world, CountedWorld.prototype);
+      Object.setPrototypeOf(world, this.prototype);
       return world;
     }
     override createRigidBody(...args: Parameters<RWorld["createRigidBody"]>) {
