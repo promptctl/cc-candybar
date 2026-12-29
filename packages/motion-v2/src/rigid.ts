@@ -326,7 +326,7 @@ function amend(
   rapier: Fork,
   base: Engine,
   edit: BodyEdit,
-): (world: R.World) => Engine {
+): ((world: R.World) => Engine) | undefined {
   function existing(id: symbol) {
     const member = base.bodies.get(id);
     if (!member) throw RangeError("inactive body");
@@ -337,6 +337,7 @@ function amend(
     const { id } = edit;
     const { handle } = existing(id);
     const angle = finite(edit.angle);
+    if (angle === base.current.value.get(id)!.angle) return undefined;
     return (world) =>
       own(world, (w) => {
         const body = w.getRigidBody(handle);
@@ -433,6 +434,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
           const base = engine;
           const change = amend(rapier, base, next);
           if (retired || engine !== base) throw RangeError("inactive assembly");
+          if (!change) return { read: () => base.current.value, publish() {} };
           const updated = change(base.simulation.copy());
           return {
             read: () => updated.current.value,
