@@ -4,15 +4,22 @@
     {
       "version": "pr-1369",
       "ref": "refs/pull/1369/merge",
-      "sha": "db79024f9a4bf11451b49c0c5a84c32cc8653643",
-      "timestamp": "2026-12-29T09:49:45.910Z",
+      "sha": "7134739f435c1bbbda8ac3c954acc4d4ae3d4f9c",
+      "timestamp": "2026-12-29T09:56:28.462Z",
       "commits": [
         {
-          "sha": "db79024f9a4bf11451b49c0c5a84c32cc8653643",
+          "sha": "7134739f435c1bbbda8ac3c954acc4d4ae3d4f9c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:46:20-07:00",
-          "message": "Merge 2fc560301bc542d628a08626b9356c01fa7bfcb8 into 2316a77dda73698e7b7204f8aa670cb197cb3ca6\n"
+          "timestamp": "2026-12-29T09:54:08Z",
+          "message": "Merge 707e662230f22c30cb080761816fe8d3d319fa7c into 2316a77dda73698e7b7204f8aa670cb197cb3ca6\n"
+        },
+        {
+          "sha": "707e662230f22c30cb080761816fe8d3d319fa7c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T02:53:52-07:00",
+          "message": "fix(bar): carry startup diagnostics across presentation and retain sibling menu controls\n"
         },
         {
           "sha": "2fc560301bc542d628a08626b9356c01fa7bfcb8",
