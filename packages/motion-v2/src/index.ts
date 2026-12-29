@@ -24,7 +24,18 @@ export type {
 } from "./description.js";
 export * from "./geometry.js";
 export * from "./bonds.js";
-export * from "./grains.js";
+export {
+  grains,
+  population,
+  captureDisplacement,
+  type Grains,
+  type GrainId,
+  type GrainEdit,
+  type Emission,
+  type Displacement,
+  type VisitGrain,
+} from "./grains.js";
+export * from "./flight.js";
 export * from "./grain-rows.js";
 export { dividePlate, type Division } from "./division.js";
 export * from "./tension.js";

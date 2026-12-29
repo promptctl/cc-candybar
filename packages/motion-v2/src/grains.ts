@@ -14,8 +14,11 @@ export interface Emission {
   readonly number: number;
   readonly at: Point<"world">;
 }
-export type GrainEdit<P extends symbol = symbol> =
-  | { readonly kind: "emit"; readonly grains: Iterable<Emission> }
+export type GrainEdit<
+  P extends symbol = symbol,
+  E extends Emission = Emission,
+> =
+  | { readonly kind: "emit"; readonly grains: Iterable<E> }
   | { readonly kind: "retire"; readonly id: GrainId<P> };
 
 export type VisitGrain<P extends symbol> = (
@@ -30,7 +33,10 @@ export interface Grains<P extends symbol = symbol> {
 }
 
 type Members<P extends symbol> = Admissions<number, GrainId<P>, number>;
-function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
+export function snapshot<P extends symbol>(
+  members: Members<P>,
+  rows: GrainRows,
+) {
   const frame: Grains<P> = Object.freeze({
     member: members.member,
     get(id: GrainId<P>) {
@@ -51,7 +57,7 @@ function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
   return { members, rows, frame };
 }
 
-function initial<P extends symbol>(template?: GrainRows) {
+export function initial<P extends symbol>(template?: GrainRows) {
   const empty = template ? template.copy() : new PackedGrains();
   if (template)
     empty.visit(() => {
@@ -59,8 +65,11 @@ function initial<P extends symbol>(template?: GrainRows) {
     });
   return snapshot<P>(new Admissions((n) => n), empty);
 }
-type Population<P extends symbol> = ReturnType<typeof snapshot<P>>;
-function edit<P extends symbol>(prior: Population<P>, change: GrainEdit<P>) {
+export type Population<P extends symbol> = ReturnType<typeof snapshot<P>>;
+export function edit<P extends symbol>(
+  prior: Population<P>,
+  change: GrainEdit<P>,
+) {
   switch (change.kind) {
     case "retire": {
       const { id } = change;

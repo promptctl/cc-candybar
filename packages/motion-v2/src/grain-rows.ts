@@ -59,6 +59,17 @@ export class PackedGrains implements GrainRows {
     this.#blocks[i] = { data, shared: false };
     return data;
   }
+  get size() {
+    return this.#order.names.length;
+  }
+  sample(name: number, take: VisitRow) {
+    const slot = this.#order.slots.get(name);
+    if (slot === undefined) return false;
+    const { data } = this.#blocks[page(slot)]!,
+      i = start(slot);
+    take(name, data[i]!, data[i + 1]!);
+    return true;
+  }
   get(name: number) {
     const slot = this.#order.slots.get(name);
     if (slot === undefined) return undefined;

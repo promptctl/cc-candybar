@@ -14,6 +14,9 @@ export class Admissions<Key, Id extends symbol, Value> {
     this.#live = new Map(prior && prior.#live);
     this.member = this.#names.get.bind(this.#names);
   }
+  get size() {
+    return this.#live.size;
+  }
   copy() {
     return new Admissions(this.name, this);
   }
