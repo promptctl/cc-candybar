@@ -4,15 +4,22 @@
     {
       "version": "pr-1364",
       "ref": "refs/pull/1364/merge",
-      "sha": "bdd18af73eeecb276d2ac10f808b92e6078a6977",
-      "timestamp": "2026-12-29T02:21:07.002Z",
+      "sha": "a677c327bb61fbbd12fcdfee308841db7205e701",
+      "timestamp": "2026-12-29T02:24:39.900Z",
       "commits": [
         {
-          "sha": "bdd18af73eeecb276d2ac10f808b92e6078a6977",
+          "sha": "a677c327bb61fbbd12fcdfee308841db7205e701",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:15:47-07:00",
-          "message": "Merge 24e93d2add9483256e3dee32250cee2fcfd93009 into a57d9d8577d0319901477f25c38615615a95296e\n"
+          "timestamp": "2026-12-29T02:22:04Z",
+          "message": "Merge 9b16eea5d318158a9c15a8a2199b7bf9707bda45 into a57d9d8577d0319901477f25c38615615a95296e\n"
+        },
+        {
+          "sha": "9b16eea5d318158a9c15a8a2199b7bf9707bda45",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:21:06-07:00",
+          "message": "fix(motion): require detached data for saved unread measurements\n"
         },
         {
           "sha": "24e93d2add9483256e3dee32250cee2fcfd93009",
