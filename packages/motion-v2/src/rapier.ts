@@ -37,4 +37,4 @@ export {
   type Strike,
 } from "./point-load.js";
 
-export type { Contact } from "./contacts.js";
+export { contactOf, type Contact } from "./contacts.js";

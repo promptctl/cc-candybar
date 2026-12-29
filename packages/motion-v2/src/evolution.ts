@@ -7,7 +7,11 @@ export function eventPayload(value: unknown): Scalar {
   if (!isScalar(value)) throw TypeError("expected a scalar occurrence");
   return value;
 }
+// Carry an already detached sample with the fact. Nothing in the clock,
+// cursor or trace needs to keep the issuing integration alive.
+export const observation = Symbol.for("@promptctl/candymotion/observation");
 export interface TimedOccurrence<E extends Scalar = Scalar> {
+  readonly [observation]?: unknown;
   readonly offset: Step;
   readonly payload: E;
 }
@@ -122,6 +126,7 @@ function activity(
       occurrences.push({
         offset: Object.freeze({ unit, value }),
         payload: eventPayload(read(event, "payload")),
+        [observation]: read(event, observation),
       });
     } else occurrences.push({ offset: step, payload: event });
   }

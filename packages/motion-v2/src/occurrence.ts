@@ -4,7 +4,7 @@ import type { Identity, Events, Transformation } from "./access.js";
 import type { Tick, Interval } from "./description.js";
 import type { Applied } from "./contribution.js";
 import type { MaterialTransfer, AcceptedBindings } from "./material.js";
-import type { TimedOccurrence } from "./evolution.js";
+import { observation, type TimedOccurrence } from "./evolution.js";
 import type { Scalar } from "./values.js";
 
 type Movement = Applied | MaterialTransfer;
@@ -296,8 +296,10 @@ function recording(publish: (event: Occurrence) => void) {
     payload: Scalar,
     revision: number,
     facts?: Issued,
+    sample?: unknown,
   ) {
     const fact = Object.freeze({
+      ...(sample === undefined ? {} : { [observation]: sample }),
       kind: "occurrence" as const,
       origin,
       offset,
@@ -336,8 +338,16 @@ function recording(publish: (event: Occurrence) => void) {
             : { id, kind: movement.kind, solver: movement.solver },
         );
       }
-      for (const { origin, offset, payload } of emissions) {
-        emit(origin, tick, offset, payload, revision, facts);
+      for (const entry of emissions) {
+        emit(
+          entry.origin,
+          tick,
+          entry.offset,
+          entry.payload,
+          revision,
+          facts,
+          entry[observation],
+        );
       }
     },
     report(outcome: Outcome<undefined>): Report {

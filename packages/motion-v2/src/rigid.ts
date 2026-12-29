@@ -1,4 +1,10 @@
-import { records, quiet, reactions, type Contact } from "./contacts.js";
+import {
+  contactEvents,
+  records,
+  quiet,
+  reactions,
+  type Contact,
+} from "./contacts.js";
 import {
   combine,
   command,
@@ -18,6 +24,7 @@ import type {
   Local,
   Reading,
   Lifetime,
+  Events,
   Receiving,
   Location,
   Reference,
@@ -479,7 +486,8 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   const rule: Evolution<
     undefined,
     Loads | undefined,
-    readonly [AssemblyFrame]
+    readonly [AssemblyFrame],
+    Contact["kind"]
   > = {
     initial: undefined,
     supports(step) {
@@ -505,6 +513,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       return {
         next: prior,
         output: [proposed.value] as const,
+        occurrences: contactEvents(proposed.value),
         needs: proposed.moving.size
           ? [{ kind: "advance" as const, cause: "motion" }]
           : [],
@@ -543,7 +552,7 @@ export function assembly<W extends symbol>(
   scene: Assembly,
 ): readonly [
   Local<Reference<W, AssemblyFrame, BodyEdit>>,
-  Local<Receiving<W, BodyLoad>>,
+  Local<Receiving<W, BodyLoad> & Events<W, Contact["kind"]>>,
 ] {
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
   const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
