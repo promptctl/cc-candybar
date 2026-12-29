@@ -1,3 +1,9 @@
+## [1.396.0](https://github.com/promptctl/cc-candybar/compare/v1.395.1...v1.396.0) (2026-12-29)
+
+### Features
+
+* **motion:** connect live plates under one Rapier solver ([#1376](https://github.com/promptctl/cc-candybar/issues/1376)) ([c8cdea2](https://github.com/promptctl/cc-candybar/commit/c8cdea27ba3952a379efb0011e948dfa26822352))
+
 ## [1.395.1](https://github.com/promptctl/cc-candybar/compare/v1.395.0...v1.395.1) (2026-12-29)
 
 ### Bug Fixes
