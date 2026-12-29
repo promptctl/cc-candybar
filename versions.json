@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1375",
+      "ref": "refs/pull/1375/merge",
+      "sha": "9bab5c237ff805fdd0419beab914692900938d22",
+      "timestamp": "2026-12-29T14:05:35.125Z",
+      "commits": [
+        {
+          "sha": "9bab5c237ff805fdd0419beab914692900938d22",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:03:01-07:00",
+          "message": "Merge 5c2b48fbf42d426dc0f4c4ecaba43500753ce842 into a35605eb930fcffc5b32150b913c8a465de24736\n"
+        },
+        {
+          "sha": "5c2b48fbf42d426dc0f4c4ecaba43500753ce842",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:02:18-07:00",
+          "message": "docs(motion): plan Glasswing and bind the third tranche to its review\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a35605eb930fcffc5b32150b913c8a465de24736",
