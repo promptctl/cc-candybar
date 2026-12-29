@@ -132,12 +132,23 @@ for (const ms of [5, 10]) {
     throw Error("missed the timed pull");
   result(w.dispose());
 }
+for (const [a, b, x, y] of [
+  [3, 4, 14, 2],
+  [1.41, 1.88, 14, 2],
+  [5, 12, -22, 20],
+  [0.65, 1.56, -22, 20],
+] as const) {
+  const pull = axialForce(vector(x, y), { ...outward, x: a, y: b });
+  if (pull.value !== 10 || breaks(pull))
+    throw Error("a rescaled axis broke a tie");
+}
 const diagonal = { ...outward, x: 3, y: 4 };
 if (
   axialForce(vector(6, 8), diagonal).value !== 10 ||
   axialForce(vector(-6, 17), diagonal).value !== 10 ||
   breaks(axialForce(vector(6, 8), { ...outward, x: 3 * 0.7, y: 4 * 0.7 })) ||
   !breaks(axialForce(vector(10.000000000000002), outward)) ||
+  !breaks(axialForce(vector(14.000000000000002, 2), diagonal)) ||
   axialForce(vector(0, 12), outward).value !== 0 ||
   axialForce(vector(-12), outward).value !== -12
 )

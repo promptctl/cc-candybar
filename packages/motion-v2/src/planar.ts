@@ -1,3 +1,4 @@
+import { components, ratio } from "./binary.js";
 import type { Point } from "./description.js";
 
 // [LAW:one-source-of-truth] A provider and a reader may use different
@@ -14,43 +15,6 @@ function retained(p: Place, x = p.x, y = p.y) {
   const data = p[precise];
   return data && x === data.x && y === data.y ? data : undefined;
 }
-// A binary64 coordinate has at most 53 significant bits. Use an integer
-// grid fine enough to keep all of them, down to the smallest subnormal.
-function bits(n: number) {
-  if (Number.isInteger(n)) return 0;
-  return Math.min(1074, 53 - Math.floor(Math.log2(Math.abs(n))));
-}
-function integer(n: number, shift: number) {
-  const own = bits(n);
-  // Scale the significand before shifting to the common grid. A single
-  // floating-point multiplier cannot span the full range of exponents.
-  const mantissa =
-    own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
-  return BigInt(mantissa) << BigInt(shift - own);
-}
-export function fraction(n: number) {
-  if (!Number.isFinite(n)) throw RangeError("expected a finite factor");
-  const shift = bits(n);
-  return [integer(n, shift), 1n << BigInt(shift)] as const;
-}
-// A finite quotient can have two operands larger than Number.MAX_VALUE.
-// Round once to the nearest binary64 significand, ties to even.
-export function ratio(n: bigint, d: bigint): number {
-  if (n < 0n) return -ratio(-n, d);
-  if (!n) return 0;
-  let power = Math.max(-1074, n.toString(2).length - d.toString(2).length - 52);
-  if (power > 0) d <<= BigInt(power);
-  else n <<= BigInt(-power);
-  if (power > -1074 && n < d << 52n) {
-    n *= 2n;
-    power--;
-  }
-  const q = n / d,
-    r = 2n * (n % d);
-  const roundUp = r > d || (r === d && q % 2n === 1n);
-  return Number(roundUp ? q + 1n : q) * 2 ** power;
-}
-
 // [LAW:one-source-of-truth] A constructed point may have no exact binary
 // coordinates. Keep the common denominator on that immutable value so a
 // later cut, query or measurement still sees the intersection it came from.
@@ -68,8 +32,7 @@ function gcd(a: bigint, b: bigint) {
 export function coordinates(p: Place): Coordinates {
   const record = retained(p);
   if (record) return record.value;
-  const shift = Math.max(bits(p.x), bits(p.y));
-  return [integer(p.x, shift), integer(p.y, shift), 1n << BigInt(shift)];
+  return components(p.x, p.y);
 }
 export function capture<S extends symbol>(frame: S, point: Place): Point<S> {
   const { x, y } = point;

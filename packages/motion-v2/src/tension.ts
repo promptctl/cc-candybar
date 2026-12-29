@@ -1,3 +1,4 @@
+import { components, rootRatio } from "./binary.js";
 import {
   captureQuantity,
   inUnit,
@@ -25,20 +26,21 @@ export function axialForce(
     (!dx && !dy)
   )
     throw RangeError("expected a world direction");
-  const size = Math.max(Math.abs(dx), Math.abs(dy));
-  // Scale by a power of two so an integer direction keeps its exact
-  // ratio. Form the projection before dividing at a strict threshold.
-  const scale = 2 ** Math.min(1023, Math.ceil(Math.log2(size)));
-  const a = dx / scale,
-    b = dy / scale;
   const x = inUnit("N", force.x),
     y = inUnit("N", force.y);
-  const projection = (x * a + y * b) / Math.sqrt(a * a + b * b);
-  // A component cannot exceed the applied magnitude, including when
-  // rounding a collinear projection once above the actual load.
-  const value =
-    Math.sign(projection) * Math.min(Math.abs(projection), Math.hypot(x, y));
-  if (!Number.isFinite(projection)) throw RangeError("invalid force component");
+  let value: number;
+  if (!dy) value = dx < 0 ? -x : x;
+  else if (!dx) value = dy < 0 ? -y : y;
+  else {
+    // Direction scale cancels exactly. Retain the whole dot product for
+    // opposing components and strict comparisons at the breaking load.
+    const [a, b] = components(dx, dy);
+    const [u, v, scale] = components(x, y);
+    const dot = u * a + v * b;
+    const magnitude = rootRatio(dot * dot, (a * a + b * b) * scale * scale);
+    value = dot < 0n ? -magnitude : magnitude;
+  }
+  if (!Number.isFinite(value)) throw RangeError("invalid force component");
   return Object.freeze({ unit: "N", value });
 }
 

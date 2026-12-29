@@ -10,7 +10,7 @@ import {
   command,
   type Strike,
   type AssemblyInput,
-  type Actuation,
+  Actuation,
   type Loads,
 } from "./point-load.js";
 import {
@@ -523,6 +523,10 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
   }
   type Batch = ReturnType<typeof combine>;
   const receiver: Receiver<Kick, Batch, readonly [AssemblyFrame]> = {
+    submissionKey: rapier
+      ? (input) =>
+          Actuation.is(input) ? (input.release?.id ?? input) : undefined
+      : undefined,
     validateSubmission: {
       output: 0,
       check(kick, current) {

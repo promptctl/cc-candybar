@@ -1,6 +1,7 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { capture, fraction, scalePoint, translate } from "./planar.js";
+import { fraction } from "./binary.js";
+import { capture, scalePoint, translate } from "./planar.js";
 
 function rotated(
   at: { readonly x: number; readonly y: number },

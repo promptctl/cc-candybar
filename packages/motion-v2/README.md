@@ -1192,7 +1192,9 @@ accepted graph and the identity of each surviving bridge.
 
 Choose the load before any receiver adds it to the other forces.
 `axialForce` projects the two components in newtons onto the supplied
-world direction. A negative component is compression. `overload` gives
+world direction. It rounds the signed projection once to binary64. For
+example, (14, 2) N projects to exactly 10 N along either (3, 4) or
+(1.41, 1.88). A negative component is compression. `overload` gives
 the signed result to the author's predicate. On failure it returns the
 named connection, actuator, pull and interval as a retained proposal.
 The mechanical point of application can still be in a body frame.
@@ -1232,8 +1234,11 @@ connection intact. The optional second argument names a live connection
 on that body to release after the solve. Keep the immutable request.
 `captureLoad` preserves its identity and `frame.applied(request)`
 checks that particular firing in the reported solve. Two independently
-issued forces add even when their values match. Repeating one request
-or opening the same connection twice in a batch refuses the interval. In `example/drive-load.ts`
+issued forces add even when their values match. An edit that queues the
+same firing twice or requests two openings of one seam refuses before
+publication. A conflict with a computed sender refuses the interval.
+Withdraw that sender and retry with zero new elapsed time.
+In `example/drive-load.ts`
 the author checks the current result and interval before accepting
 a failure and scheduling a response. Withdrawing the sender cancels
 the effect even if the independent test still predicts a break.
@@ -1452,6 +1457,15 @@ Its check must accept the full reading type, including any initial value. The ru
 when admitting an input and when editing the selected output while
 the input is pending. Throw to refuse the edit. Ordinary reduction needs
 only `receive`. See `example/submit.ts` for unrelated storage and direct use.
+
+When direct submissions can exclude one another, `submissionKey(value)`
+returns a stable symbol or object identifying the exclusive operation.
+Its scope is one receiver's outstanding direct inputs, including other
+submissions in the edit. Returning `undefined` leaves the input unkeyed.
+An accepted step consumes the keys along with the inputs. A consequence
+can then queue a new input under the same key for the next interval.
+The receiver's `receive` operation still decides whether the complete
+batch, including contributions from calculations, can run.
 
 ### Force duration
 

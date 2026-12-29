@@ -315,44 +315,79 @@ for (const mode of ["single", "independent", "repeated", "conflict"] as const) {
     if (w.edit((d) => d.submit(port, "copy", counterfeit, copy)).accepted)
       throw Error("a mutable copy impersonated the firing");
   }
+  const clash = mode === "repeated" || mode === "conflict";
+  const initial = w.revision;
+  if (
+    clash &&
+    w.edit((d) => {
+      d.submit(port, "first", first, copy);
+      d.submit(port, "second", second, copy);
+    }).accepted
+  )
+    throw Error("admitted competing requests together");
+  if (w.revision !== initial) throw Error("retained part of a refused batch");
   result(
     w.edit((d) => {
       d.submit(port, "cyan", force(cyan, centre(cyan), -8), copy);
       d.submit(port, "first", first, copy);
-      if (mode !== "single") d.submit(port, "second", second, copy);
-      return [];
+      if (mode === "independent") d.submit(port, "second", second, copy);
     }),
   );
+  const accepted = w.revision;
+  if (clash && w.edit((d) => d.submit(port, "second", second, copy)).accepted)
+    throw Error("admitted an irreconcilable later submission");
+  if (w.revision !== accepted || counts.steps)
+    throw Error("invalid request consumed work");
   x.value = 2;
   point.frame.local = cyan;
   link.key = Symbol();
-  const prior = read();
   const span = w.time.advance(1);
-  if (mode === "repeated" || mode === "conflict") {
-    if (
-      span.accepted ||
-      counts.steps ||
-      span.transfers.length ||
-      span.occurrences.length ||
-      read() !== prior ||
-      w.time.tick.value
-    )
-      throw Error("ambiguous actuation reached the solver");
-  } else {
-    result(span);
-    const independent = mode === "independent";
-    if (
-      span.transfers.length !== (independent ? 3 : 2) ||
-      read().connection(seam.key) ||
-      copy(first) !== first ||
-      !read().applied(first) ||
-      read().applied(second) !== independent ||
-      first.force.x.value !== 12 ||
-      !Object.isFrozen(first.force.at.frame)
-    )
-      throw Error("lost firing identity");
-    for (const id of [cyan, amber])
-      expect(read().get(id)!.vx, independent ? 0.08 : 0.02);
-  }
+  result(span);
+  const independent = mode === "independent";
+  if (
+    span.transfers.length !== (independent ? 3 : 2) ||
+    !!read().connection(seam.key) !== (mode === "repeated") ||
+    copy(first) !== first ||
+    !read().applied(first) ||
+    read().applied(second) !== (independent || first === second) ||
+    first.force.x.value !== 12 ||
+    !Object.isFrozen(first.force.at.frame)
+  )
+    throw Error("lost firing identity");
+  for (const id of [cyan, amber])
+    expect(read().get(id)!.vx, independent ? 0.08 : 0.02);
+  result(w.dispose());
+}
+
+// The second sender here is computed. Withdrawing it resolves the
+// conflict without withdrawing the accepted direct input or the receiver.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const counts = nativeCost();
+  const s = star(w, { ...R, ...counted(R, () => counts) });
+  const [rule, , , supply] = result(jets(s));
+  const cursor = result(w.subscribe(rule));
+  const direct = actuation(force(s.amber, centre(s.amber), 12), s.seam);
+  result(w.edit((d) => d.submit(s.port, "direct", direct, copy)));
+  const trial = w.time.elapse(ms(10));
+  if (
+    trial.accepted ||
+    counts.steps ||
+    trial.transfers.length ||
+    cursor.read().length ||
+    !s.read().connection(s.seam.key)
+  )
+    throw Error("two openings reached the simulation");
+  result(w.withdraw(supply));
+  const retry = w.time.elapse(ms(0));
+  result(retry);
+  if (
+    retry.transfers.length !== 2 ||
+    s.read().connection(s.seam.key) ||
+    !s.read().applied(direct) ||
+    cursor.read().length
+  )
+    throw Error("lost the accepted request");
+  expect(s.read().get(s.amber)!.vx, 0.02);
   result(w.dispose());
 }

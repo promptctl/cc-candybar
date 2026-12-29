@@ -21,6 +21,9 @@ export interface Receiver<
   readonly validateSubmission?:
     | (((value: Input) => undefined) & { readonly output?: never })
     | Validation<Input, Outputs>;
+  // Direct submissions with the same key cannot share this receiver's
+  // next interval. Unkeyed quantities retain their full multiplicity.
+  readonly submissionKey?: Operation<Input, object | symbol | undefined>;
   readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 
