@@ -189,3 +189,26 @@ for (const offset of [0, 10, 2 ** 53]) {
       throw Error("lost corner");
   }
 }
+
+// The local origin of a clipped face can be uncovered. Its interior still
+// inherits artwork, even when another row comes first.
+const bevel = new Region(sheet, [
+  [at(1, 0), at(4, 0), at(4, 3), at(0, 3), at(0, 1)],
+]);
+const slices = cut(bevel, at(2, 0), at(2, 1));
+for (const order of [slices, slices.slice().reverse()]) {
+  const mapping = mapCut(front, pieces, order);
+  const ink = lettering<typeof sheet, typeof pieces, string>(
+    mapping,
+    (p) => p.local.x + "," + p.local.y,
+    "bare",
+  );
+  const near = mapping.survivors(mark(0.75, 0.75));
+  if (
+    near.kind !== "unique" ||
+    ink(near.value) !== "0.75,0.75" ||
+    ink(point(near.value.face, 0, 0)) !== undefined ||
+    ink(point(near.value.face, 0.25, 0.25)) !== undefined
+  )
+    throw Error("bevel coverage");
+}

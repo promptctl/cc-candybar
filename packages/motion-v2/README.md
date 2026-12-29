@@ -1050,3 +1050,10 @@ In `example/cut-ink.ts` the right half moves ten units. Its sample at
 (13.5, 2) inherits (3.5, 2). The face on the new wall at (12, 0.5)
 reports `"new surface"`. Its front at the same point inherits (2, 0.5).
 An application can choose an edge color without editing any part.
+
+`example/pinned-cut.ts` uses the same mapping in an ordinary edit on
+an unpainted sheet. A required connection on the seam prevents retiring
+the original until a side is chosen. Changing the accepted outline
+invalidates a pending cut. Moving just the pin allows the same proposal
+to resolve against the live point. Only the accepted edit publishes the
+new material and replacement connection.

@@ -1,4 +1,6 @@
 import {
+  Region,
+  sameRegion,
   area,
   captureSurfacePoint,
   claim,
@@ -10,8 +12,7 @@ import {
   type Face,
 } from "@promptctl/candymotion";
 import { support } from "./anchor.js";
-import type { sheet } from "./plate.js";
-import { at, front, mark, plate } from "./plate.js";
+import { at, front, mark, plate, sheet } from "./plate.js";
 import { result } from "./result.js";
 
 const pieces = Symbol("pieces");
@@ -37,7 +38,8 @@ for (const reverse of [false, true])
           return [original, pin, seat, mount] as const;
         }),
       );
-      const parts = cut(result(w.read(original)), at(2, 0), at(2, 4));
+      const material = result(w.read(original));
+      const parts = cut(material, at(2, 0), at(2, 4));
       const mapping = mapCut(
         front,
         pieces,
@@ -52,8 +54,18 @@ for (const reverse of [false, true])
         (part) => measure(part.region).centroid.x > 2,
       )!;
       function attempt(choice?: Face<typeof pieces>) {
-        const decision = support(result(w.read(pin)), mapping, choice);
+        // An independent point edit changes the choice. A shape edit
+        // invalidates the proposal itself, including its old face keys.
+        const valid = sameRegion(material, result(w.read(original)));
+        const decision = support(
+          result(w.read(pin)),
+          valid ? mapping : undefined,
+          choice,
+        );
         return w.edit((d) => {
+          d.withdraw(original);
+          // Keep the mount until we can replace its required endpoint.
+          if (!decision.split) return [] as const;
           const fragments = new Map(
             mapping.pieces.map(
               ({ region, front }) =>
@@ -63,10 +75,6 @@ for (const reverse of [false, true])
                 ] as const,
             ),
           );
-          d.withdraw(original);
-          // [LAW:types-are-the-program] Only an actual choice replaces the
-          // required endpoint. Otherwise the existing mount still needs it.
-          if (!decision.split) return [] as const;
           const piece = fragments.get(decision.anchor.face.id);
           if (!piece) return [] as const;
           d.withdraw(mount);
@@ -96,6 +104,23 @@ for (const reverse of [false, true])
         area(result(w.read(original))) !== 12
       )
         throw Error("refused split leaked");
+      const wider = new Region(sheet, [
+        [at(0, 0), at(5, 0), at(5, 4), at(0, 4)],
+        [at(1, 1), at(3, 1), at(3, 3), at(1, 3)],
+      ]);
+      result(w.set(original, wider));
+      const changed = w.revision;
+      if (
+        attempt(right.front).accepted ||
+        w.revision !== changed ||
+        area(result(w.read(original))) !== 16 ||
+        result(w.claimAt(seat))?.owner !== mount
+      )
+        throw Error("stale material");
+      result(
+        w.set(original, new Region(sheet, material.contours.slice().reverse())),
+      );
+      published.length = 0;
       if (moved) result(w.set(pin, mark(0.5, 2)));
       const start = w.revision;
       const [owner, after, ...fragments] = result(
