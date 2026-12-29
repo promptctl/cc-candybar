@@ -129,3 +129,45 @@ function normal(fact: Extract<Contact, { kind: "solved" }>) {
     throw Error("mixed contact lists");
   result(w.dispose());
 }
+
+// The fork catches exceptions from some callbacks, and frees its raw
+// event only after our callback returns. Exercise the actual drain.
+{
+  const { w, through, read, first } = drop(box, floor, -10);
+  const previous = through(55);
+  const prototype = R.TempContactForceEvent.prototype;
+  const collider = prototype.collider1,
+    release = prototype.free;
+  let freed = 0;
+  const error = Error("missed pair");
+  prototype.collider1 = () => {
+    throw error;
+  };
+  prototype.free = function () {
+    freed++;
+    release.call(this);
+  };
+  try {
+    const failure = w.time.advance(1);
+    if (
+      failure.accepted ||
+      failure.cause !== "provider refused" ||
+      failure.error !== error ||
+      read() !== previous ||
+      w.time.tick.value !== 55 ||
+      freed !== 1
+    )
+      throw Error("lost report or native resource");
+  } finally {
+    prototype.collider1 = collider;
+    prototype.free = release;
+  }
+  const retry = first(56);
+  if (
+    retry.kind !== "solved" ||
+    !retry.began ||
+    Math.abs(normal(retry) - 11.2) > 1e-4
+  )
+    throw Error("wrong retry");
+  result(w.dispose());
+}

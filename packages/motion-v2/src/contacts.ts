@@ -35,6 +35,24 @@ function vector(x: number, y: number): Point<"world"> {
   return Object.freeze({ frame: "world", x, y });
 }
 
+// The fork releases its temporary native data after the callback returns.
+// Exceptions escaping an event drain can also be swallowed by WASM.
+function borrowed<T extends unknown[]>(
+  visit: (use: (...args: T) => void) => void,
+  read: (...args: T) => void,
+) {
+  let failure: { error: unknown } | undefined;
+  visit((...args) => {
+    if (failure) return;
+    try {
+      read(...args);
+    } catch (error) {
+      failure = { error };
+    }
+  });
+  if (failure) throw failure.error;
+}
+
 // Geometric slots own the impulse readings. Rapier can discard some of
 // them when making solver points, so the two lists do not share indices.
 function patches<T extends Gap>(
@@ -44,27 +62,30 @@ function patches<T extends Gap>(
   read: (m: R.TempContactManifold, i: number) => T,
 ) {
   const patches: Array<Patch<T>> = [];
-  world.contactPair(a, b, (m, flipped) => {
-    const count = m.numContacts();
-    if (!count) return;
-    const { x, y } = m.normal();
-    const normal = flipped ? vector(-x, -y) : vector(x, y);
-    const points = Array.from({ length: count }, (_, i) =>
-      Object.freeze(read(m, i)),
-    );
-    const solverPoints: Array<Point<"world">> = [];
-    for (let i = 0; i < m.numSolverContacts(); i++) {
-      const point = m.solverContactPoint(i);
-      if (point) solverPoints.push(vector(point.x, point.y));
-    }
-    patches.push(
-      Object.freeze({
-        normal,
-        points: Object.freeze(points),
-        solverPoints: Object.freeze(solverPoints),
-      }),
-    );
-  });
+  borrowed(
+    (use) => world.contactPair(a, b, use),
+    (m: R.TempContactManifold, flipped: boolean) => {
+      const count = m.numContacts();
+      if (!count) return;
+      const { x, y } = m.normal();
+      const normal = flipped ? vector(-x, -y) : vector(x, y);
+      const points = Array.from({ length: count }, (_, i) =>
+        Object.freeze(read(m, i)),
+      );
+      const solverPoints: Array<Point<"world">> = [];
+      for (let i = 0; i < m.numSolverContacts(); i++) {
+        const point = m.solverContactPoint(i);
+        if (point) solverPoints.push(vector(point.x, point.y));
+      }
+      patches.push(
+        Object.freeze({
+          normal,
+          points: Object.freeze(points),
+          solverPoints: Object.freeze(solverPoints),
+        }),
+      );
+    },
+  );
   return Object.freeze(patches);
 }
 
@@ -107,9 +128,12 @@ export function records(
   events.drainCollisionEvents((a, b, start) => {
     if (start) pair(a, b).began = true;
   });
-  events.drainContactForceEvents((event) => {
-    pair(event.collider1(), event.collider2()).solved = true;
-  });
+  borrowed(
+    (use) => events.drainContactForceEvents(use),
+    (event: R.TempContactForceEvent) => {
+      pair(event.collider1(), event.collider2()).solved = true;
+    },
+  );
   if (!pairs) return quiet;
   function identity(c: R.Collider) {
     const body = c.parent();
