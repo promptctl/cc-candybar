@@ -85,7 +85,13 @@ function varyBodyLooks(
   shown: ReadonlyMap<string, string | null>,
   styles: StyleSet,
 ): ReadonlyMap<string, string> {
-  const placements = Map.groupBy(draws, ([row]) => addressScope(row));
+  const placements = new Map<string, PlacementDraw[]>();
+  for (const draw of draws) {
+    const address = addressScope(draw[0]);
+    const held = placements.get(address);
+    if (held === undefined) placements.set(address, [draw]);
+    else held.push(draw);
+  }
   const usedThemes = new Set<string>();
   const usedLooks = new Set<string>();
   const values = new Map<string, string>();
