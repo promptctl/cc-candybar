@@ -19,6 +19,22 @@ const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
 const [state, port] = result(w.edit((d) => flight(d, Symbol(), constant(0))));
 result(w.time.advance(1));
 const read = () => result(w.read(state));
+const empty = read();
+const installed = w.revision;
+for (const grains of [null, undefined, false, 0]) {
+  // @ts-expect-error A caller issuing an emission must supply an iterable.
+  const invalid = w.set(state, { kind: "emit", grains });
+  if (
+    invalid.accepted ||
+    w.revision !== installed ||
+    read() !== empty ||
+    w.time.wake
+  )
+    throw Error("accepted missing launch list");
+}
+result(w.set(state, { kind: "emit", grains: [] }));
+if (read() !== empty || w.time.wake)
+  throw Error("empty emission changed flight");
 const send = (seed: Launch) =>
   w.edit((d) => {
     d.submit(port, "first", seed, captureLaunch);

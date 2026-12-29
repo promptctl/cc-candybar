@@ -91,11 +91,12 @@ function amend<P extends symbol>(
   }
 }
 
+const noBirths: readonly Launch[] = [];
 function integrate<P extends symbol>(
   prior: Fliers<P>,
   law: FlightLaw,
   seconds: number,
-  births?: Iterable<Launch>,
+  births: Iterable<Launch>,
 ) {
   const next = changes(prior.positions);
   let speeds: PackedGrains | undefined;
@@ -119,14 +120,13 @@ function integrate<P extends symbol>(
     );
   }
   // The newborn starts at the boundary, after all existing flights.
-  if (births)
-    for (const grain of births) {
-      const { number } = grain;
-      next.emit(number, grain.at);
-      const { frame, xPerSecond, yPerSecond } = grain.velocity;
-      if (frame !== "world") throw Error("expected world velocity");
-      velocity(writable(), number, xPerSecond, yPerSecond);
-    }
+  for (const grain of births) {
+    const { number } = grain;
+    next.emit(number, grain.at);
+    const { frame, xPerSecond, yPerSecond } = grain.velocity;
+    if (frame !== "world") throw Error("expected world velocity");
+    velocity(writable(), number, xPerSecond, yPerSecond);
+  }
   return speeds ? flying(next.finish(), speeds, law.accelerates) : prior;
 }
 
@@ -199,7 +199,7 @@ export function flight<W extends symbol, const P extends symbol>(
           store.current,
           law,
           interval.step.value / 1000,
-          additions,
+          additions ?? noBirths,
         );
         return {
           next: prior,
