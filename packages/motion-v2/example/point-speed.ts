@@ -32,3 +32,21 @@ try {
   refused = true;
 }
 if (!refused) throw Error("accepted screen coordinates");
+
+const id = Symbol(),
+  other = Symbol();
+const rotating = { id, angle: Math.PI / 2, vx: 0, vy: 0, spin: 2 } as const;
+const local = pointVelocity(rotating, { frame: { local: id }, x: 0.5, y: 0 });
+if (local.xPerSecond !== -1 || Math.abs(local.yPerSecond) > 1e-12)
+  throw Error("rotated arm");
+const incorrect = () => {
+  // @ts-expect-error A local mark on a different body cannot supply this reading.
+  return pointVelocity(rotating, { frame: { local: other }, x: 0.5, y: 0 });
+};
+let mismatch = false;
+try {
+  incorrect();
+} catch {
+  mismatch = true;
+}
+if (!mismatch) throw Error("wrong body");

@@ -52,22 +52,59 @@ export function materialFrame<S extends symbol>(
   return { local, metres, material, world };
 }
 
-// At an accepted instant the centre and angular motion determine the
-// velocity anywhere on a rigid body. Positive spin is counterclockwise.
-export function pointVelocity(
-  motion: {
-    readonly x: number;
-    readonly y: number;
-    readonly vx: number;
-    readonly vy: number;
-    readonly spin: number;
-  },
-  at: Point<"world">,
+interface Centre {
+  readonly x: number;
+  readonly y: number;
+}
+interface Orientation<Id extends symbol> {
+  readonly id: Id;
+  readonly angle: number;
+}
+interface Motion {
+  readonly vx: number;
+  readonly vy: number;
+  readonly spin: number;
+}
+interface Local<Id extends symbol> {
+  readonly local: Id;
+}
+
+// Keep a carried offset relative, even when adding it to a distant
+// world position would erase the displacement.
+export function lever(
+  pose: Centre | Orientation<symbol>,
+  point: Point<"world" | Local<symbol>>,
 ) {
-  if (at.frame !== "world") throw Error("expected a world point");
+  const { frame } = point;
+  if (frame === "world" && "x" in pose)
+    return { x: point.x - pose.x, y: point.y - pose.y };
+  if (frame !== "world" && "id" in pose && frame.local === pose.id)
+    return rotated(point, pose.angle);
+  throw RangeError("expected a point on this body or in world metres");
+}
+
+interface Velocity {
+  readonly frame: "world";
+  readonly xPerSecond: number;
+  readonly yPerSecond: number;
+}
+export function pointVelocity(
+  motion: Motion & Centre,
+  at: Point<"world">,
+): Velocity;
+export function pointVelocity<const Id extends symbol>(
+  motion: Motion & Orientation<Id>,
+  at: Point<Local<NoInfer<Id>>>,
+): Velocity;
+export function pointVelocity(
+  motion: Motion & (Centre | Orientation<symbol>),
+  at: Point<"world" | Local<symbol>>,
+): Velocity {
+  const arm = lever(motion, at);
+  const { spin, vx, vy } = motion;
   return {
     frame: "world",
-    xPerSecond: motion.vx - motion.spin * (at.y - motion.y),
-    yPerSecond: motion.vy + motion.spin * (at.x - motion.x),
-  } as const;
+    xPerSecond: vx - spin * arm.y,
+    yPerSecond: vy + spin * arm.x,
+  };
 }
