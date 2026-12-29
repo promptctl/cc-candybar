@@ -4,15 +4,22 @@
     {
       "version": "pr-1368",
       "ref": "refs/pull/1368/merge",
-      "sha": "93a2f0df3ac5c2c592d50ff6e946d3516a484ed1",
-      "timestamp": "2026-12-29T09:05:52.740Z",
+      "sha": "15fe991d555d002c383a9b4a0302fdf00a156f87",
+      "timestamp": "2026-12-29T09:10:09.644Z",
       "commits": [
         {
-          "sha": "93a2f0df3ac5c2c592d50ff6e946d3516a484ed1",
+          "sha": "15fe991d555d002c383a9b4a0302fdf00a156f87",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:03:32-07:00",
-          "message": "Merge 164a86222afe0d9329700599539acb4b6026b826 into df17a424438e3b8273ea04e6a3effe593304f042\n"
+          "timestamp": "2026-12-29T09:06:46Z",
+          "message": "Merge e14f4abe8067f60a8b285229ad98d453a2f9ecfc into df17a424438e3b8273ea04e6a3effe593304f042\n"
+        },
+        {
+          "sha": "e14f4abe8067f60a8b285229ad98d453a2f9ecfc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T02:06:34-07:00",
+          "message": "fix(bar): preserve a press when adjacent colors change\n"
         },
         {
           "sha": "164a86222afe0d9329700599539acb4b6026b826",
