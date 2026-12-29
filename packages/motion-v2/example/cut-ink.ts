@@ -4,6 +4,7 @@ import {
   mapCut,
   measure,
   locate,
+  type CutPart,
   type Face,
   type Attribute,
   type Point,
@@ -23,10 +24,15 @@ const point = (face: FaceAt, x: number, y: number) => ({
   local: displayed(x, y),
 });
 
+// A provider may move the same row to the next part and overwrite its edges.
+function* packed(parts: ReadonlyArray<CutPart<typeof sheet>>) {
+  const cursor = { ...parts[0]! };
+  for (const part of parts) yield Object.assign(cursor, part);
+}
 for (const x of [2, 1]) {
   const parts = cut(plate, at(x, 0), at(x, 1));
   for (const order of [parts, parts.slice().reverse()]) {
-    const mapping = mapCut(front, pieces, order, ({ region }) =>
+    const mapping = mapCut(front, pieces, packed(order), (region) =>
       displayed(measure(region).centroid.x > x ? 10 : 0, 0),
     );
     const pin = mapping.survivors(mark(3.5, 2)),
@@ -55,6 +61,14 @@ for (const x of [2, 1]) {
     const right = mapping.pieces.find(
       (piece) => piece.front.id === pin.value.face.id,
     )!;
+    for (const piece of mapping.pieces) {
+      const left = piece.front.id !== right.front.id;
+      if (
+        locate(piece.region, at(left ? 0.5 : 3.5, 2)) !== "material" ||
+        piece.walls.some((edge) => edge.start.x !== (left ? x : x + 10))
+      )
+        throw Error("moved packed face");
+    }
     const bottom = right.walls.find(
       (edge) => Math.min(edge.start.y, edge.end.y) === 0,
     )!;
@@ -97,8 +111,8 @@ const { pieces: halves } = mapCut(
   pieces,
   cut(plate, at(2, 0), at(2, 1)),
 );
-const corners = halves.map(({ front, part }) => {
-  const loop = part.region.contours[0]!;
+const corners = halves.map(({ front, region }) => {
+  const loop = region.contours[0]!;
   const index = loop.findIndex((v) => v.x === 2 && v.y === 0);
   if (index < 0) throw Error("missing cut corner");
   return {
@@ -112,25 +126,31 @@ const a = corners[0]!,
   b = corners[1]!;
 const rows = new Float64Array([0, 0, 1, 0, 0, 0]);
 const positions = new Map([
-  [a, 0],
-  [b, 2],
+  [a.face.id, { index: a.index, offset: 0 }],
+  [b.face.id, { index: b.index, offset: 2 }],
 ]);
 const uv: Attribute<typeof a, Point<"artwork">> = {
   representation: pieces,
   domain: "corner",
   read(c) {
-    const i = positions.get(c);
-    if (i === undefined) throw Error("retired corner");
+    const row = positions.get(c.face.id);
+    if (!row || c.face.representation !== pieces || row.index !== c.index)
+      throw Error("retired corner");
+    const i = row.offset;
     return { frame: "artwork", x: rows[i]!, y: rows[i + 1]! };
   },
 };
 const retained = uv.read(a);
 if (retained.x !== 0 || uv.read(b).x !== 1) throw Error("shared coordinates");
 rows.copyWithin(4, 0, 2);
-positions.set(a, 4);
+positions.set(a.face.id, { index: a.index, offset: 4 });
 rows[0] = 99;
 rows[4] = 0.5;
-if (uv.read(a).x !== 0.5 || uv.read(b).x !== 1) throw Error("adjacent changed");
+if (
+  uv.read({ ...a, face: { ...a.face } }).x !== 0.5 ||
+  uv.read({ ...b, face: { ...b.face } }).x !== 1
+)
+  throw Error("adjacent changed");
 positions.clear();
 rows.fill(NaN);
 if (retained.x !== 0 || retained.y !== 0) throw Error("borrowed artwork");

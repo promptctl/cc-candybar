@@ -15,7 +15,7 @@ export function mapCut<S extends symbol, R extends symbol>(
   source: Face<S>,
   result: R,
   parts: Iterable<CutPart<NoInfer<S>>>,
-  place?: (part: CutPart<S>) => Point<NoInfer<R>>,
+  place?: (region: CutPart<S>["region"]) => Point<NoInfer<R>>,
 ) {
   const { representation: frame, id } = source;
   const origin = { frame, x: 0, y: 0 };
@@ -32,8 +32,12 @@ export function mapCut<S extends symbol, R extends symbol>(
   const pieces = Array.from(parts, (part) => {
     const { region, newEdges } = part;
     if (region.representation !== frame) throw RangeError("foreign cut");
+    const edges = Array.from(newEdges, (edge) => ({
+      start: capturePoint(frame, edge.start),
+      end: capturePoint(frame, edge.end),
+    }));
     const delta = place
-      ? capturePoint(result, place(part))
+      ? capturePoint(result, place(region))
       : { frame: result, x: 0, y: 0 };
     const offset = translate(frame, origin, delta, -1);
     const local = (at: Point<R>) => translate(frame, at, offset, 1);
@@ -47,7 +51,7 @@ export function mapCut<S extends symbol, R extends symbol>(
         return where === "material" || where === "boundary";
       },
     });
-    const walls = newEdges.map(({ start, end }) => ({
+    const walls = edges.map(({ start, end }) => ({
       start: translate(result, start, delta, 1),
       end: translate(result, end, delta, 1),
       face: face({
@@ -55,7 +59,7 @@ export function mapCut<S extends symbol, R extends symbol>(
         covers: (at) => side(start, end, local(at)) === "wall",
       }),
     }));
-    return { part, front, walls };
+    return { region, front, walls };
   });
   return { ...translatedPartition(frame, result, patches), pieces };
 }
