@@ -174,7 +174,7 @@ const RESET_LOOK = `${SETTINGS_NS}resetLook`;
 const DEAL_CELL = {
   template: `{{ action "${DEAL_SEG}" "🎰 deal" }} {{ action "${RESET_LOOK}" "↺ reset look" }}`,
 };
-// [LAW:one-source-of-truth] Reset look clears the same settings Deal chooses.
+// [LAW:one-source-of-truth] Deal and Reset look share one scope.
 export const BUNDLED_DEAL_SCOPE = {
   globals: ["theme", "style", "variation", "shade", "endcaps"],
   placements: PLACEMENT_LOOK_SETTINGS.map(

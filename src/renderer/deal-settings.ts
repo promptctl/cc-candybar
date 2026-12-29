@@ -1,5 +1,9 @@
 import type { DealScope, SettingWrite } from "../config/action";
-import type { DslConfig } from "../config/dsl-types";
+import { settingSpelling, type DslConfig } from "../config/dsl-types";
+import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config";
+import { presetOf } from "../config/effective-globals";
+import { SETTINGS } from "../config/setting-projections";
+import { BUNDLED_DEAL_SCOPE } from "../config/settings-menu";
 import { configOptionDomains } from "../config/edit-chrome";
 import {
   dealOptions,
@@ -13,7 +17,7 @@ import { addressScope, qualifiedLook } from "../config/placement-identity";
 import { settingSeed } from "../config/setting-seed";
 import { parseUnavailable, randomOther } from "../render/option-ring";
 import type { Tick } from "../utils/instant";
-import { sessionSettings } from "./setting-drafts";
+import { sessionSettings, settingDrafts } from "./setting-drafts";
 import { colorAdjustmentKey } from "../themes/palette-resolvers";
 import { selectedPlacementStyle, type StyleSet } from "../themes/policy";
 
@@ -23,7 +27,7 @@ export interface DealPick extends SettingWrite {
 
 // [LAW:one-source-of-truth] Deal and Reset look address the same placement
 // rows, including qualified built-in looks and placements hidden by a rule.
-export function dealPlacementRows(
+function dealPlacementRows(
   table: SettingTable,
   preset: string,
   names: readonly string[],
@@ -42,6 +46,44 @@ export function dealPlacementRows(
     for (const row of matching) selected.add(row);
   }
   return selected;
+}
+
+// A saved Deal sits beneath the session. Clear picks where the file already
+// gives the default and stage the default wherever clearing would reveal a
+// saved look. A theme or style expression has no dealt value to replace.
+export function resetDealSettings(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+): ReadonlyMap<string, string | null> {
+  const preset = presetOf(config, pick).value;
+  const presetOnly = (key: string) =>
+    key === SETTINGS.preset.sessionKey ? preset : null;
+  const configured = sessionSettings(config, presetOnly).values();
+  const defaults = sessionSettings(DEFAULT_DSL_CONFIG, presetOnly).values();
+  const resets = new Map<string, string | null>();
+  for (const key of BUNDLED_DEAL_SCOPE.globals)
+    resets.set(
+      key,
+      configured.get(key) === null ? null : (defaults.get(key) ?? null),
+    );
+
+  // Compare each field under the restored theme, just as Save does.
+  const drafts = settingDrafts(
+    config,
+    (key) => resets.get(key) ?? presetOnly(key),
+  );
+  const changed = new Set<string>(drafts.map((d) => d.sessionKey));
+  for (const key of resets.keys()) if (!changed.has(key)) resets.set(key, null);
+
+  for (const row of dealPlacementRows(
+    settingTable(config),
+    preset,
+    BUNDLED_DEAL_SCOPE.placements,
+  )) {
+    const value = settingSpelling(row.decl.default);
+    resets.set(row.key, value === settingSpelling(row.beneath) ? null : value);
+  }
+  return resets;
 }
 
 type PlacementDraw = readonly [row: PlacementRow, pick: DealPick];
