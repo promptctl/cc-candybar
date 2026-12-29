@@ -465,6 +465,13 @@ rejection identifies the provider and preserves its error. The world retires
 completed acquisitions in reverse order if the proposal fails. See
 `example/resources.ts` for two failure points and a successful retry.
 
+A location can supply `retain()` to capture the current reading for comparison
+after an override. Return a function that supplies an independent copy or
+the same immutable reading on every call, even after a later publication.
+The built-in stores use their existing capture policy. A location with
+exact continuation can use its copy operation for the same purpose.
+A single-use structured reading may require recomputing the reader on retry.
+
 A prepared write that owns temporary resources can supply a synchronous
 `discard()`. Rejection discards the prepared change and keeps the location.
 Acceptance calls `publish()` once on a surviving destination. When a solver
@@ -568,8 +575,11 @@ For a whole structured result use `whole(quantity, same)`. Compare everything
 that requires the writer to recalculate after an outside edit. Each reader
 compares its own selection. For example, changing a resting pin’s future
 destination updates a current reader of that choice while the plate stays
-asleep. If the writer must run, current readers compare against the result
-it produces. Scalar destinations can be given directly.
+asleep. A pending `compare` waits for the writer's turn. If any other input
+or contribution wakes that writer, the comparison uses its result. For
+example, a split can consume a pin choice in the very interval it is made.
+A reader of the remaining choice then sees no change. Scalar destinations
+can be given directly.
 A segment supplies `read` as well as `replace` so an outside edit only
 wakes the writer when its output changes. For a structured segment pass
 its comparison as a third argument. A one-off `draft.patch` still needs

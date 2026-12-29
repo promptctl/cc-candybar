@@ -23,7 +23,7 @@ import type { Emission } from "./occurrence.js";
 import { overlaps, type Span } from "./coverage.js";
 import { attempt, NumericalFault } from "./provision.js";
 import { work, type Trigger, type Due } from "./work.js";
-import type { Lifetime, Reading, Sample, Read } from "./access.js";
+import type { Lifetime, Reading, Sample, Read, registry } from "./access.js";
 import type { Writes } from "./writes.js";
 import {
   empty,
@@ -61,7 +61,8 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
     const queue = plan.timed.has(step) ? timed : ready;
     // The first trigger made this execution necessary. Later changes
     // coalesce into it without replacing that cause.
-    if (!queue.has(step)) queue.set(step, reason);
+    const pending = queue.get(step);
+    if (!pending || pending.kind === "compare") queue.set(step, reason);
   }
   // Only an external override separates the most recent calculated result
   // from accepted storage. Preserve that earlier reading until recalculation.
@@ -118,7 +119,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
     invalidate(
       due: Array<Due<W>>,
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
-      prior: Sample<W>,
+      {
+        sample: prior,
+        baseline,
+      }: Pick<ReturnType<typeof registry<W>>, "sample" | "baseline">,
       retiring: ReadonlySet<Lifetime<W>>,
       overrides:
         | ((target: Reading<W, unknown>, coverage: Span | undefined) => boolean)
@@ -157,33 +161,50 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         const existing = overridden.get(reading);
         if (existing && changedOutput && !overrides)
           previous.push([reading, existing]);
-        const preserve = changedOutput && !existing;
-        // When an outside edit leaves the writer at rest, its result is
-        // already current. Readers may select a different part of it from
-        // the one that would wake the writer. With a pending override,
-        // keep comparing against the result from before the first edit.
-        const settled = overrides && !changedOutput && !existing;
-        let earlier: Earlier | undefined;
-        for (const { input, step } of plan.consumers.get(reading) ?? []) {
+        // Only an accepted reader can act on this edit straight away.
+        // An unchanged writer may still be activated by a different input
+        // or an incoming transfer during the round.
+        const uses = plan.consumers.get(reading) ?? [];
+        let compare = false;
+        for (const { input, step } of uses) {
           if (retiring.has(step.owner) || !responds(step, input)) continue;
-          if (input.when === "accepted" || settled) {
-            if (
-              differs(
-                input,
-                () => prior(input)(),
-                () => proposed.read(),
-              )
+          if (
+            input.when === "current" &&
+            (!overrides || changedOutput || existing || compare)
+          )
+            continue;
+          if (
+            !differs(
+              input,
+              () => prior(input)(),
+              () => proposed.read(),
             )
-              due.push(changed(step, input));
-          } else if (preserve) {
+          )
+            continue;
+          if (input.when === "accepted") due.push(changed(step, input));
+          else compare = true;
+        }
+        if (compare) {
+          const writer = plan.writers.get(reading)![0]!.step;
+          due.push({ step: writer, reason: { kind: "compare" } });
+        }
+        if (!existing && (changedOutput || compare)) {
+          let earlier: Earlier | undefined;
+          for (const { input, step } of uses) {
+            if (
+              input.when !== "current" ||
+              retiring.has(step.owner) ||
+              !responds(step, input)
+            )
+              continue;
             earlier ??= new WeakMap();
             earlier.set(
               input,
-              attempt(reading, () => prior(input)),
+              attempt(reading, () => baseline(reading)),
             );
           }
+          if (earlier) previous.push([reading, earlier]);
         }
-        if (earlier) previous.push([reading, earlier]);
       }
       return () => {
         if (!overrides && overridden.size)
@@ -320,11 +341,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         const invalid = check();
         if (invalid) throw invalid;
       }
-      const pending = work(
-        ready.keys(),
-        plan.rank,
-        interval ? timed.keys() : undefined,
-      );
+      const pending = work(ready, plan.rank, interval ? timed : undefined);
       const commit: Array<() => void> = [];
       const emissions: Emission[] = [];
       const transfers: Applied[] = [];
@@ -436,10 +453,52 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           publish: () => {},
         };
       }
+      function compareOutputs(step: Calculation<W>, calculated: boolean) {
+        for (const { reading } of step.outputs) {
+          if (!calculated && !overridden.has(reading)) continue;
+          for (const { input, step: consumer } of plan.consumers.get(reading) ??
+            []) {
+            if (
+              input.when !== "current" ||
+              pending.runs(consumer) ||
+              !listening(consumer, input)
+            )
+              continue;
+            checkActive();
+            const capture = calculated ? current(reading) : prior(input);
+            checkActive();
+            if (!capture) throw Error("missing producer");
+            // A provider may only be able to issue one view of a departed
+            // value. A repeatable baseline survives even a late refusal.
+            const earlier = overridden.get(reading);
+            const saved = earlier?.get(input);
+            if (earlier && !saved) {
+              enqueue(consumer, input);
+              continue;
+            }
+            const before = saved
+              ? () => {
+                  const value = saved.read();
+                  if (!saved.repeatable && !isScalar(value))
+                    earlier?.delete(input);
+                  return value;
+                }
+              : () => prior(input)();
+            if (differs(input, before, capture, checkActive))
+              enqueue(consumer, input);
+          }
+
+          if (!calculated)
+            commit.push(() => {
+              overridden.delete(reading);
+            });
+        }
+      }
       for (let step = pending.next(); step; step = pending.next()) {
         const invalid = check();
         if (invalid) return failed(invalid);
-        for (const uses of [step.inputs, step.outputs])
+        const run = pending.runs(step);
+        for (const uses of run ? [step.inputs, step.outputs] : [step.outputs])
           for (const { reading } of uses) {
             if (!snapshot.unchanged(reading)) return failed(stale(reading));
             touched.add(reading);
@@ -448,6 +507,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           const active = step;
           resources.prepare(step.owner, () => {
             const step = active;
+            if (!run) return compareOutputs(step, false);
             const values = evaluate(step);
             checkActive();
             if (values.length !== step.outputs.length)
@@ -481,40 +541,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                   );
                 }
               }
-            for (const { reading } of step.outputs)
-              for (const { input, step: consumer } of plan.consumers.get(
-                reading,
-              ) ?? []) {
-                if (
-                  input.when !== "current" ||
-                  pending.scheduled.has(consumer) ||
-                  !listening(consumer, input)
-                )
-                  continue;
-                checkActive();
-                const capture = current(reading);
-                checkActive();
-                if (!capture) throw Error("missing producer");
-                // A comparison may retain its sample. An external location
-                // can issue a fresh view only while that value is live. Each
-                // reader gets its own view of structured data. Without a
-                // fresh view a retry must recompute that reader.
-                const earlier = overridden.get(reading);
-                const previous = earlier
-                  ? earlier.get(input)
-                  : () => prior(input)();
-                if (!previous) {
-                  enqueue(consumer, input);
-                  continue;
-                }
-                const before = () => {
-                  const value = previous();
-                  if (!isScalar(value)) earlier?.delete(input);
-                  return value;
-                };
-                if (differs(input, before, capture, checkActive))
-                  enqueue(consumer, input);
-              }
+            compareOutputs(step, true);
           });
         } catch (error) {
           if (error instanceof NumericalFault) throw error;
@@ -528,7 +555,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           return listening(step, input, proposedNeeds?.get(step));
         },
         evidence: {
-          evaluated: pending.ordered,
+          evaluated: pending.evaluated,
           consequences,
           emissions,
           transfers,

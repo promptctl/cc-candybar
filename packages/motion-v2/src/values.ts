@@ -52,6 +52,7 @@ export function hold<T>(
   let current = snapshot(initial);
   return {
     ...source(() => current),
+    retain: () => current,
     copy:
       typeof policy === "function"
         ? undefined

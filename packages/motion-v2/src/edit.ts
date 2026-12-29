@@ -271,7 +271,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       resources.prepare(ref, () => {
         const copy = added?.value(ref)?.copy;
         if (!copy) throw Error("missing capture policy");
-        return copy(value);
+        const saved = copy(value);
+        return () => copy(saved);
       }),
     );
   const selection = changes.prepare(() => {
@@ -327,7 +328,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       invalidate = graph.invalidate(
         due,
         prepared,
-        members.sample,
+        members,
         retiring,
         round ? undefined : changes.covers,
         round?.evidence && round.responds,

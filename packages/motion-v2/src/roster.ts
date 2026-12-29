@@ -31,6 +31,7 @@ export class Roster {
   readonly #handles: Map<number, BodyId>;
   readonly member: (key: symbol) => BodyId | undefined;
   readonly has = (id: symbol) => this.#bodies.has(id);
+  readonly plate = (id: BodyId) => this.get(id)?.plate;
   readonly canReceive = (id: symbol, source?: Region<symbol>) => {
     const member = this.get(id);
     if (!member?.dynamic) return false;
@@ -84,6 +85,7 @@ export class Roster {
     const live = Symbol("body") as BodyId;
     this.#names.set(body.key, live);
     this.#handles.set(body.handle, live);
+    if (body.plate) Object.freeze(body.plate);
     this.#bodies.set(live, body);
     return live;
   }

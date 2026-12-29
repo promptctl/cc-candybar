@@ -10,20 +10,23 @@ import { carrier } from "./rapier-panel.js";
 import { centre } from "./rapier-star.js";
 import { result } from "./result.js";
 
+const diamond = new Region(sheet, [[at(0, 2), at(2, 0), at(4, 2), at(2, 4)]]);
 function strike(
-  slope: number,
+  slope: number | "vertical",
   reverse: boolean,
   angle: number,
   metresPerUnit: number,
   direction: 1 | -1,
 ) {
-  const line = (x: number) => at(x, 2 + (x - 2) * slope);
+  const line = (x: number) =>
+    slope === "vertical" ? at(2, x) : at(x, 2 + (x - 2) * slope);
+  const region = slope === "vertical" ? diamond : plate;
   const division = dividePlate(
-    plate,
+    region,
     line(reverse ? 4 : 0),
     line(reverse ? 0 : 4),
   );
-  const shape = { ...carrier.shape, metresPerUnit };
+  const shape = { ...carrier.shape, region, metresPerUnit };
   const { w, port, id, read } = setup([
     { ...carrier, x: 0.02, y: 5, angle, shape },
   ]);
@@ -38,12 +41,12 @@ function strike(
     (part) => split.get(split.member(plan.key(part.id))!)!,
   );
 
-  // [LAW:behavior-not-structure] Only the diagonal puts both centres on
-  // the seam normal. For the shallower cut use the facing wall of b.
+  // [LAW:behavior-not-structure] For the shallow ring cut the direction
+  // between centres is not the normal. Use the facing wall of b.
   const normal = boundaryNormal(division.parts[1].region, line(0.5));
   if (normal.kind !== "unique") throw Error("missing cut wall");
   const outward =
-    slope === 1
+    slope !== 0.5
       ? Math.atan2(a.y - b.y, a.x - b.x)
       : b.angle + Math.atan2(normal.value.y, normal.value.x);
   const x = direction * Math.cos(outward),
@@ -56,7 +59,7 @@ function strike(
 
   const first = frame.get(a.id)!,
     other = frame.get(b.id)!;
-  const speed = 1 / (6 * metresPerUnit ** 2);
+  const speed = 1 / ((region === diamond ? 4 : 6) * metresPerUnit ** 2);
   // Absolute f32 allowances in m, rad, m/s and rad/s for this fixture.
   const bound = 1e-5;
   if (direction === 1) {
@@ -81,7 +84,7 @@ function strike(
       throw Error("penetrating oblique seam");
 }
 
-for (const slope of [1, 0.5])
+for (const slope of [1, 0.5, "vertical"] as const)
   for (const reverse of [false, true])
     for (const angle of [0, 0.3])
       for (const scale of [1, 0.95]) {

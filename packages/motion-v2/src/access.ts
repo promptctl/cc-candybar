@@ -12,6 +12,9 @@ class Access<W extends symbol, Use> {
 export interface Read<T> {
   readonly read: () => T;
 }
+export interface Baseline extends Read<unknown> {
+  readonly repeatable: boolean;
+}
 export interface Retire {
   readonly retire: () => undefined;
 }
@@ -27,6 +30,9 @@ export interface Stored<T, Next = T> extends Read<T> {
 // Preparation leaves live data alone. Publish and retire complete synchronously.
 export type Location<T, Next = T> = Stored<T, Next> &
   Retire & {
+    // Capture the current reading and return a fresh view on each use,
+    // even after publication of a later value.
+    readonly retain?: () => () => T;
     // The accepted reading contains all state needed by a fresh allocation.
     // A restored reading must itself be a valid initial write.
     readonly continuation?: { readonly exact: (saved: T) => T & Next };
@@ -36,6 +42,7 @@ export interface Source<T> extends Read<T> {
   readonly select: () => () => T;
 }
 export interface Retainable<T> extends Source<T> {
+  readonly retain?: () => () => T;
   readonly copy?: (sample: unknown) => T;
 }
 export type Storage<T, Next = T> = Stored<T, Next> & Retainable<T>;
@@ -210,6 +217,17 @@ export function registry<W extends symbol>() {
       const reading = value(use.reading);
       if (!reading) throw Error("lost required reading");
       return reading.select();
+    },
+    baseline(ref: Reading<W, unknown>): Baseline {
+      const storage = value(ref);
+      if (!storage) throw Error("lost required reading");
+      const retain = storage.retain;
+      if (retain) return { read: retain(), repeatable: true };
+      const earlier = storage.select();
+      const copy = storage.copy;
+      return copy
+        ? { read: () => copy(earlier()), repeatable: true }
+        : { read: earlier, repeatable: false };
     },
     publishInto(destination: {
       add(ref: Identity<W>, member: Member<W>): void;

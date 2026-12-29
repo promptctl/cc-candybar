@@ -103,9 +103,10 @@ export function rightNormal(a: Place, b: Place) {
 
 // Sweep across a seam. Normalize by a rational factor so every point
 // along the same cut has exactly the same first coordinate. Both pieces
-// use the direction towards +x, regardless of their contour winding.
+// use the direction towards +x (or +y on a vertical cut).
 export function across(a: Place, b: Place) {
-  const [u, v] = order("x", a, b) < 0 ? line(a, b) : line(b, a);
+  const [u, v] =
+    (order("x", a, b) || order("y", a, b)) < 0 ? line(a, b) : line(b, a);
   const n = u < 0n ? -u : u;
   const scale = n > v ? n : v;
   const x = ratio(u, scale),

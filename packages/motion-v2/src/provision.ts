@@ -88,6 +88,12 @@ export function provision(
     });
     return {
       ...reading,
+      get retain() {
+        const retain = sample(() => location.retain);
+        return (
+          retain && (() => sample(() => Reflect.apply(retain, location, [])))
+        );
+      },
       get continuation() {
         return sample(() => location.continuation);
       },

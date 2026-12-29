@@ -143,7 +143,11 @@ export interface Frame<S extends symbol = symbol> {
   readonly get: (id: symbol) => Pose<BodyId<S>> | undefined;
 }
 
+// A consequence may submit to a freshly admitted child before its roster
+// is published. Resolve both identity and the material from that frame.
+const plateOf = Symbol("carrier material");
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
+  readonly [plateOf]: (id: BodyId) => Plate | undefined;
   readonly canReceive: (id: symbol, source?: Region<symbol>) => boolean;
   readonly participated: (id: symbol) => boolean;
   readonly connection: (key: symbol) => Connection<S> | undefined;
@@ -173,6 +177,7 @@ function frame(
   const { moving, still, bodies, links } = state;
   const value: AssemblyFrame = Object.freeze({
     member: bodies.member,
+    [plateOf]: bodies.plate,
     canReceive: bodies.canReceive,
     participated: participants?.has ?? noActuation,
     connection: links.connection,
@@ -515,9 +520,12 @@ function amend(
 // identities can leave before the native removal cascades to their joints.
 function consequence(
   rapier: Fork,
-  current: Configuration,
+  current: AssemblyState,
   input: ReturnType<typeof combine>,
-  prepare: (split: Separation) => ReturnType<typeof replacement>,
+  prepare: (
+    split: Separation,
+    frame: AssemblyFrame,
+  ) => ReturnType<typeof replacement>,
 ) {
   const opening = input.releases && current.links.opening(input.releases);
   const remaining = opening?.links ?? current.links;
@@ -528,7 +536,7 @@ function consequence(
     splits &&
     Array.from(current.bodies.ordered(splits), ([id, split]) => ({
       id,
-      apply: prepare(split),
+      apply: prepare(split, current.value),
     }));
   return (changes: Mutations, evolved: Configuration) => {
     if (opening) changes.islands(opening.finish);
@@ -598,6 +606,10 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
     engine = value;
     return {
       read: () => engine.current.value,
+      retain() {
+        const frame = engine.current.value;
+        return () => frame;
+      },
       prepare(next) {
         if ("kind" in next && rapier) {
           const base = engine;
@@ -651,10 +663,10 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
     };
   }
   let compiled: WeakMap<Separation, ReturnType<typeof replacement>> | undefined;
-  function prepare(split: Separation) {
+  function prepare(split: Separation, current: AssemblyFrame) {
     const ready = compiled?.get(split);
     if (ready) return ready;
-    const plate = engine.current.bodies.require(split.carrier).plate;
+    const plate = current[plateOf](split.carrier);
     if (!rapier || !plate) throw RangeError("expected a live plate");
     const apply = replacement(rapier, split, plate);
     (compiled ??= new WeakMap()).set(split, apply);
@@ -674,7 +686,7 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
       output: 0,
       check(kick, current) {
         const { split } = command(kick, current, rapier && current.connection);
-        if (split) prepare(split);
+        if (split) prepare(split, current);
       },
     },
     receive(batch) {

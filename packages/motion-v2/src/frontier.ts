@@ -1,4 +1,10 @@
-import type { Identity, Lifetime, Reading, registry } from "./access.js";
+import type {
+  Baseline,
+  Identity,
+  Lifetime,
+  Reading,
+  registry,
+} from "./access.js";
 import type { Calculation, Dependency } from "./order.js";
 import { resolveNeeds, type Need } from "./needs.js";
 import type { Trigger } from "./work.js";
@@ -9,7 +15,7 @@ import { endpoint, type Endpoint } from "./requirements.js";
 import { savedData, Unsupported } from "./provision.js";
 
 type Key = Identity<symbol>;
-export type Earlier<W extends symbol> = WeakMap<Dependency<W>, () => unknown>;
+export type Earlier<W extends symbol> = WeakMap<Dependency<W>, Baseline>;
 export interface Resumed<W extends symbol> {
   pending: ReadonlyMap<Calculation<W>, Trigger<W>>;
   overridden: ReadonlyMap<Reading<W, unknown>, Earlier<W>>;
@@ -101,13 +107,13 @@ export function captureFrontier<W extends symbol>(
       trigger: execution.trigger(step),
       inputs: inputs.map((input) => {
         const use = { ...endpoint(input), when: input.when };
-        const read = execution.overridden.get(input.reading)?.get(input);
-        if (!read) return use;
+        const earlier = execution.overridden.get(input.reading)?.get(input);
+        if (!earlier) return use;
         const value = savedData(input.reading, () => {
           const copy = members.value(input.reading)?.copy;
           if (!copy)
             throw new Unsupported(input.reading, "missing prior capture");
-          return copy(read());
+          return copy(earlier.read());
         });
         return { ...use, prior: { value } };
       }),
@@ -181,7 +187,7 @@ export function prepareFrontier<W extends symbol>(
     before: (ref: Key) => Key;
   },
   steps: ReadonlyArray<Calculation<W>>,
-  copy: (ref: Reading<W, unknown>, value: unknown) => unknown,
+  retain: (ref: Reading<W, unknown>, value: unknown) => () => unknown,
 ): Resumed<W> {
   const pending = new Map<Calculation<W>, Trigger<W>>();
   const overridden = new Map<Reading<W, unknown>, Earlier<W>>();
@@ -198,8 +204,8 @@ export function prepareFrontier<W extends symbol>(
     step.inputs.forEach((input, index) => {
       const sample = saved.inputs[index]?.prior;
       if (!sample) return;
-      const value = copy(input.reading, sample.value);
-      overridden.get(input.reading)!.set(input, () => value);
+      const read = retain(input.reading, sample.value);
+      overridden.get(input.reading)!.set(input, { read, repeatable: true });
     });
   }
   return { pending, overridden };

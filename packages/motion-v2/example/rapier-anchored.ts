@@ -69,6 +69,45 @@ function held(
     }),
   );
   const pin = read().connection(key)!;
+  // Read the final selection directly. The split consumes it, so the
+  // same pin remains unmarked in both solves, including on a late retry.
+  const [signals] = result(
+    w.edit((d) => {
+      const total = d.install({ id: Symbol(), initial: 0 });
+      const relay = d.receive(
+        [total],
+        {
+          receive: (charges: readonly number[]) =>
+            charges.reduce((a, b) => a + b, 0),
+        },
+        {
+          initial: 0,
+          evolve: (n: number, q: number | undefined) => {
+            const next = n + (q ?? 0);
+            return { next, output: [next] as const, needs: [] };
+          },
+        },
+      );
+      d.contribute(
+        relay,
+        { source: "pin selection", decide: () => "once" },
+        (marked: boolean) => (marked ? 2 : 1),
+        [0],
+        [
+          current(
+            state,
+            (f) => f.connection(key),
+            (a, b) => marked(a) === marked(b),
+          ),
+        ],
+        marked,
+      );
+      function marked(p: ReturnType<AssemblyFrame["connection"]>) {
+        return p?.kind === "pin" && (reverse ? p.b : p.a).follows !== undefined;
+      }
+      return [total] as const;
+    }),
+  );
   function select(choice?: Face<typeof drawing>) {
     const match = support(source, map, choice);
     if (!match.split) return false;
@@ -187,6 +226,7 @@ function held(
     paid.bindings(job).length !== 1 ||
     failures.length !== 2 ||
     failures.some((f) => f.interval.end.value !== 4) ||
+    result(w.read(signals)) !== 1 ||
     paid.transfers.length !== 5 ||
     !paid.transfers.some((t) => t.source === "at pin")
   )

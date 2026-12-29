@@ -114,6 +114,19 @@ export function collision<S extends symbol>(
   region: Region<S>,
   conversion: Scale<NoInfer<S>>,
 ) {
+  const { shape, placement } = profile(rapier, region, conversion);
+  return { shape, ...placement };
+}
+
+type CutProfile<S extends symbol> = (
+  metres: (at: Point<S>) => Point<unknown>,
+) => { shape: R.Compound; angle: number };
+function profile<S extends symbol>(
+  rapier: Shapes,
+  region: Region<S>,
+  conversion: Scale<NoInfer<S>>,
+  cut?: CutProfile<S>,
+) {
   const frame = region.representation;
   const { metresPerUnit: scale, origin } = conversion;
   const placement =
@@ -125,15 +138,17 @@ export function collision<S extends symbol>(
     const { x, y } = placement.metres(at);
     return { frame: local, x: finite(x), y: finite(y) } as const;
   }
+  const { rectangles, triangles } = partition(region);
+  const boxes = rectangles && cuboids(rapier, rectangles, placement.metres);
+  if (!boxes && cut) return { placement, ...cut(placement.metres) };
   // [LAW:parse-dont-validate] Check the actual physical coordinates. Two
   // walls can be distinct on the sheet yet coincide in the native solver.
   new Region(
     local,
     region.contours.map((loop) => loop.map(native)),
   );
-  const { rectangles, triangles } = partition(region);
   const parts =
-    (rectangles && cuboids(rapier, rectangles, placement.metres)) ??
+    boxes ??
     Array.from(triangles, ([a, b, c]) => {
       const p = native(a),
         q = native(b),
@@ -150,7 +165,7 @@ export function collision<S extends symbol>(
     parts.map(() => 0),
     rapier.CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return { shape, ...placement };
+  return { shape, placement, angle: 0 };
 }
 
 export interface Material<S extends symbol> extends Scale<S> {
@@ -162,6 +177,15 @@ export function lamina<S extends symbol>(
   region: Region<S>,
   material: Material<NoInfer<S>>,
 ) {
+  return massive(rapier, region, material);
+}
+
+function massive<S extends symbol>(
+  rapier: Shapes & Pick<typeof R, "ColliderDesc">,
+  region: Region<S>,
+  material: Material<NoInfer<S>>,
+  cut?: CutProfile<S>,
+) {
   const scale = material.metresPerUnit;
   const {
     mass,
@@ -172,36 +196,48 @@ export function lamina<S extends symbol>(
     kilogramsPerSquareMetre: material.kilogramsPerSquareMetre,
   });
   const { origin = sourceCentre } = material;
-  const profile = collision(rapier, region, { metresPerUnit: scale, origin });
-  const centre = profile.metres(sourceCentre);
-  const collider = new rapier.ColliderDesc(profile.shape).setMassProperties(
+  const { placement, shape, angle } = profile(
+    rapier,
+    region,
+    { metresPerUnit: scale, origin },
+    cut,
+  );
+  const centre = placement.metres(sourceCentre);
+  const collider = new rapier.ColliderDesc(shape).setMassProperties(
     inertial(mass),
     { x: finite(centre.x), y: finite(centre.y) },
     inertial(inertia),
   );
-  return { ...profile, collider };
+  if (angle) collider.setRotation(angle);
+  return { shape, ...placement, collider };
 }
 
 type Dynamic = Shapes & Pick<typeof R, "ColliderDesc" | "ConvexPolygon">;
 
-// A freshly cut pair needs a common separating axis. On an oblique edge,
-// diagonal triangle contacts can report penetration through a whole strip.
-// Sweep perpendicular to the seam and give each native convex cell its
-// full contact face. Only the collider uses the rotated coordinates.
 export function plateCollider<S extends symbol>(
   rapier: Dynamic,
   region: Region<S>,
   material: Omit<Material<S>, "origin">,
   seam?: CutEdge<S>,
 ) {
-  if (
-    !seam ||
-    !order("x", seam.start, seam.end) ||
-    !order("y", seam.start, seam.end)
-  )
-    return lamina(rapier, region, material).collider;
-  const { mass, centroid, inertia } = plateMass(region, material);
-  const { metres } = materialFrame(centroid, material.metresPerUnit);
+  return massive(
+    rapier,
+    region,
+    material,
+    seam && ((metres) => cutShape(rapier, region, metres, seam)),
+  ).collider;
+}
+
+// With cuboids the coincident face is already intact. On any other cut,
+// even a vertical cut through a diamond, triangle diagonals can report
+// penetration through a whole strip. Sweep perpendicular to that seam.
+// Only the collider uses the rotated coordinates.
+function cutShape<S extends symbol>(
+  rapier: Dynamic,
+  region: Region<S>,
+  metres: (p: Point<S>) => Point<unknown>,
+  seam: CutEdge<S>,
+) {
   const sweep = across(seam.start, seam.end);
   const sheet = new Region(
     sweep.frame,
@@ -246,7 +282,5 @@ export function plateCollider<S extends symbol>(
     shapes.map(() => 0),
     rapier.CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return new rapier.ColliderDesc(shape)
-    .setRotation(sweep.angle)
-    .setMassProperties(inertial(mass), { x: 0, y: 0 }, inertial(inertia));
+  return { shape, angle: sweep.angle };
 }

@@ -375,6 +375,23 @@ if (
 )
   throw Error("missed replacement print");
 
+// The press sees a new width through its input in the same edit. Its
+// result is still black, so the transient yellow must not repaint.
+result(
+  packed.edit((d) => {
+    d.set(print, { width: 3, paint: "yellow" });
+    d.set(input, 4);
+  }),
+);
+result(packed.calculate());
+if (
+  Number(prints) !== 3 ||
+  Number(paints) !== 4 ||
+  result(packed.read(print)).width !== 4 ||
+  result(packed.read(colour)) !== "black"
+)
+  throw Error("painted an intermediate colour");
+
 const feedback = createWorld(Symbol());
 const size = result(
   feedback.install(

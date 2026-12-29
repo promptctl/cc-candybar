@@ -408,6 +408,69 @@ for (const missing of ["upper", "both", "foreign"] as const) {
   result(w.dispose());
 }
 
+// A command issued from this interval's result addresses the new plate
+// even before publication. Its material must come from the same roster.
+{
+  const { w, state, id, port, read } = setup([carrier]);
+  const first = onCarrier(id, patternFor());
+  const piece = first.division.parts[0];
+  const next = dividePlate(piece.region, at(0, 2), at(4, 2));
+  const key = first.key(piece.id);
+  const select = {
+    initial: 0,
+    evolve: (_: number, child: BodyId | undefined) => ({
+      next: 0,
+      output: child,
+      needs: [],
+    }),
+  };
+  result(
+    w.edit((d) => {
+      d.submit(
+        port,
+        "start",
+        separating(force(id, centre(id), 0), first),
+        copy,
+      );
+      d.transform(
+        select,
+        [0],
+        [current(state, (f) => f.member(key))],
+        (v) => v,
+        (child, edit, self) => {
+          if (!child) throw Error("missing successor");
+          edit.submit(
+            port,
+            "continue",
+            separating(force(child, centre(child), 0), onCarrier(child, next)),
+            copy,
+          );
+          edit.withdraw(self);
+          return undefined;
+        },
+      );
+    }),
+  );
+  const born = w.time.advance(1);
+  result(born);
+  const child = read().member(key);
+  if (
+    !child ||
+    read().get(id) ||
+    born.transfers.length !== 1 ||
+    born.transfers[0]?.source !== "start"
+  )
+    throw Error("wrong first division");
+  const divided = w.time.advance(1);
+  result(divided);
+  if (
+    read().get(child) ||
+    divided.transfers.filter((t) => t.source === "continue").length !== 1
+  )
+    throw Error("missed second division");
+  result(w.dispose());
+}
+
 // At t=1 the former obstacle leaves and a new stop joins. At t=2 the
 // carrier has delivered the impulse and the children have only just appeared.
 function impact(mode: "child" | "foreign" | "clean" | "opening") {
