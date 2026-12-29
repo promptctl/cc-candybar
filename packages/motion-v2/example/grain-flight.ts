@@ -7,6 +7,7 @@ import {
   type FlightLaw,
   type Launch,
   type GrainId,
+  type GrainRows,
 } from "@promptctl/candymotion";
 import { addressed, emission } from "./grain-rows.js";
 import { ms } from "./drive.js";
@@ -203,4 +204,95 @@ for (const count of [108, 216]) {
   )
     throw Error("wrong grain advances");
   result(w.dispose());
+}
+
+for (const n of [108, 216]) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 });
+  const active = counted(0);
+  let reads = 0,
+    visits = 0;
+  function countedRows(store = addressed()): GrainRows {
+    return {
+      ...store,
+      copy: () => countedRows(store.copy()),
+      visit(use) {
+        store.visit((name, x, y) => {
+          visits++;
+          use(name, x, y);
+        });
+      },
+      get(name) {
+        reads++;
+        return store.get(name);
+      },
+    };
+  }
+  const [s] = result(
+    w.edit((d) => flight(d, scope, active.law, countedRows())),
+  );
+  result(
+    w.set(s, {
+      kind: "emit",
+      grains: Array.from({ length: n }, (_, i) =>
+        launch(i, i === n - 1 ? 1 : 0),
+      ),
+    }),
+  );
+  const before = result(w.read(s)),
+    id = before.member(n - 1)!;
+  visits = reads = 0;
+  result(w.time.advance(1));
+  const after = result(w.read(s));
+  if (
+    visits ||
+    reads !== 1 ||
+    active.count() !== 1 ||
+    reading(after, id).join() !== "0.25,0,1,0" ||
+    reading(before, id).join() !== "0,0,1,0"
+  )
+    throw Error("swept stationary grains");
+  result(w.dispose());
+}
+
+// The owner's selection is fixed at admission. The author can reuse the
+// policy description. Supplying a result after returning grants no write.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 });
+  let delayed: Parameters<FlightLaw["advance"]>[5] | undefined;
+  let refuse = true;
+  class Rule implements FlightLaw {
+    readonly #initial = constant(-2);
+    accelerates = this.#initial.accelerates;
+    advance(...args: Parameters<FlightLaw["advance"]>): undefined {
+      delayed = args[5];
+      if (!refuse) this.#initial.advance(...args);
+    }
+  }
+  const policy = new Rule();
+  const [s] = result(w.edit((d) => flight(d, scope, policy)));
+  Object.assign(policy, constant(-6));
+  result(w.set(s, { kind: "emit", grains: [launch(7, 1)] }));
+  const old = result(w.read(s)),
+    id = old.member(7)!;
+  const missed = w.time.elapse(ms(250));
+  if (missed.accepted || !delayed || result(w.read(s)) !== old)
+    throw Error("accepted incomplete flight");
+  function closed() {
+    try {
+      delayed!(8, 9, 0, 0);
+    } catch {
+      return;
+    }
+    throw Error("retained write");
+  }
+  closed();
+  refuse = false;
+  result(w.time.elapse(ms(0)));
+  closed();
+  if (reading(result(w.read(s)), id).join() !== "0.25,-0.0625,1,-0.5")
+    throw Error("changed trajectory");
+  result(w.dispose());
+  // @ts-expect-error A trajectory must complete before the proposal returns.
+  const asyncRule: FlightLaw["advance"] = async () => {};
+  void asyncRule;
 }

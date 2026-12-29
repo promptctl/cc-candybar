@@ -5,6 +5,7 @@ export interface GrainRows {
   copy(): GrainRows;
   get(name: number): { readonly x: number; readonly y: number } | undefined;
   visit(read: VisitRow): void;
+  sample?(name: number, take: VisitRow): boolean;
   put(name: number, x: number, y: number): void;
   remove(name: number): void;
 }

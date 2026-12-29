@@ -36,6 +36,7 @@ export {
   type VisitGrain,
 } from "./grains.js";
 export * from "./flight.js";
+export { ballistic, type FlightLaw, type Acceleration } from "./trajectory.js";
 export * from "./grain-rows.js";
 export { dividePlate, type Division } from "./division.js";
 export * from "./tension.js";

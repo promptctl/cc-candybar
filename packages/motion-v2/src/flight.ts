@@ -1,7 +1,7 @@
 import type { Local, Reference, Location, Lifetime } from "./access.js";
 import type { TimedEdit } from "./edit.js";
 import type { Velocity } from "./placement.js";
-import { inUnit, type Quantity } from "./description.js";
+import { integrate, type FlightLaw } from "./trajectory.js";
 import {
   initial,
   snapshot,
@@ -24,39 +24,6 @@ export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly velocity: (id: GrainId<P>) => Velocity | undefined;
   readonly moving: boolean;
 }
-export interface Acceleration {
-  readonly frame: "world";
-  readonly x: Quantity<"m/s²">;
-  readonly y: Quantity<"m/s²">;
-}
-
-// The author selects a trajectory. These are world metres and seconds.
-export interface FlightLaw {
-  readonly accelerates: boolean;
-  readonly advance: (
-    seconds: number,
-    x: number,
-    y: number,
-    vx: number,
-    vy: number,
-    write: (x: number, y: number, vx: number, vy: number) => void,
-  ) => void;
-}
-export function ballistic(acceleration: Acceleration): FlightLaw {
-  if (acceleration.frame !== "world")
-    throw Error("expected a world acceleration");
-  const ax = inUnit("m/s²", acceleration.x),
-    ay = inUnit("m/s²", acceleration.y);
-  return {
-    accelerates: ax !== 0 || ay !== 0,
-    advance(t, x, y, vx, vy, write) {
-      const dx = ax * t,
-        dy = ay * t;
-      write(x + t * (vx + dx / 2), y + t * (vy + dy / 2), vx + dx, vy + dy);
-    },
-  };
-}
-
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
     throw Error("invalid grain velocity");
@@ -124,48 +91,59 @@ function drift<P extends symbol>(
   const { members, rows } = prior.positions;
   const next = rows.copy(),
     speeds = prior.speeds.copy();
-  let name: number | undefined,
-    x = 0,
-    y = 0;
-  function write(px: number, py: number, vx: number, vy: number) {
-    if (name === undefined || !Number.isFinite(px) || !Number.isFinite(py))
-      throw Error("invalid flight result");
-    next.put(name, px, py);
+  const advance = integrate(law, seconds, (name, x, y, vx, vy) => {
+    next.put(name, x, y);
     velocity(speeds, name, vx, vy);
-    name = undefined;
-  }
-  function advance(_n: number, vx: number, vy: number) {
-    law.advance(seconds, x, y, vx, vy, write);
-  }
-  rows.visit((n, px, py) => {
-    name = n;
-    x = px;
-    y = py;
-    if (!prior.speeds.sample(n, advance)) {
-      if (!law.accelerates) {
-        name = undefined;
-        return;
-      }
-      advance(n, 0, 0);
-    }
-    if (name !== undefined) throw Error("missing flight result");
   });
+  // Gravity can start every grain. In its absence the non-zero velocities
+  // already give the complete set of positions this interval can change.
+  if (law.accelerates) {
+    let x = 0,
+      y = 0;
+    const moving = (n: number, vx: number, vy: number) =>
+      advance(n, x, y, vx, vy);
+    rows.visit((name, px, py) => {
+      x = px;
+      y = py;
+      if (!prior.speeds.sample(name, moving)) advance(name, x, y, 0, 0);
+    });
+  } else {
+    let vx = 0,
+      vy = 0;
+    const position = (n: number, x: number, y: number) =>
+      advance(n, x, y, vx, vy);
+    prior.speeds.visit((name, ux, uy) => {
+      vx = ux;
+      vy = uy;
+      if (rows.sample) {
+        if (!rows.sample(name, position)) throw Error("missing grain position");
+      } else {
+        const at = rows.get(name);
+        if (!at) throw Error("missing grain position");
+        position(name, at.x, at.y);
+      }
+    });
+  }
   return flying(snapshot(members, next), speeds, law.accelerates);
 }
 
 export function flight<W extends symbol, const P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "evolve">,
   scope: P,
-  law: FlightLaw,
+  policy: FlightLaw,
   template?: GrainRows,
 ): readonly [
   Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
   Local<Lifetime<W>>,
 ] {
-  let current: Fliers<P>;
+  let current: Fliers<P>, law: FlightLaw;
   const output = ownedOutput(() => current.frame);
   const state = d.admit(() => {
     if (typeof scope !== "symbol") throw Error("expected population name");
+    const { accelerates, advance } = policy;
+    if (typeof accelerates !== "boolean" || typeof advance !== "function")
+      throw Error("invalid trajectory");
+    law = Object.freeze({ accelerates, advance: advance.bind(policy) });
     current = flying(initial<P>(template), new PackedGrains(), law.accelerates);
     return {
       read: output.read,
