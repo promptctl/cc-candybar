@@ -1,3 +1,4 @@
+import { capture, translate } from "./planar.js";
 import type { Bind, Operation, Point } from "./description.js";
 
 // [LAW:types-are-the-program] The same position can occur on both sides of a
@@ -72,10 +73,7 @@ export function capturePoint<R extends symbol>(
 ): Point<R> {
   if (source.frame !== frame)
     throw new RangeError("point belongs to another representation");
-  const { x, y } = source;
-  if (!Number.isFinite(x) || !Number.isFinite(y))
-    throw new RangeError("non-finite coordinate");
-  return { frame, x, y };
+  return capture(frame, source);
 }
 
 // [LAW:parse-dont-validate] A dynamically chosen representation can be typed
@@ -112,11 +110,7 @@ export function translatedPartition<S extends symbol, R extends symbol>(
       const from = captureSurfacePoint(origin, source);
       return {
         face: from.face,
-        local: {
-          frame: source,
-          x: local.x + from.local.x,
-          y: local.y + from.local.y,
-        },
+        local: translate(source, local, from.local, 1),
       };
     },
     survivors(at) {
@@ -130,11 +124,7 @@ export function translatedPartition<S extends symbol, R extends symbol>(
         if (origin === "new surface") continue;
         const from = captureSurfacePoint(origin, source);
         if (from.face.id !== face.id) continue;
-        const point = {
-          frame: result,
-          x: local.x - from.local.x,
-          y: local.y - from.local.y,
-        };
+        const point = translate(result, local, from.local, -1);
         if (!patch.covers(point)) continue;
         const match: SurfacePoint<R> = {
           face: { representation: result, domain: "face", id },

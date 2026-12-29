@@ -1010,8 +1010,8 @@ region's own frame. Captured contours run with material on the left.
 moment. `measure(region)` returns both that area and the
 centroid as a point in the selected representation. The centroid can lie
 outside the material, as in the hollow plate in `example/measure.ts`.
-The calculation lifts the supplied binary coordinates to a common power-of-two
-scale, sums exact signed products and returns numeric measurements.
+The calculation lifts coordinates to a common scale, sums exact signed
+products and returns numeric measurements.
 Orientation uses the same exact coordinates. An area that cannot be
 represented by a positive finite number raises a RangeError.
 Measurements use no world, density, renderer or solver.
@@ -1023,3 +1023,37 @@ vertex can change without waking the measurement. The provider moves two
 parts within a single coordinate buffer. A triangle replaces the plate in
 its old slot and responds only to its own edits. The old reading survives the move,
 a new opening and disposal.
+
+## Cut along a line
+
+Use `cut(region, from, to)` with two distinct points in the region's frame.
+The line extends through both points. Each part retains its `region` and
+`newEdges` in the source coordinates. A line that opens no material leaves
+the region whole. The two walls of an opening never create a bridge across it.
+See `example/cut.ts` for a hollow plate, a diagonal and a three-part cut.
+
+An intersection keeps its exact proportions internally. Keep the point or use
+`capturePoint` to query it again. Reconstructing it from just its numeric
+`x` and `y` uses those rounded coordinates. A result that cannot be
+represented as simple, disjoint contours raises a RangeError. For instance,
+a line grazing a hole at one vertex can leave a hole touching the new outline.
+The source remains unchanged.
+
+Use `mapCut(sourceFace, resultFrame, parts, place)` to place the parts.
+The optional `place(region)` returns the location of the source origin in
+the result frame. Each entry in `pieces` keeps the source-frame region,
+a placed front face and the newly exposed walls with their own faces.
+`sourceAt` and `survivors` implement `Partition` over those same pieces.
+A front and a wall can share coordinates and still have different artwork.
+
+In `example/cut-ink.ts` the right half moves ten units. Its sample at
+(13.5, 2) inherits (3.5, 2). The face on the new wall at (12, 0.5)
+reports `"new surface"`. Its front at the same point inherits (2, 0.5).
+An application can choose an edge color without editing any part.
+
+`example/pinned-cut.ts` uses the same mapping in an ordinary edit on
+an unpainted sheet. A required connection on the seam prevents retiring
+the original until a side is chosen. Changing the accepted outline
+invalidates a pending cut. Moving just the pin allows the same proposal
+to resolve against the live point. Only the accepted edit publishes the
+new material and replacement connection.
