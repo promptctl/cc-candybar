@@ -557,8 +557,10 @@ The default storage packs coordinates into blocks of 32 pairs of doubles.
 Snapshots share unchanged blocks and the slot index. A sparse edit copies
 the affected blocks. Changing membership also copies the indexes. Supply an empty
 `GrainRows` template for a different layout. Its `copy()` must give the owner
-independently writable data. A lookup returns coordinates for the requested
-number. A provider may reuse the optional second argument of `get` to
+independently writable data. Complete `visit`, `put` and `remove` synchronously
+and return no value. Bulk traversal checks every current number once using a
+temporary set. Sparse flight looks up only moving rows. A lookup returns
+coordinates for the requested number. A provider may reuse the optional second argument of `get` to
 return a pair without allocating a record. The provider addresses rows by local number and
 owns compaction. `example/grains.ts` admits both layouts in one world and
 removes their emitter.

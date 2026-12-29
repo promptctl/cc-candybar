@@ -104,7 +104,7 @@ function integrate<P extends symbol>(
   if (seconds && prior.frame.needsFlight) {
     const target = writable();
     visitFlight(
-      prior.positions.rows,
+      prior.positions,
       prior.speeds,
       law.accelerates,
       (name, x, y, vx, vy) => {
@@ -130,8 +130,8 @@ function integrate<P extends symbol>(
   return speeds ? flying(next.finish(), speeds, law.accelerates) : prior;
 }
 
-function visitFlight(
-  rows: GrainRows,
+function visitFlight<P extends symbol>(
+  { rows, visit }: Population<P>,
   speeds: PackedGrains,
   accelerates: boolean,
   apply: (name: number, x: number, y: number, vx: number, vy: number) => void,
@@ -146,16 +146,10 @@ function visitFlight(
     });
     return;
   }
-  let active: typeof apply | undefined = apply;
-  try {
-    rows.visit((name, x, y) => {
-      if (!active) throw Error("finished grain traversal");
-      const v = speeds.get(name, pair);
-      active(name, x, y, v?.x ?? 0, v?.y ?? 0);
-    });
-  } finally {
-    active = undefined;
-  }
+  visit((name, x, y) => {
+    const v = speeds.get(name, pair);
+    apply(name, x, y, v?.x ?? 0, v?.y ?? 0);
+  });
 }
 
 export function flight<W extends symbol, const P extends symbol>(

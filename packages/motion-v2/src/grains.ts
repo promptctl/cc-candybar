@@ -32,8 +32,36 @@ export interface Grains<P extends symbol = symbol> {
   readonly visit: (read: VisitGrain<P>) => void;
 }
 
+// A late write can touch only the discarded layout. Observe its rejection
+// here as well, since the caller receives the synchronous refusal.
+function completed(result: unknown) {
+  if (result === undefined) return;
+  void Promise.resolve(result).catch(() => undefined);
+  throw TypeError("expected synchronous grain storage");
+}
+
 type Members<P extends symbol> = Admissions<number, GrainId<P>, number>;
 function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
+  function visit(
+    read: (name: number, x: number, y: number, id: GrainId<P>) => void,
+  ) {
+    const seen = new Set<number>();
+    let active = true;
+    try {
+      completed(
+        rows.visit((name, x, y) => {
+          if (!active) throw Error("finished grain traversal");
+          const id = members.member(name);
+          if (!id || seen.has(name)) throw Error("unexpected grain position");
+          seen.add(name);
+          read(name, x, y, id);
+        }),
+      );
+      if (seen.size !== members.size) throw Error("incomplete grain traversal");
+    } finally {
+      active = false;
+    }
+  }
   const frame: Grains<P> = Object.freeze({
     member: members.member,
     get(id: GrainId<P>) {
@@ -44,23 +72,17 @@ function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
       return Object.freeze({ frame: "world" as const, x: row.x, y: row.y });
     },
     visit(read: VisitGrain<P>) {
-      rows.visit((name, x, y) => {
-        const id = members.member(name);
-        if (!id) throw Error("unknown grain number");
-        read(id, x, y);
-      });
+      visit((_, x, y, id) => read(id, x, y));
     },
   });
-  return { members, rows, frame };
+  return { members, rows, frame, visit };
 }
 
 export function initial<P extends symbol>(template?: GrainRows) {
   const empty = template ? template.copy() : new PackedGrains();
-  if (template)
-    empty.visit(() => {
-      throw Error("expected empty storage");
-    });
-  return snapshot<P>(new Admissions((n) => n), empty);
+  const owned = snapshot<P>(new Admissions((n) => n), empty);
+  if (template) owned.visit(() => {});
+  return owned;
 }
 export type Population<P extends symbol> = ReturnType<typeof snapshot<P>>;
 export function checkEmission(
@@ -83,17 +105,17 @@ export function changes<P extends symbol>(prior: Population<P>) {
     put(name: number, x: number, y: number) {
       if (!Number.isFinite(x) || !Number.isFinite(y))
         throw Error("invalid grain position");
-      writable().put(name, x, y);
+      completed(writable().put(name, x, y));
     },
     emit(number: number, { frame, x, y }: Point<"world">) {
       checkEmission(number, frame, x, y);
       (members ??= prior.members.copy()).add(number);
-      writable().put(number, x, y);
+      completed(writable().put(number, x, y));
     },
     retire(id: GrainId<P>) {
       if (!(members ?? prior.members).has(id)) throw Error("inactive grain");
       const n = (members ??= prior.members.copy()).remove(id);
-      writable().remove(n);
+      completed(writable().remove(n));
       return n;
     },
     finish: () => (rows ? snapshot(members ?? prior.members, rows) : prior),

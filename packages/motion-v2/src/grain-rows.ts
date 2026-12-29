@@ -1,6 +1,9 @@
 // [LAW:locality-or-seam] The provider owns addressing and compaction. Its
 // copy is independently writable. A visitor consumes world metres in place.
 export type VisitRow = (number: number, x: number, y: number) => void;
+// Unlike a contextually ignored void result, this also excludes promises.
+// Existing synchronous methods can keep their inferred void signature.
+type Complete = void | undefined;
 export interface GrainRows {
   copy(): GrainRows;
   // A packed provider may fill the optional scratch pair. The returned
@@ -9,9 +12,9 @@ export interface GrainRows {
     name: number,
     into?: { x: number; y: number },
   ): { readonly x: number; readonly y: number } | undefined;
-  visit(read: VisitRow): void;
-  put(name: number, x: number, y: number): void;
-  remove(name: number): void;
+  visit(read: VisitRow): Complete;
+  put(name: number, x: number, y: number): Complete;
+  remove(name: number): Complete;
 }
 
 // A sparse update copies only the blocks it writes. Membership edits
