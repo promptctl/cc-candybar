@@ -50,11 +50,14 @@ export class Connections {
   release(id: ConnectionId) {
     for (const { reading, handle } of this.joints.values()) {
       if (reading.id !== id) continue;
-      return (world: R.World) => {
-        world.removeImpulseJoint(world.getImpulseJoint(handle), true);
-        const remaining = new Map(this.joints);
-        remaining.delete(reading.key);
-        return new Connections(remaining);
+      const remaining = new Map(this.joints);
+      remaining.delete(reading.key);
+      return {
+        reading,
+        links: new Connections(remaining),
+        apply(world: R.World) {
+          world.removeImpulseJoint(world.getImpulseJoint(handle), true);
+        },
       };
     }
     throw RangeError("inactive connection");

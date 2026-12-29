@@ -84,6 +84,11 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
 export type BodyEdit<S extends symbol = symbol> =
   | Attachment<S>
   | { readonly kind: "release"; readonly id: ConnectionId<S> }
+  | {
+      readonly kind: "release and remove";
+      readonly connection: ConnectionId<S>;
+      readonly id: BodyId<S>;
+    }
   | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
   | { readonly kind: "remove"; readonly id: BodyId<S> }
   | { readonly kind: "add"; readonly body: Body }
@@ -334,10 +339,26 @@ function amend(
         links: join(world, rapier.JointData),
       });
   }
-  if (kind === "release") {
-    const release = links.release(edit.id);
-    return (world) =>
-      frame(base.moving, base.still, { bodies, links: release(world) });
+  if (kind === "release" || kind === "release and remove") {
+    const release = links.release(
+      kind === "release" ? edit.id : edit.connection,
+    );
+    if (kind === "release")
+      return (world) => {
+        release.apply(world);
+        return frame(base.moving, base.still, { bodies, links: release.links });
+      };
+    const { id } = edit;
+    const { a, b } = release.reading;
+    if (id !== a.frame.local && id !== b.frame.local)
+      throw RangeError("expected a connection endpoint");
+    release.links.requireFree(id);
+    return (world) => {
+      release.apply(world);
+      const draft = populate(rapier, world, { ...base, links: release.links });
+      draft.remove(id);
+      return draft.current;
+    };
   }
   if (kind === "rotate") {
     const { id } = edit;
