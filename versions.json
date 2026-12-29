@@ -2,116 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1381",
-      "ref": "refs/pull/1381/merge",
-      "sha": "5eb0ea89f75a987fddca3479f7d50368df456e24",
-      "timestamp": "2026-12-29T19:52:21.175Z",
-      "commits": [
-        {
-          "sha": "5eb0ea89f75a987fddca3479f7d50368df456e24",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T19:49:33Z",
-          "message": "Merge a096d171caf4e822ff52a7a10770dfafab5c1e3d into e967e9b4778458c4a79731ff9f6b63e8fd8d460e\n"
-        },
-        {
-          "sha": "a096d171caf4e822ff52a7a10770dfafab5c1e3d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:47:57-07:00",
-          "message": "fix(motion): capture pending comparisons before publishing mutable rows\n"
-        },
-        {
-          "sha": "bc21c4ebd678c2d4c9c4dffb747a8ff30e8ddc23",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:46:22-07:00",
-          "message": "fix(motion): resolve loads and readers from the surviving frame\n"
-        },
-        {
-          "sha": "f23ac774118e4265a4f640f8aca36308d84aa018",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:27:07-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/moving-split\n"
-        },
-        {
-          "sha": "0f1660bad54984395c507baeaaa08fe7cfbccc11",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:26:47-07:00",
-          "message": "refactor(motion): resolve pin destinations once and wake their readers independently\n"
-        },
-        {
-          "sha": "e4a0c62ca9e5966b2cce82cd912c5baca3415625",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:19:09-07:00",
-          "message": "refactor(motion): prepare ordered successor shapes before accepting a cut\n"
-        },
-        {
-          "sha": "7046f804da632b3f8108a5daa186a0fa6963790b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:03:33-07:00",
-          "message": "feat(motion): carry a live pin through an accepted plate split\n"
-        },
-        {
-          "sha": "ec577fc0fb4042d066361289185bd075e889e5ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T11:52:55-07:00",
-          "message": "refactor(motion): bind material accounting to the accepted solve\n"
-        },
-        {
-          "sha": "1cb52f76b1bf17b4f514d3a77d046d4f2fa72969",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T11:46:13-07:00",
-          "message": "refactor(motion): bind reusable material divisions to live carriers\n"
-        },
-        {
-          "sha": "30e13a8bb40cf1bab05470dea600cb838ba98e2f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T11:37:11-07:00",
-          "message": "feat(motion): separate a moving plate in the solve that breaks it\n"
-        },
-        {
-          "sha": "89cabaff6d65ef1f714930fcf24410310d0d3410",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T11:24:46-07:00",
-          "message": "refactor(motion): project loads and artwork independently from a material point\n"
-        },
-        {
-          "sha": "462b8377b29649b8933c0dd7dae07d37843b83ae",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T11:21:55-07:00",
-          "message": "refactor(motion): place plates independently of mass and drawing area\n"
-        },
-        {
-          "sha": "c6548fc328cde7ddf8ca7a1485fce88fab61196d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T11:15:54-07:00",
-          "message": "feat(motion): carry rigid motion to a new material centre\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e967e9b4778458c4a79731ff9f6b63e8fd8d460e",
-      "timestamp": "2026-12-29T18:20:58.918Z",
+      "sha": "06f4995d7facc9424d0f647c5be12b53f9fd743d",
+      "timestamp": "2026-12-29T19:59:05.300Z",
       "commits": [
         {
-          "sha": "e967e9b4778458c4a79731ff9f6b63e8fd8d460e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T18:17:13Z",
-          "message": "chore(release): set `package.json` to 1.400.0\n\n## [1.400.0](https://github.com/promptctl/cc-candybar/compare/v1.399.0...v1.400.0) (2026-12-29)\n\n### Features\n\n* **motion:** open a loaded seam on its final joined step ([#1380](https://github.com/promptctl/cc-candybar/issues/1380)) ([63e09d3](https://github.com/promptctl/cc-candybar/commit/63e09d3c379cc854806d00edbe9210f436ffa8af))\n"
+          "sha": "06f4995d7facc9424d0f647c5be12b53f9fd743d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T12:56:36-07:00",
+          "message": "feat(motion): split a moving plate while keeping its material attachments (#1381)\n\n* feat(motion): carry rigid motion to a new material centre\n\n* refactor(motion): place plates independently of mass and drawing area\n\n* refactor(motion): project loads and artwork independently from a material point\n\n* feat(motion): separate a moving plate in the solve that breaks it\n\n* refactor(motion): bind reusable material divisions to live carriers\n\n* refactor(motion): bind material accounting to the accepted solve\n\n* feat(motion): carry a live pin through an accepted plate split\n\n* refactor(motion): prepare ordered successor shapes before accepting a cut\n\n* refactor(motion): resolve pin destinations once and wake their readers independently\n\n* fix(motion): resolve loads and readers from the surviving frame\n\n* fix(motion): capture pending comparisons before publishing mutable rows"
         }
       ]
     },
