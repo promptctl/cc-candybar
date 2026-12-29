@@ -988,3 +988,38 @@ Run `npm --prefix packages/motion-v2 test` for the installed headless and
 display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 1× after rest. Strike affects interval 199 to 200. The floor responds at
 281 and the box settles at 346. Both rests retain the original installation.
+
+## Locate material in a flat part
+
+In `example/region.ts`, construct `new Region(frame, contours)` directly
+from iterables of points in that representation. Each contour closes from
+its last point to its first. Omit the duplicate closing vertex. Contours
+must be simple and may nest but cannot touch or intersect each other.
+Each crossing toggles coverage regardless of winding or contour order.
+`locate(region, point)` returns `material`, `void` for an enclosed opening,
+`boundary` on any edge or `exterior` outside the outlines. The region owns
+its captured vertices. The provider can immediately reuse its packed rows.
+
+For a direction, call `boundaryNormal(region, point)` as in
+`example/boundary.ts`. The result is missing off the boundary, unique on
+a straight wall and shared at a corner. Choose among incident normals
+by direction. They are unit vectors pointing out of the material in the
+region's own frame. Captured contours run with material on the left.
+
+`area(region)` returns square coordinate units without computing a first
+moment. `measure(region)` returns both that area and the
+centroid as a point in the selected representation. The centroid can lie
+outside the material, as in the hollow plate in `example/measure.ts`.
+The calculation lifts the supplied binary coordinates to a common power-of-two
+scale, sums exact signed products and returns numeric measurements.
+Orientation uses the same exact coordinates. An area that cannot be
+represented by a positive finite number raises a RangeError.
+Measurements use no world, density, renderer or solver.
+
+`example/live-area.ts` uses `accepted(panel, p => p.shape, sameRegion)`
+to run `area` when the selected outline changes. The comparison uses exact
+vertex coordinates and representation. Loop order, winding and starting
+vertex can change without waking the measurement. The provider moves two
+parts within a single coordinate buffer. A triangle replaces the plate in
+its old slot and responds only to its own edits. The old reading survives the move,
+a new opening and disposal.
