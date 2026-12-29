@@ -88,6 +88,30 @@ for (const reverse of [false, true]) {
     before !== JSON.stringify([costs, peer.costs])
   )
     throw Error("invalid pair touched a solver");
+  // A provider can reject an otherwise complete proposal after native
+  // admission. The attachment takes no effect until all parties agree.
+  const veto = result(
+    w.connect(
+      [
+        {
+          role: "mount",
+          accepts: (f: typeof start) => !f.connection(mountKey),
+        },
+      ] as const,
+      { mount: state },
+    ),
+  );
+  const releases = costs.releases;
+  const refused = w.set(state, mount);
+  const attempted = costs.joints;
+  if (
+    refused.accepted ||
+    read() !== start ||
+    costs.releases !== releases + 1 ||
+    attempted !== 1
+  )
+    throw Error("leaked rejected connection");
+  result(w.withdraw(veto));
   result(w.set(state, mount));
   mount.a.x = 400;
   const joined = read();
@@ -99,7 +123,7 @@ for (const reverse of [false, true]) {
     start.connection(mount.key) ||
     joined.get(a) !== start.get(a) ||
     joined.get(b) !== start.get(b) ||
-    costs.joints !== 1 ||
+    costs.joints !== attempted + 1 ||
     peer.costs.joints !== 0
   )
     throw Error("admission changed motion, endpoints or another integration");
