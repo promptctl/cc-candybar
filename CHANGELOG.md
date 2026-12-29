@@ -1,3 +1,9 @@
+## [1.388.0](https://github.com/promptctl/cc-candybar/compare/v1.387.0...v1.388.0) (2026-12-29)
+
+### Features
+
+* **motion:** report accepted contact impulses and retain their measurements ([#1364](https://github.com/promptctl/cc-candybar/issues/1364)) ([e71c2c1](https://github.com/promptctl/cc-candybar/commit/e71c2c16676df8a67131cdcf5959c7194cbe979d))
+
 ## [1.387.0](https://github.com/promptctl/cc-candybar/compare/v1.386.0...v1.387.0) (2026-12-29)
 
 ### Features
