@@ -1,3 +1,9 @@
+## [1.395.1](https://github.com/promptctl/cc-candybar/compare/v1.395.0...v1.395.1) (2026-12-29)
+
+### Bug Fixes
+
+* **bar:** enable WebKit Shatter by default and keep menu controls fitted ([033c5ad](https://github.com/promptctl/cc-candybar/commit/033c5ad2a9883435c5e4feccd3dca1a4832cf424))
+
 ## [1.395.0](https://github.com/promptctl/cc-candybar/compare/v1.394.0...v1.395.0) (2026-12-29)
 
 ### Features

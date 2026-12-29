@@ -324,10 +324,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // The native host asks for a first picture before ordering the
         // window in. Prepare the startup material under that cover.
         const entering = menu === undefined && view?.startupSeed !== undefined;
-        const shatterEnabled =
-          view?.transitions &&
-          view.switchAnimation === "shatter" &&
-          !reduced.matches;
+        const shatterEnabled = view?.transitions && !reduced.matches;
         if (shatterEnabled && menu === undefined) panel.prepareShatter();
         if (
           view &&

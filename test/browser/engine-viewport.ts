@@ -1,4 +1,5 @@
 import type { Hover } from "../../src/click/gesture.js";
+import { DEFAULT_SWITCH } from "../../src/config/animation-settings.js";
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
 import { changesTo, serveViews } from "../../src/window-app/renderer-link.js";
 import { partKey } from "../../src/render/part.js";
@@ -98,14 +99,17 @@ function paintArea(canvas: HTMLCanvasElement, rowCount?: number) {
 
 // [LAW:no-ambient-temporal-coupling] A view with no change due owns no clock,
 // so each repaint in this probe is one it asked for.
-function viewOf(current: readonly PanelRow[], destination: string): PanelView {
+function viewOf(
+  current: readonly PanelRow[],
+  destination: string,
+  transitions: boolean,
+): PanelView {
   const paint = { rows: current, nextChangeMs: Infinity };
   return {
     ...paint,
     sampledAt: performance.timeOrigin + performance.now(),
     menu: current.some((row) => row.role === "menu") ? destination : null,
-    transitions: true,
-    switchAnimation: "shatter",
+    transitions,
     canvas: { kind: "sampled", sample: () => paint },
     commit() {},
     target: ({ at }) => {
@@ -188,7 +192,8 @@ async function measure(): Promise<string> {
   let preview: PanelView["preview"];
   let startupSeed: number | undefined;
   const startup = { reads: 0, presentations: 0, samples: 0 };
-  let choice: "letters" | "shatter" = "shatter";
+  let choice: PanelView["switchAnimation"] = "shatter";
+  let transitions = true;
   const observed: Hover[] = [];
   let destination = "look";
   const engine: WindowEngine = {
@@ -198,7 +203,7 @@ async function measure(): Promise<string> {
     view: (_, pointer) => {
       observed.push(pointer);
       const view = {
-        ...viewOf(rows, destination),
+        ...viewOf(rows, destination, transitions),
         preview,
         // A presentation consumes just the sampled request. A later
         // mouse-down repaint cannot issue that same preview again.
@@ -860,15 +865,15 @@ async function measure(): Promise<string> {
   )
     throw Error("Missing terminal chord");
   await state("covered");
-  const title: PanelRow = {
+  const heading = (suffix: string): PanelRow => ({
     role: "bar",
-    runs: [
-      {
-        ...line("Live").runs[0]!,
-        [partKey]: { kind: "body", key: "title" },
-      },
-    ],
-  };
+    runs: ["Li", suffix].map((text, i) => ({
+      ...line(text).runs[0]!,
+      fg: i ? "#eeeeee" : "#ffffff",
+      [partKey]: { kind: "body" as const, key: "title" },
+    })),
+  });
+  const title = heading("ve");
   rows = [title, status];
   changed(SESSION);
   // The visible panel is already ready. Its old green revision and the
@@ -884,6 +889,7 @@ async function measure(): Promise<string> {
     },
   });
   await switchFrames(10, "red");
+  choice = DEFAULT_SWITCH;
   // Six normal cells fit the viewport. A closing menu must retain the
   // four departing rows while the two live rows stay put at the bottom.
   await panel.update({
@@ -998,10 +1004,20 @@ async function measure(): Promise<string> {
   }
   // A press cancels the transition. The host must recover the borrowed
   // rows even if the statusline has no later change to drive a redraw.
+  const retained = rowRun(0);
+  choice = "off";
   for (const open of [true, false]) {
-    rows = open ? [...menuRows(), title, status] : [title, status];
+    // Opening the menu changes a retained multicolor label in the same
+    // fit that adds new buttons. Motion can remeasure before the reveal.
+    rows = open ? [...menuRows(), heading("ve now"), status] : [title, status];
     changed(SESSION);
-    await until("interruptible menu", () => !!shatter());
+    await until("interruptible menu", () => !!shatter() || !!warnings.length);
+    if (warnings.length) throw Error(warnings.join(" "));
+    if (
+      rowRun(open ? 4 : 0) !== retained ||
+      retained.textContent !== (open ? "Live now" : "Live")
+    )
+      throw Error("A menu replaced the fitted label or lost its update");
     checkRows(6);
     bar.dispatchEvent(new PointerEvent("pointerdown", pointAt(webButton)));
     await until("interrupted menu", () => !shatter());
@@ -1009,6 +1025,7 @@ async function measure(): Promise<string> {
   }
   // A template picker drops below its trigger and shares its placement.
   // The blue bar moves up a row, then stays there until the drop is gone.
+  choice = "shatter";
   const drop: PanelRow = {
     role: "menu",
     runs: [
@@ -1114,6 +1131,7 @@ async function measure(): Promise<string> {
   if (warnings.length) throw Error(warnings.join(" "));
   if (rowRun(0).textContent !== "Lamp")
     throw Error("Web control did not return");
+  transitions = false;
   rows = [{ ...line("Preview", "menu"), role: "menu" }, status];
   changed(SESSION);
   await until(
@@ -1121,6 +1139,8 @@ async function measure(): Promise<string> {
     () => reports().at(-1) === "menu" || rowRun(0).textContent === "Preview",
   );
   await nextFrame();
+  if (shatter()) throw Error("Disabled WebKit transitions animated the menu");
+  transitions = true;
   const beforePreview = requests.length;
   preview = { id: "backspaceOut", seed: 9, rate: 0.5, barRows: [1] };
   changed(SESSION);
@@ -1184,7 +1204,7 @@ async function measure(): Promise<string> {
   // A new WebKit session has no departing surface. The host can issue
   // several paints before the first presentation reaches it.
   rows = [status];
-  choice = "shatter";
+  choice = DEFAULT_SWITCH;
   preview = undefined;
   startupSeed = 55;
   let targets = 0;
