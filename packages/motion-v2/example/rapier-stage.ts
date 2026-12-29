@@ -90,6 +90,7 @@ export function stage(
   return {
     ...control,
     ...frames,
+    shapes: supported.bodies,
     strike: control.input(() => {
       const { box } = frames.read();
       result(

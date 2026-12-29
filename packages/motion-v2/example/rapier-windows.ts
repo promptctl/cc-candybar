@@ -1,11 +1,4 @@
-import {
-  drop,
-  impacts,
-  outline,
-  platform,
-  mark,
-  type PartPicture,
-} from "./rapier-part.js";
+import { drop, impacts, mark, type PartPicture } from "./rapier-part.js";
 import { presenter, repaint } from "./rapier-view.js";
 import { nativeCost, counted } from "./rapier-counters.js";
 import { R } from "./rapier-load.js";
@@ -34,7 +27,7 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
         "px";
       pane.ownerDocument.body.append(pane);
     }
-    const display = pane && presenter(pane, [outline, platform.shape]);
+    const display = pane && presenter(pane, scene.shapes);
     const lights: number[] = [];
     let last: PartPicture | undefined;
     const paint = repaint<PartPicture>(

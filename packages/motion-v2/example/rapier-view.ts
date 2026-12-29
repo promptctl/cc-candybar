@@ -175,7 +175,11 @@ export function presenter(
       c.fillText("01", -a + 15, b - 15);
     });
   }
-  return { draw, dispose: () => canvas.remove() };
+  return {
+    draw,
+    canHighlight: "contours" in shape,
+    dispose: () => canvas.remove(),
+  };
 }
 
 // A slow display can skip intermediate pictures. The independent recorder

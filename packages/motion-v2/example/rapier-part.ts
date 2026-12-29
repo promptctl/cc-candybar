@@ -67,6 +67,7 @@ export function drop(
   return {
     ...control,
     ...frames,
+    shapes: [outline, platform.shape] as const,
     world,
     state,
     solver,
