@@ -1242,6 +1242,24 @@ lookups and assemblies created without a type label. See
 `example/rapier-join.ts` for the two-solver trial and
 `example/rapier-carriage.ts` for a moving carriage with two mounts.
 
+### Strike the connected pair
+
+Run `npm --prefix packages/motion-v2 --offline test` in the checkout.
+In `example/rapier-fixed.ts` two 1 kg squares meet at a corner. About
+that corner their combined inertia is 4/3 kg m². A +2 N s impulse along
+Y at (1, 0.5) m adds 2 N m s of angular momentum. The centre travels
+at 1 m/s and both squares turn at 1.5 rad/s. The example measures
+both centres, spin and the distance between the two anchor readings.
+It repeats after a quarter-turn of the experiment and reduces the
+interval from 10 ms to 1 ms.
+
+The second arrangement in `example/rapier-mount.ts` fixes a sign to a
+bracket. Here the sign itself starts a quarter-turn from its support.
+The attachment must preserve that difference both under gravity and
+after a strike. In `example/rapier-mount-retry.ts`, failure to read a
+new pose or rejection by a later consumer leaves the last accepted
+pair and the pending strike available for retry.
+
 ## Apply an impulse at a point
 
 The second binding from `assembly` receives a `BodyImpulse`. Read the
