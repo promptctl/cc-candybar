@@ -513,7 +513,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       return {
         next: prior,
         output: [proposed.value] as const,
-        occurrences: contactEvents(proposed.value),
+        occurrences: contactEvents(proposed.value.contacts),
         needs: proposed.moving.size
           ? [{ kind: "advance" as const, cause: "motion" }]
           : [],

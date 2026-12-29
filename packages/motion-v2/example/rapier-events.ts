@@ -1,4 +1,8 @@
-import { createTimedWorld, type Occurrence } from "@promptctl/candymotion";
+import {
+  measurements,
+  createTimedWorld,
+  type Occurrence,
+} from "@promptctl/candymotion";
 import {
   assembly,
   contactOf,
@@ -174,3 +178,45 @@ function run(refuse: boolean) {
 }
 if (JSON.stringify(run(false)) !== JSON.stringify(run(true)))
   throw Error("different accepted history");
+
+// A second solver can reuse one mutable measurement buffer and the same
+// scalar label. Only a corresponding reader can interpret its evidence.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const sample = measurements((v: { speed: number }) => ({ ...v }));
+  const row = { speed: 1 };
+  const [owner] = result(
+    w.edit(
+      (d) =>
+        [
+          d.onInterval(() => {
+            const first = sample.at(step, "solved", row);
+            row.speed = 2;
+            return {
+              needs: [],
+              occurrences: [first, sample.at(step, "solved", row), "solved"],
+            };
+          }),
+        ] as const,
+    ),
+  );
+  const slow = result(w.subscribe(owner));
+  const report = w.time.advance(1);
+  result(report);
+  row.speed = 99;
+  const [a, b, c] = report.occurrences;
+  if (
+    !a ||
+    !b ||
+    !c ||
+    contactOf(a) ||
+    sample.read(c) ||
+    sample.read(b)?.speed !== 2
+  )
+    throw Error("confused evidence");
+  sample.read(a)!.speed = 33;
+  result(w.dispose());
+  const [retained] = slow.read();
+  if (retained?.kind !== "occurrence" || sample.read(retained)?.speed !== 1)
+    throw Error("rewritten sample");
+}

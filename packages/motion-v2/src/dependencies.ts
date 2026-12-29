@@ -392,7 +392,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
           for (const fact of result.occurrences)
-            emissions.push({ origin: step.owner, position, ...fact });
+            emissions.push({ origin: step.owner, position, event: fact });
         }
         const needs = resolveNeeds(step.inputs, result.needs);
         if (

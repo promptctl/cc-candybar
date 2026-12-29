@@ -9,12 +9,35 @@ export function eventPayload(value: unknown): Scalar {
 }
 // Carry an already detached sample with the fact. Nothing in the clock,
 // cursor or trace needs to keep the issuing integration alive.
-export const observation = Symbol.for("@promptctl/candymotion/observation");
+const observation = Symbol.for("@promptctl/candymotion/observation");
 export interface TimedOccurrence<E extends Scalar = Scalar> {
-  readonly [observation]?: unknown;
+  readonly [observation]?: { readonly key: symbol; readonly data: unknown };
   readonly offset: Step;
   readonly payload: E;
 }
+// A reader can retain facts after the emitter or even the whole world
+// has gone. Only the sample travels, never the capture operation.
+export function measurements<T>(capture: Operation<T, T>) {
+  const key = Symbol();
+  return {
+    at<const E extends Scalar>(
+      offset: Step,
+      payload: E,
+      value: T,
+    ): TimedOccurrence<E> {
+      return {
+        offset,
+        payload,
+        [observation]: Object.freeze({ key, data: capture(value) }),
+      };
+    },
+    read(event: TimedOccurrence): T | undefined {
+      const sample = event[observation];
+      if (sample?.key === key) return capture(sample.data as T);
+    },
+  };
+}
+
 export interface Activity<
   E extends Scalar = Scalar,
   K extends PropertyKey = never,

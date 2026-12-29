@@ -1,9 +1,4 @@
-import {
-  exchange,
-  observation,
-  type TimedOccurrence,
-  type Exchange,
-} from "./evolution.js";
+import { exchange, measurements, type Exchange } from "./evolution.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Interval, Point } from "./description.js";
 import type { BodyId } from "./point-load.js";
@@ -214,19 +209,9 @@ export function reactions({
   return receipts;
 }
 
-export function contactEvents({
-  contacts,
-}: {
-  readonly contacts: readonly Contact[];
-}) {
+const samples = measurements<Contact>((hit) => hit);
+export const contactOf = samples.read;
+export function contactEvents(contacts: readonly Contact[]) {
   if (contacts.length)
-    return contacts.map((hit) => ({
-      offset: hit.interval.step,
-      payload: hit.kind,
-      [observation]: hit,
-    }));
-}
-
-export function contactOf(event: TimedOccurrence): Contact | undefined {
-  return event[observation] as Contact | undefined;
+    return contacts.map((hit) => samples.at(hit.interval.step, hit.kind, hit));
 }
