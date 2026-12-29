@@ -1,3 +1,4 @@
+import type { Destination } from "./output.js";
 import type { Span } from "./coverage.js";
 import type { AdvanceNeed } from "./needs.js";
 import type { Exchange } from "./evolution.js";
@@ -190,7 +191,11 @@ export function inbox<
   W extends symbol,
   Q = unknown,
   T extends readonly unknown[] = readonly unknown[],
->(owner: Lifetime<W>, receiver: Receiver<Q, unknown, T>) {
+>(
+  owner: Lifetime<W>,
+  receiver: Receiver<Q, unknown, T>,
+  outputs: ReadonlyArray<Destination<W>>,
+) {
   const pending: Array<Submission<W>> = [];
   function copy(amount: unknown) {
     if (isScalar(amount)) return amount;
@@ -202,39 +207,40 @@ export function inbox<
       );
     return policy.exact(amount as Q);
   }
-  const validate = receiver.validateSubmission;
-  function check(value: unknown, select: (index: number) => unknown) {
-    let current: typeof select | undefined = select;
-    try {
-      attempt(owner, () =>
-        Reflect.apply(validate!, receiver, [
-          value,
-          (index: number) => {
-            if (!current) throw Error("completed submission");
-            return current(index);
-          },
-        ]),
-      );
-    } finally {
-      current = undefined;
-    }
+  const rule = receiver.validateSubmission;
+  const condition = typeof rule === "object" ? rule : undefined;
+  const target = condition && outputs[condition.output];
+  if (condition && !target) throw Error("missing required output");
+  function verify(value: unknown, source: Read<unknown> | undefined) {
+    if (!condition || !target || !source)
+      throw Error("missing required output");
+    attempt(owner, () =>
+      Reflect.apply(condition.check, condition, [
+        value,
+        target.select(source.read()),
+      ]),
+    );
   }
   return {
-    checkPending(select: (index: number) => unknown) {
-      if (validate)
+    checkPending(output: Destination<W>, value: Read<unknown>) {
+      if (target === output)
         for (const { offer } of pending)
-          check(attempt(owner, offer.read), select);
+          verify(attempt(owner, offer.read), value);
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
       const item = capture();
       if (!live()) return;
-      if (!validate) return { item };
+      if (!rule) return { item };
       const value = item.read();
       if (!live()) return;
+      if (typeof rule === "function") {
+        Reflect.apply(rule, receiver, [value]);
+        return live() ? { item } : undefined;
+      }
       return {
         item,
-        validate: (select: (index: number) => unknown) => check(value, select),
+        validate: (read: Proposed<W>) => verify(value, read(target!.reading)),
       };
     },
     snapshot(): Outstanding[] {

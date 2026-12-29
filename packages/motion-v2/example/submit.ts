@@ -1,5 +1,6 @@
 import {
   createTimedWorld,
+  propose,
   type Evolution,
   type Quantity,
   type Receiver,
@@ -253,5 +254,69 @@ for (const retireAt of [1, 2, 0]) {
     if (validations !== 1 || result(world.read(unrelated)) !== 4)
       throw Error("unrelated change rejected");
   }
+  result(world.dispose());
+}
+
+// Independent destinations. Input-only validation must never read storage.
+// An installed constraint observes just its chosen output in the final edit.
+for (const select of [true, false]) {
+  const world = createTimedWorld(Symbol(), step);
+  let reads = 0,
+    checks = 0;
+  const value = result(world.install({ id: Symbol(), initial: 1 }));
+  const other = result(
+    world.admit<number>(() => ({
+      read() {
+        reads++;
+        throw Error("unrelated provider");
+      },
+      prepare() {
+        throw Error("unused");
+      },
+      retire() {},
+    })),
+  );
+  const guarded: Receiver<number, number, readonly [number, number]> = {
+    receive: (q) => q[0],
+    validateSubmission: select
+      ? {
+          output: 0,
+          check(q, max) {
+            checks++;
+            if (q > max) throw Error("over capacity");
+          },
+        }
+      : () => {
+          checks++;
+        },
+  };
+  if (propose({ receiver: guarded, inputs: [2] }) !== 2 || checks)
+    throw Error("direct reduction required a world");
+  const reject = () =>
+    propose({
+      receiver: guarded,
+      inputs: [
+        // @ts-expect-error A direct quantity must still match its receiver.
+        "2",
+      ],
+    });
+  void reject;
+  const [port] = result(
+    world.edit(
+      (d) =>
+        [
+          d.receive([value, other], guarded, {
+            initial: 0,
+            evolve: (next) => ({ next, output: [1, 2], needs: [] }),
+          }),
+        ] as const,
+    ),
+  );
+  result(world.edit((d) => d.submit(port, "use", 1)));
+  if (checks !== 1 || reads)
+    throw Error("unchecked submission or unrelated output read");
+  const debit = world.set(value, 0);
+  if (debit.accepted === select || reads)
+    throw Error("ignored pending requirement");
   result(world.dispose());
 }

@@ -1,5 +1,5 @@
 import { checkedAccess, NumericalFault, Unsupported } from "./provision.js";
-import type { Interval, Step, Operation } from "./description.js";
+import type { Interval, Step, Operation, Position } from "./description.js";
 import { hold, isScalar, scalar, type Capture, type Scalar } from "./values.js";
 
 import { captureNeeds, type Need } from "./needs.js";
@@ -47,7 +47,6 @@ export function exchange<const F extends number, const T extends number, Q>(
   const { read } = hold(amount, policy[0]);
   return { from, to, source, read };
 }
-type Position<K> = K extends `${infer N extends number}` ? N : never;
 type Between<P extends number> = { [F in P]: Exchange<F, Exclude<P, F>> }[P];
 type Covered<O> = O extends readonly unknown[]
   ? Between<Position<keyof O>>

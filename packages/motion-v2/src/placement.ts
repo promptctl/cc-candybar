@@ -2,18 +2,16 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { capture, fraction, scalePoint, translate } from "./planar.js";
 
-export function inWorld(
+export function rotated(
   at: { readonly x: number; readonly y: number },
-  pose: { readonly x: number; readonly y: number; readonly angle: number },
-): Point<"world"> {
+  angle: number,
+) {
   const { x, y } = at;
-  const { angle } = pose;
   const cos = Math.cos(angle),
     sin = Math.sin(angle);
   return {
-    frame: "world",
-    x: pose.x + x * cos - y * sin,
-    y: pose.y + x * sin + y * cos,
+    x: x * cos - y * sin,
+    y: x * sin + y * cos,
   };
 }
 
@@ -48,7 +46,8 @@ export function materialFrame<S extends symbol>(
     at: Point<S>,
     pose: { readonly x: number; readonly y: number; readonly angle: number },
   ): Point<"world"> {
-    return inWorld(metres(at), pose);
+    const arm = rotated(metres(at), pose.angle);
+    return { frame: "world", x: pose.x + arm.x, y: pose.y + arm.y };
   }
   return { local, metres, material, world };
 }

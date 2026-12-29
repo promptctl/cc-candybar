@@ -43,6 +43,10 @@ function check(
   result(w.dispose());
 }
 
+for (const y of [0, 1000, 8192, 2 ** 24]) {
+  check({ ...rectangle, y }, 0, 0.1, false, false, 0.5, -0.12);
+  check({ ...rectangle, y }, 0, 0.1, false, true, 0.5, -0.12);
+}
 check(rectangle, 0, 0, false, true, 0.5, 0);
 check(rectangle, 0, 0.5, false, true, 0.5, -0.6);
 check(rectangle, 0.5, 0, true, false, 0.5, -0.6);

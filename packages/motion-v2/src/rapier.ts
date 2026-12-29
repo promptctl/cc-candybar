@@ -19,6 +19,7 @@ export {
   type Body,
   type BodyEdit,
   type BodyId,
+  type BodyIdentity,
   type BodyImpulse,
   type Assembly,
   type Box,

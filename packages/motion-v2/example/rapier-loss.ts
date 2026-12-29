@@ -155,9 +155,17 @@ for (const trap of [false, true]) {
   const [state, owner] = result(w.edit((d) => boxes(d, R, supported)));
   result(w.time.advance(114));
   const prior = result(w.read(state));
+  // A 100 m arm overflows the native moment before admission.
+  if (
+    w.edit((d) => d.submit(owner, "arm", strike(99.5, 0.5, 1e37), copyStrike))
+      .accepted ||
+    w.time.wake
+  )
+    throw Error("unrepresentable moment accepted");
+  // 30 m gives a finite 3e38 N m s, but inverse inertia 1.2 overflows the spin.
   result(
     w.edit((d) =>
-      d.submit(owner, "overflow", strike(99.5, 0.5, 1e37), copyStrike),
+      d.submit(owner, "overflow", strike(29.5, 0.5, 1e37), copyStrike),
     ),
   );
   const fault = w.time.advance(1);

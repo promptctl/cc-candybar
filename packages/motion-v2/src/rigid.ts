@@ -1,4 +1,4 @@
-import { inWorld } from "./placement.js";
+import { rotated } from "./placement.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
@@ -90,7 +90,10 @@ function sample(id: symbol, body: R.RigidBody) {
 }
 export type Pose = ReturnType<typeof sample>;
 declare const admitted: unique symbol;
-export type BodyId = symbol & { readonly [admitted]: true };
+export interface BodyIdentity {
+  readonly [admitted]: true;
+}
+export type BodyId = symbol & BodyIdentity;
 export interface Frame {
   readonly member: (description: symbol) => BodyId | undefined;
   readonly get: (id: symbol) => Pose | undefined;
@@ -113,7 +116,7 @@ function frame(
 
 interface Push {
   readonly impulse: { x: number; y: number };
-  readonly at: { x: number; y: number };
+  readonly moment: number;
 }
 type Blows = ReadonlyMap<number, readonly Push[]>;
 const empty: Blows = new Map();
@@ -135,26 +138,14 @@ function total(terms: number[]) {
 function integrate(world: R.World, pushes: Blows) {
   for (const [handle, batch] of pushes) {
     const body = world.getRigidBody(handle);
-    if (batch.length === 1) {
-      const { impulse, at } = batch[0]!;
-      body.applyImpulseAtPoint(impulse, at, true);
-    } else {
-      const center = body.worldCom();
-      const moment = total(
-        batch.map(
-          ({ at, impulse }) =>
-            (at.x - center.x) * impulse.y - (at.y - center.y) * impulse.x,
-        ),
-      );
-      body.applyImpulse(
-        {
-          x: total(batch.map((p) => p.impulse.x)),
-          y: total(batch.map((p) => p.impulse.y)),
-        },
-        true,
-      );
-      body.applyTorqueImpulse(moment, true);
-    }
+    body.applyImpulse(
+      {
+        x: total(batch.map((p) => p.impulse.x)),
+        y: total(batch.map((p) => p.impulse.y)),
+      },
+      true,
+    );
+    body.applyTorqueImpulse(total(batch.map((p) => p.moment)), true);
     // The next native step can reset an infinite velocity to zero.
     velocity(body);
   }
@@ -312,24 +303,30 @@ function command(
   { target, at, x, y }: Strike | BodyImpulse,
   proposed: Frame,
 ): Push & { handle: number } {
-  const handle = bodies.get(target.id)?.handle;
-  const pose = proposed.get(target.id);
+  const { id } = target;
+  const { frame } = at;
+  const handle = bodies.get(id)?.handle;
+  const pose = proposed.get(id);
   if (
     handle === undefined ||
     !dynamic.has(handle) ||
     !pose ||
-    (at.frame !== "world" && at.frame.local !== target.id) ||
+    (frame !== "world" && frame.local !== id) ||
     target.accepts !== "N s" ||
     x.unit !== "N s" ||
     y.unit !== "N s"
   )
     throw Error("expected an impulse on a dynamic body");
-  const point = at.frame === "world" ? at : inWorld(at, pose);
-  return {
-    handle,
-    impulse: { x: finite(x.value), y: finite(y.value) },
-    at: { x: finite(point.x), y: finite(point.y) },
-  };
+  // Both supported shapes place the origin at their mass centre. Keep the
+  // arm relative until after taking its moment, even far from world zero.
+  const arm =
+    frame === "world"
+      ? { x: at.x - pose.x, y: at.y - pose.y }
+      : rotated(at, pose.angle);
+  const impulse = { x: finite(x.value), y: finite(y.value) };
+  const moment = finite(arm.x) * impulse.y - finite(arm.y) * impulse.x;
+  finite(moment);
+  return { handle, impulse, moment };
 }
 
 // Include both sides of a sleep transition. A just-slept body can already
@@ -438,8 +435,11 @@ function participant<Kick extends Strike | BodyImpulse>(rapier?: Fork) {
     };
   }
   const receiver: Receiver<Kick, Blows, readonly [Frame]> = {
-    validateSubmission(kick, output) {
-      command(engine, kick, output(0));
+    validateSubmission: {
+      output: 0,
+      check(kick, current) {
+        command(engine, kick, current);
+      },
     },
     receive(batch) {
       const grouped = new Map<number, Push[]>();

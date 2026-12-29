@@ -4,6 +4,13 @@ export type Operation<Input, Output> = (input: Input) => Output;
 // [LAW:composability] The receiving domain determines how compatible inputs
 // combine. Evaluating this operation only proposes a result.
 type Batch<T> = readonly [T, ...T[]];
+export type Position<K> = K extends `${infer N extends number}` ? N : never;
+type Validation<Q, Outputs extends readonly unknown[]> = {
+  [K in Position<keyof Outputs>]: {
+    readonly output: K;
+    readonly check: (value: Q, proposed: Outputs[K]) => undefined;
+  };
+}[Position<keyof Outputs>];
 export interface Receiver<
   Input,
   Result,
@@ -11,10 +18,9 @@ export interface Receiver<
 > {
   readonly receive: Operation<Batch<Input>, Result>;
   // An impossible command must not enter an inbox and poison every retry.
-  readonly validateSubmission?: (
-    value: Input,
-    output: <K extends number>(index: K) => Outputs[K],
-  ) => undefined;
+  readonly validateSubmission?:
+    | ((value: Input) => undefined)
+    | Validation<Input, Outputs>;
   readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 
@@ -22,7 +28,7 @@ export function propose<Input, Result>({
   receiver,
   inputs,
 }: {
-  readonly receiver: Receiver<Input, Result>;
+  readonly receiver: Pick<Receiver<Input, Result>, "receive">;
   readonly inputs: Batch<NoInfer<Input>>;
 }): Result {
   return receiver.receive(inputs);
