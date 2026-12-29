@@ -1,3 +1,9 @@
+## [1.389.0](https://github.com/promptctl/cc-candybar/compare/v1.388.0...v1.389.0) (2026-12-29)
+
+### Features
+
+* **motion:** let settled parts wake independently of their views ([#1365](https://github.com/promptctl/cc-candybar/issues/1365)) ([126771c](https://github.com/promptctl/cc-candybar/commit/126771c32d8b32f5baabfdb01816476cfa277327))
+
 ## [1.388.0](https://github.com/promptctl/cc-candybar/compare/v1.387.0...v1.388.0) (2026-12-29)
 
 ### Features
