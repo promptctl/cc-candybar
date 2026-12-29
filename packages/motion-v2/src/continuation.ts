@@ -56,11 +56,16 @@ type Data<R> =
         R extends Events<symbol, infer E> ? [E] : [],
       ]
     : never;
-type Compatible<A, B> = [Data<A>] extends [Data<B>]
-  ? [Data<B>] extends [Data<A>]
-    ? unknown
+// Two independently selected references can be paired only when every
+// possible selection agrees. A single store may still hold a union value.
+type Mismatch<A, B> = A extends unknown
+  ? B extends unknown
+    ? [Data<A>, Data<B>] extends [Data<B>, Data<A>]
+      ? never
+      : [A, B]
     : never
   : never;
+type Compatible<A, B> = [Mismatch<A, B>] extends [never] ? unknown : never;
 export interface Pair<Old extends symbol, W extends symbol> {
   outputs(owner: Identity<Old>): ReadonlyArray<OutputBinding<Old>>;
   route(owner: Identity<Old>): Recipients<Old>;

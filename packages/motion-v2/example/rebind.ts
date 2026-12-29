@@ -345,7 +345,12 @@ try {
 }
 if (thrown.accepted || !expired)
   throw Error("retained an abandoned declaration");
-function invalid(text: Reference<typeof scope, number | string>) {
+type Either = Reference<typeof scope, number> | Reference<typeof scope, string>;
+function invalid(
+  text: Reference<typeof scope, number | string>,
+  old: Either,
+  chosen: Local<Either>,
+) {
   // @ts-expect-error A retained reading is not a checkpoint.
   restore({ width: 3 }, scope, version, () => undefined);
   restore(saved, scope, version, (d, pair) => {
@@ -359,6 +364,9 @@ function invalid(text: Reference<typeof scope, number | string>) {
     > = fresh;
     // @ts-expect-error Read authority alone cannot establish a storage match.
     pair(text, view);
+    pair(text, d.install<number | string>({ id, initial: 0 }));
+    // @ts-expect-error Independently chosen references could swap two stored types.
+    pair(old, chosen);
     return [wide] as const;
   });
   // @ts-expect-error A translated identity alone has no mutation authority.

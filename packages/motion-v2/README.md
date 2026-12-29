@@ -1175,9 +1175,11 @@ bridges form a chain. Removing either one isolates a different piece.
 In `example/live-bonds.ts`, the same query runs against an admitted plate.
 Opening the last bridge requires a valid anchor. A shared point with no
 selected face or a point off that face leaves the bridge intact. Selecting
-a surviving side lets the edit publish. Tint and row moves preserve the
-immutable bond reading. Moving the attachment along the same seam changes
-the observed point without recalculating connected regions.
+a surviving side lets the edit publish. The storage provider takes a
+nonempty list of bond IDs. The author groups that command with an anchor
+edit when both must succeed together. Moving the point along the seam or
+changing the tint reads no bond data. Relocating a row preserves its
+accepted graph and the identity of each surviving bridge.
 
 ## Use an outline for collision
 
