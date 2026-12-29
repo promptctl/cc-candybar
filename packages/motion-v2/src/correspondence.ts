@@ -7,7 +7,7 @@ import {
   translatedPartition,
 } from "./geometry.js";
 import { translate } from "./planar.js";
-import { locate, side } from "./region.js";
+import { type Region, locate, onWall } from "./region.js";
 
 // [LAW:one-way-deps] A front inherits its material coordinates. A new wall
 // has a face of its own, even at a point shared by the fronts.
@@ -15,7 +15,7 @@ export function mapCut<S extends symbol, R extends symbol>(
   source: Face<S>,
   result: R,
   parts: Iterable<CutPart<NoInfer<S>>>,
-  place?: (region: CutPart<S>["region"]) => Point<NoInfer<R>>,
+  place?: (region: Region<S>) => Point<NoInfer<R>>,
 ) {
   const { representation: frame, id } = source;
   const origin = { frame, x: 0, y: 0 };
@@ -40,26 +40,30 @@ export function mapCut<S extends symbol, R extends symbol>(
       ? capturePoint(result, place(region))
       : { frame: result, x: 0, y: 0 };
     const offset = translate(frame, origin, delta, -1);
-    const local = (at: Point<R>) => translate(frame, at, offset, 1);
+
     const front = face({
       origin: {
         face: { id, representation: frame, domain: "face" },
         local: offset,
       },
       covers(at) {
-        const where = locate(region, local(at));
+        const where = locate(region, translate(frame, at, offset, 1));
         return where === "material" || where === "boundary";
       },
     });
-    const walls = edges.map(({ start, end }) => ({
-      start: translate(result, start, delta, 1),
-      end: translate(result, end, delta, 1),
-      face: face({
+    const walls = edges.map((edge) => {
+      const start = Object.freeze(translate(result, edge.start, delta, 1));
+      const end = Object.freeze(translate(result, edge.end, delta, 1));
+      const wall = face({
         origin: "new surface",
-        covers: (at) => side(start, end, local(at)) === "wall",
-      }),
-    }));
-    return { region, front, walls };
+        covers: (at) => onWall(start, end, at),
+      });
+      return Object.freeze({ start, end, face: wall });
+    });
+    return Object.freeze({ region, front, walls: Object.freeze(walls) });
   });
-  return { ...translatedPartition(frame, result, patches), pieces };
+  return {
+    ...translatedPartition(frame, result, patches),
+    pieces: Object.freeze(pieces),
+  };
 }

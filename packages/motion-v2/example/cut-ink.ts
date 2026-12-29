@@ -163,13 +163,29 @@ void invalid;
 // The exact corner on a sloping source edge survives both translations.
 const tri = new Region(sheet, [[at(0, 0), at(3, 1), at(0, 1)]]);
 const halvesOfTri = cut(tri, at(1, 0), at(1, 1));
-const transfer = mapCut(front, pieces, halvesOfTri, () => displayed(10, 4));
 const edge = halvesOfTri[0]!.newEdges[0]!;
 const tip = edge.start.y < edge.end.y ? edge.start : edge.end;
-const matches = transfer.survivors({ face: front, local: tip });
-if (matches.kind !== "shared") throw Error("rounded seam");
-for (const match of matches.choices) {
-  const from = transfer.sourceAt(match);
-  if (!from || from === "new surface" || locate(tri, from.local) !== "boundary")
-    throw Error("lost corner");
+for (const offset of [0, 10, 2 ** 53]) {
+  const transfer = mapCut(front, pieces, halvesOfTri, () =>
+    displayed(offset, offset),
+  );
+  for (const piece of transfer.pieces) {
+    const wall = piece.walls[0]!;
+    if (
+      transfer.sourceAt({ face: wall.face, local: { ...wall.start } }) !==
+      "new surface"
+    )
+      throw Error("displaced wall");
+  }
+  const matches = transfer.survivors({ face: front, local: tip });
+  if (matches.kind !== "shared") throw Error("rounded seam");
+  for (const match of matches.choices) {
+    const from = transfer.sourceAt(match);
+    if (
+      !from ||
+      from === "new surface" ||
+      locate(tri, from.local) !== "boundary"
+    )
+      throw Error("lost corner");
+  }
 }

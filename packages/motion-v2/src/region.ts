@@ -11,8 +11,16 @@ function between(a: Place, b: Place, p: Place) {
   );
 }
 
+export function onWall<S extends symbol>(
+  a: Point<S>,
+  b: Point<S>,
+  p: Point<S>,
+) {
+  return between(a, b, p) && !turn(a, b, p);
+}
+
 // A collinear point is only on the finite wall between its endpoints.
-export function side(a: Place, b: Place, p: Place) {
+function side(a: Place, b: Place, p: Place) {
   const orientation = turn(a, b, p);
   return !orientation && between(a, b, p) ? "wall" : orientation;
 }
@@ -175,7 +183,7 @@ export function boundaryNormal<R extends symbol>(
   for (const loop of region.contours)
     for (const edge of edges(loop)) {
       const [a, b] = edge;
-      if (!between(a, b, p) || turn(a, b, p)) continue;
+      if (!onWall(a, b, p)) continue;
       if (!first) first = edge;
       else if (turn(...first, a) || turn(...first, b))
         return {

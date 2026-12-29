@@ -1038,3 +1038,15 @@ An intersection keeps its exact proportions internally. Keep the point or use
 represented as simple, disjoint contours raises a RangeError. For instance,
 a line grazing a hole at one vertex can leave a hole touching the new outline.
 The source remains unchanged.
+
+Use `mapCut(sourceFace, resultFrame, parts, place)` to place the parts.
+The optional `place(region)` returns the location of the source origin in
+the result frame. Each entry in `pieces` keeps the source-frame region,
+a placed front face and the newly exposed walls with their own faces.
+`sourceAt` and `survivors` implement `Partition` over those same pieces.
+A front and a wall can share coordinates and still have different artwork.
+
+In `example/cut-ink.ts` the right half moves ten units. Its sample at
+(13.5, 2) inherits (3.5, 2). The face on the new wall at (12, 0.5)
+reports `"new surface"`. Its front at the same point inherits (2, 0.5).
+An application can choose an edge color without editing any part.
