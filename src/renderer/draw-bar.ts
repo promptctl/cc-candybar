@@ -1699,17 +1699,6 @@ function statuslineOf(
 
   // [LAW:one-source-of-truth] What a reset leaves is the whole bar's, as
   // the lane it hands off to is: a view leaves out files a reset keeps.
-  const effective = view.source.wholeEffective();
-  const defaultAfterReset = entry.whole.state.rendererAfterReset.get(
-    effective.preset,
-  );
-  // [LAW:no-silent-failure] The reset defaults hold one entry for each preset
-  // the config resolves, so a missing one is a broken load, said as one
-  // rather than drawn as some renderer.
-  if (defaultAfterReset === undefined)
-    throw new Error(
-      `No renderer reset default for resolved preset '${effective.preset}'`,
-    );
   return standIn(
     drawn.body,
     handoffRows(
@@ -1717,7 +1706,7 @@ function statuslineOf(
         sessionId,
         writableRoles(view.configAccess()),
         elsewhere,
-        defaultAfterReset,
+        entry.whole.state.rendererAfterReset,
         guarded ? layerIdentities(entry.revision.snapshot.chain) : undefined,
       ),
       drawn.diagnostics,

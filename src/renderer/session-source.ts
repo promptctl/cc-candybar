@@ -24,7 +24,12 @@ import {
   declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
-import { declaredRenderer, type DeclaredLane } from "../config/lanes.js";
+import {
+  declaredRenderer,
+  LANELESS,
+  PAGE_HOST,
+  type DeclaredLane,
+} from "../config/lanes.js";
 import type { ValidatedConfig } from "../config/dsl-types.js";
 import type { ViewSource } from "../dsl/view-source.js";
 import {
@@ -102,6 +107,7 @@ export interface SessionSource extends ViewSource {
 }
 
 export interface SessionSourceDeps {
+  readonly nativeWindowSupported?: true;
   readonly sessionState: SessionStateReader;
   // The world states the host handed in, which every view reads its
   // session's from.
@@ -123,6 +129,10 @@ export interface SessionSourceDeps {
 export function sessionSource(
   deps: SessionSourceDeps,
 ): SourceOf<SessionSource> {
+  // The engine belongs to the whole conversation. Each terminal can poll
+  // independently, so only the host decides whether WebKit can start.
+  const windowAvailable =
+    PAGE_HOST !== undefined || deps.nativeWindowSupported === true;
   return ({ sessionId, state, store, requested, configAccess, whole }) => {
     const pick = (key: string): string | null =>
       deps.sessionState.get(sessionId, key);
@@ -184,7 +194,12 @@ export function sessionSource(
       statuslineShown(compose.read().sighting),
     );
     const declaredLaneOf = (effective: Parameters<typeof declaredLane>[0]) =>
-      declaredLane(effective, statusline.read());
+      declaredLane(
+        effective.renderer === "web" && !windowAvailable
+          ? { ...effective, renderer: LANELESS }
+          : effective,
+        statusline.read(),
+      );
     const declared = store.derive("session.declaredLane", "computed", () =>
       declaredLaneOf(wholeEffective.read()),
     );

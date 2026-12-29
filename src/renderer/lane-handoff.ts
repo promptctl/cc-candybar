@@ -10,8 +10,6 @@
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { LayerRole } from "../config/layer-role.js";
 import type { DslConfig, RawDslConfig } from "../config/dsl-types.js";
-import { presetGlobalsKey } from "../config/loader/persist-target.js";
-import { presetByName, presetNames } from "../config/presets.js";
 import {
   DEFAULT_RENDERER,
   drawingRenderer,
@@ -29,7 +27,6 @@ import {
   VERB_RESET_CONFIG,
 } from "../click/wire.js";
 import { actionTarget } from "../render/drawn-link.js";
-import { resetLayers } from "./setting-drafts.js";
 import {
   diagnosticSpan,
   HANDOFF_SEVERITY,
@@ -53,30 +50,14 @@ export function handedOffTo(
 // The way back: it resets the renderer, so the statusline draws the bar again.
 export const HANDOFF_BUTTON = "[⟲ statusline]";
 
-// [LAW:one-source-of-truth] Compute, per preset, the renderer the same reset
-// the writer makes would leave: what the layers the reset keeps still say.
-// The project layer never takes part in the handoff reset.
-export function laneDefaultsAfterReset(
-  config: DslConfig,
+// [LAW:one-source-of-truth] Renderer belongs to the bar across presets.
+// The project layer survives the handoff reset of personal layers.
+export function rendererAfterReset(
   bundled: DslConfig,
   project: RawDslConfig,
-): ReadonlyMap<string, Renderer> {
-  const resetKeys = new Set(resetLayers(RENDERER_SETTING).fileKeys);
-  return new Map(
-    presetNames(config.presets).map((name) => {
-      const preset = presetByName(config.presets, name);
-      const pin = resetKeys.has(presetGlobalsKey(name, RENDERER_SETTING))
-        ? (project.presets?.[name]?.globals?.renderer ??
-          bundled.presets[name]?.globals?.renderer)
-        : preset.globals?.renderer;
-      return [
-        name,
-        pin ??
-          project.globals?.renderer ??
-          bundled.globals.renderer ??
-          DEFAULT_RENDERER,
-      ];
-    }),
+): Renderer {
+  return (
+    project.globals?.renderer ?? bundled.globals.renderer ?? DEFAULT_RENDERER
   );
 }
 

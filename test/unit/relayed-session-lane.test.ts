@@ -4,7 +4,12 @@
 // Claude Code session under the same config keeps the preference.
 
 import { heardRequest } from "../helpers/click";
-import { openedSession, PROJECT, rendererOf } from "../helpers/main-renderer";
+import {
+  bootOf,
+  openedSession,
+  PROJECT,
+  rendererOf,
+} from "../helpers/main-renderer";
 import { FEEDER_MARKER, MUSE_AGENT_ID } from "../../src/agents/muse";
 import type { CheckedRenderRequest } from "../../src/renderer-interface/request-context";
 
@@ -26,8 +31,13 @@ const relayed = (session: string): CheckedRenderRequest => {
 const declaredUnder = async (
   config: string,
   request?: (session: string) => CheckedRenderRequest,
+  supportsWeb = true,
 ) => {
-  const { context, opened } = await openedSession(rendererOf(), config, {
+  const renderer = rendererOf({
+    ...bootOf(),
+    ...(supportsWeb && { nativeWindowSupported: true }),
+  });
+  const { context, opened } = await openedSession(renderer, config, {
     ...(request !== undefined && { request }),
   });
   return {
@@ -50,10 +60,27 @@ describe("the lane a session declares", () => {
     });
   });
 
-  test("is the setting's own for a Claude Code session under the same config", async () => {
+  const local = (session: string) =>
+    heardRequest(session, PROJECT, {
+      tmux: { socket: "/tmp/test", pane: "%1", server: 9, truecolor: null },
+    });
+
+  test("a fresh Claude bar selects WebKit and respects an explicit native preference", async () => {
     expect(
       (await declaredUnder('{ globals: { renderer: "web" } }')).lane,
     ).toMatchObject({ lane: "window" });
-    expect((await declaredUnder("{}")).lane).toEqual({ lane: null });
+    expect((await declaredUnder("{}", local)).lane).toMatchObject({
+      lane: "window",
+      engine: "webkit",
+    });
+    expect(
+      (await declaredUnder('{ globals: { renderer: "native" } }', local)).lane,
+    ).toEqual({ lane: null });
+  });
+
+  test("a host that does not advertise WebKit support keeps polling", async () => {
+    expect((await declaredUnder("{}", local, false)).lane).toEqual({
+      lane: null,
+    });
   });
 });

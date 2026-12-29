@@ -1532,6 +1532,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // stored state: each is handed with the input that names it.
     const boot = (): RendererBoot => ({
       hostClock,
+      ...(inputs.nativeWindowSupported && { nativeWindowSupported: true }),
       settingsSchema: CURRENT_SETTINGS_SCHEMA,
       settingsReels: true,
       settingsTransactions: true,

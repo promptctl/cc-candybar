@@ -10,8 +10,10 @@ import {
   configureMember,
   EDIT_CONFIGURE_KEY,
 } from "../../src/config/loader/edit-mode";
+import { PLACEMENT_LOOK_SETTINGS } from "../../src/config/dsl-types";
 import { FIXED_PLACEMENTS } from "../../src/config/door";
 import { DOOR_GLYPH } from "../../src/config/glyph-library";
+import { picksOf, readSessionConfig } from "../../src/config/session-config";
 import { BUNDLED_DEAL_SCOPE } from "../../src/config/settings-menu";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { textOf, type Frame } from "../../src/render/frame";
@@ -49,16 +51,9 @@ jest.setTimeout(60_000);
 test("deal and reset in Look and Arrange, then save a refined look", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-deal-"));
   const file = path.join(dir, "config.json5");
-  const globals = ["theme", "style", "variation", "shade", "endcaps"];
-  const fields = [
-    "theme",
-    "variation",
-    "shade",
-    "leftEndcap",
-    "rightEndcap",
-    "seam",
-    "paletteStyle",
-  ];
+  const globals = BUNDLED_DEAL_SCOPE.globals;
+  const fields = PLACEMENT_LOOK_SETTINGS;
+  const leftEndcap = fields.indexOf("leftEndcap");
   const cell = fields.map((key) => `{{ .settings.${key} }}`).join("/");
   const globalValues = globals
     .map((key) => `{{ .${key}.effective }}`)
@@ -195,24 +190,24 @@ test("deal and reset in Look and Arrange, then save a refined look", async () =>
     expect(lookOf((await bar.click("↩ cancel")).rendered)).toEqual(dealt);
 
     await arrange(bar);
-    const replacement = dealt.a[3] === "prism" ? "capsule" : "prism";
+    const replacement = dealt.a[leftEndcap] === "prism" ? "capsule" : "prism";
     await refine(bar, replacement);
     const refined = { ...dealt, a: [...dealt.a] };
-    refined.a[3] = replacement;
+    refined.a[leftEndcap] = replacement;
     expect(lookOf((await bar.click("✓ save")).rendered)).toEqual(refined);
 
     await bar.restart();
     const fresh = bar.session("fresh-look");
     expect(lookOf(await fresh.render())).toEqual(refined);
     await arrange(fresh);
-    await refine(fresh, dealt.a[3]!);
+    await refine(fresh, dealt.a[leftEndcap]!);
     expect(lookOf((await fresh.click("✓ save")).rendered)).toEqual(dealt);
     await arrange(fresh);
     expect((await fresh.click("🎰 deal")).refused).toBeNull();
     const saved = await fresh.click("✓ save");
     expect(saved.refused).toBeNull();
     const stagedLook = lookOf(saved.rendered);
-    expect(stagedLook.a[3]).not.toBe(dealt.a[3]);
+    expect(stagedLook.a[leftEndcap]).not.toBe(dealt.a[leftEndcap]);
     expect(lookOf(await bar.session("saved-draft").render())).toEqual(
       stagedLook,
     );
@@ -226,10 +221,80 @@ test("deal and reset in Look and Arrange, then save a refined look", async () =>
     const savedSeam = await fresh.click("✓ save");
     expect(savedSeam.refused).toBeNull();
     expect(lookOf(savedSeam.rendered)).toEqual(rejoined);
-    expect(lookOf(await bar.session("saved-seam").render())).toEqual(rejoined);
+    const savedLook = bar.session("saved-seam");
+    expect(lookOf(await savedLook.render())).toEqual(rejoined);
+    await arrange(savedLook);
+    expect((await savedLook.click("☐ Live View")).refused).toBeNull();
+    const restored = await savedLook.click(resetLook);
+    expect(restored.refused).toBeNull();
+    expect(lookOf(restored.rendered)).toMatchObject({
+      a: initial.a,
+      b: initial.b,
+    });
+    expect(lookOf((await savedLook.click("↶")).rendered)).toEqual(rejoined);
+    expect((await savedLook.click("↷")).refused).toBeNull();
+    expect((await savedLook.click("✓ save")).refused).toBeNull();
+    expect(lookOf(await bar.session("after-reset").render())).toEqual(
+      lookOf(restored.rendered),
+    );
   } finally {
     await bar.stop();
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Deal and Reset Look keep the session renderer on web, even with a saved look", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-reset-look");
+  const root = testDir("ccb-reset-look-");
+  const sid = "saved-look";
+  const file = path.join(root, "config.json5");
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      globals: { palette: "nord" },
+      placements: { a: { a: { theme: "cyberpunk", leftEndcap: "prism" } } },
+      segments: {
+        a: {
+          template:
+            '{{ .theme.effective }}/{{ .settings.theme }}/{{ .settings.leftEndcap }} {{ action "reset" "RESET" }} {{ action "mix" "MIX" }}',
+        },
+      },
+      actions: { reset: { revert: "look" }, mix: { deal: BUNDLED_DEAL_SCOPE } },
+      root: "a",
+    }),
+  );
+  const sessionFile = path.join(
+    sessionsDir(hostOf(env)),
+    sid,
+    SESSION_FILES.config,
+  );
+  fs.mkdirSync(path.dirname(sessionFile), { recursive: true });
+  fs.writeFileSync(
+    sessionFile,
+    JSON.stringify({ globals: { renderer: "web" } }),
+  );
+  const daemon = startDaemon(env, { clock: dealClock() });
+  const draw = () =>
+    frameRequest(
+      daemon,
+      renderBody(sid, root, {}, ["cc-candybar", "--config", file]),
+    );
+  try {
+    const before = await draw();
+    expect(textOf(before)).toContain("nord/cyberpunk/prism");
+    await click(daemon, linkTo(before, "RESET"));
+    const restored = await draw();
+    expect(textOf(restored)).toContain("tokyo-night/bar/bar");
+    const renderer = () =>
+      picksOf(readSessionConfig(fs.readFileSync(sessionFile, "utf8"))).get(
+        "renderer",
+      );
+    expect(renderer()).toBe("web");
+    await click(daemon, linkTo(restored, "MIX"));
+    expect(textOf(await draw())).not.toContain("tokyo-night/bar/bar");
+    expect(renderer()).toBe("web");
+  } finally {
+    await daemon.stop();
   }
 });
 

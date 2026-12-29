@@ -137,6 +137,9 @@ import {
   type TabName,
 } from "./menu-places.js";
 import {
+  CONTROLLED_FIELDS,
+  settingGroup,
+  settingNameOf,
   rendererForField,
   rendererUnavailableVar,
   settingControlDomain,
@@ -174,9 +177,11 @@ const RESET_LOOK = `${SETTINGS_NS}resetLook`;
 const DEAL_CELL = {
   template: `{{ action "${DEAL_SEG}" "🎰 deal" }} {{ action "${RESET_LOOK}" "↺ reset look" }}`,
 };
-// [LAW:one-source-of-truth] Reset look clears the same settings Deal chooses.
+// [LAW:one-source-of-truth] Deal and Reset look share one scope.
 export const BUNDLED_DEAL_SCOPE = {
-  globals: ["theme", "style", "variation", "shade", "endcaps"],
+  globals: CONTROLLED_FIELDS.filter(
+    (field) => settingGroup(field) === "style",
+  ).map(settingNameOf),
   placements: PLACEMENT_LOOK_SETTINGS.map(
     (look) => qualifiedLook(look) ?? look,
   ),
@@ -267,7 +272,7 @@ const THEME_DEFAULT_CELL: UnresolvedSegmentDecl = {
 
 // ─── Reset all (brandon-save-undo-bwi.wt5) ──────────────────────────────────
 //
-// [LAW:composability] `⟲ reset all` is every control's ↺ fired as one click —
+// [LAW:composability] `⟲ reset all` fires the non-core controls' ↺ in one click —
 // a `do` over the resets the controls already declare, so it cannot reset a
 // setting differently from that setting's own ↺, and one click is one step in
 // the undo history. It takes two clicks: the first arms it (a session key), the
@@ -649,10 +654,13 @@ export const SETTINGS_WRITTEN_KEYS: ReadonlySet<string> = new Set(
 // can act on, by the same check the `•` counts them by: a control that acts
 // only in some sessions is reset where it acts, and never by a reset-all
 // clicked where it cannot, since the sessions share the setting.
+const RESET_CONTROLS = CONTROLS.filter(
+  (c) => settingGroup(c.configKey) !== "core",
+);
 const RESET_ALL = confirmStep(
   RESET_ALL_SEG,
   { arm: "⟲", confirm: "⟲ reset all?" },
-  CONTROLS.map((c) => ({
+  RESET_CONTROLS.map((c) => ({
     action: controlReset(c.name),
     when: availableWhen(c),
   })),
@@ -664,7 +672,7 @@ const RESET_ALL = confirmStep(
 // arrange, each part present exactly while it has something to do, read from
 // what the daemon publishes every render: save while there are drafts, revert
 // while the session level holds a pick, undo and redo while their stack has
-// a step, `⟲` while any control's reset would change
+// a step, `⟲` while a non-core control's reset would change
 // something (its `↺` shows) or while it is armed, so its confirm is never
 // hidden armed. So a click on any part always does something.
 interface SavePart {
@@ -765,7 +773,7 @@ const SAVE_PARTS: readonly SavePart[] = [
   ...HISTORY_PARTS,
   {
     body: RESET_ALL.template,
-    shown: `(and ${USER_LAYER_WRITABLE} (or ${anyResettable(CONTROLS)} ${RESET_ALL.armed}))`,
+    shown: `(and ${USER_LAYER_WRITABLE} (or ${anyResettable(RESET_CONTROLS)} ${RESET_ALL.armed}))`,
   },
 ];
 // The parts present, one space between each: `$sep` is empty until the first

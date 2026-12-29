@@ -322,7 +322,7 @@ type ActionArm =
   | { readonly redo: true }
   | { readonly back: true }
   | { readonly rewind: true }
-  // Revert every session pick or just the settings in the bundled look.
+  // Revert every session pick or restore the default look for the bundled Deal.
   | { readonly revert: true | "look" }
   // Save writes the user layer by default, as every config write does;
   // `ask` has each link bind one of the session's writable layers.

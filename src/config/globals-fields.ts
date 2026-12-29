@@ -574,17 +574,30 @@ export const HIDDEN_MEMBERS: ReadonlySet<string> = new Set(
   ),
 );
 
+// [LAW:one-source-of-truth] A setting's group belongs to its declaration,
+// independent of its menu location. Core preferences stay with the bar
+// across resets and presets. Style settings participate in Deal.
+function grouped<G extends "core" | "style", R extends FieldRow>(
+  group: G,
+  row: R,
+) {
+  return { ...row, group };
+}
+
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
 export const GLOBAL_FIELDS = {
   // The config default for the base theme: a theme NAME, or a rule choosing
   // one per render (brandon-themes-dzl). A placement's `theme` setting other
   // than `bar` ignores it.
-  palette: selection(
-    "theme",
-    verbatimSelection(paletteOrRuleSpec),
-    { kind: "themes", themes: "themes" },
-    control("🎨 theme", "look"),
+  palette: grouped(
+    "style",
+    selection(
+      "theme",
+      verbatimSelection(paletteOrRuleSpec),
+      { kind: "themes", themes: "themes" },
+      control("🎨 theme", "look"),
+    ),
   ),
   // The config default for the PRESET — a named fragment from `presets:`
   // whose globals and root the session renders. Membership in the merged
@@ -601,21 +614,22 @@ export const GLOBAL_FIELDS = {
   // The config default for the STYLE (a named theme adaptation from
   // `styles:`), or a rule choosing one by data (brandon-looks-pe6).
   // Membership in the merged `styles` map is cross-ref's, which exempts a rule.
-  style: selection(
+  style: grouped(
     "style",
-    verbatimSelection(optionalStringSpec()),
-    { kind: "from", from: "styles" },
-    control("◐ style", "gear", { previews: ["palette"] }),
-    { themeDefault: true },
+    selection(
+      "style",
+      verbatimSelection(optionalStringSpec()),
+      { kind: "from", from: "styles" },
+      control("◐ style", "gear", { previews: ["palette"] }),
+      { themeDefault: true },
+    ),
   ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
-  endcaps: enumSetting(
-    ENDCAPS_SHAPES,
-    "powerline",
-    control("✦ endcaps", "look"),
-    {
+  endcaps: grouped(
+    "style",
+    enumSetting(ENDCAPS_SHAPES, "powerline", control("✦ endcaps", "look"), {
       optionDomain: "endcaps",
-    },
+    }),
   ),
   // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
   // or a selection of rich-js catalogue loops, or a rule rendering one.
@@ -628,17 +642,20 @@ export const GLOBAL_FIELDS = {
   // Which theme role each ROW of the closed bar wears, in order — a named
   // entry of VARIATIONS (src/themes/decor.ts): rows in `secondary`, then
   // `accent` by default (brandon-theme-picker-bgw.7g6).
-  variation: enumSetting(
-    VARIATION_NAMES,
-    "accent",
-    control("🎼 variation", "gear", {
-      previews: ["layout"],
-    }),
-    {
-      optionDomain: "variations",
-      labelOf: markTrials(TRIAL_VARIATION_NAMES),
-      themeDefault: true,
-    },
+  variation: grouped(
+    "style",
+    enumSetting(
+      VARIATION_NAMES,
+      "accent",
+      control("🎼 variation", "gear", {
+        previews: ["layout"],
+      }),
+      {
+        optionDomain: "variations",
+        labelOf: markTrials(TRIAL_VARIATION_NAMES),
+        themeDefault: true,
+      },
+    ),
   ),
   harmonySpread: fanSetting("harmonySpread", "fan spread °"),
   harmonyCount: fanSetting("harmonyCount", "fan hues"),
@@ -648,17 +665,20 @@ export const GLOBAL_FIELDS = {
   // role's darkenings and lightenings, or its muted form. The default is the
   // window centred on each role's own colour — "the default will be 'middle'
   // (standard role)" (candybar-theme-colours-6fq5.e5n).
-  shade: enumSetting(
-    SHADE_NAMES,
-    "middle",
-    control("🔆 shade", "gear", {
-      previews: ["layout"],
-    }),
-    {
-      optionDomain: "shades",
-      labelOf: markTrials(TRIAL_SHADE_NAMES),
-      themeDefault: true,
-    },
+  shade: grouped(
+    "style",
+    enumSetting(
+      SHADE_NAMES,
+      "middle",
+      control("🔆 shade", "gear", {
+        previews: ["layout"],
+      }),
+      {
+        optionDomain: "shades",
+        labelOf: markTrials(TRIAL_SHADE_NAMES),
+        themeDefault: true,
+      },
+    ),
   ),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
@@ -685,25 +705,28 @@ export const GLOBAL_FIELDS = {
   // How the session's bar is drawn (RENDERERS, src/config/lanes.ts): one of
   // four ways, each listed with its long name and what it is, an option a
   // session cannot use yet listing what it needs instead of a click.
-  renderer: enumSetting(
-    HOST_RENDERERS,
-    DEFAULT_RENDERER,
-    control(RENDERER_LABEL, "look", {
-      line: 1,
-      unavailable: RENDERER_SETTING_UNAVAILABLE,
-    }),
-    {
-      optionDomain: "renderers",
-      labelOf: (option) => RENDERERS[option].label,
-      library: {
-        groups: [{ id: RENDERER_SETTING, label: RENDERER_LABEL }],
-        entry: (option) => ({
-          group: RENDERER_SETTING,
-          description: rendererDescription(option),
-          unavailable: rendererUnavailableVar(option),
-        }),
+  renderer: grouped(
+    "core",
+    enumSetting(
+      HOST_RENDERERS,
+      DEFAULT_RENDERER,
+      control(RENDERER_LABEL, "look", {
+        line: 1,
+        unavailable: RENDERER_SETTING_UNAVAILABLE,
+      }),
+      {
+        optionDomain: "renderers",
+        labelOf: (option) => RENDERERS[option].label,
+        library: {
+          groups: [{ id: RENDERER_SETTING, label: RENDERER_LABEL }],
+          entry: (option) => ({
+            group: RENDERER_SETTING,
+            description: rendererDescription(option),
+            unavailable: rendererUnavailableVar(option),
+          }),
+        },
       },
-    },
+    ),
   ),
   startupAnimation: {
     ...enumSetting(
@@ -751,6 +774,17 @@ export const GLOBAL_FIELDS = {
 
 export type GlobalFieldRows = typeof GLOBAL_FIELDS;
 export type GlobalField = keyof GlobalFieldRows;
+
+export function settingGroup(field: GlobalField) {
+  const row = GLOBAL_FIELDS[field];
+  return "group" in row ? row.group : "general";
+}
+
+export type CoreField = {
+  [K in GlobalField]: GlobalFieldRows[K] extends { readonly group: "core" }
+    ? K
+    : never;
+}[GlobalField];
 
 // ─── Types derived from the rows ────────────────────────────────────────────
 

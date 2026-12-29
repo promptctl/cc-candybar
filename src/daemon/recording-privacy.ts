@@ -645,6 +645,7 @@ export const recordingBootProblem = heldTo<
   input: heldTo<RendererBoot>({
     hostClock: hostsOwn,
     settingsSchema: holdsNoText,
+    nativeWindowSupported: holdsNoText,
     settingsReels: holdsNoText,
     settingsTransactions: holdsNoText,
     juicedStartup: holdsNoText,

@@ -33,7 +33,7 @@ import {
   type RepoQuestion,
 } from "../config/config-snapshot.js";
 import type { Drawing, Renderer } from "../config/lanes.js";
-import { laneDefaultsAfterReset } from "./lane-handoff.js";
+import { rendererAfterReset } from "./lane-handoff.js";
 import { PresentedFrames, type FrameCandidate } from "./presented-frames.js";
 import {
   loadSnapshot,
@@ -331,7 +331,7 @@ export interface DslRenderState {
   readonly configPath: string | null;
   // The roles of the chain a click can write — what the save offers.
   readonly writable: readonly LayerRole[];
-  readonly rendererAfterReset: ReadonlyMap<string, Renderer>;
+  readonly rendererAfterReset: Renderer;
   // The plugin definitions this load merged, and those it dropped.
   readonly plugins: LoadedPlugins;
   // [LAW:no-ambient-temporal-coupling] Each plugin source the config
@@ -932,11 +932,7 @@ function loadFacts({ loaded, files, sources }: LoadOutput): LoadFacts {
     fileHeldSettings: fileHeldSettings(userRaw),
     configPath: files.user,
     writable: files.writable,
-    rendererAfterReset: laneDefaultsAfterReset(
-      config,
-      loaded.base,
-      projectRaw ?? {},
-    ),
+    rendererAfterReset: rendererAfterReset(loaded.base, projectRaw ?? {}),
     plugins: {
       // What renders, as the loader decided it: a nearer layer's load or
       // drop replaces a farther one's of the same namespace.

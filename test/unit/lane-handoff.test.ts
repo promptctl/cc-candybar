@@ -6,11 +6,10 @@ import { declaredLane } from "../../src/config/effective-globals";
 import { PER_RENDERER } from "../../src/config/globals-fields";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { mergeWithDefault } from "../../src/config/loader/merge";
 import {
   handedOffTo,
   HANDOFF_BUTTON,
-  laneDefaultsAfterReset,
+  rendererAfterReset,
   laneHandoff,
 } from "../../src/renderer/lane-handoff";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -108,18 +107,13 @@ describe("laneHandoff", () => {
 
   test("a checked-in tmux pane survives resetting personal layers", () => {
     const project = { globals: { renderer: "tmux" as const } };
-    const config = mergeWithDefault(project, DEFAULT_DSL_CONFIG);
-    const remaining = laneDefaultsAfterReset(
-      config,
-      DEFAULT_DSL_CONFIG,
-      project,
-    ).get("default");
+    const remaining = rendererAfterReset(DEFAULT_DSL_CONFIG, project);
     expect(remaining).toBe("tmux");
     const row = laneHandoff(
       S1,
       ["user", "project", "local"],
       "pane",
-      remaining!,
+      remaining,
     );
     expect(row.lines[0]![0]).toMatchObject({
       text: "tmux pane stays chosen by its config",
@@ -127,11 +121,8 @@ describe("laneHandoff", () => {
     });
   });
 
-  test("with nothing checked in, the reset returns the native statusline", () => {
-    const config = mergeWithDefault({}, DEFAULT_DSL_CONFIG);
-    expect(
-      laneDefaultsAfterReset(config, DEFAULT_DSL_CONFIG, {}).get("default"),
-    ).toBe("native");
+  test("with nothing checked in, the reset returns the WebKit window", () => {
+    expect(rendererAfterReset(DEFAULT_DSL_CONFIG, {})).toBe("web");
   });
 
   test("an unavailable personal layer has no reset link", () => {
