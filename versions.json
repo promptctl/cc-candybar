@@ -2,6 +2,119 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1364",
+      "ref": "refs/pull/1364/merge",
+      "sha": "7594d39810be602614f026b3dbaf6bc0c71b4b03",
+      "timestamp": "2026-12-29T02:18:58.087Z",
+      "commits": [
+        {
+          "sha": "7594d39810be602614f026b3dbaf6bc0c71b4b03",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:15:17-07:00",
+          "message": "Merge 2321269b56767840dd4cc9e9193c3c800fa849f1 into a57d9d8577d0319901477f25c38615615a95296e\n"
+        },
+        {
+          "sha": "2321269b56767840dd4cc9e9193c3c800fa849f1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:14:43-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/contact-evidence\n"
+        },
+        {
+          "sha": "0e047a766cc4d3cdac9e70f1880215c2326f4cb9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:14:41-07:00",
+          "message": "test(motion): read contact evidence across module copies and retained facts across branches\n"
+        },
+        {
+          "sha": "9f5699f5b01ccb87cca7e04f3575ce9646c45023",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:13:06-07:00",
+          "message": "refactor(motion): let each occurrence producer capture and read its own samples\n"
+        },
+        {
+          "sha": "a4a9e5bb55e6f54d6784cec9e2d4dd6ef784a322",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:11:39-07:00",
+          "message": "feat(motion): retain the contact with its accepted occurrence\n"
+        },
+        {
+          "sha": "42fdb947b011c3888199cc331411262fef31a78e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:10:32-07:00",
+          "message": "fix(motion): preserve output comparison when reporting members\n"
+        },
+        {
+          "sha": "487ae6360186e9a29592f5cfa7962c83e7219fae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:09:39-07:00",
+          "message": "test(motion): balance friction across the cut lamina's contact patches\n"
+        },
+        {
+          "sha": "3815393d2bcfe1fe77b93b135440e3f3524b4035",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:08:39-07:00",
+          "message": "refactor(motion): share solved accounting with packed solver outputs\n"
+        },
+        {
+          "sha": "a1ed8d4076c12b7903bffe47237cab84843cb660",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:07:10-07:00",
+          "message": "feat(motion): account for the contact impulse between admitted bodies\n"
+        },
+        {
+          "sha": "c25e7dc53dc7f08e3ec0f490e3bbf55d8e419c3a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:02:06-07:00",
+          "message": "fix(motion): expose point velocity to independent structural consumers\n"
+        },
+        {
+          "sha": "5b95f3153ca918f540f949662714dd0d51857070",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:00:48-07:00",
+          "message": "refactor(motion): use one physical lever for velocity and moment\n"
+        },
+        {
+          "sha": "12046321a9ae9173fd693c6b390c890b11fe6743",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:59:46-07:00",
+          "message": "feat(motion): read world velocity at a chosen physical point\n"
+        },
+        {
+          "sha": "9acdabeec652a040825190de2a81a7c3a8342ae0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:59:04-07:00",
+          "message": "refactor(motion): keep contact readings specific to the assembly\n"
+        },
+        {
+          "sha": "a1ceacb28b888f68c44cfc243247f70d43c54de4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:57:15-07:00",
+          "message": "fix(motion): release borrowed contact data before refusing a reading\n"
+        },
+        {
+          "sha": "ed1bf6ec041cfc5d51a5c94885a79ca45bf5a8da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:55:59-07:00",
+          "message": "feat(motion): distinguish overlap, contact onset and a fresh solver reaction\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a57d9d8577d0319901477f25c38615615a95296e",
