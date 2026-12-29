@@ -148,32 +148,40 @@ function shift<P extends symbol>(
   return snapshot(members, rows);
 }
 
-function storage<P extends symbol>() {
-  let current: Population<P>;
-  const output = ownedOutput(() => current.frame);
-  function allocate(scope: P, template?: GrainRows) {
-    if (typeof scope !== "symbol") throw TypeError("expected population name");
-    current = initial<P>(template);
-    return {
-      read: output.read,
-      retain: output.retain,
-      prepare(change: GrainEdit<P> | Grains<P>) {
-        if (!("kind" in change)) return output.prepare(change);
-        const next = edit(current, change);
-        return {
-          read: () => next.frame,
-          publish() {
-            current = next;
-          },
-        };
-      },
-      retire() {},
-    } satisfies Location<Grains<P>, GrainEdit<P> | Grains<P>>;
-  }
+// Shared publication for command edits and the population's numerical owner.
+// Only the owner can offer a complete reading in place of a command.
+export function grainStore<
+  P extends symbol,
+  Seed extends Emission,
+  State extends { frame: Grains<P> },
+>(change: (prior: State, edit: GrainEdit<P, Seed>) => State) {
+  let current: State;
+  const output = ownedOutput<State["frame"]>(() => current.frame);
   return {
-    allocate,
-    propose(input: ReadonlyArray<Displacement<P>> | undefined) {
-      const next = input ? shift(current, input) : current;
+    allocate(scope: P, make: () => State) {
+      if (typeof scope !== "symbol")
+        throw TypeError("expected population name");
+      current = make();
+      return {
+        read: output.read,
+        retain: output.retain,
+        prepare(command: GrainEdit<P, Seed> | State["frame"]) {
+          if (!("kind" in command)) return output.prepare(command);
+          const next = change(current, command);
+          return {
+            read: (): State["frame"] => next.frame,
+            publish() {
+              current = next;
+            },
+          };
+        },
+        retire() {},
+      } satisfies Location<State["frame"], GrainEdit<P, Seed> | State["frame"]>;
+    },
+    get current() {
+      return current;
+    },
+    stage(next: State) {
       return output.stage(next.frame, () => {
         current = next;
       });
@@ -185,7 +193,10 @@ export function grains<const P extends symbol>(
   scope: P,
   template?: GrainRows,
 ): () => Location<Grains<P>, GrainEdit<P>> {
-  return () => storage<P>().allocate(scope, template);
+  return () =>
+    grainStore<P, Emission, Population<P>>(edit).allocate(scope, () =>
+      initial<P>(template),
+    );
 }
 
 export function population<W extends symbol, const P extends symbol>(
@@ -196,8 +207,10 @@ export function population<W extends symbol, const P extends symbol>(
   Local<Reference<W, Grains<P>, GrainEdit<P>>>,
   Local<Receiving<W, Displacement<P>>>,
 ] {
-  const { allocate, propose } = storage<P>();
-  const state = draft.admit(() => allocate(scope, template));
+  const store = grainStore<P, Emission, Population<P>>(edit);
+  const state = draft.admit(() =>
+    store.allocate(scope, () => initial<P>(template)),
+  );
   const receiver: Receiver<
     Displacement<P>,
     ReadonlyArray<Displacement<P>>,
@@ -216,7 +229,12 @@ export function population<W extends symbol, const P extends symbol>(
   const port = draft.receive([whole(state, () => true)], receiver, {
     initial: 0,
     evolve(next, moves) {
-      return { next, output: [propose(moves)], needs: [] };
+      const prior = store.current;
+      return {
+        next,
+        output: [store.stage(moves ? shift(prior, moves) : prior)],
+        needs: [],
+      };
     },
   });
   return [state, port];

@@ -604,6 +604,50 @@ interval. `example/grain-cost.ts` counts the actual coordinate reads, writes,
 moves and buffer allocations in a separate process. It excludes JavaScript
 indexes, object headers and runtime overhead.
 
+## Fly grains independently
+
+Use `flight` to give the population an integration rule. A grain starts
+with its own position in world metres and velocity in metres per second.
+The rule receives elapsed simulation seconds. Under constant acceleration
+the mean of the starting and ending velocities gives the interval's exact
+displacement. A grain at rest under gravity still needs flight.
+
+```ts
+import { ballistic, createTimedWorld, flight } from "@promptctl/candymotion"
+
+const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 })
+const gravity = ballistic({
+  frame: "world", x: {unit: "m/s²", value: 0}, y: {unit: "m/s²", value: -2}
+})
+const installed = w.edit(d => flight(d, Symbol("sparks"), gravity))
+if (!installed.accepted) throw Error(installed.cause)
+const [sparks] = installed.result
+const lit = w.set(sparks, {kind: "emit", grains: [{
+  number: 3, at: {frame: "world", x: 0, y: 0},
+  velocity: {frame: "world", xPerSecond: 3, yPerSecond: 0}
+}]})
+if (!lit.accepted) throw Error(lit.cause)
+const start = w.read(sparks)
+if (!start.accepted) throw Error(start.cause)
+const id = start.result.member(3)!
+const paid = w.time.advance(4)
+const end = w.read(sparks)
+if (!paid.accepted || !end.accepted || end.result.get(id)?.x !== 3 ||
+    end.result.get(id)?.y !== -1 || end.result.velocity(id)?.yPerSecond !== -2)
+  throw Error("unexpected flight")
+w.dispose()
+```
+
+A custom `FlightLaw` sets `accelerates` if its rule can move a stationary
+grain. Otherwise the owner visits only grains with nonzero velocity.
+Its synchronous `sample(seconds, x, y, vx, vy)` returns the next
+`{x, y, vx, vy}` in world axes. The row may be reused on the next call.
+Keep the rule repeatable for the same arguments. The owner captures the
+method at admission and copies each result before sampling another grain.
+A refusal leaves the last accepted frame and its velocities intact.
+`example/grain-flight.ts` exercises different step sizes, storage layouts,
+independent stops and a rejected step followed by a retry.
+
 ## Propose inputs to a receiver
 
 `propose` gives a nonempty batch of compatible inputs to the receiver's

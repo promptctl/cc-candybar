@@ -1,8 +1,9 @@
-import type { Local, Reference, Location, Lifetime } from "./access.js";
+import type { Local, Reference, Lifetime } from "./access.js";
 import type { TimedEdit } from "./edit.js";
 import type { Velocity } from "./placement.js";
-import { integrate, type FlightLaw } from "./trajectory.js";
+import { trajectory, type FlightLaw } from "./trajectory.js";
 import {
+  grainStore,
   initial,
   snapshot,
   edit,
@@ -13,8 +14,6 @@ import {
   type GrainId,
 } from "./grains.js";
 import { PackedGrains, type GrainRows } from "./grain-rows.js";
-import { ownedOutput } from "./owned-output.js";
-import { accepted } from "./input.js";
 import { whole } from "./output.js";
 
 export interface Launch extends Emission {
@@ -22,7 +21,7 @@ export interface Launch extends Emission {
 }
 export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly velocity: (id: GrainId<P>) => Velocity | undefined;
-  readonly moving: boolean;
+  readonly needsFlight: boolean;
 }
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
@@ -38,7 +37,7 @@ function flying<P extends symbol>(
   const { members } = positions;
   const frame: Flight<P> = Object.freeze({
     ...positions.frame,
-    moving: speeds.size > 0 || (accelerates && members.size > 0),
+    needsFlight: speeds.size > 0 || (accelerates && members.size > 0),
     velocity(id: GrainId<P>) {
       const n = members.get(id);
       if (n === undefined) return undefined;
@@ -91,10 +90,14 @@ function drift<P extends symbol>(
   const { members, rows } = prior.positions;
   const next = rows.copy(),
     speeds = prior.speeds.copy();
-  const advance = integrate(law, seconds, (name, x, y, vx, vy) => {
-    next.put(name, x, y);
-    velocity(speeds, name, vx, vy);
-  });
+  function advance(name: number, x: number, y: number, vx: number, vy: number) {
+    const step = law.sample(seconds, x, y, vx, vy);
+    const { x: px, y: py, vx: ux, vy: uy } = step;
+    if (!Number.isFinite(px) || !Number.isFinite(py))
+      throw Error("invalid grain position");
+    next.put(name, px, py);
+    velocity(speeds, name, ux, uy);
+  }
   // Gravity can start every grain. In its absence the non-zero velocities
   // already give the complete set of positions this interval can change.
   if (law.accelerates) {
@@ -128,7 +131,7 @@ function drift<P extends symbol>(
 }
 
 export function flight<W extends symbol, const P extends symbol>(
-  d: Pick<TimedEdit<W>, "admit" | "evolve">,
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
   scope: P,
   policy: FlightLaw,
   template?: GrainRows,
@@ -136,55 +139,35 @@ export function flight<W extends symbol, const P extends symbol>(
   Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
   Local<Lifetime<W>>,
 ] {
-  let current: Fliers<P>, law: FlightLaw;
-  const output = ownedOutput(() => current.frame);
-  const state = d.admit(() => {
-    if (typeof scope !== "symbol") throw Error("expected population name");
-    const { accelerates, advance } = policy;
-    if (typeof accelerates !== "boolean" || typeof advance !== "function")
-      throw Error("invalid trajectory");
-    law = Object.freeze({ accelerates, advance: advance.bind(policy) });
-    current = flying(initial<P>(template), new PackedGrains(), law.accelerates);
-    return {
-      read: output.read,
-      retain: output.retain,
-      prepare(change: Flight<P> | GrainEdit<P, Launch>) {
-        if (!("kind" in change)) return output.prepare(change);
-        const next = amend(current, change, law.accelerates);
-        return {
-          read: () => next.frame,
-          publish() {
-            current = next;
-          },
-        };
-      },
-      retire() {},
-    } satisfies Location<Flight<P>, Flight<P> | GrainEdit<P, Launch>>;
-  });
-  const owner = d.evolve(
-    [whole(state, (a, b) => !a.moving && !b.moving)],
+  let law: FlightLaw;
+  const store = grainStore<P, Launch, Fliers<P>>((prior, command) =>
+    amend(prior, command, law.accelerates),
+  );
+  const state = d.admit(() =>
+    store.allocate(scope, () => {
+      law = trajectory(policy);
+      return flying(initial<P>(template), new PackedGrains(), law.accelerates);
+    }),
+  );
+  const owner = d.receive(
+    [whole(state, (a, b) => !a.needsFlight && !b.needsFlight)],
+    { receive: (_: readonly never[]) => undefined },
     {
       initial: undefined,
-      evolve(prior, active: boolean, interval) {
-        const next = active
+      evolve(prior, _, interval) {
+        const current = store.current;
+        const next = current.frame.needsFlight
           ? drift(current, law, interval.step.value / 1000)
           : current;
         return {
           next: prior,
-          output: [
-            output.stage(next.frame, () => {
-              current = next;
-            }),
-          ],
-          needs: next.frame.moving
+          output: [store.stage(next)],
+          needs: next.frame.needsFlight
             ? [{ kind: "advance", cause: "flight" }]
             : [],
         };
       },
     },
-    ["active"],
-    { active: accepted(state, (frame) => frame.moving) },
-    (active) => active,
   );
   return [state, owner];
 }

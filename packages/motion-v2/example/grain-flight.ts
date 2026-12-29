@@ -174,9 +174,9 @@ function counted(ay: number) {
   const rule = constant(ay);
   const law: FlightLaw = {
     ...rule,
-    advance(...args) {
+    sample(...args) {
       calls++;
-      rule.advance(...args);
+      return rule.sample(...args);
     },
   };
   return { law, count: () => calls };
@@ -254,18 +254,61 @@ for (const n of [108, 216]) {
   result(w.dispose());
 }
 
-// The owner's selection is fixed at admission. The author can reuse the
-// policy description. Supplying a result after returning grants no write.
+// Two different stopping times. Once the last speed reaches zero this
+// owner has no deadline, even if nobody is observing the population.
 {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 });
-  let delayed: Parameters<FlightLaw["advance"]>[5] | undefined;
+  let calls = 0;
+  const [s] = result(
+    w.edit((d) =>
+      flight(d, scope, {
+        accelerates: false,
+        sample(t, x, y, vx) {
+          calls++;
+          const next = Math.max(vx - 2 * t, 0);
+          return { x: x + (t * (vx + next)) / 2, y, vx: next, vy: 0 };
+        },
+      }),
+    ),
+  );
+  result(w.set(s, { kind: "emit", grains: [launch(1, 0.5), launch(2, 1)] }));
+  result(w.time.advance(1));
+  const first = result(w.read(s)),
+    a = first.member(1)!,
+    b = first.member(2)!;
+  if (
+    !w.time.wake ||
+    reading(first, a).join() !== "0.0625,0,0,0" ||
+    reading(first, b).join() !== "0.1875,0,0.5,0"
+  )
+    throw Error("wrong deceleration");
+  result(w.time.advance(1));
+  const stopped = result(w.read(s));
+  if (
+    w.time.wake ||
+    stopped.needsFlight ||
+    calls !== 3 ||
+    reading(stopped, b).join() !== "0.25,0,0,0"
+  )
+    throw Error("missed natural rest");
+  result(w.time.advance(360000));
+  if (result(w.read(s)) !== stopped) throw Error("republished at rest");
+  result(w.dispose());
+}
+
+// The rule supplies a reusable numeric row. Mutating it after a veto or
+// a successful step cannot change the held reading.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 });
+  const row = { x: 0, y: 0, vx: 0, vy: 0 };
   let refuse = true;
   class Rule implements FlightLaw {
     readonly #initial = constant(-2);
     accelerates = this.#initial.accelerates;
-    advance(...args: Parameters<FlightLaw["advance"]>): undefined {
-      delayed = args[5];
-      if (!refuse) this.#initial.advance(...args);
+    sample(...args: Parameters<FlightLaw["sample"]>) {
+      Object.assign(row, this.#initial.sample(...args));
+      if (refuse) row.vx = NaN;
+      return row;
     }
   }
   const policy = new Rule();
@@ -275,24 +318,16 @@ for (const n of [108, 216]) {
   const old = result(w.read(s)),
     id = old.member(7)!;
   const missed = w.time.elapse(ms(250));
-  if (missed.accepted || !delayed || result(w.read(s)) !== old)
+  row.x = 500;
+  if (missed.accepted || result(w.read(s)) !== old || old.get(id)?.x !== 0)
     throw Error("accepted incomplete flight");
-  function closed() {
-    try {
-      delayed!(8, 9, 0, 0);
-    } catch {
-      return;
-    }
-    throw Error("retained write");
-  }
-  closed();
   refuse = false;
   result(w.time.elapse(ms(0)));
-  closed();
+  row.y = 700;
   if (reading(result(w.read(s)), id).join() !== "0.25,-0.0625,1,-0.5")
     throw Error("changed trajectory");
   result(w.dispose());
   // @ts-expect-error A trajectory must complete before the proposal returns.
-  const asyncRule: FlightLaw["advance"] = async () => {};
+  const asyncRule: FlightLaw["sample"] = async () => row;
   void asyncRule;
 }
