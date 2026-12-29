@@ -18,6 +18,7 @@ import {
   linkTo,
   render,
   renderBody,
+  type ReportedHints,
 } from "../helpers/daemon-e2e";
 import { readDiagnostics } from "../helpers/diagnostics-viewer";
 import {
@@ -423,7 +424,6 @@ test("two live processes showing one conversation keep one focused follower and 
   writeFileSync(
     config,
     `{
-    globals: {renderer: "web"},
     actions: { compact: { slash: '/compact' } },
     segments: { command: { template: '{{ action "compact" "compact" }}' } },
     root: {h:['command']}
@@ -484,9 +484,11 @@ test("two live processes showing one conversation keep one focused follower and 
       daemon.daemon.stats.accept().id,
       { end: () => {} },
     );
-  const poll = async (id: number) => {
+  const poll = async (id: number, env?: ReportedHints["env"]) => {
     await replyOf(daemon.daemon, {
-      ...renderRequestOf(renderBody(sid, dir, hints(id), configFlag(config))),
+      ...renderRequestOf(
+        renderBody(sid, dir, { ...hints(id), env }, configFlag(config)),
+      ),
       encoding: "ansi",
     });
     if (!observed) throw new Error("missing tmux observation");
@@ -504,7 +506,8 @@ test("two live processes showing one conversation keep one focused follower and 
   try {
     focus(92);
     await poll(92);
-    await poll(67);
+    // A remote poll must leave the local process’s window in place.
+    await poll(67, { SSH_CONNECTION: "127.0.0.1 1 127.0.0.1 22" });
     await poll(92);
     await poll(67);
     expect(followed).toEqual(["%92"]);

@@ -230,7 +230,8 @@ export const PAGE_HOST =
 export const HOST_RENDERERS: readonly Renderer[] = PAGE_HOST
   ? ["web", "juiced"]
   : RENDERER_NAMES;
-export const DEFAULT_RENDERER: Renderer = HOST_RENDERERS[0]!;
+// The picker's order is independent of the preference on a fresh bar.
+export const DEFAULT_RENDERER: Renderer = "web";
 export function rendererDescription(name: Renderer): string {
   return PAGE_HOST
     ? name === "juiced"

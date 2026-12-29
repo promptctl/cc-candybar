@@ -115,7 +115,7 @@ Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion
 
 ### Floating window on macOS
 
-In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
+Candybar defaults to the **WebKit window** (`web`) on macOS. The native statusline still draws when no window is attached. Choose another renderer in **🎨 look → 📺 renderer** and use **Save** to keep that choice across sessions. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
 
 To see the switch, choose **juiced statusline** in the same picker, then choose **WebKit window** to go back. Save any draft first. If Claude needs to restart, Candybar resumes the conversation before the animation begins. Once Juiced takes over, the window closes. Enable **fade in/out** for both renderers and turn off Reduce Motion to see the effect.
 

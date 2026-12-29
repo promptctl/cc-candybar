@@ -744,7 +744,7 @@ one as your default with `globals: { preset: "compact" }`.
 }
 ```
 
-The renderer is a core setting shared across presets. Choose it in the renderer picker or set `globals.renderer` at the top level. Saving a preset leaves your renderer choice in the session. Older presets with a `renderer` entry still load and keep that entry in the file. Candybar ignores it when switching presets.
+The renderer is a core setting shared across presets. Its default is `web`. A session without local WebKit support falls back to the native statusline. Choose it in the renderer picker or set `globals.renderer` at the top level. Saving a preset leaves your renderer choice in the session. Older presets with a `renderer` entry still load and keep that entry in the file. Candybar ignores it when switching presets.
 
 A preset may supply a layout in `root`, display defaults in `globals`, and
 looks for the settings door, rate indicator, and click-mode toggle in

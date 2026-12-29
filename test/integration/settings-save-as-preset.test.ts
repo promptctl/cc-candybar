@@ -191,7 +191,10 @@ describe("save as preset", () => {
   );
 
   test("saving and switching presets keeps the session's renderer choice", async () => {
-    await start(USER_PRESETS, { renderer: "web", theme: "dracula" });
+    await start(`{ globals: { renderer: 'native', palette: 'nord' } }`, {
+      renderer: "web",
+      theme: "dracula",
+    });
     await r.click(await savePreset());
     expect(durable.parsed()).not.toHaveProperty(
       "presets.custom-1.globals.renderer",

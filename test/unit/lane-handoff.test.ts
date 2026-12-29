@@ -121,8 +121,8 @@ describe("laneHandoff", () => {
     });
   });
 
-  test("with nothing checked in, the reset returns the native statusline", () => {
-    expect(rendererAfterReset(DEFAULT_DSL_CONFIG, {})).toBe("native");
+  test("with nothing checked in, the reset returns the WebKit window", () => {
+    expect(rendererAfterReset(DEFAULT_DSL_CONFIG, {})).toBe("web");
   });
 
   test("an unavailable personal layer has no reset link", () => {
