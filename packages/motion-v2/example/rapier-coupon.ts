@@ -1,6 +1,7 @@
 import { Region, locate, measure, type Point } from "@promptctl/candymotion";
 import { contactOf, loadRapier } from "@promptctl/candymotion/rapier";
 import { markedCut, ring } from "./marked-cut.js";
+import { counted, nativeCost } from "./rapier-counters.js";
 import { result } from "./result.js";
 import { installPlate, landing } from "./rapier-landing.js";
 
@@ -102,6 +103,22 @@ const other = result(moved.world.read(moved.state)).get(moved.id);
 if (!other) throw Error("Missing plate");
 result(moved.world.dispose());
 const part = ring(warm);
+// Both sides of the cut still use the sheet frame. Neither a mark on
+// the opposite side nor a spot in the opening is printed on this plate.
+const costs = nativeCost();
+for (const x of [0.5, 2]) {
+  const mark = { frame: part.region.representation, x, y: 2 };
+  try {
+    landing(
+      { ...rapier, ...counted(rapier, () => costs) },
+      { region: part.region, mark },
+    );
+  } catch (error) {
+    if (error instanceof RangeError && !costs.worlds) continue;
+    throw error;
+  }
+  throw new Error("Accepted a mark outside the plate");
+}
 const run = landing(rapier, part);
 const { world, id, base, port, state } = run;
 const reader = result(world.subscribe(port));

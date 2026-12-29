@@ -1,5 +1,7 @@
 import {
+  capturePoint,
   createTimedWorld,
+  locate,
   materialFrame,
   measure,
   type Point,
@@ -83,6 +85,12 @@ export function landing<S extends symbol>(
   rapier: Fork,
   part: { region: Region<S>; mark: Point<NoInfer<S>> },
 ) {
+  // A printed mark belongs to this piece, even when both pieces share a frame.
+  const { region } = part;
+  const mark = capturePoint(region.representation, part.mark);
+  const coverage = locate(region, mark);
+  if (coverage !== "material" && coverage !== "boundary")
+    throw new RangeError("Expected a mark on the selected plate");
   const support: Body = {
     id: Symbol("floor"),
     x: 0,
@@ -90,12 +98,12 @@ export function landing<S extends symbol>(
     shape: floor,
     motion: { kind: "fixed" },
   };
-  const run = installPlate(rapier, part.region, { x: 0, y: 5, angle: 0 }, -10, [
+  const run = installPlate(rapier, region, { x: 0, y: 5, angle: 0 }, -10, [
     support,
   ]);
   try {
     const base = member(result(run.world.read(run.state)), support.id);
-    const at = run.at(part.mark);
+    const at = run.at(mark);
     function kick(source: string, y: number) {
       return run.submit(source, {
         target: { id: run.id, accepts: "N s" },

@@ -29,8 +29,9 @@ function trial(ink: string, visible: boolean, changing: boolean) {
         throw Error("old picture");
       paints++;
       display?.draw(p);
-      const canvas = pane?.querySelector("canvas");
-      if (!canvas) return;
+      if (!pane) return;
+      const canvas = pane.querySelector("canvas");
+      if (!canvas) throw Error("missing canvas");
       if (
         canvas.dataset.tick !== String(p.tick) ||
         canvas.dataset.revision !== String(p.revision)
