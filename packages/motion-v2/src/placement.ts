@@ -51,3 +51,23 @@ export function materialFrame<S extends symbol>(
   }
   return { local, metres, material, world };
 }
+
+// At an accepted instant the centre and angular motion determine the
+// velocity anywhere on a rigid body. Positive spin is counterclockwise.
+export function pointVelocity(
+  motion: {
+    readonly x: number;
+    readonly y: number;
+    readonly vx: number;
+    readonly vy: number;
+    readonly spin: number;
+  },
+  at: Point<"world">,
+) {
+  if (at.frame !== "world") throw Error("expected a world point");
+  return {
+    frame: "world",
+    xPerSecond: motion.vx - motion.spin * (at.y - motion.y),
+    yPerSecond: motion.vy + motion.spin * (at.x - motion.x),
+  } as const;
+}

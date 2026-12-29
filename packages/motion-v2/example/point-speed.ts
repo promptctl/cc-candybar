@@ -1,0 +1,34 @@
+import { pointVelocity, type Point } from "@promptctl/candymotion";
+
+const rotor = { x: 7, y: 3, vx: 0, vy: 0, spin: 2 };
+const top: Point<"world"> = { frame: "world", x: 7, y: 3.5 };
+const lower = pointVelocity(rotor, { ...top, y: 2.5 });
+const upper = pointVelocity(rotor, top);
+const side = pointVelocity(rotor, { ...top, x: 7.5, y: 3 });
+if (
+  upper.xPerSecond !== -1 ||
+  lower.xPerSecond !== 1 ||
+  upper.yPerSecond ||
+  lower.yPerSecond ||
+  side.yPerSecond !== 1 ||
+  side.xPerSecond
+)
+  throw Error("missing spin");
+
+// At this instant the counterface is horizontal and moves tangentially.
+for (const vx of [0, -1, 2]) {
+  const counterface = pointVelocity({ x: 7, y: 4, vx, vy: 0, spin: 0 }, top);
+  if (upper.xPerSecond - counterface.xPerSecond !== -1 - vx)
+    throw Error("slip");
+}
+function wrong(p: Point<"screen">) {
+  // @ts-expect-error Project screen coordinates before using them in mechanics.
+  return pointVelocity(rotor, p);
+}
+let refused = false;
+try {
+  wrong({ ...top, frame: "screen" });
+} catch {
+  refused = true;
+}
+if (!refused) throw Error("accepted screen coordinates");
