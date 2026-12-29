@@ -7,6 +7,7 @@ import {
 } from "@promptctl/candymotion/rapier";
 import { counted, nativeCost } from "./rapier-counters.js";
 import { R } from "./rapier-load.js";
+import { pictures } from "./pictures.js";
 import { pair } from "./rapier-duet.js";
 import { gap, sign } from "./rapier-mount.js";
 import { step } from "./drive.js";
@@ -38,6 +39,32 @@ for (const reverse of [false, true]) {
     )
   )
     throw Error("gravity should swing the pin");
+  // Follow the edge to the other side of the pivot. The upward impulse now
+  // turns Sun clockwise. A hit at its original world position turns it back.
+  result(world.time.advance(80));
+  const motion = pictures(
+    world,
+    trial.state,
+    (f) => [f.get(a)!, f.get(b)!] as const,
+  );
+  const before = motion.read();
+  const spins: number[][] = [];
+  const viewer = motion.observe((row) =>
+    spins.push(row.map((body) => body.spin)),
+  );
+  result(trial.hit());
+  const hit = world.time.advance(1);
+  result(hit);
+  if (
+    before.length !== 2 ||
+    before[1].x >= 0 ||
+    viewer.failure ||
+    spins.length !== 2 ||
+    !(spins[1]![1]! < before[1].spin) ||
+    hit.transfers.length !== 1
+  )
+    throw Error("strike missed the moving sign");
+  viewer.unsubscribe();
   result(world.dispose());
 }
 

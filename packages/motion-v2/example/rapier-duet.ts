@@ -15,14 +15,14 @@ import { result } from "./result.js";
 type Mark = Point<{ readonly local: BodyId }>;
 type Poses = Pick<Frame, "get">;
 function plates(mark: Mark, sun: BodyId) {
-  return (frame: Poses) => {
+  return (frame: Poses, stamp: Stamp) => {
     const a = frame.get(mark.frame.local)!,
       b = frame.get(sun)!;
-    return { a, b, joint: worldPoint(a, mark) };
+    return { ...stamp, a, b, joint: worldPoint(a, mark) };
   };
 }
 
-export type PairPicture = Stamp & ReturnType<ReturnType<typeof plates>>;
+export type PairPicture = ReturnType<ReturnType<typeof plates>>;
 
 export function pair<W extends symbol>(
   {

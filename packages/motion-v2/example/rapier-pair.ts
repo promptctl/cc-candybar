@@ -2,15 +2,19 @@ import type { Point, Region } from "@promptctl/candymotion";
 import type { AssemblyFrame, BodyId } from "@promptctl/candymotion/rapier";
 import type { Stamp } from "./pictures.js";
 export function pair(id: BodyId, base: BodyId) {
-  return function picture(frame: Pick<AssemblyFrame, "get" | "contacts">) {
+  return function picture(
+    frame: Pick<AssemblyFrame, "get" | "contacts">,
+    stamp: Stamp,
+  ) {
     return {
+      ...stamp,
       box: frame.get(id),
       support: frame.get(base),
       contacts: frame.contacts,
     };
   };
 }
-export type PartPicture = Stamp & ReturnType<ReturnType<typeof pair>>;
+export type PartPicture = ReturnType<ReturnType<typeof pair>>;
 export function impacts() {
   let response: number | undefined;
   return {

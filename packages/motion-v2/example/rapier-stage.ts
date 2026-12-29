@@ -70,7 +70,8 @@ export function stage(
   const { member } = result(world.read(poses));
   const body = member(block)!,
     base = member(floor)!;
-  const frames = pictures(world, poses, (frame) => ({
+  const frames = pictures(world, poses, (frame, stamp) => ({
+    ...stamp,
     box: frame.get(body)!,
     support: frame.get(base)!,
   }));

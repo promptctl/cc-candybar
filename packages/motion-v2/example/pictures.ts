@@ -13,17 +13,13 @@ export interface Stamp {
 }
 
 // Both paths project the stamp and value from one accepted observation.
-export function pictures<W extends symbol, T extends object, P extends object>(
+export function pictures<W extends symbol, T extends object, P>(
   world: Pick<ReturnType<typeof createTimedWorld<W>>, "read" | "watch">,
   state: Reading<W, T>,
-  project: (frame: T) => P,
+  project: (frame: T, stamp: Stamp) => P,
 ) {
-  function picture({
-    result,
-    tick,
-    revision,
-  }: Sample<T> & { tick: Tick }): P & Stamp {
-    return { ...project(result), tick: tick.value, revision };
+  function picture({ result, tick, revision }: Sample<T> & { tick: Tick }): P {
+    return project(result, { tick: tick.value, revision });
   }
   return {
     read() {
@@ -31,7 +27,7 @@ export function pictures<W extends symbol, T extends object, P extends object>(
       if (!sample.accepted) throw Error(sample.cause);
       return picture(sample);
     },
-    observe(draw: (frame: P & Stamp) => void) {
+    observe(draw: (frame: P) => void) {
       return result(
         world.watch(
           [accepted(state, (f) => f, Object.is)],

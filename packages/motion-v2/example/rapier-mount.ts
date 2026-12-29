@@ -9,6 +9,7 @@ import {
   type Frame,
   type Attachment,
   type Body,
+  type BodyImpulse,
   type loadRapier,
 } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
@@ -84,14 +85,14 @@ function mount(
   );
   const link = read().connection(key)!;
   const mark = swap ? link.b : link.a;
-  function strike(x: number, y: number, dx: number, dy: number) {
+  function strike(at: BodyImpulse["at"], dx: number, dy: number) {
     function submit(d: Pick<TimedEdit<symbol>, "submit">) {
       return d.submit(
         solver,
         "strike",
         {
           target: { id: b, accepts: "N s" },
-          at: { frame: "world", x, y },
+          at,
           x: { unit: "N s", value: dx },
           y: { unit: "N s", value: dy },
         },
@@ -118,7 +119,10 @@ export function sign(
     { kind, left: 0, right: 0.5, swap: reverse },
     reverse,
   );
-  return { ...trial, ...trial.strike(1, 0.5, 0, 2) };
+  return {
+    ...trial,
+    ...trial.strike({ frame: { local: trial.b }, x: 0, y: -0.5 }, 0, 2),
+  };
 }
 
 export function corners(
@@ -143,7 +147,11 @@ export function corners(
   );
   return {
     ...trial,
-    ...trial.strike(c - s / 2, s + c / 2, -2 * s, 2 * c),
+    ...trial.strike(
+      { frame: "world", x: c - s / 2, y: s + c / 2 },
+      -2 * s,
+      2 * c,
+    ),
   };
 }
 
