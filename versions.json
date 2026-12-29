@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8e5fb7f0081b59cfad1b5a4390cff7c95957f726",
-      "timestamp": "2026-12-29T01:12:26.803Z",
+      "sha": "80ff82400ac7caba9f3cd51a80ca97a028471a15",
+      "timestamp": "2026-12-29T01:22:17.851Z",
       "commits": [
         {
-          "sha": "8e5fb7f0081b59cfad1b5a4390cff7c95957f726",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:09:55-07:00",
-          "message": "feat(motion): give cut material rigid motion and independent body lifetimes (#1362)\n\n* feat(motion): convert covered regions to native compound collision geometry\n\n* refactor(motion): avoid subdividing distant material at unrelated corners\n\n* fix(motion): retain exact local origins and enforce native coverage precision\n\n* feat(motion): install the material’s central mass properties in Rapier\n\n* fix(motion): convert area moments before rounding to native units\n\n* fix(motion): require finite dynamic inverses without requiring source area\n\n* feat(motion): locate a retained material point at a physical pose\n\n* refactor(motion): let a mark use an origin and scale without a collider\n\n* fix(motion): distinguish local body metres from world and artwork coordinates\n\n* fix(motion): retain exact seam points through body-local conversion\n\n* feat(motion): give members of a coupled Rapier solve independent lifetimes\n\n* fix(motion): refuse stale staged providers before native publication\n\n* refactor(motion): separate membership readings from motion and input authority\n\n* fix(motion): stop a damaged solver on live membership snapshot loss\n\n* fix(motion): resolve assembly identities first and carry state loss across installations"
+          "sha": "80ff82400ac7caba9f3cd51a80ca97a028471a15",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T01:19:16Z",
+          "message": "chore(release): set `package.json` to 1.386.0\n\n## [1.386.0](https://github.com/promptctl/cc-candybar/compare/v1.385.0...v1.386.0) (2026-12-29)\n\n### Features\n\n* **motion:** give cut material rigid motion and independent body lifetimes ([#1362](https://github.com/promptctl/cc-candybar/issues/1362)) ([8e5fb7f](https://github.com/promptctl/cc-candybar/commit/8e5fb7f0081b59cfad1b5a4390cff7c95957f726))\n"
         }
       ]
     },
