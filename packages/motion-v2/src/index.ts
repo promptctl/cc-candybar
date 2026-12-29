@@ -23,6 +23,7 @@ export type {
   Subject,
 } from "./description.js";
 export * from "./geometry.js";
+export { cut, type CutPart, type CutEdge } from "./cut.js";
 export {
   Region,
   sameRegion,

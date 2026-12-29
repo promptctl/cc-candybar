@@ -1023,3 +1023,16 @@ vertex can change without waking the measurement. The provider moves two
 parts within a single coordinate buffer. A triangle replaces the plate in
 its old slot and responds only to its own edits. The old reading survives the move,
 a new opening and disposal.
+
+## Cut along a line
+
+Use `cut(region, from, to)` with two distinct points in the region's frame.
+The line extends through both points. Each part retains its `region` and
+`newEdges` in the source coordinates. A line that opens no material leaves
+the region whole. The two walls of an opening never create a bridge across it.
+See `example/cut.ts` for a hollow plate, a diagonal and a three-part cut.
+
+Intersections round once to binary coordinates. A result that cannot be
+represented as simple, disjoint contours raises a RangeError. For instance,
+a line grazing a hole at one vertex can leave a hole touching the new outline.
+The source remains unchanged.

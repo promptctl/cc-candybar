@@ -8,10 +8,10 @@ function bits(n: number) {
   if (Number.isInteger(n)) return 0;
   return Math.min(1074, 53 - Math.floor(Math.log2(Math.abs(n))));
 }
-function precision({ x, y }: Place) {
+export function precision({ x, y }: Place) {
   return Math.max(bits(x), bits(y));
 }
-function integer(n: number, shift: number) {
+export function integer(n: number, shift: number) {
   const own = bits(n);
   // Scale the significand before shifting to the common grid. A single
   // floating-point multiplier cannot span the full range of exponents.
@@ -19,7 +19,7 @@ function integer(n: number, shift: number) {
     own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
   return BigInt(mantissa) << BigInt(shift - own);
 }
-function turn(a: Place, b: Place, p: Place) {
+export function turn(a: Place, b: Place, p: Place) {
   if (a.x === b.x) return Math.sign(a.x - p.x) * Math.sign(b.y - a.y);
   if (a.y === b.y) return Math.sign(p.y - a.y) * Math.sign(b.x - a.x);
   const shift = Math.max(precision(a), precision(b), precision(p));
@@ -65,7 +65,7 @@ function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
   return cdA === "wall" || cdB === "wall" || (abC * abD < 0 && cdA * cdB < 0);
 }
 
-function* edges(loop: readonly Place[]) {
+export function* edges<P extends Place>(loop: readonly P[]) {
   let a = loop.at(-1)!;
   for (const b of loop) {
     yield [a, b] as const;
@@ -90,7 +90,7 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
 
 // Count crossings of a ray to the right. The half-open y range attributes
 // a vertex crossing to one edge, and a tangent contributes even parity.
-function contains(loop: readonly Place[], p: Place) {
+export function contains(loop: readonly Place[], p: Place) {
   let inside = false;
   for (const [a, b] of edges(loop)) {
     if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
@@ -118,7 +118,7 @@ function coverage(
   return depth % 2 ? "material" : depth ? "void" : "exterior";
 }
 
-function compare(a: Place, b: Place) {
+export function compare(a: Place, b: Place) {
   return a.y - b.y || a.x - b.x;
 }
 
@@ -215,7 +215,7 @@ export function boundaryNormal<R extends symbol>(
 
 // A finite quotient can have two operands larger than Number.MAX_VALUE.
 // Round once to the nearest binary64 significand, ties to even.
-function ratio(n: bigint, d: bigint): number {
+export function ratio(n: bigint, d: bigint): number {
   if (n < 0n) return -ratio(-n, d);
   if (!n) return 0;
   let power = Math.max(-1074, n.toString(2).length - d.toString(2).length - 52);
