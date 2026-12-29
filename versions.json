@@ -4,15 +4,22 @@
     {
       "version": "pr-1383",
       "ref": "refs/pull/1383/merge",
-      "sha": "cf726efdc9383902e2452f14a58b4b38f818a0de",
-      "timestamp": "2026-12-29T20:56:59.309Z",
+      "sha": "9359d1b4ed2866c0ec536cbf4e6a2492d74cea69",
+      "timestamp": "2026-12-29T21:02:41.405Z",
       "commits": [
         {
-          "sha": "cf726efdc9383902e2452f14a58b4b38f818a0de",
+          "sha": "9359d1b4ed2866c0ec536cbf4e6a2492d74cea69",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:54:25-07:00",
-          "message": "Merge 9db6033e2e97a51978bf11813e22ccb06697f2c0 into 90ab32cf5ab0a9f73be0f50c39c01e30536a253e\n"
+          "timestamp": "2026-12-29T21:00:09Z",
+          "message": "Merge df83f1a7edf1accad6ceb4c00d10b478c220c6bd into 90ab32cf5ab0a9f73be0f50c39c01e30536a253e\n"
+        },
+        {
+          "sha": "df83f1a7edf1accad6ceb4c00d10b478c220c6bd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T13:59:59-07:00",
+          "message": "fix(motion): require an iterable for explicit grain emissions\n"
         },
         {
           "sha": "9db6033e2e97a51978bf11813e22ccb06697f2c0",
