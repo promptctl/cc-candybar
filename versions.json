@@ -2,137 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1363",
-      "ref": "refs/pull/1363/merge",
-      "sha": "91846fb76168bcd67e16a0ba372104adeb3b1d5f",
-      "timestamp": "2026-12-29T01:47:30.445Z",
-      "commits": [
-        {
-          "sha": "91846fb76168bcd67e16a0ba372104adeb3b1d5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T01:45:23Z",
-          "message": "Merge dfaf3c087854018a6d31272f0dd855110d109a74 into 80ff82400ac7caba9f3cd51a80ca97a028471a15\n"
-        },
-        {
-          "sha": "dfaf3c087854018a6d31272f0dd855110d109a74",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:45:09-07:00",
-          "message": "fix(motion): keep selected checks and small residual moments through reduction\n"
-        },
-        {
-          "sha": "3b153dec62165d9c706c811e61264d3ea29bbfd7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:41:16-07:00",
-          "message": "fix(motion): preserve the reading type of a selected destination\n"
-        },
-        {
-          "sha": "b0639e005c8319de4fd581d89be3013bb91cf516",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:36:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/point-loads\n"
-        },
-        {
-          "sha": "c1782dbf8f01c54fa9656f5abecb0742d153825c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:36:51-07:00",
-          "message": "test(motion): retry a survivor through replacement against a clean flight\n"
-        },
-        {
-          "sha": "30e8e20480f2a86193b71ff76f73daf22a93294b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:35:32-07:00",
-          "message": "refactor(motion): bind each submission rule to its selected output once\n"
-        },
-        {
-          "sha": "b2b6f54b5197201c804ed8934b5ff111dc67feb3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:31:06-07:00",
-          "message": "test(motion): keep pending loads with the surviving admission\n"
-        },
-        {
-          "sha": "e4438347bcc0f93f5843d17f45107bf82ab11751",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:30:18-07:00",
-          "message": "test(motion): distinguish refreshed operations from retained submissions\n"
-        },
-        {
-          "sha": "b0d40963db6ae32fdb7ee0f97c5a6c6e752158e8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:28:49-07:00",
-          "message": "refactor(motion): reduce authored points before rounding native commands\n"
-        },
-        {
-          "sha": "f9c7b473b445bb6410ad0148ee0541b26b7177d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:27:03-07:00",
-          "message": "test(motion): combine independent loads across a refused solve\n"
-        },
-        {
-          "sha": "fea132059d09201891f3f9b4cbde0dfa4641bbc8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:26:11-07:00",
-          "message": "refactor(motion): share retained load data and native speed limits\n"
-        },
-        {
-          "sha": "0e776b7925656927454f00ab5cad954df579c0ae",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:24:25-07:00",
-          "message": "refactor(motion): retain only reduced loads for solver recovery\n"
-        },
-        {
-          "sha": "6e8b8f4cae4dab58ed9cc35f9280894f6bba4429",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:22:29-07:00",
-          "message": "feat(motion): integrate point forces for one physical interval\n"
-        },
-        {
-          "sha": "a230bf8debefc3388911b84c50cbca9924ceb478",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:20:58-07:00",
-          "message": "refactor(motion): preserve the roster through a body rotation\n"
-        },
-        {
-          "sha": "5815f9af906cc6c59bbfd46e09f0a2333655f3ca",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:19:02-07:00",
-          "message": "refactor(motion): bind admission to just the chosen output and keep lever arms relative\n"
-        },
-        {
-          "sha": "7a3561c6bef02ad0d2ac3c7253d1d72af9f964bd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:15:08-07:00",
-          "message": "feat(motion): deliver a point impulse to a live member in its starting pose\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "80ff82400ac7caba9f3cd51a80ca97a028471a15",
-      "timestamp": "2026-12-29T01:22:17.851Z",
+      "sha": "368e21705ca98034d17d8962a42bbf5f09504427",
+      "timestamp": "2026-12-29T01:53:58.096Z",
       "commits": [
         {
-          "sha": "80ff82400ac7caba9f3cd51a80ca97a028471a15",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T01:19:16Z",
-          "message": "chore(release): set `package.json` to 1.386.0\n\n## [1.386.0](https://github.com/promptctl/cc-candybar/compare/v1.385.0...v1.386.0) (2026-12-29)\n\n### Features\n\n* **motion:** give cut material rigid motion and independent body lifetimes ([#1362](https://github.com/promptctl/cc-candybar/issues/1362)) ([8e5fb7f](https://github.com/promptctl/cc-candybar/commit/8e5fb7f0081b59cfad1b5a4390cff7c95957f726))\n"
+          "sha": "368e21705ca98034d17d8962a42bbf5f09504427",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:51:41-07:00",
+          "message": "feat(motion): apply point impulses and interval forces to live bodies (#1363)\n\n* feat(motion): deliver a point impulse to a live member in its starting pose\n\n* refactor(motion): bind admission to just the chosen output and keep lever arms relative\n\n* refactor(motion): preserve the roster through a body rotation\n\n* feat(motion): integrate point forces for one physical interval\n\n* refactor(motion): retain only reduced loads for solver recovery\n\n* refactor(motion): share retained load data and native speed limits\n\n* test(motion): combine independent loads across a refused solve\n\n* refactor(motion): reduce authored points before rounding native commands\n\n* test(motion): distinguish refreshed operations from retained submissions\n\n* test(motion): keep pending loads with the surviving admission\n\n* refactor(motion): bind each submission rule to its selected output once\n\n* test(motion): retry a survivor through replacement against a clean flight\n\n* fix(motion): preserve the reading type of a selected destination\n\n* fix(motion): keep selected checks and small residual moments through reduction"
         }
       ]
     },
