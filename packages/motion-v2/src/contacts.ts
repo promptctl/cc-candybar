@@ -1,4 +1,4 @@
-import { exchange, measurements, type Exchange } from "./evolution.js";
+import { exchange, sampleFormat, type Exchange } from "./evolution.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Interval, Point } from "./description.js";
 import type { BodyId } from "./point-load.js";
@@ -209,7 +209,10 @@ export function reactions({
   return receipts;
 }
 
-const samples = measurements<Contact>((hit) => hit);
+const samples = sampleFormat<Contact>(
+  Symbol.for("@promptctl/candymotion/rapier/contact/1"),
+  (hit) => hit,
+);
 export const contactOf = samples.read;
 export function contactEvents(contacts: readonly Contact[]) {
   if (contacts.length)

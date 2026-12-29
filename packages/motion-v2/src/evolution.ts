@@ -7,8 +7,6 @@ export function eventPayload(value: unknown): Scalar {
   if (!isScalar(value)) throw TypeError("expected a scalar occurrence");
   return value;
 }
-// Carry an already detached sample with the fact. Nothing in the clock,
-// cursor or trace needs to keep the issuing integration alive.
 const observation = Symbol.for("@promptctl/candymotion/observation");
 export interface TimedOccurrence<E extends Scalar = Scalar> {
   readonly [observation]?: { readonly key: symbol; readonly data: unknown };
@@ -18,7 +16,10 @@ export interface TimedOccurrence<E extends Scalar = Scalar> {
 // A reader can retain facts after the emitter or even the whole world
 // has gone. Only the sample travels, never the capture operation.
 export function measurements<T>(capture: Operation<T, T>) {
-  const key = Symbol();
+  return sampleFormat(Symbol(), capture);
+}
+// Built-in formats can identify a compatible reading across package copies.
+export function sampleFormat<T>(key: symbol, capture: Operation<T, T>) {
   return {
     at<const E extends Scalar>(
       offset: Step,

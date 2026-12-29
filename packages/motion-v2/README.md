@@ -1222,6 +1222,25 @@ and `restitution` on a body and `solverIterations` on the assembly to
 change the native solve. Omitting each setting keeps Rapier’s default.
 See `example/rapier-exchange.ts` for the matched native runs.
 
+### Read an impact later
+
+Subscribe to the second binding returned by `assembly`. Each occurrence
+carries the scalar kind of report at the interval end. After checking
+`event.kind === "occurrence"`, call `contactOf(event)` from the Rapier
+entry point. This returns that exact frozen sample, including when two
+pairs at one tick produced the same label. Other producers yield
+`undefined`. A fresh subscription begins with future events. An existing
+cursor can read through retirement and disposal. See `example/rapier-events.ts`.
+
+Other integrations can define `const samples = measurements(copy)` from the
+main package and emit `samples.at(offset, payload, reading)`. Keep the same
+definition to call `samples.read(event)` later. The capture operation must
+detach the data from its provider and give each reader an independent
+value. Deeply immutable readings can be shared. Only retained data travels
+with the occurrence. For exact continuation use detached data valid after
+the original world closes, as in `example/unread.ts`. A live native solve
+still requires its own continuation support.
+
 ### Velocity at a point
 
 Use `pointVelocity(pose, point)` from the main package. A world point

@@ -1,5 +1,6 @@
 import {
   accepted,
+  measurements,
   claim,
   createTimedWorld,
   restore,
@@ -33,8 +34,9 @@ const sample: Evolution<number, number, readonly [number], number, "width"> = {
     };
   },
 };
+const historyAt = measurements((v: { tick: number }) => ({ ...v }));
 const repeat = (interval: Interval): Activity<number> => ({
-  occurrences: [3],
+  occurrences: [historyAt.at(interval.step, 3, { tick: interval.end.value })],
   needs:
     interval.start.value === 0
       ? [{ kind: "at", tick: tick(4), cause: "check" }]
@@ -128,7 +130,7 @@ function branch() {
       const signal2 = pair(signal, d.install(at)),
         width2 = pair(width, d.install(at)),
         seat = pair(slot, d.slot(at));
-      if (false) {
+      function invalidStreams() {
         const text = () => ({ occurrences: ["label"], needs: [] });
         // @ts-expect-error The saved reader expects numeric facts.
         pair(b, d.onInterval(text));
@@ -139,6 +141,7 @@ function branch() {
         // @ts-expect-error An additional event type also breaks the numeric stream.
         pair(b, d.onInterval(mixed));
       }
+      void invalidStreams;
       const b2 = pair(b, d.onInterval(repeat));
       const a2 = pair(
         a,
@@ -198,6 +201,13 @@ for (const {
     w.time.wake?.tick.value !== 3
   )
     throw Error("saved facts or claim");
+  const savedFact = history[0]!;
+  const reading = savedFact.kind === "occurrence" && historyAt.read(savedFact);
+  if (!reading || reading.tick !== 1)
+    throw Error("missing retired measurement");
+  reading.tick = 400;
+  if (savedFact.kind !== "occurrence" || historyAt.read(savedFact)?.tick !== 1)
+    throw Error("rewritten branch");
   result(w.time.advance(2));
   if (
     result(w.claimAt(seat)) ||
@@ -224,6 +234,9 @@ for (const {
     last.read().length
   )
     throw Error("resumed order");
+  const resumed = future[2]!;
+  if (resumed.kind !== "occurrence" || historyAt.read(resumed)?.tick !== 5)
+    throw Error("old reading on new event");
   if (w === one.world) {
     result(w.connect(["piece", claim("seat")], { piece: value, seat }));
     result(w.set(input, 4));
