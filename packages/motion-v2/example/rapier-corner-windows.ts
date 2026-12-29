@@ -312,3 +312,44 @@ for (const [rate, wait] of [
   host.stop();
   run.dispose();
 }
+
+// The prefix of a delayed callback stays on screen after a terminal
+// fault. The ordinary controls read the scene and can no longer run.
+{
+  const counters = nativeCost();
+  const native = counted(R, () => counters);
+  class World extends native.World {
+    override step(...args: Parameters<InstanceType<typeof R.World>["step"]>) {
+      super.step(...args);
+      if (counters.steps === 2)
+        throw new WebAssembly.RuntimeError("lost solver");
+    }
+  }
+  const run = pair(corners({ ...R, ...native, World }), 0);
+  result(run.strike(0));
+  const samples: number[] = [];
+  run.observe((p) => samples.push(p.tick));
+  const callbacks: Array<() => void> = [],
+    failures: string[] = [];
+  const clock = onDemand(
+    run,
+    0,
+    {
+      performance: { now: () => 25 },
+      setTimeout: (fire) => callbacks.push(fire),
+      clearTimeout() {},
+    },
+    () => run.read(),
+    (reason) => failures.push(reason),
+  );
+  callbacks[0]!();
+  if (
+    samples.join() !== "0,1" ||
+    callbacks.length !== 1 ||
+    failures.join() !== "numerical fault" ||
+    run.time.backlog !== 1
+  )
+    throw Error("lost the last picture or the fault");
+  clock.stop();
+  run.dispose();
+}

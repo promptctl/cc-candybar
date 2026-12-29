@@ -59,6 +59,11 @@ export function onDemand(
   ) {
     if (stopped) return;
     const cause = outcome && !outcome.accepted ? outcome.cause : undefined;
+    if (cause === "numerical fault" || cause === "disposed world") {
+      arm.cancel();
+      refused(cause);
+      return;
+    }
     if (refresh || cause || !run.time.wake) controls();
     if (stopped) return;
     // A refused edit can leave motion due later. Never poll a refused
