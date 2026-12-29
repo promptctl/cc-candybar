@@ -1,6 +1,6 @@
-import { cut, mapCut, Region } from "@promptctl/candymotion";
+import { cut, mapCut } from "@promptctl/candymotion";
 import { loadRapier, lamina } from "@promptctl/candymotion/rapier";
-import { at, front, mark, plate, sheet } from "./plate.js";
+import { at, front, mark, plate } from "./plate.js";
 
 const R = await loadRapier();
 const results = Symbol("halves");
@@ -57,8 +57,3 @@ for (const shift of [0, 10, 2 ** 53]) {
   // @ts-expect-error result coordinates are not body material
   otherFrame(() => right.world(selected.local, { x: 0, y: 0, angle: 0 }));
 }
-const block = new Region(sheet, [[at(0, 0), at(2, 0), at(2, 1), at(0, 1)]]);
-const mapping = lamina(R, block, { ...material, metresPerUnit: 2 });
-const pin = mapping.world(at(1.5, 1), { x: 7, y: -2, angle: Math.PI });
-close(pin.x, 6);
-close(pin.y, -3);

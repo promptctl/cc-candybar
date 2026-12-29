@@ -1,8 +1,8 @@
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
-import { capturePoint } from "./geometry.js";
+import { materialFrame } from "./placement.js";
 import { finite, positive, inertial } from "./native.js";
-import { translate } from "./planar.js";
+
 import { Region, centroid, polarMeasure } from "./region.js";
 import { triangles } from "./triangles.js";
 
@@ -20,37 +20,11 @@ export function collision<S extends symbol>(
 ) {
   const frame = region.representation;
   const { metresPerUnit: scale, origin = centroid(region) } = conversion;
-  if (!(scale > 0) || !Number.isFinite(scale))
-    throw RangeError("expected positive metres per unit");
-  const zero = capturePoint(frame, origin);
-  function metres(at: Point<S>) {
-    const { x, y } = translate(frame, capturePoint(frame, at), zero, -1);
-    return { x: x * scale, y: y * scale };
-  }
-  function material({ x, y }: R.Vector): Point<S> {
-    return translate(
-      frame,
-      capturePoint(frame, { x: x / scale, y: y / scale, frame }),
-      zero,
-      1,
-    );
-  }
-  function world(
-    at: Point<S>,
-    pose: { readonly x: number; readonly y: number; readonly angle: number },
-  ): Point<"world"> {
-    const { x, y } = metres(at);
-    const cos = Math.cos(pose.angle),
-      sin = Math.sin(pose.angle);
-    return {
-      frame: "world",
-      x: pose.x + x * cos - y * sin,
-      y: pose.y + x * sin + y * cos,
-    };
-  }
+  if (origin.frame !== frame) throw RangeError("foreign origin");
+  const placement = materialFrame(origin, scale);
   const local = Symbol("body metres");
   function native(at: Point<S>) {
-    const { x, y } = metres(at);
+    const { x, y } = placement.metres(at);
     return { frame: local, x: finite(x), y: finite(y) } as const;
   }
   // [LAW:parse-dont-validate] Check the actual physical coordinates. Two
@@ -75,7 +49,7 @@ export function collision<S extends symbol>(
     shapes.map(() => 0),
     rapier.CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return { shape, metres, material, world };
+  return { shape, ...placement };
 }
 
 export interface Material<S extends symbol> extends Scale<S> {
