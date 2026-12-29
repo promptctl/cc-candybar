@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1366",
+      "ref": "refs/pull/1366/merge",
+      "sha": "a6049ec086487084f49a316da76df2bae442c237",
+      "timestamp": "2026-12-29T03:19:22.850Z",
+      "commits": [
+        {
+          "sha": "a6049ec086487084f49a316da76df2bae442c237",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T20:16:53-07:00",
+          "message": "Merge 4aa2b0a26661538368f21cb471d3018e37b5cfbe into dfd7aa4134ad75b753055ed2d425ab0c949b3507\n"
+        },
+        {
+          "sha": "4aa2b0a26661538368f21cb471d3018e37b5cfbe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T20:16:23-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/part-study\n"
+        },
+        {
+          "sha": "70341983fe45362e794370daf4f02293e58c8ff3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T20:16:16-07:00",
+          "message": "refactor(motion): project the outline and strike mark from one material frame\n"
+        },
+        {
+          "sha": "f89e3671a89333c1f741022e62367b6211d45144",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T20:13:53-07:00",
+          "message": "refactor(motion): keep each live outline with the run that owns it\n"
+        },
+        {
+          "sha": "9a28e99ab297ce041f31a4d12341362e2caa41cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T20:08:49-07:00",
+          "message": "feat(motion): follow a printed mark through a cut and two landings\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "dfd7aa4134ad75b753055ed2d425ab0c949b3507",
