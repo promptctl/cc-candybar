@@ -4,15 +4,22 @@
     {
       "version": "pr-1377",
       "ref": "refs/pull/1377/merge",
-      "sha": "c95e3f048c99aa69db2f8bafb9ea641360ea4b46",
-      "timestamp": "2026-12-29T15:41:05.993Z",
+      "sha": "6457560a8e8c40d7937c2e17c9a0aad929dc5f6e",
+      "timestamp": "2026-12-29T15:43:55.295Z",
       "commits": [
         {
-          "sha": "c95e3f048c99aa69db2f8bafb9ea641360ea4b46",
+          "sha": "6457560a8e8c40d7937c2e17c9a0aad929dc5f6e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T15:36:55Z",
-          "message": "Merge ed0027000459cb76a192db0593c26b7daa51dbc8 into a6be7e6c9f42c99f8cc84b14404d0630e2bc03d4\n"
+          "timestamp": "2026-12-29T15:40:34Z",
+          "message": "Merge a4121fe6151c1750ed93d89bf8645303b3d47440 into a6be7e6c9f42c99f8cc84b14404d0630e2bc03d4\n"
+        },
+        {
+          "sha": "a4121fe6151c1750ed93d89bf8645303b3d47440",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:40:22-07:00",
+          "message": "fix(motion): strike a moving sign at its edge and retain projected samples\n"
         },
         {
           "sha": "ed0027000459cb76a192db0593c26b7daa51dbc8",
