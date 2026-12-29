@@ -5,6 +5,7 @@ import type { Calculation } from "./order.js";
 
 export type Trigger<W extends symbol> =
   | { readonly kind: "installed" }
+  | { readonly kind: "compare" }
   | {
       readonly kind: "input";
       readonly role: PropertyKey;
@@ -22,12 +23,22 @@ export interface Due<W extends symbol> {
 // The rank comes from dependency order, independent of which inputs change.
 // Retain a single pending evaluation at a join even when both arms change.
 export function work<T extends object>(
-  ready: Iterable<T>,
+  ready: ReadonlyMap<T, { kind: string }>,
   rank: ReadonlyMap<T, number>,
-  additional?: Iterable<T>,
+  additional?: ReadonlyMap<T, { kind: string }>,
 ) {
-  const scheduled = new Set(ready);
-  if (additional) for (const step of additional) scheduled.add(step);
+  const scheduled = new Set<T>();
+  // A comparison waits at the producer's position, after every possible
+  // input. A delivery or changed dependency promotes it to an evaluation.
+  let comparisons: Set<T> | undefined;
+  function queue(items: ReadonlyMap<T, { kind: string }>) {
+    for (const [step, reason] of items) {
+      scheduled.add(step);
+      if (reason.kind === "compare") (comparisons ??= new Set()).add(step);
+    }
+  }
+  queue(ready);
+  if (additional) queue(additional);
   function position(item: T) {
     const index = rank.get(item);
     if (index === undefined) throw Error("unplanned calculation");
@@ -41,9 +52,15 @@ export function work<T extends object>(
   let next = 0;
   return {
     scheduled,
-    ordered,
+    runs: (item: T) => scheduled.has(item) && !comparisons?.has(item),
+    get evaluated() {
+      return comparisons?.size
+        ? ordered.filter((item) => !comparisons?.has(item))
+        : ordered;
+    },
     next: () => ordered[next++],
     add(item: T) {
+      comparisons?.delete(item);
       if (scheduled.has(item)) return;
       scheduled.add(item);
       const at = position(item);

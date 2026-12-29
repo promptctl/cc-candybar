@@ -149,7 +149,9 @@ for (const mode of ["sleep", "advance", "return", "retry"] as const) {
     world.needsCalculation ||
     result(world.read(c)) !== expected ||
     result(world.read(b)).join() !== [expected - 1, 22].join() ||
-    calls !== (mode === "advance" || mode === "retry" ? 1 : 0)
+    // Exact storage can reissue the old width after a refused comparison.
+    // A retry with no width change must not run the reader.
+    calls !== (mode === "advance" ? 1 : 0)
   )
     throw Error("wrong continuation " + mode);
   const extra = result(world.install({ id, initial: 0 }));

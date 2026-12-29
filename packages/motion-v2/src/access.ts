@@ -27,6 +27,9 @@ export interface Stored<T, Next = T> extends Read<T> {
 // Preparation leaves live data alone. Publish and retire complete synchronously.
 export type Location<T, Next = T> = Stored<T, Next> &
   Retire & {
+    // Capture the current reading and return a fresh view on each use,
+    // even after publication of a later value.
+    readonly retain?: () => () => T;
     // The accepted reading contains all state needed by a fresh allocation.
     // A restored reading must itself be a valid initial write.
     readonly continuation?: { readonly exact: (saved: T) => T & Next };
@@ -36,6 +39,7 @@ export interface Source<T> extends Read<T> {
   readonly select: () => () => T;
 }
 export interface Retainable<T> extends Source<T> {
+  readonly retain?: () => () => T;
   readonly copy?: (sample: unknown) => T;
 }
 export type Storage<T, Next = T> = Stored<T, Next> & Retainable<T>;
@@ -210,6 +214,17 @@ export function registry<W extends symbol>() {
       const reading = value(use.reading);
       if (!reading) throw Error("lost required reading");
       return reading.select();
+    },
+    baseline(ref: Reading<W, unknown>) {
+      const storage = value(ref);
+      if (!storage) throw Error("lost required reading");
+      const retain = storage.retain;
+      if (retain) return retain();
+      const copy = storage.copy;
+      if (!copy) return undefined;
+      // Detach before publication can change the underlying row.
+      const saved = copy(storage.read());
+      return () => copy(saved);
     },
     publishInto(destination: {
       add(ref: Identity<W>, member: Member<W>): void;

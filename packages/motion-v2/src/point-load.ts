@@ -1,9 +1,10 @@
 import { uses, type Connection, type ConnectionId } from "./connection.js";
+import { Separation } from "./separation.js";
 import { lever } from "./placement.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 import { captureQuantity, inUnit, type Point } from "./description.js";
-import type { BodyId } from "./roster.js";
+import type { BodyId, Roster } from "./roster.js";
 
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
 export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
@@ -25,21 +26,42 @@ export class Actuation {
     return firing in input && input[firing];
   }
   readonly force: BodyForce;
-  readonly release?: Link;
-  constructor(force: BodyForce, release?: Link) {
+  readonly end?:
+    | { readonly kind: "release"; readonly link: Link }
+    | { readonly kind: "separate"; readonly split: Separation };
+  get release() {
+    return this.end?.kind === "release" ? this.end.link : undefined;
+  }
+  constructor(force: BodyForce, end?: Actuation["end"]) {
     const value = captureLoad(force);
     Object.freeze(value.target);
     if (value.at.frame !== "world") Object.freeze(value.at.frame);
     Object.freeze(value.at);
     this.force = Object.freeze(value);
-    if (release !== undefined)
-      this.release = Object.freeze({ key: release.key, id: release.id });
+    if (end?.kind === "release") {
+      const { key, id } = end.link;
+      this.end = Object.freeze({
+        kind: "release",
+        link: Object.freeze({ key, id }),
+      });
+    } else if (end)
+      this.end = Object.freeze({
+        kind: "separate",
+        split: Separation.require(end.split),
+      });
     Object.freeze(this);
   }
 }
 export type AssemblyInput = BodyLoad | Actuation;
 export function actuation(force: BodyForce, release?: Link): Actuation {
-  return new Actuation(force, release);
+  return new Actuation(
+    force,
+    release === undefined ? undefined : { kind: "release", link: release },
+  );
+}
+
+export function separating(force: BodyForce, split: Separation): Actuation {
+  return new Actuation(force, { kind: "separate", split });
 }
 
 // Retain only the data declared by the load contract. In particular
@@ -137,11 +159,13 @@ interface Pose {
   readonly y: number;
   readonly angle: number;
 }
-type Resolve = (id: BodyId) => { handle: number; pose: Pose } | undefined;
+interface Destinations extends Pick<Roster, "canReceive" | "member"> {
+  readonly get: (id: symbol) => Pose | undefined;
+}
 type FindLink = ((key: symbol) => Connection | undefined) | undefined;
 export function command(
   request: AssemblyInput,
-  resolve: Resolve,
+  members: Destinations,
   assembly: FindLink,
 ) {
   const issued = Actuation.is(request);
@@ -151,13 +175,21 @@ export function command(
   const dx = inUnit(accepts, input.x),
     dy = inUnit(accepts, input.y);
   const at = input.at;
-  const body = resolve(id);
+  const split =
+    selected?.end?.kind === "separate" ? selected.end.split : undefined;
+  const pose = members.get(id);
   if (
-    !body ||
+    !pose ||
+    !members.canReceive(id, split?.division.source) ||
     (!assembly && (at.frame !== "world" || accepts !== "N s")) ||
     (accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
+  if (split) {
+    if (split.carrier !== id) throw RangeError("wrong carrier");
+    for (const part of split.successors())
+      if (members.member(part.key)) throw RangeError("occupied piece key");
+  }
   let release: ConnectionId | undefined;
   if (selected && (!assembly || accepts !== "N"))
     throw RangeError("expected an identified force");
@@ -168,7 +200,6 @@ export function command(
       throw RangeError("expected a force on a live connection endpoint");
     release = live.id;
   }
-  const { handle, pose } = body;
   const arm = lever(pose, at);
   // Range-check the authored terms, but round just the final result.
   finite(dx);
@@ -177,8 +208,9 @@ export function command(
   finite(arm.y);
   finite(arm.x * dy - arm.y * dx);
   return {
-    handle,
+    id,
     selected,
+    split,
     release,
     unit: accepts,
     load: { x: dx, y: dy, arm },
@@ -187,21 +219,28 @@ export function command(
 
 export function combine(
   batch: readonly AssemblyInput[],
-  resolve: Resolve,
+  members: Destinations,
   assembly: FindLink,
+  bodies: Pick<Roster, "require">,
 ) {
   let releases: Set<ConnectionId> | undefined;
   let applied: Set<Actuation> | undefined;
+  let splits: Map<BodyId, Separation> | undefined;
   const grouped = new Map<number, Batch>();
   for (const kick of batch) {
-    const { handle, selected, release, unit, load } = command(
+    const { id, selected, release, unit, load } = command(
       kick,
-      resolve,
+      members,
       assembly,
     );
+    const { handle } = bodies.require(id);
     if (selected) {
       if (applied?.has(selected)) throw RangeError("duplicate actuation");
       (applied ??= new Set()).add(selected);
+      if (selected.end?.kind === "separate") {
+        if (splits?.has(id)) throw RangeError("conflicting separations");
+        (splits ??= new Map()).set(id, selected.end.split);
+      }
     }
     if (release) {
       if (releases?.has(release)) throw RangeError("conflicting releases");
@@ -216,5 +255,5 @@ export function combine(
     impulse: resultant(parts["N s"]),
     force: resultant(parts.N),
   }));
-  return { pushes, releases, applied };
+  return { pushes, releases, applied, splits };
 }

@@ -1,4 +1,4 @@
-import { cut, measure, materialFrame } from "@promptctl/candymotion";
+import { cut, centroid, plateFrame } from "@promptctl/candymotion";
 import type { Body } from "@promptctl/candymotion/rapier";
 import { at, plate } from "./plate.js";
 import { result } from "./result.js";
@@ -56,13 +56,13 @@ check(rectangle, 0.5, 0, true, true, 0.5, 0);
 check({ ...rectangle, angle: Math.PI / 2 }, 0, 0.5, false, true, 0.5, -0.6);
 
 const half = cut(plate, at(2, 0), at(2, 1)).find(
-  (p) => measure(p.region).centroid.x > 2,
+  (p) => centroid(p.region).x > 2,
 )!.region;
 const part: Body = {
   ...rectangle,
   shape: { kind: "plate", region: half, metresPerUnit: 1 },
 };
-const mark = materialFrame(measure(half).centroid, 1).metres(at(3.5, 2));
+const mark = plateFrame(half, 1).metres(at(3.5, 2));
 check(part, mark.x, mark.y, false, false, 1 / 6, 0);
 check(part, mark.x, mark.y, true, false, 1 / 6, -2 / 71);
 check(part, mark.x, mark.y, true, true, 1 / 6, 0);

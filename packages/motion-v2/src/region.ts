@@ -224,11 +224,8 @@ function integrateArea(
   return { twice, scale };
 }
 
-function squareUnits(
-  { twice, scale }: { twice: bigint; scale: bigint },
-  factor = 1n,
-) {
-  const area = ratio(twice * factor ** 2n, 2n * scale ** 2n);
+function squareUnits({ twice, scale }: { twice: bigint; scale: bigint }) {
+  const area = ratio(twice, 2n * scale ** 2n);
   if (!(area > 0) || !Number.isFinite(area))
     throw new RangeError("unrepresentable area");
   return area;
@@ -266,36 +263,64 @@ export function measure<R extends symbol>(region: Region<R>) {
 
 // The origin moment is second / 12. Subtract area times the squared
 // centroid distance on the same exact grid before returning to metres.
-export function polarMeasure<R extends symbol>(
+export function plateMass<R extends symbol>(
   region: Region<R>,
-  unit: number,
+  {
+    metresPerUnit: unit,
+    kilogramsPerSquareMetre: density,
+  }: {
+    readonly metresPerUnit: number;
+    readonly kilogramsPerSquareMetre: number;
+  },
 ) {
+  if (
+    !Number.isFinite(unit) ||
+    !Number.isFinite(density) ||
+    !(unit > 0) ||
+    !(density > 0)
+  )
+    throw RangeError("expected positive scale and density");
   const { centroid, twice, scale, mx, my, second } = moments(region, true);
   const [factor, denominator] = fraction(unit);
   const grid = scale * denominator;
-  const central = ratio(
-    (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
-    36n * twice * grid ** 4n,
+  // Keep density in the exact product too. A fourth power can underflow
+  // even when the actual mass and moment both fit.
+  const [kg, area] = fraction(density);
+  const mass = ratio(kg * twice * factor ** 2n, 2n * area * grid ** 2n);
+  const inertia = ratio(
+    kg * (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
+    36n * area * twice * grid ** 4n,
   );
-  return {
-    area: squareUnits({ twice, scale: grid }, factor),
-    centroid,
-    central,
-  };
+  if (
+    !(
+      mass > 0 &&
+      inertia > 0 &&
+      Number.isFinite(mass) &&
+      Number.isFinite(inertia)
+    )
+  )
+    throw RangeError("unrepresentable mass properties");
+  return { mass, centroid, inertia };
 }
 
 // Rotation of a contour's starting row, winding and loop order are
 // storage choices. A different selected vertex or frame is a new input.
+export function compareContours(a: Region<symbol>, b: Region<symbol>) {
+  if (a === b) return 0;
+  const left = a.contours,
+    right = b.contours;
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const x = left[i]!,
+      y = right[i]!;
+    for (let j = 0; j < Math.min(x.length, y.length); j++) {
+      const order = compare(x[j]!, y[j]!);
+      if (order) return order;
+    }
+    if (x.length !== y.length) return x.length - y.length;
+  }
+  return left.length - right.length;
+}
+
 export function sameRegion(a: Region<symbol>, b: Region<symbol>) {
-  return (
-    a.representation === b.representation &&
-    a.contours.length === b.contours.length &&
-    a.contours.every((loop, i) => {
-      const other = b.contours[i]!;
-      return (
-        loop.length === other.length &&
-        loop.every((p, j) => compare(p, other[j]!) === 0)
-      );
-    })
-  );
+  return a.representation === b.representation && compareContours(a, b) === 0;
 }

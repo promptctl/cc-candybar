@@ -1,5 +1,6 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
+import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
 import { capture, scalePoint, translate } from "./planar.js";
 
@@ -14,6 +15,14 @@ function rotated(
     x: x * cos - y * sin,
     y: x * sin + y * cos,
   };
+}
+
+// A uniform plate uses its area centroid as the origin at every scale.
+export function plateFrame<S extends symbol>(
+  region: Region<S>,
+  metresPerUnit: number,
+) {
+  return materialFrame(centroid(region), metresPerUnit);
 }
 
 // A captured body origin and a length conversion suffice for a mark.
@@ -34,9 +43,15 @@ export function materialFrame<S extends symbol>(
     throw RangeError("expected positive metres per unit");
   const zero = capture(frame, origin);
   const [top, bottom] = fraction(scale);
-  function metres(at: Point<S>): Point<typeof coordinates> {
+  function project<F>(destination: F, at: Point<S>): Point<F> {
     const offset = translate(frame, capturePoint(frame, at), zero, -1);
-    return scalePoint(coordinates, offset, top, bottom);
+    return scalePoint(destination, offset, top, bottom);
+  }
+  function metres(at: Point<S>) {
+    return project(coordinates, at);
+  }
+  function on<Id extends symbol>(id: Id, at: Point<S>) {
+    return project({ local: id } as const, at);
   }
   function material(point: Point<typeof coordinates>): Point<S> {
     if (point.frame !== coordinates)
@@ -49,9 +64,27 @@ export function materialFrame<S extends symbol>(
   ): Point<"world"> {
     return placed(pose, metres(at));
   }
-  return { local, metres, material, world };
+  // Change the centre used to describe a rigid motion. Work with a
+  // relative arm before adding the position of the carrier in the world.
+  function motion(at: Point<S>, pose: RigidMotion): RigidMotion {
+    const { x, y, angle, vx, vy, spin } = pose;
+    const arm = rotated(metres(at), angle);
+    const velocity = carried({ vx, vy, spin }, arm);
+    return {
+      x: x + arm.x,
+      y: y + arm.y,
+      angle,
+      vx: velocity.xPerSecond,
+      vy: velocity.yPerSecond,
+      spin,
+    };
+  }
+  return { local, metres, material, world, motion, on };
 }
 
+export interface RigidMotion extends Centre, Motion {
+  readonly angle: number;
+}
 interface Centre {
   readonly x: number;
   readonly y: number;
@@ -129,8 +162,10 @@ export function pointVelocity(
   motion: Motion & (Centre | Orientation<symbol>),
   at: Point<"world" | Local<symbol>>,
 ): Velocity {
-  const arm = lever(motion, at);
-  const { spin, vx, vy } = motion;
+  return carried(motion, lever(motion, at));
+}
+
+function carried({ spin, vx, vy }: Motion, arm: Centre): Velocity {
   return {
     frame: "world",
     xPerSecond: vx - spin * arm.y,

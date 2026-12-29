@@ -465,6 +465,15 @@ rejection identifies the provider and preserves its error. The world retires
 completed acquisitions in reverse order if the proposal fails. See
 `example/resources.ts` for two failure points and a successful retry.
 
+A location can supply `retain()` to capture the current reading for comparison
+after an override. Return a function that supplies an independent copy or
+the same immutable reading on every call, even after a later publication.
+The built-in stores use their existing capture policy. A location with
+exact continuation can use its copy operation for the same purpose.
+Without either policy, select the needed data before publication. A scalar
+selection survives retry. A single-use structured selection may require
+recomputing the reader.
+
 A prepared write that owns temporary resources can supply a synchronous
 `discard()`. Rejection discards the prepared change and keeps the location.
 Acceptance calls `publish()` once on a surviving destination. When a solver
@@ -564,9 +573,15 @@ Choose `accepted(x)` for the value before the round and `current(x)` for the
 result prepared by its producer. A current input requires a producer for the
 requested quantity. Several disjoint `portion(quantity, segment)` outputs can
 share storage without becoming a single producer for the whole quantity.
-For a whole structured result use `whole(quantity, same)`. Its comparison
-must cover every observable part of the result. Scalar destinations can be
-given directly. An outside edit that leaves the result equal does no work.
+For a whole structured result use `whole(quantity, same)`. Compare everything
+that requires the writer to recalculate after an outside edit. Each reader
+compares its own selection. For example, changing a resting pin’s future
+destination updates a current reader of that choice while the plate stays
+asleep. A pending `compare` waits for the writer's turn. If any other input
+or contribution wakes that writer, the comparison uses its result. For
+example, a split can consume a pin choice in the very interval it is made.
+A reader of the remaining choice then sees no change. Scalar destinations
+can be given directly.
 A segment supplies `read` as well as `replace` so an outside edit only
 wakes the writer when its output changes. For a structured segment pass
 its comparison as a third argument. A one-off `draft.patch` still needs
@@ -1028,7 +1043,7 @@ display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 
 With the same server running, open [the cut piece](http://127.0.0.1:4173/?part).
 The 6 kg right side of the ring lands on the support at tick 75 and sleeps
-at 151. **Floor response** here uses the first solved reaction for that
+at 139. **Floor response** here uses the first solved reaction for that
 pair. Detach during the fall and reattach after it lands. The picture uses
 the current pose and the recorder retains the response. **Highlight**
 fades for 200 ms of display time, including at rest. **Strike** applies
@@ -1046,7 +1061,7 @@ creating any DOM elements.
 Run `npm --prefix packages/motion-v2 run demo` in the checkout. Open
 [Marked plate](http://127.0.0.1:4173/?study). A downward 12 N s impulse at
 the blue dot starts the plate turning. Watch the notch as it falls.
-The first solved landing is at tick 60. After the plate settles at 425,
+The first solved landing is at tick 60. After the plate settles at 407,
 click **Strike** for an upward 24 N s impulse at the same point. It lands
 72 ticks after the strike, then settles on another side. **Withdraw** removes
 the plate and leaves the floor. **Reset** starts a fresh installation.
@@ -1074,8 +1089,8 @@ the Rapier fork.
   dot from x = 3.5 to x = 3.125 changes the first spin from −24/71 to
   +3/71 rad/s. Both plates fall at 2.1 m/s after that first step.
 - `example/rapier-rehearsal.ts` refuses the first solved landing and
-  retries without adding time. The two accepted flights use 832 native
-  steps with 693 solved pair records. The refusal adds 60 native steps
+  retries without adding time. The two accepted flights use 801 native
+  steps with 648 solved pair records. The refusal adds 60 native steps
   including replay. An intervening 360000 idle ticks add none.
 
 ## Locate material in a flat part
@@ -1249,6 +1264,83 @@ The moment turns the plate and a later pull accelerates all 12 kg
 through the surviving bridge. Refusing the stock change rolls back
 the physical interval and both inputs remain available for retry.
 
+## Carry motion to a new centre
+
+`plateMass(region, { metresPerUnit, kilogramsPerSquareMetre })` gives
+mass in kg, central inertia in kg·m² and a centroid in source coordinates.
+Use `plateFrame(parent, metresPerUnit).motion(centroid(child), pose)`
+to express the same rigid motion at a new centre. Its position and velocity
+are in world axes. The angle and spin stay with the material. A dynamic
+body can start with `spin` in rad/s alongside its `vx` and `vy` in m/s.
+
+In `example/carried.ts` a plate spinning at 6/7 rad/s separates into
+halves centred 7/6 m either side of the old centre. Their opposite
+1 m/s components account for 14 kg·m²/s of angular momentum. Try the
+quarter-turn and unequal beam examples without installing Rapier.
+
+### Break a moving plate under load
+
+Run `npm run demo` in this package and open
+[Split Press](http://127.0.0.1:4173/press.html). Pull A and watch the
+other bridge hold the rotating plate. Pull B and strike the copper half.
+The turquoise mark stays on its material as the halves separate and the
+copper half rebounds off a rail. Try detaching the view before the second
+pull, then reattach it after the strike.
+
+In `example/rapier-panel.ts`, `dividePlate(region, from, to)` names the
+surviving regions before mechanical admission. Two installations can use
+the same pattern. Address material through its stock or issued share.
+Use `const split = onCarrier(id, division)` from the Rapier entry point
+to issue fresh body description keys. When a bridge fails the author tests
+the remaining connectivity. Only the last pull uses
+`separating(force, split)` with that binding.
+
+A cut can visit the same material in either direction. `example/rapier-press-playback.ts`
+checks the rebound after reversing it. `example/rapier-split-order.ts`
+reverses two simultaneous commands. The solver admits replacements in
+the existing carriers’ order and uses exact ordered contours within
+each cut. The pattern keeps its own order.
+
+The loaded carrier participates through the interval. Its replacement
+inherits the actual motion after contact. A material transformation checks
+the delivered requests and distributes the original stock once. The
+press reserves one cycle using a claim. Withdrawing its distributor
+prevents the interval from committing. Call `reattach()` on the accepted
+request and retry the owed interval without submitting another load.
+
+`frame.participated(id)` identifies members of the solve that supplied
+the frame's contacts. `frame.member(split.key(part.id))` resolves a successor's live
+ID. Use `get` and `canReceive` for current poses and load targets.
+`example/rapier-separation.ts` strikes a stop with 48 N s and applies
+two 12 N forces for 10 ms. The stop takes about 48.24 N s from the
+original plate. Neither newly issued body can explain that exchange.
+
+### Keep a pin through separation
+
+Attach a pin to the parent using `plateFrame(plate, scale).on(id, mark)`.
+Choose the marked front through `mapCut`. If two fronts survive at the
+mark, the author must identify which one keeps the pin. Supply its
+region ID from `division.idOf(map.pieceFor(face)!.region)` and the original material point with
+`world.set(state, { kind: "follow", id: pin.id, split, part, at: mark })`.
+
+The choice records a destination on the live pin. It leaves the current
+joint and velocity alone. The solver checks the exact material point
+against that anchor and the chosen part. It solves the loaded interval
+with the original joint, then attaches the same pin identity to the
+new body at the recomputed arm. Release an attachment explicitly if it
+ends with the body. An unresolved pin refuses separation. You can supply
+the missing choice and retry with zero elapsed time.
+
+`example/rapier-anchored.ts` compares a headless solve with a watched
+retry. It keeps a 3 N s impulse through the pivot separate from the
+free-flight balance. The support takes that impulse. The next strike
+swings the chosen half around the same point.
+`example/rapier-split-cost.ts` records pose reads, snapshot bytes,
+replay steps and copied map entries. Native checkpoints and roster
+edits grow with the assembly. A steady interval reads just the mover.
+Moving both ends of 8 or 16 pins to the two new plates copies 16 or
+24 entries respectively across all maps in that handoff.
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
@@ -1259,6 +1351,22 @@ The conversion rejects collapsed contours and triangles with an
 unrepresentable signed area in native precision.
 
 The profile's `shape` is a Rapier compound for collision solving.
+For an orthogonal outline we use native cuboids where the rounded walls
+stay ordered and shared edges coincide. If two encodings of the same wall
+would disagree, the converter tries a common binary grid on that axis.
+The fit can move a wall by one float32 spacing at the largest coordinate
+magnitude on that axis. If distinct planes would merge we use conforming
+triangles. Two triangular compounds meeting at the ring's cut could
+report a metre of penetration on this fork. Test both approach and
+departure when selecting a collision representation.
+
+For a fresh oblique cut, the solver sweeps perpendicular to the cut and
+uses convex cells with a shared contact axis. `example/rapier-oblique.ts`
+pushes both into and away from the new wall. Material division can succeed
+even when a tiny cell cannot be represented by the native fork. Direct
+submission checks the replacement shapes before reserving that carrier.
+A refusal leaves it available for a different cut.
+
 Shared edges receive the fork's internal-edge correction. A raw ray from
 inside a triangle can still hit its diagonal. Use `locate` and
 `boundaryNormal` on the source region for material queries. See
@@ -1269,12 +1377,17 @@ For uniform plate material use `lamina(R, region, { metresPerUnit: 1,
 kilogramsPerSquareMetre: 1 })`. Pass the returned `collider` directly to
 `world.createCollider`. It includes the compound and the area, centre
 and polar moment integrated from the contours at the supplied density.
-Creating a fresh descriptor from just the triangles loses those mass
+Creating a fresh descriptor from just the collision shape loses those mass
 properties. A dynamic body needs both its mass and central inertia and
 their reciprocals to fit in native precision. See `example/rapier-mass.ts`.
 
 Use `materialFrame(origin, metresPerUnit)` from the main package to place
-a point without building a native shape. Profiles provide the same methods.
+a point without building a native shape. `plateFrame(region, metresPerUnit)`
+selects the exact area centroid as origin. Neither needs a mass or a representable
+area in drawing units. Profiles provide the same methods.
+Use `on(id, point)` to express a material point on a live body for a load,
+a joint or a velocity reading. This needs no drawing. Each mounted view
+can project the same mark through `metres` and place its own artwork.
 `world(point, pose)` takes the material point and the body's origin in
 world metres with its angle in radians. `metres(point)` retains the local
 frame for the inverse query. At the native boundary explicitly select

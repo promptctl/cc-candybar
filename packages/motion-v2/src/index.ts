@@ -24,6 +24,7 @@ export type {
 } from "./description.js";
 export * from "./geometry.js";
 export * from "./bonds.js";
+export { dividePlate, type Division } from "./division.js";
 export * from "./tension.js";
 export { mapCut } from "./correspondence.js";
 export { cut, type CutPart, type CutEdge } from "./cut.js";
@@ -31,6 +32,8 @@ export {
   Region,
   sameRegion,
   measure,
+  centroid,
+  plateMass,
   area,
   locate,
   boundaryNormal,
@@ -42,7 +45,7 @@ export type { Additions } from "./declaration.js";
 export type { Checkpoint, Pair, Continuation } from "./continuation.js";
 export type { Control, Response, Respond } from "./responses.js";
 export type { Watch, Subscription, Sample, AcceptedInputs } from "./watch.js";
-export type { Outcome, Fault } from "./outcome.js";
+export type { Outcome, Fault, Busy } from "./outcome.js";
 export type { Tick } from "./description.js";
 export type { TransferLink } from "./occurrence.js";
 export type {
@@ -102,7 +105,9 @@ export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";
 export {
   materialFrame,
+  plateFrame,
   pointVelocity,
   worldPoint,
   type Velocity,
+  type RigidMotion,
 } from "./placement.js";

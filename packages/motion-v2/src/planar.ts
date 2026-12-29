@@ -34,7 +34,7 @@ export function coordinates(p: Place): Coordinates {
   if (record) return record.value;
   return components(p.x, p.y);
 }
-export function capture<S extends symbol>(frame: S, point: Place): Point<S> {
+export function capture<S>(frame: S, point: Place): Point<S> {
   const { x, y } = point;
   if (!Number.isFinite(x) || !Number.isFinite(y))
     throw new RangeError("non-finite coordinate");
@@ -99,6 +99,28 @@ export function rightNormal(a: Place, b: Place) {
     dy = ratio(-v, scale);
   const length = Math.hypot(dx, dy);
   return { x: dx / length, y: dy / length };
+}
+
+// Sweep across a seam. Normalize by a rational factor so every point
+// along the same cut has exactly the same first coordinate. Both pieces
+// use the direction towards +x (or +y on a vertical cut).
+export function across(a: Place, b: Place) {
+  const [u, v] =
+    (order("x", a, b) || order("y", a, b)) < 0 ? line(a, b) : line(b, a);
+  const n = u < 0n ? -u : u;
+  const scale = n > v ? n : v;
+  const x = ratio(u, scale),
+    y = ratio(v, scale);
+  const frame: symbol = Symbol("cut coordinates");
+  return {
+    frame,
+    length: Math.hypot(x, y),
+    angle: Math.atan2(-x, y),
+    project(p: Place) {
+      const [i, j, k] = coordinates(p);
+      return constructed(frame, u * i + v * j, -v * i + u * j, k * scale);
+    },
+  };
 }
 
 export function turn(a: Place, b: Place, p: Place) {

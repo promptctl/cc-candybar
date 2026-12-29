@@ -4,9 +4,8 @@ import {
   captureSurfacePoint,
   connectedRegions,
   createTimedWorld,
-  cut,
+  dividePlate,
   mapCut,
-  regionId,
   sameSurfacePoint,
   type BondId,
   type SurfacePoint,
@@ -21,7 +20,8 @@ import { inventory } from "./stock.js";
 const drawing = Symbol("drawing");
 type Spot = SurfacePoint<typeof drawing>;
 
-const shape = cut(plate, at(2, 0), at(2, 4));
+const pattern = dividePlate(plate, at(2, 0), at(2, 4));
+const shape = pattern.parts;
 for (const reverse of [false, true])
   for (const shift of [0, 2 ** 56]) {
     const map = mapCut(
@@ -34,8 +34,8 @@ for (const reverse of [false, true])
     if (pin.kind !== "unique") throw Error("expected an unambiguous mark");
     const right = map.pieceFor(pin.value.face)!;
     const left = map.pieces.find((p) => p !== right)!;
-    const a = regionId(),
-      b = regionId();
+    const a = pattern.idOf(left.region),
+      b = pattern.idOf(right.region);
     const lower = Symbol(),
       upper = Symbol();
     const bridges = [

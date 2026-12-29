@@ -46,9 +46,13 @@ export function outline<S extends symbol>(
   ink: string,
   span: { width: number; height: number },
 ) {
+  function vertex(p: Point<S>) {
+    const { x, y } = metres(p);
+    return { x, y };
+  }
   return {
-    contours: region.contours.map((loop) => loop.map(metres)),
-    mark: metres(point),
+    contours: region.contours.map((loop) => loop.map(vertex)),
+    mark: vertex(point),
     ink,
     span,
   };

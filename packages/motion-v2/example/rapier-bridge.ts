@@ -3,12 +3,10 @@ import {
   current,
   bonded,
   connectedRegions,
-  cut,
+  dividePlate,
   locate,
-  materialFrame,
-  measure,
+  plateFrame,
   measurements,
-  regionId,
   type Bonded,
   type BondId,
   type LoadFailure,
@@ -30,11 +28,7 @@ const carrier = {
   shape: { kind: "plate", region: plate, metresPerUnit: 1 },
   motion: { kind: "dynamic", density: 1 },
 } as const;
-const local = materialFrame(
-  measure(plate).centroid,
-  carrier.shape.metresPerUnit,
-);
-const parts = cut(plate, at(2, 0), at(2, 4));
+const local = plateFrame(plate, carrier.shape.metresPerUnit);
 const upper = at(3.5, 3.5),
   lower = at(0.5, 0.5);
 const failures = measurements((v: LoadFailure<BondId>) => v);
@@ -44,7 +38,7 @@ function run(grid: number, pull: number, veto = false, replace = false) {
     ...R,
     ...counted(R, () => cost),
   });
-  const pieces = parts.map(({ region }) => ({ id: regionId(), region }));
+  const pieces = dividePlate(plate, at(2, 0), at(2, 4)).parts;
   const side = (point: typeof upper) =>
     pieces.find((p) => locate(p.region, point) === "material")!.id;
   const a = side(upper),
@@ -78,7 +72,6 @@ function run(grid: number, pull: number, veto = false, replace = false) {
     direction: 1 | -1,
   ) {
     const actuator = Symbol("clamp");
-    const arm = local.metres(point);
     const [rule, trial, command, supply] = result(
       w.edit((d) => {
         const tested = testPull(
@@ -86,7 +79,7 @@ function run(grid: number, pull: number, veto = false, replace = false) {
           accepted(stock, (g) => g.bonds.find((e) => e.id === connection)?.id),
           {
             actuator,
-            force: force(id, { frame: { local: id }, x: arm.x, y: arm.y }, x),
+            force: force(id, local.on(id, point), x),
             capture: (f: BodyForce) => copy(f),
           },
           { ...outward, x: direction },

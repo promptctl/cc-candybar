@@ -108,7 +108,7 @@ export function recoverable<T>(
       input: T,
       measure: (world: World) => Reading,
       events?: EventQueue,
-      finish?: (world: World) => void,
+      finish?: (changes: Mutations, reading: Reading) => Reading,
     ): LostState | { kind: "advanced"; reading: Reading } {
       proposed = undefined;
       if (saved && accepted !== attempts.length) {
@@ -133,12 +133,15 @@ export function recoverable<T>(
           live.timestep = seconds;
         }
         integrate(live, input, events);
-        const reading = measure(live);
+        let reading = measure(live);
         if (finish) {
           // In this fork, restoring a just-removed joint can change the
           // later sleep tick. Restore the solve, then redo its end edit.
           proposed = { bytes: live.takeSnapshot(), edits: [] };
-          mutations({ world: live, checkpoint: proposed }).islands(finish);
+          reading = finish(
+            mutations({ world: live, checkpoint: proposed }),
+            reading,
+          );
         }
         return { kind: "advanced", reading };
       } catch (error) {

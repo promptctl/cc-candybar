@@ -1,4 +1,4 @@
-import { createTimedWorld, cut, measure } from "@promptctl/candymotion";
+import { createTimedWorld, cut, centroid } from "@promptctl/candymotion";
 import { at, plate } from "./plate.js";
 import {
   assembly,
@@ -214,11 +214,11 @@ for (const reverse of [false, true]) {
     throw Error("leaked solver on failed configuration");
 }
 
-// A cut lamina touches on several triangles. Horizontal friction is
+// A cut lamina touches on two cuboids. Horizontal friction is
 // absent from the queue's normal-force vector.
 for (const reversed of [false, true]) {
   const region = cut(plate, at(2, 0), at(2, 1)).find(
-    (part) => measure(part.region).centroid.x > 2,
+    (part) => centroid(part.region).x > 2,
   )!.region;
   const falling: Body = {
     ...square(0, 1),

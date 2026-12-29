@@ -278,7 +278,10 @@ const panel = result(
   ),
 );
 const input = result(packed.install({ id: Symbol(), initial: 3 }));
-type Panel = { width: number; paint: string };
+interface Panel {
+  width: number;
+  paint: string;
+}
 const physical = {
   read: (p: Panel) => p.width,
   start: 0,
@@ -319,6 +322,99 @@ if (result(packed.read(panel)).width !== 6 || Number(runs) !== 3)
   throw Error("lost whole override");
 result(packed.set(panel, { width: 6, paint: "black" }));
 if (packed.needsCalculation) throw Error("woke independent producer");
+
+// A new print starts in black. The operator can recolour the current
+// sheet without asking the press to produce a new one.
+for (const provider of ["value", "exact", "row"] as const) {
+  const station = createWorld(Symbol());
+  const widthInput = result(station.install({ id: Symbol(), initial: 3 }));
+  const row = { width: 0, paint: "" };
+  const print =
+    provider === "value"
+      ? result(
+          station.install({ id: Symbol(), initial: row }, (v) => ({ ...v })),
+        )
+      : result(
+          station.admit<typeof row>(() => ({
+            read: () => row,
+            continuation:
+              provider === "exact" ? { exact: (v) => ({ ...v }) } : undefined,
+            prepare(v) {
+              const prepared = { ...v };
+              return {
+                read: () => ({ ...prepared }),
+                publish() {
+                  Object.assign(row, prepared);
+                },
+              };
+            },
+            retire() {},
+          })),
+        );
+  const colour = result(station.install({ id: Symbol(), initial: "" }));
+  let prints = 0,
+    paints = 0;
+  result(
+    station.edit((d) => {
+      d.derive(
+        whole(print, (a, b) => a.width === b.width),
+        (width: number) => {
+          prints++;
+          return { width, paint: "black" };
+        },
+        [0],
+        [accepted(widthInput)],
+        (v) => v,
+      );
+      d.derive(
+        colour,
+        (v: string) => {
+          paints++;
+          return v;
+        },
+        [0],
+        [current(print, (p) => p.paint)],
+        (v) => v,
+      );
+    }),
+  );
+  result(station.calculate());
+  for (const paint of ["yellow", "purple"]) {
+    result(station.set(print, { width: 3, paint }));
+    result(station.calculate());
+    if (result(station.read(colour)) !== paint || prints !== 1)
+      throw Error("stale colour or extra printing");
+    result(station.set(print, { width: 3, paint }));
+    if (station.needsCalculation) throw Error("equal selections");
+  }
+  result(station.set(print, { width: 9, paint: "green" }));
+  result(station.calculate());
+  if (
+    paints !== 4 ||
+    Number(prints) !== 2 ||
+    result(station.read(colour)) !== "black"
+  )
+    throw Error("missed replacement print");
+
+  // The press sees a new width through its input in the same edit. Its
+  // result is still black, so the transient yellow must not repaint.
+  result(
+    station.edit((d) => {
+      d.set(print, { width: 3, paint: "yellow" });
+      d.set(widthInput, 4);
+    }),
+  );
+  result(station.calculate());
+  if (
+    Number(prints) !== 3 ||
+    Number(paints) !== 4 ||
+    result(station.read(print)).width !== 4 ||
+    result(station.read(colour)) !== "black"
+  )
+    throw Error("painted an intermediate colour");
+
+  result(station.dispose());
+}
 
 const feedback = createWorld(Symbol());
 const size = result(
