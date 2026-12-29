@@ -1,0 +1,61 @@
+import type { Point } from "./description.js";
+import type { CutPart } from "./cut.js";
+import {
+  type Face,
+  type FacePatch,
+  capturePoint,
+  translatedPartition,
+} from "./geometry.js";
+import { translate } from "./planar.js";
+import { locate, side } from "./region.js";
+
+// [LAW:one-way-deps] A front inherits its material coordinates. A new wall
+// has a face of its own, even at a point shared by the fronts.
+export function mapCut<S extends symbol, R extends symbol>(
+  source: Face<S>,
+  result: R,
+  parts: Iterable<CutPart<NoInfer<S>>>,
+  place?: (part: CutPart<S>) => Point<NoInfer<R>>,
+) {
+  const { representation: frame, id } = source;
+  const origin = { frame, x: 0, y: 0 };
+  const patches = new Map<symbol, FacePatch<S, R>>();
+  function face(patch: FacePatch<S, R>): Face<R> {
+    const id = Symbol();
+    patches.set(id, patch);
+    return Object.freeze({
+      id,
+      representation: result,
+      domain: "face" as const,
+    });
+  }
+  const pieces = Array.from(parts, (part) => {
+    const { region, newEdges } = part;
+    if (region.representation !== frame) throw RangeError("foreign cut");
+    const delta = place
+      ? capturePoint(result, place(part))
+      : { frame: result, x: 0, y: 0 };
+    const offset = translate(frame, origin, delta, -1);
+    const local = (at: Point<R>) => translate(frame, at, offset, 1);
+    const front = face({
+      origin: {
+        face: { id, representation: frame, domain: "face" },
+        local: offset,
+      },
+      covers(at) {
+        const where = locate(region, local(at));
+        return where === "material" || where === "boundary";
+      },
+    });
+    const walls = newEdges.map(({ start, end }) => ({
+      start: translate(result, start, delta, 1),
+      end: translate(result, end, delta, 1),
+      face: face({
+        origin: "new surface",
+        covers: (at) => side(start, end, local(at)) === "wall",
+      }),
+    }));
+    return { part, front, walls };
+  });
+  return { ...translatedPartition(frame, result, patches), pieces };
+}

@@ -12,7 +12,7 @@ function between(a: Place, b: Place, p: Place) {
 }
 
 // A collinear point is only on the finite wall between its endpoints.
-function side(a: Place, b: Place, p: Place) {
+export function side(a: Place, b: Place, p: Place) {
   const orientation = turn(a, b, p);
   return !orientation && between(a, b, p) ? "wall" : orientation;
 }

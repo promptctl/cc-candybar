@@ -66,7 +66,7 @@ export function coordinates(p: Place): Coordinates {
   const shift = Math.max(bits(p.x), bits(p.y));
   return [integer(p.x, shift), integer(p.y, shift), 1n << BigInt(shift)];
 }
-export function capture<S extends symbol>(frame: S, point: Point<S>): Point<S> {
+export function capture<S extends symbol>(frame: S, point: Place): Point<S> {
   const { x, y } = point;
   if (!Number.isFinite(x) || !Number.isFinite(y))
     throw new RangeError("non-finite coordinate");
@@ -130,4 +130,20 @@ export function crossing<S extends symbol>(
   q: Point<S>,
 ) {
   return constructed(a.frame, ...cross(line(a, b), line(p, q)));
+}
+
+export function translate<F extends symbol>(
+  frame: F,
+  p: Place,
+  offset: Place,
+  direction: 1 | -1,
+): Point<F> {
+  if (!offset.x && !offset.y && !retained(offset)) return capture(frame, p);
+  const [x, y, z] = coordinates(p),
+    [u, v, w] = coordinates(offset);
+  const d = BigInt(direction) * z;
+  const result = constructed(frame, x * w + d * u, y * w + d * v, z * w);
+  if (!Number.isFinite(result.x) || !Number.isFinite(result.y))
+    throw RangeError("unrepresentable translation");
+  return result;
 }
