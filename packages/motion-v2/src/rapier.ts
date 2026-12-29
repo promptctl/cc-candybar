@@ -30,6 +30,7 @@ export { collision, lamina, type Material, type Scale } from "./profile.js";
 export {
   captureLoad,
   actuation,
+  separating,
   type Actuation,
   type AssemblyInput,
   type BodyImpulse,
@@ -38,6 +39,7 @@ export {
   type Strike,
 } from "./point-load.js";
 
+export { dividePlate, type Division } from "./division.js";
 export type { BodyId, BodyIdentity } from "./roster.js";
 export type {
   Attachment,

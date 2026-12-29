@@ -1028,7 +1028,7 @@ display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 
 With the same server running, open [the cut piece](http://127.0.0.1:4173/?part).
 The 6 kg right side of the ring lands on the support at tick 75 and sleeps
-at 151. **Floor response** here uses the first solved reaction for that
+at 139. **Floor response** here uses the first solved reaction for that
 pair. Detach during the fall and reattach after it lands. The picture uses
 the current pose and the recorder retains the response. **Highlight**
 fades for 200 ms of display time, including at rest. **Strike** applies
@@ -1046,7 +1046,7 @@ creating any DOM elements.
 Run `npm --prefix packages/motion-v2 run demo` in the checkout. Open
 [Marked plate](http://127.0.0.1:4173/?study). A downward 12 N s impulse at
 the blue dot starts the plate turning. Watch the notch as it falls.
-The first solved landing is at tick 60. After the plate settles at 425,
+The first solved landing is at tick 60. After the plate settles at 407,
 click **Strike** for an upward 24 N s impulse at the same point. It lands
 72 ticks after the strike, then settles on another side. **Withdraw** removes
 the plate and leaves the floor. **Reset** starts a fresh installation.
@@ -1074,8 +1074,8 @@ the Rapier fork.
   dot from x = 3.5 to x = 3.125 changes the first spin from −24/71 to
   +3/71 rad/s. Both plates fall at 2.1 m/s after that first step.
 - `example/rapier-rehearsal.ts` refuses the first solved landing and
-  retries without adding time. The two accepted flights use 832 native
-  steps with 693 solved pair records. The refusal adds 60 native steps
+  retries without adding time. The two accepted flights use 801 native
+  steps with 648 solved pair records. The refusal adds 60 native steps
   including replay. An intervening 360000 idle ticks add none.
 
 ## Locate material in a flat part
@@ -1263,6 +1263,23 @@ halves centred 7/6 m either side of the old centre. Their opposite
 1 m/s components account for 14 kg·m²/s of angular momentum. Try the
 quarter-turn and unequal beam examples without installing Rapier.
 
+### Break a moving plate under load
+
+In `example/rapier-panel.ts`, `dividePlate(id, region, from, to)` names the
+surviving material regions on a live plate. Each part also has a fresh
+body description key. When a bridge fails the author tests the remaining
+connectivity. Only the last pull uses `separating(force, division)`.
+The loaded carrier participates through the interval. Its replacement
+inherits the actual motion after contact. A material transformation checks
+the delivered requests and distributes the original stock once.
+
+`frame.participated(id)` identifies members of the solve that supplied
+the frame's contacts. `frame.member(part.key)` resolves a successor's live
+ID. Use `get` and `canReceive` for current poses and load targets.
+`example/rapier-separation.ts` strikes a stop with 48 N s and applies
+two 12 N forces for 10 ms. The stop takes about 48.24 N s from the
+original plate. Neither newly issued body can explain that exchange.
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
@@ -1273,6 +1290,11 @@ The conversion rejects collapsed contours and triangles with an
 unrepresentable signed area in native precision.
 
 The profile's `shape` is a Rapier compound for collision solving.
+For an orthogonal outline we use native cuboids where the rounded walls
+stay ordered and shared edges coincide. Otherwise we use conforming
+triangles. Two triangular compounds meeting at the ring's cut could
+report a metre of penetration on this fork. Test both approach and
+departure when selecting a collision representation.
 Shared edges receive the fork's internal-edge correction. A raw ray from
 inside a triangle can still hit its diagonal. Use `locate` and
 `boundaryNormal` on the source region for material queries. See
@@ -1283,7 +1305,7 @@ For uniform plate material use `lamina(R, region, { metresPerUnit: 1,
 kilogramsPerSquareMetre: 1 })`. Pass the returned `collider` directly to
 `world.createCollider`. It includes the compound and the area, centre
 and polar moment integrated from the contours at the supplied density.
-Creating a fresh descriptor from just the triangles loses those mass
+Creating a fresh descriptor from just the collision shape loses those mass
 properties. A dynamic body needs both its mass and central inertia and
 their reciprocals to fit in native precision. See `example/rapier-mass.ts`.
 

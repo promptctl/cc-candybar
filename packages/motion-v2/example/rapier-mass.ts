@@ -26,13 +26,30 @@ function verify(
           metresPerUnit: scale,
           kilogramsPerSquareMetre: density,
         });
-        if (reverse) shape.shapes.reverse(); // All component transforms are identity.
+        if (reverse) {
+          shape.shapes.reverse();
+          shape.positions.reverse();
+          shape.rotations.reverse();
+        }
         const body = world.createRigidBody(
           R.RigidBodyDesc.dynamic()
             .setRotation(Math.PI / 2)
             .setTranslation(7 - origin.y * scale, -2 + origin.x * scale),
         );
-        world.createCollider(collider, body);
+        const installed = world.createCollider(collider, body);
+        // Explicit mass properties alone would hide a component placed
+        // at its neighbour's offset. Probe every rotated boundary corner.
+        const probe = new R.Ball(0.01);
+        for (const loop of region.contours)
+          for (const { x, y } of loop)
+            if (
+              !installed.intersectsShape(
+                probe,
+                { x: 7 - y * scale, y: -2 + x * scale },
+                0,
+              )
+            )
+              throw Error("misplaced material");
         close(body.mass(), mass);
         close(body.principalInertia(), inertia, 2e-5);
         close(body.worldCom().x, 7 - centre.y * scale);

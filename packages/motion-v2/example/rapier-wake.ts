@@ -48,7 +48,7 @@ function trial(rate: Rate) {
     time.wake ||
     !rest.box?.sleeping ||
     !remote.sleeping ||
-    counts.steps !== 151
+    counts.steps !== 139
   )
     throw Error("not sleeping");
   const other = setup();
@@ -82,7 +82,7 @@ function trial(rate: Rate) {
   }
   if (
     time.tick.value !== 280 ||
-    counts.steps !== 151 ||
+    counts.steps !== 139 ||
     run.read().box !== rest.box
   )
     throw Error("strike applied during silence");
@@ -97,7 +97,7 @@ function trial(rate: Rate) {
     event?.kind !== "contribution" ||
     event.interval.start.value !== 280 ||
     event.interval.end.value !== 281 ||
-    Number(counts.steps) !== 152 ||
+    Number(counts.steps) !== 140 ||
     run.read().box?.sleeping !== false
   )
     throw Error("wrong interval");
@@ -117,7 +117,7 @@ function trial(rate: Rate) {
     log.failure
   )
     throw Error("failed to settle");
-  if (history.at(-1)?.tick !== 685 || Number(counts.steps) !== 556)
+  if (history.at(-1)?.tick !== 687 || Number(counts.steps) !== 546)
     throw Error("wrong rest");
   const members = [
     id,

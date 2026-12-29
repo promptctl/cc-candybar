@@ -123,7 +123,7 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
   )
     throw Error("replayed");
   result(scene.advance(1510));
-  if (scene.time.wake || cost.steps !== 151 || !scene.read().box?.sleeping)
+  if (scene.time.wake || cost.steps !== 139 || !scene.read().box?.sleeping)
     throw Error("expected sleep");
   flush(1510);
   if (first) {
@@ -146,7 +146,7 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
       pending.size ||
       first.lights.at(-1) !== 0 ||
       scene.time.wake ||
-      cost.steps !== 151 ||
+      cost.steps !== 139 ||
       !scene.read().box?.sleeping
     )
       throw Error("glow woke solver");
@@ -173,13 +173,13 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
     Number(log.response) !== 323 ||
     recorder.failure ||
     pending.size ||
-    Number(cost.steps) !== 556 ||
-    trail.at(-1)?.tick !== 656
+    Number(cost.steps) !== 546 ||
+    trail.at(-1)?.tick !== 658
   )
     throw Error("lost outcome");
   for (const view of [first, second])
     if (view) {
-      if (view.latest?.box !== end.box || view.latest?.tick !== 656)
+      if (view.latest?.box !== end.box || view.latest?.tick !== 658)
         throw Error("stale last picture");
       view.detach();
     }

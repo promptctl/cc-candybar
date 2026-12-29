@@ -214,7 +214,7 @@ for (const reverse of [false, true]) {
     throw Error("leaked solver on failed configuration");
 }
 
-// A cut lamina touches on several triangles. Horizontal friction is
+// A cut lamina touches on two cuboids. Horizontal friction is
 // absent from the queue's normal-force vector.
 for (const reversed of [false, true]) {
   const region = cut(plate, at(2, 0), at(2, 1)).find(

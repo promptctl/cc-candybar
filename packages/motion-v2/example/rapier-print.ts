@@ -84,14 +84,14 @@ function trial(ink: string, visible: boolean, changing: boolean) {
   const delay = changing ? 500 : 0;
   result(run.advance(5900 + delay));
   flush();
-  if (!run.read().box?.sleeping || run.time.wake || cost.steps !== 425)
+  if (!run.read().box?.sleeping || run.time.wake || cost.steps !== 407)
     throw Error("missed first rest");
   result(run.strike(6000 + delay));
   result(run.advance(6460 + delay));
   flush();
   result(run.advance(10900 + delay));
   flush();
-  if (!run.read().box?.sleeping || run.time.wake || Number(cost.steps) !== 832)
+  if (!run.read().box?.sleeping || run.time.wake || Number(cost.steps) !== 801)
     throw Error("missed second rest");
   result(run.withdraw(11000 + delay));
   result(run.advance(11010 + delay));

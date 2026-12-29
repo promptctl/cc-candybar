@@ -49,12 +49,15 @@ function below(a: Wall<symbol>, b: Wall<symbol>): number {
 
 // [LAW:one-source-of-truth] Only an actual change in a bounding edge
 // creates a vertical split. A faraway tooth need not split its neighbours.
-function strips<S extends symbol>(region: Region<S>) {
+export function partition<S extends symbol>(region: Region<S>) {
   const walls: Array<Wall<S>> = [];
+  let orthogonal = true;
   for (const loop of region.contours)
     for (const [a, b] of edges(loop)) {
       const sign = horizontal(a, b);
-      if (sign) walls.push(sign < 0 ? [a, b] : [b, a]);
+      if (!sign) continue;
+      if (height(a, b)) orthogonal = false;
+      walls.push(sign < 0 ? [a, b] : [b, a]);
     }
   const columns = stations(region),
     strips: Array<Strip<S>> = [];
@@ -80,11 +83,22 @@ function strips<S extends symbol>(region: Region<S>) {
       }
     }
   }
-  return strips;
+  return {
+    rectangles: orthogonal ? rectangles(strips) : undefined,
+    triangles: triangles(strips),
+  };
 }
 
-export function* triangles<S extends symbol>(region: Region<S>) {
-  for (const { left, right, low, high } of strips(region)) {
+// [LAW:one-source-of-truth] Both partitions use the same material spans.
+// An orthogonal strip needs only its two opposite corners. Either wall
+// can run past the end of this strip, e.g. above or below an opening.
+function* rectangles<S extends symbol>(strips: Iterable<Strip<S>>) {
+  for (const { left, right, low, high } of strips)
+    yield [vertical(...low, left[0]!), vertical(...high, right[0]!)] as const;
+}
+
+function* triangles<S extends symbol>(strips: Iterable<Strip<S>>) {
+  for (const { left, right, low, high } of strips) {
     const west = section(
       left,
       vertical(...low, left[0]!),

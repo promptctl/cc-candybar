@@ -1,3 +1,14 @@
+import { sameRegion, type Region } from "./region.js";
+
+export interface Plate {
+  readonly region: Region<symbol>;
+  readonly metresPerUnit: number;
+  readonly density: number;
+  readonly friction?: number;
+  readonly restitution?: number;
+  readonly sensor: boolean;
+}
+
 declare const admitted: unique symbol;
 export interface BodyIdentity<S extends symbol = symbol> {
   readonly [admitted]: S;
@@ -8,15 +19,23 @@ interface Member {
   readonly key: symbol;
   readonly handle: number;
   readonly dynamic: boolean;
+  readonly plate?: Plate;
 }
 
-// Only a change in body membership needs a new roster. The public
-// projection retains the names alone, independently of the native world.
+// Only membership edits replace this index. No native resource belongs to it.
 export class Roster {
   readonly #names: Map<symbol, BodyId>;
   readonly #bodies: Map<symbol, Member>;
   readonly #handles: Map<number, BodyId>;
   readonly member: (key: symbol) => BodyId | undefined;
+  readonly has = (id: symbol) => this.#bodies.has(id);
+  readonly canReceive = (id: symbol, source?: Region<symbol>) => {
+    const member = this.get(id);
+    if (!member?.dynamic) return false;
+    if (!source) return true;
+    const region = member.plate?.region;
+    return !!region && (region === source || sameRegion(region, source));
+  };
 
   constructor(prior?: Roster) {
     this.#names = new Map(prior && prior.#names);
