@@ -35,6 +35,19 @@ export function collision<S extends symbol>(
       1,
     );
   }
+  function world(
+    at: Point<S>,
+    pose: { readonly x: number; readonly y: number; readonly angle: number },
+  ): Point<"world"> {
+    const { x, y } = metres(at);
+    const cos = Math.cos(pose.angle),
+      sin = Math.sin(pose.angle);
+    return {
+      frame: "world",
+      x: pose.x + x * cos - y * sin,
+      y: pose.y + x * sin + y * cos,
+    };
+  }
   const local = Symbol("body metres");
   function native(at: Point<S>) {
     const { x, y } = metres(at);
@@ -62,7 +75,7 @@ export function collision<S extends symbol>(
     shapes.map(() => 0),
     rapier.CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return { shape, metres, material };
+  return { shape, metres, material, world };
 }
 
 export interface Material<S extends symbol> extends Scale<S> {
