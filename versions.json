@@ -4,15 +4,22 @@
     {
       "version": "pr-1363",
       "ref": "refs/pull/1363/merge",
-      "sha": "9bd802636267a6f64e8062c9d3c6e818673ea2ae",
-      "timestamp": "2026-12-29T01:43:50.283Z",
+      "sha": "91846fb76168bcd67e16a0ba372104adeb3b1d5f",
+      "timestamp": "2026-12-29T01:47:30.445Z",
       "commits": [
         {
-          "sha": "9bd802636267a6f64e8062c9d3c6e818673ea2ae",
+          "sha": "91846fb76168bcd67e16a0ba372104adeb3b1d5f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T01:41:34Z",
-          "message": "Merge 3b153dec62165d9c706c811e61264d3ea29bbfd7 into 80ff82400ac7caba9f3cd51a80ca97a028471a15\n"
+          "timestamp": "2026-12-29T01:45:23Z",
+          "message": "Merge dfaf3c087854018a6d31272f0dd855110d109a74 into 80ff82400ac7caba9f3cd51a80ca97a028471a15\n"
+        },
+        {
+          "sha": "dfaf3c087854018a6d31272f0dd855110d109a74",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:45:09-07:00",
+          "message": "fix(motion): keep selected checks and small residual moments through reduction\n"
         },
         {
           "sha": "3b153dec62165d9c706c811e61264d3ea29bbfd7",
