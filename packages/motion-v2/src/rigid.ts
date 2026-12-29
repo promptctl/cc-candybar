@@ -19,6 +19,7 @@ import {
   type LinkChange,
   Connections,
   type Attachment,
+  type Follow,
 } from "./connection.js";
 import { Roster, type BodyId, type Plate } from "./roster.js";
 import { lamina, collision } from "./profile.js";
@@ -93,6 +94,7 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
 };
 export type BodyEdit<S extends symbol = symbol> =
   | Attachment<S>
+  | Follow<S>
   | { readonly kind: "release"; readonly id: ConnectionId<S> }
   | {
       readonly kind: "release and remove";
@@ -388,7 +390,7 @@ function amend(
   rapier: Fork,
   base: AssemblyState,
   edit: BodyEdit,
-): Initialization | undefined {
+): Initialization | Connections | undefined {
   const { bodies, links } = base;
   const { kind } = edit;
   function relink(apply: LinkChange): Initialization {
@@ -399,6 +401,7 @@ function amend(
       links: apply(changes),
     });
   }
+  if (kind === "follow") return links.follow(edit, bodies);
   if (kind === "fasten")
     return relink(links.fasten(edit, bodies, rapier.JointData));
   if (kind === "pin") return relink(links.pin(edit, bodies, rapier.JointData));
@@ -457,14 +460,14 @@ function consequence(
   input: ReturnType<typeof combine>,
 ) {
   const opening = input.releases && current.links.opening(input.releases);
-  const links = opening?.links ?? current.links;
+  const remaining = opening?.links ?? current.links;
   const splits = input.splits;
-  if (splits) {
-    for (const id of splits.keys()) links.requireFree(id);
-  }
+  const pins = splits && remaining.separating(splits);
+  const links = pins?.links ?? remaining;
   return (changes: Mutations, evolved: Configuration) => {
     if (opening) changes.islands(opening.finish);
     if (!splits) return { ...evolved, links };
+    if (pins) changes.islands(pins.finish);
     const draft = populate(rapier, changes, evolved, links);
     for (const [id, split] of splits) {
       const { region, metresPerUnit, density, friction, restitution, sensor } =
@@ -490,6 +493,11 @@ function consequence(
         });
       }
     }
+    if (pins)
+      return {
+        ...draft.current,
+        links: pins.rejoin(draft.current.bodies, rapier.JointData, changes),
+      };
     return draft.current;
   };
 }
@@ -552,6 +560,21 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
           const change = amend(rapier, base.current, next);
           if (retired || engine !== base) throw RangeError("inactive assembly");
           if (!change) return { read: () => base.current.value, publish() {} };
+          if (typeof change !== "function") {
+            // The pose reader belongs to the physical configuration. A future
+            // attachment choice changes just the accepted connection reading.
+            const value = Object.freeze({
+              ...base.current.value,
+              connection: change.connection,
+            });
+            const current = { ...base.current, links: change, value };
+            return {
+              read: () => current.value,
+              publish() {
+                base.current = current;
+              },
+            };
+          }
           const updated = own(rapier, base.simulation.copy(), change);
           return {
             read: () => updated.current.value,
@@ -718,7 +741,7 @@ export function assembly<W extends symbol>(
       }),
     ),
   );
-  const bodies = whole(state, Object.is, {
+  const bodies = whole(state, (a, b) => a.get === b.get, {
     has: (frame, id) => frame.participated(id),
     exchanges: reactions,
   });

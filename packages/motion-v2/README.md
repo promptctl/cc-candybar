@@ -1265,6 +1265,13 @@ quarter-turn and unequal beam examples without installing Rapier.
 
 ### Break a moving plate under load
 
+Run `npm run demo` in this package and open
+[Split Press](http://127.0.0.1:4173/press.html). Pull A and watch the
+other bridge hold the rotating plate. Pull B and strike the copper half.
+The turquoise mark stays on its material as the halves separate and the
+copper half rebounds off a rail. Try detaching the view before the second
+pull, then reattach it after the strike.
+
 In `example/rapier-panel.ts`, `dividePlate(region, from, to)` names the
 surviving regions before mechanical admission. Two installations can use
 the same pattern. Address material through its stock or issued share.
@@ -1285,6 +1292,30 @@ ID. Use `get` and `canReceive` for current poses and load targets.
 `example/rapier-separation.ts` strikes a stop with 48 N s and applies
 two 12 N forces for 10 ms. The stop takes about 48.24 N s from the
 original plate. Neither newly issued body can explain that exchange.
+
+### Keep a pin through separation
+
+Attach a pin to the parent using `plateFrame(plate, scale).on(id, mark)`.
+Choose the marked front through `mapCut`. If two fronts survive at the
+mark, the author must identify which one keeps the pin. Supply its
+region ID and the original material point with
+`world.set(state, { kind: "follow", id: pin.id, split, part, at: mark })`.
+
+The choice records a destination on the live pin. It leaves the current
+joint and velocity alone. The solver checks the exact material point
+against that anchor and the chosen part. It solves the loaded interval
+with the original joint, then attaches the same pin identity to the
+new body at the recomputed arm. Release an attachment explicitly if it
+ends with the body. An unresolved pin refuses separation. You can supply
+the missing choice and retry with zero elapsed time.
+
+`example/rapier-anchored.ts` compares a headless solve with a watched
+retry. It keeps a 3 N s impulse through the pivot separate from the
+free-flight balance. The support takes that impulse. The next strike
+swings the chosen half around the same point.
+`example/rapier-split-cost.ts` records pose reads, snapshot bytes,
+replay steps and copied map entries. Native checkpoints and roster
+edits grow with the assembly. A steady interval reads just the mover.
 
 ## Use an outline for collision
 

@@ -30,7 +30,7 @@ import { R, setup, copy, force } from "./rapier-load.js";
 import { result } from "./result.js";
 import { inventory } from "./stock.js";
 
-const upper = Symbol("upper"),
+export const upper = Symbol("upper"),
   lower = Symbol("lower");
 export const cracks = measurements((failure: LoadFailure<BondId>) => failure);
 export const carrier = {

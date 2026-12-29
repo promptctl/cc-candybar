@@ -47,6 +47,7 @@ export type {
   ConnectionId,
   ConnectionIdentity,
   Fasten,
+  Follow,
   Pin,
 } from "./connection.js";
 export { contactOf, type Contact } from "./contacts.js";

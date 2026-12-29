@@ -34,7 +34,7 @@ export function coordinates(p: Place): Coordinates {
   if (record) return record.value;
   return components(p.x, p.y);
 }
-export function capture<S extends symbol>(frame: S, point: Place): Point<S> {
+export function capture<S>(frame: S, point: Place): Point<S> {
   const { x, y } = point;
   if (!Number.isFinite(x) || !Number.isFinite(y))
     throw new RangeError("non-finite coordinate");
