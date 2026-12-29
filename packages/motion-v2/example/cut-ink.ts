@@ -212,3 +212,24 @@ for (const order of [slices, slices.slice().reverse()]) {
   )
     throw Error("bevel coverage");
 }
+
+const large = 2 ** 53;
+const unit = new Region(sheet, [[at(0, 0), at(1, 0), at(1, 1), at(0, 1)]]);
+const placed = mapCut(front, pieces, cut(unit, at(0.5, 0), at(0.5, 1)), () =>
+  displayed(large, large),
+);
+const segment = placed.pieces[0]!.walls[0]!;
+const low = large - 2,
+  high = large + 2;
+const panel = new Region(pieces, [
+  [
+    displayed(low, low),
+    displayed(high, low),
+    displayed(high, high),
+    displayed(low, high),
+  ],
+]);
+const widths = cut(panel, segment.start, segment.end)
+  .map((part) => measure(part.region).area)
+  .sort((a, b) => a - b);
+if (widths.join() !== "6,10") throw Error("lost placed cut line");

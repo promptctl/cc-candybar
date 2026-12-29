@@ -1,4 +1,5 @@
 import {
+  boundaryNormal,
   Region,
   area,
   cut,
@@ -158,3 +159,35 @@ const copied = new Region(
 );
 if (locate(copied, p(3 / 8, 1 / 8)) !== "boundary")
   throw Error("copied crossing");
+
+for (const x of [0, 2 ** 52]) {
+  const panel = new Region(frame, [
+    [p(x - 1, 1), p(x + 4, 1), p(x + 4, 3), p(x - 1, 3)],
+  ]);
+  const parts = cut(panel, p(x, 0), p(x + 1, 2));
+  if (parts.length !== 2) throw Error("missing diagonal");
+  for (const { region } of parts) {
+    const n = boundaryNormal(region, p(x + 1, 2));
+    const s = area(region) === 4 ? 1 : -1;
+    if (
+      n.kind !== "unique" ||
+      n.value.x !== (s * 2) / Math.sqrt(5) ||
+      n.value.y !== -s / Math.sqrt(5)
+    )
+      throw Error("rounded normal");
+  }
+}
+const sliver = cut(
+  new Region(frame, [square(1, 2)]),
+  p(1, 0),
+  p(1 + Number.EPSILON, 4),
+);
+const thin = sliver.find((part) => area(part.region) < 0.5);
+if (!thin || area(thin.region) !== (3 * Number.EPSILON) / 8)
+  throw Error("lost thin material");
+const seam = thin.newEdges[0]!;
+if (cut(thin.region, seam.start, seam.end)[0]?.region !== thin.region)
+  throw Error("repeated thin cut");
+const base = thin.region.contours[0]!.filter((v) => v.y === 1);
+if (cut(thin.region, base[0]!, base[1]!)[0]?.region !== thin.region)
+  throw Error("distinct vertices");

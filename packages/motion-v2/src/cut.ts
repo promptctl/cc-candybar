@@ -93,10 +93,9 @@ export function cut<S extends symbol>(
   const frame = region.representation;
   const a = capturePoint(frame, from),
     b = capturePoint(frame, to);
-  if (a.x === b.x && a.y === b.y)
-    throw RangeError("a line requires distinct points");
-  const axis = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? "x" : "y";
+  const axis = order("x", a, b) ? "x" : "y";
   const sign = order(axis, b, a);
+  if (!sign) throw RangeError("a line requires distinct points");
   const along = (p: Point<S>, q: Point<S>) => sign * order(axis, p, q);
   const changes = new Map<Point<S>, number>();
   const left = side<S>(),

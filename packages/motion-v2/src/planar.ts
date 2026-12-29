@@ -116,6 +116,19 @@ function cross([x, y, z]: Coordinates, [u, v, w]: Coordinates): Coordinates {
 }
 const line = (a: Place, b: Place) => cross(coordinates(a), coordinates(b));
 
+// The first two line coefficients form its left normal. Divide by
+// their maximum magnitude before converting, independent of world offset.
+export function rightNormal(a: Place, b: Place) {
+  const [u, v] = line(a, b);
+  const x = u < 0n ? -u : u,
+    y = v < 0n ? -v : v;
+  const scale = x > y ? x : y;
+  const dx = ratio(-u, scale),
+    dy = ratio(-v, scale);
+  const length = Math.hypot(dx, dy);
+  return { x: dx / length, y: dy / length };
+}
+
 export function turn(a: Place, b: Place, p: Place) {
   if (!order("x", a, b)) return order("x", a, p) * order("y", b, a);
   if (!order("y", a, b)) return order("y", p, a) * order("x", b, a);

@@ -1,7 +1,14 @@
 import type { Point } from "./description.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
-import { turn, order, coordinates, common, ratio } from "./planar.js";
+import {
+  rightNormal,
+  turn,
+  order,
+  coordinates,
+  common,
+  ratio,
+} from "./planar.js";
 
 type Place = Point<symbol>;
 function between(a: Place, b: Place, p: Place) {
@@ -60,7 +67,7 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
     if (loop.length < 3) throw new RangeError("incomplete contour");
     for (const edge of edges(loop)) {
       const [a, b] = edge;
-      if (a.x === b.x && a.y === b.y) throw new RangeError("empty edge");
+      if (!compare(a, b)) throw new RangeError("empty edge");
       for (const [c, d] of seen)
         if (overlaps(a, b, c, d)) throw new RangeError("intersecting contours");
       seen.push(edge);
@@ -160,17 +167,7 @@ export interface Normal<R extends symbol> {
   readonly y: number;
 }
 function outward<R extends symbol>(frame: R, a: Place, b: Place): Normal<R> {
-  let dx = b.x - a.x,
-    dy = b.y - a.y;
-  if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
-    dx = b.x / 2 - a.x / 2;
-    dy = b.y / 2 - a.y / 2;
-  }
-  const scale = Math.max(Math.abs(dx), Math.abs(dy));
-  dx /= scale;
-  dy /= scale;
-  const length = Math.hypot(dx, dy);
-  return { frame, x: dy / length, y: -dx / length };
+  return { frame, ...rightNormal(a, b) };
 }
 
 export function boundaryNormal<R extends symbol>(
