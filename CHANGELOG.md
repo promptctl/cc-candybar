@@ -1,3 +1,9 @@
+## [1.390.0](https://github.com/promptctl/cc-candybar/compare/v1.389.0...v1.390.0) (2026-12-29)
+
+### Features
+
+* **motion:** follow a printed plate through two landings ([#1366](https://github.com/promptctl/cc-candybar/issues/1366)) ([ae4c1a8](https://github.com/promptctl/cc-candybar/commit/ae4c1a8873361d7f36eba218a3d25fa8292c74f6))
+
 ## [1.389.0](https://github.com/promptctl/cc-candybar/compare/v1.388.0...v1.389.0) (2026-12-29)
 
 ### Features
