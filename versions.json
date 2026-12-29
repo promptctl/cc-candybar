@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1375",
-      "ref": "refs/pull/1375/merge",
-      "sha": "fc972fce25ddb511ccb2bc09062a4c1f6e926049",
-      "timestamp": "2026-12-29T14:14:13.032Z",
-      "commits": [
-        {
-          "sha": "fc972fce25ddb511ccb2bc09062a4c1f6e926049",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:11:30-07:00",
-          "message": "Merge bfdd95de1842b2b7d02f32f2122f531c45665ff6 into a35605eb930fcffc5b32150b913c8a465de24736\n"
-        },
-        {
-          "sha": "bfdd95de1842b2b7d02f32f2122f531c45665ff6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:11:28-07:00",
-          "message": "Merge branch 'main' into motion/third-tranche"
-        },
-        {
-          "sha": "5c2b48fbf42d426dc0f4c4ecaba43500753ce842",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:02:18-07:00",
-          "message": "docs(motion): plan Glasswing and bind the third tranche to its review\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a35605eb930fcffc5b32150b913c8a465de24736",
-      "timestamp": "2026-12-29T13:58:42.344Z",
+      "sha": "8c143cc386c2d521a49ef5880b5b148edecd3fe6",
+      "timestamp": "2026-12-29T14:20:37.410Z",
       "commits": [
         {
-          "sha": "a35605eb930fcffc5b32150b913c8a465de24736",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T13:54:45Z",
-          "message": "chore(release): set `package.json` to 1.395.1\n\n## [1.395.1](https://github.com/promptctl/cc-candybar/compare/v1.395.0...v1.395.1) (2026-12-29)\n\n### Bug Fixes\n\n* **bar:** enable WebKit Shatter by default and keep menu controls fitted ([033c5ad](https://github.com/promptctl/cc-candybar/commit/033c5ad2a9883435c5e4feccd3dca1a4832cf424))\n"
+          "sha": "8c143cc386c2d521a49ef5880b5b148edecd3fe6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:17:59-07:00",
+          "message": "docs(motion): plan Glasswing and bind the third tranche to review (#1375)\n\ndocs(motion): plan Glasswing and bind the third tranche to its review"
         }
       ]
     },
