@@ -1,4 +1,4 @@
-import { createTimedWorld, Region } from "@promptctl/candymotion";
+import { accepted, createTimedWorld, Region } from "@promptctl/candymotion";
 import {
   assembly,
   type Body,
@@ -47,6 +47,18 @@ for (const reverse of [false, true]) {
   }
   const { state, read, costs } = install(one);
   const peer = install(two);
+  const mountKey = Symbol("mount");
+  let measurements = 0;
+  result(
+    w.watch(
+      [accepted(state, (f) => f.connection, Object.is)],
+      (lookup) => {
+        measurements++;
+        return !!lookup(mountKey);
+      },
+      () => {},
+    ),
+  );
   const stale = read().member(right.id)!;
   result(w.set(state, { kind: "replace", id: stale, body: right }));
   result(w.time.advance(4));
@@ -56,7 +68,7 @@ for (const reverse of [false, true]) {
   const other = peer.read().member(right.id)!;
   const mount = {
     kind: "fasten",
-    key: Symbol("mount"),
+    key: mountKey,
     a: anchor(a, 1),
     b: anchor(b, -1),
     angle: 0,
@@ -103,6 +115,8 @@ for (const reverse of [false, true]) {
   expect(read().get(a)!.vx, 1);
   expect(read().get(b)!.vx, 1);
   expect(peer.read().get(other)!.vx, 0.5);
+  if (measurements !== 2)
+    throw Error("unrelated body replacement woke connection observer");
   result(w.dispose());
   if (held.a.x !== 1 || joined.get(a)!.vx !== 1.5 || joined.get(b)!.vx !== 0.5)
     throw Error("lost admission reading");

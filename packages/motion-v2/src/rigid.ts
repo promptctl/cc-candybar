@@ -225,7 +225,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
     new Map(prior?.current.moving),
     new Map(prior?.current.still),
     names.get.bind(names),
-    lookup(links),
+    prior?.current.value.connection ?? lookup(links),
   );
   const engine = {
     simulation: recoverable(rapier.World, world, integrate),

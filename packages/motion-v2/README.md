@@ -1228,6 +1228,8 @@ the two ends while connected.
 The edit preserves both poses and velocities. Rapier reconciles the anchors
 on its next step, even if the bodies were asleep. Read `frame.connection(key)`
 for the accepted anchors, contact choice and the connection's own identity.
+Select the lookup function `frame.connection` with `Object.is` to observe
+connection changes independently of body membership or motion.
 A required body cannot be removed or replaced alone. The same body may
 participate in several independently authored connections.
 
