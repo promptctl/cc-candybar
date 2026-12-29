@@ -8,7 +8,7 @@ import {
   clearance,
   type Picture,
 } from "./rapier-stage.js";
-import { block, supported, copyStrike, strike } from "./rapier-fixture.js";
+import { block, copyStrike, strike } from "./rapier-fixture.js";
 import { result } from "./result.js";
 
 const R = await loadRapier();
@@ -122,14 +122,13 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   const panel = stage(installed, 0);
   result(panel.advance(530));
   const paints: Picture[] = [];
-  const container =
-    typeof document === "undefined" ? undefined : document.createElement("div");
+  const container = globalThis.document?.createElement("div");
   if (container) {
     container.style.cssText =
       "width:960px;height:480px;position:absolute;left:-1100px";
-    document.body.append(container);
+    container.ownerDocument.body.append(container);
   }
-  const display = container && presenter(container, supported.bodies);
+  const display = container && presenter(container, panel.shapes);
   const painted: string[] = [];
   function draw(p: Picture) {
     paints.push(p);
@@ -146,7 +145,12 @@ if (run("visible") !== reference || run("interrupt") !== reference)
       480 * 0.81 - 120 * (y + 0.6 * Math.sin(angle) + 0.165 * Math.cos(angle));
     const pixel = canvas
       .getContext("2d")!
-      .getImageData(px * devicePixelRatio, py * devicePixelRatio, 1, 1).data;
+      .getImageData(
+        px * globalThis.devicePixelRatio,
+        py * globalThis.devicePixelRatio,
+        1,
+        1,
+      ).data;
     if (
       pixel.join() !== "55,39,27,255" ||
       canvas.dataset.tick !== String(p.tick) ||

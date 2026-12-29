@@ -1014,6 +1014,43 @@ two-view and irregular trials, checks the projected mark at two scales and
 prints work counts. The package tests run the same trials in Node without
 creating any DOM elements.
 
+### Follow a printed mark through two landings
+
+Run `npm --prefix packages/motion-v2 run demo` in the checkout. Open
+[Marked plate](http://127.0.0.1:4173/?study). A downward 12 N s impulse at
+the blue dot starts the plate turning. Watch the notch as it falls.
+The first solved landing is at tick 60. After the plate settles at 425,
+click **Strike** for an upward 24 N s impulse at the same point. It lands
+72 ticks after the strike, then settles on another side. **Withdraw** removes
+the plate and leaves the floor. **Reset** starts a fresh installation.
+
+Try [red ink](http://127.0.0.1:4173/?study&ink=red). In the browser console,
+`await import("/app/rapier-print.js")` checks the actual pixels for both
+colours during rotation and checks that the mark clears on withdrawal.
+It compares two views that skip frames
+and change rate with a headless run on the same physical ticks.
+
+Run `npm --prefix packages/motion-v2 test` for the clean installed examples.
+The package test compiles and runs the geometry consumer before it installs
+the Rapier fork.
+
+- `example/marked-cut.ts` recovers the original ink on the only surviving
+  front that contains the printed spot. In `example/print.ts` moving the
+  drawing 10 units to the right leaves the source at (3.5, 2).
+- `example/rapier-landing.ts` installs the plate using its source geometry.
+  The physical setup has no canvas or host timer. `example/rapier-study.ts`
+  supplies its accepted readings to the same presenter used for the box.
+- `example/rapier-coupon.ts` also cuts a 2 m square from a 4 by 2 m blank.
+  At unit density a horizontal force of 8 N over 10 ms gives 0.02 m/s.
+  Moving the point from 0.5 m above centre to 0.5 m below reverses the
+  spin from −0.015 to +0.015 rad/s. On the notched plate, moving just the
+  dot from x = 3.5 to x = 3.125 changes the first spin from −24/71 to
+  +3/71 rad/s. Both plates fall at 2.1 m/s after that first step.
+- `example/rapier-rehearsal.ts` refuses the first solved landing and
+  retries without adding time. The two accepted flights use 832 native
+  steps with 693 solved pair records. The refusal adds 60 native steps
+  including replay. An intervening 360000 idle ticks add none.
+
 ## Locate material in a flat part
 
 In `example/region.ts`, construct `new Region(frame, contours)` directly

@@ -1,16 +1,15 @@
+import { pair, outline } from "./rapier-pair.js";
+export { impacts, type PartPicture } from "./rapier-pair.js";
 import { pictures } from "./pictures.js";
 import {
   createTimedWorld,
   cut,
   materialFrame,
   measure,
-  type Sample,
-  type Tick,
 } from "@promptctl/candymotion";
 import {
   assembly,
   captureLoad,
-  type AssemblyFrame,
   type Body,
   type BodyId,
   type BodyImpulse,
@@ -23,7 +22,11 @@ const region = cut(plate, at(2, 0), at(2, 1)).find(
   (p) => measure(p.region).centroid.x > 2,
 )!.region;
 export const local = materialFrame(measure(region).centroid, 1);
-export const mark = local.metres(at(3.5, 2));
+const shape = outline(region, at(3.5, 2), local.metres, "#22221c", {
+  width: 10,
+  height: 9.6,
+});
+export const mark = shape.mark;
 export const part = {
   id: Symbol("piece"),
   x: 0,
@@ -64,23 +67,11 @@ export function drop(
   const id = initial.member(part.id)!,
     base = initial.member(platform.id)!;
   const control = playback(world.time, start);
-  function picture({
-    tick,
-    revision,
-    result: frame,
-  }: Sample<AssemblyFrame> & { tick: Tick }) {
-    return {
-      tick: tick.value,
-      revision,
-      box: frame.get(id),
-      support: frame.get(base),
-      contacts: frame.contacts,
-    };
-  }
-  const frames = pictures(world, state, picture);
+  const frames = pictures(world, state, pair(id, base));
   return {
     ...control,
     ...frames,
+    shapes: [shape, platform.shape] as const,
     world,
     state,
     solver,
@@ -92,35 +83,6 @@ export function drop(
     }),
     dispose() {
       result(world.dispose());
-    },
-  };
-}
-export type PartPicture = ReturnType<ReturnType<typeof drop>["read"]>;
-
-export const outline = {
-  contours: region.contours.map((loop) => loop.map((p) => local.metres(p))),
-  mark,
-  span: { width: 10, height: 9.6 },
-};
-export function impacts() {
-  let response: number | undefined;
-  return {
-    record({
-      contacts,
-      box,
-      support,
-    }: Pick<PartPicture, "contacts" | "box" | "support">) {
-      const began = contacts.find(
-        (c) =>
-          c.kind === "solved" &&
-          c.began &&
-          ((c.from === box?.id && c.to === support?.id) ||
-            (c.to === box?.id && c.from === support?.id)),
-      );
-      if (began) response = began.interval.end.value;
-    },
-    get response() {
-      return response;
     },
   };
 }

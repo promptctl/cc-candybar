@@ -14,6 +14,7 @@ interface Vertex {
 interface Outline {
   readonly contours: ReadonlyArray<readonly Vertex[]>;
   readonly mark: Vertex;
+  readonly ink: string;
   readonly span: { width: number; height: number };
 }
 interface Drawing {
@@ -135,7 +136,7 @@ export function presenter(
         c.translate(shape.mark.x * scale, -shape.mark.y * scale);
         c.beginPath();
         c.arc(0, 0, scale * 0.155, 0, Math.PI * 2);
-        c.fillStyle = "#22221c";
+        c.fillStyle = shape.ink;
         c.fill();
         c.strokeStyle = "#fff7cd";
         c.stroke();
@@ -174,7 +175,11 @@ export function presenter(
       c.fillText("01", -a + 15, b - 15);
     });
   }
-  return { draw, dispose: () => canvas.remove() };
+  return {
+    draw,
+    canHighlight: "contours" in shape,
+    dispose: () => canvas.remove(),
+  };
 }
 
 // A slow display can skip intermediate pictures. The independent recorder
