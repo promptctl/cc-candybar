@@ -48,12 +48,12 @@ function run(mode: "control" | "sample" | "prepared" | "stale") {
       boxes(
         {
           receive: d.receive,
-          admit<T>(allocate: () => Location<T>) {
-            return d.admit(() => {
+          admit<T, E = never>(allocate: () => Location<T, T | E>) {
+            return d.admit<T, E>(() => {
               const actual = allocate();
               return {
                 ...actual,
-                prepare(next: T) {
+                prepare(next: T | E) {
                   actions.push("prepare");
                   const staged = actual.prepare(next);
                   return {
@@ -410,7 +410,7 @@ for (const impulses of [
 
 // Keep the body's prior momentum out of the reduction. At 0.1 m/s even
 // rounding from an exactly neutral pair can make the body go to sleep.
-function volley(vx: number, blows: readonly (readonly [number, number])[]) {
+function volley(vx: number, blows: ReadonlyArray<readonly [number, number]>) {
   const w = createTimedWorld(Symbol(), step);
   const [state, owner] = result(
     w.edit((d) =>

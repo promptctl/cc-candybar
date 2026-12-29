@@ -19,13 +19,13 @@ export interface Prepared<T> extends Read<T> {
   readonly publish: () => undefined;
   readonly discard?: () => undefined;
 }
-export interface Stored<T> extends Read<T> {
-  readonly prepare: (next: T) => Prepared<T>;
+export interface Stored<T, Next = T> extends Read<T> {
+  readonly prepare: (next: Next) => Prepared<T>;
 }
 
 // A provider resolves the member at use time, including after relocation.
 // Preparation leaves live data alone. Publish and retire complete synchronously.
-export type Location<T> = Stored<T> &
+export type Location<T, Next = T> = Stored<T, Next> &
   Retire & {
     // The accepted reading contains all state needed by a fresh allocation.
     readonly continuation?: { readonly exact: (saved: T) => T };
@@ -37,7 +37,7 @@ export interface Source<T> extends Read<T> {
 export interface Retainable<T> extends Source<T> {
   readonly copy?: (sample: unknown) => T;
 }
-export type Storage<T> = Stored<T> & Retainable<T>;
+export type Storage<T, Next = T> = Stored<T, Next> & Retainable<T>;
 export function source<T>(select: () => () => T): Source<T> {
   return { select, read: () => select()() };
 }
@@ -74,7 +74,10 @@ export interface Inlet<Q> {
   readonly receive: (amount: Q) => void;
 }
 export type Receiving<W extends symbol, Q> = Access<W, Retire & Inlet<Q>>;
-export type Reference<W extends symbol, T> = Access<W, Location<T>>;
+export type Reference<W extends symbol, T, Next = T> = Access<
+  W,
+  Location<T, Next>
+>;
 
 declare const capacity: unique symbol;
 export type Claimable<W extends symbol> = Reading<W, unknown> & {
@@ -132,7 +135,9 @@ export function registry<W extends symbol>() {
   const emits = (target: object) => lookup.get(target)?.kind === "producer";
   let sequence = 0;
 
-  function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
+  function value<T, Next = T>(
+    ref: Reference<W, T, Next>,
+  ): Storage<T, Next> | undefined;
   function value<T>(ref: Reading<W, T>): Retainable<T> | undefined;
   function value(ref: object) {
     const entry = lookup.get(ref);

@@ -605,7 +605,7 @@ function open<W extends symbol, Timed extends boolean = false>(
       return one(allocate, (draft) => draft.admit(allocate));
     },
 
-    set<T>(target: Reference<W, T>, next: NoInfer<T>) {
+    set<T, Next = T>(target: Reference<W, T, Next>, next: NoInfer<Next>) {
       return change(target, (edit) => edit.set(target, next));
     },
 

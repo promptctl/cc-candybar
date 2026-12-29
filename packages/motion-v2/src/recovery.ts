@@ -11,10 +11,10 @@ export function recoverable<T>(
   integrate: (world: World, input: T) => void,
 ) {
   let live = initial;
-  let base = 0;
+  let accepted = 0;
   let saved: Uint8Array | undefined;
   const attempts: T[] = [];
-  function restore(data: Uint8Array, count: number) {
+  function replay(data: Uint8Array, count: number) {
     const restored = native.restoreSnapshot(data);
     try {
       for (const entry of attempts.slice(0, count)) integrate(restored, entry);
@@ -22,20 +22,30 @@ export function recoverable<T>(
       restored.free();
       throw error;
     }
-    live.free();
-    live = restored;
-    attempts.length = count;
+    return restored;
   }
   return {
+    // A topology proposal may follow an uncommitted step. Copy only
+    // the accepted branch and leave both history and native state intact.
+    copy() {
+      return saved && attempts.length !== accepted
+        ? replay(saved, accepted)
+        : native.restoreSnapshot(live.takeSnapshot());
+    },
+    publish() {
+      accepted = attempts.length;
+    },
     step<Reading>(
-      accepted: number,
       seconds: number,
       input: T,
       measure: (world: World) => Reading,
     ): LostState | { kind: "advanced"; reading: Reading } {
-      if (saved && accepted !== base + attempts.length) {
+      if (saved && accepted !== attempts.length) {
         try {
-          restore(saved, accepted - base);
+          const restored = replay(saved, accepted);
+          live.free();
+          live = restored;
+          attempts.length = accepted;
         } catch (error) {
           return { kind: "lost state", error };
         }
@@ -44,7 +54,7 @@ export function recoverable<T>(
         if (!saved || attempts.length === 128) {
           live.timestep = seconds;
           saved = live.takeSnapshot();
-          base = accepted;
+          accepted = 0;
           attempts.length = 0;
         }
         attempts.push(input);

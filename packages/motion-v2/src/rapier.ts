@@ -15,6 +15,10 @@ export function loadRapier(): Promise<typeof rapier> {
 
 export {
   boxes,
+  assembly,
+  type Body,
+  type BodyEdit,
+  type Assembly,
   type Box,
   type Scene,
   type Frame,

@@ -10,7 +10,10 @@ import type {
 } from "./access.js";
 
 export interface Writes<W extends symbol> {
-  set<T>(target: Reference<W, T>, next: NoInfer<T>): undefined;
+  set<T, Next = T>(
+    target: Reference<W, T, Next>,
+    next: NoInfer<Next>,
+  ): undefined;
   patch<T, V>(
     target: Reference<W, T>,
     selection: Patch<NoInfer<T>, V>,
