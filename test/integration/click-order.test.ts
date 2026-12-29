@@ -68,7 +68,6 @@ function setup(
   const parts = {
     clock,
     payloadProviders: {},
-    frameFeeds: { latest: () => null },
     log: (_level: string, line: string) => events.push(line),
     ...host,
   } as unknown as DaemonParts;

@@ -1137,7 +1137,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
   // Pin the shared WebKit view's terminal dimensions to its actual owner.
   // Every statusline client still receives its own presentation and links.
-  function displayRequest(session: SessionId) {
+  function displayRequest(session: SessionId, pid?: number) {
+    if (pid !== undefined) return processRequests.latest(session, pid);
     const bound = barSelection.bound();
     return bound?.session === session
       ? processRequests.latest(session, bound.pid)

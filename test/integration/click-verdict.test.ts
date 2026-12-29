@@ -75,7 +75,6 @@ function host(
   const parts = {
     clock: systemTimekeeper,
     payloadProviders: {},
-    frameFeeds: { latest: () => null },
     // No renderer by the link's name is live, as the daemon says it.
     rendererForClick: (name: string): ClickTarget =>
       failureOf(

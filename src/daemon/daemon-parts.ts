@@ -104,7 +104,10 @@ export interface DaemonParts {
   // [LAW:single-enforcer] The daemon's one owner of every declared source's
   // runs, which the stats reply reads.
   readonly sourceRuns: SourceRuns;
-  readonly displayRequest: (session: SessionId) => CheckedRenderRequest | null;
+  readonly displayRequest: (
+    session: SessionId,
+    pid?: number,
+  ) => CheckedRenderRequest | null;
   readonly processRequests: ProcessRequests;
   readonly frameFeeds: FrameFeeds<CheckedRenderRequest>;
   readonly limits: LimitsHandle;

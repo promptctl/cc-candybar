@@ -1448,12 +1448,7 @@ async function handleClick(
                 ? null
                 : parts.sessionBook.contextOf(
                     admitted.session,
-                    source?.pid === undefined
-                      ? parts.displayRequest(admitted.session)
-                      : parts.processRequests.latest(
-                          admitted.session,
-                          source.pid,
-                        ),
+                    parts.displayRequest(admitted.session, source?.pid),
                   ),
           },
         },
