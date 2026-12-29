@@ -7,6 +7,7 @@ import {
 } from "@promptctl/candymotion/rapier";
 import { counted, nativeCost } from "./rapier-counters.js";
 import { R } from "./rapier-load.js";
+import { pair } from "./rapier-duet.js";
 import { gap, sign } from "./rapier-mount.js";
 import { step } from "./drive.js";
 import { result } from "./result.js";
@@ -18,7 +19,17 @@ for (const reverse of [false, true]) {
   const trial = sign(R, 10, "pin", reverse);
   const { read, key, a, b, world } = trial;
   const bracket = read().get(a);
+  const display = pair(trial, 0);
   result(world.time.advance(10));
+  const shown = display.read();
+  if (
+    shown.a !== bracket ||
+    shown.b !== read().get(b) ||
+    shown.tick !== 10 ||
+    shown.revision !== world.revision ||
+    shown.joint.y !== 1
+  )
+    throw Error("display depends on joint order");
   if (
     !(
       read().get(a) === bracket &&

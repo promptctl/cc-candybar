@@ -76,6 +76,8 @@ function mount(
           : { ...ends, kind: "fasten", angle: swap ? -angle : angle },
       ),
     );
+    const link = read().connection(key)!;
+    return swap ? link.b : link.a;
   }
   function strike(x: number, y: number, dx: number, dy: number) {
     function submit(d: Pick<TimedEdit<symbol>, "submit">) {
@@ -110,8 +112,13 @@ export function sign(
     -10,
     reverse,
   );
-  trial.attach(0, 0.5, link === "pin" ? "pin" : Math.PI / 2, reverse);
-  return { ...trial, ...trial.strike(1, 0.5, 0, 2) };
+  const mark = trial.attach(
+    0,
+    0.5,
+    link === "pin" ? "pin" : Math.PI / 2,
+    reverse,
+  );
+  return { ...trial, mark, ...trial.strike(1, 0.5, 0, 2) };
 }
 
 export function corners(
@@ -133,9 +140,10 @@ export function corners(
     0,
     reverse,
   );
-  trial.attach(0.5, -0.5, link === "pin" ? "pin" : 0);
+  const mark = trial.attach(0.5, -0.5, link === "pin" ? "pin" : 0);
   return {
     ...trial,
+    mark,
     ...trial.strike(c - s / 2, s + c / 2, -2 * s, 2 * c),
   };
 }
