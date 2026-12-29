@@ -1,3 +1,9 @@
+## [1.393.0](https://github.com/promptctl/cc-candybar/compare/v1.392.0...v1.393.0) (2026-12-29)
+
+### Features
+
+* **bar:** animate WebKit startup and menu changes with Shatter ([e1f63b5](https://github.com/promptctl/cc-candybar/commit/e1f63b5ecf105484b2a05448ca2c367448422901))
+
 ## [1.392.0](https://github.com/promptctl/cc-candybar/compare/v1.391.1...v1.392.0) (2026-12-29)
 
 ### Features
