@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1382",
-      "ref": "refs/pull/1382/merge",
-      "sha": "dc8d4ca76cceb997fd47a55e5ee3bcc59ae43b5c",
-      "timestamp": "2026-12-29T20:21:25.581Z",
-      "commits": [
-        {
-          "sha": "dc8d4ca76cceb997fd47a55e5ee3bcc59ae43b5c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:18:26-07:00",
-          "message": "Merge f8de7d53f2510ff98bd8e4315e12777277909fe0 into 4350f5f7efc94f943fdeda19f03b6dccd7a9749a\n"
-        },
-        {
-          "sha": "f8de7d53f2510ff98bd8e4315e12777277909fe0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:18:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/grain-membership\n"
-        },
-        {
-          "sha": "90d42f5b39b536c35740baad90fddf435f4a19f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:17:52-07:00",
-          "message": "refactor(motion): publish only the result offered by the live owner\n"
-        },
-        {
-          "sha": "fef54ae0def9c5339b6a625153b9e8d2f911864b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:15:40-07:00",
-          "message": "refactor(motion): share untouched grain blocks across proposals\n"
-        },
-        {
-          "sha": "fa8620c46b8e4713858c5d95bc71c6fe52deb38f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:13:36-07:00",
-          "message": "feat(motion): route pending displacements through live grain membership\n"
-        },
-        {
-          "sha": "2ea0db3ca0ee1151b82baa1c579e039e1c49c590",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:09:41-07:00",
-          "message": "refactor(motion): bind wind samples to live grains across allocations\n"
-        },
-        {
-          "sha": "883c2e3432602c46f31ba0bb83ef3c53c8f2e13d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:07:32-07:00",
-          "message": "refactor(motion): issue body and grain lifetimes separately from storage\n"
-        },
-        {
-          "sha": "491ec5d91c6470a6456d53558331af803bb756eb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T13:04:31-07:00",
-          "message": "feat(motion): keep issued grains alive after their emitter leaves\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4350f5f7efc94f943fdeda19f03b6dccd7a9749a",
-      "timestamp": "2026-12-29T20:09:56.969Z",
+      "sha": "3f8c2f270d7043cb66066cb0907c95df3ae7a7fe",
+      "timestamp": "2026-12-29T20:27:48.326Z",
       "commits": [
         {
-          "sha": "4350f5f7efc94f943fdeda19f03b6dccd7a9749a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T20:06:21Z",
-          "message": "chore(release): set `package.json` to 1.401.0\n\n## [1.401.0](https://github.com/promptctl/cc-candybar/compare/v1.400.0...v1.401.0) (2026-12-29)\n\n### Features\n\n* **motion:** split a moving plate while keeping its material attachments ([#1381](https://github.com/promptctl/cc-candybar/issues/1381)) ([06f4995](https://github.com/promptctl/cc-candybar/commit/06f4995d7facc9424d0f647c5be12b53f9fd743d))\n"
+          "sha": "3f8c2f270d7043cb66066cb0907c95df3ae7a7fe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T13:25:07-07:00",
+          "message": "feat(motion): address live grains through compaction and retry (#1382)\n\n* feat(motion): keep issued grains alive after their emitter leaves\n\n* refactor(motion): issue body and grain lifetimes separately from storage\n\n* refactor(motion): bind wind samples to live grains across allocations\n\n* feat(motion): route pending displacements through live grain membership\n\n* refactor(motion): share untouched grain blocks across proposals\n\n* refactor(motion): publish only the result offered by the live owner"
         }
       ]
     },
