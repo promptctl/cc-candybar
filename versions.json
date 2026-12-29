@@ -2,130 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1360",
-      "ref": "refs/pull/1360/merge",
-      "sha": "dde428909ff350272450928133494e8305d7ea20",
-      "timestamp": "2026-12-29T00:02:06.668Z",
-      "commits": [
-        {
-          "sha": "dde428909ff350272450928133494e8305d7ea20",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T23:58:40Z",
-          "message": "Merge 4ae66ad29ef0bacce80088d9f6cf6670b6e1db1e into 3f2c72f4d30ae91028798432de4ec1b9c1131e8a\n"
-        },
-        {
-          "sha": "4ae66ad29ef0bacce80088d9f6cf6670b6e1db1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:58:29-07:00",
-          "message": "fix(motion): retain exact wall directions and measure relocated triangles\n"
-        },
-        {
-          "sha": "17746450c992664a02fa1d59b8a0e3cb8be7e33f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:51:50-07:00",
-          "message": "fix(motion): convert geometric ratios at the precision of their result\n"
-        },
-        {
-          "sha": "ce2a4035cd5c729dcf9dac7cb542ca41a62ef284",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:51:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/planar-regions\n"
-        },
-        {
-          "sha": "963393a587b7ccdfa2b0ed051451da73b55b88b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:50:20-07:00",
-          "message": "test(motion): separate physical row reads from evaluations and buffer copies\n"
-        },
-        {
-          "sha": "4462270b454673562bdcea7686e9895329bb0fb9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:49:15-07:00",
-          "message": "feat(motion): track selected material changes across live packed edits\n"
-        },
-        {
-          "sha": "aee857d2cde2553ba2a58d27a6b8a691c1daab14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:46:29-07:00",
-          "message": "refactor(motion): let area readers omit all first moments\n"
-        },
-        {
-          "sha": "c014e189f9e4fc7166ae0a9fa6398313572b3892",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:45:40-07:00",
-          "message": "fix(motion): preserve small islands and local moments in signed sums\n"
-        },
-        {
-          "sha": "259608f8b1b155684fd3fd8c4dfbed813f5f9ad7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:44:40-07:00",
-          "message": "feat(motion): measure material area and centroid in a selected frame\n"
-        },
-        {
-          "sha": "455185fffc189bcf2c4c1adc820117537d988c6d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:44:00-07:00",
-          "message": "refactor(motion): share finite wall and nesting rules across planar queries\n"
-        },
-        {
-          "sha": "c2831166c8a63adfb8a3e03351d8c2ba6bd294bf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:43:17-07:00",
-          "message": "fix(motion): distinguish a material corner before normalizing its walls\n"
-        },
-        {
-          "sha": "32a665eda016772147c30cb2fc3d3ef1a2357ac1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:42:42-07:00",
-          "message": "feat(motion): return outward directions and both corner choices\n"
-        },
-        {
-          "sha": "6834fc42343f4e18a4ce6efd685530b3dce97fbd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:41:56-07:00",
-          "message": "refactor(motion): select a coordinate frame before reading its vertices\n"
-        },
-        {
-          "sha": "deb952b61636be65eb1d3814de1fb7efa0b73761",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:41:06-07:00",
-          "message": "fix(motion): use one robust orientation for contour validity and selection\n"
-        },
-        {
-          "sha": "159d6b136fe3f339bb2736f6e145294a144a0ac2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:38:54-07:00",
-          "message": "feat(motion): identify planar material, voids and boundaries in a selected frame\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "3f2c72f4d30ae91028798432de4ec1b9c1131e8a",
-      "timestamp": "2026-12-28T23:46:23.993Z",
+      "sha": "2272f4132158ac8e9ab44f688bcba0d60cb1a6b8",
+      "timestamp": "2026-12-29T00:06:19.041Z",
       "commits": [
         {
-          "sha": "3f2c72f4d30ae91028798432de4ec1b9c1131e8a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T23:43:18Z",
-          "message": "chore(release): set `package.json` to 1.383.0\n\n## [1.383.0](https://github.com/promptctl/cc-candybar/compare/v1.382.0...v1.383.0) (2026-12-28)\n\n### Features\n\n* **motion:** run a supported box on our Rapier fork with recoverable steps ([#1359](https://github.com/promptctl/cc-candybar/issues/1359)) ([da6dc70](https://github.com/promptctl/cc-candybar/commit/da6dc70d893a6fe085151b5ee4a996077bfe7150))\n"
+          "sha": "2272f4132158ac8e9ab44f688bcba0d60cb1a6b8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T17:03:38-07:00",
+          "message": "feat(motion): measure and observe planar regions with holes and islands (#1360)\n\n* feat(motion): identify planar material, voids and boundaries in a selected frame\n\n* fix(motion): use one robust orientation for contour validity and selection\n\n* refactor(motion): select a coordinate frame before reading its vertices\n\n* feat(motion): return outward directions and both corner choices\n\n* fix(motion): distinguish a material corner before normalizing its walls\n\n* refactor(motion): share finite wall and nesting rules across planar queries\n\n* feat(motion): measure material area and centroid in a selected frame\n\n* fix(motion): preserve small islands and local moments in signed sums\n\n* refactor(motion): let area readers omit all first moments\n\n* feat(motion): track selected material changes across live packed edits\n\n* test(motion): separate physical row reads from evaluations and buffer copies\n\n* fix(motion): convert geometric ratios at the precision of their result\n\n* fix(motion): retain exact wall directions and measure relocated triangles"
         }
       ]
     },
