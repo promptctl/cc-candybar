@@ -106,14 +106,14 @@ export function captureSurfacePoint<R extends symbol>(
 // [LAW:one-source-of-truth] Exact coordinates can differ even when their
 // displayed numbers coincide. The two sides of a seam can also carry
 // distinct faces at exactly the same position.
-export function sameSurfacePoint(
-  a: SurfacePoint<symbol>,
-  b: SurfacePoint<symbol>,
+export function sameSurfacePoint<A extends symbol, B extends symbol>(
+  a: SurfacePoint<A>,
+  b: SurfacePoint<B>,
 ): boolean {
   const left = captureSurfacePoint(a);
   const right = captureSurfacePoint(b);
   return (
-    left.face.representation === right.face.representation &&
+    Object.is(left.face.representation, right.face.representation) &&
     left.face.id === right.face.id &&
     compare(left.local, right.local) === 0
   );

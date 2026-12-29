@@ -214,6 +214,12 @@ function refused(read: () => unknown) {
   }
   throw Error("accepted a foreign representation");
 }
+if (sameSurfacePoint(pin, rightSample)) throw Error("different frames");
+const mixed = { face: front, local: rightSample.local };
+// @ts-expect-error The second point must carry its own face's coordinates.
+refused(() => sameSurfacePoint(pin, mixed));
+// @ts-expect-error The same requirement applies to the first point.
+refused(() => sameSurfacePoint(mixed, pin));
 refused(() => dynamic.sourceAt({ ...rightSample, face: replaced }));
 refused(() =>
   dynamic.survivors({ ...pin, local: { ...pin.local, frame: replacement } }),
