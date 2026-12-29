@@ -1,5 +1,6 @@
 import {
   elements,
+  elevation,
   displayClock,
   debris,
   pixelsPerMetre,
@@ -16,14 +17,18 @@ import {
   lamp,
   signal,
   type Device,
+  type Frame,
+  type DisplayClock,
   type Stop,
   type Ink,
+  type ColorRange,
 } from "@promptctl/motion";
 import { cellLen } from "@promptctl/rich-js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
-import type { PanelRow } from "../render/picture.js";
+import type { PanelRow, PanelRun } from "../render/picture.js";
 import { motionOf } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
+import { labels, hitRun, colors, ranges } from "./labels.js";
 import { styleOf } from "./rows.js";
 
 let shared: Promise<Device> | undefined;
@@ -62,8 +67,9 @@ export interface Effect {
 export function controls(
   bar: HTMLElement,
   gpu: Device,
-  accepted: () => void,
+  accepted: (frame: Frame<string>) => void,
   failed: (error: Error) => void,
+  display: DisplayClock = bar.ownerDocument.defaultView!,
 ) {
   const doc = bar.ownerDocument;
   const source = doc.createElement("div");
@@ -71,7 +77,7 @@ export function controls(
   bar.append(source);
   const win = doc.defaultView!;
   const reduced = win.matchMedia("(prefers-reduced-motion: reduce)");
-  const clock = displayClock(win);
+  const clock = displayClock(display);
   // Rebase before changing preview rate so the solver never sees time jump.
   let origin = clock.performance.now(),
     date = origin,
@@ -88,13 +94,29 @@ export function controls(
   const world = motion(layout, gpu, () => {});
   const bottom = signal(0);
   world.use(debris({ bottom }));
-  const nodes = new Map<
-    string,
-    { button: HTMLButtonElement; stop: Stop; target: Control }
-  >();
+  interface Segment {
+    owner: string;
+    row: number;
+    role: PanelRow["role"];
+    labels: Array<{
+      button: HTMLButtonElement;
+      runs: readonly PanelRun[];
+      target(u: number): Control;
+    }>;
+    lettering?: Ink;
+  }
+  const nodes = new Map<string, Segment & { stop: Stop }>();
   let selection = 0;
   let end: Stop | undefined;
-  let ink: Map<string, Ink> | undefined;
+  const exclusions = signal<ReadonlySet<string>>(new Set());
+  // The old bar can still be flying through a newly opened menu. Put
+  // controls one pixel above it for both rendering and hit testing.
+  world.select(exclusions, (keys) =>
+    [...keys].flatMap((key) => [
+      instant(key),
+      elevation(key, 1 / pixelsPerMetre),
+    ]),
+  );
   const lights = new Map<
     string,
     {
@@ -196,7 +218,7 @@ export function controls(
       failed(state.error);
     if (state.state === "current") {
       waiting = false;
-      accepted();
+      accepted(state.frame);
     }
   }
   const stop = world.presentation.subscribe(publish);
@@ -221,7 +243,19 @@ export function controls(
     // material below its last row has finished falling through the scene.
     bottom.set(bar.getBoundingClientRect().height / pixelsPerMetre);
     waiting = true;
-    layout.commit(String(selection), ink);
+    // Resolve system colors again on an appearance change, including
+    // when there is no new renderer frame to supply another sample.
+    const { color, backgroundColor } = win.getComputedStyle(bar);
+    const defaults = { color, backgroundColor };
+    const paint = new Map<HTMLButtonElement, readonly ColorRange[]>();
+    const ink = new Map<string, Ink>();
+    for (const [key, segment] of nodes) {
+      if (segment.lettering) ink.set(key, segment.lettering);
+      for (const { button, runs } of segment.labels)
+        if (runs.length > 1 && !button.classList.contains("blank"))
+          paint.set(button, ranges(runs, defaults));
+    }
+    layout.commit(String(selection), ink, paint);
     if (waiting && world.presentation.get().state === "current") publish();
   }
   function transition(id: string) {
@@ -240,7 +274,7 @@ export function controls(
       terminalWidth?: number,
       effect?: Effect,
     ) {
-      const keep = new Set<string>();
+      const segments = new Map<string, Segment>();
       blinking.clear();
       const start = effect !== currentEffect;
       if (start) {
@@ -258,8 +292,15 @@ export function controls(
               ? scramble({ seed: effect.seed, seconds: 0.55 })
               : undefined;
       }
-      ink = undefined;
-      const excluded: string[] = [];
+      const excluded = new Set<string>();
+      const participates = (role: PanelRow["role"], row: number) =>
+        !effect?.barRows ||
+        (role ? role === "bar" : effect.barRows.includes(row));
+      // Departures belong to the previous fit. A menu may close or move
+      // in the very update that starts a bar-only transition.
+      if (start && effect?.barRows)
+        for (const [key, node] of nodes)
+          if (!participates(node.role, node.row)) excluded.add(key);
       const moving = new Set<string>();
       const active = new Set<string>();
       const next = new Map<string, FittedWebMotion>();
@@ -279,7 +320,7 @@ export function controls(
           )
             traces.add(reading.trace.target);
         }
-      rows.forEach(({ runs }, y) => {
+      rows.forEach(({ runs, role }, y) => {
         let row = source.children.item(y) as HTMLElement | null;
         if (!row) {
           row = doc.createElement("div");
@@ -290,93 +331,51 @@ export function controls(
         row.style.paddingLeft = terminalWidth
           ? CLAUDE_STATUSLINE_INSET * terminalWidth + "px"
           : "";
-        const base = original[y]?.runs;
-        let index = 0,
-          offset = 0;
-        runs.forEach((run, x) => {
-          // Samples may split one control into several differently styled runs.
-          if (rows === original) index = x;
-          else {
-            while (base && index < base.length) {
-              const width = cellLen(base[index]!.text);
-              if (offset < width) break;
-              offset -= width;
-              index++;
-            }
-            offset += cellLen(run.text);
+        const base = original[y]?.runs ?? [];
+        const preview = participates(role, y);
+        const line = labels(y, runs, base, !!terminalWidth);
+        line.forEach((label, x) => {
+          const { index, text } = label;
+          const [run] = label.runs;
+          const owner = base[index];
+          const key = role === "menu" ? "@menu/" + label.owner : label.owner;
+          let segment = segments.get(key);
+          if (!segment) {
+            segment = {
+              owner: label.owner,
+              row: y,
+              role,
+              labels: [],
+              lettering: preview ? letters : undefined,
+            };
+            segments.set(key, segment);
+            if (!preview) excluded.add(key);
           }
-          const owner = base?.[index];
-          if (!run.text) return;
-          const key = y + "/" + x;
-          const reading = owner && motionOf(owner);
-          const prior = reading && readings.get(reading.key);
-          const changed =
-            reading && prior?.signal && revealSignal(prior.signal, reading);
-          const preview =
-            effect && (!effect.barRows || effect.barRows.includes(y));
-          if (effect?.barRows && !preview) excluded.push(key);
-          const response = changed && reading.signal?.on;
-          const effects =
-            response &&
-            response.from === prior?.signal?.value &&
-            response.to === reading?.signal?.value
-              ? response.effects
-              : undefined;
-          const flash =
-            !reduced.matches &&
-            !!(
-              (start && preview && effect.id === "flash") ||
-              (changed &&
-                (!effects ||
-                  effects.includes("flash") ||
-                  effects.includes("reflection"))) ||
-              (reading?.signal && traces.has(reading.signal.name))
-            );
-          const light = reading?.light;
-          if (light?.kind === "flow" && !reduced.matches && !effect) {
-            moving.add(key);
-            flow(key, light.beat, reading?.clock);
-          } else if (flash || light) {
-            active.add(key);
-            illuminate(
-              key,
-              light?.kind === "fill" ? light.fraction : 0.5,
-              light?.kind === "fill"
-                ? 0.0003 * light.fraction
-                : light?.kind === "flow"
-                  ? 0.00025
-                  : 0,
-              flash,
-            );
-          }
-          if (
-            !reduced.matches &&
-            ((start && preview && effect.id === "recoil") ||
-              effects?.includes("recoil"))
-          )
-            pushes.push(key);
-          const target = {
-            at: { row: y, run: index },
-            action: owner?.action ?? null,
-            clickable: !!owner?.clickable,
-          };
-          let bound = nodes.get(key);
-          if (!bound) {
-            const button = doc.createElement("button");
+          let button = row.children.item(x) as HTMLButtonElement | null;
+          if (!button) {
+            button = doc.createElement("button");
             row.append(button);
-            bound = { button, stop: layout.bind(key, button), target };
-            nodes.set(key, bound);
           }
-          keep.add(key);
-          bound.target = target;
-          const { button } = bound;
-          if (button.textContent !== run.text) button.textContent = run.text;
-          if (button.disabled === target.clickable)
-            button.disabled = !target.clickable;
+          const action = owner?.action;
+          segment.labels.push({
+            button,
+            runs: label.runs,
+            target: (u) => {
+              const run = hitRun(button, u, label, base);
+              return {
+                at: { row: y, run },
+                action: base[run]?.action ?? null,
+                clickable: !!base[run]?.clickable,
+              };
+            },
+          });
+          if (button.textContent !== text) button.textContent = text;
+          if (button.disabled === !!owner?.clickable)
+            button.disabled = !owner?.clickable;
           if (button.dataset.run !== String(index))
             button.dataset.run = String(index);
-          if (button.dataset.action !== target.action) {
-            if (target.action) button.dataset.action = target.action;
+          if (button.dataset.action !== action) {
+            if (action) button.dataset.action = action;
             else if (button.dataset.action) delete button.dataset.action;
           }
           const attrs = run.attrs.join(" ");
@@ -386,29 +385,88 @@ export function controls(
             (run.attrs.includes("blink") || run.attrs.includes("rapidBlink"))
           )
             blinking.set(button, run.attrs.includes("rapidBlink") ? 300 : 600);
+          const first = colors(run);
           const style = styleOf(run);
           Object.assign(button.style, style, {
-            backgroundColor:
-              style.backgroundColor === "transparent"
-                ? "Canvas"
-                : style.backgroundColor,
-            color: run.attrs.includes("dim")
-              ? "color-mix(in srgb, " + style.color + " 65%, Canvas)"
-              : style.color,
-            width: terminalWidth
-              ? cellLen(run.text) * terminalWidth + "px"
-              : "",
+            backgroundColor: first.background,
+            color: first.foreground,
+            textDecorationStyle: style.textDecorationStyle ?? "",
+            textDecorationColor: style.textDecorationColor ?? "",
+            width: terminalWidth ? cellLen(text) * terminalWidth + "px" : "",
           });
-          if (letters && preview) (ink ??= new Map()).set(key, letters);
         });
+        while (row.children.length > line.length) row.lastChild!.remove();
       });
-      for (const [key, item] of nodes)
-        if (!keep.has(key)) {
-          item.stop();
-          item.button.remove();
+      while (source.children.length > rows.length) source.lastChild!.remove();
+      // Release all changed bindings before a reflow can transfer a button
+      // to another placement. The physical key survives a new set of labels.
+      for (const [key, prior] of nodes) {
+        const current = segments.get(key);
+        if (
+          !current ||
+          current.labels.length !== prior.labels.length ||
+          prior.labels.some(
+            ({ button }, i) => button !== current.labels[i]!.button,
+          )
+        ) {
+          prior.stop();
           nodes.delete(key);
         }
-      while (source.children.length > rows.length) source.lastChild!.remove();
+      }
+      for (const [key, segment] of segments) {
+        const stop =
+          nodes.get(key)?.stop ??
+          layout.bind(
+            key,
+            segment.labels.map((l) => l.button),
+          );
+        nodes.set(key, { ...segment, stop });
+        const preview = participates(segment.role, segment.row);
+        const reading = next.get(segment.owner);
+        const prior = reading && readings.get(reading.key);
+        const changed =
+          reading && prior?.signal && revealSignal(prior.signal, reading);
+        const response = changed && reading.signal?.on;
+        const effects =
+          response &&
+          response.from === prior?.signal?.value &&
+          response.to === reading?.signal?.value
+            ? response.effects
+            : undefined;
+        const flash =
+          !reduced.matches &&
+          !!(
+            (start && preview && effect?.id === "flash") ||
+            (changed &&
+              (!effects ||
+                effects.includes("flash") ||
+                effects.includes("reflection"))) ||
+            (reading?.signal && traces.has(reading.signal.name))
+          );
+        const light = reading?.light;
+        if (light?.kind === "flow" && !reduced.matches && !effect) {
+          moving.add(key);
+          flow(key, light.beat, reading?.clock);
+        } else if (flash || light) {
+          active.add(key);
+          illuminate(
+            key,
+            light?.kind === "fill" ? light.fraction : 0.5,
+            light?.kind === "fill"
+              ? 0.0003 * light.fraction
+              : light?.kind === "flow"
+                ? 0.00025
+                : 0,
+            flash,
+          );
+        }
+        if (
+          !reduced.matches &&
+          ((start && preview && effect?.id === "recoil") ||
+            effects?.includes("recoil"))
+        )
+          pushes.push(key);
+      }
       for (const key of lights.keys())
         if (!active.has(key) && !lights.get(key)?.timer) removeLight(key);
       for (const key of flowing.keys()) if (!moving.has(key)) clearFlow(key);
@@ -419,9 +477,17 @@ export function controls(
       readings = next;
       const change = start && effect && transition(effect.id);
       if (change) {
-        end = world.use(change, ...excluded.map(instant));
+        end = world.use(change);
         selection++;
       }
+      // [LAW:single-enforcer] The active roster governs every admission,
+      // including new controls fitted after the preview began.
+      const before = exclusions.get();
+      if (
+        before.size !== excluded.size ||
+        [...excluded].some((key) => !before.has(key))
+      )
+        exclusions.set(excluded);
       blink();
       if (rows.length) {
         recoilPending = pushes.length > 0;
@@ -443,7 +509,9 @@ export function controls(
     hit(x: number, y: number) {
       if (world.presentation.get().state !== "current") return;
       const hit = world.hit(x, y);
-      return hit?.interactive ? nodes.get(hit.key)?.target : undefined;
+      if (!hit?.interactive) return;
+      const point = layout.locate(hit);
+      return point && nodes.get(hit.key)?.labels[point.index]?.target(point.u);
     },
     idle: () => {
       const p = world.presentation.get();

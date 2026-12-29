@@ -8,6 +8,18 @@ import { blank } from "./row-marks.js";
 export type PanelRow = WithParts<PanelFrame["rows"][number]>;
 export type PanelRun = PanelRow["runs"][number];
 
+// [LAW:parse-dont-validate] The panel wire carries run identities as text.
+// Restore the same fitted occurrences that the native WebKit view uses.
+export function panelPart(run: PanelRun): Part | undefined {
+  const fitted = partOf(run);
+  if (fitted) return fitted;
+  const { body, left, right } = run;
+  if (body !== undefined) return { kind: "body", key: body };
+  if (left !== undefined) return { kind: "join", left, right };
+  if (right !== undefined) return { kind: "join", right };
+  return undefined;
+}
+
 // [LAW:types-are-the-program] Geometry reads the shared paint while each
 // presentation keeps its own original run, including its action metadata.
 type PaintedRun = Pick<

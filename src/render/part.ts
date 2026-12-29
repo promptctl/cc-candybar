@@ -33,6 +33,11 @@ export function partOf(run: FittedRun): Part | undefined {
   return run[partKey];
 }
 
+// A separator travels with its left neighbour, a leading cap with its right.
+export function paintOwner(part: Part) {
+  return part.kind === "body" ? part.key : (part.left ?? part.right);
+}
+
 export function bodyOf(run: FittedRun) {
   const part = partOf(run);
   return part?.kind === "body" ? part.key : undefined;
