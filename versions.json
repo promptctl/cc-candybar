@@ -4,15 +4,22 @@
     {
       "version": "pr-1376",
       "ref": "refs/pull/1376/merge",
-      "sha": "74fc6b96a1cc2640ae413e8e78ddb05c54dd9e51",
-      "timestamp": "2026-12-29T14:53:06.376Z",
+      "sha": "7f676ec3cffbd9c45f3bea62eb1ee5e4067a6c65",
+      "timestamp": "2026-12-29T15:01:48.615Z",
       "commits": [
         {
-          "sha": "74fc6b96a1cc2640ae413e8e78ddb05c54dd9e51",
+          "sha": "7f676ec3cffbd9c45f3bea62eb1ee5e4067a6c65",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T07:49:22-07:00",
-          "message": "Merge 6021915e0b330fbd7cfec7192dd9a87adfd01286 into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
+          "timestamp": "2026-12-29T14:58:54Z",
+          "message": "Merge 64f5a9a4f2999d3baab6e2322da748a33a07fd45 into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
+        },
+        {
+          "sha": "64f5a9a4f2999d3baab6e2322da748a33a07fd45",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:58:42-07:00",
+          "message": "fix(motion): distinguish box keys from live identities and retire superseded launches\n"
         },
         {
           "sha": "6021915e0b330fbd7cfec7192dd9a87adfd01286",
