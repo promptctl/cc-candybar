@@ -10,7 +10,7 @@ import {
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
-import { whole, group } from "./output.js";
+import { whole } from "./output.js";
 import type { Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
 import type { Receiver, Step } from "./description.js";
@@ -563,7 +563,7 @@ export function assembly<W extends symbol>(
       }),
     ),
   );
-  const bodies = group(state, {
+  const bodies = whole(state, Object.is, {
     has: (frame, id) => !!frame.get(id),
     exchanges: reactions,
   });

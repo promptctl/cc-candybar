@@ -658,7 +658,7 @@ a receiver. Use the amount's own capture rule for data such as the contact
 point and vector in `example/contact.ts`. A failed interval publishes no
 record, and earlier accepted intervals remain in the call's report.
 
-For one packed solver output use `group(target, {has, exchanges})` in its
+For one packed solver output use `whole(target, same, {has, exchanges})` in its
 output layout. Both functions read the same proposed sample. Return the
 exchanges between member symbols from `exchanges(sample)`, using the usual
 `exchange(from, to, source, amount, ...capture)`. A self exchange or an end

@@ -2,7 +2,7 @@ import {
   accepted,
   createTimedWorld,
   exchange,
-  group,
+  whole,
   type Evolved,
   type Evolution,
 } from "@promptctl/candymotion";
@@ -137,7 +137,7 @@ for (const release of ["read", "source"]) {
 }
 
 // Two reservoirs use one packed output and report only the liquid moved.
-{
+for (const copy of [false, true]) {
   const w = createTimedWorld(Symbol(), step);
   const left = Symbol(),
     right = Symbol();
@@ -151,14 +151,18 @@ for (const release of ["read", "source"]) {
           [right, 2],
         ]),
       },
-      (rows) => new Map(rows),
+      (rows) => (copy ? new Map(rows) : rows),
     ),
   );
   const drive = result(w.install({ id: Symbol(), initial: 3 }));
-  const output = group(packed, {
-    has: (rows, key) => rows.has(key),
-    exchanges: () => [exchange(left, to, "flow", 3)],
-  });
+  const output = whole(
+    packed,
+    (a, b) => a.get(left) === b.get(left) && a.get(right) === b.get(right),
+    {
+      has: (rows, key) => rows.has(key),
+      exchanges: () => [exchange(left, to, "flow", 3)],
+    },
+  );
   result(
     w.edit((d) => {
       d.evolve(
@@ -206,5 +210,23 @@ for (const release of ["read", "source"]) {
     result(w.read(packed)).get(right) !== 5
   )
     throw Error("lost flow");
+  result(w.set(packed, result(w.read(packed))));
+  const idle = w.time.advance(1);
+  result(idle);
+  if (idle.transfers.length)
+    throw Error("repeated exchange on unchanged stock");
+  result(
+    w.set(
+      packed,
+      new Map([
+        [left, 8],
+        [right, 2],
+      ]),
+    ),
+  );
+  const moved = w.time.advance(1);
+  result(moved);
+  if (moved.transfers.length !== 1 || result(w.read(packed)).get(right) !== 5)
+    throw Error("missed replenishment");
   result(w.dispose());
 }

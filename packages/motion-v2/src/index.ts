@@ -1,7 +1,6 @@
 export { accepted, current, type InputAt } from "./input.js";
 export {
   whole,
-  group,
   portion,
   type Portion,
   type OutputBinding,

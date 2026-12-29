@@ -100,30 +100,20 @@ function entire<W extends symbol, T>(
 export function whole<W extends symbol, T>(
   target: Target<W, T>,
   same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
+  members?: Members<NoInfer<T>>,
 ) {
-  return new Portion<W, T>((owner, resolve) =>
-    entire(target, same, owner, resolve),
-  );
-}
-// One covered output can hold several independently admitted members.
-// Read their exchanges from the same proposed sample used by the write.
-export function group<W extends symbol, T>(
-  target: Target<W, T>,
-  members: Members<NoInfer<T>>,
-) {
-  const { has, exchanges } = members;
+  const has = members?.has,
+    exchanges = members?.exchanges;
   return new Portion<W, T>((owner, resolve) => {
-    const output = entire(target, Object.is, owner, resolve);
-    return (
-      output && {
-        ...output,
-        members: {
-          has: (sample, id) => Reflect.apply(has, members, [sample as T, id]),
-          exchanges: (sample) =>
-            Reflect.apply(exchanges, members, [sample as T]),
-        },
-      }
-    );
+    const output = entire(target, same, owner, resolve);
+    if (!output || !has || !exchanges) return output;
+    return {
+      ...output,
+      members: {
+        has: (sample, id) => Reflect.apply(has, members, [sample as T, id]),
+        exchanges: (sample) => Reflect.apply(exchanges, members, [sample as T]),
+      },
+    };
   });
 }
 export function portion<W extends symbol, Whole, T>(
