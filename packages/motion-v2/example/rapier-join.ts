@@ -48,6 +48,14 @@ for (const reverse of [false, true]) {
   const { state, read, costs } = install(one);
   const peer = install(two);
   const mountKey = Symbol("mount");
+  const occupants: Array<BodyId | undefined> = [];
+  result(
+    w.watch(
+      [accepted(state, (f) => f.member, Object.is)],
+      (lookup) => lookup(right.id),
+      (sample) => occupants.push(sample.result),
+    ),
+  );
   let measurements = 0;
   result(
     w.watch(
@@ -139,6 +147,8 @@ for (const reverse of [false, true]) {
   expect(read().get(a)!.vx, 1);
   expect(read().get(b)!.vx, 1);
   expect(peer.read().get(other)!.vx, 0.5);
+  if (occupants.length !== 2 || occupants[0] !== stale || occupants[1] !== b)
+    throw Error("fastening changed body membership");
   if (measurements !== 2)
     throw Error("unrelated body replacement woke connection observer");
   result(w.dispose());

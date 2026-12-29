@@ -13,14 +13,8 @@ import {
   type BodyLoad,
   type Loads,
 } from "./point-load.js";
-import {
-  fasten,
-  lookup,
-  requireFree,
-  type Connection,
-  type Connections,
-  type Fasten,
-} from "./connection.js";
+import { type Connection, Connections, type Fasten } from "./connection.js";
+import { Roster } from "./roster.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
@@ -133,17 +127,16 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
 function frame(
   moving: Map<symbol, Pose>,
   still: Map<symbol, Pose>,
-  member: Frame["member"],
-  connection: AssemblyFrame["connection"],
+  { bodies, links }: { bodies: Roster; links: Connections },
   contacts = quiet,
 ) {
   const value: AssemblyFrame = Object.freeze({
-    member,
-    connection,
+    member: bodies.member,
+    connection: links.connection,
     contacts,
     get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
-  return { moving, still, value };
+  return { moving, still, bodies, links, value };
 }
 
 // A finite vector can still produce infinite squared speed in Rapier's
@@ -217,33 +210,22 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 // Membership edits use a private native copy. Ordinary steps share the
 // accepted roster and only visit moving or newly awakened members.
 function populate(rapier: Native, world: R.World, prior?: Engine) {
-  const bodies = new Map(prior?.bodies);
-  const handles = new Map(prior?.handles);
-  const names = new Map(prior?.names);
-  const links: Connections = prior?.links ?? new Map();
+  const bodies = new Roster(prior?.current.bodies);
   const current = frame(
     new Map(prior?.current.moving),
     new Map(prior?.current.still),
-    names.get.bind(names),
-    prior?.current.value.connection ?? lookup(links),
+    { bodies, links: prior?.current.links ?? new Connections() },
   );
   const engine = {
     simulation: recoverable(rapier.World, world, integrate),
-    bodies,
-    handles,
-    names,
-    links,
     current,
   };
   return {
     engine,
-    remove(id: symbol, member: { key: symbol; handle: number }) {
-      world.removeRigidBody(world.getRigidBody(member.handle));
-      bodies.delete(id);
-      handles.delete(member.handle);
+    remove(id: symbol) {
+      world.removeRigidBody(world.getRigidBody(bodies.remove(id)));
       current.moving.delete(id);
       current.still.delete(id);
-      names.delete(member.key);
     },
     add(
       spec: Pick<Box, "id" | "motion" | "x" | "y">,
@@ -252,7 +234,6 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
       shape: R.ColliderDesc,
     ) {
       const { id: key, x, y, motion } = spec;
-      if (names.has(key)) throw Error("duplicate body");
       const desc =
         motion.kind === "fixed"
           ? rapier.RigidBodyDesc.fixed()
@@ -270,23 +251,17 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
 
         current.moving.set(id, sample(id, body));
       } else current.still.set(id, sample(id, body));
-      handles.set(body.handle, id);
-      bodies.set(id, {
+      bodies.add(id, {
         key,
         handle: body.handle,
         dynamic: motion.kind === "dynamic",
       });
-      names.set(key, id as BodyId);
     },
   };
 }
 
 interface Engine {
-  links: Connections;
   simulation: ReturnType<typeof recoverable<Loads>>;
-  bodies: Map<symbol, { key: symbol; handle: number; dynamic: boolean }>;
-  handles: Map<number, symbol>;
-  names: Map<symbol, BodyId>;
   current: ReturnType<typeof frame>;
 }
 
@@ -344,29 +319,23 @@ function amend(
   base: Engine,
   edit: BodyEdit,
 ): ((world: R.World) => Engine) | undefined {
-  function existing(id: symbol) {
-    const member = base.bodies.get(id);
-    if (!member) throw RangeError("inactive body");
-    return member;
-  }
+  const { bodies, links } = base.current;
   const { kind } = edit;
   if (kind === "fasten") {
-    const join = fasten(base.links, edit, existing);
+    const join = links.fasten(edit, bodies);
     return (world) =>
       own(world, (w) => {
         const links = join(w, rapier.JointData);
-        const { moving, still, value } = base.current;
+        const { moving, still } = base.current;
         return {
-          ...base,
-          links,
           simulation: recoverable(rapier.World, w, integrate),
-          current: frame(moving, still, value.member, lookup(links)),
+          current: frame(moving, still, { bodies, links }),
         };
       });
   }
   if (kind === "rotate") {
     const { id } = edit;
-    const { handle } = existing(id);
+    const { handle } = bodies.require(id);
     const angle = finite(edit.angle);
     if (angle === base.current.value.get(id)!.angle) return undefined;
     return (world) =>
@@ -374,7 +343,6 @@ function amend(
         const body = w.getRigidBody(handle);
         body.setRotation(angle, true);
         return {
-          ...base,
           simulation: recoverable(rapier.World, w, integrate),
           current: readPoses(base, w, [id], new Map(base.current.moving)),
         };
@@ -382,22 +350,23 @@ function amend(
   }
   if (kind !== "add" && kind !== "remove" && kind !== "replace")
     throw RangeError("unknown body edit");
-  const remove = (id: symbol) => ({ id, member: existing(id) });
-  const removed = kind === "add" ? undefined : remove(edit.id);
-  if (removed) requireFree(base.links, removed.id);
+  function removable(id: symbol) {
+    bodies.require(id);
+    links.requireFree(id);
+    return id;
+  }
+  const removed = kind === "add" ? undefined : removable(edit.id);
   const body = kind === "remove" ? undefined : edit.body;
   const key = body?.id;
-  if (
-    kind !== "remove" &&
-    (!key || (base.names.has(key) && base.names.get(key) !== removed?.id))
-  )
+  const occupant = key && bodies.member(key);
+  if (kind !== "remove" && (!key || (occupant && occupant !== removed)))
     throw RangeError("missing or occupied body key");
   return (world) =>
     build(
       rapier,
       world,
       (draft) => {
-        if (removed) draft.remove(removed.id, removed.member);
+        if (removed) draft.remove(removed);
         if (body && key) insert(rapier, draft, body, key);
       },
       base,
@@ -416,7 +385,8 @@ function observe(
   pushes: Loads,
   contacts: readonly Contact[],
 ) {
-  const { current, handles } = engine;
+  const { current } = engine;
+  const { handles } = current.bodies;
   const changed = new Set(current.moving.keys());
   for (const { handle } of pushes) changed.add(handles.get(handle)!);
   world.forEachActiveRigidBody((body) =>
@@ -426,7 +396,7 @@ function observe(
 }
 
 function readPoses(
-  { current, bodies }: Engine,
+  { current }: Engine,
   world: R.World,
   changed: Iterable<symbol>,
   moving: Map<symbol, Pose>,
@@ -434,7 +404,7 @@ function readPoses(
 ) {
   let still = current.still;
   for (const id of changed) {
-    const { handle, dynamic } = bodies.get(id)!;
+    const { handle, dynamic } = current.bodies.require(id);
     const pose = sample(id, world.getRigidBody(handle));
     const active = dynamic && !pose.sleeping;
     if (!active || still.has(id)) {
@@ -445,13 +415,7 @@ function readPoses(
     if (active) moving.set(id, pose);
     else moving.delete(id);
   }
-  return frame(
-    moving,
-    still,
-    current.value.member,
-    current.value.connection,
-    contacts,
-  );
+  return frame(moving, still, current, contacts);
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
@@ -506,7 +470,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   }
   function resolve(frame: Frame) {
     return (id: symbol) => {
-      const member = engine.bodies.get(id);
+      const member = engine.current.bodies.get(id);
       const pose = frame.get(id);
       if (member?.dynamic && pose) return { handle: member.handle, pose };
       return undefined;
@@ -544,7 +508,9 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
             engine,
             world,
             pushes,
-            events ? records(world, events, engine.handles, interval) : quiet,
+            events
+              ? records(world, events, engine.current.bodies.handles, interval)
+              : quiet,
           ),
         events,
       );
