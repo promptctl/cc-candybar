@@ -58,11 +58,14 @@ for (const x of [2, 1]) {
       original.local.y !== 2
     )
       throw Error("wrong material");
-    const right = mapping.pieces.find(
-      (piece) => piece.front.id === pin.value.face.id,
-    )!;
+    const right = mapping.pieceFor(pin.value.face)!;
     for (const piece of mapping.pieces) {
-      const left = piece.front.id !== right.front.id;
+      const left = piece !== right;
+      if (
+        mapping.pieceFor(piece.front) !== piece ||
+        piece.walls.some((w) => mapping.pieceFor(w.face) !== piece)
+      )
+        throw Error("wrong owner for a face");
       if (
         locate(piece.region, at(left ? 0.5 : 3.5, 2)) !== "material" ||
         piece.walls.some((edge) => edge.start.x !== (left ? x : x + 10))
@@ -94,14 +97,26 @@ for (const x of [2, 1]) {
       face: { ...right.front, representation: replacement },
       local: { frame: replacement, x: 13.5, y: 2 },
     };
-    let rejected = false;
-    try {
+    if (mapping.pieceFor({ ...right.front, id: Symbol() }) !== undefined)
+      throw Error("missing face");
+    const wrongDomain = { ...right.front, domain: "point" } as const;
+    for (const test of [
       // @ts-expect-error Same key in another representation is a different face.
-      mapping.sourceAt(other);
-    } catch (e) {
-      rejected = e instanceof RangeError;
+      () => mapping.sourceAt(other),
+      // @ts-expect-error The other representation reused a face key.
+      () => mapping.pieceFor(other.face),
+      // @ts-expect-error A point cannot identify a face even with its key.
+      () => mapping.pieceFor(wrongDomain),
+      // @ts-expect-error Both queries require the declared domain.
+      () => mapping.sourceAt({ ...pin.value, face: wrongDomain }),
+    ]) {
+      try {
+        test();
+        throw Error("invalid face accepted");
+      } catch (e) {
+        if (!(e instanceof RangeError)) throw e;
+      }
     }
-    if (!rejected) throw Error("foreign face");
   }
 }
 

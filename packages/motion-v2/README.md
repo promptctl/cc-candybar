@@ -1114,7 +1114,9 @@ The optional `place(region)` returns the location of the source origin in
 the result frame. Each entry in `pieces` keeps the source-frame region,
 a placed front face and the newly exposed walls with their own faces.
 `sourceAt` and `survivors` implement `Partition` over those same pieces.
-A front and a wall can share coordinates and still have different artwork.
+Use `pieceFor(face)` to find which part carries a front or wall, even if
+the wall has no source artwork. An unknown face has no part. A face from
+another representation raises a RangeError.
 
 In `example/cut-ink.ts` the right half moves ten units. Its sample at
 (13.5, 2) inherits (3.5, 2). The face on the new wall at (12, 0.5)

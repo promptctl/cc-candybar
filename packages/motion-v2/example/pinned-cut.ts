@@ -66,17 +66,18 @@ for (const reverse of [false, true])
           d.withdraw(original);
           // Keep the mount until we can replace its required endpoint.
           if (!decision.split) return [] as const;
+          const chosen = mapping.pieceFor(decision.anchor.face);
+          if (!chosen) return [] as const;
           const fragments = new Map(
             mapping.pieces.map(
-              ({ region, front }) =>
+              (part) =>
                 [
-                  front.id,
-                  d.install({ id: front.id, initial: region }, (r) => r),
+                  part,
+                  d.install({ id: Symbol(), initial: part.region }, (r) => r),
                 ] as const,
             ),
           );
-          const piece = fragments.get(decision.anchor.face.id);
-          if (!piece) return [] as const;
+          const piece = fragments.get(chosen)!;
           d.withdraw(mount);
           d.withdraw(pin);
           const point = d.install(
@@ -161,8 +162,7 @@ for (const reverse of [false, true])
         source.local.x !== (moved ? 0.5 : 2) ||
         anchor.local.y !== (moved ? 2 : 0.5) ||
         locate(region, source.local) !== (moved ? "material" : "boundary") ||
-        mapping.pieces.find((part) => part.front.id === anchor.face.id)
-          ?.region !== region
+        mapping.pieceFor(anchor.face)?.region !== region
       )
         throw Error("chose a stale point or wrong piece");
       if (

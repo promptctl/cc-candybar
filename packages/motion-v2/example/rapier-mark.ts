@@ -33,7 +33,7 @@ for (const shift of [0, 10, 2 ** 53]) {
   const choice = mapping.survivors(mark(3.5, 2));
   if (choice.kind !== "unique") throw Error("mark was not retained");
   const selected = choice.value;
-  const piece = mapping.pieces.find((p) => p.front.id === selected.face.id)!;
+  const piece = mapping.pieceFor(selected.face)!;
   const source = mapping.sourceAt(selected);
   if (!source || source === "new surface") throw Error("lost ink");
   const right = lamina(R, piece.region, material);
