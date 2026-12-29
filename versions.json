@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ae4c1a8873361d7f36eba218a3d25fa8292c74f6",
-      "timestamp": "2026-12-29T03:34:53.129Z",
+      "sha": "a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e",
+      "timestamp": "2026-12-29T03:46:10.036Z",
       "commits": [
         {
-          "sha": "ae4c1a8873361d7f36eba218a3d25fa8292c74f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T20:32:14-07:00",
-          "message": "feat(motion): follow a printed plate through two landings (#1366)\n\n* feat(motion): follow a printed mark through a cut and two landings\n\n* refactor(motion): keep each live outline with the run that owns it\n\n* refactor(motion): project the outline and strike mark from one material frame\n\n* fix(motion): bind the printed mark to the surviving plate"
+          "sha": "a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T03:41:45Z",
+          "message": "chore(release): set `package.json` to 1.390.0\n\n## [1.390.0](https://github.com/promptctl/cc-candybar/compare/v1.389.0...v1.390.0) (2026-12-29)\n\n### Features\n\n* **motion:** follow a printed plate through two landings ([#1366](https://github.com/promptctl/cc-candybar/issues/1366)) ([ae4c1a8](https://github.com/promptctl/cc-candybar/commit/ae4c1a8873361d7f36eba218a3d25fa8292c74f6))\n"
         }
       ]
     },
