@@ -4,15 +4,29 @@
     {
       "version": "pr-1381",
       "ref": "refs/pull/1381/merge",
-      "sha": "51373bda1c509777a5486a68b3a25c059a7f1769",
-      "timestamp": "2026-12-29T19:29:54.819Z",
+      "sha": "5eb0ea89f75a987fddca3479f7d50368df456e24",
+      "timestamp": "2026-12-29T19:52:21.175Z",
       "commits": [
         {
-          "sha": "51373bda1c509777a5486a68b3a25c059a7f1769",
+          "sha": "5eb0ea89f75a987fddca3479f7d50368df456e24",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:27:31-07:00",
-          "message": "Merge f23ac774118e4265a4f640f8aca36308d84aa018 into e967e9b4778458c4a79731ff9f6b63e8fd8d460e\n"
+          "timestamp": "2026-12-29T19:49:33Z",
+          "message": "Merge a096d171caf4e822ff52a7a10770dfafab5c1e3d into e967e9b4778458c4a79731ff9f6b63e8fd8d460e\n"
+        },
+        {
+          "sha": "a096d171caf4e822ff52a7a10770dfafab5c1e3d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T12:47:57-07:00",
+          "message": "fix(motion): capture pending comparisons before publishing mutable rows\n"
+        },
+        {
+          "sha": "bc21c4ebd678c2d4c9c4dffb747a8ff30e8ddc23",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T12:46:22-07:00",
+          "message": "fix(motion): resolve loads and readers from the surviving frame\n"
         },
         {
           "sha": "f23ac774118e4265a4f640f8aca36308d84aa018",
