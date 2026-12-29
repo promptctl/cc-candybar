@@ -1,3 +1,9 @@
+## [1.395.0](https://github.com/promptctl/cc-candybar/compare/v1.394.0...v1.395.0) (2026-12-29)
+
+### Features
+
+* **motion:** publish the plate, wheel and split star experiments ([#1373](https://github.com/promptctl/cc-candybar/issues/1373)) ([ba9f840](https://github.com/promptctl/cc-candybar/commit/ba9f840c24d14f62e963818491ffc43ba8c728ec))
+
 ## [1.394.0](https://github.com/promptctl/cc-candybar/compare/v1.393.1...v1.394.0) (2026-12-29)
 
 ### Features
