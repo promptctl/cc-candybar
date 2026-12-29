@@ -220,7 +220,7 @@ function landing(mode: "continuous" | "reject" | "impulse") {
       d.submit(
         owner,
         "invalid",
-        { ...bad, target: { ...bad.target, id } },
+        { ...bad, target: { accepts: "N s", key: id } },
         copyStrike,
       ),
     );

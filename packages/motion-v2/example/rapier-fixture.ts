@@ -24,7 +24,7 @@ export const supported = {
 } as const satisfies Scene;
 export function strike(x: number, y: number, impulse = 4): Strike {
   return {
-    target: { id: block, accepts: "N s" },
+    target: { key: block, accepts: "N s" },
     at: { frame: "world", x: x + 0.5, y },
     x: { unit: "N s", value: 0 },
     y: { unit: "N s", value: impulse },

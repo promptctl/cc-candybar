@@ -6,7 +6,15 @@ import type { BodyId } from "./roster.js";
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
 export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
 export type BodyLoad = BodyImpulse | BodyForce;
-export type Strike = AppliedLoad<LoadReceiver<symbol, "N s">>;
+// Only the fixed roster accepts a strike addressed by description.
+export type Strike = Omit<
+  AppliedLoad<LoadReceiver<symbol, "N s">>,
+  "target"
+> & {
+  readonly target:
+    | (LoadReceiver<BodyId, "N s"> & { readonly key?: never })
+    | { readonly key: symbol; readonly accepts: "N s"; readonly id?: never };
+};
 
 // Retain only the data declared by the load contract. In particular
 // copying the point alone would still share a mutable local-frame object.
@@ -22,7 +30,10 @@ export function captureLoad({
 }: Strike | BodyLoad): Strike | BodyLoad {
   const frame = at.frame;
   return {
-    target: { id: target.id, accepts: target.accepts },
+    target:
+      "id" in target
+        ? { id: target.id, accepts: target.accepts }
+        : { key: target.key, accepts: target.accepts },
     x: { unit: x.unit, value: x.value },
     y: { unit: y.unit, value: y.value },
     at: {
@@ -101,14 +112,16 @@ interface Pose {
   readonly y: number;
   readonly angle: number;
 }
-type Resolve = (id: symbol) => { handle: number; pose: Pose } | undefined;
+type Resolve = (
+  target: (BodyLoad | Strike)["target"],
+) => { handle: number; pose: Pose } | undefined;
 export function command(
   { target, at, x, y }: Strike | BodyLoad,
   resolve: Resolve,
   assembly: boolean,
 ) {
-  const { id, accepts } = target;
-  const body = resolve(id);
+  const { accepts } = target;
+  const body = resolve(target);
   if (
     !body ||
     (!assembly && (at.frame !== "world" || accepts !== "N s")) ||

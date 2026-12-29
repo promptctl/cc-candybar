@@ -124,7 +124,7 @@ function trial(size: number) {
     check(after.get(id) === accepted.get(id), "retry replaced a sleeping pose");
 
   const stop: Strike = {
-    target: { id: mover, accepts: "N s" },
+    target: { key: mover, accepts: "N s" },
     x: { unit: "N s", value: -12 },
     y: { unit: "N s", value: 0 },
     at: { frame: "world", x: kicked.x, y: kicked.y },

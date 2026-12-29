@@ -11,6 +11,7 @@ import {
   type Body,
   type BodyId,
   type Fasten,
+  type Strike,
 } from "@promptctl/candymotion/rapier";
 import { counted, nativeCost } from "./rapier-counters.js";
 import { R, expect } from "./rapier-load.js";
@@ -99,23 +100,33 @@ function anchor<I extends BodyId>(local: I, x: number) {
     wrong = error instanceof RangeError;
   }
   if (!wrong) throw Error("foreign local point");
-  result(
-    w.edit((d) =>
+  function tap(target: Strike["target"]) {
+    return w.edit((d) =>
       d.submit(
         port,
         "tap",
         {
-          target: { id: b, accepts: "N s" },
+          target,
           at: { frame: "world", x: 20, y: 0 },
           x: { unit: "N s", value: 1 },
           y: { unit: "N s", value: 0 },
         },
         captureLoad,
       ),
-    ),
-  );
-  result(w.time.advance(1));
-  expect(result(w.read(one)).get(peer.id)!.vx, 1);
+    );
+  }
+  const revision = w.revision;
+  // @ts-expect-error A description key alone cannot identify an admitted body.
+  if (tap({ id: right.id, accepts: "N s" }).accepted)
+    throw Error("description used as a live id");
+  if (tap({ id: b, accepts: "N s" }).accepted || w.revision !== revision)
+    throw Error("foreign live id used as a box name");
+  result(tap({ key: b, accepts: "N s" }));
+  result(tap({ id: peer.id, accepts: "N s" }));
+  const span = w.time.advance(1);
+  result(span);
+  if (span.transfers.length !== 2) throw Error("expected both strikes");
+  expect(result(w.read(one)).get(peer.id)!.vx, 2);
   expect(result(w.read(two)).get(b)!.vx, 0);
   expect(read().get(b)!.vx, 0);
   result(w.dispose());

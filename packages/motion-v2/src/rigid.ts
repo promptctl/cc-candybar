@@ -463,11 +463,17 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
     };
   }
   function resolve(frame: Frame) {
-    return (id: symbol) => {
-      const pose = frame.get(id);
-      const member = pose && engine.current.bodies.get(pose.id);
-      if (member?.dynamic && pose) return { handle: member.handle, pose };
-      return undefined;
+    return (target: (BodyLoad | Strike)["target"]) => {
+      const id =
+        "id" in target
+          ? target.id
+          : !rapier
+            ? frame.member(target.key)
+            : undefined;
+      if (!id) return;
+      const member = engine.current.bodies.get(id);
+      const pose = member?.dynamic && frame.get(id);
+      return pose ? { handle: member.handle, pose } : undefined;
     };
   }
   const receiver: Receiver<Kick, Loads, readonly [AssemblyFrame]> = {
