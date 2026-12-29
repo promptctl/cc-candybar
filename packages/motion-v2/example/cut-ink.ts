@@ -5,6 +5,7 @@ import {
   captureSurfacePoint,
   sameSurfacePoint,
   measure,
+  centroid,
   locate,
   type CutPart,
   type Face,
@@ -35,7 +36,7 @@ for (const x of [2, 1]) {
   const parts = cut(plate, at(x, 0), at(x, 1));
   for (const order of [parts, parts.slice().reverse()]) {
     const mapping = mapCut(front, pieces, packed(order), (region) =>
-      displayed(measure(region).centroid.x > x ? 10 : 0, 0),
+      displayed(centroid(region).x > x ? 10 : 0, 0),
     );
     const pin = mapping.survivors(mark(3.5, 2)),
       seam = mapping.survivors(mark(x, 0.5));

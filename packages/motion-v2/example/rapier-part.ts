@@ -4,8 +4,8 @@ import { scene } from "./pictures.js";
 import {
   createTimedWorld,
   cut,
-  materialFrame,
-  measure,
+  plateFrame,
+  centroid,
 } from "@promptctl/candymotion";
 import {
   assembly,
@@ -18,9 +18,9 @@ import { at, plate } from "./plate.js";
 import { step } from "./drive.js";
 import { result } from "./result.js";
 const region = cut(plate, at(2, 0), at(2, 1)).find(
-  (p) => measure(p.region).centroid.x > 2,
+  (p) => centroid(p.region).x > 2,
 )!.region;
-export const local = materialFrame(measure(region).centroid, 1);
+export const local = plateFrame(region, 1);
 const shape = outline(region, at(3.5, 2), local.metres, "#22221c", {
   width: 10,
   height: 9.6,

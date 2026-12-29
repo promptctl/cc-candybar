@@ -8,7 +8,7 @@ import {
   cut,
   locate,
   mapCut,
-  measure,
+  centroid,
   type Face,
 } from "@promptctl/candymotion";
 import { support } from "./anchor.js";
@@ -46,13 +46,11 @@ for (const reverse of [false, true])
         reverse ? parts.slice().reverse() : parts,
         (region) => ({
           frame: pieces,
-          x: measure(region).centroid.x > 2 ? shift : 0,
+          x: centroid(region).x > 2 ? shift : 0,
           y: 0,
         }),
       );
-      const right = mapping.pieces.find(
-        (part) => measure(part.region).centroid.x > 2,
-      )!;
+      const right = mapping.pieces.find((part) => centroid(part.region).x > 2)!;
       function attempt(choice?: Face<typeof pieces>) {
         // An independent point edit changes the choice. A shape edit
         // invalidates the proposal itself, including its old face keys.
@@ -157,7 +155,7 @@ for (const reverse of [false, true])
       if (!source || source === "new surface" || source.face.id !== front.id)
         throw Error("missing inherited point");
       if (
-        measure(region).centroid.x !== (moved ? 5 / 6 : 19 / 6) ||
+        centroid(region).x !== (moved ? 5 / 6 : 19 / 6) ||
         anchor.local.x !== (moved ? 0.5 : 2 + shift) ||
         source.local.x !== (moved ? 0.5 : 2) ||
         anchor.local.y !== (moved ? 2 : 0.5) ||

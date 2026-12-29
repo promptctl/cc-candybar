@@ -2,8 +2,7 @@ import {
   capturePoint,
   createTimedWorld,
   locate,
-  materialFrame,
-  measure,
+  plateFrame,
   type Point,
   type Region,
 } from "@promptctl/candymotion";
@@ -33,7 +32,7 @@ export function installPlate<S extends symbol>(
   others: readonly Body[] = [],
 ) {
   const metresPerUnit = 1;
-  const frame = materialFrame(measure(region).centroid, metresPerUnit);
+  const frame = plateFrame(region, metresPerUnit);
   const plate: Body = {
     id: Symbol("plate"),
     x,

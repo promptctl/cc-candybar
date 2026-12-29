@@ -1,15 +1,15 @@
-import { cut, materialFrame, plateMass } from "@promptctl/candymotion";
+import { cut, centroid, plateFrame, plateMass } from "@promptctl/candymotion";
 import { lamina } from "@promptctl/candymotion/rapier";
 import { R, impulse, copy, expect, setup } from "./rapier-load.js";
 import { plate, at } from "./plate.js";
 import { result } from "./result.js";
 
 const material = { metresPerUnit: 1, kilogramsPerSquareMetre: 1 };
-const parent = materialFrame(plateMass(plate, material).centroid, 1);
+const parent = plateFrame(plate, 1);
 for (const { region } of cut(plate, at(2, 0), at(2, 4))) {
-  const { centroid } = plateMass(region, material);
-  const sign = centroid.x > 2 ? 1 : -1;
-  const expected = parent.motion(centroid, {
+  const centre = centroid(region);
+  const sign = centre.x > 2 ? 1 : -1;
+  const expected = parent.motion(centre, {
     x: 11,
     y: -7,
     vx: 2,

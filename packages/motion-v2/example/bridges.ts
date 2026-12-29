@@ -3,7 +3,7 @@ import {
   connectedRegions,
   cut,
   locate,
-  measure,
+  centroid,
   regionId,
   type Bonded,
   type RegionId,
@@ -36,7 +36,7 @@ function expect(stock: Bonded, ...parts: RegionId[][]) {
 }
 
 const halves = cut(plate, at(2, 0), at(2, 4));
-const left = halves.find((p) => measure(p.region).centroid.x < 2)!.region;
+const left = halves.find((p) => centroid(p.region).x < 2)!.region;
 const right = halves.find((p) => p.region !== left)!.region;
 const upper = Symbol("bridge"),
   lower = Symbol("bridge");
@@ -117,7 +117,7 @@ for (const reverse of [false, true]) {
 
 // A and C touch even when only A–B and B–C are joined.
 const quarters = cut(right, at(0, 2), at(4, 2));
-const top = quarters.find((p) => measure(p.region).centroid.y > 2)!.region;
+const top = quarters.find((p) => centroid(p.region).y > 2)!.region;
 const bottom = quarters.find((p) => p.region !== top)!.region;
 for (const [l, r, point] of [
   [left, top, at(2, 3.5)],

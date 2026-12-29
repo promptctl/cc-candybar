@@ -1253,7 +1253,7 @@ the physical interval and both inputs remain available for retry.
 
 `plateMass(region, { metresPerUnit, kilogramsPerSquareMetre })` gives
 mass in kg, central inertia in kg·m² and a centroid in source coordinates.
-Use `materialFrame(parent.centroid, metresPerUnit).motion(child.centroid, pose)`
+Use `plateFrame(parent, metresPerUnit).motion(centroid(child), pose)`
 to express the same rigid motion at a new centre. Its position and velocity
 are in world axes. The angle and spin stay with the material. A dynamic
 body can start with `spin` in rad/s alongside its `vx` and `vy` in m/s.
@@ -1288,7 +1288,9 @@ properties. A dynamic body needs both its mass and central inertia and
 their reciprocals to fit in native precision. See `example/rapier-mass.ts`.
 
 Use `materialFrame(origin, metresPerUnit)` from the main package to place
-a point without building a native shape. Profiles provide the same methods.
+a point without building a native shape. `plateFrame(region, metresPerUnit)`
+selects the exact area centroid as origin. Neither needs a mass or a representable
+area in drawing units. Profiles provide the same methods.
 `world(point, pose)` takes the material point and the body's origin in
 world metres with its angle in radians. `metres(point)` retains the local
 frame for the inverse query. At the native boundary explicitly select

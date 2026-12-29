@@ -224,11 +224,8 @@ function integrateArea(
   return { twice, scale };
 }
 
-function squareUnits(
-  { twice, scale }: { twice: bigint; scale: bigint },
-  factor = 1n,
-) {
-  const area = ratio(twice * factor ** 2n, 2n * scale ** 2n);
+function squareUnits({ twice, scale }: { twice: bigint; scale: bigint }) {
+  const area = ratio(twice, 2n * scale ** 2n);
   if (!(area > 0) || !Number.isFinite(area))
     throw new RangeError("unrepresentable area");
   return area;
@@ -286,12 +283,14 @@ export function plateMass<R extends symbol>(
   const { centroid, twice, scale, mx, my, second } = moments(region, true);
   const [factor, denominator] = fraction(unit);
   const grid = scale * denominator;
-  const central = ratio(
-    (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
-    36n * twice * grid ** 4n,
+  // Keep density in the exact product too. A fourth power can underflow
+  // even when the actual mass and moment both fit.
+  const [kg, area] = fraction(density);
+  const mass = ratio(kg * twice * factor ** 2n, 2n * area * grid ** 2n);
+  const inertia = ratio(
+    kg * (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
+    36n * area * twice * grid ** 4n,
   );
-  const mass = density * squareUnits({ twice, scale: grid }, factor);
-  const inertia = density * central;
   if (
     !(
       mass > 0 &&

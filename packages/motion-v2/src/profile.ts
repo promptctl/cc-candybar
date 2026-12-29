@@ -1,10 +1,10 @@
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { materialFrame } from "./placement.js";
+import { materialFrame, plateFrame } from "./placement.js";
 import { finite, positive, inertial } from "./native.js";
 
-import { Region, centroid, plateMass } from "./region.js";
+import { Region, plateMass } from "./region.js";
 import { triangles } from "./triangles.js";
 
 type Shapes = Pick<typeof R, "Compound" | "CompoundFlags" | "Triangle">;
@@ -20,8 +20,11 @@ export function collision<S extends symbol>(
   conversion: Scale<NoInfer<S>>,
 ) {
   const frame = region.representation;
-  const { metresPerUnit: scale, origin = centroid(region) } = conversion;
-  const placement = materialFrame(capturePoint(frame, origin), scale);
+  const { metresPerUnit: scale, origin } = conversion;
+  const placement =
+    origin === undefined
+      ? plateFrame(region, scale)
+      : materialFrame(capturePoint(frame, origin), scale);
   const local = Symbol("body metres");
   function native(at: Point<S>) {
     const { x, y } = placement.metres(at);

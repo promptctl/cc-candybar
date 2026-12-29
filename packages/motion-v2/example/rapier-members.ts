@@ -2,8 +2,8 @@ import {
   accepted,
   createTimedWorld,
   cut,
-  materialFrame,
-  measure,
+  plateFrame,
+  centroid,
 } from "@promptctl/candymotion";
 import {
   assembly,
@@ -51,7 +51,7 @@ class Tracked extends R.World {
   }
 }
 const right = cut(plate, at(2, 0), at(2, 1)).find(
-  (p) => measure(p.region).centroid.x > 2,
+  (p) => centroid(p.region).x > 2,
 )!.region;
 const shape = { kind: "plate" as const, region: right, metresPerUnit: 1 };
 const first: Body = {
@@ -152,7 +152,7 @@ function compare() {
     throw Error("lost survivor");
 }
 compare();
-const material = materialFrame(measure(right).centroid, 1);
+const material = plateFrame(right, 1);
 const before = material.world(at(3.5, 2), read().get(a)!);
 if (Math.abs(before.x - (0.04 + 1 / 3)) > 1e-5) throw Error("lost mapping");
 result(w.set(state, proposal));

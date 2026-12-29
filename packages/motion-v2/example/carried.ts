@@ -3,6 +3,7 @@ import {
   cut,
   materialFrame,
   plateMass,
+  plateFrame,
   regionId,
   pointVelocity,
   type Point,
@@ -134,4 +135,25 @@ for (const offset of [0, 2 ** 56]) {
     p(2, 2),
     p(4.5, 1.5),
   );
+}
+
+function square(size: number) {
+  const p = (x: number, y: number) => ({ frame: source, x, y }) as const;
+  return new Region(source, [[p(0, 0), p(size, 0), p(size, size), p(0, size)]]);
+}
+
+for (const direction of [-1, 1]) {
+  // Drawing area outside binary64 is irrelevant to the physical metre.
+  const size = 2 ** (600 * direction);
+  const frame = plateFrame(square(size), 1 / size);
+  const corner = frame.motion({ frame: source, x: size, y: 0 }, motion);
+  close(corner.x, 11.5);
+  close(corner.vy, 3 / 7);
+  // Density brings the fourth power back into range.
+  const { mass, inertia } = plateMass(square(2 ** (300 * direction)), {
+    metresPerUnit: 1,
+    kilogramsPerSquareMetre: 2 ** (-1000 * direction),
+  });
+  close(mass / 2 ** (-400 * direction), 1);
+  close(inertia / 2 ** (200 * direction), 1 / 6);
 }

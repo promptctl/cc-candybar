@@ -1,4 +1,4 @@
-import { Region, cut, measure, boundaryNormal } from "@promptctl/candymotion";
+import { Region, cut, centroid, boundaryNormal } from "@promptctl/candymotion";
 import { loadRapier, collision } from "@promptctl/candymotion/rapier";
 import { at, plate, sheet } from "./plate.js";
 
@@ -7,7 +7,7 @@ const zero = { x: 0, y: 0 };
 const ball = new R.Ball(0.05);
 const ring = collision(R, plate, { metresPerUnit: 1 });
 const half = cut(plate, at(2, 0), at(2, 1)).find(
-  ({ region }) => measure(region).centroid.x > 2,
+  ({ region }) => centroid(region).x > 2,
 )!;
 const right = collision(R, half.region, { origin: at(0, 0), metresPerUnit: 1 });
 function hit(profile: typeof ring, x: number, y: number) {

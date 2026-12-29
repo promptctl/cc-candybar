@@ -5,8 +5,7 @@ import {
   connectedRegions,
   cut,
   locate,
-  materialFrame,
-  measure,
+  plateFrame,
   measurements,
   regionId,
   type Bonded,
@@ -30,10 +29,7 @@ const carrier = {
   shape: { kind: "plate", region: plate, metresPerUnit: 1 },
   motion: { kind: "dynamic", density: 1 },
 } as const;
-const local = materialFrame(
-  measure(plate).centroid,
-  carrier.shape.metresPerUnit,
-);
+const local = plateFrame(plate, carrier.shape.metresPerUnit);
 const parts = cut(plate, at(2, 0), at(2, 4));
 const upper = at(3.5, 3.5),
   lower = at(0.5, 0.5);

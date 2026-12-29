@@ -2,8 +2,8 @@ import {
   cut,
   mapCut,
   locate,
-  materialFrame,
-  measure,
+  plateFrame,
+  centroid,
 } from "@promptctl/candymotion";
 import { loadRapier, lamina } from "@promptctl/candymotion/rapier";
 import { at, front, mark, plate } from "./plate.js";
@@ -66,12 +66,12 @@ for (const shift of [0, 10, 2 ** 53]) {
 
 for (const { region } of cut(plate, at(2, 0), at(2, 1))) {
   for (const unit of [1, 0.1, 10]) {
-    const profile = materialFrame(measure(region).centroid, unit);
+    const profile = plateFrame(region, unit);
     for (const [x, where] of [
       [2, "boundary"],
       [
         2 + 2 * Number.EPSILON,
-        measure(region).centroid.x > 2 ? "material" : "exterior",
+        centroid(region).x > 2 ? "material" : "exterior",
       ],
     ] as const) {
       const point = profile.material({ ...profile.metres(at(x, 0.5)) });

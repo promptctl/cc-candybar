@@ -1,5 +1,6 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
+import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
 import { capture, scalePoint, translate } from "./planar.js";
 
@@ -14,6 +15,14 @@ function rotated(
     x: x * cos - y * sin,
     y: x * sin + y * cos,
   };
+}
+
+// A uniform plate uses its area centroid as the origin at every scale.
+export function plateFrame<S extends symbol>(
+  region: Region<S>,
+  metresPerUnit: number,
+) {
+  return materialFrame(centroid(region), metresPerUnit);
 }
 
 // A captured body origin and a length conversion suffice for a mark.

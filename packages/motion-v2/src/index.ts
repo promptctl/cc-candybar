@@ -31,6 +31,7 @@ export {
   Region,
   sameRegion,
   measure,
+  centroid,
   plateMass,
   area,
   locate,
@@ -103,6 +104,7 @@ export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";
 export {
   materialFrame,
+  plateFrame,
   pointVelocity,
   worldPoint,
   type Velocity,
