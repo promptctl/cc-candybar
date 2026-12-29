@@ -1247,6 +1247,26 @@ connection changes independently of body membership or motion.
 A required body cannot be removed or replaced alone. The same body may
 participate in several independently authored connections.
 
+To open one joint, retain its accepted `link = frame.connection(key)` and
+use `world.set(state, { kind: "release", id: link.id })`. That revision
+ends the connection at the current tick. Both bodies keep their motion,
+including the velocity of any mark on either plate. A queued impulse
+still belongs to its live body. In `example/rapier-release.ts` braking the
+carriage from 4 to 2 m/s lets the released plate catch it. Their collision
+then changes both speeds.
+
+To retire one end in the same edit, use
+`world.set(state, { kind: "release and remove", connection: link.id, id })`.
+The body must be an endpoint of this connection and free of any remaining
+obligations. Either both changes take effect or the connection and both
+bodies remain live. A new mount under the same key gets its own identity.
+In `example/rapier-carriage.ts` the surviving pair receives its pending
+push once, even after a late refusal. `example/rapier-bracket.ts` releases
+one of two sleeping signs after an hour of simulation rest. Only that sign
+starts falling. In `example/rapier-suppression.ts` two overlapping bodies
+regain contact when their last suppressing link opens. Their contacts with
+the floor continue throughout.
+
 Pass a distinct `const solver = Symbol()` in each assembly description to
 catch edits and connections across known solvers in TypeScript. A live
 body identity comes from the lookup or the pose. A description key and
@@ -1287,8 +1307,10 @@ Run `npm --prefix packages/motion-v2 run demo` and open
 [Sun & Tide](http://127.0.0.1:4173/duet.html). The camera follows the
 plates. Each grid square spans one metre. Compare **Free flight** with
 **Pinned flight** under the same strike. Choose **Swinging sign** to
-see gravity turn the sun around a stationary pin. Hide the rivet, slow the spin,
-or detach the window during flight. Choose **Wall sign** while detached.
+see gravity turn the sun around a stationary pin. In either flight, hide the
+rivet and let the plates turn together. Press **Release** to let them fly
+apart. Try it while the view is detached, then reattach. **Launch again**
+starts a fresh pair. Choose **Wall sign** while detached.
 Let the sign settle, then strike it and reattach. The two orientations
 stay a quarter turn apart. The same stamped readings drive the display
 and the headless checks in `example/rapier-corner-windows.ts`.

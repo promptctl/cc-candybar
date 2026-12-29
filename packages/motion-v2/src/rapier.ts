@@ -40,6 +40,7 @@ export type {
   Attachment,
   Connection,
   ConnectionId,
+  ConnectionIdentity,
   Fasten,
   Pin,
 } from "./connection.js";

@@ -6,6 +6,7 @@ import {
   type Tick,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
+import { playback } from "./host.js";
 
 export interface Stamp {
   readonly tick: number;
@@ -35,6 +36,28 @@ export function pictures<W extends symbol, T extends object, P>(
           (sample) => draw(picture(sample)),
         ),
       );
+    },
+  };
+}
+
+export type SceneWorld<W extends symbol> = Pick<
+  ReturnType<typeof createTimedWorld<W>>,
+  "read" | "watch" | "time" | "dispose"
+>;
+
+// A scene owns one world's playback. Any number of views can borrow
+// its pictures, and closing a view never disposes the scene.
+export function scene<W extends symbol, T extends object, P>(
+  world: SceneWorld<W>,
+  start: number,
+  state: Reading<W, T>,
+  project: (frame: T, stamp: Stamp) => P,
+) {
+  return {
+    ...playback(world.time, start),
+    ...pictures(world, state, project),
+    dispose() {
+      result(world.dispose());
     },
   };
 }

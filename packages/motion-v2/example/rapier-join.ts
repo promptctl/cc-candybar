@@ -279,6 +279,10 @@ for (const reverse of [false, true]) {
     throw Error("admission changed motion, endpoints or another integration");
   const locked = costs.snapshots;
   if (
+    // @ts-expect-error Another assembly cannot open this connection.
+    w.set(peer.state, { kind: "release", id: held.id }).accepted ||
+    // @ts-expect-error The name could already refer to a different connection.
+    w.set(state, { kind: "release", id: mountKey }).accepted ||
     // @ts-expect-error Body removal requires a body identity.
     w.set(state, { kind: "remove", id: held.id }).accepted ||
     w.set(state, { kind: "remove", id: joined.get(a)!.id }).accepted ||

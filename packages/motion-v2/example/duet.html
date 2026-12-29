@@ -213,10 +213,11 @@
         </select>
         <select aria-label="Playback rate" id="speed">
           <option value="1">1×</option>
-          <option value=".25">0.25×</option>
-          <option value=".045">0.045×</option>
+          <option value="0.25">0.25×</option>
+          <option value="0.045">0.045×</option>
         </select>
         <button id="toggle">Detach view</button
+        ><button id="release">Release</button
         ><button id="action">Launch again</button>
       </section>
     </nav>
@@ -230,7 +231,7 @@
           <svg
             viewBox="-205 -204 410 408"
             role="img"
-            aria-label="A turquoise wave plate and a tangerine sun plate joined at the marked point"
+            aria-label="A turquoise wave plate and a tangerine sun plate in flight or on a bracket"
             style="overflow: visible"
           >
             <defs>
@@ -268,6 +269,7 @@
               </g>
             </defs>
             <rect
+              id="field"
               x="-860"
               y="-214"
               width="1720"
@@ -337,12 +339,15 @@
     const fork = await loadRapier();
     const degrees = 180 / Math.PI;
     function draw({ tick, revision, a, b, joint }) {
-      const x = (a.x + b.x) / 2,
-        centre = (a.y + b.y) / 2,
+      const x = a && b ? (a.x + b.x) / 2 : ((a ?? b)?.x ?? 0),
+        centre = a && b ? (a.y + b.y) / 2 : ((a ?? b)?.y ?? 0),
         // Keep the grid stationary for the first part of the ascent.
         y = Math.max(0.35, centre - 0.35);
       function place(id, p) {
-        find(id).setAttribute(
+        const shape = find(id);
+        shape.style.visibility = p ? "visible" : "hidden";
+        if (!p) return;
+        shape.setAttribute(
           "transform",
           "translate(" +
             110 * (p.x - x) +
@@ -356,20 +361,45 @@
       place("tide", a);
       place("sun", b);
       place("joint", joint);
+      // Keep both free plates in the frame as the distance grows.
+      const span =
+        a && b ? Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) : 0;
+      const radius = Math.max(204, 120 + 55 * span);
+      const field = find("field");
+      field.ownerSVGElement.setAttribute(
+        "viewBox",
+        [-radius, -radius, 2 * radius, 2 * radius].join(" "),
+      );
+      field.setAttribute("x", -5 * radius);
+      field.setAttribute("width", 10 * radius);
+      field.setAttribute("y", -radius);
+      field.setAttribute("height", 2 * radius);
       find("grid").setAttribute(
         "patternTransform",
         "translate(" + -110 * (x % 1) + " " + 110 * (y % 1) + ")",
       );
       find("art").hidden = false;
       find("stamp").textContent = "Tick " + tick + " · Rev " + revision;
-      find("height").value = joint.y.toFixed(2);
-      find("left").value = a.spin.toFixed(2);
-      find("right").value = b.spin.toFixed(2);
-      find("angle").value = (
-        Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle)) *
-        degrees
-      ).toFixed(1);
-      find("state").textContent = b.sleeping ? "At rest" : "Tracking the pair";
+      find("height").value = joint ? joint.y.toFixed(2) : "—";
+      find("left").value = a?.spin.toFixed(2) ?? "—";
+      find("right").value = b?.spin.toFixed(2) ?? "—";
+      find("angle").value =
+        a && b
+          ? (
+              Math.atan2(
+                Math.sin(b.angle - a.angle),
+                Math.cos(b.angle - a.angle),
+              ) * degrees
+            ).toFixed(1)
+          : "—";
+      find("state").textContent =
+        !a || !b
+          ? "Plate withdrawn"
+          : !joint
+            ? "Flying free"
+            : b.sleeping
+              ? "At rest"
+              : "Tracking the pair";
     }
     find("pin").onchange = () =>
       (find("joint").style.display = find("pin").checked ? "" : "none");
@@ -389,6 +419,7 @@
     }
     find("toggle").onclick = () => {
       attached = !attached;
+      find("toggle").disabled = clock.stopped;
       find("toggle").textContent = attached ? "Detach view" : "Attach view";
       find("absent").hidden = attached;
       if (attached) view = mount();
@@ -430,13 +461,11 @@
       const { create, launch, caption } = scenes[find("scene").value];
       const trial = create();
       const hinged = trial.link.kind === "pin";
-      find("connection").textContent =
-        (hinged ? "PIN JOINT" : "FIXED CONNECTION") + "  /  10 ms";
+      find("release").hidden = !launch;
       const at = performance.now();
       run = pair(trial, at);
       run.speed(at, Number(find("speed").value));
       if (launch) run.strike(at);
-      find("caption").textContent = caption;
 
       find("action").textContent = launch ? "Launch again" : "Strike sign";
       if (attached) view = mount();
@@ -446,12 +475,37 @@
         window,
         () => {
           find("error").textContent = "";
-          find("action").disabled = !launch && !hinged && !!run.time.wake;
+          find("toggle").disabled = false;
+          find("speed").disabled = false;
+          const { a, b, joint } = run.read();
+          const held = !!joint;
+          find("release").disabled = !held;
+          find("pin").disabled = !held;
+          find("caption").textContent =
+            !a || !b
+              ? "A plate has left the assembly."
+              : held
+                ? caption
+                : "The plates keep the motion they had at release. Launch again to reconnect them.";
+          find("connection").textContent =
+            (!held ? "RELEASED" : hinged ? "PIN JOINT" : "FIXED CONNECTION") +
+            "  /  10 ms";
+          find("action").disabled =
+            !launch && (!b || (!hinged && !!run.time.wake));
         },
         (reason) => {
-          find("error").textContent = "Stopped · " + reason;
+          find("speed").value = String(run.time.rate);
+          find("error").textContent = "Refused · " + reason;
+          if (clock.stopped) {
+            find("toggle").disabled = !attached;
+            find("action").disabled = !launch;
+            if (launch) find("action").onclick = start;
+            find("release").disabled = true;
+            find("speed").disabled = true;
+          }
         },
       );
+      find("release").onclick = clock.input(run.release);
       find("action").onclick = clock.input(launch ? start : run.strike);
       find("speed").onchange = clock.input((now) =>
         run.speed(now, Number(find("speed").value)),

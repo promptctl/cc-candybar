@@ -68,7 +68,7 @@ function run(mode: "headless" | "visible" | "interrupt") {
         ),
       ),
     );
-  } else panel.strike(1990);
+  } else result(panel.strike(1990));
   if (
     panel.read().tick !== 199 ||
     count !== 114 ||
@@ -257,7 +257,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   }
   if (pictures.at(-1)?.tick !== 114 || Number(pictures.length) !== 1)
     throw Error("missing sleep picture");
-  panel.strike(1990);
+  result(panel.strike(1990));
   result(panel.advance(2000));
   if (!pending.size) throw Error("missing repaint request");
   display.dispose();
@@ -274,7 +274,7 @@ for (const callbacks of [[1140], [10, 20.4, 1140]]) {
   panel.observe(log.record);
   for (const t of callbacks) result(panel.advance(t));
   const held = panel.read();
-  panel.strike(1990);
+  result(panel.strike(1990));
   if (
     panel.time.tick.value !== 199 ||
     panel.time.remainder.decimal !== "0" ||

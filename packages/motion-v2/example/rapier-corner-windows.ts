@@ -5,6 +5,7 @@ import { pair, type PairPicture } from "./rapier-duet.js";
 import { R } from "./rapier-load.js";
 import { corners, sign } from "./rapier-mount.js";
 import { repaint } from "./rapier-view.js";
+import { onDemand } from "./host.js";
 import { result } from "./result.js";
 
 function matches(p: PairPicture, accepted: PairPicture) {
@@ -13,8 +14,8 @@ function matches(p: PairPicture, accepted: PairPicture) {
     p.revision === accepted.revision &&
     p.a === accepted.a &&
     p.b === accepted.b &&
-    p.joint.x === accepted.joint.x &&
-    p.joint.y === accepted.joint.y
+    p.joint?.x === accepted.joint?.x &&
+    p.joint?.y === accepted.joint?.y
   );
 }
 
@@ -87,6 +88,7 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     const p = scene.read();
     const frame = trial.read();
     // Check the projected corner independently from the second square.
+    if (!p.joint) throw Error("missing joint");
     const end = worldPoint(p.b, connection.b);
     if (
       frame.connection(connection.key) !== connection ||
@@ -109,7 +111,7 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     history.push(p);
     return p;
   }
-  scene.strike(0);
+  result(scene.strike(0));
   step(1);
   step(2);
   const immediate: PairPicture[] = [];
@@ -147,7 +149,8 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
   if (
     retry.b.y === refused[0] ||
     !(retry.b.y > held.b.y) ||
-    (kind === "fasten" && !(retry.joint.y > held.joint.y)) ||
+    (kind === "fasten" &&
+      !(retry.joint && held.joint && retry.joint.y > held.joint.y)) ||
     restored !== Number(refuse)
   )
     throw Error("expected a changed retry");
@@ -167,6 +170,42 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     throw Error("wrong lifetime or refused motion delivered");
   if (strikes.map((t) => t.interval.end.value).join() !== "1,5")
     throw Error("lost or repeated strike");
+  // Open the mount between the last drawing opportunity and its successor.
+  // Reusing the name must leave this old rivet absent.
+  const window = withWindows ? windowFor(scene) : undefined;
+  const previous = scene.read();
+  result(scene.release(160));
+  const free = scene.read();
+  if (
+    !previous.joint ||
+    free.joint ||
+    free.tick !== previous.tick ||
+    free.a !== previous.a ||
+    free.b !== previous.b
+  )
+    throw Error("incorrect release picture");
+  window?.paint(free);
+  result(trial.world.set(trial.state, connection));
+  if (scene.read().joint) throw Error("tracked a different mount");
+  window?.paint(scene.read());
+  const replacement = trial.read().connection(connection.key)!;
+  const remove = kind === "pin" ? trial.b : trial.a;
+  result(
+    trial.world.set(trial.state, {
+      kind: "release and remove",
+      connection: replacement.id,
+      id: remove,
+    }),
+  );
+  const remaining = scene.read();
+  if (
+    remaining.joint ||
+    remaining.a !== (remove === trial.a ? undefined : free.a) ||
+    remaining.b !== (remove === trial.b ? undefined : free.b)
+  )
+    throw Error("withdrew the wrong plate");
+  window?.paint(remaining);
+  window?.close();
   scene.dispose();
   if (cost.worlds + cost.queues !== cost.releases)
     throw Error("leaked native resource");
@@ -196,15 +235,15 @@ for (const [rate, wait] of [
 ] as const) {
   const cost = nativeCost();
   const scene = pair(sign({ ...R, ...counted(R, () => cost) }), 0);
-  scene.speed(0, rate);
-  scene.strike(0);
+  result(scene.speed(0, rate));
+  result(scene.strike(0));
   const launch = scene.advance(wait);
   result(launch);
   const rest = scene.read(),
     steps = cost.steps;
-  if (!rest.b.sleeping || scene.time.wake || launch.transfers.length !== 1)
+  if (!rest.b?.sleeping || scene.time.wake || launch.transfers.length !== 1)
     throw Error("expected the sign to settle");
-  scene.strike(2 * wait);
+  result(scene.strike(2 * wait));
   if (
     scene.time.tick.value !== 180 ||
     cost.steps !== steps ||
@@ -218,8 +257,117 @@ for (const [rate, wait] of [
     next.transfers[0]!.interval.start.value !== 180 ||
     next.tick.value !== 181 ||
     cost.steps !== steps + 1 ||
-    scene.read().b.sleeping
+    scene.read().b?.sleeping !== false
   )
     throw Error("missed the sign's first wake");
   scene.dispose();
+}
+
+// One control outlives the joint it was bound to. The time before
+// that command still belongs to the live scene.
+{
+  const trial = corners(R);
+  const run = pair(trial, 0);
+  result(run.strike(0));
+  let now = 0;
+  let id = 0;
+  const timers = new Map<number, () => void>();
+  const failures: string[] = [],
+    refreshes: number[] = [];
+  const host = onDemand(
+    run,
+    0,
+    {
+      performance: { now: () => now },
+      setTimeout(fire) {
+        timers.set(++id, fire);
+        return id;
+      },
+      clearTimeout(token) {
+        timers.delete(token);
+      },
+    },
+    () => refreshes.push(run.read().tick),
+    (reason) => failures.push(reason),
+  );
+  const open = host.input(run.release);
+  result(trial.release());
+  now = 15;
+  open();
+  if (
+    failures.join() !== "provider refused" ||
+    refreshes.join() !== "0,1" ||
+    timers.size !== 1 ||
+    run.read().joint
+  )
+    throw Error("stale control blocked flight");
+  const initial = trial.read();
+  const veto = result(
+    trial.world.connect(
+      [{ role: "body", accepts: (f: AssemblyFrame) => f === initial }],
+      { body: trial.state },
+    ),
+  );
+  now = 20;
+  const fire = timers.get(id)!;
+  timers.delete(id);
+  fire();
+  if (
+    failures.at(-1) !== "incompatible endpoint" ||
+    timers.size ||
+    run.time.backlog !== 1
+  )
+    throw Error("polled refused flight");
+  const inputs = host.input(run.strike);
+  inputs();
+  if (timers.size || run.time.backlog !== 1 || failures.length !== 3)
+    throw Error("retried failed catch-up");
+  result(trial.world.withdraw(veto));
+  host.input(run.strike)();
+  if (run.read().tick !== 2 || !timers.size)
+    throw Error("lost accepted flight");
+  host.stop();
+  run.dispose();
+}
+
+// The prefix of a delayed callback stays on screen after a terminal
+// fault. The ordinary controls read the scene and can no longer run.
+{
+  const counters = nativeCost();
+  const native = counted(R, () => counters);
+  class World extends native.World {
+    override step(...args: Parameters<InstanceType<typeof R.World>["step"]>) {
+      super.step(...args);
+      if (counters.steps === 2)
+        throw new WebAssembly.RuntimeError("lost solver");
+    }
+  }
+  const run = pair(corners({ ...R, ...native, World }), 0);
+  result(run.strike(0));
+  const samples: number[] = [];
+  run.observe((p) => samples.push(p.tick));
+  const callbacks: Array<() => void> = [],
+    failures: string[] = [];
+  const clock = onDemand(
+    run,
+    0,
+    {
+      performance: { now: () => 25 },
+      setTimeout: (fire) => callbacks.push(fire),
+      clearTimeout() {},
+    },
+    () => run.read(),
+    (reason) => failures.push(reason),
+  );
+  callbacks[0]!();
+  if (
+    samples.join() !== "0,1" ||
+    callbacks.length !== 1 ||
+    !clock.stopped ||
+    failures.join() !== "numerical fault" ||
+    run.time.backlog !== 1
+  )
+    throw Error("lost the last picture or the fault");
+  clock.stop();
+  run.dispose();
 }

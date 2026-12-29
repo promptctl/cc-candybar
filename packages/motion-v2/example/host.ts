@@ -1,5 +1,4 @@
-import type { Elapsed, Advance } from "@promptctl/candymotion";
-import { result } from "./result.js";
+import type { Elapsed, Advance, Outcome } from "@promptctl/candymotion";
 // Pass the monotonic host instant through which elapsed time has been
 // accounted for. Only a live timer can hand control back to the clock.
 export function host(
@@ -48,26 +47,42 @@ export function onDemand(
     const id = platform.setTimeout(() => {
       if (!fire()) return;
       const now = platform.performance.now();
-      const outcome = run.advance(now);
-      if (stopped) return;
-      if (!outcome.accepted) return refused(outcome.cause);
-      update(now, !run.time.wake);
+      update(now, run.advance(now), false);
     }, delay);
     return () => platform.clearTimeout(id);
   });
   // A dispatched input, notification or control refresh can replace us.
-  function update(now: number, refresh: boolean) {
-    if (refresh && !stopped) controls();
-    if (!stopped) arm(now);
+  function update(
+    now: number,
+    outcome: Outcome<unknown> | void,
+    refresh = true,
+  ) {
+    if (stopped) return;
+    const cause = outcome && !outcome.accepted ? outcome.cause : undefined;
+    if (cause === "numerical fault" || cause === "disposed world") {
+      stopped = true;
+      arm.cancel();
+      refused(cause);
+      return;
+    }
+    if (refresh || cause || !run.time.wake) controls();
+    if (stopped) return;
+    // A refused edit can leave motion due later. Never poll a refused
+    // interval at the same instant while it awaits correction.
+    if (cause && !run.time.wake?.delay.value) arm.cancel();
+    else arm(now);
+    if (cause) refused(cause);
   }
-  update(start, true);
+  update(start, undefined);
   return {
-    input(action: (now: number) => void) {
+    get stopped() {
+      return stopped;
+    },
+    input(action: (now: number) => Outcome<unknown> | void) {
       return () => {
         if (stopped) return;
         const now = platform.performance.now();
-        action(now);
-        update(now, true);
+        update(now, action(now));
       };
     },
     stop() {
@@ -100,15 +115,15 @@ export function playback<
     advance(now: number) {
       return account(now, time.elapse);
     },
-    input<T>(act: () => T) {
+    input<V>(act: () => Outcome<V>) {
       return (now: number) => {
-        result(account(now, time.elapse));
-        return act();
+        const prior = account(now, time.elapse);
+        return prior.accepted ? act() : prior;
       };
     },
     time,
     speed(now: number, rate: number) {
-      result(account(now, (elapsed) => time.setRate(rate, elapsed)));
+      return account(now, (elapsed) => time.setRate(rate, elapsed));
     },
   };
 }

@@ -28,7 +28,7 @@ for (const reverse of [false, true]) {
     shown.b !== read().get(b) ||
     shown.tick !== 10 ||
     shown.revision !== world.revision ||
-    shown.joint.y !== 1
+    shown.joint?.y !== 1
   )
     throw Error("display depends on joint order");
   if (
