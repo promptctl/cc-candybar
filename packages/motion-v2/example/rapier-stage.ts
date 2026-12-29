@@ -1,11 +1,12 @@
+import { pictures } from "./pictures.js";
 import {
-  accepted,
   createTimedWorld,
   type Tick,
   type Sample,
 } from "@promptctl/candymotion";
 import { boxes, type Frame, type Pose } from "@promptctl/candymotion/rapier";
-import { step, ms } from "./drive.js";
+import { playback } from "./host.js";
+import { step } from "./drive.js";
 import {
   block,
   floor,
@@ -84,49 +85,19 @@ export function stage(
   { world, poses, solver }: ReturnType<typeof installation>,
   start: number,
 ) {
-  // Quantize host instants once, before subtraction. Differences of
-  // fractional JS milliseconds can put an input on the preceding tick.
-  const micros = (now: number) => Math.round(now * 1000);
-  let through = micros(start);
-  const time = world.time;
-  function read() {
-    const sample = world.read(poses);
-    if (!sample.accepted) throw Error(sample.cause);
-    return picture(sample);
-  }
-  function advance(now: number) {
-    const at = micros(now);
-    const elapsed = ms((at - through) / 1000);
-    const outcome = time.elapse(elapsed);
-    through = at;
-    return outcome;
-  }
+  const control = playback(world.time, start);
+  const frames = pictures(world, poses, picture);
   return {
-    read,
-    advance,
-    time,
-    strike(now: number) {
-      result(advance(now));
-      const { box } = read();
+    ...control,
+    ...frames,
+    strike: control.input(() => {
+      const { box } = frames.read();
       result(
         world.edit((d) =>
           d.submit(solver, "strike", strike(box.x, box.y, 8), copyStrike),
         ),
       );
-    },
-    speed(now: number, rate: number) {
-      result(advance(now));
-      result(time.setRate(rate));
-    },
-    observe(draw: (shot: Picture) => void) {
-      return result(
-        world.watch(
-          [accepted(poses, (f) => f, Object.is)],
-          (f) => f,
-          (s) => draw(picture(s)),
-        ),
-      );
-    },
+    }),
     dispose() {
       result(world.dispose());
     },

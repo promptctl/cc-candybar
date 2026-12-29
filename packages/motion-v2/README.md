@@ -997,6 +997,23 @@ display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 1× after rest. Strike affects interval 199 to 200. The floor responds at
 281 and the box settles at 346. Both rests retain the original installation.
 
+### Watch a cut piece
+
+With the same server running, open [the cut piece](http://127.0.0.1:4173/?part).
+The 6 kg right side of the ring lands on the support at tick 75 and sleeps
+at 151. **Floor response** here uses the first solved reaction for that
+pair. Detach during the fall and reattach after it lands. The picture uses
+the current pose and the recorder retains the response. **Highlight**
+fades for 200 ms of display time, including at rest. **Strike** applies
+24 N s upwards at the dark mark. Its offset turns the piece as it rises.
+
+The same `example/rapier-part.ts` runs without a canvas. For the pixel
+checks, open the browser console on the demo and run
+`await import("/app/rapier-windows.js")`. This runs the headless, one-view,
+two-view and irregular trials, checks the projected mark at two scales and
+prints work counts. The package tests run the same trials in Node without
+creating any DOM elements.
+
 ## Locate material in a flat part
 
 In `example/region.ts`, construct `new Region(frame, contours)` directly
@@ -1103,6 +1120,32 @@ Keep the returned point for a round trip through `metres` and `material`.
 As with cut intersections, a copy of just the two numbers can round a
 seam point onto a different face. Starting from native coordinates with
 `local` uses the supplied precision.
+
+## Let an assembly rest
+
+When the last moving body sleeps, its pose, membership and outstanding
+observations stay available. Inspect `world.inspect()` for the installed
+receiver and its trigger. With no trigger or other scheduled work,
+`world.time.wake` is absent. An unread contact, a change of paint and
+an unchanged rotation need no timer. An accepted membership change
+requests a solve even when the shape happens to match the previous one.
+
+In `example/rapier-rest.ts`, a supported box sleeps on tick 114. Advancing
+360000 more ticks leaves all 58 contact events unread and requires zero
+solver calls. A free body at the top of a flight still needs gravity.
+
+Removing a support can leave the native active list empty until the next
+step. Use the clock’s wake request after the edit. In
+`example/rapier-support.ts` the host timer fires 10 ms after the floor
+is removed or lowered. After twelve intervals the box is 73.5 mm lower.
+The other box on a separate floor stays asleep. A refused change leaves
+both supports intact even when the second box is struck.
+
+In `example/rapier-wake.ts` a point impulse starts at the end of a quiet
+span. Use `playback` in `example/host.ts` to account for elapsed host time
+before submitting an input or changing speed. The cut part wakes on the
+interval from tick 280 to 281. A falling neighbor can also wake it by
+collision without an authored impulse.
 
 ## Change a physical assembly
 

@@ -109,6 +109,14 @@
       margin-left: 8px;
       font-size: 18px;
     }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
     #rate {
       padding-right: 8px;
       margin-left: 8px;
@@ -227,6 +235,7 @@
           /></svg
         >CandyMotion
       </div>
+      <a id="other" href="?part">Try the cut piece →</a>
       <span class="mono">Rapier 2D &nbsp; / &nbsp; 10 ms step</span>
     </header>
     <nav aria-label="Simulation controls">
@@ -241,6 +250,7 @@
             <option value=".045">0.045×</option>
           </select></label
         >
+        <button id="glow" hidden>Highlight</button>
         <button id="toggle">Detach view</button>
         <button id="reset">Reset</button>
         <button id="strike" disabled>
@@ -279,6 +289,32 @@
     } from "./app/rapier-stage.js";
     import { presenter, repaint } from "./app/rapier-view.js";
     const find = (id) => document.getElementById(id);
+    async function example() {
+      if (new URLSearchParams(location.search).has("part")) {
+        const { drop, outline, platform, impacts } =
+          await import("./app/rapier-part.js");
+        document.title = "Cut piece · CandyMotion";
+        document.querySelector("h1").textContent = "Cut piece";
+        find("other").href = "./";
+        find("other").textContent = "Try the supported box →";
+        find("glow").hidden = false;
+        document.querySelector("footer span").textContent =
+          "Strike pushes up at the dark mark. The cross marks the centre of mass.";
+        document.querySelector("footer span:last-child").textContent =
+          "6 kg  /  24 N s";
+        return {
+          start: drop,
+          shapes: [outline, platform.shape],
+          landing: impacts,
+        };
+      }
+      return {
+        start: (fork, at) => stage(installation(fork), at),
+        shapes: supported.bodies,
+        landing: flight,
+      };
+    }
+    const scene = await example();
     const fork = await loadRapier();
     let run,
       view,
@@ -289,11 +325,21 @@
       attached = true;
     const now = () => performance.now();
     function mount() {
-      view = presenter(find("stage"), supported.bodies);
+      view = presenter(find("stage"), scene.shapes);
       paint = repaint(
-        (shot) => {
-          view.draw(shot);
+        (shot, light) => {
+          view.draw(shot, light);
+          const glow = light ? "Stop highlight" : "Highlight";
+          if (find("glow").textContent !== glow)
+            find("glow").textContent = glow;
           const { box, revision, tick } = shot;
+          if (!box) {
+            find("status").textContent = "Withdrawn";
+            find("stamp").textContent = "Tick " + tick;
+            for (const output of document.querySelectorAll("output"))
+              output.value = "—";
+            return;
+          }
           const speed = Number(box.vy.toFixed(2));
           const label = box.sleeping
             ? "At rest"
@@ -327,12 +373,14 @@
       view = redraw = paint = undefined;
       find("status").textContent = "";
       find("stamp").textContent = "";
+      find("glow").textContent = "Highlight";
       for (const output of document.querySelectorAll("output"))
         output.value = "—";
     }
     new ResizeObserver(() => paint?.resize()).observe(find("stage"));
     find("toggle").onclick = () => {
       attached = !attached;
+      find("glow").disabled = !attached;
       find("toggle").textContent = attached ? "Detach view" : "Attach view";
       find("detached").hidden = attached;
       if (attached) mount();
@@ -342,14 +390,13 @@
       if (run) {
         clearTimeout(timer);
         detach();
-
         run.dispose();
       }
       const at = now();
-      run = stage(installation(fork), at);
+      run = scene.start(fork, at);
       run.speed(at, Number(find("rate").value));
       find("error").textContent = "";
-      log = flight();
+      log = scene.landing();
       run.observe(log.record);
       find("strike").disabled = true;
       if (attached) mount();
@@ -382,6 +429,8 @@
       };
       update(at);
     }
+    find("glow").onclick = () =>
+      paint.glowing ? paint.cancelHighlight() : paint.highlight();
     find("reset").onclick = start;
     start();
   </script>

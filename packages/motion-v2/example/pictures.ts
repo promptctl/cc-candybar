@@ -1,0 +1,32 @@
+import {
+  accepted,
+  type createTimedWorld,
+  type Reading,
+  type Sample,
+  type Tick,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+// Both paths project the stamp and value from one accepted observation.
+export function pictures<W extends symbol, T extends object, P>(
+  world: Pick<ReturnType<typeof createTimedWorld<W>>, "read" | "watch">,
+  state: Reading<W, T>,
+  picture: (s: Sample<T> & { tick: Tick }) => P,
+) {
+  return {
+    read() {
+      const sample = world.read(state);
+      if (!sample.accepted) throw Error(sample.cause);
+      return picture(sample);
+    },
+    observe(draw: (frame: P) => void) {
+      return result(
+        world.watch(
+          [accepted(state, (f) => f, Object.is)],
+          (f) => f,
+          (sample) => draw(picture(sample)),
+        ),
+      );
+    },
+  };
+}

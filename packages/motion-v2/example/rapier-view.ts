@@ -7,27 +7,37 @@ interface Rectangle {
   readonly halfWidth: number;
   readonly halfHeight: number;
 }
+interface Vertex {
+  readonly x: number;
+  readonly y: number;
+}
+interface Outline {
+  readonly contours: ReadonlyArray<readonly Vertex[]>;
+  readonly mark: Vertex;
+  readonly span: { width: number; height: number };
+}
 interface Drawing {
-  readonly box: Transform;
-  readonly support: Transform;
+  readonly box: Transform | undefined;
+  readonly support: Transform | undefined;
   readonly revision: number;
   readonly tick: number;
 }
 export function presenter(
-  container: HTMLElement,
-  [shape, base]: readonly [Rectangle, Rectangle],
+  container: globalThis.HTMLElement,
+  [shape, base]: readonly [Rectangle | Outline, Rectangle],
 ) {
-  const canvas = document.createElement("canvas");
+  const canvas = container.ownerDocument.createElement("canvas");
   canvas.style.cssText = "width:100%;height:100%;display:block";
-  canvas.setAttribute("aria-label", "Marked amber box above a fixed platform");
+  canvas.setAttribute("aria-label", "Marked amber part above a fixed platform");
   container.replaceChildren(canvas);
   const context = canvas.getContext("2d")!;
-  function draw({ box, support, revision, tick }: Drawing) {
+  function draw({ box, support, revision, tick }: Drawing, light = 0) {
     const w = container.clientWidth,
       h = container.clientHeight;
     if (!w || !h) return;
-    const scale = Math.min(w / 4.7, h / 4),
-      ratio = window.devicePixelRatio;
+    const span = "span" in shape ? shape.span : { width: 4.7, height: 4 };
+    const scale = Math.min(w / span.width, h / span.height),
+      ratio = container.ownerDocument.defaultView?.devicePixelRatio ?? 1;
     if (
       canvas.width !== Math.round(w * ratio) ||
       canvas.height !== Math.round(h * ratio)
@@ -47,42 +57,92 @@ export function presenter(
       for (let j = -Math.ceil(h / grid); j < 0; j++)
         c.fillRect(i * grid, j * grid, 1.6, 1.6);
     }
-    function place(
-      p: Transform,
-      shape: Rectangle,
-      paint: (a: number, b: number) => void,
-    ) {
+    function place(p: Transform, paint: () => void) {
       c.save();
       c.translate(p.x * scale, -p.y * scale);
       c.rotate(-p.angle);
-      paint(shape.halfWidth * scale, shape.halfHeight * scale);
+      paint();
       c.restore();
     }
-    place(support, base, (a, b) => {
-      c.fillStyle = "#334147";
-      c.fillRect(-a, -b, 2 * a, 2 * b);
-      c.save();
-      c.beginPath();
-      c.rect(-a, -b, 2 * a, 2 * b);
-      c.clip();
-      c.strokeStyle = "#46565c";
-      c.lineWidth = 1.5;
-      c.beginPath();
-      for (let x = -a - 2 * b; x < a; x += 14) {
-        c.moveTo(x, b);
-        c.lineTo(x + 2 * b, -b);
-      }
-      c.stroke();
-      c.restore();
-      c.fillStyle = "#aec2c9";
-      c.fillRect(-a, -b, 2 * a, 2);
-    });
+    if (support)
+      place(support, () => {
+        const a = base.halfWidth * scale,
+          b = base.halfHeight * scale;
+        c.fillStyle = "#334147";
+        c.fillRect(-a, -b, 2 * a, 2 * b);
+        c.save();
+        c.beginPath();
+        c.rect(-a, -b, 2 * a, 2 * b);
+        c.clip();
+        c.strokeStyle = "#46565c";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        for (let x = -a - 2 * b; x < a; x += 14) {
+          c.moveTo(x, b);
+          c.lineTo(x + 2 * b, -b);
+        }
+        c.stroke();
+        c.restore();
+        c.fillStyle = "#aec2c9";
+        c.fillRect(-a, -b, 2 * a, 2);
+      });
     c.fillStyle = "#879aa1";
     c.font = "12px ui-monospace, monospace";
     c.fillText("1 m", -w * 0.5 + 25, -18);
     c.fillRect(-w * 0.5 + 24, -scale, 13, 1.5);
     c.fillRect(-w * 0.5 + 24, -scale, 1.5, scale - 40);
-    place(box, shape, (a, b) => {
+    if (!box) return;
+    place(box, () => {
+      if ("contours" in shape) {
+        c.beginPath();
+        for (const contour of shape.contours) {
+          contour.forEach(({ x, y }, i) =>
+            i === 0
+              ? c.moveTo(x * scale, -y * scale)
+              : c.lineTo(x * scale, -y * scale),
+          );
+          c.closePath();
+        }
+        const metal = c.createLinearGradient(
+          -scale,
+          -2 * scale,
+          scale,
+          2 * scale,
+        );
+        metal.addColorStop(0, "#ffda93");
+        metal.addColorStop(1, "#ee8341");
+        c.fillStyle = metal;
+        c.fill("evenodd");
+        c.strokeStyle = "#ffe1ad";
+        c.lineWidth = 1.5;
+        c.stroke();
+        if (light) {
+          c.save();
+          c.globalAlpha = light;
+          c.shadowBlur = 18;
+          c.shadowColor = "#fff1c2";
+          c.fillStyle = "#fff3bd";
+          c.fill("evenodd");
+          c.restore();
+        }
+        c.beginPath();
+        c.moveTo(-6, 0);
+        c.lineTo(6, 0);
+        c.moveTo(0, -6);
+        c.lineTo(0, 6);
+        c.strokeStyle = "#603814";
+        c.stroke();
+        c.translate(shape.mark.x * scale, -shape.mark.y * scale);
+        c.beginPath();
+        c.arc(0, 0, scale * 0.155, 0, Math.PI * 2);
+        c.fillStyle = "#22221c";
+        c.fill();
+        c.strokeStyle = "#fff7cd";
+        c.stroke();
+        return;
+      }
+      const a = shape.halfWidth * scale,
+        b = shape.halfHeight * scale;
       const gradient = c.createLinearGradient(-a, -b, a, b);
       gradient.addColorStop(0, "#ffce7e");
       gradient.addColorStop(1, "#f89146");
@@ -120,16 +180,23 @@ export function presenter(
 // A slow display can skip intermediate pictures. The independent recorder
 // still sees every accepted sample, including while no display is mounted.
 export function repaint<T extends object>(
-  draw: (picture: T) => void,
+  draw: (picture: T, light: number) => void,
   schedule: (paint: () => void) => () => void,
+  now = () => performance.now(),
 ) {
+  let lit: number | undefined;
   let latest: T | undefined;
   let cancel: (() => void) | undefined;
   function request() {
     if (!latest || cancel) return;
     cancel = schedule(() => {
       cancel = undefined;
-      if (latest) draw(latest);
+      if (!latest) return;
+      const light =
+        lit === undefined ? 0 : Math.max(0, 1 - (now() - lit) / 200);
+      if (!light) lit = undefined;
+      draw(latest, light);
+      if (light) request();
     });
   }
   return {
@@ -138,7 +205,21 @@ export function repaint<T extends object>(
       request();
     },
     resize: request,
+    highlight() {
+      lit = now();
+      request();
+    },
+    cancelHighlight() {
+      if (lit !== undefined) {
+        lit = undefined;
+        request();
+      }
+    },
+    get glowing() {
+      return lit !== undefined;
+    },
     dispose() {
+      lit = undefined;
       cancel?.();
       latest = undefined;
       cancel = undefined;

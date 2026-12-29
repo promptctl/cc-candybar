@@ -1,22 +1,10 @@
+import { counted, nativeCost } from "./rapier-counters.js";
 import { createTimedWorld } from "@promptctl/candymotion";
 import { boxes, loadRapier, type Strike } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
 
 const rapier = await loadRapier();
-function counters() {
-  return {
-    worlds: 0,
-    bodies: 0,
-    releases: 0,
-    steps: 0,
-    poses: 0,
-    activeVisits: 0,
-    snapshots: 0,
-    savedBytes: 0,
-    restores: 0,
-    restoredBytes: 0,
-  };
-}
+const counters = () => ({ ...nativeCost(), poses: 0 });
 let cost = counters();
 let refusePose = false;
 const refusal = Error("after native step");
@@ -31,56 +19,7 @@ body.translation = function () {
   return translation.call(this);
 };
 
-// This packed example runs in its own process. Track restored worlds too:
-// restoreSnapshot returns a native World without calling our constructor.
-class CountedWorld extends rapier.World {
-  constructor(gravity: ConstructorParameters<typeof rapier.World>[0]) {
-    super(gravity);
-    cost.worlds++;
-  }
-  static override restoreSnapshot(data: Uint8Array): CountedWorld {
-    const world = super.restoreSnapshot(data);
-    cost.worlds++;
-    cost.restores++;
-    cost.restoredBytes += data.byteLength;
-    Object.setPrototypeOf(world, CountedWorld.prototype);
-    return world;
-  }
-  override createRigidBody(
-    ...args: Parameters<typeof rapier.World.prototype.createRigidBody>
-  ) {
-    cost.bodies++;
-    return super.createRigidBody(...args);
-  }
-  override step(...args: Parameters<typeof rapier.World.prototype.step>) {
-    cost.steps++;
-    return super.step(...args);
-  }
-  override forEachActiveRigidBody(
-    visit: Parameters<typeof rapier.World.prototype.forEachActiveRigidBody>[0],
-  ) {
-    super.forEachActiveRigidBody((body) => {
-      cost.activeVisits++;
-      visit(body);
-    });
-  }
-  override takeSnapshot() {
-    const data = super.takeSnapshot();
-    cost.snapshots++;
-    cost.savedBytes += data.byteLength;
-    return data;
-  }
-  override free() {
-    cost.releases++;
-    super.free();
-  }
-}
-const native = {
-  World: CountedWorld,
-  RigidBodyDesc: rapier.RigidBodyDesc,
-  ColliderDesc: rapier.ColliderDesc,
-};
-
+const native = { ...rapier, ...counted(rapier, () => cost) };
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw Error(message);
 }
