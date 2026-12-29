@@ -3,8 +3,12 @@
 // engine. A field is added or removed as a row of GLOBAL_FIELDS
 // (src/config/globals-fields.ts); this file derives its schema from the rows.
 
-import type { Globals, ThemeDefault } from "../dsl-types.js";
-import { GLOBAL_FIELDS, THEME_DEFAULT_FIELDS } from "../globals-fields.js";
+import type { Globals, PresetDecl, ThemeDefault } from "../dsl-types.js";
+import {
+  GLOBAL_FIELDS,
+  THEME_DEFAULT_FIELDS,
+  settingGroup,
+} from "../globals-fields.js";
 import { isExpression, oneOf } from "../../themes/policy.js";
 import {
   describeType,
@@ -20,10 +24,8 @@ import {
 import { findKeyLine } from "./diagnostics.js";
 
 // [LAW:one-source-of-truth] THE globals field specs, read off the globals
-// rows (src/config/globals-fields.ts). Both the top-level `globals:` schema and
-// the preset-scoped one below are built from this map, so a field added there
-// is automatically settable from a preset — there is no second list to
-// remember to grow.
+// rows (src/config/globals-fields.ts). Both top-level and preset globals
+// parse the same field syntax, including core settings in older presets.
 const GLOBALS_FIELDS = Object.fromEntries(
   Object.entries(GLOBAL_FIELDS).map(([field, row]) => [field, row.spec]),
 ) as FieldSpecMap<Globals>;
@@ -112,9 +114,8 @@ export const GLOBALS_SCHEMA: RecordSchema<Globals> = {
   fields: GLOBALS_FIELDS,
 };
 
-// [LAW:one-source-of-truth] Each fragment-scoped globals schema is the SAME
-// field table with exactly one field swapped for its rejection — not a
-// hand-listed subset that a future globals field could be forgotten from.
+// [LAW:one-source-of-truth] Each forbidden preset field has one diagnostic
+// shared by the loader and the schema.
 const PRESET_FRAGMENT_REJECTIONS = {
   preset: PRESET_REJECTION,
   menuGlyph: MENU_GLYPH_REJECTION,
@@ -125,10 +126,17 @@ export const PRESET_GLOBALS_SCHEMA: RecordSchema<Globals> = {
   fields: { ...GLOBALS_FIELDS, ...PRESET_FRAGMENT_REJECTIONS },
 };
 
-// A field a preset's own globals fragment may author — every globals field but
-// the ones its schema rejects, read off the same rejection table.
+// Older configurations can still address core fields inside presets, for
+// example when an authored reset removes a legacy renderer entry.
 export function isPresetGlobalsField(key: string): key is keyof Globals {
   return isGlobalsField(key) && !(key in PRESET_FRAGMENT_REJECTIONS);
+}
+
+// [LAW:single-enforcer] Only settings a preset can apply belong in a copy.
+export function isPresetSetting(
+  key: string,
+): key is keyof NonNullable<PresetDecl["globals"]> {
+  return isPresetGlobalsField(key) && settingGroup(key) !== "core";
 }
 
 // [LAW:one-source-of-truth] A theme's default look (candybar-theme-colours-
@@ -213,8 +221,11 @@ export function validatePresetGlobals(
   ctx: ValidateCtx,
   path: string,
   raw: unknown,
-): Globals {
-  return record(ctx, PRESET_GLOBALS_SCHEMA, path, raw) ?? {};
+): NonNullable<PresetDecl["globals"]> {
+  const parsed = record(ctx, PRESET_GLOBALS_SCHEMA, path, raw) ?? {};
+  return Object.fromEntries(
+    Object.entries(parsed).filter(([key]) => isPresetSetting(key)),
+  );
 }
 
 // [LAW:one-source-of-truth] The schema emitter derives from the SAME declaration

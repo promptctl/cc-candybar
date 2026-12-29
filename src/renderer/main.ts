@@ -810,6 +810,7 @@ export function mainRendererOf(
 // and what in it this build has no form for.
 interface Booted {
   readonly hostClock?: string;
+  readonly nativeWindowSupported?: true;
   readonly settingsAnimation: boolean;
   readonly settingsSchema: number;
   readonly settingsTransactions: boolean;
@@ -831,6 +832,7 @@ function bootedOf(boot: RendererBoot): Booted {
     store,
     settingsHistory: new SettingsHistory(store),
     hostClock: boot.hostClock,
+    nativeWindowSupported: boot.nativeWindowSupported,
     settingsAnimation: boot.settingsReels === true,
     settingsSchema: boot.settingsSchema ?? 1,
     settingsTransactions: boot.settingsTransactions === true,
@@ -881,6 +883,7 @@ function build(
       // composed over its world state, its request, its picks and its
       // histories' depths.
       source: sessionSource({
+        nativeWindowSupported: booted.nativeWindowSupported,
         sessionState: edits.view,
         worldStates,
         home: booted.locations.home,

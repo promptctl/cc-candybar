@@ -205,6 +205,7 @@ export function sessionRig(
       watchers,
       log,
       source: sessionSource({
+        nativeWindowSupported: true,
         sessionState,
         worldStates: served.worldStates,
         home: providers.home,

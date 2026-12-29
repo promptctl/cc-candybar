@@ -58,7 +58,7 @@ import { rendererPlan, sessionConfigFileOn } from "../../src/renderer-cli";
 jest.setTimeout(30_000);
 
 // Every lane off: each test's own clicks switch them.
-const CONFIG = `{ segments: { mark: { template: 'a lane mark' } }, root: { h: ['mark'] } }`;
+const CONFIG = `{ globals: { renderer: 'native' }, segments: { mark: { template: 'a lane mark' } }, root: { h: ['mark'] } }`;
 
 describe("tmux panes follow effective display settings", () => {
   let env: NodeJS.ProcessEnv;

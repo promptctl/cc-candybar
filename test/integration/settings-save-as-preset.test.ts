@@ -190,6 +190,42 @@ describe("save as preset", () => {
     },
   );
 
+  test("saving and switching presets keeps the session's renderer choice", async () => {
+    await start(`{ globals: { renderer: 'native', palette: 'nord' } }`, {
+      renderer: "web",
+      theme: "dracula",
+    });
+    await r.click(await savePreset());
+    expect(durable.parsed()).not.toHaveProperty(
+      "presets.custom-1.globals.renderer",
+    );
+    expect(r.sessionState.get(SID, "renderer")).toBe("web");
+    await r.click(link("default")!);
+    expect(effective().theme).toMatchObject({ name: "nord" });
+    expect(effective().renderer).toBe("web");
+  });
+
+  test("a legacy preset keeps its look without overriding or copying the renderer", async () => {
+    await start(`{
+      globals: { renderer: 'web' },
+      presets: { old: { globals: { renderer: 'native', palette: 'nord' } } },
+      actions: {
+        clearOld: { reset: 'presets.old.globals.renderer' },
+        pinOld: { persist: 'presets.old.globals.renderer', to: 'tmux' },
+      },
+    }`);
+    await r.click(link("old")!);
+    expect(effective().theme).toMatchObject({ name: "nord" });
+    expect(effective().renderer).toBe("web");
+    await r.click(await savePreset());
+    expect(durable.parsed().presets).toMatchObject({
+      old: { globals: { renderer: "native" } },
+    });
+    expect(durable.parsed()).toHaveProperty("presets.custom-1.globals", {
+      palette: "nord",
+    });
+  });
+
   test("a second save takes the next free name", async () => {
     await start(USER_PRESETS, {
       preset: "narrow",

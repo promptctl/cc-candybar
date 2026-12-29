@@ -61,6 +61,8 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 export interface RendererBoot extends Grows {
   // Monotonic ticks share an origin for every renderer served by this host.
   readonly hostClock?: string;
+  // Hosts without a local window helper cannot start the WebKit engine.
+  readonly nativeWindowSupported?: true;
   // [LAW:locality-or-seam] The settings vocabulary the host can persist and
   // receive in a debug snapshot. Absence denotes the first version.
   readonly settingsSchema?: number;

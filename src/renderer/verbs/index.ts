@@ -250,8 +250,7 @@ import {
 } from "../../daemon/foundations/verb-error";
 import type { RequestFacts } from "../../daemon/foundations/request-event";
 import type { ActsOnTheirWay } from "../acts";
-import { dealPlacementRows, dealSettings } from "../deal-settings";
-import { BUNDLED_DEAL_SCOPE } from "../../config/settings-menu";
+import { dealSettings, resetDealSettings } from "../deal-settings";
 import { type SessionId } from "../../daemon/foundations/session-id";
 import type { IdleSpan } from "../menu-idle";
 import type { PreviewRequest } from "../animation-previews.js";
@@ -1783,9 +1782,8 @@ function gatePlacements(
 
 // Save as preset (brandon-save-undo-bwi.o6u): the bar the session renders
 // becomes `presets.<name>` in its config file (presetSnapshot), and the
-// session switches to it. Once the file holds every setting the session had
-// picked, those picks are released — the preset now renders them — so the
-// session is left with one pick: the preset itself.
+// session switches to it. Picks the preset now renders are released.
+// Unsaved core preferences remain with the session.
 // [LAW:no-ambient-temporal-coupling] The pick and the preset it names land
 // together, as a save's do (changeLanded): no frame draws a pick of a preset
 // the loaded file lacks.
@@ -2039,33 +2037,19 @@ const resetLook: VerbHandler = (args, ctx) => {
     action.revert !== "look"
   )
     throw new BadVerbArgs(`reset-look: "${name}" no longer resets the look`);
-  const { globals } = sessionSettings(config, (key) =>
-    ctx.sessionState.get(sid, key),
-  );
-  const placements = dealPlacementRows(
-    settingTable(config),
-    globals.preset,
-    BUNDLED_DEAL_SCOPE.placements,
-  );
-  const picked = ctx.sessionState.picked(sid);
-  if ([...placements].some(({ key }) => picked.has(key)))
-    ctx.guardSetting(SETTINGS.preset.sessionKey);
-  const dropped: string[] = [];
-  for (const key of [
-    ...BUNDLED_DEAL_SCOPE.globals,
-    ...Array.from(placements, (row) => row.key),
-  ]) {
-    // A destination can already match the configured value while its reel
-    // still spins. The explicit clear settles it even if the value agrees.
-    ctx.chooseSetting(key, { value: null });
-    if (!picked.has(key)) continue;
-    ctx.sessionState.clear(sid, key);
-    dropped.push(key);
+  const pick = (key: string) => ctx.sessionState.get(sid, key);
+  const resets = resetDealSettings(config, pick);
+  ctx.guardSetting(SETTINGS.preset.sessionKey);
+  let changed = 0;
+  for (const [key, value] of resets) {
+    // Settle even a spinning reel whose destination already agrees.
+    ctx.chooseSetting(key, { value });
+    if (pick(key) === value) continue;
+    if (value === null) ctx.sessionState.clear(sid, key);
+    else ctx.sessionState.set(sid, key, value);
+    changed++;
   }
-  ctx.log(
-    "info",
-    `reset-look: dropped ${dropped.join(" ") || "nothing"} (session=${sid})`,
-  );
+  ctx.log("info", `reset-look: restored ${changed} settings (session=${sid})`);
 };
 
 // undo's mirror — steps the same history forward one click.

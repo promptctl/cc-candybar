@@ -34,9 +34,11 @@ describe("the renderer", () => {
       tmuxPane?: string;
       displays?: RigDisplays;
       statusline?: boolean;
+      renderer?: Renderer;
     } = {},
   ) => {
     const r = rig(TWO_SEGMENT_ROOT);
+    if (facts.renderer) r.sessionState.set(SID, "renderer", facts.renderer);
     r.tmuxPane = facts.tmuxPane ?? "";
     r.displays = facts.displays ?? { ...NO_DISPLAY_ISSUES, attached: false };
     r.statusline = facts.statusline ?? true;
@@ -72,6 +74,16 @@ describe("the renderer", () => {
     displays: { ...NO_DISPLAY_ISSUES, attached: true },
   } as const;
 
+  test("the default renderer picker selects WebKit without a saved choice", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      expect(boldText(r.render())).toContain(RENDERERS.web.label);
+      expect(r.sessionState.get(SID, "renderer")).toBeNull();
+    } finally {
+      r.dispose();
+    }
+  });
+
   test("choosing a renderer is its setting's write, and marks it", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     try {
@@ -86,6 +98,36 @@ describe("the renderer", () => {
       }
     } finally {
       r.dispose();
+    }
+  });
+
+  test("reset all clears padding and leaves the saved renderer to its own reset", async () => {
+    const durable = durableConfig("cc-candybar-reset-all-");
+    const r = rig("{ globals: { renderer: 'web', padding: 4 } }", durable);
+    const link = (label: string) =>
+      linksOf(r.render()).find(({ text }) => text === label);
+    try {
+      r.tmuxPane = EVERYWHERE.tmuxPane;
+      r.displays = EVERYWHERE.displays;
+      await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
+      await r.click(link("⟲")!.url);
+      await r.click(link("⟲ reset all?")!.url);
+      expect(durable.parsed().globals).toEqual({ renderer: "web" });
+      expect(link("⟲")).toBeUndefined();
+
+      await showSetting(r, "renderer");
+      const reset = linksOf(r.render()).find(
+        ({ text, url }) =>
+          text === "↺" &&
+          effectsOf(url).some(
+            (e) => e.verb === "reset-config" && e.args[2] === "renderer",
+          ),
+      );
+      await r.click(reset!.url);
+      expect(durable.parsed()).not.toHaveProperty("globals.renderer");
+    } finally {
+      r.dispose();
+      durable.dispose();
     }
   });
 
@@ -143,7 +185,7 @@ describe("the renderer", () => {
       expect(textOf(frame)).toContain(
         "this session's agent shows no statusline, so it draws on the tmux pane",
       );
-      // The setting still prefers the native statusline, and the bar's lane
+      // The setting still prefers the WebKit window, and the bar's lane
       // is the tmux pane's, which no subscriber follows yet.
       expect(textOf(frame)).toContain("no subscriber");
     } finally {
@@ -163,7 +205,7 @@ describe("the renderer", () => {
   });
 
   test("for an agent that shows its statusline, the native statusline has no lane to read out", async () => {
-    const { r } = await openRenderer(EVERYWHERE);
+    const { r } = await openRenderer({ ...EVERYWHERE, renderer: "native" });
     try {
       expect(textOf(r.render())).not.toContain("no subscriber");
     } finally {
@@ -223,6 +265,7 @@ describe("the renderer", () => {
   test("the renderer's ▶ steps over a renderer the session cannot use", async () => {
     const { r } = await openRenderer({
       tmuxPane: "%1",
+      renderer: "native",
       displays: { ...NO_DISPLAY_ISSUES, attached: false },
     });
     try {
@@ -238,7 +281,7 @@ describe("the renderer", () => {
     const durable = durableConfig("cc-candybar-renderer-pin-");
     const r = rig(
       `{
-        globals: {},
+        globals: { renderer: "native" },
         actions: {
           pinRenderer: { persist: 'renderer', from: 'renderers' },
           pinList: { set: 'pinlist', to: 'open' },
@@ -265,7 +308,7 @@ describe("the renderer", () => {
     }
   });
   test("with nowhere else to go, the renderer's arrows are drawn and take no click", async () => {
-    const { r } = await openRenderer();
+    const { r } = await openRenderer({ renderer: "native" });
     try {
       const frame = r.render();
       expect(textOf(frame)).toContain("◀ 📺 renderer ▶");
