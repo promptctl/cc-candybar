@@ -12,9 +12,19 @@ import { logLines } from "../../scripts/lib/daemon/log";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { daemonClock } from "../../src/host";
 import { tmuxCall } from "../helpers/tmux-guard";
-import { render, renderBody } from "../helpers/daemon-e2e";
+import {
+  click,
+  configFlag,
+  linkTo,
+  render,
+  renderBody,
+} from "../helpers/daemon-e2e";
 import { readDiagnostics } from "../helpers/diagnostics-viewer";
-import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
+import {
+  replyOf,
+  startDaemon,
+  type InWorkerDaemon,
+} from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../helpers/test-end";
 
@@ -403,5 +413,110 @@ test("the first configured reply precedes command reads and new tmux observation
     );
   } finally {
     await running.stop();
+  }
+});
+
+test("two live processes showing one conversation keep one focused follower and type into the pane that drew each action", async () => {
+  const isolated = prepareIsolatedDaemonEnv("ccb-shared-conversation");
+  const dir = testDir("ccb-shared-conversation-");
+  const config = path.join(dir, "bar.json5");
+  writeFileSync(
+    config,
+    `{
+    globals: {renderer: "web"},
+    actions: { compact: { slash: '/compact' } },
+    segments: { command: { template: '{{ action "compact" "compact" }}' } },
+    root: {h:['command']}
+  }`,
+  );
+  const followed: (string | null)[] = [];
+  const typed: string[] = [];
+  let observed: Events | undefined;
+  let ticket = 0;
+  const screen = ["─".repeat(30), "❯ ", "─".repeat(30)];
+  const daemon = startDaemon(isolated.env, {
+    nativeWindowSupported: true,
+    tmuxObserver: () => ({
+      ...noTmuxReads,
+      follow: (source) => {
+        followed.push(source?.pane ?? null);
+      },
+      observe(_socket, _format, events) {
+        observed = events;
+        return { readEarly: () => ++ticket, close() {} };
+      },
+    }),
+    tmuxSourceEdges: () => ({
+      async inspect(pane, claims) {
+        const claim = claims.find((c) => c.pid === pane.pid);
+        return claim
+          ? { kind: "confirmed", ...claim, through: pane.pid }
+          : { kind: "unknown", reason: "no claimant" };
+      },
+    }),
+    claudeInput: () => ({
+      read: async () => ({
+        kind: "screen",
+        snapshot: { inMode: false, screen, styledScreen: screen },
+      }),
+      type: async (pane, line) => {
+        typed.push(`${pane.pane} ${line}`);
+        return { kind: "typed" };
+      },
+    }),
+  });
+  const hints = (id: number) => ({
+    parentPid: id + 10,
+    tmux: { socket, server: 9, pane: `%${id}`, truecolor: null },
+  });
+  const conversation = sessionIdOf(sid);
+  let seq = 0;
+  const focus = (id: number, ended = false) =>
+    daemon.daemon.observeClaude(
+      {
+        pid: id + 10,
+        copy: `hook-${id}`,
+        seq: ++seq,
+        said: ended
+          ? { kind: "ended" }
+          : { kind: "present", focus: "focused", conversation },
+      },
+      daemon.daemon.stats.accept().id,
+      { end: () => {} },
+    );
+  const poll = async (id: number) => {
+    await replyOf(daemon.daemon, {
+      ...renderRequestOf(renderBody(sid, dir, hints(id), configFlag(config))),
+      encoding: "ansi",
+    });
+    if (!observed) throw new Error("missing tmux observation");
+    observed.snapshot(serverRead([92, 67]), ticket, {
+      server: 9,
+      pane: "%92",
+      run: { bottom: 22, count: 1 },
+    });
+  };
+  const command = async (id: number) =>
+    linkTo(
+      await render(daemon, sid, dir, hints(id), configFlag(config)),
+      "compact",
+    );
+  try {
+    focus(92);
+    await poll(92);
+    await poll(67);
+    await poll(92);
+    await poll(67);
+    expect(followed).toEqual(["%92"]);
+    const a = await command(92);
+    const b = await command(67);
+    await click(daemon, a);
+    focus(67);
+    await click(daemon, b);
+    focus(67, true);
+    expect(followed).toEqual(["%92", "%67", "%92"]);
+    expect(typed).toEqual(["%92 /compact", "%67 /compact"]);
+  } finally {
+    await daemon.stop();
   }
 });

@@ -6,12 +6,16 @@ import type {
 } from "../bar-window/panel-protocol.js";
 
 import type { RendererPage } from "./renderer-bridge.js";
+import type { FrameSource } from "./animation-scheduler.js";
+import type { CanvasHost } from "./metal-canvas.js";
 
 declare global {
   interface Window {
     readonly webkit: {
       readonly messageHandlers: {
         readonly toRenderer: { postMessage(text: string): Promise<string> };
+        readonly displayFrame?: FrameSource;
+        readonly metalFrame?: CanvasHost;
         readonly renderer: {
           postMessage(
             message:

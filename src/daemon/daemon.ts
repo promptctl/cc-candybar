@@ -83,7 +83,7 @@ import {
 } from "./tmux-source-authority.js";
 import { LaunchedSessions } from "./launched-sessions.js";
 import type { ProcessProbe } from "../proc/process-fingerprint.js";
-import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
+import { paneHint, paneKey, type TmuxHint } from "../tmux-hint.js";
 import { printSite } from "../render/printed-statusline.js";
 import { holdSite, type SiteHold, type TerminalOf } from "./print-sites.js";
 import {
@@ -126,6 +126,7 @@ import {
   SessionStores,
   type SessionStorage,
 } from "./session-stores.js";
+import { ProcessRequests } from "./process-requests.js";
 import { SessionContinuity } from "./session-continuity.js";
 import { BarSelection } from "./bar-selection.js";
 import { KeyboardFocus, watchedClients } from "./keyboard-focus.js";
@@ -918,7 +919,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // Retain the server until its last physical or rendering consumer leaves.
   const physical = new Map<TmuxHint, number>();
   let sessionsUsingTerminalPanes = new Set<SessionId>();
-  const confirmedLocations = new Map<SessionId, TmuxHint>();
+  const processRequests = new ProcessRequests();
   let interestedSources = new Map<string, TmuxHint>();
   const handoffs: PanelHandoffs = new PanelHandoffs({
     clock,
@@ -926,7 +927,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     visible: (session) => windowFollowers.visible(session),
     terminal: (session) => frameFeeds.terminal(session),
     printed: (session) => {
-      const req = frameFeeds.latest(session);
+      const req = displayRequest(session);
       return req ? windowFollowers.printed(siteOfRequest(req)) : null;
     },
     send(session, owner, command) {
@@ -951,9 +952,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:one-source-of-truth] A neighboring poll or visibility update can
   // refresh every window while a move is in flight. All readers of placement
   // keep using the last released target until that move settles.
-  function placementOf(session: SessionId) {
+  function placementsOf(session: SessionId): CheckedRenderRequest[] {
+    const reports = processRequests.placements(session);
+    // Clients without a process have no independent identity.
     const held = collector.pendingPlacement(session);
-    return held ? held.previous : frameFeeds.latest(session);
+    const latest = held ? held.previous : frameFeeds.latest(session);
+    if (latest && latest.sighting.pid === undefined) reports.push(latest);
+    return reports;
+  }
+  function panesOf(session: SessionId): TmuxHint[] {
+    return placementsOf(session).flatMap(
+      (req) => paneHint(req.hints.tmux) ?? [],
+    );
   }
   // [LAW:single-enforcer] Where a request's statusline rows print, held at
   // the device a terminal site writes to.
@@ -973,26 +983,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
   const declaredSurfaces = new DeclaredSurfaces({
     presenting: () => handoffs.sessions(),
-    paneOf: (session) => {
-      const latest = placementOf(session);
-      return latest === null
-        ? {
-            kind: "refused",
-            reason:
-              "the daemon holds no request of this session yet, so its pane is not known",
-          }
-        : tmuxPaneOf(latest.hints.tmux);
-    },
-    siteOf: (session) => {
-      const latest = placementOf(session);
-      return latest === null
-        ? {
-            kind: "refused",
-            reason:
-              "the daemon holds no request of this session yet, so where its statusline prints is not known",
-          }
-        : siteOfRequest(latest);
-    },
+    panesOf,
+    sitesOf: (session) =>
+      placementsOf(session).map((req) => ({
+        pid: req.sighting.pid ?? null,
+        target: siteOfRequest(req),
+      })),
     terminalOwner: (site) => statuslineTakes.taken(site)?.printed.session,
     host: { node: bundle.node, entry: bundle.entry, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher, tmux),
@@ -1021,29 +1017,33 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const tmuxSourceEdges = inputs.tmuxSourceEdges(launcher);
   const authority = new TmuxSourceAuthority({
     ...tmuxSourceEdges,
-    confirmed: (source, session) => {
-      const key = paneKey(source);
-      for (const [sid, previous] of confirmedLocations) {
-        if (sid !== session && paneKey(previous) === key)
-          confirmedLocations.delete(sid);
-      }
-      const moved = session && confirmedLocations.get(session);
-      if (session) confirmedLocations.set(session, source);
-      declaredSurfaces.confirmed(source, session);
-      if (moved && paneKey(moved) !== key) authority.release(moved);
-    },
+    confirmed: (source, session) => declaredSurfaces.confirmed(source, session),
     log,
   });
-  // [LAW:single-enforcer] An agent candybar started ends here, at once: its
-  // sessions retire and its pane is given up, as a sweep would retire them
-  // once silence had gone on long enough.
+  // An exit retires its own process claims. A launched session ends at
+  // once only when no independently started process still shows it.
+  function processesEnded(
+    sessions: ReadonlySet<SessionId>,
+    processes: ReadonlySet<number>,
+  ) {
+    processRequests.forget((_req, pid) => processes.has(pid));
+    const retired = new Set(
+      [...sessions].filter(
+        (session) =>
+          !processRequests.hasLiveProcess(session, (pid) =>
+            inputs.probe.alive(pid),
+          ),
+      ),
+    );
+    authority.sessionsEnded(retired, processes);
+    for (const session of retired) collector.ended(session);
+    declaredSurfaces.reported();
+    reconcileTmux();
+  }
   const launches = new LaunchedSessions({
     probe: inputs.probe,
     clock,
-    ended: (sessions) => {
-      authority.sessionsEnded(sessions);
-      for (const session of sessions) collector.ended(session);
-    },
+    ended: processesEnded,
     log,
   });
   // Who watches each session's frames (candybar-animation-wbxz.jmm.usl),
@@ -1055,8 +1055,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     acknowledgeDisplayed,
     requestChanged: (session) => {
       if (collector.pendingPlacement(session)) return;
-      declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
+      if (!req)
+        processRequests.forget(
+          (request) => request.sighting.sessionId === session,
+        );
+      declaredSurfaces.reported();
       // An evicted session's request is gone, which is no word from it.
       const pane = req ? paneHint(req.hints.tmux) : null;
       if (pane) windowFollowers.heardFrom(session, pane);
@@ -1124,16 +1128,22 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       instance: (pid) => claudeInstances.view(pid),
       keyboard: keyboardFocus.current(),
       sites: () => windowDemands.sites(),
-      siteFor: (session) => {
-        const demand = windowDemands.get(session);
-        return demand?.kind === "follow" ? demand.site : undefined;
-      },
+      siteFor: (session, pid) => windowDemands.siteFor(session, pid),
       clientPanes: (socket) => paneVisibility.clientPanes(socket),
       taken: (site) => statuslineTakes.taken(site),
       requested: (pid) => continuity.requested(pid),
     }),
     log,
   );
+  // Pin the shared WebKit view's terminal dimensions to its actual owner.
+  // Every statusline client still receives its own presentation and links.
+  function displayRequest(session: SessionId, pid?: number) {
+    if (pid !== undefined) return processRequests.latest(session, pid);
+    const bound = barSelection.bound();
+    return bound?.session === session
+      ? processRequests.latest(session, bound.pid)
+      : frameFeeds.latest(session);
+  }
   const windowFollowers: WindowFollowers = new WindowFollowers(
     log,
     windowDemands,
@@ -1142,7 +1152,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const link = renderers.get(panelOf(session))?.link;
       if (link?.kind === "window") {
         if (command.kind === "layout" && command.placement === "inset")
-          handoffs.arrive(session, "layout");
+          handoffs.arrive(session, { height: command.height });
         link.configure(session, command);
       }
     },
@@ -1207,15 +1217,17 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // observes. The reconcile runs on a later turn, since a demand changes
   // inside the work a reconcile drives.
   const stopObservingSurfaces = reaction(
-    () => new Set(declaredSurfaces.servers().values()),
+    () => new Set([...declaredSurfaces.servers().values()].flat()),
     () => clock.defer("tmux reconcile", () => reconcileTmux()),
     { equals: compareStructural },
   );
   // Why the host cannot observe the tmux server the session's surface needs,
   // "" while it can or the session needs none.
   const tmuxIssueOf = (session: SessionId): string => {
-    const server = declaredSurfaces.servers().get(session);
-    return server === undefined ? "" : paneVisibility.issue(server);
+    const servers = declaredSurfaces.servers().get(session) ?? [];
+    return (
+      servers.map((socket) => paneVisibility.issue(socket)).find(Boolean) ?? ""
+    );
   };
   // [LAW:nothing-unseen] Which bars say a tmux server cannot be observed, and
   // when each stops: the loss itself is logged once per server.
@@ -1262,11 +1274,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     if (!serving()) return;
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
-    for (const sid of sessionsUsingTerminalPanes) {
-      const latest = placementOf(sid);
-      const pane = latest ? paneHint(latest.hints.tmux) : null;
-      if (pane) sources.set(paneKey(pane), pane);
-    }
+    for (const sid of sessionsUsingTerminalPanes)
+      for (const pane of panesOf(sid)) sources.set(paneKey(pane), pane);
     const previous = interestedSources;
     // A newer packet (including a shell that reports no pane) cannot withdraw
     // a confirmed or pending source while its session still asks for a pane.
@@ -1286,21 +1295,20 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     for (const [key, pane] of previous)
       if (!sources.has(key)) authority.release(pane);
     const sockets = new Set([...sources.values()].map((pane) => pane.socket));
-    for (const req of frameFeeds.watchedRequests()) {
-      const visible = placementOf(req.sighting.sessionId);
-      const pane = visible && paneHint(visible.hints.tmux);
-      if (pane) sockets.add(pane.socket);
-    }
-    for (const socket of declaredSurfaces.servers().values())
-      sockets.add(socket);
+    for (const req of frameFeeds.watchedRequests())
+      for (const pane of panesOf(req.sighting.sessionId))
+        sockets.add(pane.socket);
+    for (const needed of declaredSurfaces.servers().values())
+      for (const socket of needed) sockets.add(socket);
     paneVisibility.reconcile(sockets, live);
     // A saved switch or a returning physical hello can arrive after the
     // render. Replay cached candidates only when their source gains interest.
     if ([...sources.keys()].some((key) => !previous.has(key))) {
-      for (const req of frameFeeds.knownRequests()) {
-        const pane = paneHint(req.hints.tmux);
-        if (pane && !previous.has(paneKey(pane))) reportSource(req);
-      }
+      for (const current of frameFeeds.knownRequests())
+        for (const req of placementsOf(current.sighting.sessionId)) {
+          const pane = paneHint(req.hints.tmux);
+          if (pane && !previous.has(paneKey(pane))) reportSource(req);
+        }
     }
     const changedPane = changed ? paneHint(changed.hints.tmux) : null;
     if (changed && changedPane && previous.has(paneKey(changedPane)))
@@ -1322,6 +1330,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
     commandsReady: (session) => {
+      processRequests.release(session);
       aggregate(session);
     },
     displays: ({ sessionId: session, agent }) => {
@@ -1563,12 +1572,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           return handoffs.presented(session, event.presented.revision);
         if (event.kind === "handoffEnded")
           return handoffs.end(session, event.reason, event.seed);
+        // A focus switch between two panes in the same client can keep
+        // the same attachment. Capture its owner before joining the queue.
+        const owner = barSelection.bound();
         const previous = clicks.get(event.attachment) ?? Promise.resolve();
         const done = previous
           .then(async () => {
-            // [LAW:single-enforcer] A live attachment is the session's own
-            // panel: the binding detaches it the moment its owner moves.
-            if (!current()) return;
+            if (
+              !current() ||
+              owner?.session !== session ||
+              !compareStructural(owner, barSelection.bound())
+            )
+              return;
             const href =
               event.kind === "attachedPress"
                 ? handoffs.href(session, event.press)
@@ -1576,7 +1591,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
                   ? publishLink(
                       lineOf(readDrawnLink)(event.target),
                       linkSigner,
-                      { session, renderer: name },
+                      { session, renderer: name, pid: owner.pid },
                     )
                   : undefined;
             if (!href) return;
@@ -1962,9 +1977,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
 
   const parts: DaemonParts = {
+    processRequests,
+    displayRequest,
     launches,
     relaunchSession: async (sid, pid, active) => {
-      const latest = () => frameFeeds.latest(sid);
+      const latest = (original?: number) =>
+        original === undefined
+          ? frameFeeds.latest(sid)
+          : processRequests.latest(sid, original);
       const context = sessionBook.programContextOf(sid);
       if (!inputs.nativeWindowSupported)
         throw new BadVerbArgs(
@@ -1992,7 +2012,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           release: () =>
             launches.release(sid, {
               pid,
-              launchId: latest()?.hints.launchId,
+              launchId: latest(pid)?.hints.launchId,
             }),
           launchId: randomUUID(),
           clock,
@@ -2245,7 +2265,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ),
     observeClaude: (observation, order, holder) =>
       admit(
-        () => claudeInstances.take(observation, order, holder),
+        () => {
+          const taken = claudeInstances.take(observation, order, holder);
+          if (
+            observation.said.kind === "ended" &&
+            claudeInstances.view(observation.pid).kind === "ended"
+          ) {
+            processesEnded(new Set(), new Set([observation.pid]));
+          }
+          return taken;
+        },
         () => ({
           kind: "refused",
           refusal: failedWith(new DaemonClosing("observe").message),

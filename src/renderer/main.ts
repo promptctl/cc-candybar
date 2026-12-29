@@ -435,7 +435,10 @@ export function mainRenderer(
         // An open view always needs its config, even when the host has
         // no context. Only a report to this host makes its pane live.
         const reported = click.scope === "session" ? event.context : null;
-        const context = reported?.live ? (view ?? reported) : reported;
+        // A view shares its config with every process showing this conversation.
+        // The terminal for a press belongs to the process that drew its link.
+        const context =
+          reported?.live && view ? { ...view, live: reported.live } : reported;
         const binding = context ?? view;
         if (binding !== null) {
           const { origin } = binding.durable;

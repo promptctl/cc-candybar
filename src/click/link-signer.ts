@@ -11,6 +11,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Asked } from "../utils/outcome.js";
+import { sanitizePid } from "../daemon/foundations/protocol.js";
 import { isBarLink } from "./wire.js";
 import {
   rendererInstanceOf,
@@ -44,6 +45,7 @@ const MAC_SPELLING = /^[0-9a-f]{64}$/;
 export interface FrameSource {
   readonly renderer: RendererName;
   readonly session: SessionId;
+  readonly pid?: number;
 }
 
 export interface OpenedLink {
@@ -165,6 +167,7 @@ function signLinkWith(
           SOURCE_VERSION,
           source.renderer,
           encodeURIComponent(JSON.stringify(source.session)),
+          ...(source.pid === undefined ? [] : [String(source.pid)]),
         ].join(LINK_PROOF_SEPARATOR);
   return `${issued}${LINK_PROOF_SEPARATOR}${linkMac(key, issued)}`;
 }
@@ -220,9 +223,10 @@ function openLinkWith(
     };
   const href = signed.slice(0, mark);
   if (source.length === 0) return { kind: "ok", value: { href } };
-  const [version, name, encoded] = source;
+  const [version, name, encoded, processId] = source;
+  const pid = sanitizePid(Number(processId));
   if (
-    source.length !== 3 ||
+    (source.length !== 3 && (source.length !== 4 || pid === undefined)) ||
     version !== SOURCE_VERSION ||
     name === undefined ||
     encoded === undefined
@@ -234,7 +238,14 @@ function openLinkWith(
     return session.ok
       ? {
           kind: "ok",
-          value: { href, source: { renderer, session: session.id } },
+          value: {
+            href,
+            source: {
+              renderer,
+              session: session.id,
+              ...(pid !== undefined && { pid }),
+            },
+          },
         }
       : { kind: "failed", reason: `the link session ${session.problem}` };
   } catch (error) {
@@ -284,7 +295,7 @@ export function linkSigner(key: Buffer): LinkSigner {
       const cacheKey =
         source === undefined
           ? `legacy:${link}`
-          : `frame:${source.renderer}\0${source.session}\0${link}`;
+          : `frame:${source.renderer}\0${source.session}\0${source.pid ?? ""}\0${link}`;
       let done = signed.get(cacheKey);
       if (done === undefined) {
         if (signed.size >= SIGNED_LINKS_HELD) signed.clear();

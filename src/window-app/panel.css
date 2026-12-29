@@ -21,6 +21,9 @@ main {
   font-family: var(--mono);
   white-space: pre; user-select: none;
 }
+/* A departing menu can keep main taller than the live rows. Fit the
+ * interactive canvas to those rows so releasing the space can't scale it. */
+.live { position: relative; flex: none; margin-top: auto; }
 /* Keep controls in layout for Motion's Range measurements. */
 .controls { opacity: 0; pointer-events: none; }
 .row { display: flex; height: 1lh; }

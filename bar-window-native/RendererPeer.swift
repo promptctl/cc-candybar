@@ -27,13 +27,36 @@ private final class RelatedPanel {
     var web: WKWebView? { placement.web }
     var failed = false
     var ready = false
+    private var refresh: FrameRequests?
+    // The last image can outlive the clock while the controls repaint.
+    var canvas: MetalCanvas? {
+        didSet { oldValue?.removeFromSuperview() }
+    }
     var returning: UUID?
     init(_ source: WindowAttachPanel, placement: WindowPanel, display: PanelDisplay) {
         self.source = source
         self.placement = placement
         self.display = display
     }
+    @available(macOS 14.0, *)
+    func nextFrame(in view: WKWebView, reply: @escaping (Double?) -> Void) {
+        guard ready, view.window?.isVisible == true else {
+            endFrames()
+            canvas = nil
+            reply(nil)
+            return
+        }
+        let frames = refresh ?? canvas?.frames() ?? PanelRefresh(displayLink: view.displayLink)
+        refresh = frames
+        frames.next(reply)
+    }
+    func endFrames() {
+        refresh?.stop()
+        refresh = nil
+    }
     func leave() {
+        endFrames()
+        canvas = nil
         ready = false
         returning = nil
         display.remove(placement)
@@ -141,6 +164,10 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        let frames = CanvasUploads()
+        if #available(macOS 14.0, *) {
+            config.setURLSchemeHandler(frames, forURLScheme: CanvasUploads.scheme)
+        }
         web = WKWebView(frame: .zero, configuration: config)
         super.init()
         web.uiDelegate = self
@@ -148,6 +175,14 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         let controller = web.configuration.userContentController
         controller.add(self, name: "renderer")
         controller.addScriptMessageHandler(self, contentWorld: .page, name: "toRenderer")
+        if #available(macOS 14.0, *) {
+            controller.addScriptMessageHandler(self, contentWorld: .page, name: "displayFrame")
+            controller.addScriptMessageHandler(self, contentWorld: .page, name: "metalFrame")
+            frames.destination = { [weak self] view in
+                guard let panel = self?.attached, panel.web === view, panel.ready else { return nil }
+                return panel.canvas
+            }
+        }
         web.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
     }
 
@@ -392,6 +427,31 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
+        if #available(macOS 14.0, *), message.name == "metalFrame" {
+            guard message.frameInfo.isMainFrame, let view = message.webView, let panel = attached,
+                  panel.web === view, panel.ready else { replyHandler(NSNull(), nil); return }
+            if let size = message.body as? [String: Int], let width = size["width"], let height = size["height"] {
+                panel.canvas = MetalCanvas(view: view, width: width, height: height)
+                replyHandler(panel.canvas?.token as Any? ?? NSNull(), nil)
+            } else if let end = (message.body as? [String: String])?["end"] {
+                if panel.canvas?.token == end { panel.canvas = nil }
+                replyHandler(NSNull(), nil)
+            } else { replyHandler(nil, "Unknown canvas request") }
+            return
+        }
+        if #available(macOS 14.0, *), message.name == "displayFrame" {
+            guard message.frameInfo.isMainFrame, let view = message.webView, let panel = attached,
+                  panel.web === view else { replyHandler(NSNull(), nil); return }
+            switch message.body as? String {
+            case "next":
+                panel.nextFrame(in: view) { replyHandler($0, nil) }
+            case "stop":
+                panel.endFrames()
+                replyHandler(NSNull(), nil)
+            default: replyHandler(nil, "Unknown display request")
+            }
+            return
+        }
         guard message.frameInfo.isMainFrame, message.webView === web, let renderer = terminal,
               let text = message.body as? String else { replyHandler(nil, "Expected an owner message"); return }
         renderer.query(text, reply: replyHandler)

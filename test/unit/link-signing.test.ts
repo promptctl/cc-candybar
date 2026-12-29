@@ -391,3 +391,17 @@ describe("a draw's frames", () => {
     expect(admitted.runEvidence).toEqual(captures);
   });
 });
+
+test("an action in two copies of a conversation retains each drawing process", () => {
+  const source = {
+    renderer: rendererNameOf("worktree"),
+    session: sessionIdOf("shared"),
+  };
+  for (const pid of [18064, 1396, 18064]) {
+    const url = TEST_SIGNER.signLink(COPY, { ...source, pid });
+    expect(parseClick(url, TEST_SIGNER)).toMatchObject({
+      kind: "link",
+      source: { ...source, pid },
+    });
+  }
+});

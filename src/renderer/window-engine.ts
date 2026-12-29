@@ -1,4 +1,3 @@
-import type { LogLine } from "../utils/logger.js";
 import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import { sessionIdOf } from "../daemon/foundations/session-id.js";
 import { rendererPeer } from "../renderer-interface/line-peer.js";
@@ -15,7 +14,10 @@ import {
 import type { DrawnLink } from "../render/drawn-link.js";
 import { actionTarget } from "../render/drawn-link.js";
 import { originKey } from "../config-hint.js";
-import { sessionOfEvent } from "../renderer-interface/interface.js";
+import {
+  sessionOfEvent,
+  type Diagnostic,
+} from "../renderer-interface/interface.js";
 import {
   mainRendererOf,
   type WindowReader,
@@ -31,7 +33,7 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
   // [LAW:effects-at-boundaries] The panel paints between renderer turns.
   // The next answer carries one example per session and cause, even if
   // panels reattach while the renderer is idle.
-  const pending = new Map<string, LogLine>();
+  const pending = new Map<string, Diagnostic>();
   const origins = new Map<string, string>();
   let read: WindowReader | undefined;
   let choice: SwitchChoice;
@@ -163,6 +165,8 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
       return {
         sampledAt,
         transitions: frame?.[transitions] === true,
+        startupSeed: draw?.startupSeed,
+        menu: draw?.menu ?? null,
         preview: draw?.preview,
         switchAnimation: choice(sessionIdOf(session)),
         nextChangeMs:
@@ -189,7 +193,10 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
                 },
               }
             : { kind: "still" },
-        commit: () => draw?.commit(),
+        commit() {
+          for (const diagnostic of draw?.commit().diagnostics ?? [])
+            pending.set(diagnostic.line, diagnostic);
+        },
         rows: frame ? panelRows(frame, { actionOf, controls: true }) : [],
         target(press) {
           const link = frame?.rows[press.at.row]?.runs[press.at.run]?.link;

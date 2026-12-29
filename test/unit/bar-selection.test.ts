@@ -1,3 +1,4 @@
+import { WindowDemands } from "../../src/daemon/window-demand";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import {
   BarSelection,
@@ -31,6 +32,7 @@ const layout = {
   height: 9,
 } as const;
 const placed = {
+  pid: 11,
   site: pane,
   placement: { kind: "inset", layout },
   printed: { top: 29, rows: 9 },
@@ -71,7 +73,7 @@ test("Cmd-Tab away and back never interrupts the attached pane or its layout", (
   update({ keyboard: away });
   expect(selection.bound()).toBeNull();
   update({ keyboard: here });
-  expect(selection.bound()).toBe(session);
+  expect(selection.bound()?.session).toBe(session);
   selection.place(session, placed);
   const changes: unknown[] = [];
   const stop = reaction(
@@ -86,10 +88,10 @@ test("Cmd-Tab away and back never interrupts the attached pane or its layout", (
       by: "attached",
     });
     update({ keyboard: here });
-    expect(changes).toEqual([[session, layout]]);
+    expect(changes).toEqual([[{ session, pid: 11, site: pane }, layout]]);
     update({ keyboard: away });
     update({ keyboard: { kind: "at", clients: [terminal] } });
-    expect(selection.bound()).toBe(other);
+    expect(selection.bound()?.session).toBe(other);
     expect(selection.layoutFor(session).placement).toBe("hidden");
   } finally {
     stop();
@@ -125,7 +127,7 @@ test.each(["keyboard", "claude"])(
         ? [leave, blur]
         : [blur, leave]) {
         change();
-        expect(selection.bound()).toBe(session);
+        expect(selection.bound()?.session).toBe(session);
         expect(selection.layoutFor(session)).toEqual(layout);
       }
       update({ instance: () => ({ kind: "ended" }) });
@@ -146,7 +148,7 @@ test("background placement still responds to hidden rows and fresh measurements"
       placement: { kind: "hidden", reason: "Terminal hidden" },
     });
     expect(selection.layoutFor(session).placement).toBe("hidden");
-    expect(selection.bound()).toBe(session);
+    expect(selection.bound()?.session).toBe(session);
     selection.place(session, { ...placed, printed: null });
     expect(selection.current()).toEqual({
       kind: "none",
@@ -178,7 +180,7 @@ test.each<[string, Partial<SelectionFacts>]>([
   try {
     selection.place(session, placed);
     update({ keyboard: away });
-    expect(selection.bound()).toBe(session);
+    expect(selection.bound()?.session).toBe(session);
     update(change);
     expect(selection.bound()).toBeNull();
     expect(selection.layoutFor(session).placement).toBe("hidden");
@@ -219,6 +221,139 @@ test("a pending height refresh retains the last confirmed layout only for its ow
     expect(selection.layoutFor(session)).toEqual(next);
     print(4, 12);
     expect(selection.layoutFor(session).placement).toBe("hidden");
+  } finally {
+    selection.close();
+  }
+});
+
+test.each(["claude", "macos"])(
+  "one conversation follows %s focus across two processes without a background poll moving the display",
+  (by) => {
+    const { selection, update } = setup();
+    const demands = new WindowDemands(true);
+    const takes = new StatuslineTakes(() => () => true);
+    const a = {
+      pid: 18064,
+      target: { ...pane, pane: { ...pane.pane, pane: "%92" } },
+    };
+    const b = {
+      pid: 1396,
+      target: { ...pane, pane: { ...pane.pane, pane: "%67" } },
+    };
+    const report = (first: typeof a, second: typeof a) => {
+      demands.declare(new Map([[session, [first, second]]]));
+      takes.took({ session, pid: second.pid, site: second.target, rows: 9 });
+    };
+    const focus = (owner: typeof a) =>
+      update({
+        keyboard: here,
+        focused:
+          by === "claude" ? { pid: owner.pid, conversation: session } : null,
+        clientPanes: () => ({
+          server: 1,
+          clients: [{ ...client, pane: owner.target.pane.pane }],
+        }),
+      });
+    update({
+      sites: () => demands.sites(),
+      siteFor: (s, pid) => demands.siteFor(s, pid),
+      taken: (site) => takes.taken(site),
+      requested: () => session,
+    });
+    report(b, a);
+    focus(a);
+    selection.place(session, { ...placed, pid: a.pid, site: a.target });
+    const changes: unknown[] = [];
+    const stop = reaction(
+      () => [
+        selection.bound(),
+        selection.current(),
+        selection.layoutFor(session),
+      ],
+      (value) => changes.push(value),
+      { equals: compareStructural },
+    );
+    try {
+      report(a, b);
+      report(b, a);
+      report(a, b);
+      expect(changes).toEqual([]);
+      expect(selection.current()).toMatchObject({
+        kind: "selected",
+        pid: a.pid,
+        layout,
+        by,
+      });
+      for (const owner of [b, a]) {
+        focus(owner);
+        expect(selection.bound()).toEqual({
+          session,
+          pid: owner.pid,
+          site: owner.target,
+        });
+        expect(selection.layoutFor(session).placement).toBe("hidden");
+        selection.place(session, {
+          ...placed,
+          pid: owner.pid,
+          site: owner.target,
+        });
+        expect(selection.current()).toMatchObject({
+          kind: "selected",
+          pid: owner.pid,
+          layout,
+          by,
+        });
+      }
+      update({ keyboard: away, focused: null });
+      expect(selection.current()).toMatchObject({
+        kind: "selected",
+        pid: a.pid,
+        by: "attached",
+      });
+      update({
+        instance: (pid) =>
+          pid === b.pid ? { kind: "ended" } : { kind: "unheard" },
+      });
+      demands.declare(new Map([[session, [a]]]));
+      expect(selection.layoutFor(session)).toEqual(layout);
+      const moved = { ...a, target: b.target };
+      demands.declare(new Map([[session, [moved]]]));
+      expect(selection.bound()).toBeNull();
+      focus(moved);
+      takes.took({ session, pid: a.pid, site: b.target, rows: 9 });
+      selection.place(session, { ...placed, pid: moved.pid, site: b.target });
+      expect(selection.current()).toMatchObject({
+        kind: "selected",
+        pid: a.pid,
+        layout,
+        by,
+      });
+    } finally {
+      stop();
+      selection.close();
+    }
+  },
+);
+
+test("an unfocused pane taken over by another process in the same conversation cannot inherit an attachment", () => {
+  const { selection, update } = setup();
+  try {
+    selection.place(session, placed);
+    update({ keyboard: away });
+    expect(selection.bound()?.pid).toBe(11);
+    update({
+      taken: () => ({
+        printed: { session, pid: 12, rows: 9 },
+        heard: () => true,
+      }),
+      requested: () => session,
+    });
+    expect(selection.bound()).toBeNull();
+    update({ keyboard: here });
+    expect(selection.bound()?.pid).toBe(12);
+    expect(selection.layoutFor(session).placement).toBe("hidden");
+    selection.place(session, { ...placed, pid: 12 });
+    expect(selection.layoutFor(session)).toEqual(layout);
   } finally {
     selection.close();
   }

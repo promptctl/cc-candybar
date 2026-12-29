@@ -63,7 +63,7 @@ interface Relaunch {
   sid: SessionId;
   pid: number;
   keyboard: string;
-  latest(): CheckedRenderRequest | null;
+  latest(originalPid?: number): CheckedRenderRequest | null;
   active(): boolean;
   bundle: string;
   home: string;
@@ -270,7 +270,7 @@ function source(task: Relaunch) {
   const { sid, pid } = task;
   const expired =
     "This renderer link has expired. Open the renderer picker in the current session.";
-  const req = task.latest();
+  const req = task.latest(pid);
   if (!task.active() || req === null || req.sighting.sessionId !== sid)
     refuse(expired);
   const target = restartTarget(req);

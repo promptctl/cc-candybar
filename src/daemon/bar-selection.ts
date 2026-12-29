@@ -24,13 +24,12 @@ import type { DaemonLogger } from "../utils/logger.js";
 import type { InstanceView } from "./claude-instances.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { clientsOfServer, type ClientPanes } from "./pane-visibility.js";
-import { siteKey, type HeldSite } from "./print-sites.js";
+import { keyboardSiteKey, type HeldSite } from "./print-sites.js";
 import type { Take } from "./statusline-takes.js";
 
 // What one WebKit session's follower found at its print site at its last
 // placement.
-export interface Placed {
-  readonly site: HeldSite;
+export interface Placed extends Pick<Binding, "site" | "pid"> {
   // Where its panel would sit, or why it cannot, before the selection.
   readonly placement: Placement;
   // The statusline rows shown at the site, or null for none.
@@ -80,7 +79,7 @@ export interface SelectionInputs {
   readonly sites: () => readonly HeldSite[];
   // The pane each client of a tmux server types into.
   readonly clientPanes: (socket: string) => ClientPanes | null;
-  readonly siteFor: (session: SessionId) => HeldSite | undefined;
+  readonly siteFor: (session: SessionId, pid: number) => HeldSite | undefined;
   readonly placed: (Placed & { readonly session: SessionId }) | undefined;
   // The answer last taken at a site: who printed its rows.
   readonly taken: (site: HeldSite) => Take | undefined;
@@ -164,33 +163,29 @@ function keyboardSite(inputs: SelectionFacts): HeldSite | NoneWhy {
 }
 
 // Focus can select a new session. An existing attachment can only keep its own site.
+export interface Binding {
+  readonly session: SessionId;
+  readonly pid: number;
+  readonly site: HeldSite;
+}
+
 export type Candidate =
-  | {
+  | (Binding & {
       readonly kind: "candidate";
-      readonly session: SessionId;
-      readonly by: "claude";
-      // The process Claude says shows the conversation.
-      readonly pid: number;
-    }
-  | {
-      readonly kind: "candidate";
-      readonly session: SessionId;
-      readonly by: "macos" | "attached";
-      readonly site: HeldSite;
-    }
+      readonly by: "claude" | "macos" | "attached";
+    })
   | { readonly kind: "none"; readonly why: NoneWhy };
 
 export function who(inputs: SelectionInputs): Candidate {
   const { focused } = inputs;
-  if (focused !== null)
-    return focused.conversation === null
-      ? { kind: "none", why: "conversation-unknown" }
-      : {
-          kind: "candidate",
-          session: focused.conversation,
-          by: "claude",
-          pid: focused.pid,
-        };
+  if (focused !== null) {
+    const { pid, conversation: session } = focused;
+    if (session === null) return { kind: "none", why: "conversation-unknown" };
+    const site = inputs.siteFor(session, pid);
+    return site
+      ? { kind: "candidate", session, by: "claude", pid, site }
+      : { kind: "none", why: "no-webkit-window" };
+  }
   // A different foreground app has no terminal to select. Keep following
   // the attached site, including while its rows are being remeasured.
   const { placed } = inputs;
@@ -201,29 +196,30 @@ export function who(inputs: SelectionInputs): Candidate {
   const take = inputs.taken(site);
   if (take === undefined) return { kind: "none", why: "rows-unrecorded" };
   const { session, pid } = take.printed;
-  const said =
-    pid === null ? { kind: "unheard" as const } : inputs.instance(pid);
+  if (pid === null) return { kind: "none", why: "rows-unattributed" };
+  const wanted = inputs.siteFor(session, pid);
+  if (!wanted || keyboardSiteKey(site) !== keyboardSiteKey(wanted))
+    return { kind: "none", why: "no-evidence" };
+  const said = inputs.instance(pid);
   if (
     said.kind === "ended" ||
     (said.kind === "present" && said.conversation !== session)
   )
     return { kind: "none", why: "no-evidence" };
   if (!away && (said.kind === "unheard" || said.focus === "unknown"))
-    return { kind: "candidate", session, by: "macos", site };
+    return { kind: "candidate", session, pid, by: "macos", site };
 
   // Claude's blur and the macOS keyboard change can arrive in either order.
   // Neither authorizes a new attachment or a move to another print site.
-  const wanted = inputs.siteFor(session);
   if (
     placed?.session !== session ||
-    !wanted ||
-    siteKey(placed.site) !== siteKey(site) ||
-    siteKey(wanted) !== siteKey(site)
+    placed.pid !== pid ||
+    keyboardSiteKey(placed.site) !== keyboardSiteKey(site)
   )
     return { kind: "none", why: "no-evidence" };
-  if (pid === null || inputs.requested(pid) !== session)
+  if (inputs.requested(pid) !== session)
     return { kind: "none", why: "ownership-stale" };
-  return { kind: "candidate", session, by: "attached", site };
+  return { kind: "candidate", session, pid, by: "attached", site };
 }
 
 // The candidate's own rows, where its follower placed them, or why the bar
@@ -234,23 +230,19 @@ function where(
 ): Selection {
   const { session } = candidate;
   const { placed } = inputs;
-  if (placed?.session !== session)
-    return {
-      kind: "none",
-      why: inputs.siteFor(session) ? "placing" : "no-webkit-window",
-    };
   if (
-    candidate.by !== "claude" &&
-    siteKey(placed.site) !== siteKey(candidate.site)
+    placed?.session !== session ||
+    placed.pid !== candidate.pid ||
+    keyboardSiteKey(placed.site) !== keyboardSiteKey(candidate.site)
   )
-    return { kind: "none", why: "rows-not-own" };
+    return { kind: "none", why: "placing" };
   const { placement } = placed;
   if (placement.kind === "failed")
     return { kind: "failed", session, issue: placement.issue };
   if (placement.kind === "hidden") return { kind: "none", why: "rows-hidden" };
   const owned = ownership(session, placed, inputs);
   if (typeof owned === "string") return { kind: "none", why: owned };
-  if (candidate.by === "claude" && owned.pid !== candidate.pid)
+  if (owned.pid !== candidate.pid)
     return { kind: "none", why: "rows-other-process" };
   return {
     kind: "selected",
@@ -322,12 +314,15 @@ export class BarSelection {
     this.answer = computed(() => answerFor(candidate.get(), known.get()), {
       equals: compareStructural,
     });
-    this.binding = computed(() => {
-      const chosen = candidate.get();
-      return chosen.kind === "candidate" && known.get().siteFor(chosen.session)
-        ? chosen.session
-        : null;
-    });
+    this.binding = computed(
+      (): Binding | null => {
+        const chosen = candidate.get();
+        if (chosen.kind === "none") return null;
+        const { session, pid, site } = chosen;
+        return { session, pid, site };
+      },
+      { equals: compareStructural },
+    );
     // [LAW:nothing-unseen] Each change of the answer, with what it was.
     this.stopLogging = reaction(
       () => this.answer.get(),
@@ -351,7 +346,7 @@ export class BarSelection {
     return this.answer.get();
   }
 
-  bound(): SessionId | null {
+  bound(): Binding | null {
     return this.binding.get();
   }
 

@@ -1,3 +1,15 @@
+## [1.393.1](https://github.com/promptctl/cc-candybar/compare/v1.393.0...v1.393.1) (2026-12-29)
+
+### Bug Fixes
+
+* **daemon:** keep the bar with the focused Claude process in a shared conversation ([#1370](https://github.com/promptctl/cc-candybar/issues/1370)) ([cce94a2](https://github.com/promptctl/cc-candybar/commit/cce94a2757943afc80de8844984c42e31c85db1c))
+
+## [1.393.0](https://github.com/promptctl/cc-candybar/compare/v1.392.0...v1.393.0) (2026-12-29)
+
+### Features
+
+* **bar:** animate WebKit startup and menu changes with Shatter ([e1f63b5](https://github.com/promptctl/cc-candybar/commit/e1f63b5ecf105484b2a05448ca2c367448422901))
+
 ## [1.392.0](https://github.com/promptctl/cc-candybar/compare/v1.391.1...v1.392.0) (2026-12-29)
 
 ### Features

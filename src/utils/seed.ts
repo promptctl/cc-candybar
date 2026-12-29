@@ -5,7 +5,11 @@ const fnvStep = (hash: number, unit: number) =>
   Math.imul(hash ^ unit, 0x01000193);
 
 export function seedByCodePoint(seed: number, key: string): number {
-  for (const char of key) seed = fnvStep(seed, char.codePointAt(0)!);
+  for (let i = 0; i < key.length; i++) {
+    const point = key.codePointAt(i)!;
+    seed = fnvStep(seed, point);
+    if (point > 0xffff) i++;
+  }
   return seed >>> 0;
 }
 

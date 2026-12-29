@@ -18,7 +18,9 @@ export type GlyphClock =
       readonly animation: GlyphAnimation;
       readonly assembly: ReturnType<GlyphAnimation["schedule"]>;
     };
-type Entrance = { readonly lane: TerminalLane } & GlyphClock;
+type Entrance =
+  | ({ readonly lane: TerminalLane } & GlyphClock)
+  | { readonly lane: "window"; readonly kind: "ready"; readonly seed: number };
 export type Startup =
   | { readonly kind: "admitted"; readonly seed: number }
   | Entrance
@@ -30,20 +32,30 @@ export function selectStartup(startup: Startup, lane: Lane | null): Startup {
   if (startup.kind === "finished") return startup;
   if (startup.kind !== "admitted")
     return startup.lane === lane ? startup : { kind: "finished" };
-  if (lane === null || lane === "window") return { kind: "finished" };
+  if (lane === null) return { kind: "finished" };
   return { kind: "ready", seed: startup.seed, lane };
 }
 
 // [LAW:types-are-the-program] A visible startup has exactly one motion.
-export type StartupView = GlyphAnimation | "passive" | "covered" | "disabled";
+export type StartupView =
+  | GlyphAnimation
+  | "assemble"
+  | "passive"
+  | "covered"
+  | "disabled";
 
-// [LAW:single-enforcer] Only a visible terminal feed can spend startup.
-// The local window presents independently of the feed's receipts.
+// The window starts its own clock on presentation. The terminal samples
+// its lettering on the feed clock.
 export function startupViewOf(
   renderer: AnimationRenderer | undefined,
   settings: Pick<DrawnGlobals, "transitions" | "startupAnimation">,
   covered: boolean,
 ): StartupView {
+  if (renderer === "webkit") {
+    if (!settings.transitions || settings.startupAnimation !== "auto")
+      return "disabled";
+    return covered ? "covered" : "assemble";
+  }
   if (renderer !== "ansi") return "passive";
   const motion =
     settings.transitions && startupMotion(settings.startupAnimation);
@@ -104,6 +116,12 @@ export function drawStartup(
       ? finish(startup, frame, "interrupted")
       : { frame };
 
+  if (startup.lane === "window" || view === "assemble") {
+    if (startup.lane !== "window" || view !== "assemble") return { frame };
+    return frame.rows.some((row) => row.kind === "bar" && row.runs.length)
+      ? finish(startup, frame, "started")
+      : { frame };
+  }
   const drawn = drawEntrance(view, startup, frame, readings, 1);
   if (typeof drawn.next === "string") return finish(startup, frame, drawn.next);
   return {

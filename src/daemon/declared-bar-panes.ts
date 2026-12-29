@@ -3,12 +3,7 @@ import { createAtom, observable, runInAction } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
-import {
-  paneKey,
-  SERVER_REPLACED,
-  sighting,
-  type SessionPane,
-} from "../tmux-hint.js";
+import { paneKey, SERVER_REPLACED, sighting } from "../tmux-hint.js";
 import type { Timekeeper } from "../time.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
@@ -42,9 +37,9 @@ const paneChoice = (lanes: Lanes, session: SessionId | null): PaneChoice => {
 };
 
 interface Dependencies {
-  paneOf(sid: SessionId): SessionPane;
+  panesOf(sid: SessionId): readonly TmuxHint[];
   // Where a session's statusline rows print, which its window follows.
-  siteOf(sid: SessionId): SiteHold;
+  sitesOf(sid: SessionId): WindowDemand;
   // The session whose answer a terminal site last took: whose rows it shows.
   terminalOwner(
     site: Extract<HeldSite, { kind: "terminal" }>,
@@ -121,16 +116,19 @@ export class DeclaredSurfaces {
   // [LAW:one-source-of-truth] Says when a client's assignment moves to
   // another session, so what is read off the assignments follows them.
   private readonly assignments = createAtom("bar pane assignments");
-  // [LAW:one-source-of-truth] The tmux server each session's surface needs
+  // [LAW:one-source-of-truth] The tmux servers each session's surfaces need
   // observed: the server of the pane the session reported, for a session on
   // the pane or window lane or whose window still presents through a handoff.
   // The host observes every server named here, so what a bar says of one is
   // what the host heard of it.
-  private readonly needed = observable.map<SessionId, string>();
+  private readonly needed = observable.map<SessionId, readonly string[]>(
+    {},
+    { deep: false },
+  );
   constructor(private readonly deps: Dependencies) {}
 
   // Observed, so what reads it follows the sessions and their servers.
-  servers(): ReadonlyMap<SessionId, string> {
+  servers(): ReadonlyMap<SessionId, readonly string[]> {
     return this.needed;
   }
 
@@ -244,34 +242,37 @@ export class DeclaredSurfaces {
   }
   reported(): void {
     const windows = new Map<SessionId, WindowDemand>();
-    const servers = new Map<SessionId, string>();
+    const servers = new Map<SessionId, readonly string[]>();
     const sessions = new Set(this.deps.presenting?.());
-    const panes: SessionId[] = [];
-    for (const [sid, declared] of Object.entries(this.lanes)) {
-      if (declared.lane === "window") sessions.add(sid as SessionId);
-      if (declared.lane === "pane") panes.push(sid as SessionId);
+    const observe = (sid: SessionId, socket: string) => {
+      const sockets = servers.get(sid) ?? [];
+      if (!sockets.includes(socket))
+        servers.set(sid, [...sockets, socket].sort());
+    };
+    for (const [id, declared] of Object.entries(this.lanes)) {
+      const sid = id as SessionId;
+      if (declared.lane === "window") sessions.add(sid);
+      if (declared.lane === "pane")
+        for (const pane of this.deps.panesOf(sid)) observe(sid, pane.socket);
     }
-    for (const sid of panes) {
-      const reported = this.deps.paneOf(sid);
-      if (reported.kind === "pane") servers.set(sid, reported.hint.socket);
-    }
-    const sites = new Map<SessionId, SiteHold>();
     for (const sid of sessions) {
-      const site = this.deps.siteOf(sid);
-      sites.set(sid, site);
-      if (site.kind === "pane") servers.set(sid, site.pane.socket);
+      const demand: WindowDemand = this.deps
+        .sitesOf(sid)
+        .flatMap(({ pid, target }) => {
+          if (target.kind === "pane") {
+            observe(sid, target.pane.socket);
+            if (
+              sighting(this.views.get(target.pane.socket), target.pane).kind ===
+              "replaced"
+            )
+              target = { kind: "refused", reason: WINDOW_SERVER_REPLACED };
+          }
+          const owner = this.ownerOf(target);
+          return !owner || owner === sid ? [{ pid, target }] : [];
+        });
+      if (demand.length) windows.set(sid, demand);
     }
     runInAction(() => this.needed.replace(servers));
-    for (const [sid, site] of sites) {
-      const target: SiteHold =
-        site.kind === "pane" &&
-        sighting(this.views.get(site.pane.socket), site.pane).kind ===
-          "replaced"
-          ? { kind: "refused", reason: WINDOW_SERVER_REPLACED }
-          : site;
-      const owner = this.ownerOf(target);
-      if (!owner || owner === sid) windows.set(sid, { target });
-    }
     this.deps.windows(windows);
   }
   // [LAW:single-enforcer] The one session a site's window demand belongs to:

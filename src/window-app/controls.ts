@@ -7,7 +7,6 @@ import {
   instant,
   motion,
   three,
-  chain,
   shatter,
   assemble,
   scramble,
@@ -26,8 +25,12 @@ import {
 import { cellLen } from "@promptctl/rich-js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import type { PanelRow, PanelRun } from "../render/picture.js";
-import { motionOf } from "../render/part.js";
+import { motionOf, partOf, placementIdentity } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
+import { menuStyle, type ShatterStyle } from "./shatter-style.js";
+import { hashUtf16 } from "../utils/seed.js";
+import { shatterDisplay } from "./shatter.js";
+import type { PanelArtwork } from "./shatter-art.js";
 import { labels, hitRun, colors, ranges } from "./labels.js";
 import { styleOf } from "./rows.js";
 
@@ -50,6 +53,15 @@ export function device() {
     );
   }
   return shared;
+}
+
+// A row can start with a join. Only its bodies carry the fitted row name.
+function menuName(runs: readonly PanelRun[]) {
+  for (const run of runs) {
+    const part = partOf(run);
+    if (part?.kind === "body") return part.menuRow ?? "";
+  }
+  return "";
 }
 
 // [LAW:one-source-of-truth] A colour boundary can vanish during a press.
@@ -79,19 +91,40 @@ export interface Effect {
   seed: number;
   rate?: number;
   barRows?: readonly number[];
+  layout?: "startup" | "menu";
+  style?: ShatterStyle;
+}
+
+export function layoutShatter(
+  layout: "startup" | "menu",
+  seed: number,
+  style: ShatterStyle = { exit: "auto", entry: "auto" },
+): Effect {
+  return { id: "shatter", layout, seed, style };
+}
+
+export function menuShatter(session: string, turn: number) {
+  return layoutShatter(
+    "menu",
+    hashUtf16(session + "/menu/" + (turn + 1)),
+    menuStyle(hashUtf16(session), turn),
+  );
 }
 
 export function controls(
   bar: HTMLElement,
   gpu: Device,
-  accepted: (frame: Frame<string>) => void,
+  accepted: (frame?: Frame<string>) => void,
   failed: (error: Error) => void,
   display: DisplayClock = bar.ownerDocument.defaultView!,
 ) {
   const doc = bar.ownerDocument;
+  const live = doc.createElement("div");
+  live.className = "live";
   const source = doc.createElement("div");
   source.className = "controls";
-  bar.append(source);
+  live.append(source);
+  bar.append(live);
   const win = doc.defaultView!;
   const reduced = win.matchMedia("(prefers-reduced-motion: reduce)");
   const clock = displayClock(display);
@@ -107,7 +140,7 @@ export function controls(
     origin = at;
     rate = speed;
   }
-  const layout = elements<string>(bar, { ...clock, performance: { now } });
+  const layout = elements<string>(live, { ...clock, performance: { now } });
   const world = motion(layout, gpu, () => {});
   const bottom = signal(0);
   world.use(debris({ bottom }));
@@ -227,6 +260,19 @@ export function controls(
       }, 180 / rate);
     } else if (!light.timer) light.power.set(power);
   }
+  let artwork: PanelArtwork = { rows: [] };
+  let shatterView: ReturnType<typeof shatterDisplay> | undefined;
+  function prepareShatter() {
+    return (shatterView ??= shatterDisplay(bar, display));
+  }
+  let transitionView:
+    | ReturnType<ReturnType<typeof shatterDisplay>["play"]>
+    | undefined;
+  const reservedRows = () => transitionView?.reservedRows ?? 0;
+  function cancelShatter() {
+    transitionView?.dispose();
+    transitionView = undefined;
+  }
   let waiting = false;
   let recoilPending = false;
   function publish() {
@@ -234,6 +280,10 @@ export function controls(
     if (state.state === "failed" || state.state === "stale")
       failed(state.error);
     if (state.state === "current") {
+      if (waiting && transitionView) {
+        if (transitionView.holding || !transitionView.present(artwork))
+          cancelShatter();
+      }
       waiting = false;
       accepted(state.frame);
     }
@@ -256,9 +306,20 @@ export function controls(
     }, delay);
   }
   function commit() {
+    // A menu covers the ordinary controls temporarily. Keep their layout
+    // alive so revealing the bar does not replace every binding.
+    if (currentEffect?.layout && transitionView && !transitionView.holding) {
+      if (transitionView.present(artwork)) {
+        waiting = false;
+        if (currentEffect.layout === "startup") layout.commit(null);
+        accepted();
+        return;
+      }
+      cancelShatter();
+    }
     // [LAW:one-source-of-truth] The whole bar can scroll into view. Only
     // material below its last row has finished falling through the scene.
-    bottom.set(bar.getBoundingClientRect().height / pixelsPerMetre);
+    bottom.set(live.getBoundingClientRect().height / pixelsPerMetre);
     waiting = true;
     // Resolve system colors again on an appearance change, including
     // when there is no new renderer frame to supply another sample.
@@ -277,26 +338,71 @@ export function controls(
   }
   function transition(id: string) {
     if (id === "backspaceOut") return assemble();
-    if (id !== "shatter" && id !== "scrambleIn") return;
+    if (id !== "scrambleIn") return;
     // A grain spans a row. Padding and joiners get proportionally
     // fewer fragments than the labels they surround.
     const rowHeight = parseFloat(win.getComputedStyle(bar).lineHeight);
-    const exit = shatter({ grainSize: rowHeight / pixelsPerMetre });
-    return id === "shatter" ? chain(exit, "firstOpening", assemble()) : exit;
+    return shatter({ grainSize: rowHeight / pixelsPerMetre });
   }
   return {
+    prepareShatter,
+    reservedRows,
+    startPrepared: () => transitionView?.begin(),
+    finishMenu() {
+      if (currentEffect?.layout !== "menu" || !transitionView) return false;
+      transitionView.finish();
+      return true;
+    },
+    covers(effect: Effect, rows: readonly PanelRow[]) {
+      return (
+        currentEffect === effect &&
+        rows.length === artwork.rows.length &&
+        rows.length > 0 &&
+        rows.every(
+          (row, i) =>
+            row.role === artwork.rows[i]?.role && transitionView?.covers(i),
+        )
+      );
+    },
     show(
       rows: readonly PanelRow[],
       original = rows,
       terminalWidth?: number,
       effect?: Effect,
+      playbackMode: "prepare" | "play" = "play",
     ) {
       const segments = new Map<string, Segment>();
       blinking.clear();
       const start = effect !== currentEffect;
+      // A second menu can replace the first before its departure ends.
+      // Carry the space through the replacement with one bottom baseline.
+      const footprint =
+        start && effect?.layout === "menu"
+          ? Math.max(artwork.rows.length, rows.length, reservedRows())
+          : 0;
+      if (start || !rows.length) cancelShatter();
       if (start) {
         playback(effect?.rate ?? 1);
         currentEffect = effect;
+        if (
+          effect?.id === "shatter" &&
+          rows.length &&
+          (effect.layout === "startup" || artwork.rows.length) &&
+          !reduced.matches
+        ) {
+          transitionView = prepareShatter().play(
+            artwork,
+            effect,
+            () => {
+              if (effect.layout) return commit();
+              transitionView = undefined;
+              publish();
+            },
+            failed,
+            playbackMode,
+            footprint,
+          );
+        }
         if (end) {
           end();
           selection++;
@@ -309,6 +415,7 @@ export function controls(
               ? scramble({ seed: effect.seed, seconds: 0.55 })
               : undefined;
       }
+      artwork = { rows, terminalWidth };
       const excluded = new Set<string>();
       const participates = (role: PanelRow["role"], row: number) =>
         !effect?.barRows ||
@@ -349,13 +456,14 @@ export function controls(
           ? CLAUDE_STATUSLINE_INSET * terminalWidth + "px"
           : "";
         const base = original[y]?.runs ?? [];
+        const menuRow = role === "menu" ? menuName(base) : undefined;
         const preview = participates(role, y);
         const line = labels(y, runs, base, !!terminalWidth);
         line.forEach((label, x) => {
           const { index, text } = label;
           const [run] = label.runs;
           const owner = base[index];
-          const key = role === "menu" ? "@menu/" + label.owner : label.owner;
+          const key = placementIdentity(label.owner, menuRow);
           let segment = segments.get(key);
           if (!segment) {
             segment = {
@@ -368,11 +476,12 @@ export function controls(
             segments.set(key, segment);
             if (!preview) excluded.add(key);
           }
-          let button = row.children.item(x) as HTMLButtonElement | null;
-          if (!button) {
-            button = doc.createElement("button");
-            row.append(button);
-          }
+          // Keep each label bound to its original placement when a menu
+          // moves it to another row or changes its position in the strip.
+          const prior = nodes.get(key)?.labels[segment.labels.length];
+          const button = prior?.button ?? doc.createElement("button");
+          const slot = row.children.item(x);
+          if (button !== slot) row.insertBefore(button, slot);
           const action = owner?.action;
           segment.labels.push({
             button,
@@ -515,7 +624,7 @@ export function controls(
         recoilPending = pushes.length > 0;
         commit();
         if (flowing.size && !flowFrame) flowFrame = world.beforeFrame(move);
-        if (pushes.length)
+        if (pushes.length && !(effect?.layout && transitionView))
           world.beforeFrame(() => {
             recoilPending = false;
             for (const key of pushes)
@@ -533,13 +642,22 @@ export function controls(
       const hit = world.hit(x, y);
       if (!hit?.interactive) return;
       const point = layout.locate(hit);
-      return point && nodes.get(hit.key)?.labels[point.index]?.target(point.u);
+      const target =
+        point && nodes.get(hit.key)?.labels[point.index]?.target(point.u);
+      // A click through departing paint would reach the destination
+      // underneath. Menu controls outside a preview stay interactive.
+      if (target && transitionView?.covers(target.at.row)) return;
+      return target;
     },
     idle: () => {
       const p = world.presentation.get();
+      if (currentEffect?.id === "shatter")
+        return !transitionView && p.state === "current";
       return !recoilPending && p.state === "current" && p.activity === "idle";
     },
     dispose() {
+      cancelShatter();
+      shatterView?.dispose();
       stop();
       win.clearTimeout(blinkTimer);
       end?.();
@@ -547,7 +665,7 @@ export function controls(
       for (const key of flowing.keys()) clearFlow(key);
       for (const key of lights.keys()) removeLight(key);
       world.dispose();
-      source.remove();
+      live.remove();
     },
   };
 }

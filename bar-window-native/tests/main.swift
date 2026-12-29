@@ -1,9 +1,63 @@
 import CoreGraphics
 import Foundation
+import Metal
 import WebKit
 
 func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
     if !condition() { fputs("\(explanation)\n", stderr); exit(1) }
+}
+
+do {
+    var upload = URLRequest(url: URL(string: "candybar-frame://panel/new/2/2/3.5/-8/1/1")!)
+    upload.httpMethod = "POST"
+    upload.httpBody = Data([255,0,0,255, 0,255,0,255, 0,0,255,255, 80,60,40,90])
+    guard let image = CanvasFrame(upload, token: "new") else { fatalError("Valid canvas upload refused") }
+    expect(CanvasFrame(upload, token: "old") == nil, "A frame cannot enter a replacement playback")
+    upload.httpBody = Data(count: 15)
+    expect(CanvasFrame(upload, token: "new") == nil, "A truncated raster must never reach the GPU")
+    let bounds = CGRect(x: 0, y: 0, width: 400, height: 40)
+    expect(image.placement(in: bounds, flipped: true) == CGRect(x: 3.5, y: -8, width: 1, height: 1),
+           "Use the scrolled CSS box without scaling its origin or shrinking to fit")
+    expect(image.placement(in: bounds, flipped: false).minY == 47, "AppKit coordinates start at the bottom")
+    // Read a shared texture directly on Apple silicon. No window or display is needed.
+    if let device = MTLCreateSystemDefaultDevice(), device.hasUnifiedMemory {
+        guard let copy = CanvasCopy.shared else { fatalError("The canvas shader failed to compile") }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
+                                                                 width: 2, height: 2, mipmapped: false)
+        descriptor.storageMode = .shared
+        descriptor.usage = .renderTarget
+        let texture = copy.queue.device.makeTexture(descriptor: descriptor)!
+        let command = copy.encode(image, into: texture)!
+        command.commit()
+        command.waitUntilCompleted()
+        var bgra = [UInt8](repeating: 0, count: 16)
+        texture.getBytes(&bgra, bytesPerRow: 8, from: MTLRegionMake2D(0, 0, 2, 2), mipmapLevel: 0)
+        expect(bgra == [255,0,0,255, 40,60,80,90, 0,0,255,255, 0,255,0,255],
+               "WebGL bottom-up RGBA must reach Metal as top-down BGRA with alpha intact")
+    }
+}
+
+// A hidden view will never refresh. Removing its document must settle
+// the outstanding reply immediately, even without a run-loop turn.
+if #available(macOS 14.0, *) {
+    let view = NSView(frame: .zero)
+    let frames = PanelRefresh(displayLink: view.displayLink)
+    var replies = [Double?]()
+    frames.next { replies.append($0) }
+    expect(replies.isEmpty, "Subscribing cannot manufacture a display time")
+    frames.present(8)
+    frames.present(16)
+    frames.next { replies.append($0) }
+    expect(replies == [8, 16], "A refresh during a draw is still available on completion")
+    frames.present(25)
+    frames.present(33)
+    frames.next { replies.append($0) }
+    frames.next { replies.append($0) }
+    expect(replies == [8, 16, 33], "Only the newest missed opportunity survives a long draw")
+    frames.stop()
+    frames.present(41)
+    frames.stop()
+    expect(replies == [8, 16, 33, nil], "A hidden panel settles its one outstanding frame on departure")
 }
 
 // The first interrupt can just clear a draft. Only the observed exit ends

@@ -11,8 +11,8 @@ test("two conversations in one pane are one site", () => {
   const demands = new WindowDemands(true);
   demands.declare(
     new Map([
-      [sessionIdOf("s1"), { target: { kind: "pane", pane } }],
-      [sessionIdOf("s3"), { target: { kind: "pane", pane } }],
+      [sessionIdOf("s1"), [{ pid: 1, target: { kind: "pane", pane } }]],
+      [sessionIdOf("s3"), [{ pid: 1, target: { kind: "pane", pane } }]],
     ] as const),
   );
   expect(demands.sites()).toEqual([{ kind: "pane", pane }]);
@@ -24,9 +24,9 @@ test("a terminal is listed once for each Claude process printing there", () => {
   const resumed = { ...old, pid: 41 };
   demands.declare(
     new Map([
-      [sessionIdOf("s1"), { target: old }],
-      [sessionIdOf("s2"), { target: old }],
-      [sessionIdOf("s3"), { target: resumed }],
+      [sessionIdOf("s1"), [{ pid: old.pid, target: old }]],
+      [sessionIdOf("s2"), [{ pid: old.pid, target: old }]],
+      [sessionIdOf("s3"), [{ pid: resumed.pid, target: resumed }]],
     ] as const),
   );
   expect(demands.sites()).toEqual([old, resumed]);

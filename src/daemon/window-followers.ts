@@ -42,7 +42,7 @@ import {
 } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
-import type { BarSelection } from "./bar-selection.js";
+import type { BarSelection, Binding } from "./bar-selection.js";
 import type { WindowDemand, WindowDemands } from "./window-demand.js";
 import {
   MAX_SITES,
@@ -111,6 +111,7 @@ const marksOf = ({
     : { read: { kind: "failed", reason: failure }, said: `failed ${failure}` };
 
 interface Following {
+  readonly pid: number;
   readonly reading: Reading;
   readonly issues: WindowIssues;
   readonly logPrinted: (entry: [LogLevel, string]) => void;
@@ -123,12 +124,6 @@ interface Following {
 export interface Watching {
   readonly session: SessionId;
   readonly clients: readonly DisplayClient[];
-}
-
-// The bound session and the site its demand follows.
-interface Binding {
-  readonly session: SessionId;
-  readonly site: HeldSite;
 }
 
 const marksSaid = (run: MarkedRows | null, none: string): string =>
@@ -224,13 +219,7 @@ export class WindowFollowers {
     // [LAW:dataflow-not-control-flow] The follower follows the binding,
     // whichever of the candidate or its demand moved.
     this.stopBinding = reaction(
-      (): Binding | null => {
-        const session = this.selection.bound();
-        const want = session === null ? undefined : this.desired.get(session);
-        return session !== null && want?.kind === "follow"
-          ? { session, site: want.site }
-          : null;
-      },
+      () => this.selection.bound(),
       (binding) => this.bind(binding),
       { equals: compareStructural },
     );
@@ -251,10 +240,12 @@ export class WindowFollowers {
   // The bar shows the most relevant live issue of the window's own; why the
   // host cannot observe its server is the server's (PaneVisibility.issue).
   issue(session: SessionId): string {
-    const want = this.desired.get(session);
-    if (want === undefined) return "";
-    if (want.kind === "refuse") return want.reason;
-    return this.inputIssues.get(session) || this.said.get(session) || "";
+    return (
+      this.desired.issue(session) ||
+      this.inputIssues.get(session) ||
+      this.said.get(session) ||
+      ""
+    );
   }
 
   clickIssue(session: SessionId, reason: string) {
@@ -432,6 +423,7 @@ export class WindowFollowers {
     if (!compareStructural(this.watched.get(), clients))
       runInAction(() => this.watched.set(clients));
     this.selection.place(session, {
+      pid: follower.pid,
       site: siteOf(follower.reading),
       placement: next.placement,
       printed,
@@ -610,8 +602,8 @@ export class WindowFollowers {
     // [LAW:single-enforcer] A poll can restate every demand; the binding
     // follows what changed.
     runInAction(() => {
-      for (const [session, next] of this.desired.declare(desired))
-        if (next === null) this.inputIssues.delete(session);
+      for (const session of this.desired.declare(desired))
+        this.inputIssues.delete(session);
     });
   }
 
@@ -641,6 +633,7 @@ export class WindowFollowers {
           ? { kind: "pane", pane: site.pane, source: "waiting" }
           : site;
       const follower: Following = {
+        pid: binding.pid,
         reading,
         issues:
           prior?.issues ??
