@@ -4,15 +4,22 @@
     {
       "version": "pr-1371",
       "ref": "refs/pull/1371/merge",
-      "sha": "555953781de5f70d69fdb6b0be789b2f4c520250",
-      "timestamp": "2026-12-29T12:45:11.255Z",
+      "sha": "242ae37690678058ebdb759be6ea2f4fbd3dc4bd",
+      "timestamp": "2026-12-29T12:48:28.175Z",
       "commits": [
         {
-          "sha": "555953781de5f70d69fdb6b0be789b2f4c520250",
+          "sha": "242ae37690678058ebdb759be6ea2f4fbd3dc4bd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T05:42:50-07:00",
-          "message": "Merge 18acfa5e804d201dea9f40ded8157ea8abcf99e2 into aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d\n"
+          "timestamp": "2026-12-29T12:45:50Z",
+          "message": "Merge 25ac9226dcac4eed7ec73025a729a1f5db758790 into aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d\n"
+        },
+        {
+          "sha": "25ac9226dcac4eed7ec73025a729a1f5db758790",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:45:08-07:00",
+          "message": "test: advertise WebKit support in the window startup test\n"
         },
         {
           "sha": "18acfa5e804d201dea9f40ded8157ea8abcf99e2",
