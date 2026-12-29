@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1373",
+      "ref": "refs/pull/1373/merge",
+      "sha": "64e9f8dbea4f56342b79a1c78a3d3d36187793b8",
+      "timestamp": "2026-12-29T13:16:46.095Z",
+      "commits": [
+        {
+          "sha": "64e9f8dbea4f56342b79a1c78a3d3d36187793b8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:12:53-07:00",
+          "message": "Merge 5bcd20db7555e4f0bfc143e3b08f0bbe12214076 into af8b04952f64c6b9d97de836dea3cfa21308be23\n"
+        },
+        {
+          "sha": "5bcd20db7555e4f0bfc143e3b08f0bbe12214076",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:12:20-07:00",
+          "message": "fix(site): keep standalone guide links within the portable build\n"
+        },
+        {
+          "sha": "2c05fed0168dbb6f51f7a27998684a0273e7bafc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:11:44-07:00",
+          "message": "feat(site): replay measured star trajectories and publish the coupled paddle wheel\n\nBuild both studies in the read-only Pages job. Check the original motion contract from an archive independently of the latest examples.\n"
+        },
+        {
+          "sha": "2bb278246bbd06fb014a3197a8dec4b1d86f4fa6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:08:20-07:00",
+          "message": "feat(motion): ship the plate and wheel experiments and plan physical interactions\n\nExercise live contact, coupled fluid motion and retry, publish comparative research and the ordering of capabilities, and hold the second tranche behind its reviewed proposal.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1372",
       "ref": "refs/pull/1372/merge",
       "sha": "07a8717d5da3ce8e91cc02cd13410260cd984458",
