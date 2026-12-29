@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e4d30d09e6883c5039d618ad072d72bbf1e657b4",
-      "timestamp": "2026-12-29T00:31:58.940Z",
+      "sha": "7a6394c1c4bb4da5b05f508172c78e269a6f8dcd",
+      "timestamp": "2026-12-29T00:41:48.783Z",
       "commits": [
         {
-          "sha": "e4d30d09e6883c5039d618ad072d72bbf1e657b4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:29:28-07:00",
-          "message": "feat(motion): cut planar parts and follow the material through placement (#1361)\n\n* feat(motion): cut planar material along a line and retain new walls\n\n* refactor(motion): share exact orientation and crossing arithmetic across material operations\n\n* fix(motion): preserve exact material crossings across queries and repeated cuts\n\n* feat(motion): map placed fronts and exposed walls back to the material\n\n* fix(motion): keep each selected region when a cut provider reuses its row\n\n* refactor(motion): read placed wall coverage from the returned endpoints\n\n* feat(motion): retarget a required pin and publish the computed parts in one edit\n\n* refactor(motion): bind the surviving region directly by face identity\n\n* fix(motion): retain a required mount when a pending cut loses its source\n\n* fix(motion): derive wall directions and endpoint order from exact crossings"
+          "sha": "7a6394c1c4bb4da5b05f508172c78e269a6f8dcd",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T00:38:17Z",
+          "message": "chore(release): set `package.json` to 1.385.0\n\n## [1.385.0](https://github.com/promptctl/cc-candybar/compare/v1.384.0...v1.385.0) (2026-12-29)\n\n### Features\n\n* **motion:** cut planar parts and follow the material through placement ([#1361](https://github.com/promptctl/cc-candybar/issues/1361)) ([e4d30d0](https://github.com/promptctl/cc-candybar/commit/e4d30d09e6883c5039d618ad072d72bbf1e657b4))\n"
         }
       ]
     },
