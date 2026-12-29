@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ccd844e7a577608a0828936ba3dda7181e1d5798",
-      "timestamp": "2026-12-29T17:09:29.511Z",
+      "sha": "f129a86da8ead2877b9f9295bd34c8b0e8c0d02c",
+      "timestamp": "2026-12-29T17:19:34.730Z",
       "commits": [
         {
-          "sha": "ccd844e7a577608a0828936ba3dda7181e1d5798",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T10:06:55-07:00",
-          "message": "feat(motion): identify material bonds and observe surviving regions (#1379)\n\n* feat(motion): identify material bridges and measure connected regions\n\n* refactor(motion): resolve cut faces to their solids at the mapping\n\n* refactor(motion): compare material points by face and exact coordinates\n\n* feat(motion): observe live material connectivity through a held anchor\n\n* refactor(motion): carry the accepted edit type through storage admission\n\n* refactor(motion): separate live bonds from anchors and ink\n\n* fix(motion): keep each material point in its own frame during comparison"
+          "sha": "f129a86da8ead2877b9f9295bd34c8b0e8c0d02c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T17:15:45Z",
+          "message": "chore(release): set `package.json` to 1.399.0\n\n## [1.399.0](https://github.com/promptctl/cc-candybar/compare/v1.398.0...v1.399.0) (2026-12-29)\n\n### Features\n\n* **motion:** identify material bonds and observe surviving regions ([#1379](https://github.com/promptctl/cc-candybar/issues/1379)) ([ccd844e](https://github.com/promptctl/cc-candybar/commit/ccd844e7a577608a0828936ba3dda7181e1d5798))\n"
         }
       ]
     },
