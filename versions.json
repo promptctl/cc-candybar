@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1371",
+      "ref": "refs/pull/1371/merge",
+      "sha": "555953781de5f70d69fdb6b0be789b2f4c520250",
+      "timestamp": "2026-12-29T12:45:11.255Z",
+      "commits": [
+        {
+          "sha": "555953781de5f70d69fdb6b0be789b2f4c520250",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:42:50-07:00",
+          "message": "Merge 18acfa5e804d201dea9f40ded8157ea8abcf99e2 into aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d\n"
+        },
+        {
+          "sha": "18acfa5e804d201dea9f40ded8157ea8abcf99e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:36:46-07:00",
+          "message": "Default Candybar to the WebKit window\n\nUse web by default where the host supports it. Choose the engine once for the conversation so a poll from another terminal leaves the focused window in place. Keep renderer preferences and menu order intact.\n\nRefs candybar-settings-levels-3ljw.7ia\n"
+        },
+        {
+          "sha": "2f6281a4b5cfa2ea169f67ece209de07b46ac4ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T04:26:34-07:00",
+          "message": "Keep the renderer choice across bar resets and preset changes\n\nClassify core and style settings at their declarations. Deal and Reset Look derive their scope from the style fields. Keep core choices out of Reset All and preset loading and saving while accepting earlier config syntax.\n\nRefs candybar-settings-levels-3ljw.fh2\n"
+        },
+        {
+          "sha": "97f97ccf8b4117cab27eb0cf05afb9a419101084",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T04:14:34-07:00",
+          "message": "fix: restore the bar's default look when a Deal was saved\n\nResolve Reset Look against the active preset and segment defaults. Only stage overrides where clearing a pick would leave a saved look in place. Use Deal's scope so the renderer and other settings stay untouched.\n\nRefs candybar-settings-levels-3ljw.ebm\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d",
