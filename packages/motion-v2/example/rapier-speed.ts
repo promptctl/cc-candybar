@@ -28,3 +28,8 @@ try {
 } finally {
   native.free();
 }
+
+import type { BodyLoad, Frame } from "@promptctl/candymotion/rapier";
+export function atLoad(frame: Frame, load: BodyLoad) {
+  return pointVelocity(frame.get(load.target.id)!, load.at);
+}

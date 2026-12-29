@@ -459,11 +459,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 const { members } = output;
                 if (interval && members && "evolve" in step.rule) {
                   checkActive();
+                  const capture = current(output.reading);
+                  checkActive();
+                  if (!capture) throw Error("missing prepared group");
+                  const prepared = resources.prepare(output.reading, capture);
+                  checkActive();
                   solved(
                     step.owner,
-                    members.exchanges(value),
+                    members.exchanges(prepared),
                     (id) =>
-                      typeof id === "symbol" && members.has(value, id)
+                      typeof id === "symbol" && members.has(prepared, id)
                         ? output
                         : undefined,
                     checkActive,

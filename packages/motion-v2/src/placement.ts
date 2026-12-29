@@ -96,6 +96,9 @@ export function pointVelocity<const M extends Motion & Orientation<symbol>>(
   motion: M,
   at: Point<Local<NoInfer<M["id"]>>>,
 ): Velocity;
+export function pointVelocity<
+  const M extends Motion & Centre & Orientation<symbol>,
+>(motion: M, at: Point<"world" | Local<NoInfer<M["id"]>>>): Velocity;
 export function pointVelocity(
   motion: Motion & (Centre | Orientation<symbol>),
   at: Point<"world" | Local<symbol>>,

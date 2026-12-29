@@ -190,11 +190,13 @@ if (JSON.stringify(run(false)) !== JSON.stringify(run(true)))
       (d) =>
         [
           d.onInterval(() => {
-            const first = sample.at(step, "solved", row);
+            const stamp = { ...step, value: 8 };
+            const first = sample.at(stamp, "solved", row);
+            stamp.value = 2;
             row.speed = 2;
             return {
               needs: [],
-              occurrences: [first, sample.at(step, "solved", row), "solved"],
+              occurrences: [first, sample.at(stamp, "solved", row), "solved"],
             };
           }),
         ] as const,
@@ -211,12 +213,15 @@ if (JSON.stringify(run(false)) !== JSON.stringify(run(true)))
     !c ||
     contactOf(a) ||
     sample.read(c) ||
-    sample.read(b)?.speed !== 2
+    a.offset.value !== 2 ||
+    b.offset.value !== 8 ||
+    sample.read(a)?.speed !== 2 ||
+    sample.read(b)?.speed !== 1
   )
     throw Error("confused evidence");
   sample.read(a)!.speed = 33;
   result(w.dispose());
   const [retained] = slow.read();
-  if (retained?.kind !== "occurrence" || sample.read(retained)?.speed !== 1)
+  if (retained?.kind !== "occurrence" || sample.read(retained)?.speed !== 2)
     throw Error("rewritten sample");
 }

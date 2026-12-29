@@ -230,3 +230,76 @@ for (const copy of [false, true]) {
     throw Error("missed replenishment");
   result(w.dispose());
 }
+
+// A storage provider drops empty rows. A missing debit cannot support
+// an exchange, even if the operation wrote a zero in its output buffer.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const a = Symbol(),
+    b = Symbol();
+  let rows = new Map([
+    [a, 1],
+    [b, 1],
+  ]);
+  const ref = result(
+    w.admit(() => ({
+      read: () => new Map(rows),
+      prepare(next: Map<symbol, number>) {
+        const sparse = new Map([...next].filter(([, n]) => n !== 0));
+        return {
+          read: () => new Map(sparse),
+          publish() {
+            rows = sparse;
+          },
+        };
+      },
+      retire() {},
+    })),
+  );
+  const transfer = result(w.install({ id: Symbol(), initial: 1 }));
+  const out = whole(ref, Object.is, {
+    has: (value, id) => value.has(id),
+    exchanges: (value) => {
+      if (value.size > 2) throw Error("raw buffer");
+      return [exchange(a, b, "flow", value.get(b)! - 1)];
+    },
+  });
+  result(
+    w.edit((d) => {
+      d.evolve(
+        [out],
+        {
+          initial: 0,
+          evolve: (n, q: number) => ({
+            next: n + 1,
+            output: [
+              new Map([
+                [a, 1 - q],
+                [b, 1 + q],
+                [Symbol(), 0],
+              ]),
+            ],
+            needs: [],
+          }),
+        },
+        [0],
+        [accepted(transfer)],
+        (v) => v,
+      );
+    }),
+  );
+  const bad = w.time.advance(1);
+  if (
+    bad.accepted ||
+    bad.transfers.length ||
+    rows.get(a) !== 1 ||
+    w.time.tick.value
+  )
+    throw Error("missing prepared member");
+  result(w.set(transfer, 0.5));
+  const good = w.time.advance(1);
+  result(good);
+  if (good.transfers[0]?.amount !== 0.5 || rows.get(a) !== 0.5)
+    throw Error("wrong prepared measurement");
+  result(w.dispose());
+}

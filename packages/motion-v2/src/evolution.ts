@@ -56,7 +56,7 @@ export function sampleFormat<T>(
       value: T,
     ): TimedOccurrence<E> {
       return {
-        offset,
+        offset: Object.freeze({ unit: offset.unit, value: offset.value }),
         payload,
         [observation]: Object.freeze({ key, exact, data: capture(value) }),
       };
