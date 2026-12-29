@@ -48,12 +48,12 @@ function run(mode: "control" | "sample" | "prepared" | "stale") {
       boxes(
         {
           receive: d.receive,
-          admit<T, E = never>(allocate: () => Location<T, T | E>) {
+          admit<T, E = T>(allocate: () => Location<T, E>) {
             return d.admit<T, E>(() => {
               const actual = allocate();
               return {
                 ...actual,
-                prepare(next: T | E) {
+                prepare(next: E) {
                   actions.push("prepare");
                   const staged = actual.prepare(next);
                   return {

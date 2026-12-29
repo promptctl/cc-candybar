@@ -7,6 +7,7 @@ import {
   fraction,
   turn,
   order,
+  compare,
   coordinates,
   common,
   ratio,
@@ -105,10 +106,6 @@ function coverage(
     if (covered) depth++;
   }
   return depth % 2 ? "material" : depth ? "void" : "exterior";
-}
-
-function compare(a: Place, b: Place) {
-  return order("y", a, b) || order("x", a, b);
 }
 
 // The lowest, leftmost extreme has a convex turn on a simple loop.

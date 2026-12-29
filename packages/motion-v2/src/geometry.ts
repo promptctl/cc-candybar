@@ -1,4 +1,4 @@
-import { capture, translate } from "./planar.js";
+import { capture, compare, translate } from "./planar.js";
 import type { Bind, Operation, Point } from "./description.js";
 
 // [LAW:types-are-the-program] The same position can occur on both sides of a
@@ -78,19 +78,45 @@ export function capturePoint<R extends symbol>(
 
 // [LAW:parse-dont-validate] A dynamically chosen representation can be typed
 // as symbol. Even a repeated face key must address the selected geometry.
+export function captureFace<R extends symbol>(
+  face: Face<R>,
+  expected?: NoInfer<R>,
+): Face<R> {
+  const { representation, domain, id } = face;
+  if (
+    domain !== "face" ||
+    typeof id !== "symbol" ||
+    typeof representation !== "symbol"
+  )
+    throw new RangeError("expected an identified face");
+  if (expected !== undefined && representation !== expected)
+    throw new RangeError("face belongs to another representation");
+  return { representation, domain, id };
+}
+
 export function captureSurfacePoint<R extends symbol>(
   at: SurfacePoint<R>,
   expected?: NoInfer<R>,
 ): SurfacePoint<R> {
-  const { face } = at;
-  const frame = face.representation;
-  if (expected !== undefined && frame !== expected)
-    throw new RangeError("surface point belongs to another representation");
   // A packed cursor can move to another row on the very next lookup.
-  return {
-    face: { representation: frame, domain: "face" as const, id: face.id },
-    local: capturePoint(frame, at.local),
-  };
+  const face = captureFace<R>(at.face, expected);
+  return { face, local: capturePoint(face.representation, at.local) };
+}
+
+// [LAW:one-source-of-truth] Exact coordinates can differ even when their
+// displayed numbers coincide. The two sides of a seam can also carry
+// distinct faces at exactly the same position.
+export function sameSurfacePoint<A extends symbol, B extends symbol>(
+  a: SurfacePoint<A>,
+  b: SurfacePoint<B>,
+): boolean {
+  const left = captureSurfacePoint(a);
+  const right = captureSurfacePoint(b);
+  return (
+    Object.is(left.face.representation, right.face.representation) &&
+    left.face.id === right.face.id &&
+    compare(left.local, right.local) === 0
+  );
 }
 
 // [LAW:one-source-of-truth] Both queries use the same face coverage and translation.

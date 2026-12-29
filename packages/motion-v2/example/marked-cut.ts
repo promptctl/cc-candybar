@@ -1,11 +1,14 @@
 import {
-  Region,
+  type Region,
   captureSurfacePoint,
+  sameSurfacePoint,
   cut,
   mapCut,
   type Point,
   type SurfacePoint,
 } from "@promptctl/candymotion";
+
+import { hollowPlate } from "./plate.js";
 
 interface Marked<S extends symbol> {
   readonly region: Region<S>;
@@ -32,7 +35,7 @@ export function markedCut<S extends symbol>(
   if (found.kind !== "unique")
     throw new Error("The mark must belong to one piece");
   const drawing = captureSurfacePoint(found.value);
-  const piece = map.pieces.find((p) => p.front.id === drawing.face.id);
+  const piece = map.pieceFor(drawing.face);
   const original = map.sourceAt(drawing);
   if (!piece || !original || original === "new surface")
     throw new Error("Expected inherited ink");
@@ -45,33 +48,14 @@ export function ring(
   { x = 3.5, shift = 10 } = {},
 ): Marked<symbol> {
   const sheet = Symbol("sheet");
-  const p = (x: number, y: number): Point<typeof sheet> => ({
-    frame: sheet,
-    x,
-    y,
-  });
-  const square = (lo: number, hi: number) => [
-    p(lo, lo),
-    p(lo, hi),
-    p(hi, hi),
-    p(hi, lo),
-  ];
-  const face = {
-    representation: sheet,
-    domain: "face",
-    id: Symbol("front"),
-  } as const;
-  const local = p(x, 2);
+  const { plate, at: p, mark } = hollowPlate(sheet);
+  const spot = mark(x, 2);
   return markedCut(
-    new Region(sheet, [square(0, 4), square(1, 3)]),
+    plate,
     [p(2, 0), p(2, 4)],
-    { face, local },
+    spot,
     (at) => {
-      if (
-        at.face.id !== face.id ||
-        at.local.x !== local.x ||
-        at.local.y !== local.y
-      )
+      if (!sameSurfacePoint(at, spot))
         throw Error("No ink at the sampled location");
       return colour;
     },

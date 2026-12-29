@@ -114,6 +114,10 @@ export function order(axis: "x" | "y", a: Place, b: Place) {
   return sign(u[i] * v[2] - v[i] * u[2]);
 }
 
+export function compare(a: Place, b: Place) {
+  return order("y", a, b) || order("x", a, b);
+}
+
 // Lines and points both use homogeneous coordinates. The cross product
 // joins two points into a line or intersects two lines at a point.
 function cross([x, y, z]: Coordinates, [u, v, w]: Coordinates): Coordinates {

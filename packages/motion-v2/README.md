@@ -374,6 +374,18 @@ or publishes the value. Preparation leaves accepted data intact. Publication
 and retirement must complete synchronously without failure. The remaining
 rows are available in bulk without individual references.
 
+`Location<Value, Change>` separates accepted readings from the inputs
+a provider can prepare. Both `world.admit` and `edit.admit` infer these
+types. When spelling out both arguments to `admit`, the second is the
+complete input type. If an earlier draft used `admit<T, Command>` for
+both replacement and commands, use `admit<T, T | Command>` or let the
+allocator supply the types. Omit the second argument for ordinary replacement.
+For example, a bridge provider accepts removal by identity and can refuse
+a stale command before publication. A previously returned reading cannot
+be submitted as a command. Exact continuation through this storage
+contract requires a captured reading that the new location can prepare.
+A provider accepting only disjoint commands cannot offer this guarantee.
+
 Use `world.borrow(layout, select, use)` to read a packed range of scalar
 values at one revision. The provider selects an array-like range from the
 current layout. The consumer can read its length and call `at(index)` until
@@ -1114,7 +1126,14 @@ The optional `place(region)` returns the location of the source origin in
 the result frame. Each entry in `pieces` keeps the source-frame region,
 a placed front face and the newly exposed walls with their own faces.
 `sourceAt` and `survivors` implement `Partition` over those same pieces.
-A front and a wall can share coordinates and still have different artwork.
+Use `pieceFor(face)` to find which part carries a front or wall, even if
+the wall has no source artwork. An unknown face has no part. A face from
+another representation raises a RangeError.
+
+Use `captureSurfacePoint` to retain an anchor from a borrowed reading and
+`sameSurfacePoint` to compare anchors. This includes face identity, frame
+and the exact local position. Rebuilding a point from just its displayed
+x and y can lose an intersection or move it to the opposite side of a seam.
 
 In `example/cut-ink.ts` the right half moves ten units. Its sample at
 (13.5, 2) inherits (3.5, 2). The face on the new wall at (12, 0.5)
@@ -1127,6 +1146,40 @@ the original until a side is chosen. Changing the accepted outline
 invalidates a pending cut. Moving just the pin allows the same proposal
 to resolve against the live point. Only the accepted edit publishes the
 new material and replacement connection.
+
+## Find connected material
+
+Give each region a `regionId()` independent of the drawing and carrier.
+Use `bonded` to name the bridges. Each call issues fresh bond IDs.
+Sharing this immutable value shares its identities. For independent stock,
+construct the bonds inside each allocation and address the live reading.
+
+```ts
+import { bonded, connectedRegions, regionId } from "@promptctl/candymotion";
+const a = regionId(), b = regionId();
+const upper = Symbol(), lower = Symbol();
+const ring = bonded([a, b], [{key:upper,a,b}, {key:lower,a,b}]);
+const first = ring.without(ring.bonds.find(bond => bond.key === upper)!.id);
+const joined = connectedRegions(first); // one group, both regions
+const apart = connectedRegions(first.without(first.bonds[0]!.id)); // two groups
+```
+
+`without` accepts one or more live IDs together. Repeating a removal,
+using a name or addressing a bond on a different ring fails. Prior
+readings still describe the original material. The connectivity query
+also accepts independent iterables of region identities and endpoint
+pairs. Group order follows traversal. Use identities to compare members.
+In `example/bridges.ts` three pieces touch pairwise, but the two named
+bridges form a chain. Removing either one isolates a different piece.
+
+In `example/live-bonds.ts`, the same query runs against an admitted plate.
+Opening the last bridge requires a valid anchor. A shared point with no
+selected face or a point off that face leaves the bridge intact. Selecting
+a surviving side lets the edit publish. The storage provider takes a
+nonempty list of bond IDs. The author groups that command with an anchor
+edit when both must succeed together. Moving the point along the seam or
+changing the tint reads no bond data. Relocating a row preserves its
+accepted graph and the identity of each surviving bridge.
 
 ## Use an outline for collision
 

@@ -8,6 +8,7 @@ import {
   type Lifetime,
   type Local,
   type Reference,
+  type Reading,
   type registry,
 } from "./access.js";
 import {
@@ -50,16 +51,21 @@ export interface Checkpoint<
 type Data<R> =
   R extends Lifetime<symbol>
     ? [
-        R extends Reference<symbol, infer T> ? [T] : [],
+        R extends Reference<symbol, infer T, never> ? [T] : [],
         R extends Receiving<symbol, infer Q> ? [Q] : [],
         R extends Events<symbol, infer E> ? [E] : [],
       ]
     : never;
-type Compatible<A, B> = [Data<A>] extends [Data<B>]
-  ? [Data<B>] extends [Data<A>]
-    ? unknown
+// Two independently selected references can be paired only when every
+// possible selection agrees. A single store may still hold a union value.
+type Mismatch<A, B> = A extends unknown
+  ? B extends unknown
+    ? [Data<A>, Data<B>] extends [Data<B>, Data<A>]
+      ? never
+      : [A, B]
     : never
   : never;
+type Compatible<A, B> = [Mismatch<A, B>] extends [never] ? unknown : never;
 export interface Pair<Old extends symbol, W extends symbol> {
   outputs(owner: Identity<Old>): ReadonlyArray<OutputBinding<Old>>;
   route(owner: Identity<Old>): Recipients<Old>;
@@ -309,7 +315,7 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
           },
         );
       },
-      value<T>(ref: Reference<W, T>): T {
+      value<T>(ref: Reading<W, T>): T {
         const key = before(ref),
           entry = state.admissions.get(key);
         if (

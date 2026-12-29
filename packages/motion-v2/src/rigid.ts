@@ -584,7 +584,7 @@ export function assembly<W extends symbol>(
   Local<Receiving<W, BodyLoad> & Events<W, Contact["kind"]>>,
 ] {
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
-  const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
+  const state = draft.admit(() =>
     install(
       create(rapier, scene.gravity, (draft, world) => {
         const iterations = scene.solverIterations;

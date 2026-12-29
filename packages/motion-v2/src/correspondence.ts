@@ -4,6 +4,7 @@ import {
   type Face,
   type FacePatch,
   capturePoint,
+  captureFace,
   translatedPartition,
 } from "./geometry.js";
 import { translate } from "./planar.js";
@@ -17,19 +18,19 @@ export function mapCut<S extends symbol, R extends symbol>(
   parts: Iterable<CutPart<NoInfer<S>>>,
   place?: (region: Region<S>) => Point<NoInfer<R>>,
 ) {
-  const { representation: frame, id } = source;
+  const { representation: frame, id } = captureFace(source);
   const origin = { frame, x: 0, y: 0 };
-  const patches = new Map<symbol, FacePatch<S, R>>();
-  function face(patch: FacePatch<S, R>): Face<R> {
+  const patches = new Map<symbol, FacePatch<S, R> & { piece: number }>();
+  function face(piece: number, patch: FacePatch<S, R>): Face<R> {
     const id = Symbol();
-    patches.set(id, patch);
+    patches.set(id, { ...patch, piece });
     return Object.freeze({
       id,
       representation: result,
       domain: "face" as const,
     });
   }
-  const pieces = Array.from(parts, (part) => {
+  const pieces = Array.from(parts, (part, index) => {
     const { region, newEdges } = part;
     if (region.representation !== frame) throw RangeError("foreign cut");
     const edges = Array.from(newEdges, (edge) => ({
@@ -41,7 +42,7 @@ export function mapCut<S extends symbol, R extends symbol>(
       : { frame: result, x: 0, y: 0 };
     const offset = translate(frame, origin, delta, -1);
 
-    const front = face({
+    const front = face(index, {
       origin: {
         face: { id, representation: frame, domain: "face" },
         local: offset,
@@ -54,7 +55,7 @@ export function mapCut<S extends symbol, R extends symbol>(
     const walls = edges.map((edge) => {
       const start = Object.freeze(translate(result, edge.start, delta, 1));
       const end = Object.freeze(translate(result, edge.end, delta, 1));
-      const wall = face({
+      const wall = face(index, {
         origin: "new surface",
         covers: (at) => onWall(start, end, at),
       });
@@ -65,5 +66,10 @@ export function mapCut<S extends symbol, R extends symbol>(
   return {
     ...translatedPartition(frame, result, patches),
     pieces: Object.freeze(pieces),
+    // A wall belongs to the solid even when it has no source artwork.
+    pieceFor(face: Face<R>) {
+      const patch = patches.get(captureFace(face, result).id);
+      return patch && pieces[patch.piece];
+    },
   };
 }

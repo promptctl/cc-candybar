@@ -3,6 +3,10 @@ import {
   createWorld,
   restore,
   type Location,
+  type Lifetime,
+  type Local,
+  type Reading,
+  type Reference,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 
@@ -202,6 +206,13 @@ for (const missing of [one, two]) {
   )
     throw Error("unknown provider");
 }
+function meter(): Location<number, number | string> {
+  const row = allocate("meter");
+  return {
+    ...row,
+    prepare: (n) => row.prepare(typeof n === "number" ? n : n.length),
+  };
+}
 const loaded = result(
   restore(rows, scope, version, (d, pair) => {
     pair(
@@ -213,10 +224,7 @@ const loaded = result(
         two,
         d.admit(() => allocate("B")),
       ),
-      pair(
-        one,
-        d.admit(() => allocate("A")),
-      ),
+      pair(one, d.admit(meter)),
     ];
   }),
 );
@@ -225,6 +233,9 @@ if (
   result(loaded.world.read(loaded.bindings[1])) !== 3
 )
   throw Error("relocation");
+result(loaded.world.set(loaded.bindings[1], "test"));
+if (result(loaded.world.read(loaded.bindings[1])) !== 4)
+  throw Error("restored command");
 const unsupported = result(
   loaded.world.admit(() => allocate("no history", false)),
 );
@@ -334,13 +345,29 @@ try {
 }
 if (thrown.accepted || !expired)
   throw Error("retained an abandoned declaration");
-function invalid() {
+type Either = Reference<typeof scope, number> | Reference<typeof scope, string>;
+function invalid(
+  text: Reference<typeof scope, number | string>,
+  old: Either,
+  chosen: Local<Either>,
+) {
   // @ts-expect-error A retained reading is not a checkpoint.
   restore({ width: 3 }, scope, version, () => undefined);
   restore(saved, scope, version, (d, pair) => {
     // @ts-expect-error Restore the actual accepted data type.
     pair(panel, d.install({ id, initial: "wrong" }));
-    return [] as const;
+    const fresh = d.admit(meter);
+    // @ts-expect-error Text commands cannot widen the stored number.
+    const wide: Local<Reference<typeof scope, number | string>> = fresh;
+    const view: Local<
+      Lifetime<typeof scope> & Reading<typeof scope, number | string>
+    > = fresh;
+    // @ts-expect-error Read authority alone cannot establish a storage match.
+    pair(text, view);
+    pair(text, d.install<number | string>({ id, initial: 0 }));
+    // @ts-expect-error Independently chosen references could swap two stored types.
+    pair(old, chosen);
+    return [wide] as const;
   });
   // @ts-expect-error A translated identity alone has no mutation authority.
   world.withdraw(left.identity(link)!);

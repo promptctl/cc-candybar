@@ -77,7 +77,9 @@ export function provision(
   }
   // The allocation callback can own the entire scene. The live storage
   // needs only the location it produced.
-  function installed<T>(location: Location<T>): Location<T> & Storage<T> {
+  function installed<T, Next>(
+    location: Location<T, Next>,
+  ): Location<T, Next> & Storage<T, Next> {
     const retire = () => location.retire();
     undo.push(retire);
     const reading = source(() => {
@@ -137,10 +139,10 @@ export function provision(
         };
       });
     },
-    acquire<T>(
-      provider: () => Location<T>,
+    acquire<T, Next>(
+      provider: () => Location<T, Next>,
       target: object = provider,
-    ): Location<T> & Storage<T> {
+    ): Location<T, Next> & Storage<T, Next> {
       const location = prepare(target, () => exclusive(provider));
       return installed(location);
     },

@@ -600,7 +600,7 @@ function open<W extends symbol, Timed extends boolean = false>(
       return one(description, (draft) => draft.install(description, ...policy));
     },
 
-    admit<T>(allocate: () => Location<T>) {
+    admit<T, Next = T>(allocate: () => Location<T, Next>) {
       return one(allocate, (draft) => draft.admit(allocate));
     },
 
