@@ -13,7 +13,8 @@ function check(
   speed: number,
   spin: number,
 ) {
-  const { w, state, port, id, pose } = setup([body]);
+  const { w, state, port, id, pose, read } = setup([body]);
+  const roster = read().member;
   const point = world
     ? { frame: "world" as const, x: body.x + x, y: body.y + y }
     : { frame: { local: id }, x, y };
@@ -29,6 +30,7 @@ function check(
   const next = w.time.advance(1);
   result(next);
   if (
+    read().member !== roster ||
     hit.transfers.length !== 1 ||
     next.transfers.length ||
     before.vx ||

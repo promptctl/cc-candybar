@@ -181,19 +181,14 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 
 // Membership edits use a private native copy. Ordinary steps share the
 // accepted roster and only visit moving or newly awakened members.
-function populate(
-  rapier: Native,
-  world: R.World,
-  prior?: Engine,
-  unchanged?: Frame["member"],
-) {
+function populate(rapier: Native, world: R.World, prior?: Engine) {
   const bodies = new Map(prior?.bodies);
   const dynamic = new Map(prior?.dynamic);
   const names = new Map(prior?.names);
   const current = frame(
     new Map(prior?.current.moving),
     new Map(prior?.current.still),
-    unchanged ?? names.get.bind(names),
+    names.get.bind(names),
   );
   const engine = {
     simulation: recoverable(rapier.World, world, integrate),
@@ -204,15 +199,6 @@ function populate(
   };
   return {
     engine,
-    rotate(id: symbol, handle: number, angle: number) {
-      const body = world.getRigidBody(handle);
-      body.setRotation(angle, true);
-      const pose = sample(id, body);
-      if (dynamic.has(handle) && !pose.sleeping) {
-        current.still.delete(id);
-        current.moving.set(id, pose);
-      } else current.still.set(id, pose);
-    },
     remove(id: symbol, member: { key: symbol; handle: number }) {
       world.removeRigidBody(world.getRigidBody(member.handle));
       bodies.delete(id);
@@ -260,21 +246,25 @@ interface Engine {
   current: ReturnType<typeof frame>;
 }
 
+function own(world: R.World, initialize: (world: R.World) => Engine) {
+  try {
+    return initialize(world);
+  } catch (error) {
+    world.free();
+    throw error;
+  }
+}
 function build(
   rapier: Native,
   world: R.World,
   configure: (draft: ReturnType<typeof populate>) => void,
   prior?: Engine,
-  unchanged?: Frame["member"],
 ) {
-  try {
-    const draft = populate(rapier, world, prior, unchanged);
+  return own(world, (w) => {
+    const draft = populate(rapier, w, prior);
     configure(draft);
     return draft.engine;
-  } catch (error) {
-    world.free();
-    throw error;
-  }
+  });
 }
 function create(rapier: Native, { x, y }: Scene["gravity"]) {
   return new rapier.World({ x: finite(x), y: finite(y) });
@@ -292,6 +282,57 @@ function insert(
     angle,
     collider(rapier, shape, motion),
   );
+}
+
+// Resolve the request before touching live native state. Even taking
+// a snapshot can trap. Pose changes preserve the entire membership.
+function amend(
+  rapier: Fork,
+  base: Engine,
+  edit: BodyEdit,
+): (world: R.World) => Engine {
+  function existing(id: symbol) {
+    const member = base.bodies.get(id);
+    if (!member) throw RangeError("inactive body");
+    return member;
+  }
+  const { kind } = edit;
+  if (kind === "rotate") {
+    const { id } = edit;
+    const { handle } = existing(id);
+    const angle = finite(edit.angle);
+    return (world) =>
+      own(world, (w) => {
+        const body = w.getRigidBody(handle);
+        body.setRotation(angle, true);
+        return {
+          ...base,
+          simulation: recoverable(rapier.World, w, integrate),
+          current: readPoses(base, w, [id], new Map(base.current.moving)),
+        };
+      });
+  }
+  if (kind !== "add" && kind !== "remove" && kind !== "replace")
+    throw RangeError("unknown body edit");
+  const id = kind === "add" ? undefined : edit.id;
+  const member = id === undefined ? undefined : existing(id);
+  const body = kind === "remove" ? undefined : edit.body;
+  const key = body?.id;
+  if (
+    kind !== "remove" &&
+    (!key || (base.names.has(key) && base.names.get(key) !== id))
+  )
+    throw RangeError("missing or occupied body key");
+  return (world) =>
+    build(
+      rapier,
+      world,
+      (draft) => {
+        if (id && member) draft.remove(id, member);
+        if (body && key) insert(rapier, draft, body, key);
+      },
+      base,
+    );
 }
 
 function seconds(step: Step) {
@@ -331,29 +372,36 @@ function command(
 
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(
-  { current, dynamic, bodies }: Pick<Engine, "current" | "dynamic" | "bodies">,
-  world: R.World,
-  pushes: Blows,
-  member: Frame["member"],
-) {
+function observe(engine: Engine, world: R.World, pushes: Blows) {
+  const { current, dynamic } = engine;
   const changed = new Set(current.moving.keys());
   for (const handle of pushes.keys()) changed.add(dynamic.get(handle)!);
   world.forEachActiveRigidBody((body) =>
     changed.add(dynamic.get(body.handle)!),
   );
-  const moving = new Map<symbol, Pose>();
+  return readPoses(engine, world, changed, new Map());
+}
+
+function readPoses(
+  { current, bodies, dynamic }: Engine,
+  world: R.World,
+  changed: Iterable<symbol>,
+  moving: Map<symbol, Pose>,
+) {
   let still = current.still;
   for (const id of changed) {
-    const pose = sample(id, world.getRigidBody(bodies.get(id)!.handle));
-    if (pose.sleeping || still.has(id)) {
+    const { handle } = bodies.get(id)!;
+    const pose = sample(id, world.getRigidBody(handle));
+    const active = dynamic.has(handle) && !pose.sleeping;
+    if (!active || still.has(id)) {
       if (still === current.still) still = new Map(still);
-      if (pose.sleeping) still.set(id, pose);
+      if (!active) still.set(id, pose);
       else still.delete(id);
     }
-    if (!pose.sleeping) moving.set(id, pose);
+    if (active) moving.set(id, pose);
+    else moving.delete(id);
   }
-  return frame(moving, still, member);
+  return frame(moving, still, current.value.member);
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
@@ -368,43 +416,10 @@ function participant<Kick extends Strike | BodyImpulse>(rapier?: Fork) {
       read: () => engine.current.value,
       prepare(next) {
         if ("kind" in next && rapier) {
-          // Resolve identities before touching live native state. Even a
-          // snapshot can trap, so a stale request must never take one.
           const base = engine;
-          const { kind } = next;
-          if (
-            kind !== "replace" &&
-            kind !== "remove" &&
-            kind !== "add" &&
-            kind !== "rotate"
-          )
-            throw RangeError("unknown body edit");
-          const id = kind === "add" ? undefined : next.id;
-          const member = id && base.bodies.get(id);
-          if (kind !== "add" && !member) throw RangeError("inactive body");
-          const angle = kind === "rotate" ? finite(next.angle) : undefined;
-          const body =
-            kind === "replace" || kind === "add" ? next.body : undefined;
-          const key = body?.id;
-          if (
-            (kind === "replace" || kind === "add") &&
-            (!key || (base.names.has(key) && base.names.get(key) !== id))
-          )
-            throw RangeError("missing or occupied body key");
+          const change = amend(rapier, base, next);
           if (retired || engine !== base) throw RangeError("inactive assembly");
-          const updated = build(
-            rapier,
-            base.simulation.copy(),
-            (draft) => {
-              if (id && member) {
-                if (angle !== undefined) draft.rotate(id, member.handle, angle);
-                else draft.remove(id, member);
-              }
-              if (body && key) insert(rapier, draft, body, key);
-            },
-            base,
-            kind === "rotate" ? base.current.value.member : undefined,
-          );
+          const updated = change(base.simulation.copy());
           return {
             read: () => updated.current.value,
             publish() {
@@ -458,12 +473,11 @@ function participant<Kick extends Strike | BodyImpulse>(rapier?: Fork) {
       return seconds(step) > 0;
     },
     evolve(prior, input, interval) {
-      const member = engine.current.value.member;
       const pushes = input ?? empty;
       const outcome = engine.simulation.step(
         seconds(interval.step),
         pushes,
-        (world) => observe(engine, world, pushes, member),
+        (world) => observe(engine, world, pushes),
       );
       if (outcome.kind === "lost state") return outcome;
       proposed = outcome.reading;
