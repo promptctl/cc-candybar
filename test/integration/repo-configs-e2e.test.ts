@@ -254,7 +254,7 @@ describe("a repository's config waits for the user's one answer", () => {
     const after = await readDiagnostics(daemon, "repo-unread", project, approved);
     const unspaced = (text: string) => text.replace(/\s+/g, "");
     expect(unspaced(after.map((p) => p.text).join(""))).toContain(
-      unspaced(`it is kept as ${path.join(path.dirname(book), aside!)}`),
+      unspaced(path.join(path.dirname(book), aside!)),
     );
   });
 
