@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1374",
+      "ref": "refs/pull/1374/merge",
+      "sha": "9bf1e3aa7579f422e4600f455f42be7015c64196",
+      "timestamp": "2026-12-29T13:41:19.657Z",
+      "commits": [
+        {
+          "sha": "9bf1e3aa7579f422e4600f455f42be7015c64196",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:38:20-07:00",
+          "message": "Merge 09b611852f7a2ad3b2949c346ab3aca4bcb61dcd into a9c7a2c8d699497e1752d1ea076e5652a0eefe5d\n"
+        },
+        {
+          "sha": "09b611852f7a2ad3b2949c346ab3aca4bcb61dcd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:37:33-07:00",
+          "message": "fix(bar): enable WebKit Shatter by default and keep menu controls fitted\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a9c7a2c8d699497e1752d1ea076e5652a0eefe5d",
