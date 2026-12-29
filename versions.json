@@ -2,95 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1378",
-      "ref": "refs/pull/1378/merge",
-      "sha": "d2c6a93160001a8d1e492fc3c1ca74d083df5d9b",
-      "timestamp": "2026-12-29T16:20:53.950Z",
-      "commits": [
-        {
-          "sha": "d2c6a93160001a8d1e492fc3c1ca74d083df5d9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T16:18:32Z",
-          "message": "Merge e82c07bb933160023abc78cda509a0a8b16ec858 into f3e61371217b3061d5d66db18710ba11c6ce32a3\n"
-        },
-        {
-          "sha": "e82c07bb933160023abc78cda509a0a8b16ec858",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:18:21-07:00",
-          "message": "fix(motion): preserve faults and the accepted rate across view changes\n"
-        },
-        {
-          "sha": "e2630a1b3f761e48139639563cfb2dcecf0b4c91",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:11:17-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/release-connections\n"
-        },
-        {
-          "sha": "8aaf8fdf0c68616e92eeb5d4d0e920339e466813",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:11:04-07:00",
-          "message": "refactor(motion): project each plate and its mount by their own lifetimes\n"
-        },
-        {
-          "sha": "69d02a6489f827b09e33763ba46b1e75110844f4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:08:34-07:00",
-          "message": "refactor(motion): resolve endpoint obligations in the connection owner\n"
-        },
-        {
-          "sha": "4633aef09f1db6d277bbf6c724ed643aaa28d915",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:05:29-07:00",
-          "message": "feat(motion): retire a released endpoint with the remaining assembly intact\n"
-        },
-        {
-          "sha": "6ce8b4b4d21c8b2928d7912aab5fa801a81a0b12",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:01:45-07:00",
-          "message": "fix(motion): retain the accepted picture when a native fault stops playback\n"
-        },
-        {
-          "sha": "1b77cd67f766f002ea1b1df4a51c1aee5d659ece",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:00:37-07:00",
-          "message": "refactor(motion): handle time and input refusals through one host boundary\n"
-        },
-        {
-          "sha": "9fbc697d5cd487ec868e8391e6d621cf21e37b4d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T08:57:42-07:00",
-          "message": "refactor(motion): give every scene one clock and a detachable view of accepted state\n"
-        },
-        {
-          "sha": "4ad643c5bd8b25fb5dacb08b6ce5c445147d0cdf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T08:53:22-07:00",
-          "message": "feat(motion): release a live joint without changing body motion\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f3e61371217b3061d5d66db18710ba11c6ce32a3",
-      "timestamp": "2026-12-29T15:58:08.135Z",
+      "sha": "fe8d911b69993be212c27d618c6365c6e914fd8b",
+      "timestamp": "2026-12-29T16:27:34.992Z",
       "commits": [
         {
-          "sha": "f3e61371217b3061d5d66db18710ba11c6ce32a3",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T15:54:09Z",
-          "message": "chore(release): set `package.json` to 1.397.0\n\n## [1.397.0](https://github.com/promptctl/cc-candybar/compare/v1.396.0...v1.397.0) (2026-12-29)\n\n### Features\n\n* **motion:** let plates turn about a shared moving pin ([#1377](https://github.com/promptctl/cc-candybar/issues/1377)) ([3149528](https://github.com/promptctl/cc-candybar/commit/3149528d618df034e9c507fbd505ed4791cc926a))\n"
+          "sha": "fe8d911b69993be212c27d618c6365c6e914fd8b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:24:55-07:00",
+          "message": "feat(motion): open a moving joint and preserve the surviving assembly (#1378)\n\n* feat(motion): release a live joint without changing body motion\n\n* refactor(motion): give every scene one clock and a detachable view of accepted state\n\n* refactor(motion): handle time and input refusals through one host boundary\n\n* fix(motion): retain the accepted picture when a native fault stops playback\n\n* feat(motion): retire a released endpoint with the remaining assembly intact\n\n* refactor(motion): resolve endpoint obligations in the connection owner\n\n* refactor(motion): project each plate and its mount by their own lifetimes\n\n* fix(motion): preserve faults and the accepted rate across view changes"
         }
       ]
     },
