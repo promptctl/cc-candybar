@@ -1776,7 +1776,8 @@
             "properties": {
               "revert": {
                 "enum": [
-                  true
+                  true,
+                  "look"
                 ]
               },
               "animate": {

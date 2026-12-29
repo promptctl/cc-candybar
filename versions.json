@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1367",
-      "ref": "refs/pull/1367/merge",
-      "sha": "12f83141e9835ebcb4f764a5278252afd7bfb7e4",
-      "timestamp": "2026-12-29T05:37:38.134Z",
-      "commits": [
-        {
-          "sha": "12f83141e9835ebcb4f764a5278252afd7bfb7e4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T05:34:30Z",
-          "message": "Merge ec72cff3163d32cbc2ef3298a3eb60d0e2d28c4c into a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e\n"
-        },
-        {
-          "sha": "ec72cff3163d32cbc2ef3298a3eb60d0e2d28c4c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T22:34:19-07:00",
-          "message": "fix(settings): use Node 20 compatible grouping for Deal\n"
-        },
-        {
-          "sha": "27e42de6e779194804f6fc9c53e04e585249ae78",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T22:32:15-07:00",
-          "message": "feat(settings): vary Deal looks and add a reset button\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e",
-      "timestamp": "2026-12-29T03:46:10.036Z",
+      "sha": "a88548df4623306aff0ff04d841885ad64499d4b",
+      "timestamp": "2026-12-29T05:42:53.870Z",
       "commits": [
         {
-          "sha": "a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T03:41:45Z",
-          "message": "chore(release): set `package.json` to 1.390.0\n\n## [1.390.0](https://github.com/promptctl/cc-candybar/compare/v1.389.0...v1.390.0) (2026-12-29)\n\n### Features\n\n* **motion:** follow a printed plate through two landings ([#1366](https://github.com/promptctl/cc-candybar/issues/1366)) ([ae4c1a8](https://github.com/promptctl/cc-candybar/commit/ae4c1a8873361d7f36eba218a3d25fa8292c74f6))\n"
+          "sha": "a88548df4623306aff0ff04d841885ad64499d4b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T22:40:04-07:00",
+          "message": "feat(settings): vary Deal looks and add a reset button (#1367)\n\n* feat(settings): vary Deal looks and add a reset button\n\n* fix(settings): use Node 20 compatible grouping for Deal"
         }
       ]
     },
