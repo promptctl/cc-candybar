@@ -91,3 +91,36 @@ refuses(() =>
 const replacement = Symbol("material");
 // @ts-expect-error foreign point in the old representation
 refuses(() => ring.metres({ frame: replacement, x: 0, y: 0 }));
+
+// Only the length of each tooth changes. Other teeth retain the same outline.
+function comb(n: number, stagger: boolean) {
+  const outline = [at(0, 0)];
+  for (let i = 0; i < n; i++) {
+    const x = 4 + (stagger ? i / n : 0);
+    if (i) outline.push(at(1, 2 * i));
+    outline.push(at(x, 2 * i), at(x, 2 * i + 1));
+    if (i + 1 < n) outline.push(at(1, 2 * i + 1));
+  }
+  outline.push(at(0, 2 * n - 1));
+  return collision(R, new Region(sheet, [outline]), {
+    origin: at(0, 0),
+    metresPerUnit: 1,
+  });
+}
+for (const n of [8, 16, 32, 64]) {
+  const flat = comb(n, false),
+    extended = comb(n, true);
+  if (extended.shape.shapes.length !== flat.shape.shapes.length)
+    throw Error(
+      "distant subdivisions " +
+        extended.shape.shapes.length +
+        " vs " +
+        flat.shape.shapes.length,
+    );
+  if (
+    !hit(extended, 4.25, 2 * n - 1.5) ||
+    hit(flat, 4.25, 2 * n - 1.5) ||
+    hit(extended, 2, 2 * n - 2.5)
+  )
+    throw Error("lost tooth");
+}

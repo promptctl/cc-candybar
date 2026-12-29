@@ -1,6 +1,6 @@
 import type { Point } from "./description.js";
 import { edges, type Region } from "./region.js";
-import { order, vertical } from "./planar.js";
+import { order, vertical, turn } from "./planar.js";
 
 type Column<S extends symbol> = Array<Point<S>>;
 const horizontal = (a: Point<symbol>, b: Point<symbol>) => order("x", a, b);
@@ -32,32 +32,72 @@ function section<S extends symbol>(
   ];
 }
 
-// [LAW:one-source-of-truth] In the open strip between consecutive vertex
-// positions no two walls cross. Even-odd coverage pairs them bottom to top.
-export function* triangles<S extends symbol>(region: Region<S>) {
-  const columns = stations(region);
-  const walls = region.contours.flatMap((loop) => Array.from(edges(loop)));
+type Wall<S extends symbol> = readonly [Point<S>, Point<S>];
+interface Strip<S extends symbol> {
+  low: Wall<S>;
+  high: Wall<S>;
+  left: Column<S>;
+  right: Column<S>;
+}
+
+// Both walls run towards +x and overlap in x. At the later start
+// their order is fixed, even if they share the earlier endpoint.
+function below(a: Wall<symbol>, b: Wall<symbol>): number {
+  if (horizontal(a[0], b[0]) > 0) return -below(b, a);
+  return -turn(...a, b[0]) || -turn(...a, b[1]);
+}
+
+// [LAW:one-source-of-truth] Only an actual change in a bounding edge
+// creates a vertical split. A faraway tooth need not split its neighbours.
+function strips<S extends symbol>(region: Region<S>) {
+  const walls: Array<Wall<S>> = [];
+  for (const loop of region.contours)
+    for (const [a, b] of edges(loop)) {
+      const sign = horizontal(a, b);
+      if (sign) walls.push(sign < 0 ? [a, b] : [b, a]);
+    }
+  const columns = stations(region),
+    strips: Array<Strip<S>> = [];
+  const latest = new Map<Wall<S>, Strip<S>>();
   for (let i = 1; i < columns.length; i++) {
     const left = columns[i - 1]!,
       right = columns[i]!;
-    const l = left[0]!,
-      r = right[0]!;
-    const cuts: Array<{ a: Point<S>; b: Point<S> }> = [];
-    for (const [p, q] of walls) {
-      const [u, v] = horizontal(p, q) < 0 ? [p, q] : [q, p];
-      if (horizontal(u, l) > 0 || horizontal(v, r) < 0) continue;
-      cuts.push({ a: vertical(u, v, l), b: vertical(u, v, r) });
+    const hits = walls
+      .filter(
+        ([start, end]) =>
+          horizontal(start, left[0]!) <= 0 && horizontal(end, right[0]!) >= 0,
+      )
+      .sort(below);
+    for (let j = 0; j < hits.length; j += 2) {
+      const low = hits[j]!,
+        high = hits[j + 1]!;
+      const prior = latest.get(low);
+      if (prior?.high === high && prior.right === left) prior.right = right;
+      else {
+        const strip = { low, high, left, right };
+        latest.set(low, strip);
+        strips.push(strip);
+      }
     }
-    cuts.sort((lo, hi) => height(lo.a, hi.a) || height(lo.b, hi.b));
-    for (let j = 0; j < cuts.length; j += 2) {
-      const low = cuts[j]!,
-        high = cuts[j + 1]!;
-      const west = section(left, low.a, high.a),
-        east = section(right, low.b, high.b);
-      for (let k = 1; k < west.length; k++)
-        yield [west[k - 1]!, low.b, west[k]!] as const;
-      for (let k = 1; k < east.length; k++)
-        yield [high.a, east[k - 1]!, east[k]!] as const;
-    }
+  }
+  return strips;
+}
+
+export function* triangles<S extends symbol>(region: Region<S>) {
+  for (const { left, right, low, high } of strips(region)) {
+    const west = section(
+      left,
+      vertical(...low, left[0]!),
+      vertical(...high, left[0]!),
+    );
+    const east = section(
+      right,
+      vertical(...low, right[0]!),
+      vertical(...high, right[0]!),
+    );
+    for (let i = 1; i < west.length; i++)
+      yield [west[i - 1]!, east[0]!, west[i]!] as const;
+    for (let i = 1; i < east.length; i++)
+      yield [west.at(-1)!, east[i - 1]!, east[i]!] as const;
   }
 }
