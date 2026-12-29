@@ -1,3 +1,5 @@
+import { host } from "./host.js";
+import { ms } from "./drive.js";
 import { accepted } from "@promptctl/candymotion";
 import type { AssemblyFrame, BodyEdit } from "@promptctl/candymotion/rapier";
 import { bench, supported } from "./rapier-bench.js";
@@ -44,20 +46,33 @@ function follow(
   check: (i: number) => void,
 ) {
   const start = time.tick.value;
+  let elapsed = 0;
+  let timer: { delay: number; fire: () => boolean } | undefined;
+  const update = host(time, (delay, fire) => {
+    timer = { delay, fire };
+    return () => {
+      timer = undefined;
+    };
+  });
+  update(elapsed);
   if (time.wake?.tick.value !== start + 1 || counts.steps !== 114)
     throw Error("missing wake");
   return Array.from({ length: 12 }, (_, i) => {
-    const span = time.advance(1);
+    if (!timer || timer.delay !== 10 || !timer.fire())
+      throw Error("no physical timer");
+    elapsed += timer.delay;
+    const span = time.elapse(ms(timer.delay));
+    update(elapsed);
     result(span);
     if (Number(counts.steps) !== 115 + i || time.tick.value !== start + i + 1)
       throw Error("missing step");
     check(i);
-    return [
-      pose(box),
-      pose(neighbor),
-      read().contacts,
-      span.transfers.map((t) => t.kind),
-    ] as const;
+    return {
+      box: pose(box),
+      neighbor: pose(neighbor),
+      contacts: read().contacts,
+      transfers: span.transfers.map((t) => t.kind),
+    };
   });
 }
 
@@ -145,7 +160,8 @@ for (const kind of ["lower", "remove"] as const) {
       throw Error("unsupported");
     if (i === 0) expect(a.vy, -0.1);
   });
-  if (history.some((row) => row[3].length)) throw Error("unexpected impulse");
+  if (history.some((row) => row.transfers.length))
+    throw Error("unexpected impulse");
   expect(pose(box).y, sleeping.y - 0.0735);
   result(world.dispose());
 }

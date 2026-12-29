@@ -1117,6 +1117,19 @@ In `example/rapier-rest.ts`, a supported box sleeps on tick 114. Advancing
 360000 more ticks leaves all 58 contact events unread and requires zero
 solver calls. A free body at the top of a flight still needs gravity.
 
+Removing a support can leave the native active list empty until the next
+step. Use the clock’s wake request after the edit. In
+`example/rapier-support.ts` the host timer fires 10 ms after the floor
+is removed or lowered. After twelve intervals the box is 73.5 mm lower.
+The other box on a separate floor stays asleep. A refused change leaves
+both supports intact even when the second box is struck.
+
+In `example/rapier-wake.ts` a point impulse starts at the end of a quiet
+span. Use `playback` in `example/host.ts` to account for elapsed host time
+before submitting an input or changing speed. The cut part wakes on the
+interval from tick 280 to 281. A falling neighbor can also wake it by
+collision without an authored impulse.
+
 ## Change a physical assembly
 
 Install `assembly(draft, R, { gravity, bodies })` in a timed world edit
