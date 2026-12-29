@@ -37,8 +37,10 @@ interface Change<W extends symbol> extends Span {
   apply(previous: unknown): unknown;
 }
 type Assignment<W extends symbol> = {
-  readonly valid?: () => boolean;
-  prepare: () => Prepared<unknown> | undefined;
+  // A staged provider can be based on the current location even for a
+  // whole assignment, e.g. adding one member to a native assembly.
+  valid?: () => boolean;
+  prepare: (unchanged: () => boolean) => Prepared<unknown> | undefined;
 } & (
   | { readonly owner?: Origin<W>; readonly parts?: never }
   | { readonly parts: Array<Change<W>> }
@@ -56,9 +58,14 @@ export function writes<W extends symbol>(
   function stage(target: Reading<W, unknown>, assignment: Assignment<W>) {
     const ready = prepared.get(target);
     if (ready) return ready;
+    const baseline = members.snapshot();
+    const at = baseline.publication;
+    const valid = () =>
+      baseline.publication === at || baseline.unchanged(target);
+    assignment.valid = valid;
     const value = resources.write(
       target,
-      assignment.prepare,
+      () => assignment.prepare(valid),
       () => !!members.value(target),
     );
     if (value) prepared.set(target, value);
@@ -72,16 +79,13 @@ export function writes<W extends symbol>(
       | { parts: Array<Change<W>> }
       | { source: Lifetime<W>; apply: (current: T) => T },
   ): Assignment<W> {
-    let valid = () => true;
     return {
       ...transform,
-      valid: () => valid(),
-      prepare() {
+      prepare(unchanged) {
         const location = members.value(target);
         if (!location) return undefined;
-        const { unchanged } = members.snapshot();
-        valid = () =>
-          unchanged(target) &&
+        const valid = () =>
+          unchanged() &&
           (!("source" in transform) || !!members.get(transform.source));
         let next = location.read();
         if ("apply" in transform) {

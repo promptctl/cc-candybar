@@ -163,3 +163,29 @@ result(w.dispose());
 result(control.w.dispose());
 if (releases !== allocations || Math.abs(old.get(a)!.x - 0.03) > 1e-5)
   throw Error("lifetime");
+
+// A later preparation changes the same solve. Its edit remains accepted.
+const nested = build();
+const n = nested.w;
+const hook = result(
+  n.admit<number>(() => ({
+    read: () => 0,
+    prepare(next) {
+      result(n.set(nested.state, { kind: "remove", id: nested.b }));
+      return { read: () => next, publish() {} };
+    },
+    retire() {},
+  })),
+);
+const outer = n.edit((d) => {
+  d.set(nested.state, { ...proposal, id: nested.a });
+  d.set(hook, 1);
+});
+if (
+  outer.accepted ||
+  nested.read().get(nested.b) ||
+  !nested.read().get(nested.a)
+)
+  throw Error("stale copy replaced accepted membership");
+result(n.dispose());
+if (allocations !== releases) throw Error("retired twice");
