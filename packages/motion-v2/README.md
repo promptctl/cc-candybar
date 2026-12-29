@@ -1247,6 +1247,14 @@ connection changes independently of body membership or motion.
 A required body cannot be removed or replaced alone. The same body may
 participate in several independently authored connections.
 
+To open one joint, retain its accepted `link = frame.connection(key)` and
+use `world.set(state, { kind: "release", id: link.id })`. That revision
+ends the connection at the current tick. Both bodies keep their motion,
+including the velocity of any mark on either plate. A queued impulse
+still belongs to its live body. In `example/rapier-release.ts` braking the
+carriage from 4 to 2 m/s lets the released plate catch it. Their collision
+then changes both speeds.
+
 Pass a distinct `const solver = Symbol()` in each assembly description to
 catch edits and connections across known solvers in TypeScript. A live
 body identity comes from the lookup or the pose. A description key and

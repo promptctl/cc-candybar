@@ -12,7 +12,12 @@ import {
   type BodyLoad,
   type Loads,
 } from "./point-load.js";
-import { type Connection, Connections, type Attachment } from "./connection.js";
+import {
+  type Connection,
+  type ConnectionId,
+  Connections,
+  type Attachment,
+} from "./connection.js";
 import { Roster, type BodyId } from "./roster.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
@@ -78,6 +83,7 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
 };
 export type BodyEdit<S extends symbol = symbol> =
   | Attachment<S>
+  | { readonly kind: "release"; readonly id: ConnectionId<S> }
   | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
   | { readonly kind: "remove"; readonly id: BodyId<S> }
   | { readonly kind: "add"; readonly body: Body }
@@ -327,6 +333,11 @@ function amend(
         bodies,
         links: join(world, rapier.JointData),
       });
+  }
+  if (kind === "release") {
+    const release = links.release(edit.id);
+    return (world) =>
+      frame(base.moving, base.still, { bodies, links: release(world) });
   }
   if (kind === "rotate") {
     const { id } = edit;

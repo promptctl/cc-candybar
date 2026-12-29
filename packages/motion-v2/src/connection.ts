@@ -4,7 +4,11 @@ import type { BodyId, Roster } from "./roster.js";
 import { finite } from "./native.js";
 
 declare const admitted: unique symbol;
-export type ConnectionId = symbol & { readonly [admitted]: true };
+export interface ConnectionIdentity<S extends symbol = symbol> {
+  readonly [admitted]: S;
+}
+export type ConnectionId<S extends symbol = symbol> = symbol &
+  ConnectionIdentity<S>;
 
 // The local frame names the endpoint. There is no second target to keep in sync.
 type Anchor<S extends symbol> = Point<{ readonly local: BodyId<S> }>;
@@ -27,7 +31,7 @@ export interface Pin<S extends symbol = symbol> extends Ends<S> {
 
 export type Attachment<S extends symbol = symbol> = Fasten<S> | Pin<S>;
 export type Connection<S extends symbol = symbol> = Attachment<S> & {
-  readonly id: ConnectionId;
+  readonly id: ConnectionId<S>;
 };
 
 type Joints = ReadonlyMap<
@@ -42,6 +46,19 @@ export class Connections {
   constructor(private readonly joints: Joints = new Map()) {}
 
   readonly connection = (key: symbol) => this.joints.get(key)?.reading;
+
+  release(id: ConnectionId) {
+    for (const { reading, handle } of this.joints.values()) {
+      if (reading.id !== id) continue;
+      return (world: R.World) => {
+        world.removeImpulseJoint(world.getImpulseJoint(handle), true);
+        const remaining = new Map(this.joints);
+        remaining.delete(reading.key);
+        return new Connections(remaining);
+      };
+    }
+    throw RangeError("inactive connection");
+  }
 
   requireFree(id: symbol) {
     for (const {
