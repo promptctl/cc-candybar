@@ -1,3 +1,4 @@
+import type { ProcessRequests } from "./process-requests.js";
 import type { SelectedAfterContext } from "./statusline-answer.js";
 import type { Saturation } from "./saturation.js";
 import type { SessionBook } from "./session-book.js";
@@ -103,6 +104,8 @@ export interface DaemonParts {
   // [LAW:single-enforcer] The daemon's one owner of every declared source's
   // runs, which the stats reply reads.
   readonly sourceRuns: SourceRuns;
+  readonly displayRequest: (session: SessionId) => CheckedRenderRequest | null;
+  readonly processRequests: ProcessRequests;
   readonly frameFeeds: FrameFeeds<CheckedRenderRequest>;
   readonly limits: LimitsHandle;
   // The host's one path to the main renderer (src/daemon/renderer-host.ts).

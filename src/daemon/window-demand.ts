@@ -1,85 +1,71 @@
-// [LAW:one-source-of-truth] Where each WebKit session's statusline prints, as
-// its latest request names it: the one record both the selection (which
-// session the keyboard is in) and the window followers (whose rows to watch)
-// read, so neither holds a copy the other could disagree with.
-
+// [LAW:one-source-of-truth] A shared conversation can have a print site
+// for each Claude process. Only the focused one needs a follower.
 import { compareStructural, observable, runInAction } from "mobx";
-
 import type { SessionId } from "./foundations/session-id.js";
-import { siteKey, type HeldSite, type SiteHold } from "./print-sites.js";
+import {
+  keyboardSiteKey,
+  type HeldSite,
+  type SiteHold,
+} from "./print-sites.js";
 
-export interface WindowDemand {
+export type WindowDemand = ReadonlyArray<{
+  readonly pid: number | null;
   readonly target: SiteHold;
-}
-
-// [LAW:single-enforcer] The host uses the same resolution for the servers
-// to observe and the panels to place.
-export type Resolved =
-  | { readonly kind: "follow"; readonly site: HeldSite }
-  | { readonly kind: "refuse"; readonly reason: string };
-
-// A session whose demand changed: what it resolves to now, or null for one
-// no longer demanded.
-export type DemandChange = readonly [SessionId, Resolved | null];
+}>;
 
 export class WindowDemands {
-  private readonly desired = observable.map<SessionId, Resolved>(
+  private readonly desired = observable.map<SessionId, WindowDemand>(
     {},
     { deep: false },
   );
 
   constructor(private readonly supported: boolean) {}
 
-  private resolve(want: WindowDemand): Resolved {
-    if (want.target.kind === "refused")
-      return { kind: "refuse", reason: want.target.reason };
-    if (!this.supported)
-      return { kind: "refuse", reason: "The window surface requires macOS." };
-    return { kind: "follow", site: want.target };
-  }
-
-  // A poll can restate every demand; only the sessions whose resolution moved
-  // come back, the ones no longer demanded first.
-  declare(desired: ReadonlyMap<SessionId, WindowDemand>): DemandChange[] {
-    const changes: DemandChange[] = [];
+  // Restating the same sites in another poll order changes nothing.
+  declare(desired: ReadonlyMap<SessionId, WindowDemand>): SessionId[] {
+    const removed: SessionId[] = [];
     runInAction(() => {
       for (const session of [...this.desired.keys()])
         if (!desired.has(session)) {
           this.desired.delete(session);
-          changes.push([session, null]);
+          removed.push(session);
         }
-      for (const [session, want] of desired) {
-        const next = this.resolve(want);
-        if (compareStructural(this.desired.get(session), next)) continue;
-        this.desired.set(session, next);
-        changes.push([session, next]);
+      for (const [session, sites] of desired) {
+        const next = [...sites].sort((a, b) => (a.pid ?? 0) - (b.pid ?? 0));
+        if (!compareStructural(this.desired.get(session), next))
+          this.desired.set(session, next);
       }
     });
-    return changes;
+    return removed;
   }
 
-  get(session: SessionId): Resolved | undefined {
-    return this.desired.get(session);
+  siteFor(session: SessionId, pid: number): HeldSite | undefined {
+    if (!this.supported) return;
+    const site = this.desired.get(session)?.find((w) => w.pid === pid)?.target;
+    return site?.kind === "refused" ? undefined : site;
+  }
+
+  issue(session: SessionId): string {
+    const sites = this.desired.get(session);
+    if (!sites) return "";
+    for (const { target } of sites)
+      if (target.kind === "refused") return target.reason;
+    return this.supported ? "" : "The window surface requires macOS.";
   }
 
   sessions(): SessionId[] {
     return [...this.desired.keys()];
   }
 
-  // [LAW:one-source-of-truth] The places the WebKit sessions print at, each
-  // once: a pane, or a Claude process on its terminal. Two conversations in
-  // one place (after /clear or resume) are one place the keyboard can be in,
-  // and the answer last taken there says whose rows it shows.
+  // Two conversations in one pane are one keyboard site. Two processes
+  // writing to one terminal are separate clients macOS can identify.
   sites(): HeldSite[] {
+    if (!this.supported) return [];
     const sites = new Map<string, HeldSite>();
-    for (const want of this.desired.values())
-      if (want.kind === "follow")
-        sites.set(
-          want.site.kind === "pane"
-            ? siteKey(want.site)
-            : `${siteKey(want.site)}:${want.site.pid}`,
-          want.site,
-        );
+    for (const wants of this.desired.values())
+      for (const { target } of wants)
+        if (target.kind !== "refused")
+          sites.set(keyboardSiteKey(target), target);
     return [...sites.values()];
   }
 }

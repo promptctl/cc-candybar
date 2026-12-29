@@ -28,10 +28,19 @@ test("the servers a session's surface needs follow its lane, its handoff and its
       ? ({ kind: "refused", reason: "not in tmux" } as const)
       : paneOn(sid === onPane && movedTo ? movedTo : `/tmp/${sid}`);
   const surfaces = new DeclaredSurfaces({
-    paneOf,
-    siteOf: (sid) => {
+    panesOf: (sid) => {
       const pane = paneOf(sid);
-      return pane.kind === "pane" ? { kind: "pane", pane: pane.hint } : pane;
+      return pane.kind === "pane" ? [pane.hint] : [];
+    },
+    sitesOf: (sid) => {
+      const pane = paneOf(sid);
+      return [
+        {
+          pid: 1,
+          target:
+            pane.kind === "pane" ? { kind: "pane", pane: pane.hint } : pane,
+        },
+      ];
     },
     terminalOwner: () => undefined,
     host: { node: ["/test/node"], entry: "/test/bundle", socket: "/test/d" },
@@ -61,9 +70,9 @@ test("the servers a session's surface needs follow its lane, its handoff and its
   });
   expect(new Map(surfaces.servers())).toEqual(
     new Map([
-      [onPane, `/tmp/${onPane}`],
-      [onWindow, `/tmp/${onWindow}`],
-      [handingOff, `/tmp/${handingOff}`],
+      [onPane, [`/tmp/${onPane}`]],
+      [onWindow, [`/tmp/${onWindow}`]],
+      [handingOff, [`/tmp/${handingOff}`]],
     ]),
   );
 
@@ -71,8 +80,8 @@ test("the servers a session's surface needs follow its lane, its handoff and its
   surfaces.reported();
   expect(new Map(surfaces.servers())).toEqual(
     new Map([
-      [onPane, `/tmp/${onPane}`],
-      [onWindow, `/tmp/${onWindow}`],
+      [onPane, [`/tmp/${onPane}`]],
+      [onWindow, [`/tmp/${onWindow}`]],
     ]),
   );
 
@@ -80,7 +89,7 @@ test("the servers a session's surface needs follow its lane, its handoff and its
   // changed it, and a report that changes nothing wakes nothing.
   const seen: string[][] = [];
   const stop = reaction(
-    () => [...surfaces.servers().values()].sort(),
+    () => [...surfaces.servers().values()].flat().sort(),
     (servers) => seen.push(servers),
     { equals: compareStructural },
   );
@@ -106,8 +115,8 @@ test("a terminal's window demand is its last take's session alone, and no server
   ]);
   const demands: Array<ReadonlyMap<SessionId, WindowDemand>> = [];
   const surfaces = new DeclaredSurfaces({
-    paneOf: () => ({ kind: "refused", reason: "not in tmux" }),
-    siteOf: (sid) => sites.get(sid)!,
+    panesOf: () => [],
+    sitesOf: (sid) => [{ pid: sites.get(sid)!.pid, target: sites.get(sid)! }],
     terminalOwner: (site) => (site.tty === "/dev/ttys1" ? shown : undefined),
     host: { node: ["/test/node"], entry: "/test/bundle", socket: "/test/d" },
     edge: {
@@ -133,8 +142,8 @@ test("a terminal's window demand is its last take's session alone, and no server
   });
   expect(demands.at(-1)).toEqual(
     new Map([
-      [shown, { target: tab(1) }],
-      [elsewhere, { target: tab(3, "/dev/ttys2") }],
+      [shown, [{ pid: 1, target: tab(1) }]],
+      [elsewhere, [{ pid: 3, target: tab(3, "/dev/ttys2") }]],
     ]),
   );
   expect(new Map(surfaces.servers())).toEqual(new Map());

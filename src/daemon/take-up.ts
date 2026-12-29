@@ -18,6 +18,13 @@ export function takeUp(
   order: RequestId,
 ): Arrival {
   const session = checked.req.sighting.sessionId;
+  // Preserve this process even when another process's newer report already
+  // owns the shared conversation data.
+  parts.processRequests.note(
+    checked.req,
+    order,
+    !!parts.collector.pendingPlacement(session),
+  );
   parts.frameFeeds.note(session, checked.req, order);
   parts.claudeSocketLink.place(checked.registration.reported);
   // [LAW:no-ambient-temporal-coupling] Recording the request erases the

@@ -74,8 +74,8 @@ function rig(
     host,
     edge,
     log: (_level, msg) => journal.push(msg),
-    paneOf: () => ({ kind: "pane", hint: source }),
-    siteOf: () => ({ kind: "pane", pane: source }),
+    panesOf: () => [source],
+    sitesOf: () => [{ pid: 1, target: { kind: "pane", pane: source } }],
     terminalOwner: () => undefined,
     windows,
     interest: () => () => {},
@@ -474,7 +474,7 @@ test("a window follows its session's pane only while the host sees that server a
   const demands: Array<ReadonlyMap<SessionId, WindowDemand>> = [];
   const r = rig(undefined, (desired) => demands.push(desired));
   r.surfaces.declare({ [a]: { lane: "window" } });
-  const demanded = () => demands.at(-1)!.get(a)!.target;
+  const demanded = () => demands.at(-1)!.get(a)![0]!.target;
   r.surfaces.observed(source.socket, { serverPid: 10, panes: new Map() });
   expect(demanded()).toEqual({ kind: "pane", pane: source });
   // The server the session's client ran on is gone, and `%1` is another's now:

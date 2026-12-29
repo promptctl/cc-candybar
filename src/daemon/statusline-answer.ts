@@ -257,8 +257,8 @@ export async function answerStatusline(
   selectedAfterContext: SelectedAfterContext,
   poll?: PollTrace,
 ): Promise<StatuslineAnswer> {
-  // [LAW:one-source-of-truth] Use the same session request as the book and
-  // feeds for both the collector and renderer subscriptions. The waiting
+  // [LAW:one-source-of-truth] Use the same display context for the collector
+  // and renderer subscriptions. The waiting
   // client's own deadline, output encoding and printing pane stay its own.
   const { req, error: checkoutError } = prepared;
   const request = recipient.original ?? req;
@@ -534,7 +534,11 @@ export async function answerStatusline(
     try {
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
-      const frame = publish(presented.frame, { renderer: host.name, session });
+      const frame = publish(presented.frame, {
+        renderer: host.name,
+        session,
+        pid: request.sighting.pid,
+      });
       rows = frame.rows.length;
       resp = RENDER_ANSWERS[request.encoding](frame);
     } catch (e) {

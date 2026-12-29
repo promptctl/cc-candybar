@@ -290,3 +290,22 @@ test("a read under way when its session ended does not hand the pane to it", asy
   expect(a.session(source)).toBeNull();
   expect(confirmed).not.toHaveBeenCalled();
 });
+
+test("two agents can prove the same conversation, and moving one releases only its own former pane", async () => {
+  const { authority: a } = fixture();
+  const moved = { ...source, socket: "/private/three" };
+  a.observed(source.socket, view(1));
+  a.observed(other.socket, view(1, { ...process, pid: 52 }));
+  await a.report(source, { sid: A, pid: 51 });
+  await a.report(other, { sid: A, pid: 52 });
+  expect([a.session(source), a.session(other)]).toEqual([A, A]);
+  a.observed(moved.socket, view(1));
+  await a.report(moved, { sid: A, pid: 51 });
+  expect([a.session(source), a.session(other), a.session(moved)]).toEqual([
+    null,
+    A,
+    A,
+  ]);
+  await a.report(moved, { sid: B, pid: 51 });
+  expect([a.session(other), a.session(moved)]).toEqual([A, B]);
+});

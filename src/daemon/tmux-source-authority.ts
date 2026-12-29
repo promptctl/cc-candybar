@@ -67,7 +67,7 @@ interface Held {
   readonly claims: Map<string, SourceClaim>;
   physical: PaneProcess | null;
   located: boolean;
-  owner: ({ sid: SessionId } & PaneProcess) | null;
+  owner: ({ sid: SessionId; claimant: number } & PaneProcess) | null;
   version: number;
   running: Promise<void> | null;
   reason: string | null;
@@ -248,13 +248,13 @@ export class TmuxSourceAuthority {
           held.reason = proof.reason;
         } else {
           const was = held.owner;
-          if (was?.sid !== proof.sid) {
-            if (was)
+          if (was?.sid !== proof.sid || was.claimant !== proof.pid) {
+            if (was && was.sid !== proof.sid)
               for (const [key, claim] of held.claims)
                 if (claim.sid === was.sid) held.claims.delete(key);
             this.elect(
               held,
-              { sid: proof.sid, ...held.physical },
+              { sid: proof.sid, claimant: proof.pid, ...held.physical },
               `process ${proof.pid} stands in the pane through process ${proof.through}`,
             );
           }
@@ -285,17 +285,30 @@ export class TmuxSourceAuthority {
       } was=${was ? JSON.stringify(was) : "none"}: ${why}`,
     );
     this.deps.confirmed(held.source, owner?.sid ?? null);
+    // A proved agent can move panes. Another agent can independently
+    // resume the very same conversation, including through a pty wrapper.
+    if (owner)
+      for (const other of this.held.values())
+        if (other !== held && other.owner?.claimant === owner.claimant)
+          this.release(other.source);
   }
 
   // [LAW:one-source-of-truth] Sessions whose agent ended claim no pane: their
   // claims go, a pane one of them owns is given up (its bar retires with it),
   // and a read already under way on such a pane, which may still name one, is
   // stale. A pane none of them named is left as it is.
-  sessionsEnded(sids: ReadonlySet<SessionId>): void {
+  sessionsEnded(
+    sids: ReadonlySet<SessionId>,
+    processes: ReadonlySet<number> = new Set(),
+  ): void {
     for (const held of this.held.values()) {
-      const named = [...held.claims].filter(([, claim]) => sids.has(claim.sid));
+      const named = [...held.claims].filter(
+        ([, claim]) => sids.has(claim.sid) || processes.has(claim.pid),
+      );
       for (const [key] of named) held.claims.delete(key);
-      const owned = held.owner !== null && sids.has(held.owner.sid);
+      const owned =
+        held.owner !== null &&
+        (sids.has(held.owner.sid) || processes.has(held.owner.claimant));
       if (owned) this.clearOwner(held, "its agent ended");
       if (owned || named.length > 0) this.refresh(held);
     }
