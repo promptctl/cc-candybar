@@ -173,6 +173,7 @@ if (
   read().get(a) ||
   read().get(c)?.x !== -8 ||
   w.set(state, { kind: "remove", id: a }).accepted ||
+  // @ts-expect-error A description key cannot name a live body.
   w.set(state, { kind: "remove", id: first.id }).accepted
 )
   throw Error("stale or aliased handle");

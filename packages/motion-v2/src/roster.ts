@@ -1,4 +1,8 @@
-import type { BodyId } from "./point-load.js";
+declare const admitted: unique symbol;
+export interface BodyIdentity<S extends symbol = symbol> {
+  readonly [admitted]: S;
+}
+export type BodyId<S extends symbol = symbol> = symbol & BodyIdentity<S>;
 
 interface Member {
   readonly key: symbol;
@@ -11,7 +15,7 @@ interface Member {
 export class Roster {
   readonly #names: Map<symbol, BodyId>;
   readonly #bodies: Map<symbol, Member>;
-  readonly #handles: Map<number, symbol>;
+  readonly #handles: Map<number, BodyId>;
   readonly member: (key: symbol) => BodyId | undefined;
 
   constructor(prior?: Roster) {
@@ -21,8 +25,10 @@ export class Roster {
     this.member = this.#names.get.bind(this.#names);
   }
 
-  get handles(): ReadonlyMap<number, symbol> {
-    return this.#handles;
+  identity(handle: number) {
+    const id = this.#handles.get(handle);
+    if (!id) throw Error("missing body identity");
+    return id;
   }
 
   get(id: symbol) {
@@ -37,9 +43,11 @@ export class Roster {
 
   add(id: symbol, body: Member) {
     if (this.#names.has(body.key)) throw Error("duplicate body");
-    this.#names.set(body.key, id as BodyId);
-    this.#handles.set(body.handle, id);
+    const live = id as BodyId;
+    this.#names.set(body.key, live);
+    this.#handles.set(body.handle, live);
     this.#bodies.set(id, body);
+    return live;
   }
 
   remove(id: symbol) {

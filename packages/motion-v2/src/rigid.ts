@@ -9,12 +9,11 @@ import {
   combine,
   command,
   type Strike,
-  type BodyId,
   type BodyLoad,
   type Loads,
 } from "./point-load.js";
 import { type Connection, Connections, type Fasten } from "./connection.js";
-import { Roster } from "./roster.js";
+import { Roster, type BodyId } from "./roster.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
@@ -79,10 +78,10 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
 };
 export type BodyEdit<S extends symbol = symbol> =
   | Fasten<S>
-  | { readonly kind: "rotate"; readonly id: symbol; readonly angle: number }
-  | { readonly kind: "remove"; readonly id: symbol }
+  | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
+  | { readonly kind: "remove"; readonly id: BodyId<S> }
   | { readonly kind: "add"; readonly body: Body }
-  | { readonly kind: "replace"; readonly id: symbol; readonly body: Body };
+  | { readonly kind: "replace"; readonly id: BodyId<S>; readonly body: Body };
 export interface Assembly<S extends symbol = symbol> {
   readonly solver?: S;
   readonly solverIterations?: number;
@@ -101,7 +100,7 @@ function velocity(body: R.RigidBody) {
     spin: measured(body.angvel()),
   };
 }
-function sample(id: symbol, body: R.RigidBody) {
+function sample<I extends symbol>(id: I, body: R.RigidBody) {
   const { x, y } = body.translation();
 
   return Object.freeze({
@@ -113,10 +112,10 @@ function sample(id: symbol, body: R.RigidBody) {
     sleeping: body.isSleeping(),
   });
 }
-export type Pose = ReturnType<typeof sample>;
+export type Pose<I extends symbol = symbol> = ReturnType<typeof sample<I>>;
 export interface Frame<S extends symbol = symbol> {
   readonly member: (description: symbol) => BodyId<S> | undefined;
-  readonly get: (id: symbol) => Pose | undefined;
+  readonly get: (id: symbol) => Pose<BodyId<S>> | undefined;
 }
 
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
@@ -125,8 +124,8 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
 }
 
 function frame(
-  moving: Map<symbol, Pose>,
-  still: Map<symbol, Pose>,
+  moving: Map<symbol, Pose<BodyId>>,
+  still: Map<symbol, Pose<BodyId>>,
   { bodies, links }: { bodies: Roster; links: Connections },
   contacts = quiet,
 ) {
@@ -248,14 +247,11 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
       if (motion.kind === "dynamic") {
         inertial(body.mass());
         inertial(body.principalInertia());
-
-        current.moving.set(id, sample(id, body));
-      } else current.still.set(id, sample(id, body));
-      bodies.add(id, {
-        key,
-        handle: body.handle,
-        dynamic: motion.kind === "dynamic",
-      });
+      }
+      const dynamic = motion.kind === "dynamic";
+      const live = bodies.add(id, { key, handle: body.handle, dynamic });
+      const poses = dynamic ? current.moving : current.still;
+      poses.set(live, sample(live, body));
     },
   };
 }
@@ -350,7 +346,7 @@ function amend(
   }
   if (kind !== "add" && kind !== "remove" && kind !== "replace")
     throw RangeError("unknown body edit");
-  function removable(id: symbol) {
+  function removable(id: BodyId) {
     bodies.require(id);
     links.requireFree(id);
     return id;
@@ -386,11 +382,12 @@ function observe(
   contacts: readonly Contact[],
 ) {
   const { current } = engine;
-  const { handles } = current.bodies;
-  const changed = new Set(current.moving.keys());
-  for (const { handle } of pushes) changed.add(handles.get(handle)!);
+  const { bodies } = current;
+  const changed = new Set<BodyId>();
+  for (const { id } of current.moving.values()) changed.add(id);
+  for (const { handle } of pushes) changed.add(bodies.identity(handle));
   world.forEachActiveRigidBody((body) =>
-    changed.add(handles.get(body.handle)!),
+    changed.add(bodies.identity(body.handle)),
   );
   return readPoses(engine, world, changed, new Map(), contacts);
 }
@@ -398,8 +395,8 @@ function observe(
 function readPoses(
   { current }: Engine,
   world: R.World,
-  changed: Iterable<symbol>,
-  moving: Map<symbol, Pose>,
+  changed: Iterable<BodyId>,
+  moving: Map<symbol, Pose<BodyId>>,
   contacts = quiet,
 ) {
   let still = current.still;
@@ -509,7 +506,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
             world,
             pushes,
             events
-              ? records(world, events, engine.current.bodies.handles, interval)
+              ? records(world, events, engine.current.bodies, interval)
               : quiet,
           ),
         events,

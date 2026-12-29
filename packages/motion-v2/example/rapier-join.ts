@@ -88,6 +88,10 @@ for (const reverse of [false, true]) {
   const foreign = w.set(state, { ...mount, b: anchor(other, -1) });
   if (
     foreign.accepted ||
+    // @ts-expect-error The other solver owns this body.
+    w.set(state, { kind: "rotate", id: other, angle: 0 }).accepted ||
+    // @ts-expect-error The other solver owns the departing member.
+    w.set(state, { kind: "replace", id: other, body: right }).accepted ||
     w.set(state, { ...mount, b: anchor(stale, -1) }).accepted ||
     w.set(state, { ...mount, b: anchor(a, -1) }).accepted ||
     w.set(state, { ...mount, angle: Infinity }).accepted ||
@@ -137,7 +141,9 @@ for (const reverse of [false, true]) {
     throw Error("admission changed motion, endpoints or another integration");
   const locked = costs.snapshots;
   if (
-    w.set(state, { kind: "remove", id: a }).accepted ||
+    // @ts-expect-error Body removal requires a body identity.
+    w.set(state, { kind: "remove", id: held.id }).accepted ||
+    w.set(state, { kind: "remove", id: joined.get(a)!.id }).accepted ||
     w.set(state, { kind: "replace", id: b, body: right }).accepted ||
     costs.snapshots !== locked ||
     read() !== joined

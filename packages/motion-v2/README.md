@@ -1234,7 +1234,9 @@ A required body cannot be removed or replaced alone. The same body may
 participate in several independently authored connections.
 
 Pass a distinct `const solver = Symbol()` in each assembly description to
-catch connections across known solvers in TypeScript. The numerical owner
+catch edits and connections across known solvers in TypeScript. A live
+body identity comes from the lookup or the pose. A description key and
+a connection identity cannot stand in for a body. The numerical owner
 also resolves both live identities at admission, including for dynamic
 lookups and assemblies created without a type label. See
 `example/rapier-join.ts` for the two-solver trial and

@@ -1,7 +1,6 @@
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
-import type { BodyId } from "./point-load.js";
-import type { Roster } from "./roster.js";
+import type { BodyId, Roster } from "./roster.js";
 import { finite } from "./native.js";
 
 declare const admitted: unique symbol;
