@@ -1095,3 +1095,29 @@ Keep the returned point for a round trip through `metres` and `material`.
 As with cut intersections, a copy of just the two numbers can round a
 seam point onto a different face. Starting from native coordinates with
 `local` uses the supplied precision.
+
+## Change a physical assembly
+
+Install `assembly(draft, R, { gravity, bodies })` in a timed world edit
+and retain both returned bindings. The first reads the current frame
+and accepts membership edits. The second owns the solve. Withdraw both
+in one edit to end the entire assembly.
+
+A body has a description key `id`, a position in world metres, an optional
+angle in radians, a shape and fixed or dynamic motion. For a plate, supply
+`{ kind: "plate", region, metresPerUnit }`. Its body origin is the material
+centroid. A box supplies `{ kind: "box", halfWidth, halfHeight }` in metres.
+Dynamic density is kg/m² and initial velocities are m/s.
+
+In an accepted frame use `const id = frame.member(key)` at admission.
+Retain that identity and use `frame.get(id)` for later poses. The lookup
+function `frame.member` itself is stable across motion. Select it with
+`Object.is` for a subscription interested only in membership. Resolving
+the description key again selects the new occupant after replacement.
+
+Submit `world.set(state, { kind: "replace", id, body })`, or use
+`{ kind: "remove", id }` or `{ kind: "add", body }`. An edit can combine
+the change with other writes. A change of membership stages an independent
+native copy and copies the affected assembly's indexes. An ordinary step
+shares those indexes. Retained frames remain readable after disposal.
+See `example/rapier-members.ts` for slot reuse, rejection and a moving peer.

@@ -1,3 +1,4 @@
+import { accepted } from "@promptctl/candymotion";
 import {
   createTimedWorld,
   cut,
@@ -62,7 +63,7 @@ const replacement: Body = {
 const scope = Symbol();
 function build() {
   const w = createTimedWorld(scope, step);
-  const [state] = result(
+  const [state, owner] = result(
     w.edit((d) =>
       assembly(
         d,
@@ -74,9 +75,9 @@ function build() {
   const read = () => result(w.read(state));
   const a = read().member(first.id)!,
     b = read().member(other.id)!;
-  return { w, state, read, a, b };
+  return { w, state, read, a, b, owner };
 }
-const { w, state, read, a, b } = build(),
+const { w, state, read, a, b, owner } = build(),
   control = build();
 
 const reject = result(
@@ -87,6 +88,14 @@ const reject = result(
     },
     retire() {},
   })),
+);
+const rosters: Array<symbol | undefined> = [];
+result(
+  w.watch(
+    [accepted(state, (frame) => frame.member, Object.is)],
+    (member) => member(first.id),
+    (sample) => rosters.push(sample.result),
+  ),
 );
 result(w.time.advance(3));
 result(control.w.time.advance(3));
@@ -152,6 +161,28 @@ result(w.set(state, { kind: "remove", id: c }));
 compare();
 if (read().member(first.id) || read().get(c))
   throw Error("retired replacement");
+if (
+  rosters.length !== 3 ||
+  rosters[0] !== a ||
+  rosters[1] !== c ||
+  rosters[2] !== undefined
+)
+  throw Error("roster depends on motion");
+const extra = {
+  ...other,
+  id: Symbol("extra"),
+  x: 20,
+  shape: {
+    kind: "box" as const,
+    halfWidth: 1,
+    halfHeight: 0.5,
+    get artwork(): never {
+      throw Error("read artwork");
+    },
+  },
+};
+result(w.set(state, { kind: "add", body: extra }));
+if (read().get(read().member(extra.id)!)?.vx !== 1) throw Error("add");
 function wrong() {
   // @ts-expect-error the caller cannot assign a solver's frame
   w.set(state, old);
@@ -159,6 +190,12 @@ function wrong() {
   w.set(state, { kind: "replace", id: a });
 }
 void wrong;
+result(
+  w.edit((d) => {
+    d.withdraw(owner);
+    d.withdraw(state);
+  }),
+);
 result(w.dispose());
 result(control.w.dispose());
 if (releases !== allocations || Math.abs(old.get(a)!.x - 0.03) > 1e-5)
