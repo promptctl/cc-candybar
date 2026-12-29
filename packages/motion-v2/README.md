@@ -1141,3 +1141,21 @@ The index selects one destination. The rule sees that proposed reading
 when admitting an input and when editing the selected output while
 the input is pending. Throw to refuse the edit. Ordinary reduction needs
 only `receive`. See `example/submit.ts` for unrelated storage and direct use.
+### Force duration
+
+Use `captureLoad` from the Rapier entry point to retain a point load
+including its local identity. A `BodyLoad` can also carry a `BodyForce`
+with `"N"` on the target and both components. A submission supplies one
+interval. An installed contributor requesting repetition can apply the
+same force over many intervals. In `example/rapier-force.ts` a 4 N source
+accelerates a 2 kg rectangle for 250 ms. The receiver adds force and
+torque for each native step and clears both at its end. A single 1 N s
+impulse gives the same final speed with a different path.
+
+Use scales appropriate to Rapier's single precision. Resultant components,
+moments, squared speed after an impulse and squared velocity increments
+from a force must fit the native range. A refused batch can be balanced
+and retried before a tick is committed. A nonfinite velocity already
+observed on the native body is a numerical fault. The fork retains its
+own speed limits. At large world coordinates, short displacements can
+round away even if the local moment is accurately represented.

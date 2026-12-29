@@ -154,6 +154,13 @@ function resultant(parts: Load[] | undefined) {
   };
 }
 
+// A finite vector can still produce infinite squared speed in Rapier's
+// velocity limiting. A range refusal can be retried with a balanced batch.
+function speedRange(x: number, y: number, spin: number) {
+  finite(x * x + y * y);
+  finite(spin * spin);
+}
+
 function integrate(world: R.World, loads: Loads) {
   for (const { handle, impulse, force } of loads) {
     const body = world.getRigidBody(handle);
@@ -161,18 +168,16 @@ function integrate(world: R.World, loads: Loads) {
       body.applyImpulse(impulse, true);
       body.applyTorqueImpulse(impulse.moment, true);
       // The next native step can reset an infinite velocity to zero.
-      velocity(body);
+      const { vx, vy, spin } = velocity(body);
+      speedRange(vx, vy, spin);
     }
     if (force) {
-      // Rapier can clamp an infinite squared speed to zero. Refuse an
-      // out-of-range velocity increment rather than publish that reset.
       const dt = world.timestep;
       const inverse = body.invMass();
       const dx = finite(force.x * inverse) * dt;
       const dy = finite(force.y * inverse) * dt;
       const spin = finite(force.moment * body.invPrincipalInertia()) * dt;
-      finite(dx * dx + dy * dy);
-      finite(spin * spin);
+      speedRange(dx, dy, spin);
       body.addForce(force, true);
       body.addTorque(force.moment, true);
     }

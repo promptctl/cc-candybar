@@ -83,11 +83,12 @@ result(w.dispose());
 
 // Individually finite submissions can sum outside native precision.
 // A balanced retry is possible without entering a damaged solver.
-for (const [density, height, values] of [
-  [1, 0, [2e38, 2e38]],
-  [1, 1.5, [1.5e38, 1.5e38]],
-  [1, 0, [2e38]],
-  [0.001, 0, [1e20]],
+for (const [quantity, density, height, values] of [
+  [impulse, 1, 0, [2e20]],
+  [force, 1, 0, [2e38, 2e38]],
+  [force, 1, 1.5, [1.5e38, 1.5e38]],
+  [force, 1, 0, [2e38]],
+  [force, 0.001, 0, [1e20]],
 ] as const) {
   const { w, port, id, pose } = setup([
     { ...body, motion: { kind: "dynamic", density } },
@@ -99,7 +100,7 @@ for (const [density, height, values] of [
         d.submit(
           port,
           "large",
-          force(id, { ...point, y: point.y + height }, n),
+          quantity(id, { ...point, y: point.y + height }, n),
           copy,
         ),
       ),

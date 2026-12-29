@@ -5,7 +5,6 @@ import {
   type Body,
   type BodyId,
   type BodyImpulse,
-  type BodyLoad,
   type BodyForce,
 } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
@@ -48,21 +47,7 @@ export function force(id: BodyId, at: BodyForce["at"], x = 4): BodyForce {
     y: { unit: "N", value: 0 },
   };
 }
-export function copy<Q extends BodyLoad>(load: Q): Q {
-  const { target, x, y, at } = load;
-  const frame = at.frame;
-  return {
-    ...load,
-    target: { ...target },
-    x: { ...x },
-    y: { ...y },
-    at: {
-      x: at.x,
-      y: at.y,
-      frame: frame === "world" ? frame : { local: frame.local },
-    },
-  };
-}
+export { captureLoad as copy } from "@promptctl/candymotion/rapier";
 
 export function expect(value: number, expected: number) {
   if (!(Math.abs(value - expected) < 0.00001))
