@@ -104,11 +104,8 @@ export const windowRecords = {
   },
   Presented: { properties: { revision: integer } },
   Hover: {
-    properties: {
-      revision: integer,
-      at: { ref: "Cell", nullable: true },
-      mouseDown: bool,
-    },
+    properties: { revision: integer, at: { ref: "Cell", nullable: true } },
+    optionalProperties: { mouseDown: bool },
   },
   Press: {
     properties: {

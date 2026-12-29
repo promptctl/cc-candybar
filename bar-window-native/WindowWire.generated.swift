@@ -357,10 +357,12 @@ extension WindowPresented {
 struct WindowHover: Codable, Equatable {
     let revision: Int
     let at: WindowCell?
-    let mouseDown: Bool
+    let mouseDown: Bool?
     enum CodingKeys: String, CodingKey { case revision, at, mouseDown }
     var webFields: [String: Any] {
-        ["revision": revision, "at": at.map { $0.webFields as Any } ?? NSNull(), "mouseDown": mouseDown]
+        var fields: [String: Any] = ["revision": revision, "at": at.map { $0.webFields as Any } ?? NSNull()]
+        if let mouseDown { fields["mouseDown"] = mouseDown }
+        return fields
     }
 }
 extension WindowHover {
@@ -368,13 +370,13 @@ extension WindowHover {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         revision = try fields.windowInteger(forKey: .revision)
         at = try fields.decode(WindowCell?.self, forKey: .at)
-        mouseDown = try fields.decode(Bool.self, forKey: .mouseDown)
+        mouseDown = fields.contains(.mouseDown) ? try fields.decode(Bool.self, forKey: .mouseDown) : nil
     }
     func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(revision, forKey: .revision)
         try fields.encode(at, forKey: .at)
-        try fields.encode(mouseDown, forKey: .mouseDown)
+        try fields.encodeIfPresent(mouseDown, forKey: .mouseDown)
     }
 }
 struct WindowPress: Codable, Equatable {
