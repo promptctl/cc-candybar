@@ -1265,16 +1265,19 @@ quarter-turn and unequal beam examples without installing Rapier.
 
 ### Break a moving plate under load
 
-In `example/rapier-panel.ts`, `dividePlate(id, region, from, to)` names the
-surviving material regions on a live plate. Each part also has a fresh
-body description key. When a bridge fails the author tests the remaining
-connectivity. Only the last pull uses `separating(force, division)`.
+In `example/rapier-panel.ts`, `dividePlate(region, from, to)` names the
+surviving regions before mechanical admission. Two installations can use
+the same pattern. Address material through its stock or issued share.
+Use `const split = onCarrier(id, division)` from the Rapier entry point
+to issue fresh body description keys. When a bridge fails the author tests
+the remaining connectivity. Only the last pull uses
+`separating(force, split)` with that binding.
 The loaded carrier participates through the interval. Its replacement
 inherits the actual motion after contact. A material transformation checks
 the delivered requests and distributes the original stock once.
 
 `frame.participated(id)` identifies members of the solve that supplied
-the frame's contacts. `frame.member(part.key)` resolves a successor's live
+the frame's contacts. `frame.member(split.key(part.id))` resolves a successor's live
 ID. Use `get` and `canReceive` for current poses and load targets.
 `example/rapier-separation.ts` strikes a stop with 48 N s and applies
 two 12 N forces for 10 ms. The stop takes about 48.24 N s from the
@@ -1291,7 +1294,10 @@ unrepresentable signed area in native precision.
 
 The profile's `shape` is a Rapier compound for collision solving.
 For an orthogonal outline we use native cuboids where the rounded walls
-stay ordered and shared edges coincide. Otherwise we use conforming
+stay ordered and shared edges coincide. If two encodings of the same wall
+would disagree, the converter tries a common binary grid on that axis.
+The fit can move a wall by one float32 spacing at the largest coordinate
+magnitude on that axis. If distinct planes would merge we use conforming
 triangles. Two triangular compounds meeting at the ring's cut could
 report a metre of penetration on this fork. Test both approach and
 departure when selecting a collision representation.

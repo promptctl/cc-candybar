@@ -17,9 +17,12 @@ type Shapes = Pick<
 // Their rounded sum or difference can close a hole even when the two
 // original wall coordinates both fit. Keep the more precise wall as
 // the reference when positioning each cuboid.
-function cuboidAxis(axis: "x" | "y") {
+function cuboidAxis(
+  axis: "x" | "y",
+  rectangles: ReadonlyArray<readonly [Point<unknown>, Point<unknown>]>,
+) {
   const walls: Array<{ at: Point<unknown>; native: number }> = [];
-  function span(low: Point<unknown>, high: Point<unknown>) {
+  const spans = rectangles.map(([low, high]) => {
     const a = low[axis],
       b = high[axis];
     const half = positive((b - a) / 2);
@@ -31,24 +34,45 @@ function cuboidAxis(axis: "x" | "y") {
       { at: high, native: centre + half },
     );
     return { centre, half };
+  });
+  walls.sort((a, b) => order(axis, a.at, b.at));
+  const fits = walls.every(({ at, native }, i) => {
+    // No native coordinate may lie between the intended and actual
+    // wall. A shared edge must agree on both pieces, even before rounding.
+    const wanted = finite(at[axis]),
+      actual = finite(native);
+    const middle = finite((wanted + actual) / 2);
+    if (middle !== wanted && middle !== actual) return false;
+    const prior = walls[i - 1];
+    if (!prior) return true;
+    return order(axis, prior.at, at)
+      ? finite(prior.native) < actual
+      : prior.native === native;
+  });
+  if (fits) return spans;
+
+  // On a shared grid each wall has one coordinate across all cells.
+  // Leave one bit of the f32 significand for halving sums and differences,
+  // including at the smallest subnormal spacing. Never merge two walls.
+  const extent = Math.max(
+    Math.abs(walls[0]!.at[axis]),
+    Math.abs(walls.at(-1)!.at[axis]),
+  );
+  const spacing = 2 ** Math.max(-148, Math.floor(Math.log2(extent)) - 22);
+  function snap(at: Point<unknown>) {
+    const v = at[axis];
+    return finite(Math.sign(v) * Math.round(Math.abs(v) / spacing) * spacing);
   }
-  function fits() {
-    walls.sort((a, b) => order(axis, a.at, b.at));
-    return walls.every(({ at, native }, i) => {
-      // No native coordinate may lie between the intended and actual
-      // wall. A shared edge must agree on both pieces, even before rounding.
-      const wanted = finite(at[axis]),
-        actual = finite(native);
-      const middle = finite((wanted + actual) / 2);
-      if (middle !== wanted && middle !== actual) return false;
-      const prior = walls[i - 1];
-      if (!prior) return true;
-      return order(axis, prior.at, at)
-        ? finite(prior.native) < actual
-        : prior.native === native;
-    });
+  for (let i = 1; i < walls.length; i++) {
+    const a = walls[i - 1]!.at,
+      b = walls[i]!.at;
+    if (order(axis, a, b) && snap(a) === snap(b)) return undefined;
   }
-  return { span, fits };
+  return rectangles.map(([low, high]) => {
+    const a = snap(low),
+      b = snap(high);
+    return { centre: finite((a + b) / 2), half: positive((b - a) / 2) };
+  });
 }
 
 function cuboids<S extends symbol>(
@@ -56,21 +80,21 @@ function cuboids<S extends symbol>(
   rectangles: Iterable<readonly [Point<S>, Point<S>]>,
   metres: (at: Point<S>) => Point<unknown>,
 ) {
-  const x = cuboidAxis("x"),
-    y = cuboidAxis("y");
-  const parts = [];
-  for (const [a, b] of rectangles) {
-    const low = metres(a),
-      high = metres(b);
-    const width = x.span(low, high),
-      height = y.span(low, high);
+  const cells = Array.from(
+    rectangles,
+    ([a, b]) => [metres(a), metres(b)] as const,
+  );
+  const x = cuboidAxis("x", cells),
+    y = cuboidAxis("y", cells);
+  if (!x || !y) return undefined;
+  return x.map((width, i) => {
+    const height = y[i]!;
     positive(4 * width.half * height.half);
-    parts.push({
+    return {
       shape: new rapier.Cuboid(width.half, height.half),
       position: { x: width.centre, y: height.centre },
-    });
-  }
-  return x.fits() && y.fits() ? parts : undefined;
+    };
+  });
 }
 
 export interface Scale<S extends symbol> {

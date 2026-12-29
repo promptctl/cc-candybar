@@ -1,10 +1,9 @@
 import {
   bonded,
   connectedRegions,
-  cut,
+  dividePlate,
   locate,
   centroid,
-  regionId,
   type Bonded,
   type RegionId,
 } from "@promptctl/candymotion";
@@ -35,14 +34,17 @@ function expect(stock: Bonded, ...parts: RegionId[][]) {
     throw Error("wrong region members");
 }
 
-const halves = cut(plate, at(2, 0), at(2, 4));
-const left = halves.find((p) => centroid(p.region).x < 2)!.region;
-const right = halves.find((p) => p.region !== left)!.region;
+const halves = dividePlate(plate, at(2, 0), at(2, 4)).parts;
+const { region: left, id: a } = halves.find((p) => centroid(p.region).x < 2)!;
+const { region: right, id: b } = halves.find((p) => p.id !== a)!;
+const quarters = dividePlate(right, at(0, 2), at(4, 2)).parts;
+const { region: top, id: above } = quarters.find(
+  (p) => centroid(p.region).y > 2,
+)!;
+const { region: bottom, id: c } = quarters.find((p) => p.id !== above)!;
 const upper = Symbol("bridge"),
   lower = Symbol("bridge");
-const a = regionId(),
-  b = regionId(),
-  c = regionId();
+
 refused(() => {
   // @ts-expect-error JavaScript must supply a bond name too
   bonded([a, b], [{ a, b }]);
@@ -116,9 +118,7 @@ for (const reverse of [false, true]) {
 }
 
 // A and C touch even when only A–B and B–C are joined.
-const quarters = cut(right, at(0, 2), at(4, 2));
-const top = quarters.find((p) => centroid(p.region).y > 2)!.region;
-const bottom = quarters.find((p) => p.region !== top)!.region;
+
 for (const [l, r, point] of [
   [left, top, at(2, 3.5)],
   [top, bottom, at(3.5, 2)],
@@ -129,6 +129,7 @@ for (const [l, r, point] of [
 }
 for (const reverse of [false, true]) {
   const middle = Symbol("joint");
+  const b = above;
   const links = [
     { key: upper, a, b },
     { key: middle, a: b, b: c },

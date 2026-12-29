@@ -1,12 +1,13 @@
 import {
   centroid,
+  dividePlate,
   connectedRegions,
   current,
   whole,
   exchange,
 } from "@promptctl/candymotion";
 import {
-  dividePlate,
+  onCarrier,
   separating,
   type Body,
   type BodyId,
@@ -14,7 +15,7 @@ import {
 } from "@promptctl/candymotion/rapier";
 import { at, plate } from "./plate.js";
 import { R, setup, expect, force, impulse, copy } from "./rapier-load.js";
-import { panel, carrier, cracks } from "./rapier-panel.js";
+import { panel, carrier, cracks, patternFor } from "./rapier-panel.js";
 import { centre } from "./rapier-star.js";
 import { result } from "./result.js";
 import { ms } from "./drive.js";
@@ -32,18 +33,26 @@ function square(x: number, fixed = true): Body {
 
 // Two balanced pulls leave the declared end motion unchanged. The right
 // child receives the first independent impulse on the following interval.
-function flight(angle: number, reverse: boolean, x: number, dt: number) {
+function flight(
+  angle: number,
+  reverse: boolean,
+  x: number,
+  dt: number,
+  scale = 1,
+) {
+  const mass = 6 * scale ** 2;
   const spin = 6 / 7;
   const s = panel(
     {
       ...carrier,
+      shape: { ...carrier.shape, metresPerUnit: scale },
       x: 3.5,
       y: -2,
       angle: angle - (spin * dt) / 1000,
       motion: { ...carrier.motion, vx: 2, spin },
     },
     [],
-    reverse,
+    patternFor(reverse),
     dt,
   );
   const { w, port, id, read } = s;
@@ -55,7 +64,7 @@ function flight(angle: number, reverse: boolean, x: number, dt: number) {
       d.submit(
         port,
         "balance",
-        force(id, { frame: { local: id }, x: 1.5, y: 0 }, -24),
+        force(id, { frame: { local: id }, x: 1.5 * scale, y: 0 }, -24),
         copy,
       ),
     ),
@@ -94,7 +103,7 @@ function flight(angle: number, reverse: boolean, x: number, dt: number) {
   for (const ref of shares) {
     const { material, kg, body } = result(w.read(ref));
     if (
-      kg !== 6 ||
+      Math.abs(kg - mass) > 1e-12 ||
       !before.regions.includes(material) ||
       Object.is(body, material) ||
       !frame.get(body) ||
@@ -108,19 +117,22 @@ function flight(angle: number, reverse: boolean, x: number, dt: number) {
       .accepted
   )
     throw Error("a retired carrier took a second load");
-  const [left, right] = s.division.parts
+  const [left, right] = s.plan.division.parts
     .slice()
     .sort((a, b) => centroid(a.region).x - centroid(b.region).x)
-    .map((p) => frame.member(p.key)!);
+    .map((p) => frame.member(s.plan.key(p.id))!);
   for (const [part, sign] of [
     [left, -1],
     [right, 1],
   ] as const) {
     const pose = frame.get(part)!;
-    expect(pose.x, 3.5 + (2 * dt) / 1000 + ((sign * 7) / 6) * Math.cos(angle));
-    expect(pose.y, -2 + ((sign * 7) / 6) * Math.sin(angle));
-    expect(pose.vx, 2 - sign * Math.sin(angle));
-    expect(pose.vy, sign * Math.cos(angle));
+    expect(
+      pose.x,
+      3.5 + (2 * dt) / 1000 + ((sign * 7 * scale) / 6) * Math.cos(angle),
+    );
+    expect(pose.y, -2 + ((sign * 7 * scale) / 6) * Math.sin(angle));
+    expect(pose.vx, 2 - sign * scale * Math.sin(angle));
+    expect(pose.vy, sign * scale * Math.cos(angle));
     expect(pose.spin, spin);
   }
   if (x) {
@@ -154,7 +166,7 @@ function flight(angle: number, reverse: boolean, x: number, dt: number) {
       throw Error("the new seam cannot carry contact");
   } else {
     expect(changed(left), 0);
-    expect(changed(right), x / 6);
+    expect(changed(right), x / mass);
     if (next.transfers.some((t) => t.kind === "solved"))
       throw Error("spurious reaction");
   }
@@ -180,6 +192,17 @@ for (const reverse of [false, true])
     flight(angle, reverse, -6, dt);
   }
 
+// Rounding the same shared wall differently once sent one sibling
+// into motion even when the other was moving away.
+for (const scale of [0.9, 0.95, 1.1, 1.27])
+  for (const reverse of [false, true]) {
+    const angle = scale > 1 ? Math.PI / 4 : 0;
+    const kick = 6 * scale ** 2;
+    const run = (x: number) => flight(angle, reverse, x, 10, scale);
+    if (run(0) !== run(kick)) throw Error("spurious scaled impact");
+    run(-kick);
+  }
+
 // An already submitted peer pulse reaches the peer across the split.
 {
   const sleeping = square(40, false),
@@ -192,7 +215,7 @@ for (const reverse of [false, true])
       motion: { ...carrier.motion, density: 2 },
     },
     [sleeping, peer],
-    false,
+    patternFor(),
     10,
     { ...R, ...counted(R, () => cost) },
   );
@@ -233,12 +256,39 @@ for (const reverse of [false, true])
   result(w.dispose());
 }
 
+// A second pressing uses the same pattern. The stock and the issued
+// shares, not the region name alone, identify material in each world.
+{
+  const pattern = patternFor();
+  function press() {
+    const { w, pull } = panel(carrier, [], pattern);
+    const [trial] = result(pull("both"));
+    const paid = w.time.advance(1);
+    result(paid);
+    const [share] = paid.bindings(trial)[0]!.result;
+    return { w, share, piece: result(w.read(share)) };
+  }
+  const a = press(),
+    b = press();
+  if (
+    a.piece.material !== b.piece.material ||
+    a.piece.body === b.piece.body ||
+    b.w.withdraw(a.share).accepted
+  )
+    throw Error("mixed stock identities");
+  result(a.w.withdraw(a.share));
+  if (result(b.w.read(b.share)).kg !== 6) throw Error("lost the second share");
+  result(a.w.dispose());
+  result(b.w.dispose());
+}
+
 // Reserve the carrier and future names through every pending inbox check.
 {
   const peer = { ...carrier, x: 20, id: Symbol() };
   const { w, port, state, read, id } = setup([carrier, peer]);
   const other = read().member(peer.id)!;
-  const divide = (id: BodyId) => dividePlate(id, plate, at(2, 0), at(2, 4));
+  const pattern = dividePlate(plate, at(2, 0), at(2, 4));
+  const divide = (id: BodyId) => onCarrier(id, pattern);
   const plan = divide(id);
   const submit = (body: BodyId, cut: typeof plan) =>
     w.edit((d) =>
@@ -251,13 +301,17 @@ for (const reverse of [false, true])
     submit(id, divide(id)).accepted ||
     w.set(state, {
       kind: "add",
-      body: { ...square(40), id: plan.parts[1].key },
+      body: { ...square(40), id: plan.key(plan.division.parts[1].id) },
     }).accepted ||
     w.revision !== revision
   )
     throw Error("conflicting successors");
   result(w.set(state, { kind: "add", body: square(40) }));
-  result(submit(other, divide(other)));
+  const second = divide(other);
+  for (const p of pattern.parts)
+    if (plan.key(p.id) === second.key(p.id))
+      throw Error("shared a mechanical name");
+  result(submit(other, second));
   const split = w.time.advance(1);
   result(split);
   if (split.transfers.length !== 2 || read().get(id) || read().get(other))
@@ -270,7 +324,7 @@ for (const reverse of [false, true])
 function impact(mode: "child" | "foreign" | "clean" | "opening") {
   const cost = nativeCost();
   const standby = square(80);
-  const s = panel(carrier, [standby], true, 10, {
+  const s = panel(carrier, [standby], patternFor(true), 10, {
     ...R,
     ...counted(R, () => cost),
   });
@@ -299,7 +353,7 @@ function impact(mode: "child" | "foreign" | "clean" | "opening") {
       has: (f, key) => f.participated(key),
       exchanges(f) {
         const hit = f.contacts.find((c) => c.kind === "solved");
-        const child = f.member(s.division.parts[0].key);
+        const child = f.member(s.plan.key(s.plan.division.parts[0].id));
         if (!hit || !child || !f.get(child))
           throw Error("missing real contact or child");
         witnessed = true;
@@ -353,7 +407,9 @@ function impact(mode: "child" | "foreign" | "clean" | "opening") {
   const tick = w.time.elapse(ms(w.time.backlog ? 0 : 15));
   result(tick);
   const f = read();
-  const children = s.division.parts.map((p) => f.get(f.member(p.key)!)!);
+  const children = s.plan.division.parts.map(
+    (p) => f.get(f.member(s.plan.key(p.id))!)!,
+  );
   if (
     !f.participated(id) ||
     !f.participated(peer) ||

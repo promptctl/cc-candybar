@@ -450,9 +450,9 @@ function consequence(
 ) {
   const opening = input.releases && current.links.opening(input.releases);
   const links = opening?.links ?? current.links;
-  const divisions = input.divisions;
-  if (divisions) {
-    for (const id of divisions.keys()) links.requireFree(id);
+  const splits = input.splits;
+  if (splits) {
+    for (const id of splits.keys()) links.requireFree(id);
   }
   return (changes: Mutations, evolved: AssemblyState) => {
     if (opening) changes.islands(opening.finish);
@@ -461,26 +461,26 @@ function consequence(
       contacts: evolved.value.contacts,
       applied: input.applied,
     };
-    if (!divisions)
+    if (!splits)
       return frame(evolved.moving, evolved.still, {
         bodies: current.bodies,
         links,
         ...evidence,
       });
     const draft = populate(rapier, changes, evolved, links, evidence);
-    for (const [id, division] of divisions) {
+    for (const [id, split] of splits) {
       const { region, metresPerUnit, density, friction, restitution, sensor } =
         current.bodies.require(id).plate!;
       const pose = evolved.value.get(id)!;
       const carrier = plateFrame(region, metresPerUnit);
       draft.remove(id);
-      for (const part of division.parts) {
+      for (const part of split.division.parts) {
         const { x, y, angle, vx, vy, spin } = carrier.motion(
           centroid(part.region),
           pose,
         );
         insert(rapier, draft, {
-          id: part.key,
+          id: split.key(part.id),
           x,
           y,
           angle,
@@ -631,7 +631,7 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
       const pushes = input?.pushes ?? empty;
       if (rapier) events ??= new rapier.EventQueue(true);
       const finish =
-        rapier && (input?.releases || input?.divisions)
+        rapier && (input?.releases || input?.splits)
           ? consequence(rapier, engine.current, input)
           : undefined;
       const outcome = engine.simulation.step(

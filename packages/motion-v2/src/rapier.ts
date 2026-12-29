@@ -39,7 +39,7 @@ export {
   type Strike,
 } from "./point-load.js";
 
-export { dividePlate, type Division } from "./division.js";
+export { onCarrier, type Separation } from "./separation.js";
 export type { BodyId, BodyIdentity } from "./roster.js";
 export type {
   Attachment,

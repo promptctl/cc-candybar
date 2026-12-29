@@ -2,6 +2,7 @@ import {
   accepted,
   current,
   plateMass,
+  dividePlate,
   axialForce,
   bonded,
   connectedRegions,
@@ -16,7 +17,7 @@ import {
 import {
   actuation,
   separating,
-  dividePlate,
+  onCarrier,
   type Body,
   type BodyId,
   type AssemblyFrame,
@@ -46,25 +47,21 @@ interface Evidence {
   readonly solved: AssemblyFrame;
 }
 
+export function patternFor(reverse = false) {
+  return dividePlate(plate, at(2, reverse ? 4 : 0), at(2, reverse ? 0 : 4));
+}
+
 export function panel(
   body: Body & {
     motion: Extract<Body["motion"], { kind: "dynamic" }>;
     shape: Extract<Body["shape"], { kind: "plate" }>;
   } = carrier,
   others: readonly Body[] = [],
-  reverse = false,
+  pattern = patternFor(),
   grid = 10,
   fork = R,
 ) {
-  const assembly = setup([body, ...others], grid, fork);
-  const { w, port, state, id } = assembly;
-  const division = dividePlate(
-    id,
-    plate,
-    at(2, reverse ? 4 : 0),
-    at(2, reverse ? 0 : 4),
-  );
-  const [first, second] = division.parts;
+  const [first, second] = pattern.parts;
   const [a, b] = [first.id, second.id];
   const links = bonded(
     [a, b],
@@ -73,6 +70,9 @@ export function panel(
       { key: lower, a, b },
     ],
   );
+  const assembly = setup([body, ...others], grid, fork);
+  const { w, port, state, id } = assembly;
+  const plan = onCarrier(id, pattern);
   const stock = result(
     w.install({ id: Symbol("stock"), initial: links }, (g) => g),
   );
@@ -129,7 +129,7 @@ export function panel(
     const apart = connectedRegions(after).length > 1;
     const commands = selected.map((load) =>
       apart && load === head
-        ? separating(load.amount, division)
+        ? separating(load.amount, plan)
         : actuation(load.amount),
     );
 
@@ -178,7 +178,7 @@ export function panel(
             [a, b],
             (material): Share => {
               const part = material === a ? first : second;
-              const body = solved.member(part.key);
+              const body = solved.member(plan.key(material));
               if (!body || !solved.get(body)) throw Error("missing live piece");
               return Object.freeze({
                 material,
@@ -198,5 +198,5 @@ export function panel(
       return [owner] as const;
     });
   }
-  return { ...assembly, stock, division, graph, pull };
+  return { ...assembly, stock, plan, graph, pull };
 }

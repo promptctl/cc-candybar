@@ -3,11 +3,10 @@ import {
   current,
   bonded,
   connectedRegions,
-  cut,
+  dividePlate,
   locate,
   plateFrame,
   measurements,
-  regionId,
   type Bonded,
   type BondId,
   type LoadFailure,
@@ -30,7 +29,6 @@ const carrier = {
   motion: { kind: "dynamic", density: 1 },
 } as const;
 const local = plateFrame(plate, carrier.shape.metresPerUnit);
-const parts = cut(plate, at(2, 0), at(2, 4));
 const upper = at(3.5, 3.5),
   lower = at(0.5, 0.5);
 const failures = measurements((v: LoadFailure<BondId>) => v);
@@ -40,7 +38,7 @@ function run(grid: number, pull: number, veto = false, replace = false) {
     ...R,
     ...counted(R, () => cost),
   });
-  const pieces = parts.map(({ region }) => ({ id: regionId(), region }));
+  const pieces = dividePlate(plate, at(2, 0), at(2, 4)).parts;
   const side = (point: typeof upper) =>
     pieces.find((p) => locate(p.region, point) === "material")!.id;
   const a = side(upper),

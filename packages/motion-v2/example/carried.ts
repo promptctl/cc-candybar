@@ -1,10 +1,9 @@
 import {
   Region,
-  cut,
+  dividePlate,
   materialFrame,
   plateMass,
   plateFrame,
-  regionId,
   pointVelocity,
   type Point,
 } from "@promptctl/candymotion";
@@ -54,8 +53,8 @@ function check(
 ) {
   const whole = plateMass(region, material);
   const carrier = materialFrame(whole.centroid, 1);
-  const parts = cut(region, start, end).map(({ region }) => ({
-    id: regionId(),
+  const parts = dividePlate(region, start, end).parts.map(({ region, id }) => ({
+    id,
     ...plateMass(region, material),
   }));
   if (parts.length !== 2) throw Error("expected two pieces");

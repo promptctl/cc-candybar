@@ -1,5 +1,5 @@
 import { uses, type Connection, type ConnectionId } from "./connection.js";
-import { Division } from "./division.js";
+import { Separation } from "./separation.js";
 import { lever } from "./placement.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
@@ -28,7 +28,7 @@ export class Actuation {
   readonly force: BodyForce;
   readonly end?:
     | { readonly kind: "release"; readonly link: Link }
-    | { readonly kind: "separate"; readonly division: Division };
+    | { readonly kind: "separate"; readonly split: Separation };
   get release() {
     return this.end?.kind === "release" ? this.end.link : undefined;
   }
@@ -47,7 +47,7 @@ export class Actuation {
     } else if (end)
       this.end = Object.freeze({
         kind: "separate",
-        division: Division.require(end.division),
+        split: Separation.require(end.split),
       });
     Object.freeze(this);
   }
@@ -60,8 +60,8 @@ export function actuation(force: BodyForce, release?: Link): Actuation {
   );
 }
 
-export function separating(force: BodyForce, division: Division): Actuation {
-  return new Actuation(force, { kind: "separate", division });
+export function separating(force: BodyForce, split: Separation): Actuation {
+  return new Actuation(force, { kind: "separate", split });
 }
 
 // Retain only the data declared by the load contract. In particular
@@ -175,20 +175,20 @@ export function command(
   const dx = inUnit(accepts, input.x),
     dy = inUnit(accepts, input.y);
   const at = input.at;
-  const division =
-    selected?.end?.kind === "separate" ? selected.end.division : undefined;
+  const split =
+    selected?.end?.kind === "separate" ? selected.end.split : undefined;
   const pose = members.get(id);
   if (
     !pose ||
-    !members.canReceive(id, division?.source) ||
+    !members.canReceive(id, split?.division.source) ||
     (!assembly && (at.frame !== "world" || accepts !== "N s")) ||
     (accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
   if (
-    division &&
-    (division.carrier !== id ||
-      division.parts.some((part) => members.member(part.key)))
+    split &&
+    (split.carrier !== id ||
+      split.division.parts.some((part) => members.member(split.key(part.id))))
   )
     throw RangeError("unavailable plate division");
   let release: ConnectionId | undefined;
@@ -225,7 +225,7 @@ export function combine(
 ) {
   let releases: Set<ConnectionId> | undefined;
   let applied: Set<Actuation> | undefined;
-  let divisions: Map<BodyId, Division> | undefined;
+  let splits: Map<BodyId, Separation> | undefined;
   const grouped = new Map<number, Batch>();
   for (const kick of batch) {
     const { id, selected, release, unit, load } = command(
@@ -238,8 +238,8 @@ export function combine(
       if (applied?.has(selected)) throw RangeError("duplicate actuation");
       (applied ??= new Set()).add(selected);
       if (selected.end?.kind === "separate") {
-        if (divisions?.has(id)) throw RangeError("conflicting separations");
-        (divisions ??= new Map()).set(id, selected.end.division);
+        if (splits?.has(id)) throw RangeError("conflicting separations");
+        (splits ??= new Map()).set(id, selected.end.split);
       }
     }
     if (release) {
@@ -255,5 +255,5 @@ export function combine(
     impulse: resultant(parts["N s"]),
     force: resultant(parts.N),
   }));
-  return { pushes, releases, applied, divisions };
+  return { pushes, releases, applied, splits };
 }
