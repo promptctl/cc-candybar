@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1378",
+      "ref": "refs/pull/1378/merge",
+      "sha": "c2bfec65b2789d0bae2a2b1f0a2568e106974634",
+      "timestamp": "2026-12-29T16:14:34.370Z",
+      "commits": [
+        {
+          "sha": "c2bfec65b2789d0bae2a2b1f0a2568e106974634",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:11:44-07:00",
+          "message": "Merge e2630a1b3f761e48139639563cfb2dcecf0b4c91 into f3e61371217b3061d5d66db18710ba11c6ce32a3\n"
+        },
+        {
+          "sha": "e2630a1b3f761e48139639563cfb2dcecf0b4c91",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:11:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/release-connections\n"
+        },
+        {
+          "sha": "8aaf8fdf0c68616e92eeb5d4d0e920339e466813",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:11:04-07:00",
+          "message": "refactor(motion): project each plate and its mount by their own lifetimes\n"
+        },
+        {
+          "sha": "69d02a6489f827b09e33763ba46b1e75110844f4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:08:34-07:00",
+          "message": "refactor(motion): resolve endpoint obligations in the connection owner\n"
+        },
+        {
+          "sha": "4633aef09f1db6d277bbf6c724ed643aaa28d915",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:05:29-07:00",
+          "message": "feat(motion): retire a released endpoint with the remaining assembly intact\n"
+        },
+        {
+          "sha": "6ce8b4b4d21c8b2928d7912aab5fa801a81a0b12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:01:45-07:00",
+          "message": "fix(motion): retain the accepted picture when a native fault stops playback\n"
+        },
+        {
+          "sha": "1b77cd67f766f002ea1b1df4a51c1aee5d659ece",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:00:37-07:00",
+          "message": "refactor(motion): handle time and input refusals through one host boundary\n"
+        },
+        {
+          "sha": "9fbc697d5cd487ec868e8391e6d621cf21e37b4d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:57:42-07:00",
+          "message": "refactor(motion): give every scene one clock and a detachable view of accepted state\n"
+        },
+        {
+          "sha": "4ad643c5bd8b25fb5dacb08b6ce5c445147d0cdf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:53:22-07:00",
+          "message": "feat(motion): release a live joint without changing body motion\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f3e61371217b3061d5d66db18710ba11c6ce32a3",
