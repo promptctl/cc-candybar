@@ -662,6 +662,22 @@ Its contribution reads the spinning mark's current pose at tick 4, inherits
 leave without changing the flight. A direct queued launch reserves its local
 number until delivery. See `example/grain-arrival.ts` for competing senders.
 
+## Find neighbors in a single reading
+
+Build `const index = neighbors(b)` over a grain frame or a `Positions`
+provider that visits each identity once with its world coordinates in metres.
+Use `index.between(a, {unit: "m", value: 1}, (i, j) => ...)` for distinct
+identities less than a metre apart. The first ID comes from A. For a
+symmetric rule inside B use `index.within(radius, (i, j) => ...)` once.
+Pair order follows the search. A symmetric rule must give the same physical
+result when its arguments swap.
+
+The index captures B's positions and IDs. Build a new index when B changes.
+Use both readings from the same accepted instant. The search includes
+coincident distinct points and excludes the exact radius. See
+`example/grain-neighbors.ts` for the exhaustive comparison and
+`example/grain-search.ts` for construction, local queries and a full scan.
+
 ## Propose inputs to a receiver
 
 `propose` gives a nonempty batch of compatible inputs to the receiver's
