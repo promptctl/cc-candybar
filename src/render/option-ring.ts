@@ -17,9 +17,10 @@ export type OptionStep =
   | { readonly kind: "offset"; readonly by: number }
   | { readonly kind: "random" };
 
-// A named multi-setting draw uses the deployed ring-state transport. Hosts
-// forward its segments unchanged to the renderer that compiled the action.
+// Multi-setting actions use the deployed ring-state transport. Hosts forward
+// its segments unchanged to the renderer that compiled the action.
 export const DEAL_STEP = "deal";
+export const RESET_LOOK_STEP = "reset-look";
 const RANDOM = "random";
 const OFFSET_RE = /^-?\d+$/;
 

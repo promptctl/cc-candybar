@@ -12,6 +12,8 @@ import {
 } from "../../src/config/loader/edit-mode";
 import { FIXED_PLACEMENTS } from "../../src/config/door";
 import { DOOR_GLYPH } from "../../src/config/glyph-library";
+import { BUNDLED_DEAL_SCOPE } from "../../src/config/settings-menu";
+import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { textOf, type Frame } from "../../src/render/frame";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import {
@@ -44,7 +46,7 @@ const dealClock = () =>
 
 jest.setTimeout(60_000);
 
-test("deal, undo, refine one endcap at its wrench and save a reloadable look", async () => {
+test("deal and reset in Look and Arrange, then save a refined look", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-deal-"));
   const file = path.join(dir, "config.json5");
   const globals = ["theme", "style", "variation", "shade", "endcaps"];
@@ -61,6 +63,7 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
   const globalValues = globals
     .map((key) => `{{ .${key}.effective }}`)
     .join("/");
+  const resetLook = "↺ reset look";
   fs.writeFileSync(
     file,
     JSON.stringify({
@@ -70,6 +73,7 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
         undoLook: { undo: true },
         redoLook: { redo: true },
         badDeal: { deal: { globals: ["shade", "missing"] } },
+        pickPadding: { set: "padding", to: "4" },
       },
       segments: {
         a: { template: "A=[" + cell + "]" },
@@ -79,7 +83,8 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
             cell +
             "] G=[" +
             globalValues +
-            "]" +
+            "] P=[{{ .padding.effective }}]" +
+            ' {{ action "pickPadding" "PAD" }}' +
             ' {{ action "undoLook" "UNDO" }} {{ action "redoLook" "REDO" }} {{ action "badDeal" "BAD" }}',
         },
       },
@@ -143,6 +148,7 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
   try {
     const initial = lookOf(await bar.render());
     expect(initial.globals.slice(0, 2)).toEqual(["nord", "vapor"]);
+    expect((await bar.click("PAD")).refused).toBeNull();
     const door = await bar.click(DOOR_GLYPH);
     const lookTab = linksOf(door.rendered).find((l) =>
       l.text.startsWith("🎨 look"),
@@ -167,8 +173,25 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
     expect((await bar.click("BAD")).refused).toContain("missing");
     expect(lookOf((await bar.click("UNDO")).rendered)).toEqual(initial);
     expect(lookOf((await bar.click("REDO")).rendered)).toEqual(dealt);
+    const reset = await bar.click(resetLook);
+    expect(reset.refused).toBeNull();
+    expect(lookOf(reset.rendered)).toEqual(initial);
+    expect(textOf(reset.rendered)).toContain("P=[4]");
+    expect(lookOf((await bar.click("UNDO")).rendered)).toEqual(dealt);
+
     await arrange(bar);
-    expect((await bar.click("🎰 deal")).refused).toBeNull();
+    expect((await bar.click("☐ Live View")).refused).toBeNull();
+    const arrangeDeal = await bar.click("🎰 deal");
+    expect(arrangeDeal.refused).toBeNull();
+    const arrangeReset = await bar.click(resetLook);
+    expect(arrangeReset.refused).toBeNull();
+    expect(lookOf(arrangeReset.rendered)).toEqual(initial);
+    expect(textOf(arrangeReset.rendered)).toContain("P=[4]");
+    expect(lookOf((await bar.click("↶")).rendered)).toEqual(
+      lookOf(arrangeDeal.rendered),
+    );
+    expect(lookOf((await bar.click("↷")).rendered)).toEqual(initial);
+    expect(lookOf(await bar.session("before-save").render())).toEqual(initial);
     expect(lookOf((await bar.click("↩ cancel")).rendered)).toEqual(dealt);
 
     await arrange(bar);
@@ -254,6 +277,49 @@ test("a dealt setting uses its active preset, full placement identity and host r
   );
   expect(outcomes.size).toBeGreaterThan(1);
 });
+
+test.each(["while themes are available", "after themes repeat"] as const)(
+  "a bundled deal gives placements different body looks %s",
+  (mode) => {
+    const themeCount = listResolvablePaletteNames().length;
+    const ids =
+      mode === "while themes are available"
+        ? ["a", "b", "c"]
+        : Array.from({ length: themeCount + 1 }, (_, index) => `part${index}`);
+    const segments = Object.fromEntries(
+      ids.map((id) => [id, { template: id }]),
+    );
+    const deal = (order: readonly string[]) => {
+      const config = parseAndValidate(
+        "<test>",
+        JSON.stringify({ segments, root: { h: order } }),
+      );
+      const writes = dealSettings(
+        config,
+        BUNDLED_DEAL_SCOPE,
+        () => null,
+        // Independent draws give b and c identical bodies at this receipt.
+        tickFromMilliseconds(6879),
+        BUNDLED_DEAL_SCOPE.globals.flatMap(() => ["", "[]"]),
+      );
+      return new Map(writes.map(({ key, value }) => [key, value]));
+    };
+    const dealt = deal(ids);
+    const bodyLooks = [...FIXED_PLACEMENTS, ...ids].map((id) =>
+      ["theme", "paletteStyle", "variation", "shade"].map((setting) =>
+        dealt.get(placementSettingKey({ id, segment: id }, setting)),
+      ),
+    );
+    expect(bodyLooks.flat()).not.toContain(undefined);
+    expect(new Set(bodyLooks.map(([theme]) => theme)).size).toBe(
+      Math.min(themeCount, bodyLooks.length),
+    );
+    expect(new Set(bodyLooks.map((look) => JSON.stringify(look))).size).toBe(
+      bodyLooks.length,
+    );
+    expect(deal([...ids].reverse())).toEqual(dealt);
+  },
+);
 
 test("a first deal can land bare placements on different choices in a two-style catalogue", () => {
   const ids = ["a", "b", "c", "git", "clock", "model", "extra"];

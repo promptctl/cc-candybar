@@ -43,7 +43,11 @@ import { REPO_ANSWERS, type RepoAnswer } from "../config/loader/repo-gate.js";
 import type { LayerRole } from "../config/layer-role.js";
 import { sessionKeyKind } from "../config/session-key.js";
 import { menuOfAction, menuOfKey } from "../config/menu-keys.js";
-import { DEAL_STEP, parseStep } from "../render/option-ring.js";
+import {
+  DEAL_STEP,
+  RESET_LOOK_STEP,
+  parseStep,
+} from "../render/option-ring.js";
 import { BadVerbArgs, decodeWire } from "../daemon/foundations/verb-error";
 import {
   parseSessionId,
@@ -322,6 +326,7 @@ const sayStep = (key: string, by: string): string =>
 // never read alike.
 function sayRing(action: string, raw: string): string {
   if (raw === DEAL_STEP) return `deal ${action}`;
+  if (raw === RESET_LOOK_STEP) return "reset the bar's look";
   const parsed = parseStep(raw);
   if (!parsed.ok) return `step ${action} by ${raw}`;
   const { step } = parsed;

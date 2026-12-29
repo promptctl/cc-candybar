@@ -322,9 +322,8 @@ type ActionArm =
   | { readonly redo: true }
   | { readonly back: true }
   | { readonly rewind: true }
-  // Revert: drop every pick the session level holds. It writes no config
-  // file, so it names no layer.
-  | { readonly revert: true }
+  // Revert every session pick or just the settings in the bundled look.
+  | { readonly revert: true | "look" }
   // Save writes the user layer by default, as every config write does;
   // `ask` has each link bind one of the session's writable layers.
   | { readonly save: true; readonly layer?: LayerChoice }

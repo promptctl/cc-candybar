@@ -82,6 +82,7 @@ declares exactly one value source:
 | `{ back: true }` | restore the previous available menu view for this session. Closed edit transactions, removed menus, and changed settings stay as they are |
 | `{ rewind: true }` | discard the current edit draft and leave edit mode. This is edit mode's `↩ cancel` |
 | `{ revert: true }` | drop every setting this session picks, whatever put it there, so the bar draws what your config files give — see below. Writes no config file and moves no other session; one `undo` brings every dropped setting back. This is the settings menu's `↩ revert` |
+| `{ revert: "look" }` | Clear the session picks for the bar and placement settings the bundled Deal changes. This is the `↺ reset look` button. |
 | `{ save: true, layer }` | write every setting this session renders differently from your config to the layer `layer` names, in one edit, and drop those picks from the session. `layer` defaults to `"user"`; `"ask"` has each link bind the layer as its value — see below |
 | `{ preset: "save" }` | keep the bar this session renders as a new preset `custom-N` in your config file, and switch the session to it — see below |
 | `{ preset: "delete", name: "template" }` | delete the preset the evaluated template names from your config file; refused for a bundled preset or one the file does not declare |
@@ -1036,6 +1037,10 @@ For a real feed, [try the deployment and health examples](live-sessions.md#show-
 ### Deal an editable look
 
 Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, named palette style, variation, shade, two outer endcaps and an outgoing seam. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
+
+Deal spreads themes across placements before repeating one. When themes repeat, it looks for unused combinations of theme, palette adjustment, variation, and shade.
+
+Click **↺ reset look** beside Deal to restore the configured appearance for those settings. Your other session picks stay in place. Reset look is one undoable change and belongs to the draft while Arrange is open.
 
 Each reel in a deal runs on elapsed **real seconds** from the click. It cycles through its choices, then leaves progressively longer gaps between clicks. Each setting has its own starting position and lands between three and eight seconds after receipt. A placement can keep changing shade after its theme has landed. A join can hold its final shape while its neighbours still change its colours.
 
