@@ -1,3 +1,4 @@
+import type { Exchange } from "./evolution.js";
 import type {
   Identity,
   Lifetime,
@@ -14,7 +15,12 @@ export interface Measurement<W extends symbol> extends Use<W> {
   readonly select: (whole: unknown) => unknown;
   readonly same: (a: unknown, b: unknown) => boolean;
 }
+interface Members<T> {
+  readonly has: (sample: T, id: symbol) => boolean;
+  readonly exchanges: (sample: T) => ReadonlyArray<Exchange<symbol, symbol>>;
+}
 export interface Destination<W extends symbol> extends Measurement<W> {
+  readonly members?: Members<unknown>;
   readonly coverage?: Span;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }
@@ -94,10 +100,21 @@ function entire<W extends symbol, T>(
 export function whole<W extends symbol, T>(
   target: Target<W, T>,
   same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
+  members?: Members<NoInfer<T>>,
 ) {
-  return new Portion<W, T>((owner, resolve) =>
-    entire(target, same, owner, resolve),
-  );
+  const has = members?.has,
+    exchanges = members?.exchanges;
+  return new Portion<W, T>((owner, resolve) => {
+    const output = entire(target, same, owner, resolve);
+    if (!output || !has || !exchanges) return output;
+    return {
+      ...output,
+      members: {
+        has: (sample, id) => Reflect.apply(has, members, [sample as T, id]),
+        exchanges: (sample) => Reflect.apply(exchanges, members, [sample as T]),
+      },
+    };
+  });
 }
 export function portion<W extends symbol, Whole, T>(
   target: Target<W, Whole>,

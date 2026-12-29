@@ -1,4 +1,11 @@
 import {
+  contactEvents,
+  records,
+  quiet,
+  reactions,
+  type Contact,
+} from "./contacts.js";
+import {
   combine,
   command,
   type Strike,
@@ -17,6 +24,7 @@ import type {
   Local,
   Reading,
   Lifetime,
+  Events,
   Receiving,
   Location,
   Reference,
@@ -47,9 +55,14 @@ export interface Scene {
   readonly bodies: readonly Box[];
 }
 
-type Fork = Native & Parameters<typeof collision>[0];
+type Fork = Native &
+  Parameters<typeof collision>[0] &
+  Pick<typeof R, "EventQueue" | "ActiveEvents">;
 export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
   readonly angle?: number;
+  readonly sensor?: boolean;
+  readonly friction?: number;
+  readonly restitution?: number;
   readonly shape:
     | {
         readonly kind: "box";
@@ -68,6 +81,7 @@ export type BodyEdit =
   | { readonly kind: "add"; readonly body: Body }
   | { readonly kind: "replace"; readonly id: symbol; readonly body: Body };
 export interface Assembly {
+  readonly solverIterations?: number;
   readonly gravity: Scene["gravity"];
   readonly bodies: readonly Body[];
 }
@@ -101,13 +115,19 @@ export interface Frame {
   readonly get: (id: symbol) => Pose | undefined;
 }
 
+export interface AssemblyFrame extends Frame {
+  readonly contacts: readonly Contact[];
+}
+
 function frame(
   moving: Map<symbol, Pose>,
   still: Map<symbol, Pose>,
   member: Frame["member"],
+  contacts = quiet,
 ) {
-  const value: Frame = Object.freeze({
+  const value: AssemblyFrame = Object.freeze({
     member,
+    contacts,
     get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
   return { moving, still, value };
@@ -121,7 +141,7 @@ function speedRange(x: number, y: number, spin: number) {
 }
 
 const empty: Loads = [];
-function integrate(world: R.World, loads: Loads) {
+function integrate(world: R.World, loads: Loads, events?: R.EventQueue) {
   for (const { handle, impulse, force } of loads) {
     const body = world.getRigidBody(handle);
     if (impulse) {
@@ -143,7 +163,7 @@ function integrate(world: R.World, loads: Loads) {
       body.addTorque(force.moment, true);
     }
   }
-  world.step();
+  world.step(events);
   // Rapier retains applied forces and torques until they are cleared.
   // Replay must see the same one-interval lifetime as the live step.
   for (const { handle, force } of loads)
@@ -185,7 +205,7 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 // accepted roster and only visit moving or newly awakened members.
 function populate(rapier: Native, world: R.World, prior?: Engine) {
   const bodies = new Map(prior?.bodies);
-  const dynamic = new Map(prior?.dynamic);
+  const handles = new Map(prior?.handles);
   const names = new Map(prior?.names);
   const current = frame(
     new Map(prior?.current.moving),
@@ -195,7 +215,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
   const engine = {
     simulation: recoverable(rapier.World, world, integrate),
     bodies,
-    dynamic,
+    handles,
     names,
     current,
   };
@@ -204,7 +224,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
     remove(id: symbol, member: { key: symbol; handle: number }) {
       world.removeRigidBody(world.getRigidBody(member.handle));
       bodies.delete(id);
-      dynamic.delete(member.handle);
+      handles.delete(member.handle);
       current.moving.delete(id);
       current.still.delete(id);
       names.delete(member.key);
@@ -231,10 +251,15 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
       if (motion.kind === "dynamic") {
         inertial(body.mass());
         inertial(body.principalInertia());
-        dynamic.set(body.handle, id);
+
         current.moving.set(id, sample(id, body));
       } else current.still.set(id, sample(id, body));
-      bodies.set(id, { key, handle: body.handle });
+      handles.set(body.handle, id);
+      bodies.set(id, {
+        key,
+        handle: body.handle,
+        dynamic: motion.kind === "dynamic",
+      });
       names.set(key, id as BodyId);
     },
   };
@@ -242,8 +267,8 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
 
 interface Engine {
   simulation: ReturnType<typeof recoverable<Loads>>;
-  bodies: Map<symbol, { key: symbol; handle: number }>;
-  dynamic: Map<number, symbol>;
+  bodies: Map<symbol, { key: symbol; handle: number; dynamic: boolean }>;
+  handles: Map<number, symbol>;
   names: Map<symbol, BodyId>;
   current: ReturnType<typeof frame>;
 }
@@ -259,12 +284,12 @@ function own(world: R.World, initialize: (world: R.World) => Engine) {
 function build(
   rapier: Native,
   world: R.World,
-  configure: (draft: ReturnType<typeof populate>) => void,
+  configure: (draft: ReturnType<typeof populate>, world: R.World) => void,
   prior?: Engine,
 ) {
   return own(world, (w) => {
     const draft = populate(rapier, w, prior);
-    configure(draft);
+    configure(draft, w);
     return draft.engine;
   });
 }
@@ -278,12 +303,21 @@ function insert(
   id = body.id,
 ) {
   const { x, y, motion, angle = 0, shape } = body;
-  draft.add(
-    { id, x, y, motion },
-    Symbol("body"),
-    angle,
-    collider(rapier, shape, motion),
-  );
+  const desc = collider(rapier, shape, motion)
+    .setSensor(body.sensor ?? false)
+    .setActiveEvents(
+      rapier.ActiveEvents.COLLISION_EVENTS |
+        rapier.ActiveEvents.CONTACT_FORCE_EVENTS,
+    )
+    .setContactForceEventThreshold(0);
+  const { friction, restitution } = body;
+  if (friction !== undefined) desc.setFriction(nonnegative(friction));
+  if (restitution !== undefined) desc.setRestitution(nonnegative(restitution));
+  draft.add({ id, x, y, motion }, Symbol("body"), angle, desc);
+}
+function nonnegative(n: number) {
+  if (n < 0) throw RangeError("negative contact coefficient");
+  return finite(n);
 }
 
 // Resolve the request before touching live native state. Even taking
@@ -343,27 +377,33 @@ function seconds(step: Step) {
 
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(engine: Engine, world: R.World, pushes: Loads) {
-  const { current, dynamic } = engine;
+function observe(
+  engine: Engine,
+  world: R.World,
+  pushes: Loads,
+  contacts: readonly Contact[],
+) {
+  const { current, handles } = engine;
   const changed = new Set(current.moving.keys());
-  for (const { handle } of pushes) changed.add(dynamic.get(handle)!);
+  for (const { handle } of pushes) changed.add(handles.get(handle)!);
   world.forEachActiveRigidBody((body) =>
-    changed.add(dynamic.get(body.handle)!),
+    changed.add(handles.get(body.handle)!),
   );
-  return readPoses(engine, world, changed, new Map());
+  return readPoses(engine, world, changed, new Map(), contacts);
 }
 
 function readPoses(
-  { current, bodies, dynamic }: Engine,
+  { current, bodies }: Engine,
   world: R.World,
   changed: Iterable<symbol>,
   moving: Map<symbol, Pose>,
+  contacts = quiet,
 ) {
   let still = current.still;
   for (const id of changed) {
-    const { handle } = bodies.get(id)!;
+    const { handle, dynamic } = bodies.get(id)!;
     const pose = sample(id, world.getRigidBody(handle));
-    const active = dynamic.has(handle) && !pose.sleeping;
+    const active = dynamic && !pose.sleeping;
     if (!active || still.has(id)) {
       if (still === current.still) still = new Map(still);
       if (!active) still.set(id, pose);
@@ -372,16 +412,19 @@ function readPoses(
     if (active) moving.set(id, pose);
     else moving.delete(id);
   }
-  return frame(moving, still, current.value.member);
+  return frame(moving, still, current.value.member, contacts);
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
 // inputs (including the author's scene and the draft) out of its scope.
 function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   let engine: Engine;
+  let events: R.EventQueue | undefined;
   let proposed: Engine["current"] | undefined;
   let retired = false;
-  function install(value: Engine): Location<Frame, Frame | BodyEdit> {
+  function install(
+    value: Engine,
+  ): Location<AssemblyFrame, AssemblyFrame | BodyEdit> {
     engine = value;
     return {
       read: () => engine.current.value,
@@ -416,6 +459,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       },
       retire() {
         retired = true;
+        events?.free();
         engine.simulation.retire();
       },
     };
@@ -424,12 +468,11 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
     return (id: symbol) => {
       const member = engine.bodies.get(id);
       const pose = frame.get(id);
-      if (member && pose && engine.dynamic.has(member.handle))
-        return { handle: member.handle, pose };
+      if (member?.dynamic && pose) return { handle: member.handle, pose };
       return undefined;
     };
   }
-  const receiver: Receiver<Kick, Loads, readonly [Frame]> = {
+  const receiver: Receiver<Kick, Loads, readonly [AssemblyFrame]> = {
     validateSubmission: {
       output: 0,
       check(kick, current) {
@@ -440,23 +483,37 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       return combine(batch, resolve(engine.current.value), !!rapier);
     },
   };
-  const rule: Evolution<undefined, Loads | undefined, readonly [Frame]> = {
+  const rule: Evolution<
+    undefined,
+    Loads | undefined,
+    readonly [AssemblyFrame],
+    Contact["kind"]
+  > = {
     initial: undefined,
     supports(step) {
       return seconds(step) > 0;
     },
     evolve(prior, input, interval) {
       const pushes = input ?? empty;
+      if (rapier) events ??= new rapier.EventQueue(true);
       const outcome = engine.simulation.step(
         seconds(interval.step),
         pushes,
-        (world) => observe(engine, world, pushes),
+        (world) =>
+          observe(
+            engine,
+            world,
+            pushes,
+            events ? records(world, events, engine.handles, interval) : quiet,
+          ),
+        events,
       );
       if (outcome.kind === "lost state") return outcome;
       proposed = outcome.reading;
       return {
         next: prior,
         output: [proposed.value] as const,
+        occurrences: contactEvents(proposed.value.contacts),
         needs: proposed.moving.size
           ? [{ kind: "advance" as const, cause: "motion" }]
           : [],
@@ -475,7 +532,7 @@ export function boxes<W extends symbol>(
   Local<Receiving<W, Strike>>,
 ] {
   const { install, receiver, rule } = participant<Strike>();
-  const state = draft.admit<Frame>(() =>
+  const state = draft.admit<AssemblyFrame>(() =>
     install(
       build(rapier, create(rapier, scene.gravity), (draft) => {
         for (const box of scene.bodies) {
@@ -494,17 +551,31 @@ export function assembly<W extends symbol>(
   rapier: Fork,
   scene: Assembly,
 ): readonly [
-  Local<Reference<W, Frame, BodyEdit>>,
-  Local<Receiving<W, BodyLoad>>,
+  Local<Reference<W, AssemblyFrame, BodyEdit>>,
+  Local<Receiving<W, BodyLoad> & Events<W, Contact["kind"]>>,
 ] {
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
-  const state = draft.admit<Frame, BodyEdit>(() =>
+  const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
     install(
-      build(rapier, create(rapier, scene.gravity), (draft) => {
+      build(rapier, create(rapier, scene.gravity), (draft, world) => {
+        const iterations = scene.solverIterations;
+        if (iterations !== undefined) {
+          if (
+            !Number.isInteger(iterations) ||
+            iterations < 1 ||
+            iterations > 0xffffffff
+          )
+            throw RangeError("invalid iteration count");
+          world.numSolverIterations = iterations;
+        }
         for (const body of scene.bodies) insert(rapier, draft, body);
       }),
     ),
   );
-  const owner = draft.receive([whole(state, Object.is)], receiver, rule);
+  const bodies = whole(state, Object.is, {
+    has: (frame, id) => !!frame.get(id),
+    exchanges: reactions,
+  });
+  const owner = draft.receive([bodies], receiver, rule);
   return [state, owner];
 }

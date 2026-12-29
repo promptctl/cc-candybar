@@ -51,3 +51,63 @@ export function materialFrame<S extends symbol>(
   }
   return { local, metres, material, world };
 }
+
+interface Centre {
+  readonly x: number;
+  readonly y: number;
+}
+interface Orientation<Id extends symbol> {
+  readonly id: Id;
+  readonly angle: number;
+}
+interface Motion {
+  readonly vx: number;
+  readonly vy: number;
+  readonly spin: number;
+}
+interface Local<Id extends symbol> {
+  readonly local: Id;
+}
+
+// Keep a carried offset relative, even when adding it to a distant
+// world position would erase the displacement.
+export function lever(
+  pose: Centre | Orientation<symbol>,
+  point: Point<"world" | Local<symbol>>,
+) {
+  const { frame } = point;
+  if (frame === "world" && "x" in pose)
+    return { x: point.x - pose.x, y: point.y - pose.y };
+  if (frame !== "world" && "id" in pose && frame.local === pose.id)
+    return rotated(point, pose.angle);
+  throw RangeError("expected a point on this body or in world metres");
+}
+
+export interface Velocity {
+  readonly frame: "world";
+  readonly xPerSecond: number;
+  readonly yPerSecond: number;
+}
+export function pointVelocity<M extends Motion & Centre>(
+  motion: M,
+  at: Point<"world">,
+): Velocity;
+export function pointVelocity<const M extends Motion & Orientation<symbol>>(
+  motion: M,
+  at: Point<Local<NoInfer<M["id"]>>>,
+): Velocity;
+export function pointVelocity<
+  const M extends Motion & Centre & Orientation<symbol>,
+>(motion: M, at: Point<"world" | Local<NoInfer<M["id"]>>>): Velocity;
+export function pointVelocity(
+  motion: Motion & (Centre | Orientation<symbol>),
+  at: Point<"world" | Local<symbol>>,
+): Velocity {
+  const arm = lever(motion, at);
+  const { spin, vx, vy } = motion;
+  return {
+    frame: "world",
+    xPerSecond: vx - spin * arm.y,
+    yPerSecond: vy + spin * arm.x,
+  };
+}

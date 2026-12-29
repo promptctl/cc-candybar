@@ -2,6 +2,7 @@ import {
   accepted,
   createTimedWorld,
   exchange,
+  whole,
   type Evolved,
   type Evolution,
 } from "@promptctl/candymotion";
@@ -133,4 +134,172 @@ for (const release of ["read", "source"]) {
     log.at(-1) !== release
   )
     throw Error("retired solver accessed");
+}
+
+// Two reservoirs use one packed output and report only the liquid moved.
+for (const copy of [false, true]) {
+  const w = createTimedWorld(Symbol(), step);
+  const left = Symbol(),
+    right = Symbol();
+  let to = Symbol();
+  const packed = result(
+    w.install(
+      {
+        id: Symbol(),
+        initial: new Map([
+          [left, 8],
+          [right, 2],
+        ]),
+      },
+      (rows) => (copy ? new Map(rows) : rows),
+    ),
+  );
+  const drive = result(w.install({ id: Symbol(), initial: 3 }));
+  const output = whole(
+    packed,
+    (a, b) => a.get(left) === b.get(left) && a.get(right) === b.get(right),
+    {
+      has: (rows, key) => rows.has(key),
+      exchanges: () => [exchange(left, to, "flow", 3)],
+    },
+  );
+  result(
+    w.edit((d) => {
+      d.evolve(
+        [output],
+        {
+          initial: 0,
+          evolve: (n) => ({
+            next: n + 1,
+            output: [
+              new Map([
+                [left, 5],
+                [right, 5],
+              ]),
+            ],
+            needs: [],
+          }),
+        },
+        [0],
+        [accepted(drive)],
+        (v) => v,
+      );
+    }),
+  );
+  for (const target of [to, left]) {
+    to = target;
+    const invalid = w.time.advance(1);
+    if (
+      invalid.accepted ||
+      invalid.transfers.length ||
+      w.time.tick.value ||
+      result(w.read(packed)).get(left) !== 8
+    )
+      throw Error("invalid group accepted");
+  }
+  to = right;
+  const report = w.time.advance(1);
+  result(report);
+  const [move] = report.transfers;
+  if (
+    report.transfers.length !== 1 ||
+    move?.kind !== "solved" ||
+    move.members?.from !== left ||
+    move.members.to !== right ||
+    move.amount !== 3 ||
+    result(w.read(packed)).get(right) !== 5
+  )
+    throw Error("lost flow");
+  result(w.set(packed, result(w.read(packed))));
+  const idle = w.time.advance(1);
+  result(idle);
+  if (idle.transfers.length)
+    throw Error("repeated exchange on unchanged stock");
+  result(
+    w.set(
+      packed,
+      new Map([
+        [left, 8],
+        [right, 2],
+      ]),
+    ),
+  );
+  const moved = w.time.advance(1);
+  result(moved);
+  if (moved.transfers.length !== 1 || result(w.read(packed)).get(right) !== 5)
+    throw Error("missed replenishment");
+  result(w.dispose());
+}
+
+// A storage provider drops empty rows. A missing debit cannot support
+// an exchange, even if the operation wrote a zero in its output buffer.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const a = Symbol(),
+    b = Symbol();
+  let rows = new Map([
+    [a, 1],
+    [b, 1],
+  ]);
+  const ref = result(
+    w.admit(() => ({
+      read: () => new Map(rows),
+      prepare(next: Map<symbol, number>) {
+        const sparse = new Map([...next].filter(([, n]) => n !== 0));
+        return {
+          read: () => new Map(sparse),
+          publish() {
+            rows = sparse;
+          },
+        };
+      },
+      retire() {},
+    })),
+  );
+  const transfer = result(w.install({ id: Symbol(), initial: 1 }));
+  const out = whole(ref, Object.is, {
+    has: (value, id) => value.has(id),
+    exchanges: (value) => {
+      if (value.size > 2) throw Error("raw buffer");
+      return [exchange(a, b, "flow", value.get(b)! - 1)];
+    },
+  });
+  result(
+    w.edit((d) => {
+      d.evolve(
+        [out],
+        {
+          initial: 0,
+          evolve: (n, q: number) => ({
+            next: n + 1,
+            output: [
+              new Map([
+                [a, 1 - q],
+                [b, 1 + q],
+                [Symbol(), 0],
+              ]),
+            ],
+            needs: [],
+          }),
+        },
+        [0],
+        [accepted(transfer)],
+        (v) => v,
+      );
+    }),
+  );
+  const bad = w.time.advance(1);
+  if (
+    bad.accepted ||
+    bad.transfers.length ||
+    rows.get(a) !== 1 ||
+    w.time.tick.value
+  )
+    throw Error("missing prepared member");
+  result(w.set(transfer, 0.5));
+  const good = w.time.advance(1);
+  result(good);
+  if (good.transfers[0]?.amount !== 0.5 || rows.get(a) !== 0.5)
+    throw Error("wrong prepared measurement");
+  result(w.dispose());
 }

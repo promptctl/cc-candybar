@@ -328,8 +328,7 @@ function open<W extends symbol, Timed extends boolean = false>(
               request.emit(
                 request.owner,
                 tick,
-                timing.step,
-                request.payload,
+                { offset: timing.step, payload: request.payload },
                 at,
                 facts,
               );

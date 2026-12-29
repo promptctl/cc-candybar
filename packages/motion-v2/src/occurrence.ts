@@ -4,7 +4,7 @@ import type { Identity, Events, Transformation } from "./access.js";
 import type { Tick, Interval } from "./description.js";
 import type { Applied } from "./contribution.js";
 import type { MaterialTransfer, AcceptedBindings } from "./material.js";
-import type { TimedOccurrence } from "./evolution.js";
+import { checkMeasurement, type TimedOccurrence } from "./evolution.js";
 import type { Scalar } from "./values.js";
 
 type Movement = Applied | MaterialTransfer;
@@ -33,7 +33,8 @@ export interface Evidence {
   readonly transfers: readonly Movement[];
 }
 
-export interface Emission extends TimedOccurrence {
+export interface Emission {
+  readonly event: TimedOccurrence;
   readonly origin: Identity<symbol>;
   readonly position: number;
 }
@@ -243,7 +244,11 @@ export function streams() {
             );
           return {
             origins: [...reader.rank.keys()],
-            waiting: reader.waiting.slice(),
+            waiting: reader.waiting.map((fact) => {
+              if (fact.kind === "occurrence")
+                checkMeasurement(fact.origin, fact);
+              return fact;
+            }),
           };
         }),
       );
@@ -292,16 +297,14 @@ function recording(publish: (event: Occurrence) => void) {
   function emit(
     origin: Occurrence["origin"],
     tick: Tick,
-    offset: Occurrence["offset"],
-    payload: Scalar,
+    event: TimedOccurrence,
     revision: number,
     facts?: Issued,
   ) {
     const fact = Object.freeze({
+      ...event,
       kind: "occurrence" as const,
       origin,
-      offset,
-      payload,
       id: Symbol(),
       tick,
       revision,
@@ -324,7 +327,7 @@ function recording(publish: (event: Occurrence) => void) {
       // The accepted report takes ownership of the staged emissions. Execution
       // order is causal, while the host requests declaration order for ties.
       const emissions = evidence.emissions.sort(
-        (a, b) => byInstant(a, b) || a.position - b.position,
+        (a, b) => byInstant(a.event, b.event) || a.position - b.position,
       );
       for (const movement of evidence.transfers) {
         const id = Symbol();
@@ -336,9 +339,8 @@ function recording(publish: (event: Occurrence) => void) {
             : { id, kind: movement.kind, solver: movement.solver },
         );
       }
-      for (const { origin, offset, payload } of emissions) {
-        emit(origin, tick, offset, payload, revision, facts);
-      }
+      for (const { origin, event } of emissions)
+        emit(origin, tick, event, revision, facts);
     },
     report(outcome: Outcome<undefined>): Report {
       return {

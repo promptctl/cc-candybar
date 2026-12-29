@@ -658,6 +658,14 @@ a receiver. Use the amount's own capture rule for data such as the contact
 point and vector in `example/contact.ts`. A failed interval publishes no
 record, and earlier accepted intervals remain in the call's report.
 
+For one packed solver output use `whole(target, same, {has, exchanges})` in its
+output layout. Both functions read the same proposed sample. Return the
+exchanges between member symbols from `exchanges(sample)`, using the usual
+`exchange(from, to, source, amount, ...capture)`. A self exchange or an end
+outside `has(sample, id)` refuses the interval. The receipt names the one
+output in both positions and identifies the actual ends in `members`.
+See the two reservoirs in `example/contact.ts`.
+
 ## Resolve a physical consequence
 
 A transformation runs an evolution with a decision as its result.
@@ -1179,3 +1187,68 @@ forces and two impulses on one member applies one resultant of each kind
 and returns four individual transfers. See `example/rapier-couple.ts`.
 If a later requirement refuses the interval, the next attempt retains
 submitted data and evaluates computed loads from the new starting state.
+
+### Contact readings
+
+The editable `assembly` produces an `AssemblyFrame`. Its `contacts` list
+describes what Rapier reported in one interval. Each record gives the
+admitted members `from` and `to` and that original `interval`. The smaller
+`boxes` installation supplies just the pose contract `Frame`.
+
+- `overlap` records the start of a sensor intersection. Add `sensor: true`
+  to a body for a shape that reports entry without contact response.
+- `contact` records a contact start without a reported force. Rapier can
+  form a pair across a small positive separation.
+- `solved` reports a fresh reaction. `began` says whether the pair also
+  started in this interval. A supported body can receive a new reaction
+  on every step before sleeping.
+
+This is a list of reports, so a persistent intersection need not appear
+again. A pair producing both a start and a reaction has one record.
+Each patch normal points from the first member toward the second. For
+normal (x, y), the positive tangent is (−y, x). Geometric `points` have
+signed separation in metres and, on solved records only, normal and
+tangential impulses in N s. A zero can be measured. Missing reactions
+stay absent. The separate `solverPoints` are available world positions
+in metres. Their indices need not match the geometric slots. See
+`example/rapier-contact.ts` for a tilted landing and recovery.
+
+One solved pair yields one transfer. Its `amount` is the same frozen
+contact as the one in the frame. The world vector `impulse` sums the
+normal and tangential contributions on `to`. The impulse on `from` is its
+negative. There is no subsequent application. The reported sample gives
+neither pressure nor a time within the interval. Configure `friction`
+and `restitution` on a body and `solverIterations` on the assembly to
+change the native solve. Omitting each setting keeps Rapier’s default.
+See `example/rapier-exchange.ts` for the matched native runs.
+
+### Read an impact later
+
+Subscribe to the second binding returned by `assembly`. Each occurrence
+carries the scalar kind of report at the interval end. After checking
+`event.kind === "occurrence"`, call `contactOf(event)` from the Rapier
+entry point. This returns that exact frozen sample, including when two
+pairs at one tick produced the same label. Other producers yield
+`undefined`. A fresh subscription begins with future events. An existing
+cursor can read through retirement and disposal. See `example/rapier-events.ts`.
+
+Other integrations can define `const samples = measurements(copy)` from the
+main package and emit `samples.at(offset, payload, reading)`. Keep the same
+definition to call `samples.read(event)` later. The capture operation must
+detach the data from its provider and give each reader an independent
+value. Deeply immutable readings can be shared. Only retained data travels
+with the occurrence. For exact continuation of structured samples use
+`measurements({exact: copy})` with data valid after the original world closes,
+as in `example/unread.ts`. A live native solve
+still requires its own continuation support.
+
+### Velocity at a point
+
+Use `pointVelocity(pose, point)` from the main package. A world point
+uses the centre position. A body-local point in metres uses the matching
+`id` and angle. Both use the centre velocity in m/s and spin in rad/s.
+The returned `Velocity` has world components `xPerSecond` and `yPerSecond`.
+For relative motion, evaluate both surfaces at one world point using
+poses from the same accepted frame, then subtract. This gives the speed
+at that instant. A solver's earlier contact sample may have a different
+velocity. See `example/point-speed.ts` and `example/rapier-speed.ts`.

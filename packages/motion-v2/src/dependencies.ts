@@ -380,8 +380,11 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (result.exchanges)
           solved(
             step.owner,
-            step.outputs,
             result.exchanges,
+            (position) =>
+              Number.isSafeInteger(position)
+                ? step.outputs[position]
+                : undefined,
             checkActive,
             transfers,
           );
@@ -389,7 +392,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
           for (const fact of result.occurrences)
-            emissions.push({ origin: step.owner, position, ...fact });
+            emissions.push({ origin: step.owner, position, event: fact });
         }
         const needs = resolveNeeds(step.inputs, result.needs);
         if (
@@ -453,6 +456,25 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 const value = values[index];
                 checkActive();
                 output.assign(destinations, value);
+                const { members } = output;
+                if (interval && members && "evolve" in step.rule) {
+                  checkActive();
+                  const capture = current(output.reading);
+                  checkActive();
+                  if (!capture) throw Error("missing prepared group");
+                  const prepared = resources.prepare(output.reading, capture);
+                  checkActive();
+                  solved(
+                    step.owner,
+                    members.exchanges(prepared),
+                    (id) =>
+                      typeof id === "symbol" && members.has(prepared, id)
+                        ? output
+                        : undefined,
+                    checkActive,
+                    transfers,
+                  );
+                }
               }
             for (const { reading } of step.outputs)
               for (const { input, step: consumer } of plan.consumers.get(

@@ -1,4 +1,4 @@
-import { rotated } from "./placement.js";
+import { lever } from "./placement.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 
@@ -100,6 +100,7 @@ function resultant(parts: Applied[] | undefined): Load | undefined {
 }
 
 interface Pose {
+  readonly id: symbol;
   readonly x: number;
   readonly y: number;
   readonly angle: number;
@@ -111,24 +112,17 @@ export function command(
   assembly: boolean,
 ) {
   const { id, accepts } = target;
-  const { frame } = at;
   const body = resolve(id);
   if (
     !body ||
-    (frame !== "world" && frame.local !== id) ||
-    (!assembly && (frame !== "world" || accepts !== "N s")) ||
+    (!assembly && (at.frame !== "world" || accepts !== "N s")) ||
     (accepts !== "N s" && accepts !== "N") ||
     x.unit !== accepts ||
     y.unit !== accepts
   )
     throw Error("expected a point load on a dynamic body");
   const { handle, pose } = body;
-  // Both supported shapes place the origin at their mass centre. Keep the
-  // arm relative until after taking its moment, even far from world zero.
-  const arm =
-    frame === "world"
-      ? { x: at.x - pose.x, y: at.y - pose.y }
-      : rotated(at, pose.angle);
+  const arm = lever(pose, at);
   // Range-check the authored terms, but round just the final result.
   const dx = x.value,
     dy = y.value;

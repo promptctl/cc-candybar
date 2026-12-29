@@ -53,7 +53,7 @@ export type {
 export type { MaterialEdit } from "./declaration.js";
 export type { Receiving, Transformation } from "./access.js";
 export type { AdvanceNeed, Need } from "./needs.js";
-export { exchange } from "./evolution.js";
+export { measurements, exchange } from "./evolution.js";
 export type {
   Transfer,
   Occurrence,
@@ -98,4 +98,4 @@ export type {
 export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";
-export { materialFrame } from "./placement.js";
+export { materialFrame, pointVelocity, type Velocity } from "./placement.js";

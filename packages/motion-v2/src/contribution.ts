@@ -100,6 +100,7 @@ interface Solved {
   readonly solver: Identity<symbol>;
   readonly from: Identity<symbol>;
   readonly to: Identity<symbol>;
+  readonly members?: { readonly from: symbol; readonly to: symbol };
   readonly fromSpan?: Span;
   readonly toSpan?: Span;
   readonly source: string;
@@ -109,10 +110,12 @@ export type Applied = Delivered | Solved;
 
 // Solver observations name positions in the accepted output layout. They
 // never acquire a receiving capability or enter a contribution batch.
-export function solved(
+export function solved<K extends number | symbol>(
   solver: Identity<symbol>,
-  outputs: ReadonlyArray<{ reading: Identity<symbol>; coverage?: Span }>,
-  exchanges: readonly Exchange[],
+  exchanges: ReadonlyArray<Exchange<K, K>>,
+  resolve: (
+    key: K,
+  ) => { reading: Identity<symbol>; coverage?: Span } | undefined,
   check: () => void,
   transfers: Applied[],
 ) {
@@ -126,16 +129,12 @@ export function solved(
     if (!exchange) throw Error("missing exchange");
     const a = get(exchange, "from"),
       b = get(exchange, "to");
-    const from = outputs[a],
-      to = outputs[b];
-    if (
-      !Number.isSafeInteger(a) ||
-      !Number.isSafeInteger(b) ||
-      a === b ||
-      !from ||
-      !to
-    )
-      throw RangeError("exchange outside solver coverage");
+    if (a === b) throw RangeError("self exchange");
+    check();
+    const from = resolve(a);
+    check();
+    const to = resolve(b);
+    if (!from || !to) throw RangeError("exchange outside solver coverage");
     const read = get(exchange, "read");
     const source = get(exchange, "source");
     check();
@@ -144,6 +143,10 @@ export function solved(
       solver,
       from: from.reading,
       to: to.reading,
+      members:
+        typeof a === "symbol" && typeof b === "symbol"
+          ? Object.freeze({ from: a, to: b })
+          : undefined,
       fromSpan: span(from.coverage),
       toSpan: span(to.coverage),
       source,

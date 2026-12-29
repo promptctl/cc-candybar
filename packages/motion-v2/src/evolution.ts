@@ -1,16 +1,73 @@
-import { checkedAccess, NumericalFault, Unsupported } from "./provision.js";
+import {
+  checkedAccess,
+  NumericalFault,
+  Unsupported,
+  savedData,
+} from "./provision.js";
 import type { Interval, Step, Operation, Position } from "./description.js";
-import { hold, isScalar, scalar, type Capture, type Scalar } from "./values.js";
+import {
+  hold,
+  isScalar,
+  scalar,
+  captureFor,
+  type Exact,
+  type Capture,
+  type Scalar,
+} from "./values.js";
 
 import { captureNeeds, type Need } from "./needs.js";
 export function eventPayload(value: unknown): Scalar {
   if (!isScalar(value)) throw TypeError("expected a scalar occurrence");
   return value;
 }
+const observation = Symbol.for("@promptctl/candymotion/observation");
 export interface TimedOccurrence<E extends Scalar = Scalar> {
+  readonly [observation]?: {
+    readonly key: symbol;
+    readonly data: unknown;
+    readonly exact: boolean;
+  };
   readonly offset: Step;
   readonly payload: E;
 }
+// A reader can retain facts after the emitter or even the whole world
+// has gone. Only the sample travels, never the capture operation.
+export function checkMeasurement(owner: object, event: TimedOccurrence) {
+  const sample = event[observation];
+  if (!sample) return;
+  const value = savedData(owner, () => sample.data);
+  if (!isScalar(value) && !sample.exact)
+    throw new Unsupported(owner, "measurement has no exact capture");
+}
+export function measurements<T>(capture: Operation<T, T> | Exact<T>) {
+  return sampleFormat(Symbol(), capture);
+}
+// Built-in formats can identify a compatible reading across package copies.
+export function sampleFormat<T>(
+  key: symbol,
+  policy: Operation<T, T> | Exact<T>,
+) {
+  const exact = typeof policy !== "function";
+  const capture = captureFor(policy);
+  return {
+    at<const E extends Scalar>(
+      offset: Step,
+      payload: E,
+      value: T,
+    ): TimedOccurrence<E> {
+      return {
+        offset: Object.freeze({ unit: offset.unit, value: offset.value }),
+        payload,
+        [observation]: Object.freeze({ key, exact, data: capture(value) }),
+      };
+    },
+    read(event: TimedOccurrence): T | undefined {
+      const sample = event[observation];
+      return sample?.key === key ? capture(sample.data as T) : undefined;
+    },
+  };
+}
+
 export interface Activity<
   E extends Scalar = Scalar,
   K extends PropertyKey = never,
@@ -29,15 +86,19 @@ export interface LostState {
   readonly exchanges?: never;
 }
 export interface Exchange<
-  F extends number = number,
-  T extends number = number,
+  F extends number | symbol = number,
+  T extends number | symbol = number,
 > {
   readonly from: F;
   readonly to: T;
   readonly source: string;
   readonly read: () => unknown;
 }
-export function exchange<const F extends number, const T extends number, Q>(
+export function exchange<
+  const F extends number | symbol,
+  const T extends number | symbol,
+  Q,
+>(
   from: F,
   to: T,
   source: string,
@@ -118,6 +179,7 @@ function activity(
       occurrences.push({
         offset: Object.freeze({ unit, value }),
         payload: eventPayload(read(event, "payload")),
+        [observation]: read(event, observation),
       });
     } else occurrences.push({ offset: step, payload: event });
   }
