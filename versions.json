@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1323",
+      "ref": "refs/pull/1323/merge",
+      "sha": "ba62d4d193e49f99a7484cfaedb9db35ab82766a",
+      "timestamp": "2026-12-29T08:44:52.104Z",
+      "commits": [
+        {
+          "sha": "ba62d4d193e49f99a7484cfaedb9db35ab82766a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:42:40Z",
+          "message": "Merge 0085eae435cfe050fc01f3eda244261b98a06cfe into 7e34fd651cef80ecbe947c305bc9c923df946244\n"
+        },
+        {
+          "sha": "0085eae435cfe050fc01f3eda244261b98a06cfe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T01:42:28-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/shatter-stable-controls\n"
+        },
+        {
+          "sha": "d0eff7f7d09d2167249fe9cb756ce32e0406f4fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:28:41-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/shatter-stable-controls\n"
+        },
+        {
+          "sha": "dbb365190079e381bba71df3cfd97db036db57dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:25:50-07:00",
+          "message": "fix(webkit): bind each fitted placement to one physical sheet\n\nCompose individually styled and actionable button spans into one sheet per placement. Resolve hits in the occupied spans of the moving sheet and keep shared joins on one owner. Cover reassembly, wrapped targets and disabled gaps during color sampling.\n"
+        },
+        {
+          "sha": "7dda4a0985dbb64ceee2d7d50f33763b0687c7e6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:23:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/shatter-stable-controls\n"
+        },
+        {
+          "sha": "cc8ce186668f55f8a5c15cf0857375dd79e47f30",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:52:49-07:00",
+          "message": "style(motion): use the project array syntax for measured spans\n"
+        },
+        {
+          "sha": "3fab8f2fb8163aa0183553af247feff0e8ed88cf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:52:13-07:00",
+          "message": "fix(motion): keep overhanging glyphs in their own ink\n\nA Prism triangle extends into the preceding color interval. Keep that stroke with its glyph and retain visual clipping for disjoint bidirectional ranges.\n"
+        },
+        {
+          "sha": "a46b4f9f6e0e5a1d0b16a39062d2cac7b0728adf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:49:23-07:00",
+          "message": "fix(webkit): keep measured text, hit regions and system colors together\n\nUse the visual rectangles of logical ranges for ink and links. Preserve glyph shaping, concealment and color scheme changes while keeping the fitted button stable.\n"
+        },
+        {
+          "sha": "0c6bcf0db6e0b9a46b3eacd260e74fb7d0ab0152",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:45:29-07:00",
+          "message": "fix(webkit): keep Shatter stable as Shimmer repaints the bar\n\nKeep color ranges on one measured sheet, update the live preview's menu rules on refits and keep flying pieces behind new controls. Repainting no longer moves assembly targets or delays completion.\n\nLit: candybar-webkit-bar-dq9j.l90\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7e34fd651cef80ecbe947c305bc9c923df946244",
@@ -378,70 +449,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T01:52:31-07:00",
           "message": "feat(bar): play the prototype Shatter and Scramble through CandyMotion on fitted rows\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1323",
-      "ref": "refs/pull/1323/merge",
-      "sha": "1d5353c9ef4d0b2e542e5de64d5e51537828c897",
-      "timestamp": "2026-12-28T03:32:15.713Z",
-      "commits": [
-        {
-          "sha": "1d5353c9ef4d0b2e542e5de64d5e51537828c897",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:28:53Z",
-          "message": "Merge d0eff7f7d09d2167249fe9cb756ce32e0406f4fd into ae162c230566aa114176a5a77ba7a1305e7cbe50\n"
-        },
-        {
-          "sha": "d0eff7f7d09d2167249fe9cb756ce32e0406f4fd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:28:41-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/shatter-stable-controls\n"
-        },
-        {
-          "sha": "dbb365190079e381bba71df3cfd97db036db57dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:25:50-07:00",
-          "message": "fix(webkit): bind each fitted placement to one physical sheet\n\nCompose individually styled and actionable button spans into one sheet per placement. Resolve hits in the occupied spans of the moving sheet and keep shared joins on one owner. Cover reassembly, wrapped targets and disabled gaps during color sampling.\n"
-        },
-        {
-          "sha": "7dda4a0985dbb64ceee2d7d50f33763b0687c7e6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:23:17-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/shatter-stable-controls\n"
-        },
-        {
-          "sha": "cc8ce186668f55f8a5c15cf0857375dd79e47f30",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T15:52:49-07:00",
-          "message": "style(motion): use the project array syntax for measured spans\n"
-        },
-        {
-          "sha": "3fab8f2fb8163aa0183553af247feff0e8ed88cf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T15:52:13-07:00",
-          "message": "fix(motion): keep overhanging glyphs in their own ink\n\nA Prism triangle extends into the preceding color interval. Keep that stroke with its glyph and retain visual clipping for disjoint bidirectional ranges.\n"
-        },
-        {
-          "sha": "a46b4f9f6e0e5a1d0b16a39062d2cac7b0728adf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T15:49:23-07:00",
-          "message": "fix(webkit): keep measured text, hit regions and system colors together\n\nUse the visual rectangles of logical ranges for ink and links. Preserve glyph shaping, concealment and color scheme changes while keeping the fitted button stable.\n"
-        },
-        {
-          "sha": "0c6bcf0db6e0b9a46b3eacd260e74fb7d0ab0152",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T15:45:29-07:00",
-          "message": "fix(webkit): keep Shatter stable as Shimmer repaints the bar\n\nKeep color ranges on one measured sheet, update the live preview's menu rules on refits and keep flying pieces behind new controls. Repainting no longer moves assembly targets or delays completion.\n\nLit: candybar-webkit-bar-dq9j.l90\n"
         }
       ]
     },
