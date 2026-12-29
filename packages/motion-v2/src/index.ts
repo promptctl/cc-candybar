@@ -24,6 +24,8 @@ export type {
 } from "./description.js";
 export * from "./geometry.js";
 export * from "./bonds.js";
+export * from "./grains.js";
+export * from "./grain-rows.js";
 export { dividePlate, type Division } from "./division.js";
 export * from "./tension.js";
 export { mapCut } from "./correspondence.js";

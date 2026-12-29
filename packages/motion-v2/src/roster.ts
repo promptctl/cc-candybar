@@ -1,3 +1,4 @@
+import { Admissions } from "./admissions.js";
 import { plateFrame } from "./placement.js";
 import type { Point } from "./description.js";
 import { sameRegion, type Region } from "./region.js";
@@ -26,8 +27,7 @@ interface Member {
 
 // Only membership edits replace this index. No native resource belongs to it.
 export class Roster {
-  readonly #names: Map<symbol, BodyId>;
-  readonly #bodies: Map<symbol, Member>;
+  readonly #bodies: Admissions<symbol, BodyId, Member>;
   readonly #handles: Map<number, BodyId>;
   readonly member: (key: symbol) => BodyId | undefined;
   readonly has = (id: symbol) => this.#bodies.has(id);
@@ -41,10 +41,11 @@ export class Roster {
   };
 
   constructor(prior?: Roster) {
-    this.#names = new Map(prior && prior.#names);
-    this.#bodies = new Map(prior && prior.#bodies);
+    this.#bodies = prior
+      ? prior.#bodies.copy()
+      : new Admissions((body) => body.key);
     this.#handles = new Map(prior && prior.#handles);
-    this.member = this.#names.get.bind(this.#names);
+    this.member = this.#bodies.member;
   }
 
   identity(handle: number) {
@@ -69,9 +70,7 @@ export class Roster {
   }
 
   require(id: symbol) {
-    const body = this.get(id);
-    if (!body) throw RangeError("inactive body");
-    return body;
+    return this.#bodies.require(id);
   }
 
   onPlate(id: BodyId, at: Point<symbol>) {
@@ -81,20 +80,15 @@ export class Roster {
   }
 
   add(body: Member) {
-    if (this.#names.has(body.key)) throw Error("duplicate body");
-    const live = Symbol("body") as BodyId;
-    this.#names.set(body.key, live);
+    const live = this.#bodies.add(body);
     this.#handles.set(body.handle, live);
     if (body.plate) Object.freeze(body.plate);
-    this.#bodies.set(live, body);
     return live;
   }
 
   remove(id: symbol) {
-    const { handle, key } = this.require(id);
-    this.#bodies.delete(id);
+    const { handle } = this.#bodies.remove(id);
     this.#handles.delete(handle);
-    this.#names.delete(key);
     return handle;
   }
 }

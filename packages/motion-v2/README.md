@@ -541,9 +541,68 @@ from the same accepted revision. A plate supplies projected area directly.
 A flake population supplies it from the selected row's area and orientation.
 The result retains the point of application in the world frame.
 
-`example/wind.ts` binds the same drag operation to a dust particle and a row
-from an ember population. An analytic field and a table agree at the supplied
-instant. Changing one spatial sample affects only the particle at that point.
+## Address grains across storage changes
+
+Use `world.admit(grains(scope))` for one population. Reusing the allocator
+gives each admission its own lifetimes. Emit a batch with
+`{kind: "emit", grains: [{number: 7, at: {frame: "world", x: 3, y: 2}}]}`.
+The coordinates are metres. Look up the issued ID once with
+`frame.member(7)`. Use that ID with `frame.get(id)` or
+`{kind: "retire", id}`. Reusing number 7 issues a new ID.
+`frame.visit((id, x, y) => ...)` traverses the current records in storage
+order. The visit supplies primitive values. A selected point or a retained
+frame stays readable after retirement.
+
+The default storage packs coordinates into blocks of 32 pairs of doubles.
+Snapshots share unchanged blocks and the slot index. A sparse edit copies
+the affected blocks. Changing membership also copies the indexes. Supply an empty
+`GrainRows` template for a different layout. Its `copy()` must give the owner
+independently writable data. The provider addresses rows by local number and
+owns compaction. `example/grains.ts` admits both layouts in one world and
+removes their emitter.
+
+`example/wind.ts` binds the same drag operation to a dust particle and an
+ember by its live ID. It tracks that ember through compaction. Once the
+ember leaves, its binding gives no impulse, even if the next ember starts
+at the same point under the same number. An air reading that matches
+the ember's speed gives a measured zero impulse.
+
+For a timed population, submit a world displacement in metres. The local
+number selects the initial grain. Keep the issued ID across edits.
+
+```ts
+import { createTimedWorld, population, captureDisplacement } from "@promptctl/candymotion"
+
+const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 })
+const dust = Symbol("dust")
+const setup = w.edit(d => population(d, dust))
+if (!setup.accepted) throw Error(setup.cause)
+const [cloud, port] = setup.result
+const emit = w.set(cloud, {
+  kind: "emit", grains: [{number: 7, at: {frame: "world", x: 3, y: 2}}]
+})
+if (!emit.accepted) throw Error(emit.cause)
+const before = w.read(cloud)
+if (!before.accepted) throw Error(before.cause)
+const id = before.result.member(7)!
+const move = w.edit(d => d.submit(
+  port, "shift", {id, frame: "world", dx: 2, dy: 0}, captureDisplacement
+))
+if (!move.accepted) throw Error(move.cause)
+const paid = w.time.advance(1)
+const after = w.read(cloud)
+if (!paid.accepted || paid.transfers.length !== 1 ||
+    !after.accepted || after.result.get(id)?.x !== 5) throw Error("missing shift")
+w.dispose()
+```
+
+One grain accepts one requested displacement per interval. A second direct
+request or a withdrawal of that target refuses before changing the inbox.
+Other grains can leave. The receiver resolves the lifetime again on delivery.
+`example/grain-move.ts` compacts twice, grows the array and retries a refused
+interval. `example/grain-cost.ts` counts the actual coordinate reads, writes,
+moves and buffer allocations in a separate process. It excludes JavaScript
+indexes, object headers and runtime overhead.
 
 ## Propose inputs to a receiver
 
