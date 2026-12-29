@@ -33,10 +33,16 @@ const view = result(
     },
   ),
 );
+let evaluations = 0;
+const trace = result(
+  world.trace([], (entry) => {
+    if (entry.evaluated.includes(solver)) evaluations++;
+  }),
+);
 result(time.advance(114));
 const last = read(),
   seen = samples,
-  before = counts.copies;
+  before = counts.snapshots;
 const resting = pose(box);
 const requests: number[] = [];
 const update = host(time, (ms) => {
@@ -50,8 +56,10 @@ function quiet() {
   if (
     !resting.sleeping ||
     read() !== last ||
+    trace.failure ||
+    evaluations !== 114 ||
     counts.steps !== 114 ||
-    counts.copies !== before ||
+    counts.snapshots !== before ||
     report.wake ||
     work?.kind !== "receiver" ||
     work.trigger ||

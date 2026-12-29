@@ -1104,6 +1104,19 @@ As with cut intersections, a copy of just the two numbers can round a
 seam point onto a different face. Starting from native coordinates with
 `local` uses the supplied precision.
 
+## Let an assembly rest
+
+When the last moving body sleeps, its pose, membership and outstanding
+observations stay available. Inspect `world.inspect()` for the installed
+receiver and its trigger. With no trigger or other scheduled work,
+`world.time.wake` is absent. An unread contact, a change of paint and
+an unchanged rotation need no timer. An accepted membership change
+requests a solve even when the shape happens to match the previous one.
+
+In `example/rapier-rest.ts`, a supported box sleeps on tick 114. Advancing
+360000 more ticks leaves all 58 contact events unread and requires zero
+solver calls. A free body at the top of a flight still needs gravity.
+
 ## Change a physical assembly
 
 Install `assembly(draft, R, { gravity, bodies })` in a timed world edit

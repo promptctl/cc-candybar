@@ -1,3 +1,4 @@
+import { counted, nativeCost } from "./rapier-counters.js";
 import { createTimedWorld } from "@promptctl/candymotion";
 import { assembly, type Body } from "@promptctl/candymotion/rapier";
 import { step } from "./drive.js";
@@ -22,35 +23,13 @@ export function supported(x: number) {
   return [box, floor] as const;
 }
 export function bench(bodies: readonly Body[], gravity = -10) {
-  const counts = { steps: 0, copies: 0 };
-  const instrument = (world: InstanceType<typeof R.World>) => {
-    const advance = world.step.bind(world),
-      snapshot = world.takeSnapshot.bind(world);
-    world.step = (q) => {
-      counts.steps++;
-      advance(q);
-    };
-    world.takeSnapshot = () => {
-      counts.copies++;
-      return snapshot();
-    };
-    return world;
-  };
-  class Counted extends R.World {
-    constructor(g: { x: number; y: number }) {
-      super(g);
-      instrument(this);
-    }
-    static override restoreSnapshot(bytes: Uint8Array) {
-      return instrument(R.World.restoreSnapshot(bytes));
-    }
-  }
+  const counts = nativeCost();
   const world = createTimedWorld(Symbol(), step);
   const [state, solver] = result(
     world.edit((d) =>
       assembly(
         d,
-        { ...R, World: Counted },
+        { ...R, ...counted(R, () => counts) },
         { gravity: { x: 0, y: gravity }, bodies },
       ),
     ),
