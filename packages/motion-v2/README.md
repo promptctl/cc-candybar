@@ -1260,6 +1260,16 @@ after a strike. In `example/rapier-mount-retry.ts`, failure to read a
 new pose or rejection by a later consumer leaves the last accepted
 pair and the pending strike available for retry.
 
+### Watch Sun & Tide
+
+Run `npm --prefix packages/motion-v2 run demo` and open
+[Sun & Tide](http://127.0.0.1:4173/duet.html). The camera follows the
+plates. Each grid square spans one metre. Hide the rivet, slow the spin,
+or detach the window during flight. Choose **Wall sign** while detached.
+Let the sign settle, then strike it and reattach. The two orientations
+stay a quarter turn apart. The same stamped readings drive the display
+and the headless checks in `example/rapier-corner-windows.ts`.
+
 ## Apply an impulse at a point
 
 The second binding from `assembly` receives a `BodyImpulse`. Read the
