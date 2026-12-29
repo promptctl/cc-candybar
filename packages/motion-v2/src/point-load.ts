@@ -185,12 +185,11 @@ export function command(
     (accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
-  if (
-    split &&
-    (split.carrier !== id ||
-      split.division.parts.some((part) => members.member(split.key(part.id))))
-  )
-    throw RangeError("unavailable plate division");
+  if (split) {
+    if (split.carrier !== id) throw RangeError("wrong carrier");
+    for (const part of split.successors())
+      if (members.member(part.key)) throw RangeError("occupied piece key");
+  }
   let release: ConnectionId | undefined;
   if (selected && (!assembly || accepts !== "N"))
     throw RangeError("expected an identified force");
@@ -211,6 +210,7 @@ export function command(
   return {
     id,
     selected,
+    split,
     release,
     unit: accepts,
     load: { x: dx, y: dy, arm },

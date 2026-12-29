@@ -5,7 +5,8 @@ import { materialFrame, plateFrame } from "./placement.js";
 import { finite, positive, inertial } from "./native.js";
 
 import { Region, plateMass } from "./region.js";
-import { order } from "./planar.js";
+import type { CutEdge } from "./cut.js";
+import { order, across } from "./planar.js";
 import { partition } from "./triangles.js";
 
 type Shapes = Pick<
@@ -97,6 +98,12 @@ function cuboids<S extends symbol>(
   });
 }
 
+// Check the signed double area in the solver's own arithmetic.
+function checkTurn(p: R.Vector, q: R.Vector, r: R.Vector) {
+  const cross = (x: number, y: number) => finite(finite(x) * finite(y));
+  positive(cross(q.x - p.x, r.y - p.y) - cross(q.y - p.y, r.x - p.x));
+}
+
 export interface Scale<S extends symbol> {
   readonly metresPerUnit: number;
   readonly origin?: Point<S>;
@@ -131,9 +138,7 @@ export function collision<S extends symbol>(
       const p = native(a),
         q = native(b),
         r = native(c);
-      // Check the signed double area in the solver's own arithmetic.
-      const cross = (x: number, y: number) => finite(finite(x) * finite(y));
-      positive(cross(q.x - p.x, r.y - p.y) - cross(q.y - p.y, r.x - p.x));
+      checkTurn(p, q, r);
       return {
         shape: new rapier.Triangle(p, q, r),
         position: { x: 0, y: 0 },
@@ -175,4 +180,71 @@ export function lamina<S extends symbol>(
     inertial(inertia),
   );
   return { ...profile, collider };
+}
+
+type Dynamic = Shapes & Pick<typeof R, "ColliderDesc" | "ConvexPolygon">;
+
+// A freshly cut pair needs a common separating axis. On an oblique edge,
+// diagonal triangle contacts can report penetration through a whole strip.
+// Sweep perpendicular to the seam and give each native convex cell its
+// full contact face. Only the collider uses the rotated coordinates.
+export function plateCollider<S extends symbol>(
+  rapier: Dynamic,
+  region: Region<S>,
+  material: Omit<Material<S>, "origin">,
+  seam?: CutEdge<S>,
+) {
+  if (
+    !seam ||
+    !order("x", seam.start, seam.end) ||
+    !order("y", seam.start, seam.end)
+  )
+    return lamina(rapier, region, material).collider;
+  const { mass, centroid, inertia } = plateMass(region, material);
+  const { metres } = materialFrame(centroid, material.metresPerUnit);
+  const sweep = across(seam.start, seam.end);
+  const sheet = new Region(
+    sweep.frame,
+    region.contours.map((loop) => loop.map((p) => sweep.project(metres(p)))),
+  );
+  const slot = Symbol("collider");
+  function local({ x, y }: Point<symbol>): Point<typeof slot> {
+    return {
+      frame: slot,
+      x: finite(-y / sweep.length),
+      y: finite(x / sweep.length),
+    };
+  }
+  new Region(
+    slot,
+    sheet.contours.map((loop) => loop.map(local)),
+  );
+  const shapes = Array.from(partition(sheet).convex, (cell) => {
+    const points = cell.map(local);
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i]!,
+        b = points[(i + 1) % points.length]!,
+        c = points[(i + 2) % points.length]!;
+      checkTurn(a, b, c);
+    }
+    const cellShape = new rapier.ConvexPolygon(
+      Float32Array.from(points.flatMap((p) => [p.x, p.y])),
+      true,
+    );
+    // The JS constructor defers validation until native conversion. Very
+    // flat cells can have positive area yet no supported native polygon.
+    const raw = cellShape.intoRaw();
+    if (!raw) throw RangeError("unsupported convex strip");
+    raw.free();
+    return cellShape;
+  });
+  const shape = new rapier.Compound(
+    shapes,
+    shapes.map(() => ({ x: 0, y: 0 })),
+    shapes.map(() => 0),
+    rapier.CompoundFlags.FIX_INTERNAL_EDGES,
+  );
+  return new rapier.ColliderDesc(shape)
+    .setRotation(sweep.angle)
+    .setMassProperties(inertial(mass), { x: 0, y: 0 }, inertial(inertia));
 }

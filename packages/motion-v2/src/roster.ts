@@ -34,7 +34,7 @@ export class Roster {
     if (!member?.dynamic) return false;
     if (!source) return true;
     const region = member.plate?.region;
-    return !!region && (region === source || sameRegion(region, source));
+    return !!region && sameRegion(region, source);
   };
 
   constructor(prior?: Roster) {
@@ -48,6 +48,17 @@ export class Roster {
     const id = this.#handles.get(handle);
     if (!id) throw Error("missing body identity");
     return id;
+  }
+
+  // Use the established roster order when several members leave together.
+  // A single replacement needs no scan.
+  *ordered<T>(changes: ReadonlyMap<BodyId, T>) {
+    if (changes.size === 1) yield* changes;
+    else
+      for (const id of this.#handles.values()) {
+        const change = changes.get(id);
+        if (change !== undefined) yield [id, change] as const;
+      }
   }
 
   get(id: symbol) {

@@ -649,7 +649,11 @@
           time: run.time,
           advance(now) {
             const outcome = run.advance(now);
-            if (outcome.accepted && outcome.occurrences.length) controls();
+            if (
+              outcome.accepted &&
+              outcome.occurrences.some((e) => e.payload === "failure")
+            )
+              controls();
             return outcome;
           },
         },

@@ -305,16 +305,22 @@ export function plateMass<R extends symbol>(
 
 // Rotation of a contour's starting row, winding and loop order are
 // storage choices. A different selected vertex or frame is a new input.
+export function compareContours(a: Region<symbol>, b: Region<symbol>) {
+  if (a === b) return 0;
+  const left = a.contours,
+    right = b.contours;
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const x = left[i]!,
+      y = right[i]!;
+    for (let j = 0; j < Math.min(x.length, y.length); j++) {
+      const order = compare(x[j]!, y[j]!);
+      if (order) return order;
+    }
+    if (x.length !== y.length) return x.length - y.length;
+  }
+  return left.length - right.length;
+}
+
 export function sameRegion(a: Region<symbol>, b: Region<symbol>) {
-  return (
-    a.representation === b.representation &&
-    a.contours.length === b.contours.length &&
-    a.contours.every((loop, i) => {
-      const other = b.contours[i]!;
-      return (
-        loop.length === other.length &&
-        loop.every((p, j) => compare(p, other[j]!) === 0)
-      );
-    })
-  );
+  return a.representation === b.representation && compareContours(a, b) === 0;
 }

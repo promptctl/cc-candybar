@@ -1279,6 +1279,13 @@ Use `const split = onCarrier(id, division)` from the Rapier entry point
 to issue fresh body description keys. When a bridge fails the author tests
 the remaining connectivity. Only the last pull uses
 `separating(force, split)` with that binding.
+
+A cut can visit the same material in either direction. `example/rapier-press-playback.ts`
+checks the rebound after reversing it. `example/rapier-split-order.ts`
+reverses two simultaneous commands. The solver admits replacements in
+the existing carriers’ order and uses exact ordered contours within
+each cut. The pattern keeps its own order.
+
 The loaded carrier participates through the interval. Its replacement
 inherits the actual motion after contact. A material transformation checks
 the delivered requests and distributes the original stock once. The
@@ -1298,7 +1305,7 @@ original plate. Neither newly issued body can explain that exchange.
 Attach a pin to the parent using `plateFrame(plate, scale).on(id, mark)`.
 Choose the marked front through `mapCut`. If two fronts survive at the
 mark, the author must identify which one keeps the pin. Supply its
-region ID and the original material point with
+region ID from `division.idOf(map.pieceFor(face)!.region)` and the original material point with
 `world.set(state, { kind: "follow", id: pin.id, split, part, at: mark })`.
 
 The choice records a destination on the live pin. It leaves the current
@@ -1335,6 +1342,14 @@ magnitude on that axis. If distinct planes would merge we use conforming
 triangles. Two triangular compounds meeting at the ring's cut could
 report a metre of penetration on this fork. Test both approach and
 departure when selecting a collision representation.
+
+For a fresh oblique cut, the solver sweeps perpendicular to the cut and
+uses convex cells with a shared contact axis. `example/rapier-oblique.ts`
+pushes both into and away from the new wall. Material division can succeed
+even when a tiny cell cannot be represented by the native fork. Direct
+submission checks the replacement shapes before reserving that carrier.
+A refusal leaves it available for a different cut.
+
 Shared edges receive the fork's internal-edge correction. A raw ray from
 inside a triangle can still hit its diagonal. Use `locate` and
 `boundaryNormal` on the source region for material queries. See

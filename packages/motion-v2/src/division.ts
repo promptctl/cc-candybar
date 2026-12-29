@@ -38,6 +38,14 @@ export class Division<S extends symbol = symbol> {
     this.parts = Object.freeze([first, second, ...others] as const);
     Object.freeze(this);
   }
+
+  // Correspondence returns the actual surviving region. A geometrically
+  // equal region from another pattern has its own material name.
+  idOf(region: Region<S>) {
+    const part = this.parts.find((part) => part.region === region);
+    if (!part) throw RangeError("region outside division");
+    return part.id;
+  }
 }
 
 export function dividePlate<S extends symbol>(

@@ -72,7 +72,7 @@ function held(
     const match = support(source, map, choice);
     if (!match.split) return false;
     const face = map.pieceFor(match.anchor.face)!;
-    const part = pattern.parts.find((p) => p.region === face.region)!;
+    const part = pattern.idOf(face.region);
     const original = map.sourceAt(match.anchor);
     if (!original || original === "new surface") throw Error("missing print");
     result(
@@ -80,7 +80,7 @@ function held(
         kind: "follow",
         id: pin.id,
         split: plan,
-        part: part.id,
+        part,
         at: original.local,
       }),
     );

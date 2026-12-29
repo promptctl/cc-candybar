@@ -22,7 +22,9 @@ import {
   type Follow,
 } from "./connection.js";
 import { Roster, type BodyId, type Plate } from "./roster.js";
-import { lamina, collision } from "./profile.js";
+import { plateCollider, collision } from "./profile.js";
+import type { Separation } from "./separation.js";
+import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
 import { plateFrame } from "./placement.js";
 import { finite, positive, inertial } from "./native.js";
@@ -74,7 +76,7 @@ export interface Scene {
 
 type Fork = Native &
   Parameters<typeof collision>[0] &
-  Pick<typeof R, "EventQueue" | "ActiveEvents" | "JointData">;
+  Pick<typeof R, "EventQueue" | "ActiveEvents" | "JointData" | "ConvexPolygon">;
 export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
   readonly angle?: number;
   readonly sensor?: boolean;
@@ -333,6 +335,38 @@ function create(
     return draft.current;
   });
 }
+type ContactMaterial = Pick<Plate, "sensor" | "restitution" | "friction">;
+function configured(
+  rapier: Pick<Fork, "ActiveEvents">,
+  desc: R.ColliderDesc,
+  { sensor, friction, restitution }: ContactMaterial,
+) {
+  desc
+    .setSensor(sensor)
+    .setActiveEvents(
+      rapier.ActiveEvents.COLLISION_EVENTS |
+        rapier.ActiveEvents.CONTACT_FORCE_EVENTS,
+    )
+    .setContactForceEventThreshold(0);
+  if (friction !== undefined) desc.setFriction(nonnegative(friction));
+  if (restitution !== undefined) desc.setRestitution(nonnegative(restitution));
+  return desc;
+}
+
+function dynamicPlate(rapier: Fork, plate: Plate, seam?: CutEdge<symbol>) {
+  const { region, metresPerUnit, density } = plate;
+  return configured(
+    rapier,
+    plateCollider(
+      rapier,
+      region,
+      { metresPerUnit, kilogramsPerSquareMetre: density },
+      seam,
+    ),
+    plate,
+  );
+}
+
 function insert(
   rapier: Fork,
   draft: ReturnType<typeof populate>,
@@ -349,35 +383,60 @@ function insert(
     restitution,
     sensor = false,
   } = body;
-  const { kind } = shape;
-  let desc: R.ColliderDesc;
-  let plate: Plate | undefined;
-  if (kind === "box") desc = cuboid(rapier, shape, motion);
-  else if (kind === "plate") {
-    const { region, metresPerUnit } = shape;
-    if (motion.kind === "fixed")
-      desc = new rapier.ColliderDesc(
-        collision(rapier, region, { metresPerUnit }).shape,
+  const surface = { friction, restitution, sensor };
+  const spec = { id, x, y, motion };
+  if (shape.kind === "box")
+    return draft.add(
+      spec,
+      angle,
+      configured(rapier, cuboid(rapier, shape, motion), surface),
+    );
+  if (shape.kind !== "plate") throw Error("unsupported shape");
+  const { region, metresPerUnit } = shape;
+  if (motion.kind === "fixed") {
+    const desc = new rapier.ColliderDesc(
+      collision(rapier, region, { metresPerUnit }).shape,
+    );
+    return draft.add(spec, angle, configured(rapier, desc, surface));
+  }
+  const plate = { ...surface, region, metresPerUnit, density: motion.density };
+  draft.add(spec, angle, dynamicPlate(rapier, plate), plate);
+}
+
+// A carrier's geometry and material cannot change under the same live
+// identity. Compile the fixed part of the handoff before queuing a direct
+// command. Only the solved pose and velocity are still unknown.
+function replacement(rapier: Fork, split: Separation, source: Plate) {
+  const carrier = plateFrame(source.region, source.metresPerUnit);
+  const children = Array.from(
+    split.successors(),
+    ({ key, region, newEdges }) => {
+      const plate = { ...source, region };
+      return {
+        key,
+        plate,
+        centre: centroid(region),
+        desc: dynamicPlate(rapier, plate, newEdges[0]),
+      };
+    },
+  );
+  return (draft: ReturnType<typeof populate>, pose: Pose) => {
+    draft.remove(split.carrier);
+    for (const { key, plate, centre, desc } of children) {
+      const { x, y, angle, vx, vy, spin } = carrier.motion(centre, pose);
+      draft.add(
+        {
+          id: key,
+          x,
+          y,
+          motion: { kind: "dynamic", density: plate.density, vx, vy, spin },
+        },
+        angle,
+        desc,
+        plate,
       );
-    else {
-      const density = motion.density;
-      desc = lamina(rapier, region, {
-        metresPerUnit,
-        kilogramsPerSquareMetre: density,
-      }).collider;
-      plate = { region, metresPerUnit, density, friction, restitution, sensor };
     }
-  } else throw Error("unsupported shape");
-  desc
-    .setSensor(sensor)
-    .setActiveEvents(
-      rapier.ActiveEvents.COLLISION_EVENTS |
-        rapier.ActiveEvents.CONTACT_FORCE_EVENTS,
-    )
-    .setContactForceEventThreshold(0);
-  if (friction !== undefined) desc.setFriction(nonnegative(friction));
-  if (restitution !== undefined) desc.setRestitution(nonnegative(restitution));
-  draft.add({ id, x, y, motion }, angle, desc, plate);
+  };
 }
 function nonnegative(n: number) {
   if (n < 0) throw RangeError("negative contact coefficient");
@@ -458,41 +517,26 @@ function consequence(
   rapier: Fork,
   current: Configuration,
   input: ReturnType<typeof combine>,
+  prepare: (split: Separation) => ReturnType<typeof replacement>,
 ) {
   const opening = input.releases && current.links.opening(input.releases);
   const remaining = opening?.links ?? current.links;
   const splits = input.splits;
   const pins = splits && remaining.separating(splits);
   const links = pins?.links ?? remaining;
+  const replacements =
+    splits &&
+    Array.from(current.bodies.ordered(splits), ([id, split]) => ({
+      id,
+      apply: prepare(split),
+    }));
   return (changes: Mutations, evolved: Configuration) => {
     if (opening) changes.islands(opening.finish);
-    if (!splits) return { ...evolved, links };
+    if (!replacements) return { ...evolved, links };
     if (pins) changes.islands(pins.finish);
     const draft = populate(rapier, changes, evolved, links);
-    for (const [id, split] of splits) {
-      const { region, metresPerUnit, density, friction, restitution, sensor } =
-        current.bodies.require(id).plate!;
-      const pose = poseOf(evolved, id)!;
-      const carrier = plateFrame(region, metresPerUnit);
-      draft.remove(id);
-      for (const part of split.division.parts) {
-        const { x, y, angle, vx, vy, spin } = carrier.motion(
-          centroid(part.region),
-          pose,
-        );
-        insert(rapier, draft, {
-          id: split.key(part.id),
-          x,
-          y,
-          angle,
-          friction,
-          restitution,
-          sensor,
-          motion: { kind: "dynamic", density, vx, vy, spin },
-          shape: { kind: "plate", region: part.region, metresPerUnit },
-        });
-      }
-    }
+    for (const { id, apply } of replacements)
+      apply(draft, poseOf(evolved, id)!);
     if (pins)
       return {
         ...draft.current,
@@ -606,6 +650,16 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
       },
     };
   }
+  let compiled: WeakMap<Separation, ReturnType<typeof replacement>> | undefined;
+  function prepare(split: Separation) {
+    const ready = compiled?.get(split);
+    if (ready) return ready;
+    const plate = engine.current.bodies.require(split.carrier).plate;
+    if (!rapier || !plate) throw RangeError("expected a live plate");
+    const apply = replacement(rapier, split, plate);
+    (compiled ??= new WeakMap()).set(split, apply);
+    return apply;
+  }
   type Batch = ReturnType<typeof combine>;
   const receiver: Receiver<Kick, Batch, readonly [AssemblyFrame]> = {
     submissionKey: rapier
@@ -619,7 +673,8 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
     validateSubmission: {
       output: 0,
       check(kick, current) {
-        command(kick, current, rapier && current.connection);
+        const { split } = command(kick, current, rapier && current.connection);
+        if (split) prepare(split);
       },
     },
     receive(batch) {
@@ -647,7 +702,7 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
       if (rapier) events ??= new rapier.EventQueue(true);
       const finish =
         rapier && (input?.releases || input?.splits)
-          ? consequence(rapier, engine.current, input)
+          ? consequence(rapier, engine.current, input, prepare)
           : undefined;
       // Measure on the participants that just solved. Build a public
       // frame only once the end-of-interval membership is known.

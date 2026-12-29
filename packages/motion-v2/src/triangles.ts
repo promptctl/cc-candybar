@@ -85,7 +85,8 @@ export function partition<S extends symbol>(region: Region<S>) {
   }
   return {
     rectangles: orthogonal ? rectangles(strips) : undefined,
-    triangles: triangles(strips),
+    triangles: cells(strips, true),
+    convex: cells(strips, false),
   };
 }
 
@@ -97,7 +98,10 @@ function* rectangles<S extends symbol>(strips: Iterable<Strip<S>>) {
     yield [vertical(...low, left[0]!), vertical(...high, right[0]!)] as const;
 }
 
-function* triangles<S extends symbol>(strips: Iterable<Strip<S>>) {
+function* cells<S extends symbol>(
+  strips: Iterable<Strip<S>>,
+  triangulate: boolean,
+) {
   for (const { left, right, low, high } of strips) {
     const west = section(
       left,
@@ -109,6 +113,12 @@ function* triangles<S extends symbol>(strips: Iterable<Strip<S>>) {
       vertical(...low, right[0]!),
       vertical(...high, right[0]!),
     );
+    // Keep a convex strip intact unless a neighbour needs an
+    // additional vertex on the shared side.
+    if (!triangulate && west.length <= 2 && east.length <= 2) {
+      yield [west[0]!, ...east, ...west.slice(1)] as const;
+      continue;
+    }
     for (let i = 1; i < west.length; i++)
       yield [west[i - 1]!, east[0]!, west[i]!] as const;
     for (let i = 1; i < east.length; i++)
