@@ -280,10 +280,10 @@
     <p role="alert" id="error"></p>
   </main>
   <script type="module">
+    import { onDemand } from "./app/host.js";
     import {
       installation,
       stage,
-      host,
       flight,
       loadRapier,
     } from "./app/rapier-stage.js";
@@ -333,7 +333,7 @@
       redraw,
       paint,
       log,
-      timer,
+      clock,
       attached = true;
     const now = () => performance.now();
     function mount() {
@@ -409,7 +409,7 @@
     }
     function start() {
       if (run) {
-        clearTimeout(timer);
+        clock?.stop();
         detach();
         run.dispose();
       }
@@ -420,40 +420,18 @@
       log = scene.landing();
       run.observe(log.record);
       find("withdraw").hidden = !run.withdraw;
-      controls();
+
       if (attached) mount();
-      const update = host(run.time, (delay, fire) => {
-        const id = setTimeout(() => {
-          if (!fire()) return;
-          const t = now();
-          const outcome = run.advance(t);
-          if (!outcome.accepted) {
-            find("error").textContent = outcome.cause;
-            return;
-          }
-          if (!run.time.wake) controls();
-          update(t);
-        }, delay);
-        timer = id;
-        return () => clearTimeout(id);
+      clock = onDemand(run, at, window, controls, (reason) => {
+        find("error").textContent = reason;
       });
-      find("rate").onchange = () => {
-        const t = now();
-        run.speed(t, Number(find("rate").value));
-        if (!run.time.wake) controls();
-        update(t);
-      };
-      function act(action) {
-        return () => {
-          const t = now();
-          action(t);
-          controls();
-          update(t);
-        };
-      }
-      find("strike").onclick = act(run.strike);
-      find("withdraw").onclick = run.withdraw ? act(run.withdraw) : null;
-      update(at);
+      find("strike").onclick = clock.input(run.strike);
+      find("withdraw").onclick = run.withdraw
+        ? clock.input(run.withdraw)
+        : null;
+      find("rate").onchange = clock.input((now) =>
+        run.speed(now, Number(find("rate").value)),
+      );
     }
     find("glow").onclick = () =>
       paint.glowing ? paint.cancelHighlight() : paint.highlight();

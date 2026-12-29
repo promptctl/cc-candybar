@@ -319,7 +319,8 @@
     </footer>
   </main>
   <script type="module">
-    import { loadRapier, host } from "./app/rapier-stage.js";
+    import { onDemand } from "./app/host.js";
+    import { loadRapier } from "./app/rapier-stage.js";
     import { corners, sign, pair } from "./app/rapier-duet.js";
     import { repaint } from "./app/rapier-view.js";
     const find = (id) => document.getElementById(id);
@@ -365,7 +366,7 @@
     let run,
       attached = true,
       view,
-      timer;
+      clock;
     function mount() {
       const paint = repaint(draw, (fn) => {
         const id = requestAnimationFrame(fn);
@@ -392,7 +393,7 @@
       }
     };
     function start() {
-      clearTimeout(timer);
+      clock?.stop();
       view?.();
       run?.dispose();
       const free = find("scene").value === "free";
@@ -404,35 +405,24 @@
       find("caption").textContent = free
         ? "One upward strike on Sun sends both plates spinning. Grid spacing is 1 m."
         : "Tide is fixed to the wall. Strike Sun and watch the quarter turn hold.";
-      const arm = host(run.time, (delay, fire) => {
-        timer = setTimeout(() => {
-          if (!fire()) return;
-          const now = performance.now();
-          const out = run.advance(now);
-          if (!out.accepted) throw Error(out.cause);
-          update(now);
-        }, delay);
-        return () => clearTimeout(timer);
-      });
-      function update(now) {
-        find("action").disabled = !free && !!run.time.wake;
-        arm(now);
-      }
+
       find("action").textContent = free ? "Launch again" : "Strike sign";
-      find("action").onclick = free
-        ? start
-        : () => {
-            const now = performance.now();
-            run.strike(now);
-            update(now);
-          };
-      find("speed").onchange = () => {
-        const now = performance.now();
-        run.speed(now, Number(find("speed").value));
-        update(now);
-      };
       if (attached) view = mount();
-      update(at);
+      clock = onDemand(
+        run,
+        at,
+        window,
+        () => {
+          find("action").disabled = !free && !!run.time.wake;
+        },
+        (reason) => {
+          find("state").textContent = reason;
+        },
+      );
+      find("action").onclick = free ? start : clock.input(run.strike);
+      find("speed").onchange = clock.input((now) =>
+        run.speed(now, Number(find("speed").value)),
+      );
     }
     find("scene").onchange = start;
     start();

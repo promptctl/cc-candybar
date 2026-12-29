@@ -2,7 +2,7 @@ import { accepted, createTimedWorld } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { step, ms } from "./drive.js";
 
-import { host } from "./host.js";
+import { host, onDemand, playback as transport } from "./host.js";
 
 function timersFor(time: Parameters<typeof host>[0]) {
   const live = new Set<{ delay: number; fire: () => boolean }>();
@@ -138,4 +138,57 @@ for (const playback of [1, 0.045]) {
   deliver();
   if (starts.at(-1) !== 360004 || timers.size || result(w.read(speed)) !== 0)
     throw Error("incorrect wake");
+}
+
+// A host can be replaced while its timer callback is already queued.
+// A wake from the previous host cannot spend the new host's time.
+{
+  const w = createTimedWorld(Symbol(), step);
+  result(
+    w.edit((d) => {
+      d.onInterval(() => ({ needs: [] }));
+    }),
+  );
+  let now = 0;
+  const timers: Array<{ fire: () => void; due: number }> = [];
+  const cancelled: number[] = [];
+  const platform = {
+    performance: { now: () => now },
+    setTimeout(fire: () => void, delay: number) {
+      return timers.push({ fire, due: now + delay });
+    },
+    clearTimeout(id: number) {
+      cancelled.push(id);
+    },
+  };
+  const run = transport(w.time, 0);
+  const refresh: number[] = [];
+  const start = () =>
+    onDemand(
+      run,
+      now,
+      platform,
+      () => refresh.push(now),
+      (cause) => {
+        throw Error(cause);
+      },
+    );
+  const old = start();
+  now = 5;
+  old.input((at) => run.speed(at, 0.5))();
+  old.stop();
+  start();
+  now = 15;
+  timers[0]!.fire();
+  timers[1]!.fire();
+  if (
+    w.time.tick.value ||
+    cancelled.join() !== "1,2" ||
+    timers.map((t) => t.due).join() !== "10,15,15"
+  )
+    throw Error("stale host callback");
+  timers[2]!.fire();
+  if (w.time.tick.value !== 1 || w.time.wake || refresh.join() !== "0,5,5,15")
+    throw Error("expected a single wake through rest");
+  result(w.dispose());
 }

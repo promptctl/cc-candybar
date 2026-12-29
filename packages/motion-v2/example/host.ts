@@ -9,13 +9,16 @@ export function host(
   let armed:
     | { at: number; cancel: () => void; fire: () => boolean }
     | undefined;
-  return function update(now: number) {
-    const wake = time.wake;
-    const at = wake && now + wake.delay.value;
-    if (armed?.at === at) return;
+  function cancel() {
     const old = armed;
     armed = undefined;
     old?.cancel();
+  }
+  function update(now: number) {
+    const wake = time.wake;
+    const at = wake && now + wake.delay.value;
+    if (armed?.at === at) return;
+    cancel();
     if (!wake || at === undefined) return;
     function fire() {
       if (armed?.fire !== fire) return false;
@@ -23,6 +26,46 @@ export function host(
       return true;
     }
     armed = { at, fire, cancel: arm(wake.delay.value, fire) };
+  }
+  return Object.assign(update, { cancel });
+}
+
+// A timer hands elapsed time back to the simulation. A host input uses
+// the same instant for the action and the replacement deadline.
+export function onDemand(
+  run: { time: Parameters<typeof host>[0]; advance(now: number): Advance },
+  start: number,
+  platform: {
+    performance: { now(): number };
+    setTimeout(fn: () => void, delay: number): number;
+    clearTimeout(id: number): void;
+  },
+  controls: () => void,
+  refused: (reason: string) => void,
+) {
+  const arm = host(run.time, (delay, fire) => {
+    const id = platform.setTimeout(() => {
+      if (!fire()) return;
+      const now = platform.performance.now();
+      const outcome = run.advance(now);
+      if (!outcome.accepted) return refused(outcome.cause);
+      if (!run.time.wake) controls();
+      arm(now);
+    }, delay);
+    return () => platform.clearTimeout(id);
+  });
+  controls();
+  arm(start);
+  return {
+    input(action: (now: number) => void) {
+      return () => {
+        const now = platform.performance.now();
+        action(now);
+        controls();
+        arm(now);
+      };
+    },
+    stop: arm.cancel,
   };
 }
 

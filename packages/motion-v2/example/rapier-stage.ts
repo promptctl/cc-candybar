@@ -15,7 +15,6 @@ import {
   copyStrike,
 } from "./rapier-fixture.js";
 import { result } from "./result.js";
-export { host } from "./host.js";
 
 export interface Picture {
   readonly tick: number;
