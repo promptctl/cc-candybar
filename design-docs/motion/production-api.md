@@ -89,7 +89,7 @@ Read styled segments and half-open cell intervals from `fit.lines`. A `StripPart
 
 Inserting or reordering moves targets. Resizing updates fitted coverage and targets, with a mapping for surviving local anchors. Preserve momentum when redistributing mass. An optical zoom changes the camera alone. A clipped member keeps its history without exposed contact or hits. Removal cancels captures, bindings and target forces. On rapid reinsertion the host can reclaim a still-attached body by key with a fresh input lifetime. Retired fragments remain separate. Once retired, a new admission gets a new body.
 
-**Input.** Enable an incoming region after seating, legibility and accepted presentation. `"stable"` promises one action for a node's whole binding. When its meaning can change, provide a generation reading instead. RichJS supplies a generation with each action. Increment on every semantic change, even twice in one MobX transaction. Reject regressions. Pressing Send, switching to Inspect and switching back cancels the press. A label change alone preserves it. Validate against the current binding, generation and presented hit on release.
+**Input.** Enable an incoming region after seating, legibility and accepted presentation. `"stable"` promises one action for a node's whole binding. When its meaning can change, provide a generation reading instead. RichJS supplies a generation with each action. Increment on every semantic change, even twice in one MobX transaction. Reject regressions. Pressing Inspect, switching to Reset and switching back cancels the press. A label change alone preserves it. Validate against the current binding, generation and presented hit on release.
 
 **Lifetime.** `motion` releases the entire mount if setup throws. The caller creates one `three(report)` device and closes it after its worlds. Closing prevents new acquisitions and releases shared resources after the last user exits. Each world consumes one layout and releases all bindings (including the button above), observers, subscriptions, captures and drawing resources. Individual stops and disposal are idempotent in either order. A second camera can sample the same world. Separate fits share each broadcast once per world, with independent grips and histories.
 
@@ -194,25 +194,22 @@ Compare the next pull, collision or wake against uninterrupted motion. A matchin
 
 ## Independent lifetimes
 
+A dashboard shows a liquid gauge and a status badge. Let the badge illuminate the gauge while the user moves it. Switching off the light should leave the grip and moving liquid alone.
+
 ```ts
-type PanelKey = "context" | "badge" | "hook"
+type PanelKey = "context" | "badge"
 type Panel = {
   strip: HTMLElement; fits: Reading<RichCommit<PanelKey>>
   panel: HTMLElement; selection: Reading<string | null>
 }
 
 function monitor(hosts: Panel, device: Device, fill: Reading<number>) {
-  const bumps = events<Impulse>(), linked = signal(true), light = signal(16)
+  const bumps = events<Impulse>(), lit = signal(true), light = signal(16)
   function equip(layout: Layout<PanelKey>) {
     return motion(layout, device, w => {
       w.use(follow("context"), grab("context"), vessel("context", { fill }),
-        material("badge", { density: 755, cuts: [] }),
-        solid("badge", { friction: 0.4, restitution: 0.1 }), grab("badge"),
-        hold("hook"), lamp("hook", light), kick("context", bumps))
-      w.select(linked, on => on ? [cord(
-        { key: "hook", at: point(0.5, 0.5) },
-        { key: "badge", at: point(0.5, 0.1) }, { length: 0.08 }
-      )] : [])
+        kick("context", bumps), hold("badge"))
+      w.select(lit, on => on ? [lamp("badge", light)] : [])
     }, switches)
   }
   const html = elements<PanelKey>(hosts.panel, hosts.selection)
@@ -223,8 +220,7 @@ function monitor(hosts: Panel, device: Device, fill: Reading<number>) {
     return node === null ? undefined : html.bind(key, node, "stable")
   }
   return {
-    meterRef: ref("context"), hookRef: ref("hook"), badgeRef: ref("badge"),
-    release: () => linked.set(false), light,
+    meterRef: ref("context"), badgeRef: ref("badge"), lit, light,
     doubleTap() { const tap = impulse(0.06, 0); bumps.emit(tap); bumps.emit(tap) },
     close() { a.dispose(); b.dispose() }
   }
@@ -244,7 +240,9 @@ function dashboard(hosts: Panel, device: Device, store: { used: number; capacity
 
 `select` replaces just its rules on change. Prepare and validate before releasing the previous installation. Report failure with the source and retain the previous rules. Several relationships can exert force. One source prescribes fill in [0, 1]. Changing it leaves grips, fluid history and attachments intact. Releasing a drive cannot recall delivered impulses.
 
-Grab the tag and set it swinging. Cut the cord by setting `linked` to false. The hook keeps the lamp. Gravity and the tag's existing momentum determine entry. Drag the vessel aside and the tag misses. There is then no buoyant reaction, displaced volume or splash. Change only the lamp and the reflected image changes while the water follows the same trajectory.
+Call `const controls = dashboard(hosts, device, store)`. Try `controls.doubleTap()` and turn the lamp off with `controls.lit.set(false)` while the water is moving. Both impulses still count. A change to `controls.light` affects the image only once the lamp is on again.
+
+For a physical comparison, run the [Photon wheel study](../../docs/design/probes/salva/README.md). A movable vessel carries an axle with four luminous paddles. At **Skim**, spin the rotor and reverse it mid-sweep. The paddles drive a current and the water slows the rotor. Start a fresh run with **Clear**. The motor still gives the vessel an opposing angular impulse, but the paddles now pass above the water. Compare light and heavy paddles at the same axle height, keeping the geometry and initial speed fixed.
 
 The network queue puts sent packets and retries in independent populations. The host maps observed queue depth to the position of a gate and keeps the exact count readable. Moving the gate displaces air. Both populations read and disturb the same field. Withdraw the two exposures to isolate the populations while retaining gravity, the gate and all existing packets. Withdraw the emitters instead and only future launches cease.
 
@@ -317,16 +315,16 @@ Numbers refer to the original 33 outcomes preserved on Lit `candybar-motion-foun
 | --- | --- |
 | 01–04 · live control, values, temporary grip, contact | Grab through a refit. Send two equal impulses. Change the action under the press. Measure opposing impulses at a moving obstacle and zero across a real gap. |
 | 05–11 · fracture, attraction, particles, heat, collision emission, illumination, Welding | Change the floor during flight. Separation, impact, abrasion, hot debris, cooling, shadows and light follow solved motion and energy. Obstruct the gathering pieces. Vary only the scrambling glyphs across a seam. |
-| 12–15 · joints, elasticity, Machinery, first revisit | Drive a load against a stop, store strain and cut a moving support. Remove the stop and lose the corresponding recoil and heating. Revisit Welding with the same machinery. |
+| 12–15 · joints, elasticity, Machinery, first revisit | Accelerate a [letterpress punch](../../packages/motion/README.md#fire-a-letterpress-punch) toward the block. Print on contact. Retract early and check for a blank block and zero contact impulse. Compare a latched block with one free to slide. Revisit Welding with the same machinery. |
 | 16–18 · glyph material, distributed attraction, Magnetic Type | Change 128,497 to 9,102 during flight. Refit targets and release surplus material. Keep surviving trajectories and the live action. Changing ink alone leaves mass unchanged. |
 | 19–24 · spatial air, reactions, orientation, thermal currents, Dandelion, second revisit | Turn asymmetric paper and seeds in overlapping gusts. Heat drives buoyant flow. Dust travels and scatters light. Isolate the air between two swarms. Revisit all four studies with shared fields. |
-| 25–30 · waves, displacement, splash, reflection, transmission, Liquid Glass | Combine impulses on a moving vessel. Vary tag density, timing and fill. Balance displacement, buoyancy, ejected and returned volume. Change roughness, absorption and refractive index separately. Check reflections, transmitted images and focused light. |
+| 25–30 · waves, displacement, splash, reflection, transmission, Liquid Glass | Reverse the paddle wheel on a moving vessel. Vary paddle density, immersion and fill. Balance displacement, buoyancy, ejected and returned volume. Change roughness, absorption and refractive index separately. Check reflections, transmitted images and focused light. |
 | 31–33 · complete world, five revisits, independent authorship | Check exchanges in both directions. Revisit all five with the full library and tune with Brandon. Build a sixth useful application from a clean installation, including interruption, idle and teardown. |
 
 ## Evidence to keep
 
-- [Actual joined runs](../../src/render/part.ts) and [the handoff](../../src/window-app/handoff.ts) motivate distinct historical and live drawings. [Shatter](rendering-lessons.md#the-threejs-first-study--shatter--assemble--scramble) tested simultaneous arrival and changing ink. Disposing a previous drawing once deleted buffers still in use by its successor.
-- [Crosswind 0.7.0 at 973863977](README.md#replay-the-retired-station) used its own measured React spans. It did not prove binding an existing React button. [The carriage comparison](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/design-docs/motion/architecture.md#f09--what-recomposition-changed) found that even a changed button label moved a pin. Its wake changed tracer flight by less than a pixel. The [sealed tank](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/src/motion/liquid.ts) proved feedback, leaving immersion and open water to prove separately.
+- [Actual joined runs](../../src/render/part.ts) and [the original window handoff](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/window-app/handoff.ts) motivate distinct historical and live drawings. [Shatter](rendering-lessons.md#the-threejs-first-study--shatter--assemble--scramble) tested simultaneous arrival and changing ink. Disposing a previous drawing once deleted buffers still in use by its successor.
+- [Crosswind 0.7.0 at 973863977](README.md#what-crosswind-taught-us) used its own measured React spans. It did not prove binding an existing React button. [The free and pinned receiver comparison](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/design-docs/motion/architecture.md#f09--what-recomposition-changed) found that even a changed button label moved a pin. Its wake changed tracer flight by less than a pixel. The [sealed tank](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/src/motion/liquid.ts) proved feedback, leaving immersion and open water to prove separately.
 - [Timing two Three.js views](README.md#cost-of-two-active-views) required a distinct measurement from checking their pixels. The resting views scheduled no frames. Compare at the same workload. A callback measurement cannot establish GPU completion or a portable frame budget.
 
 ## Check the examples

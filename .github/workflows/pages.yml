@@ -52,6 +52,13 @@ jobs:
       - name: Build main site
         run: pnpm run site:build
 
+      - name: Build the motion experiments
+        run: |
+          node docs/design/probes/split-star/build.mjs site/dist/split-star.html
+          npm --prefix docs/design/probes/salva ci --omit=dev
+          npm --prefix docs/design/probes/salva run build
+          cp docs/design/probes/salva/dist/index.html site/dist/photon-wheel.html
+
       - name: Build landscape explorer
         run: |
           cd design-docs/peer-exploration/5-landscape/explorer

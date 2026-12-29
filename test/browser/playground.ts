@@ -71,8 +71,54 @@ async function visit() {
       ?.getAttribute("aria-selected") === "true",
     "In-page #top anchor reset the active scene",
   );
-  const bob = await stagePoint("strip", "bob");
-  await drag(bob, { x: bob.x + 28, y: bob.y - 8 });
+  const fire = (host: "strip" | "panel") =>
+    document
+      .querySelector<HTMLButtonElement>(
+        `#${host} [data-action="fire-striker"]`,
+      )!
+      .click();
+  await until(
+    "the strikers settle at their stops",
+    () =>
+      healthy() &&
+      document.querySelectorAll('.activity[data-activity="At rest"]').length ===
+        2,
+  );
+  fire("panel");
+  await until(
+    "the React striker sends the plate into the bumper and settles",
+    () =>
+      healthy() &&
+      parseFloat(metric("panel", "Plate impulse")) > 0 &&
+      parseFloat(metric("panel", "Bumper impulse")) > 0 &&
+      !!document.querySelector('#panel .activity[data-activity="At rest"]'),
+  );
+  const mount = document.querySelector<HTMLSelectElement>("#plate-mount")!;
+  mount.value = "weld";
+  mount.dispatchEvent(new Event("change", { bubbles: true }));
+  await until(
+    "switching mounts preserves the previous strike",
+    () =>
+      healthy() &&
+      !!document
+        .querySelector("#panel .status-line")
+        ?.textContent?.includes("Weld") &&
+      parseFloat(metric("panel", "Plate impulse")) > 0,
+  );
+  fire("strip");
+  await until(
+    "the RichJS striker hits the welded plate and settles",
+    () =>
+      healthy() &&
+      parseFloat(metric("strip", "Plate impulse")) > 0 &&
+      !!document.querySelector('#strip .activity[data-activity="At rest"]'),
+  );
+  check(
+    parseFloat(metric("strip", "Bumper impulse")) === 0,
+    "Welded plate reached the bumper",
+  );
+  const striker = await stagePoint("panel", "striker");
+  await drag(striker, { x: striker.x + 28, y: striker.y - 8 });
   healthy();
 
   // 3. Switch to impacts, verify 250 ms fork forecast, canvas click, and Undo.

@@ -295,30 +295,43 @@ When a support breaks, a spring or grip on surviving material keeps its joint an
 
 A checkpoint captures installed connections and their current loads. Undo and Redo restore the complete world, including the spring settings and the material beneath both endpoints. A live setting must match the saved reading before restore.
 
-## Cut a moving tow
+## Fire a letterpress punch
 
-Lay out four buttons in a horizontal row with keys `guide`, `motor`, `sample` and `receiver`. Call `tow(world)` before their first fit. The guide stays fixed. The motor tows the sample along the rail toward the receiver.
+Fit three buttons side by side with keys `bed`, `letter` and `block`. Label them **Press**, `[ A ]` and `[   ]`. The letter is the moving punch. Its drive gives it a running start on a horizontal rail. The printing block starts 75 mm beyond the letter’s face, latched to the bed.
 
 ```ts
-import { drive, free, grab, hold, initial, point, rail, solid, weld, type Setup } from "@promptctl/motion";
+import {
+  drive, follow, free, grab, initial, observeTouches, point, rail, replace, solid, weld,
+  type Observation, type Setup,
+} from "@promptctl/motion";
 
-export function tow(w: Setup<string>) {
+export function typePress(w: Setup<string>) {
   const end = (key: string) => ({ key, at: point(0.5, 0.5) });
-  const slide = (key: string) => rail(end("guide"), end(key), { axis: "x" });
+  const slide = (key: string) => rail(end("bed"), end(key), { axis: "x" });
   const face = { friction: 0, restitution: 0 };
-  w.use(slide("motor"), slide("sample"), slide("receiver"),
-    free("sample"), grab("sample"), solid("sample", face),
-    initial("receiver", { offset: [0.06, 0] }), solid("receiver", face));
-  const stop = w.use(hold("receiver"));
-  const motor = w.use(drive("motor", { x: 0.002, y: 0 }));
-  const coupler = w.use(weld(end("motor"), end("sample")));
-  return { motor, coupler, stop };
+  w.use(observeTouches(), slide("letter"), grab("letter"), solid("letter", face),
+    free("block"), initial("block", { offset: [0.075, 0] }), solid("block", face));
+  const punch = w.use(drive("letter", { x: 0.001, y: 0 }));
+  const latch = w.use(weld(end("bed"), end("block")));
+  return {
+    coast: replace(punch, free("letter")),
+    retract: replace(punch, follow("letter")),
+    unlatch: replace(latch, slide("block")),
+  };
+}
+
+export function stamped(frame: Observation<string>) {
+  return frame.touches?.some(({ a, b }) =>
+    (a.key === "letter" && b.key === "block") ||
+    (b.key === "letter" && a.key === "block")) === true;
 }
 ```
 
-Save the three handles. After 0.2 seconds call `world.commit(replace(coupler))` to cut the tow. Reverse the motor with `world.commit(replace(motor, drive("motor", { x: -0.004, y: 0 })))`. The sample keeps moving toward the receiver. Try the reversal again from the same checkpoint with the coupler still attached. Both buttons turn back together.
+Call `const { coast, retract, unlatch } = typePress(world)` before the first fit. After 0.2 seconds of motion, save a checkpoint. Let the drive keep pressing until `stamped(frame)` first returns true. Change the block’s label to `[ A ]` and call `world.commit(retract)` to bring the punch home on its layout spring.
 
-`initial` adds an offset in metres only when material is first admitted. Here it leaves 60 mm for the sample to travel. Release the stop with `world.commit(replace(stop, free("receiver")))` and catch it at its current pose with `world.commit(replace(stop, hold("receiver")))`. The rail remains in place. Hold the motor too when the transfer ends.
+Try three forks of that checkpoint. Call `branch.commit(retract)` to reverse the punch before impact. The block stays blank. Try `branch.commit(unlatch)` to exchange the weld for a rail. Now the block slides away when the letter hits it. The `initial` offset applies only at admission, so changing the label or opening the latch keeps the current position.
+
+Finally, try `branch.commit(coast)` to switch off the drive. The punch keeps its momentum, but the solver can slow it across a tiny gap. Using `observeTouches()` lets the press wait for the two faces to touch before printing. A predictive impulse alone leaves the paper blank.
 
 - `rail(guide, carriage, { axis: "x" })` aligns the pieces and permits sliding along the guide’s local x axis. Use `"y"` for the other axis. The order matters.
 - `weld(a, b)` uses the points to select pieces and captures their relative pose when they attach. If either point loses its material, the weld releases. It takes the new pose when both points return. `pivot(a, b)` brings the two material points together and allows rotation. `cord(a, b, { length: 0.08 })` pulls only at the 80 mm limit.
@@ -470,7 +483,7 @@ World coordinates are metres right and down from the fit origin. One metre spans
 
 Use `wind({ x, y })` to prescribe velocity instead of installing the field and fans. Outside a field this velocity also supplies the ambient gas, which defaults to still air. Removing the field and its fans isolates populations aerodynamically while preserving their gravity and contacts.
 
-The open field covers columns × rows from the world origin. Choose spacing small enough to resolve the obstacles and passages. A rigid `solid` intercepts links between cell centres. A feature missing every link has no resolved surface. Depth defaults to 0.16 m, density to 1.2 kg/m³ and isothermal pressure wave speed to 2.5 m/s, the compressible gas used in the Crosswind study. Each camera reads the same completed field through `frame.air?.at([x, y])`.
+The open field covers columns × rows from the world origin. Choose spacing small enough to resolve the obstacles and passages. A rigid `solid` intercepts links between cell centres. A feature missing every link has no resolved surface. Depth defaults to 0.16 m, density to 1.2 kg/m³ and isothermal pressure wave speed to 2.5 m/s. Each camera reads the same completed field through `frame.air?.at([x, y])`.
 
 `frame.particles` holds surviving batches in installation order with packed position and velocity pairs. Each thermal batch shares its particle batch ID. `frame.gas` reports prescribed reactions, drag dissipation and particle exports. `frame.air` reports current gas mass, momentum and moment about the origin. Since the previous sample, fan and support impulses enter the gas, particle and mobile solid impulses leave it, and exports cross open edges. Work is in joules. Sampling drains these interval totals once for all cameras.
 

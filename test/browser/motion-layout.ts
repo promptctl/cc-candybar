@@ -51,11 +51,12 @@ declare const caller: Pick<
     load: { set(n: number): void };
     modulus: { set(n: number): void };
   };
-  tow(w: Setup<string>): {
-    motor: Installation<string>;
-    coupler: Installation<string>;
-    stop: Installation<string>;
+  typePress(w: Setup<string>): {
+    coast: Operation<string>;
+    retract: Operation<string>;
+    unlatch: Operation<string>;
   };
+  stamped(frame: Observation<string>): boolean;
   heatRow(w: Setup<string>): {
     ambient: { set(n: number): void };
     sparks: import("../../packages/motion/src/index").Population;
@@ -853,7 +854,7 @@ async function packedRow(device: Device) {
     );
     settle(clock, name + " after activation");
     moveStop(name, world, clock, render);
-    await transferSample(name, world, clock, root, render);
+    await printLetter(name, world, clock, root, render);
     await bendGate(name, world, clock, root, render);
   }
   ui.dispose();
@@ -928,9 +929,9 @@ async function bendGate(
   );
 }
 
-// Exercise the README's actual handles in both layouts. All three trials
-// start with the same loaded tow. Only the named connection changes.
-async function transferSample(
+// [LAW:behavior-not-structure] The same punch can print, miss, or shift
+// the block. Compare the README's operations from one moving checkpoint.
+async function printLetter(
   name: string,
   world: World<string>,
   clock: ReturnType<typeof handClock>,
@@ -938,124 +939,161 @@ async function transferSample(
   render: (jobs: Job[]) => void,
 ) {
   const actions: string[] = [];
-  const { motor, coupler, stop } = caller.tow(world);
-  render([
-    job("guide", "Track"),
-    job("motor", "Drive"),
-    job("sample", "Cargo", actions),
-    job("receiver", "Catch"),
-  ]);
+  const impressions: string[] = [];
+  const { coast, retract, unlatch } = caller.typePress(world);
+  const letter = "[ A ]";
+  const draw = (ink: string) =>
+    render([
+      job("bed", "Press"),
+      job("letter", letter, actions),
+      job("block", ink, impressions),
+    ]);
+  draw("[   ]");
   // Let the browser deliver the new buttons' initial ResizeObserver fit
   // before the hand clock paints the action that will receive the click.
   await nextFrame();
   await nextFrame();
   clock.turn(0);
-  const position = () => part(world, "sample").centre;
-  const atSample = () =>
-    local(root, position()[0] * 1000, position()[1] * 1000);
+  const punch = () => part(world, "letter");
+  const at = ({ centre: [x, y] }: Piece<string>) =>
+    local(root, x * 1000, y * 1000);
+  const home = punch().centre[0];
+  const destination = part(world, "block").centre[0];
+  // A weld under pressure can flex slightly. Measure print registration
+  // in the host's CSS pixels, including on the restored stroke.
+  const shift = (block: Piece<string>) =>
+    Math.round((block.centre[0] - destination) * api.pixelsPerMetre);
   clock.turn(100);
   clock.turn(100);
-  const speed = part(world, "sample").velocity[0];
-  const destination = part(world, "receiver").centre[0];
+  const speed = punch().velocity[0];
   check(
-    speed > 0.04 && frame(world).driveWork > 0,
-    name + " did not tow the sample",
+    speed > 0.04 && frame(world).driveWork > 0 && !caller.stamped(frame(world)),
+    name + " failed to accelerate the punch across the gap",
   );
-  await click(atSample());
+  await click(at(punch()));
   clock.turn(0);
-  check(
-    actions.join() === "Cargo",
-    name + " could not activate the moving sample",
-  );
+  check(actions.join() === letter, name + " missed the moving letter");
   const saved = world.checkpoint();
-  const cut = api.replace(coupler),
-    reverse = api.replace(motor, api.drive("motor", { x: -0.004, y: 0 }));
-  const release = api.replace(stop, api.free("receiver"));
-  function trial(...edits: Array<Operation<string>>) {
+  function trial(edit?: Operation<string>) {
     const branch = saved.fork();
     try {
-      branch.commit(reverse, ...edits);
-      const sample = branch
-        .advance(0.2)
-        .pieces.find((p) => p.key === "sample")!;
-      const end = branch.advance(0.9);
-      const receiver = end.pieces.find((p) => p.key === "receiver")!;
+      if (edit) branch.commit(edit);
+      const flight = branch.advance(0.2);
+      check(
+        !caller.stamped(flight),
+        name + " stamped before reaching the block",
+      );
+      const end = branch.advance(0.5);
       return {
-        sample,
-        receiver,
-        struck: end.contacts.some((c) => c.normalImpulse > 0),
+        punch: flight.pieces.find((p) => p.key === "letter")!,
+        block: end.pieces.find((p) => p.key === "block")!,
+        printed: caller.stamped(end),
+        struck: end.contacts.some(
+          (c) =>
+            c.normalImpulse > 0 &&
+            [c.a.key, c.b.key].sort().join(":") === "block:letter",
+        ),
       };
     } finally {
       branch.dispose();
     }
   }
-  const intact = trial(),
-    loose = trial(cut),
-    movable = trial(cut, release);
+  const miss = trial(retract),
+    print = trial(),
+    slide = trial(unlatch),
+    free = trial(coast);
   check(
-    intact.sample.velocity[0] < 0,
-    name + " lost the rigid attachment on reversal",
+    miss.punch.velocity[0] < 0 && !miss.printed && !miss.struck,
+    name + " printed with the punch retracted",
   );
   check(
-    Math.abs(loose.sample.velocity[0] - speed) < 1e-5,
+    Math.abs(free.punch.velocity[0] - speed) < 1e-5,
     name + " changed coasting momentum",
   );
   check(
-    loose.struck && loose.receiver.centre[0] === destination,
-    name + " missed the pinned stop",
+    print.struck && print.printed && shift(print.block) === 0,
+    name + " missed the latched block " + JSON.stringify(print),
   );
   check(
-    movable.struck && movable.receiver.centre[0] > destination + 0.001,
-    name + " failed to push the released stop",
+    slide.struck && slide.printed && shift(slide.block) > 1,
+    name + " failed to push the unlatched block " + JSON.stringify(slide),
   );
 
   const history = world.record({ limit: 1 });
-  world.commit(cut);
+  world.commit(coast);
   history.undo();
   clock.turn(100);
-  check(
-    part(world, "sample").velocity[0] > speed,
-    name + " undo left the sample loose",
-  );
+  check(punch().velocity[0] > speed, name + " undo lost the punch drive");
   history.redo();
   clock.turn(0);
-  check(
-    part(world, "sample").velocity[0] === speed,
-    name + " redo kicked the sample",
-  );
+  check(punch().velocity[0] === speed, name + " redo kicked the letter");
   history.dispose();
-  world.commit(reverse);
   clock.turn(100);
   clock.turn(100);
   check(
-    JSON.stringify(part(world, "sample")) === JSON.stringify(loose.sample),
-    name + " diverged from the cut fork",
+    JSON.stringify(punch()) === JSON.stringify(free.punch),
+    name + " diverged from the coasting fork",
+  );
+  world.restore(saved);
+  world.commit(unlatch);
+  clock.turn(100);
+  clock.turn(100);
+  check(
+    JSON.stringify(punch()) === JSON.stringify(slide.punch),
+    name + " diverged from the unlatched fork",
+  );
+  for (let i = 0; i < 5 && !caller.stamped(frame(world)); i++) clock.turn(100);
+  check(caller.stamped(frame(world)), name + " missed the live impression");
+  draw(letter);
+  world.commit(retract);
+  clock.turn(100);
+  const block = part(world, "block");
+  check(shift(block) > 1, name + " left the block latched");
+  await click(at(block));
+  check(
+    impressions.join() === letter,
+    name + " lost the imprint on the moving block",
   );
   world.restore(saved);
   saved.dispose();
-  world.commit(reverse);
+  world.commit(retract);
   clock.turn(100);
   clock.turn(100);
   check(
-    JSON.stringify(part(world, "sample")) === JSON.stringify(intact.sample),
-    name + " failed to restore the tow",
+    JSON.stringify(punch()) === JSON.stringify(miss.punch),
+    name + " failed to restore the loaded press",
   );
 
-  // The rail still acts through the exchange of supports and a real grab.
-  world.commit(cut, api.replace(motor, api.hold("motor")));
+  world.commit(coast);
   clock.turn(0);
-  const [x, y] = position();
-  const hand = await hold(clock, atSample());
+  const [x, y] = punch().centre;
+  const hand = await hold(clock, at(punch()));
   await hand.move(18, 20);
   clock.turn(80);
   check(
-    position()[0] > x + 0.005 && Math.abs(position()[1] - y) < 0.001,
-    name + " lost its rail during the pull",
+    punch().centre[0] > x + 0.005 && Math.abs(punch().centre[1] - y) < 0.001,
+    name + " lost the punch rail during the pull",
   );
+  // Press through the 75 mm gap by hand. Keep the grip until the letter
+  // bears on the block, since a predicted collision can still leave a gap.
+  await hand.move(95, 20);
+  for (let i = 0; i < 10 && !caller.stamped(frame(world)); i++) clock.turn(50);
+  check(caller.stamped(frame(world)), name + " hand stroke missed the block");
   await hand.release();
-  check(actions.join() === "Cargo", name + " replayed an action " + actions);
-  for (let i = 0; i < 40 && clock.pending(); i++) clock.turn(100);
-  check(!clock.pending(), name + " kept running after contact");
+  check(
+    actions.length === 1 && impressions.length === 1,
+    name + " replayed an action",
+  );
+  world.commit(retract);
+  settle(clock, name + " on the return stroke");
+  check(
+    Math.abs(punch().centre[0] - home) < 0.001,
+    name + " punch did not return to its seat",
+  );
+  check(
+    shift(part(world, "block")) === 0,
+    name + " failed to restore the latch",
+  );
 }
 
 function moveStop(
@@ -2204,13 +2242,9 @@ function solidVane(device: Device) {
   close(intact, loose);
 }
 
-// [LAW:behavior-not-structure] Exercise the combined P07a–P07e systems from one
-// physical cause in both RichJS and React: refit a rail-guided support towing a
-// welded deformable elastic strap and spring-damped load under a live drive,
-// interrupt with a pointer grip while keeping live ink readable and actionable,
-// release across a gap into solid contact, verify sustained resting touches once
-// impulses cease, wake on force retune, and restore mid-motion while preserving
-// subsequent mass transfers, deformations, and contacts.
+// [LAW:behavior-not-structure] Press a type die against the platen through a
+// compliant pad. Interrupt the stroke by hand, then replay the addition of
+// stock through impact in each layout.
 async function combinedSystems(device: Device) {
   const bar = host(600, 120),
     panel = host(600, 168);
@@ -2247,118 +2281,117 @@ async function combinedSystems(device: Device) {
     const removeRules = world.use(
       api.observeTouches(),
       api.hold("guide", { speed: 0.3 }),
-      api.rail(end("guide"), end("carrier"), { axis: "x" }),
-      api.rail(end("guide"), end("load"), { axis: "x" }),
-      api.drive("carrier", { x: force, y: 0 }),
-      api.grab("carrier"),
-      api.material("strap", {
+      api.rail(end("guide"), end("ram"), { axis: "x" }),
+      api.rail(end("guide"), end("die"), { axis: "x" }),
+      api.drive("ram", { x: force, y: 0 }),
+      api.grab("ram"),
+      api.material("pad", {
         density: 1,
         cuts: [],
         elastic: { depth: 0.005, modulus: 160000, drag: 32, maxStrain: 0.25 },
       }),
-      api.weld(end("carrier", 0.95, 0.5), end("strap", 0, 0.5)),
-      api.weld(end("strap", 0.98, 0.5), end("load", 0.05, 0.5)),
-      api.spring(end("carrier", 0.8, 0.5), end("load", 0.2, 0.5), {
+      api.weld(end("ram", 0.95, 0.5), end("pad", 0, 0.5)),
+      api.weld(end("pad", 0.98, 0.5), end("die", 0.05, 0.5)),
+      api.spring(end("ram", 0.8, 0.5), end("die", 0.2, 0.5), {
         stiffness: 1.8,
         damping: 0.16,
         length: 0.06,
       }),
-      api.damper(end("carrier", 0.5, 0.5), end("load", 0.5, 0.5), {
+      api.damper(end("ram", 0.5, 0.5), end("die", 0.5, 0.5), {
         damping: 0.14,
       }),
-      api.free("load"),
-      api.solid("load", surface),
-      api.initial("stop", { offset: [0.035, 0] }),
-      api.hold("stop", { speed: 0.3 }),
-      api.solid("stop", surface),
+      api.free("die"),
+      api.solid("die", surface),
+      api.initial("platen", { offset: [0.035, 0] }),
+      api.hold("platen", { speed: 0.3 }),
+      api.solid("platen", surface),
     );
-    const jobs = (carrierLabel: string, stopLabel = "Stop") => [
+    const jobs = (ramLabel: string, platenLabel = "Base") => [
       job("guide", "Track", actions),
-      job("carrier", carrierLabel, actions),
-      job("strap", "Flex", actions),
-      job("load", "Payload", actions),
-      job("stop", stopLabel, actions),
+      job("ram", ramLabel, actions),
+      job("pad", "Foam", actions),
+      job("die", "Type  A", actions),
+      job("platen", platenLabel, actions),
     ];
-    render(jobs("Drive 1"));
+    render(jobs("Press 1"));
     await nextFrame();
     await nextFrame();
     clock.turn(0);
     check(
-      !hasTouch("load:stop"),
-      name + " reported load:stop touch across the initial 35 mm gap",
+      !hasTouch("die:platen"),
+      name + " reported die contact across the initial 35 mm gap",
     );
 
-    const startX = part(world, "carrier").centre[0];
+    const gap = () =>
+      part(world, "die").centre[0] - part(world, "ram").centre[0];
+    const startX = part(world, "ram").centre[0];
+    const relaxed = gap();
     clock.turn(48);
-    const deformed = frame(world).deformations.find((d) => d.key === "strap");
+    const deformed = frame(world).deformations.find((d) => d.key === "pad");
     check(
-      part(world, "carrier").centre[0] > startX + 0.002 &&
+      part(world, "ram").centre[0] > startX + 0.002 &&
+        gap() < relaxed &&
         frame(world).driveWork > 0 &&
         Boolean(deformed && deformed.strain > 0 && deformed.energy > 0),
-      name +
-        " did not advance and deform the welded elastic strap under live drive",
+      name + " did not compress the cushion behind the die",
     );
 
-    // Refit carrier width and label under the live drive; verify current ink is
-    // painted and clickable while moving.
-    render(jobs("Driven 2"));
+    // Refit the ram under pressure. Its new lettering must stay clickable.
+    render(jobs("Punch 02"));
     await nextFrame();
     clock.turn(24);
-    const carrierMid = part(world, "carrier").centre;
+    const ramMid = part(world, "ram").centre;
     check(
-      pixel(root, carrierMid[0] * 1000, carrierMid[1] * 1000)[3]! > 200,
-      name + " lost painted ink on the refitted driven support",
+      pixel(root, ramMid[0] * 1000, ramMid[1] * 1000)[3]! > 200,
+      name + " lost painted ink on the refitted punch",
     );
-    await click(local(root, carrierMid[0] * 1000, carrierMid[1] * 1000));
+    await click(local(root, ramMid[0] * 1000, ramMid[1] * 1000));
     clock.turn(0);
     check(
-      actions.at(-1) === "Driven 2",
+      actions.at(-1) === "Punch 02",
       name + " lost live action after refit under drive: " + actions,
     );
 
-    // Interrupt with a pointer grip pulling carrier back against the drive,
-    // then release toward stop and capture a mid-motion checkpoint.
-    const gripStart = part(world, "carrier").centre;
+    // Interrupt with a pointer grip blocking the ram against the drive,
+    // then release toward the platen and capture a mid-motion checkpoint.
+    const gripStart = part(world, "ram").centre;
     const hand = await hold(
       clock,
       local(root, gripStart[0] * 1000, gripStart[1] * 1000),
     );
     await hand.move(-28, 0);
     clock.turn(24);
-    const pulledX = part(world, "carrier").centre[0];
-    check(
-      pulledX < gripStart[0],
-      name + " grip did not interrupt the driven support",
-    );
+    const pulledX = part(world, "ram").centre[0];
+    check(pulledX < gripStart[0], name + " grip did not interrupt the ram");
     await hand.release();
     clock.turn(12);
     const saved = world.checkpoint();
 
     function advanceWithTransfer() {
       world.commit(
-        api.transfer("load", { add: { from: "hopper", mass: 0.0006 } }),
+        api.transfer("die", { add: { from: "hopper", mass: 0.0006 } }),
       );
-      let struckStop = false;
+      let struckPlaten = false;
       let supplied = 0;
       for (let step = 0; step < 14; step++) {
         clock.turn(50);
         const current = frame(world);
         for (const ex of current.exchanges)
-          if (ex.key === "load" && ex.incoming?.source === "hopper")
+          if (ex.key === "die" && ex.incoming?.source === "hopper")
             supplied += ex.incoming.mass;
         if (
           current.contacts.some(
             (c) =>
               c.normalImpulse > 0 &&
-              [c.a.key, c.b.key].sort().join(":") === "load:stop",
+              [c.a.key, c.b.key].sort().join(":") === "die:platen",
           )
         )
-          struckStop = true;
+          struckPlaten = true;
       }
       return {
         supplied,
-        struckStop,
-        touchingStop: hasTouch("load:stop"),
+        struckPlaten,
+        touchingPlaten: hasTouch("die:platen"),
         pieces: JSON.stringify(frame(world).pieces),
         deformations: JSON.stringify(frame(world).deformations),
         touches: JSON.stringify(frame(world).touches),
@@ -2368,51 +2401,44 @@ async function combinedSystems(device: Device) {
 
     const firstRun = advanceWithTransfer();
     check(
-      firstRun.struckStop &&
-        firstRun.touchingStop &&
+      firstRun.struckPlaten &&
+        firstRun.touchingPlaten &&
         Math.abs(firstRun.supplied - 0.0006) < 1e-9,
       name +
         " missed contact, touch, or transfer after grip release " +
         JSON.stringify(firstRun),
     );
 
-    // Settle the driven support, welded elastic strap, and load against the stop;
-    // verify sustained resting touch with zero impulse events, idle click, and wake on force retune.
+    // The die still touches the platen after the last impulse. Clicking the
+    // ram leaves it asleep until a change of force starts the return stroke.
     for (let i = 0; i < 80 && clock.pending(); i++) clock.turn(80);
-    check(
-      !clock.pending(),
-      name +
-        " combined driven support, elastic strap, and load did not settle to rest",
-    );
+    check(!clock.pending(), name + " press did not settle to rest");
     world.retry();
     clock.turn(0);
     check(
       !clock.pending() &&
         frame(world).contacts.length === 0 &&
-        hasTouch("load:stop"),
+        hasTouch("die:platen"),
       name + " lost sustained resting touch after solver impulses ceased",
     );
-    const resting = part(world, "carrier").centre;
+    const resting = part(world, "ram").centre;
     await click(local(root, resting[0] * 1000, resting[1] * 1000));
     check(
-      actions.at(-1) === "Driven 2" && !clock.pending(),
+      actions.at(-1) === "Punch 02" && !clock.pending(),
       name + " resting click failed or woke idle world",
     );
     force.set(-0.024);
     check(
       clock.pending() === 1,
-      name + " retuning drive force did not wake the resting support",
+      name + " retuning drive force did not wake the ram",
     );
     clock.turn(36);
-    check(
-      part(world, "carrier").velocity[0] < 0,
-      name + " woken support did not reverse",
-    );
+    check(part(world, "ram").velocity[0] < 0, name + " ram did not reverse");
 
     // Update live ink (same geometry) and return force to the saved reading,
     // then restore mid-motion and verify subsequent transfer, deformation, contact, touch, and live action.
     const actionsBeforeRestore = actions.length;
-    render(jobs("Driven 3"));
+    render(jobs("Punch 03"));
     await nextFrame();
     clock.turn(0);
     force.set(0.032);
@@ -2420,8 +2446,8 @@ async function combinedSystems(device: Device) {
     saved.dispose();
     const replayed = advanceWithTransfer();
     check(
-      replayed.struckStop &&
-        replayed.touchingStop &&
+      replayed.struckPlaten &&
+        replayed.touchingPlaten &&
         replayed.supplied === firstRun.supplied &&
         replayed.simulated === firstRun.simulated &&
         replayed.pieces === firstRun.pieces &&
@@ -2430,14 +2456,12 @@ async function combinedSystems(device: Device) {
       name +
         " mid-motion restore diverged across subsequent transfer, deformation, and contact",
     );
-    const restoredCarrier = part(world, "carrier").centre;
-    await click(
-      local(root, restoredCarrier[0] * 1000, restoredCarrier[1] * 1000),
-    );
+    const restoredRam = part(world, "ram").centre;
+    await click(local(root, restoredRam[0] * 1000, restoredRam[1] * 1000));
     clock.turn(0);
     check(
       actions.length === actionsBeforeRestore + 1 &&
-        actions.at(-1) === "Driven 3",
+        actions.at(-1) === "Punch 03",
       name +
         " post-restore click replayed history or missed current ink action: " +
         actions,

@@ -111,13 +111,12 @@ function throwTank() {
 function interventions() {
   const moving = tank(initial);
   for (let i = 0; i < 28; i++) moving.step();
-  const v = moving.body.linvel();
-  moving.cut();
+  const before = moving.vessel.angvel();
+  moving.spin(1);
   check(
-    Math.abs(v.x) > 0.1 && v.x === moving.body.linvel().x && !moving.joint,
-    "cut lost the swing",
+    moving.body.angvel() > 9.99 && moving.vessel.angvel() < before,
+    "missing wheel or stator impulse",
   );
-  for (let i = 0; i < 70; i++) moving.step();
 
   let retreat = Math.abs(moving.vessel.linvel().x);
   while (!moving.idle && moving.tick < 1500) {
@@ -125,7 +124,7 @@ function interventions() {
     retreat = Math.max(retreat, Math.abs(moving.vessel.linvel().x));
   }
   check(retreat > 0.003, "missing lateral reaction");
-  check(moving.idle, "cut failed to settle");
+  check(moving.idle, "wheel failed to settle");
   const rest = moving.tick;
   moving.step();
   check(moving.tick === rest, "idle stepped");
@@ -157,32 +156,38 @@ function interventions() {
   for (let i = 0; i < 60; i++) solid.step();
   check(solid.vessel.rotation() > 0.4, "two grips did not turn the tank");
   solid.dispose();
-  function drop(payload: "drop" | "miss", rho: number) {
-    const t = tank({ load: "water", payload, density: rho });
-    let min = Infinity,
-      peak = 0;
-    for (let i = 0; i < 180; i++) {
-      t.step();
-      min = Math.min(min, t.body.translation().y);
-      peak = Math.max(peak, ...t.positions()!.filter((_, i) => i % 2 === 1));
-    }
+  // [LAW:verifiable-goals] Reversal changes current direction. A raised rotor still
+  // kicks the tank but its paddles cannot push the water directly.
+  function sweep(axle: "skim" | "clear", rho: number, direction: -1 | 1) {
+    const t = tank({ load: "water", axle, density: rho });
+    for (let i = 0; i < 28; i++) t.step();
+    t.spin(direction);
+    for (let i = 0; i < 25; i++) t.step();
+    const fluid = t.liquid!;
+    const v = fluid.pipeline.velocities(fluid.id);
+    let speed = 0;
+    for (let i = 0; i < v.length; i += 2) speed += v[i]!;
+    const sample = { flow: (2 * speed) / v.length, spin: t.body.angvel() };
     t.dispose();
-    return { min, peak };
+    return sample;
   }
-  const light = drop("drop", 400),
-    heavy = drop("drop", 1750),
-    miss = drop("miss", 1750);
+  const forward = sweep("skim", 1750, 1),
+    reverse = sweep("skim", 1750, -1),
+    light = sweep("skim", 400, 1),
+    clear = sweep("clear", 1750, 1);
   check(
-    light.min > heavy.min + 0.1 &&
-      heavy.peak > miss.peak + 0.15 &&
-      miss.peak < 0.55,
-    "depth and displacement controls",
+    forward.flow > 0.1 && reverse.flow < -0.1 && Math.abs(clear.flow) < 0.04,
+    "missing directional current",
   );
-  return { rest, retreat, spray, returned, light, heavy, miss };
+  check(
+    clear.spin > forward.spin + 1 && forward.spin > light.spin + 1,
+    "water drag and inertia",
+  );
+  return { rest, retreat, spray, returned, forward, reverse, light, clear };
 }
 
 async function profile(load: Load) {
-  const t = tank({ ...initial, load, payload: "drop" }),
+  const t = tank({ ...initial, load }),
     { pipeline, id } = t.liquid!;
   const canvas = document.querySelector("canvas")!;
   const painter = view(canvas),
@@ -197,7 +202,7 @@ async function profile(load: Load) {
   const prepare = performance.now() - before;
   pipeline.setTiming(true);
   const rows: number[][] = [];
-  let impact = 0;
+  const pulse = 28;
   const gl = canvas.getContext("webgl2")!;
   const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
   const queries: WebGLQuery[] = [];
@@ -211,6 +216,7 @@ async function profile(load: Load) {
       queries.push(query);
       gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
     }
+    if (i === pulse) t.spin(1);
     const a = performance.now();
     let boundary = 0,
       solver = 0;
@@ -237,7 +243,6 @@ async function profile(load: Load) {
       now - last,
     ]);
     last = now;
-    if (!impact && t.body.linvel().y > -9.81 * t.tick * dt + 0.01) impact = i;
   }
   const gpu = queries
     .filter((q) => gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE))
@@ -245,7 +250,7 @@ async function profile(load: Load) {
   if (timer && gl.getParameter(timer.GPU_DISJOINT_EXT)) gpu.length = 0;
   for (const q of queries) gl.deleteQuery(q);
   const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const busy = rows.slice(impact + 1);
+  const busy = rows.slice(pulse + 1);
   const means = rows[0]!.map((_, i) => mean(busy.map((r) => r[i]!)));
   const p95 = busy.map((r) => r[0]!).sort((a, b) => a - b)[
     Math.floor(0.95 * busy.length)
@@ -263,9 +268,9 @@ async function profile(load: Load) {
     count,
     prepare,
     idleTick: t.idle ? t.tick : null,
-    impact,
+    pulse,
     start: rows[0]![0],
-    first: rows[impact],
+    first: rows[pulse],
     busy: means,
     p95,
     gpu: gpu.length ? mean(gpu) : null,
@@ -273,7 +278,6 @@ async function profile(load: Load) {
   graph.dispose();
   painter.dispose();
   t.dispose();
-  check(impact > 30 && impact < 100, "unobserved first impact");
   return result;
 }
 

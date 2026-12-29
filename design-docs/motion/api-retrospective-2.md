@@ -66,7 +66,7 @@ Freezing the old ink also gives us an honest answer for text on debris. A chip c
 
 ### A command can have several legitimate endings
 
-[Cutting the tow](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-constraints.test.ts) ends its constraint. The shuttle and [water](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-liquid.test.ts) keep moving. [Removing the nozzle](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-particles.test.ts) stops future launches. Airborne grains continue. A renderer switch adds another distinction. The new reading can work while the aftermath is visible.
+Ending the drive on the [letterpress punch](../../packages/motion/README.md#fire-a-letterpress-punch) leaves the letter moving. The block receives its mark only on contact. [Removing the nozzle](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-particles.test.ts) stops future launches. Airborne grains continue. A renderer switch adds another distinction. The new reading can work while the aftermath is visible.
 
 I’d avoid one `finished` promise for all three. A caller waiting to use the control cares about successful presentation. A recorder waiting to capture the last ember cares about rest. An application closing a panel cares about disposal. The library should let the author ask the relevant question without walking a list of particle systems.
 

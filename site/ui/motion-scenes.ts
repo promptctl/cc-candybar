@@ -7,14 +7,12 @@ import {
   deposit,
   drive,
   environment,
-  events,
   follow,
   free,
   grab,
   heat,
   hold,
   impulse,
-  kick,
   lamp,
   material,
   pivot,
@@ -33,7 +31,6 @@ import {
   type Contact,
   type Exchange,
   type Frame,
-  type Impulse,
   type Observation,
   type Operation,
   type Recording,
@@ -599,76 +596,75 @@ function createElasticScene(): SceneRuntime {
   };
 }
 
-type CouplerKind = "spring" | "cord" | "pivot" | "weld" | "none";
-const couplerChoices: ReadonlyArray<{ value: CouplerKind; label: string }> = [
+const mounts = [
   { value: "spring", label: "Spring + damper" },
-  { value: "cord", label: "Cord (45 mm)" },
+  { value: "cord", label: "Twin cords" },
   { value: "pivot", label: "Pivot" },
   { value: "weld", label: "Weld" },
-  { value: "none", label: "Uncoupled" },
-];
+  { value: "layout", label: "Layout spring" },
+] as const;
+type Mount = (typeof mounts)[number]["value"];
 
 function createJointsScene(): SceneRuntime {
-  type Key = "leftStop" | "guide" | "carriage" | "rightStop" | "bob";
+  type Key = "stop" | "striker" | "bracket" | "plate" | "bumper";
   const keys: readonly Key[] = [
-    "leftStop",
-    "guide",
-    "carriage",
-    "rightStop",
-    "bob",
+    "stop",
+    "striker",
+    "bracket",
+    "plate",
+    "bumper",
   ];
   const state = observable({
-    driveMn: 18,
-    coupler: "spring" as CouplerKind,
+    returnMn: 5,
+    mount: "spring" as Mount,
     stiffness: 1.8,
-    damping: 0.06,
+    damping: 0.03,
   });
-  const driveN = observe(() => state.driveMn / 1000);
-  const coupler = observe(() => state.coupler);
+  const pull = observe(() => -state.returnMn / 1000);
+  const mount = observe(() => state.mount);
   const stiffness = observe(() => state.stiffness);
   const damping = observe(() => state.damping);
-  const surface = { friction: 0.25, restitution: 0.05 };
+  const surface = { friction: 0.12, restitution: 0.55 };
 
   return {
     id: "joints",
-    eyebrow: "Scene 02 · Rail drive, couplers & pointer grip",
-    title: "Rail, coupler & grip",
+    eyebrow: "Scene 02 · Impact, recoil & suspension",
+    title: "Strike the plate",
     summary:
-      "A rail-mounted carriage pushes under continuous horizontal force between solid stops while towing a suspended bob through a live-switchable spring+damper, cord, pivot, or weld.",
+      "Fire a striker down a rail. The blow swings a suspended plate toward the bumper while a steady pull returns the striker to its stop.",
     notes: [
       {
-        title: "Sleep against a stop",
-        body: "Leave Rail drive pushing into Stop R until the bench reports At rest, then click Shift stop. The retained Rapier drive wakes and carries the carriage to the new stop.",
+        title: "Compare the rebound",
+        body: "Fire once on springs. When the plate settles, switch to a weld and fire again. Each shot resets the impulse totals and the largest tilt seen on screen.",
       },
       {
-        title: "Live coupler switching",
-        body: "Switch among Spring + damper, Cord, Pivot, Weld and Uncoupled without resetting the world, or retune spring stiffness and damping while the bob swings.",
+        title: "Tune the suspension",
+        body: "Tap the plate off-centre or drag it by one end. Try twin cords or a pivot, then change the damping while it swings. Layout spring returns the plate to its original seat.",
       },
       {
-        title: "Direct pointer grab",
-        body: "Grab and drag either Carriage or Bob directly on the RichJS strip or React panel to feel the rail constraint and active coupler pull back.",
+        title: "Change the run-up",
+        body: "After the striker settles, move its stop back. The return pull draws it to the new stop. Increase the pull until the same shot falls short.",
       },
     ],
     knobs: [
       {
         kind: "slider",
-        id: "rail-drive",
-        label: "Rail drive",
-        min: -40,
-        max: 40,
-        step: 2,
-        read: () => state.driveMn,
-        format: (v) => `${v >= 0 ? "+" : ""}${v} mN`,
-        write: (v) => runInAction(() => void (state.driveMn = v)),
+        id: "return-pull",
+        label: "Return pull",
+        min: 2,
+        max: 28,
+        step: 1,
+        read: () => state.returnMn,
+        format: (v) => `${v} mN`,
+        write: (v) => runInAction(() => void (state.returnMn = v)),
       },
       {
         kind: "choice",
-        id: "coupler-kind",
-        label: "Coupler",
-        options: couplerChoices,
-        read: () => state.coupler,
-        write: (v) =>
-          runInAction(() => void (state.coupler = v as CouplerKind)),
+        id: "plate-mount",
+        label: "Plate mount",
+        options: mounts,
+        read: () => state.mount,
+        write: (v) => runInAction(() => void (state.mount = v as Mount)),
       },
       {
         kind: "slider",
@@ -694,87 +690,91 @@ function createJointsScene(): SceneRuntime {
       },
     ],
     subscribeKnobs: (listener) =>
-      subscribeReadings([driveN, coupler, stiffness, damping], listener),
+      subscribeReadings([pull, mount, stiffness, damping], listener),
     mountRevision: () => "joints",
     mountBench: bindBench<Key>((onError) => {
-      const kicks = events<Impulse>();
-      const cLeft = { key: "carriage" as const, at: point(0.15, 0.85) };
-      const cMid = { key: "carriage" as const, at: point(0.5, 0.85) };
-      const cRight = { key: "carriage" as const, at: point(0.85, 0.85) };
-      const bLeft = { key: "bob" as const, at: point(0.15, 0.15) };
-      const bMid = { key: "bob" as const, at: point(0.5, 0.15) };
-      const bRight = { key: "bob" as const, at: point(0.85, 0.15) };
-      const bBottomLeft = { key: "bob" as const, at: point(0.15, 0.85) };
-      const bBottomRight = { key: "bob" as const, at: point(0.85, 0.85) };
+      const bracket = (u: number) => ({
+        key: "bracket" as const,
+        at: point(u, 0.95),
+      });
+      const plate = (u: number, v = 0.05) => ({
+        key: "plate" as const,
+        at: point(u, v),
+      });
+      const centre = point(0.5, 0.5);
 
       return {
         keys,
         setup(w) {
+          // [LAW:composability] Only contact transmits the shot. Each mount
+          // joins the plate to the fixed bracket independently of the rail.
           w.use(
-            hold("leftStop", { speed: 0.35 }),
-            solid("leftStop", surface),
-            hold("guide", { speed: 0.35 }),
-            hold("rightStop", { speed: 0.35 }),
-            solid("rightStop", surface),
-            drive("carriage", { x: driveN, y: 0 }),
+            hold("stop", { speed: 0.35 }),
+            solid("stop", { friction: 0, restitution: 0 }),
+            hold("bracket"),
+            hold("bumper"),
+            solid("bumper", surface),
+            drive("striker", { x: pull, y: 0 }),
             rail(
-              { key: "guide", at: point(0.5, 0.5) },
-              { key: "carriage", at: point(0.5, 0.5) },
+              { key: "stop", at: centre },
+              { key: "striker", at: centre },
               { axis: "x" },
             ),
-            solid("carriage", surface),
-            grab("carriage"),
-            grab("bob"),
-            kick("bob", kicks),
+            solid("striker", surface),
+            grab("striker"),
+            solid("plate", surface),
+            grab("plate"),
           );
-          // [LAW:types-are-the-program] Pair bob's drive with its coupler in one
-          // selector so uncoupling seats bob cleanly rather than dropping forever.
-          w.select(coupler, (kind): ReadonlyArray<Rule<Key>> => {
+          w.select(mount, (kind): ReadonlyArray<Rule<Key>> => {
+            // The lower corners move along the dampers as the plate pivots.
+            const dampers = [
+              damper(bracket(0.15), plate(0.85, 0.95), { damping }),
+              damper(bracket(0.85), plate(0.15, 0.95), { damping }),
+            ];
             switch (kind) {
               case "spring":
                 return [
-                  free("bob"),
-                  spring(cLeft, bLeft, { stiffness, damping, length: 0.03 }),
-                  spring(cRight, bRight, { stiffness, damping, length: 0.03 }),
-                  damper(cLeft, bRight, { damping }),
-                  damper(cRight, bLeft, { damping }),
+                  free("plate"),
+                  spring(bracket(0.15), plate(0.15), {
+                    stiffness,
+                    damping,
+                    length: 0.006,
+                  }),
+                  spring(bracket(0.85), plate(0.85), {
+                    stiffness,
+                    damping,
+                    length: 0.006,
+                  }),
+                  ...dampers,
                 ];
               case "cord":
                 return [
-                  free("bob"),
-                  cord(cLeft, bLeft, { length: 0.042 }),
-                  cord(cRight, bRight, { length: 0.042 }),
-                  damper(cLeft, bRight, { damping }),
-                  damper(cRight, bLeft, { damping }),
+                  free("plate"),
+                  cord(bracket(0.15), plate(0.15), { length: 0.015 }),
+                  cord(bracket(0.85), plate(0.85), { length: 0.015 }),
+                  ...dampers,
                 ];
               case "pivot":
                 return [
-                  free("bob"),
-                  pivot(cMid, bMid),
-                  damper(cLeft, bBottomRight, { damping }),
-                  damper(cRight, bBottomLeft, { damping }),
+                  free("plate"),
+                  pivot(bracket(0.5), plate(0.5)),
+                  ...dampers,
                 ];
               case "weld":
-                return [free("bob"), weld(cMid, bMid)];
-              case "none":
-                return [follow("bob")];
+                return [free("plate"), weld(bracket(0.5), plate(0.5))];
+              case "layout":
+                return [follow("plate")];
             }
           });
         },
         connect(world, syncLayout, notify) {
-          let stopShifted = false;
-          let leftShifted = false;
-          let pulses = 0;
-          const gen = {
-            leftStop: 0,
-            guide: 0,
-            carriage: 0,
-            rightStop: 0,
-            bob: 0,
-          };
-          let lastFrame: Frame<Key> | null = null;
-          let totalDriveWork = 0;
-          let totalDamping = 0;
+          let extended = false;
+          let shots = 0;
+          let stopGeneration = 0;
+          let delivered = 0;
+          let peakTilt = 0;
+          let bumperImpulse = 0;
+          let dampingLoss = 0;
 
           function layout(): LayoutSpec<Key> {
             return {
@@ -783,95 +783,77 @@ function createJointsScene(): SceneRuntime {
               rows: [
                 [
                   {
-                    key: "leftStop",
-                    label: leftShifted ? "<< Stop L" : "Stop L",
-                    color: palette.sky,
-                    columns: 11,
-                    offsetColumns: leftShifted ? 0 : 2,
-                    generation: gen.leftStop,
-                    pressed: leftShifted,
-                  },
-                  {
-                    key: "guide",
-                    label: "-- Rail --",
+                    key: "bracket",
+                    label: "Bracket",
                     color: palette.lilac,
-                    columns: 12,
-                    offsetColumns: leftShifted ? 3 : 1,
-                    generation: gen.guide,
-                  },
-                  {
-                    key: "carriage",
-                    label: "Carriage",
-                    color: palette.mint,
-                    columns: 10,
-                    generation: gen.carriage,
-                  },
-                  {
-                    key: "rightStop",
-                    label: stopShifted ? "Stop R >>" : "Stop R",
-                    color: palette.peach,
-                    columns: 11,
-                    offsetColumns: stopShifted ? 6 : 2,
-                    generation: gen.rightStop,
-                    pressed: stopShifted,
+                    columns: 8,
+                    offsetColumns: 23,
+                    generation: 0,
                   },
                 ],
-                [],
                 [
                   {
-                    key: "bob",
-                    label: "Bob",
+                    key: "stop",
+                    label: "Stop",
+                    color: palette.sky,
+                    columns: 5,
+                    offsetColumns: extended ? 0 : 3,
+                    generation: stopGeneration,
+                    pressed: extended,
+                  },
+                  {
+                    key: "striker",
+                    label: "Striker",
+                    color: palette.mint,
+                    columns: 8,
+                    offsetColumns: extended ? 4 : 1,
+                    generation: 0,
+                  },
+                  {
+                    key: "plate",
+                    label: "Plate",
                     color: palette.rose,
                     columns: 8,
-                    offsetColumns: 26,
-                    generation: gen.bob,
+                    offsetColumns: 6,
+                    generation: 0,
+                  },
+                  {
+                    key: "bumper",
+                    label: "Bumper",
+                    color: palette.peach,
+                    columns: 7,
+                    offsetColumns: 1,
+                    generation: 0,
                   },
                 ],
               ],
             };
           }
 
-          function pushLayout() {
+          function moveStop() {
+            extended = !extended;
+            stopGeneration++;
             syncLayout(layout());
             notify();
           }
 
-          function toggleRightStop() {
-            stopShifted = !stopShifted;
-            gen.rightStop++;
-            pushLayout();
-          }
-
-          function toggleLeftStop() {
-            leftShifted = !leftShifted;
-            gen.leftStop++;
-            pushLayout();
-          }
-
-          function pulseBob() {
+          function fire() {
             try {
-              const mass = lastFrame
-                ? (pieceByKey(lastFrame, "bob")?.mass ?? 0.003)
-                : 0.003;
-              kicks.emit(impulse(0.65 * mass, -0.35 * mass));
-              pulses++;
+              world.impulse("striker", centre, impulse(0.0025, 0));
+              shots++;
+              delivered = 0;
+              peakTilt = 0;
+              bumperImpulse = 0;
+              dampingLoss = 0;
               notify();
             } catch (error) {
               onError(error);
             }
           }
 
-          function nudgeCarriage() {
+          function tap() {
             try {
-              const mass = lastFrame
-                ? (pieceByKey(lastFrame, "carriage")?.mass ?? 0.004)
-                : 0.004;
-              world.impulse(
-                "carriage",
-                point(0.5, 0.5),
-                impulse((state.driveMn >= 0 ? -0.7 : 0.7) * mass, 0),
-              );
-              notify();
+              world.impulse("plate", point(0.85, 0.5), impulse(0, 0.0006));
             } catch (error) {
               onError(error);
             }
@@ -881,68 +863,59 @@ function createJointsScene(): SceneRuntime {
 
           return {
             activate(key) {
-              if (key === "rightStop") toggleRightStop();
-              else if (key === "leftStop") toggleLeftStop();
-              else if (key === "carriage" || key === "guide") nudgeCarriage();
-              else pulseBob();
+              if (key === "stop") moveStop();
+              else if (key === "striker" || key === "bumper") fire();
+              else tap();
             },
             onFrame(frame) {
-              lastFrame = frame;
-              totalDriveWork += frame.driveWork;
-              totalDamping += frame.dampingLoss;
+              const target = pieceByKey(frame, "plate");
+              if (target) peakTilt = Math.max(peakTilt, Math.abs(target.angle));
+              dampingLoss += frame.dampingLoss;
+              for (const { a, b, normalImpulse } of frame.contacts) {
+                const other =
+                  a.key === "plate" ? b : b.key === "plate" ? a : undefined;
+                if (other?.key === "striker") delivered += normalImpulse;
+                if (other?.key === "bumper") bumperImpulse += normalImpulse;
+              }
             },
             snapshot() {
-              const carriage = lastFrame
-                ? pieceByKey(lastFrame, "carriage")
-                : undefined;
-              const bob = lastFrame ? pieceByKey(lastFrame, "bob") : undefined;
-              const carriageX = carriage
-                ? `${(carriage.centre[0] * 1000).toFixed(1)} px`
-                : "—";
-              const carriageV = carriage
-                ? `${carriage.velocity[0].toFixed(2)} m/s`
-                : "—";
-              const bobAngle = bob
-                ? `${((bob.angle * 180) / Math.PI).toFixed(1)}°`
-                : "—";
               return {
-                status: `Coupler: ${couplerChoices.find((c) => c.value === state.coupler)!.label} · Stop R ${stopShifted ? "shifted" : "home"} · ${pulses} kick${pulses === 1 ? "" : "s"}`,
+                status: `${mounts.find((c) => c.value === state.mount)!.label} · ${extended ? "Long" : "Short"} stroke · ${shots} shot${shots === 1 ? "" : "s"}`,
                 actions: [
                   {
-                    id: "kick-bob",
-                    label: "Kick bob",
+                    id: "fire-striker",
+                    label: "Fire striker",
                     tone: "accent",
-                    run: pulseBob,
+                    run: fire,
                   },
                   {
-                    id: "shift-stop",
-                    label: stopShifted ? "Return Stop R" : "Shift Stop R",
-                    pressed: stopShifted,
-                    run: toggleRightStop,
+                    id: "tap-plate",
+                    label: "Tap plate",
+                    run: tap,
                   },
                   {
-                    id: "shift-left-stop",
-                    label: leftShifted ? "Return Stop L" : "Shift Stop L",
-                    pressed: leftShifted,
-                    run: toggleLeftStop,
-                  },
-                  {
-                    id: "nudge-carriage",
-                    label: "Kick carriage",
-                    run: nudgeCarriage,
+                    id: "move-stop",
+                    label: extended ? "Return stop" : "Move stop back",
+                    pressed: extended,
+                    run: moveStop,
                   },
                 ],
                 metrics: [
-                  { label: "Carriage X", value: carriageX },
-                  { label: "Carriage speed", value: carriageV },
-                  { label: "Bob angle", value: bobAngle },
                   {
-                    label: "Drive work",
-                    value: `${(totalDriveWork * 1e6).toFixed(0)} µJ`,
+                    label: "Plate impulse",
+                    value: `${(delivered * 1000).toFixed(2)} mN·s`,
+                  },
+                  {
+                    label: "Bumper impulse",
+                    value: `${(bumperImpulse * 1000).toFixed(2)} mN·s`,
+                  },
+                  {
+                    label: "Peak tilt",
+                    value: `${((peakTilt * 180) / Math.PI).toFixed(1)}°`,
                   },
                   {
                     label: "Damper loss",
-                    value: `${(totalDamping * 1e6).toFixed(0)} µJ`,
+                    value: `${(dampingLoss * 1e6).toFixed(0)} µJ`,
                   },
                 ],
               };

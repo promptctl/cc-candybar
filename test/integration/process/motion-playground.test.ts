@@ -7,7 +7,7 @@ import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
 
 describeChrome("Published motion playground", () => {
-  test("visitors exercise elastic support, rail couplers, cut impacts, pointer grab and history across RichJS and React", async () => {
+  test("visitors exercise elastic support, plate mounts, cut impacts, pointer grab and history across RichJS and React", async () => {
     const site = path.join(testDir("ccb-motion-"), "site");
     buildSite([site]);
     buildSync({

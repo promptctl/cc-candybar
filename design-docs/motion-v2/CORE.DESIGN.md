@@ -403,7 +403,7 @@ The connection between those things should be represented explicitly.
 | Feature | Shared underlying operations |
 |---|---|
 | Shatter | Partition geometry, evaluate damage, remove bonds. |
-| Cut a tow | Remove a mechanical relationship. |
+| Open a split star along its luminous seam | Remove a mechanical relationship. |
 | Break an overloaded support | Evaluate failure and remove a relationship. |
 | Tear a sheet | Propagate damage through connectivity. |
 | Weld two fragments | Establish material connectivity. |
@@ -1098,7 +1098,7 @@ I think the fundamental architecture of CandyMotion should be:
 | **Authoring** | Composition of physical capabilities into useful behaviors |
 | **Transitions** | Optional orchestration implemented through public capabilities |
 
-Suppose we want a piece of paper with a glowing edge to tear away from a support, drift in rising air, collide with a moving glass, lose its glow on entering the liquid, displace water and eventually be collected.
+Imagine a sheet of glowing letters fracturing in a gust. One letter strikes the exposed vane of a paddle wheel. The wheel spins, sweeps light across the gauge and throws a crest of water against the glass. The letter ricochets into a collector. The ripple continues after the last light fades.
 
 The [combined application](CONFORMANCE.md#a-combined-application) traces which operation supplies each result, including what survives a cut, a view change and a restore.
 

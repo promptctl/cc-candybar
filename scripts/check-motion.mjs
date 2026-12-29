@@ -5,11 +5,11 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { checkCycle, checkDesign, checkPhase, checkSignoff, records } from './motion-evidence.mjs'
+import { activePlan, lit } from './motion-tranche.mjs'
 
 const spec = 'candybar-motion-contracts-21t5'
 const foundation = 'candybar-motion-foundation-lejn'
 const root = fileURLToPath(new URL('../design-docs/motion-v2/', import.meta.url))
-const lit = (...args) => execFileSync('lit', args, { encoding: 'utf8' }).trim()
 const read = file => readFileSync(root + file, 'utf8')
 
 // [LAW:verifiable-goals] Derive the coverage targets from the approved tables.
@@ -60,12 +60,8 @@ function check(step, id) {
   if (!step) return
   const history = records(lit('show', spec)).steps
   if (!id) return checkDesign(history, step, revision)
-  const [state, blocked, tags] = lit('ls', '--ids', id, '--columns', 'state,blocked,labels').split(' | ')
+  const [state, blocked] = lit('ls', '--ids', id, '--columns', 'state,blocked').split(' | ')
   assert(state === 'in_progress' && blocked === '-', 'Expected an active, unblocked ticket')
-  assert(tags, 'Expected workflow labels on ' + id)
-  const labels = tags.split(',')
-  assert(labels.includes('motion-v2') && labels.includes('motion-build') && !labels.includes('motion-spec'),
-    'Expected only the build workflow for this CandyMotion ticket')
   assert.equal(lit('show', spec, '--field', 'status'), 'closed', 'Specification review is still open')
   checkPhase(step, lit('show', id, '--field', 'phase'))
   // [LAW:locality-or-seam] Approval pins the initial model. Later counterexamples can refine the current specification.
@@ -73,9 +69,9 @@ function check(step, id) {
   const starting = !ticket.steps.length && !lit('ls', '--parent', foundation, '--status', 'closed', '--columns', 'id')
   checkDesign(history, 'approved', starting ? revision : undefined)
   const author = lit('show', id, '--field', 'assignee')
-  checkSignoff(ticket, author)
+  const plan = activePlan(id, ticket, author)
   const action = step === 'plan' ? 'build' : step === 'merge' ? 'review' : step
-  const item = checkCycle(lit('show', id, '--field', 'plan'), ticket.steps, action)
+  const item = checkCycle(plan, ticket.steps, action)
   if (step === 'merge') {
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
     checkSignoff(ticket, author, head)

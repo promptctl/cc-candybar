@@ -47,13 +47,13 @@ export function checkSignoff({ entries, digest }, assignee, head) {
   assert(verdict.decision === 'approved' && verdict.evidence, 'Independent architectural sign-off is outstanding')
 }
 
-export function checkDesign(entries, step, revision) {
+export function checkDesign(entries, step, revision, subject = 'the specification epic') {
   const start = entries.findLastIndex(([action]) => action === 'design')
   const current = entries.slice(Math.max(0, start))
   const order = ['design', 'exercise', 'simplify', 'approved']
   const required = { exercise: 1, simplify: 2, candidate: 3, approved: 4 }[step]
   assert(required, 'Use exercise, simplify, candidate or approved')
-  assert(current.length >= required, 'Missing ' + order[current.length] + ' evidence on the specification epic')
+  assert(current.length >= required, 'Missing ' + order[current.length] + ' evidence on ' + subject)
   for (const [i, [action, digest, evidence]] of current.entries()) {
     assert.equal(action, order[i], 'Expected ' + order[i] + ' before ' + action)
     assert(digest && evidence, 'Missing revision or evidence for ' + action)
@@ -66,7 +66,7 @@ export function checkDesign(entries, step, revision) {
   // Compare its five design files so editing workflow guidance cannot change the model.
   const recorded = current.at(-1)[1]
   const model = current.length === 4 && recorded === '6c4dd219dff4ff37' ? '77ceebe644581655' : recorded
-  if (revision !== undefined) assert.equal(model, revision, 'The specification changed. Check the revised proposal.')
+  if (revision !== undefined) assert.equal(model, revision, 'The proposal changed. Check the revision on ' + subject)
 }
 
 // [LAW:one-source-of-truth] The plan supplies the behaviors. Each pass starts at the preceding result.

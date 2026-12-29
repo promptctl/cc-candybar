@@ -1127,7 +1127,7 @@ function middle<K extends string>(key: K) {
   return { key, at: centre };
 }
 
-test("a swinging tag cut from a travelling pivot keeps its velocity at the attachment and its spin", () => {
+test("a tile launched from a moving pivot keeps its velocity at the pivot and its spin", () => {
   const w = rig<Hanger>();
   w.rules.use(hold("hook", { speed: 0.1 }), free("tag"));
   const release = w.rules.use(

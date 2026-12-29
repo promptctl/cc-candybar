@@ -1,13 +1,14 @@
 import * as T from "three";
 import {
-  anchor,
+  paddles,
   floor,
   halfStage,
   height,
   top,
   wall,
   width,
-  tagRadius,
+  paddleRadius,
+  reach,
   fill,
   type Tank,
 } from "./tank";
@@ -37,8 +38,8 @@ export function view(canvas: HTMLCanvasElement) {
   const square = new T.PlaneGeometry(),
     disk = new T.CircleGeometry(1, 64);
   const vessel = new T.Group(),
-    tag = new T.Group();
-  scene.add(vessel, tag);
+    rotor = new T.Group();
+  scene.add(vessel, rotor);
   function shape(
     parent: T.Object3D,
     g: T.BufferGeometry,
@@ -153,33 +154,63 @@ export function view(canvas: HTMLCanvasElement) {
     0xffffff,
     0.13,
   ).rotation.z = -0.18;
-  const thread = shape(scene, square, 0, 0, 0.2, 0.009, 1, 0xffc084);
-  const pivot = shape(
-    scene,
-    disk,
-    anchor.x,
-    anchor.y,
-    0.3,
-    0.039,
-    0.039,
-    0xffcf93,
-  );
-  shape(pivot, disk, 0, 0, 0.4, 0.45, 0.45, 0x152738);
-  const token = shape(tag, disk, 0, 0, 0.45, tagRadius, tagRadius, 0xf97e37);
-  shape(tag, disk, 0, 0, 0.5, tagRadius - 0.012, tagRadius - 0.012, 0xffc180);
-  const face = shape(
-    tag,
-    disk,
-    0,
-    0,
-    0.55,
-    tagRadius - 0.021,
-    tagRadius - 0.021,
-    0xf68544,
-  );
-  shape(tag, disk, 0, 0.055, 0.6, 0.029, 0.029, 0x562e27);
-  shape(tag, square, 0, -0.046, 0.6, 0.11, 0.012, 0x713627);
-  shape(tag, square, 0, -0.073, 0.6, 0.06, 0.009, 0x713627);
+  // [LAW:one-source-of-truth] Each lamp sits on one physical paddle.
+  const lamps = paddles.map(({ x, y, angle }, index) => {
+    const color = index === 0 ? 0xff773d : 0xffce72;
+    shape(
+      rotor,
+      square,
+      x / 2,
+      y / 2,
+      0.25,
+      reach,
+      0.041,
+      0x9e662f,
+    ).rotation.z = angle;
+    shape(
+      rotor,
+      square,
+      x / 2,
+      y / 2,
+      0.27,
+      reach,
+      0.014,
+      0xffdb92,
+    ).rotation.z = angle;
+    for (const [scale, opacity] of [
+      [2, 0.04],
+      [1.55, 0.09],
+      [1.2, 0.2],
+    ] as const)
+      shape(
+        rotor,
+        disk,
+        x,
+        y,
+        0.3,
+        paddleRadius * scale,
+        paddleRadius * scale,
+        color,
+        opacity,
+      );
+    shape(rotor, disk, x, y, 0.4, paddleRadius, paddleRadius, color);
+    shape(rotor, disk, x, y, 0.42, 0.085, 0.085, 0x382634);
+    shape(rotor, disk, x, y, 0.43, 0.063, 0.063, color);
+    shape(
+      rotor,
+      disk,
+      x,
+      y,
+      0.45,
+      0.031,
+      0.031,
+      index === 0 ? 0xffefcd : 0xfff9db,
+    );
+    return shape(rotor, disk, x, y, 0.46, 0.014, 0.014, 0xffffff);
+  });
+  shape(rotor, disk, 0, 0, 0.5, 0.085, 0.085, 0xffd792);
+  shape(rotor, disk, 0, 0, 0.55, 0.066, 0.066, 0x102334);
+  shape(rotor, disk, 0, 0, 0.6, 0.037, 0.037, 0x81ffe0);
 
   // Sum compact particle footprints in one texture. Both views sample the
   // same surface, including detached drops, without reading it back to JS.
@@ -249,15 +280,10 @@ export function view(canvas: HTMLCanvasElement) {
       b = t.body.translation();
     vessel.position.set(pos.x, pos.y, 0);
     vessel.rotation.z = t.vessel.rotation();
-    tag.position.set(b.x, b.y, 0);
-    tag.rotation.z = t.body.rotation();
-    token.material.color.setHex(light ? 0xffdc75 : 0xe45c23);
-    face.material.color.setHex(light ? 0xffdb79 : 0xff8844);
-    pivot.visible = thread.visible = !!t.joint;
-    thread.position.set((anchor.x + b.x) / 2, (anchor.y + b.y) / 2, 0.2);
-    thread.rotation.z =
-      Math.atan2(b.y - anchor.y, b.x - anchor.x) - Math.PI / 2;
-    thread.scale.y = Math.hypot(b.x - anchor.x, b.y - anchor.y);
+    rotor.position.set(b.x, b.y, 0);
+    rotor.rotation.z = t.body.rotation();
+    for (const lamp of lamps)
+      lamp.material.color.setHex(light ? 0x1b5e60 : 0xffffff);
     water.visible = !!xy;
     block.visible = !xy;
     if (xy && t.liquid) {

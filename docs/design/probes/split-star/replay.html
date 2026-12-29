@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Split star · CandyMotion</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --a: #7deee9;
+      --b: #ffb574;
+      --quiet: #a3adbf;
+      --edge: #32394a;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(
+        ellipse at 51% 39%,
+        #20273e 0%,
+        #101521 54%,
+        #0a0e17 89%
+      );
+      color: #f7fafb;
+      font:
+        16px/1.45 -apple-system,
+        system-ui,
+        sans-serif;
+      min-height: 100vh;
+    }
+    main {
+      width: min(1024px, 94%);
+      margin: auto;
+      padding: 36px 0;
+    }
+    header,
+    .stage,
+    .bar,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 {
+      font-size: clamp(40px, 7vw, 72px);
+      line-height: 1.05;
+      letter-spacing: -0.062em;
+      font-weight: 540;
+      margin: 10px 0;
+    }
+    p {
+      margin: 0;
+      color: #b4bece;
+      max-width: 650px;
+      text-wrap: pretty;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      margin: 24px 0 12px;
+      flex-wrap: wrap;
+    }
+    button,
+    select {
+      cursor: pointer;
+      border-radius: 10px;
+      background: #151c2a;
+      color: inherit;
+      font: inherit;
+      font-weight: 500;
+      font-size: 14px;
+      border: 1px solid var(--edge);
+      padding: 10px 15px;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--a);
+    }
+    button[aria-pressed="true"] {
+      border-color: #b4b6ee;
+      background: #303552;
+    }
+    :focus-visible {
+      outline: 3px solid #aca4f9;
+      outline-offset: 3px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1000/340;
+    }
+    small,
+    time,
+    .figure,
+    output {
+      font:
+        13px/1.5 ui-monospace,
+        monospace;
+      color: var(--quiet);
+    }
+    small {
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+    }
+    .deck {
+      border: 1px solid var(--edge);
+      border-radius: 20px;
+      overflow: hidden;
+      background: #0b0d1b;
+      box-shadow: 0 20px 65px #0004;
+    }
+    .stage {
+      padding: 19px 24px 0;
+    }
+    .figure {
+      min-width: 130px;
+    }
+    .figure b {
+      font-size: clamp(15px, 3vw, 23px);
+      display: block;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    #left {
+      color: var(--a);
+    }
+    #right {
+      color: var(--b);
+    }
+    .stage div:last-child {
+      text-align: right;
+    }
+    #phase {
+      font-size: 14px;
+      letter-spacing: 0.015em;
+      text-align: center;
+      color: #e6e2ff;
+    }
+    .bar {
+      border-top: 1px solid var(--edge);
+      background: #151a29;
+      padding: 14px 18px;
+      gap: 16px;
+    }
+    #run {
+      background: #eeedff;
+      color: #191532;
+      min-width: 83px;
+    }
+    #pos {
+      flex: auto;
+      min-width: 35px;
+      accent-color: #c2bdf9;
+      cursor: pointer;
+    }
+    #trails {
+      accent-color: var(--a);
+    }
+    label {
+      font-size: 14px;
+      color: #cccfe0;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      gap: 6px;
+    }
+    .row {
+      align-items: flex-start;
+      padding: 22px 1px;
+      gap: 30px;
+    }
+    h2 {
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      font-weight: 560;
+      margin: 0 0 8px;
+    }
+    #note {
+      max-width: 600px;
+      font-size: 15px;
+    }
+    #moments {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    #moments button {
+      font-size: 13px;
+      padding: 9px 12px;
+    }
+    footer {
+      padding: 14px 0;
+      border-top: 1px solid var(--edge);
+      color: #99a6ba;
+      font-size: 13px;
+    }
+    @media (max-width: 714px) {
+      main {
+        padding-top: 20px;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      header,
+      .row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+      }
+      nav button {
+        padding: 10px 4px;
+        font-size: 13px;
+      }
+      .bar {
+        padding: 10px;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      .stage {
+        padding: 15px 11px 0;
+        flex-wrap: wrap;
+      }
+      .figure {
+        min-width: 98px;
+      }
+      #phase {
+        font-size: 12px;
+        order: 3;
+        width: 100%;
+      }
+      #moments {
+        justify-content: flex-start;
+      }
+      #run {
+        min-width: 72px;
+        padding: 8px;
+      }
+      .bar label {
+        font-size: 12px;
+      }
+      canvas {
+        aspect-ratio: 1000/490;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>CandyMotion &nbsp; / &nbsp; Rapier experiment</small>
+        <h1>Split star</h1>
+        <p>
+          Two jets pull a star apart. The seam opens when the amber jet exceeds
+          10 N. On the next beat, a pair of equal kicks sends the halves away as
+          comets.
+        </p>
+      </div>
+      <label
+        >Step
+        <select id="grid">
+          <option value="0">10 ms</option>
+          <option value="1">5 ms</option>
+        </select></label
+      >
+    </header>
+    <nav aria-label="Trial">
+      <button aria-pressed="true">On cue</button
+      ><button aria-pressed="false">Open early</button
+      ><button aria-pressed="false">Lose the step</button
+      ><button aria-pressed="false">Keep locked</button>
+    </nav>
+    <section class="deck" aria-label="Native trajectories">
+      <div class="stage">
+        <div class="figure">Cyan · −8 N<b id="left"></b></div>
+        <div id="phase"></div>
+        <div class="figure">Amber · +12 N<b id="right"></b></div>
+      </div>
+      <canvas
+        width="1000"
+        height="340"
+        aria-label="Two halves of a luminous star on a metre scale"
+      ></canvas>
+      <div class="bar">
+        <button id="run">Play</button
+        ><input
+          id="pos"
+          type="range"
+          min="0"
+          max="129"
+          value="0"
+          aria-label="Recorded step"
+        /><output id="ms" for="pos"></output
+        ><label><input id="trails" type="checkbox" checked /> Trails</label>
+      </div>
+    </section>
+    <section class="row">
+      <div>
+        <h2 id="heading"></h2>
+        <p id="note"></p>
+      </div>
+      <div id="moments">
+        <button data-i="1">After jets</button
+        ><button data-i="2">After kicks</button
+        ><button data-i="129">Final positions</button>
+      </div>
+    </section>
+    <footer>
+      Recorded with @promptctl/rapier2d-compat FORK_VERSION. Two 1 kg squares,
+      zero gravity and 16 solver iterations. The star is drawn over the squares.
+      Each outward kick is 2 N·s. The clock starts just before the jets fire.
+      The first two samples hold briefly for inspection. This replay shows
+      direct native measurements. CandyMotion’s ability to publish motion and
+      release together is still under review.
+    </footer>
+  </main>
+  <script>
+    const traces = RECORDED_TRACES;
+
+    const pick = (id) => document.getElementById(id);
+    const c = document.querySelector("canvas"),
+      g = c.getContext("2d"),
+      buttons = [...document.querySelectorAll("nav button")];
+    const mode = pick("grid"),
+      run = pick("run"),
+      pos = pick("pos"),
+      trails = pick("trails");
+    let trial = 0,
+      playing = false,
+      anchor = 0,
+      id = 0;
+    const index = () => Number(pos.value),
+      dt = () => (mode.value === "0" ? 10 : 5);
+    const values = () => traces[mode.value][trial];
+    const signed = (v) =>
+      (v < 0 ? "−" : v > 0 ? "+" : "") + Math.abs(v).toFixed(2);
+    const labels = [
+      "Two jets, one opening",
+      "One beat too soon",
+      "The wrong snapshot",
+      "A seam that never opens",
+    ];
+    function draw() {
+      const n = index(),
+        rows = values(),
+        [a, b, va, vb] = rows[n],
+        after = rows[1];
+      pick("left").textContent = signed(va) + " m/s";
+      pick("right").textContent = signed(vb) + " m/s";
+      pick("ms").textContent = String(n * dt()) + " ms";
+      pick("phase").textContent =
+        n === 0
+          ? "Ready"
+          : n === 1
+            ? "Jets fired"
+            : trial === 3
+              ? "Locked together"
+              : "Comets in flight";
+      pick("heading").textContent = labels[trial];
+      pick("note").textContent = [
+        "The halves share the push until the seam opens. Both reach " +
+          signed(after[2]) +
+          " m/s. The joint transmits 10 N while the amber actuator supplies 12 N. Only the actuator exceeds the limit.",
+        "The seam opens before the jets fire. Each jet moves only its own half, so the two velocities already differ after one step. By the last frame, the comets are farther apart.",
+        "Opening an old copy of the joint discards the first step. The kicks still separate the halves, but the centre of mass loses its rightward drift.",
+        "The two kicks cancel inside the joined pair. The star keeps all of its previous motion and never splits.",
+      ][trial];
+      const h = (c.clientHeight * 1000) / c.clientWidth,
+        cy = h * 0.48,
+        ratio = Math.max(
+          1,
+          (Math.min(devicePixelRatio, 2) * c.clientWidth) / 1000,
+        );
+      c.width = Math.round(1000 * ratio);
+      c.height = Math.round(h * ratio);
+      g.scale(ratio, ratio);
+      const sky = g.createRadialGradient(500, cy, 10, 500, cy, 550);
+      sky.addColorStop(0, "#252040");
+      sky.addColorStop(0.68, "#101329");
+      sky.addColorStop(1, "#080d1a");
+      g.fillStyle = sky;
+      g.fillRect(0, 0, 1000, h);
+      let rand = 95131;
+      const dice = () => (rand = (rand * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 238; i++) {
+        g.globalAlpha = 0.18 + 0.62 * dice();
+        g.fillStyle = i % 4 ? "#e2edff" : "#bea1ff";
+        g.beginPath();
+        g.arc(dice() * 1000, dice() * h, 0.3 + dice() * 0.95, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      const x = (m) => 500 + m * 123;
+      for (let i = -3; i <= 3; i++) {
+        g.fillStyle = "#c3caff18";
+        g.fillRect(x(i), 20, 1, h - 58);
+        g.font = (h > 400 ? "23" : "14") + "px ui-monospace,monospace";
+        g.textAlign = "center";
+        g.fillStyle = "#adb5d1";
+        g.fillText((i > 0 ? "+" : "") + i + " m", x(i), h - 13);
+      }
+      function half(k, d, cold, hot) {
+        const centre = x((k ? b : a) - d * 0.5),
+          accent = k ? "#ff8439" : "#26dcd8";
+        g.save();
+        g.translate(centre, cy);
+        g.scale(d, 1);
+        if (trails.checked && n >= 2 && trial !== 3) {
+          const back = (j) =>
+            d * (x(rows[Math.max(1, j)][k] - d * 0.5) - centre);
+          const tail = g.createLinearGradient(back(n - 86), 0, 38, 0);
+          tail.addColorStop(0, accent + "00");
+          tail.addColorStop(0.78, accent + "50");
+          tail.addColorStop(1, accent + "c0");
+          g.fillStyle = tail;
+          g.beginPath();
+          g.moveTo(40, -21);
+          g.lineTo(back(n - 86), 0);
+          g.lineTo(40, 21);
+          g.fill();
+          for (let i = 0; i < 55; i++) {
+            const j = n - 1 - Math.floor(dice() * 86);
+            if (j < 1) continue;
+            const y = (dice() - 0.5) * (8 + (n - j) * 0.53);
+            g.fillStyle = cold;
+            g.globalAlpha = 0.84 - (n - j) * 0.009;
+            g.fillRect(back(j), y, 1 + dice() * 9, 0.6 + dice() * 1.6);
+          }
+          g.globalAlpha = 1;
+        }
+        const edge = [
+          [0, -97],
+          [13, -27],
+          [49, -50],
+          [29, -13],
+          [112, 0],
+          [29, 13],
+          [49, 50],
+          [13, 27],
+          [0, 97],
+        ];
+        const path = new Path2D();
+        edge.forEach(([x, y]) => path.lineTo(x, y));
+        path.closePath();
+        g.fillStyle = accent;
+        g.shadowColor = accent;
+        g.shadowBlur = 33 * ratio;
+        g.fill(path);
+        g.fill(path);
+        g.shadowBlur = 0;
+        for (let j = 0; j < 8; j++) {
+          const [x1, y1] = edge[j],
+            [x2, y2] = edge[j + 1];
+          g.beginPath();
+          g.moveTo(5, 0);
+          g.lineTo(x1, y1);
+          g.lineTo(x2, y2);
+          g.closePath();
+          const facet = g.createLinearGradient(
+            5,
+            0,
+            (x1 + x2) / 2,
+            (y1 + y2) / 2,
+          );
+          facet.addColorStop(0, "#fff");
+          facet.addColorStop(0.45, j % 2 ? accent : cold);
+          facet.addColorStop(1, j % 2 ? hot : cold);
+          g.fillStyle = facet;
+          g.fill();
+        }
+        g.lineWidth = 1;
+        g.strokeStyle = cold;
+        g.stroke(path);
+        g.restore();
+      }
+      half(0, -1, "#a0ffff", "#198aac");
+      half(1, 1, "#ffdf9c", "#bd4245");
+      if (n === 1 && trial !== 3) {
+        g.fillStyle = "#fff";
+        g.shadowBlur = 18;
+        g.shadowColor = "white";
+        g.fillRect(498, cy - 112, 4, 224);
+      }
+      run.textContent = playing ? "Pause" : n === 129 ? "Replay" : "Play";
+    }
+    function stop() {
+      cancelAnimationFrame(id);
+      playing = false;
+      draw();
+    }
+    function moment(n) {
+      return n === 0 ? 0 : n === 1 ? 500 : 1220 + (n - 2) * 23;
+    }
+    function play() {
+      if (index() === 129) pos.value = 0;
+      playing = true;
+      anchor = performance.now() - moment(index());
+      draw();
+      const frame = (t) => {
+        let i = index();
+        while (i < 129 && moment(i + 1) <= t - anchor) i++;
+        if (i !== index()) {
+          pos.value = i;
+          draw();
+        }
+        if (i === 129) stop();
+        else id = requestAnimationFrame(frame);
+      };
+      id = requestAnimationFrame(frame);
+    }
+    function select(n) {
+      stop();
+      pos.value = n;
+      draw();
+    }
+    buttons.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          const was = playing;
+          trial = i;
+          buttons.forEach((item) =>
+            item.setAttribute("aria-pressed", String(item === b)),
+          );
+          if (was) {
+            select(0);
+            play();
+          } else draw();
+        }),
+    );
+    document
+      .querySelectorAll("[data-i]")
+      .forEach((b) => (b.onclick = () => select(b.dataset.i)));
+    run.onclick = () => (playing ? stop() : play());
+    pos.oninput = stop;
+    mode.onchange = draw;
+    trails.onchange = draw;
+    window.onresize = draw;
+    draw();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) play();
+  </script>
+</html>
