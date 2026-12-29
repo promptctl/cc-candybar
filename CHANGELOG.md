@@ -1,3 +1,9 @@
+## [1.391.0](https://github.com/promptctl/cc-candybar/compare/v1.390.0...v1.391.0) (2026-12-29)
+
+### Features
+
+* **settings:** vary Deal looks and add a reset button ([#1367](https://github.com/promptctl/cc-candybar/issues/1367)) ([a88548d](https://github.com/promptctl/cc-candybar/commit/a88548df4623306aff0ff04d841885ad64499d4b))
+
 ## [1.390.0](https://github.com/promptctl/cc-candybar/compare/v1.389.0...v1.390.0) (2026-12-29)
 
 ### Features
