@@ -1,35 +1,9 @@
 import type { Point } from "./description.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
+import { turn, precision, integer, ratio } from "./planar.js";
+
 type Place = Point<symbol>;
-// A binary64 coordinate has at most 53 significant bits. Use an integer
-// grid fine enough to keep all of them, down to the smallest subnormal.
-function bits(n: number) {
-  if (Number.isInteger(n)) return 0;
-  return Math.min(1074, 53 - Math.floor(Math.log2(Math.abs(n))));
-}
-export function precision({ x, y }: Place) {
-  return Math.max(bits(x), bits(y));
-}
-export function integer(n: number, shift: number) {
-  const own = bits(n);
-  // Scale the significand before shifting to the common grid. A single
-  // floating-point multiplier cannot span the full range of exponents.
-  const mantissa =
-    own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
-  return BigInt(mantissa) << BigInt(shift - own);
-}
-export function turn(a: Place, b: Place, p: Place) {
-  if (a.x === b.x) return Math.sign(a.x - p.x) * Math.sign(b.y - a.y);
-  if (a.y === b.y) return Math.sign(p.y - a.y) * Math.sign(b.x - a.x);
-  const shift = Math.max(precision(a), precision(b), precision(p));
-  const x = integer(a.x, shift),
-    y = integer(a.y, shift);
-  const cross =
-    (integer(b.x, shift) - x) * (integer(p.y, shift) - y) -
-    (integer(b.y, shift) - y) * (integer(p.x, shift) - x);
-  return cross < 0n ? -1 : cross > 0n ? 1 : 0;
-}
 function between(a: Place, b: Place, p: Place) {
   return (
     Math.min(a.x, b.x) <= p.x &&
@@ -118,13 +92,13 @@ function coverage(
   return depth % 2 ? "material" : depth ? "void" : "exterior";
 }
 
-export function compare(a: Place, b: Place) {
+function compare(a: Place, b: Place) {
   return a.y - b.y || a.x - b.x;
 }
 
 // The lowest, leftmost extreme has a convex turn on a simple loop.
 // Alternate winding with depth so material is always on the left.
-function orient<P extends Place>(loop: P[], loops: P[][]) {
+export function winding(loop: readonly Place[]) {
   let pivot = 0;
   for (const [i, p] of loop.entries()) {
     const best = loop[pivot]!;
@@ -133,12 +107,15 @@ function orient<P extends Place>(loop: P[], loops: P[][]) {
   const extreme = loop[pivot]!;
   const ccw =
     turn(loop.at(pivot - 1)!, extreme, loop[(pivot + 1) % loop.length]!) > 0;
-  const outer = coverage(loops, extreme, loop) !== "material";
-  if (outer !== ccw) {
-    loop.reverse();
-    pivot = loop.length - 1 - pivot;
-  }
-  return loop.slice(pivot).concat(loop.slice(0, pivot));
+  return { pivot, ccw };
+}
+
+function orient<P extends Place>(loop: P[], loops: P[][]) {
+  const { pivot, ccw } = winding(loop);
+  const outer = coverage(loops, loop[pivot]!, loop) !== "material";
+  const start = outer === ccw ? pivot : loop.length - 1 - pivot;
+  if (outer !== ccw) loop.reverse();
+  return loop.slice(start).concat(loop.slice(0, start));
 }
 
 export class Region<R extends symbol> implements Selection<R, "shape"> {
@@ -211,24 +188,6 @@ export function boundaryNormal<R extends symbol>(
   return first
     ? { kind: "unique", value: outward(frame, ...first) }
     : { kind: "missing" };
-}
-
-// A finite quotient can have two operands larger than Number.MAX_VALUE.
-// Round once to the nearest binary64 significand, ties to even.
-export function ratio(n: bigint, d: bigint): number {
-  if (n < 0n) return -ratio(-n, d);
-  if (!n) return 0;
-  let power = Math.max(-1074, n.toString(2).length - d.toString(2).length - 52);
-  if (power > 0) d <<= BigInt(power);
-  else n <<= BigInt(-power);
-  if (power > -1074 && n < d << 52n) {
-    n *= 2n;
-    power--;
-  }
-  const q = n / d,
-    r = 2n * (n % d);
-  const roundUp = r > d || (r === d && q % 2n === 1n);
-  return Number(roundUp ? q + 1n : q) * 2 ** power;
 }
 
 // Keep products exact too. A compensated float sum alone loses material

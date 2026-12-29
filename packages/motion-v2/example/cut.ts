@@ -75,18 +75,37 @@ const fork = new Region(frame, [
 split(fork, p(1, 0), p(0, 0), 6, 6, 16);
 split(fork, p(1, -1), p(0, -1), 8, 8, 12);
 split(ring, p(0.5, 0), p(0.5, 3), 2, 10);
-function refuses(action: () => unknown) {
+function refuses(action: () => unknown, reason?: string) {
   try {
     action();
   } catch (e) {
-    if (e instanceof RangeError) return;
+    if (e instanceof RangeError && (!reason || e.message.includes(reason)))
+      return;
     throw e;
   }
   throw Error("expected unsupported cut");
 }
 refuses(() => cut(ring, p(0, 0), p(0, 0)));
-refuses(() => cut(ring, p(0, 2), p(2, 0)));
+refuses(() => cut(ring, p(0, 2), p(2, 0)), "cut result");
+const diamond = new Region(frame, [
+  square(0, 5),
+  [p(1, 2), p(2, 1), p(3, 2), p(2, 3)],
+]);
+refuses(() => cut(diamond, p(0, 1), p(1, 1)), "cut result");
+split(tile, p(-1, -1), p(2, 1), 0.75, 3.25);
 if (area(ring) !== 12) throw Error("refusal changed material");
 const foreign = Symbol("material");
 // @ts-expect-error One point of the cut uses another representation.
 refuses(() => cut(ring, p(0, 0), { frame: foreign, x: 2, y: 1 }));
+
+const through = cut(tile, p(0, 0), p(3, 2));
+if (
+  through.length !== 2 ||
+  through.some(
+    (part) =>
+      !part.newEdges.some(({ start, end }) =>
+        [start, end].some((v) => v.x === 2 && v.y === 4 / 3),
+      ),
+  )
+)
+  throw Error("rounded crossing");
