@@ -12,9 +12,6 @@ class Access<W extends symbol, Use> {
 export interface Read<T> {
   readonly read: () => T;
 }
-export interface Baseline extends Read<unknown> {
-  readonly repeatable: boolean;
-}
 export interface Retire {
   readonly retire: () => undefined;
 }
@@ -218,16 +215,16 @@ export function registry<W extends symbol>() {
       if (!reading) throw Error("lost required reading");
       return reading.select();
     },
-    baseline(ref: Reading<W, unknown>): Baseline {
+    baseline(ref: Reading<W, unknown>) {
       const storage = value(ref);
       if (!storage) throw Error("lost required reading");
       const retain = storage.retain;
-      if (retain) return { read: retain(), repeatable: true };
-      const earlier = storage.select();
+      if (retain) return retain();
       const copy = storage.copy;
-      return copy
-        ? { read: () => copy(earlier()), repeatable: true }
-        : { read: earlier, repeatable: false };
+      if (!copy) return undefined;
+      // Detach before publication can change the underlying row.
+      const saved = copy(storage.read());
+      return () => copy(saved);
     },
     publishInto(destination: {
       add(ref: Identity<W>, member: Member<W>): void;

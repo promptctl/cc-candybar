@@ -470,7 +470,9 @@ after an override. Return a function that supplies an independent copy or
 the same immutable reading on every call, even after a later publication.
 The built-in stores use their existing capture policy. A location with
 exact continuation can use its copy operation for the same purpose.
-A single-use structured reading may require recomputing the reader on retry.
+Without either policy, select the needed data before publication. A scalar
+selection survives retry. A single-use structured selection may require
+recomputing the reader.
 
 A prepared write that owns temporary resources can supply a synchronous
 `discard()`. Rejection discards the prepared change and keeps the location.

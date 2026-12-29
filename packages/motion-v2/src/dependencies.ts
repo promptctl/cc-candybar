@@ -198,10 +198,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             )
               continue;
             earlier ??= new WeakMap();
-            earlier.set(
-              input,
-              attempt(reading, () => baseline(reading)),
-            );
+            const retained = attempt(reading, () => baseline(reading));
+            if (retained) earlier.set(input, retained);
+            else {
+              // Select while the old storage is live. Even a one-use view
+              // can supply a scalar that survives any number of refusals.
+              const value = attempt(reading, () => prior(input)());
+              earlier.set(input, {
+                selected: attempt(input.owner, () => input.select(value)),
+              });
+            }
           }
           if (earlier) previous.push([reading, earlier]);
         }
@@ -476,14 +482,13 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               enqueue(consumer, input);
               continue;
             }
-            const before = saved
-              ? () => {
-                  const value = saved.read();
-                  if (!saved.repeatable && !isScalar(value))
-                    earlier?.delete(input);
-                  return value;
-                }
-              : () => prior(input)();
+            if (
+              saved &&
+              typeof saved !== "function" &&
+              !isScalar(saved.selected)
+            )
+              earlier?.delete(input);
+            const before = saved ?? (() => prior(input)());
             if (differs(input, before, capture, checkActive))
               enqueue(consumer, input);
           }

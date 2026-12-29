@@ -1,10 +1,4 @@
-import type {
-  Baseline,
-  Identity,
-  Lifetime,
-  Reading,
-  registry,
-} from "./access.js";
+import type { Identity, Lifetime, Reading, registry } from "./access.js";
 import type { Calculation, Dependency } from "./order.js";
 import { resolveNeeds, type Need } from "./needs.js";
 import type { Trigger } from "./work.js";
@@ -15,7 +9,10 @@ import { endpoint, type Endpoint } from "./requirements.js";
 import { savedData, Unsupported } from "./provision.js";
 
 type Key = Identity<symbol>;
-export type Earlier<W extends symbol> = WeakMap<Dependency<W>, Baseline>;
+export type Earlier<W extends symbol> = WeakMap<
+  Dependency<W>,
+  (() => unknown) | { readonly selected: unknown }
+>;
 export interface Resumed<W extends symbol> {
   pending: ReadonlyMap<Calculation<W>, Trigger<W>>;
   overridden: ReadonlyMap<Reading<W, unknown>, Earlier<W>>;
@@ -111,9 +108,9 @@ export function captureFrontier<W extends symbol>(
         if (!earlier) return use;
         const value = savedData(input.reading, () => {
           const copy = members.value(input.reading)?.copy;
-          if (!copy)
+          if (!copy || typeof earlier !== "function")
             throw new Unsupported(input.reading, "missing prior capture");
-          return copy(earlier.read());
+          return copy(earlier());
         });
         return { ...use, prior: { value } };
       }),
@@ -205,7 +202,7 @@ export function prepareFrontier<W extends symbol>(
       const sample = saved.inputs[index]?.prior;
       if (!sample) return;
       const read = retain(input.reading, sample.value);
-      overridden.get(input.reading)!.set(input, { read, repeatable: true });
+      overridden.get(input.reading)!.set(input, read);
     });
   }
   return { pending, overridden };

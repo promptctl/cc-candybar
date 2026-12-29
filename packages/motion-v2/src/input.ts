@@ -92,7 +92,7 @@ export function differs(
     select: (value: unknown) => unknown;
     same: Same<unknown>;
   },
-  before: () => unknown,
+  before: (() => unknown) | { readonly selected: unknown },
   after: () => unknown,
   check?: () => void,
 ) {
@@ -103,7 +103,7 @@ export function differs(
     check?.();
     return selected;
   };
-  const a = sample(before),
+  const a = typeof before === "function" ? sample(before) : before.selected,
     b = sample(after);
   return !attempt(input.owner, () => input.same(a, b));
 }
