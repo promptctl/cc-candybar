@@ -330,7 +330,6 @@
     const fork = await loadRapier();
     let run,
       view,
-      redraw,
       paint,
       log,
       clock,
@@ -339,52 +338,43 @@
     function mount() {
       view = presenter(find("stage"), run.shapes);
       find("glow").hidden = !view.canHighlight;
-      paint = repaint(
-        (shot, light) => {
-          view.draw(shot, light);
-          const glow = light ? "Stop highlight" : "Highlight";
-          if (find("glow").textContent !== glow)
-            find("glow").textContent = glow;
-          const { box, revision, tick } = shot;
-          if (!box) {
-            find("status").dataset.state = "Withdrawn";
-            find("status").textContent = "Withdrawn";
-            find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
-            for (const output of document.querySelectorAll("output"))
-              output.value = "—";
-            return;
-          }
-          const speed = Number(box.vy.toFixed(2));
-          const label = box.sleeping
-            ? "At rest"
-            : speed > 0
-              ? "Rising"
-              : speed < 0
-                ? "Falling"
-                : "Settling";
-          find("status").textContent = label;
-          find("status").dataset.state = label;
+      paint = repaint(run.observe, (shot, light) => {
+        view.draw(shot, light);
+        const glow = light ? "Stop highlight" : "Highlight";
+        if (find("glow").textContent !== glow) find("glow").textContent = glow;
+        const { box, revision, tick } = shot;
+        if (!box) {
+          find("status").dataset.state = "Withdrawn";
+          find("status").textContent = "Withdrawn";
           find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
-          find("height").value = box.y.toFixed(3) + " m";
-          find("angle").value =
-            Number(((180 * box.angle) / Math.PI).toFixed(1)).toFixed(1) + "°";
-          find("v").value = speed.toFixed(2) + " m/s";
+          for (const output of document.querySelectorAll("output"))
+            output.value = "—";
+          return;
+        }
+        const speed = Number(box.vy.toFixed(2));
+        const label = box.sleeping
+          ? "At rest"
+          : speed > 0
+            ? "Rising"
+            : speed < 0
+              ? "Falling"
+              : "Settling";
+        find("status").textContent = label;
+        find("status").dataset.state = label;
+        find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
+        find("height").value = box.y.toFixed(3) + " m";
+        find("angle").value =
+          Number(((180 * box.angle) / Math.PI).toFixed(1)).toFixed(1) + "°";
+        find("v").value = speed.toFixed(2) + " m/s";
 
-          find("impact").value =
-            log.response === undefined ? "—" : "Tick " + log.response;
-        },
-        (draw) => {
-          const frame = requestAnimationFrame(draw);
-          return () => cancelAnimationFrame(frame);
-        },
-      );
-      redraw = run.observe(paint.show);
+        find("impact").value =
+          log.response === undefined ? "—" : "Tick " + log.response;
+      });
     }
     function detach() {
-      redraw?.unsubscribe();
       paint?.dispose();
       view?.dispose();
-      view = redraw = paint = undefined;
+      view = paint = undefined;
       find("status").textContent = "";
       find("stamp").textContent = "";
       find("glow").textContent = "Highlight";

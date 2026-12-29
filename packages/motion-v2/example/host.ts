@@ -43,29 +43,37 @@ export function onDemand(
   controls: () => void,
   refused: (reason: string) => void,
 ) {
+  let stopped = false;
   const arm = host(run.time, (delay, fire) => {
     const id = platform.setTimeout(() => {
       if (!fire()) return;
       const now = platform.performance.now();
       const outcome = run.advance(now);
+      if (stopped) return;
       if (!outcome.accepted) return refused(outcome.cause);
-      if (!run.time.wake) controls();
-      arm(now);
+      update(now, !run.time.wake);
     }, delay);
     return () => platform.clearTimeout(id);
   });
-  controls();
-  arm(start);
+  // A dispatched input, notification or control refresh can replace us.
+  function update(now: number, refresh: boolean) {
+    if (refresh && !stopped) controls();
+    if (!stopped) arm(now);
+  }
+  update(start, true);
   return {
     input(action: (now: number) => void) {
       return () => {
+        if (stopped) return;
         const now = platform.performance.now();
         action(now);
-        controls();
-        arm(now);
+        update(now, true);
       };
     },
-    stop: arm.cancel,
+    stop() {
+      stopped = true;
+      arm.cancel();
+    },
   };
 }
 

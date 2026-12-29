@@ -231,7 +231,8 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   panel.observe(data.record);
   const pending = new Set<() => void>();
   const pictures: Picture[] = [];
-  const display = repaint<Picture>(
+  const display = repaint(
+    panel.observe,
     (picture) => pictures.push(picture),
     (paint) => {
       pending.add(paint);
@@ -240,7 +241,6 @@ if (run("visible") !== reference || run("interrupt") !== reference)
       };
     },
   );
-  const binding = panel.observe(display.show);
   result(panel.advance(1140));
   display.resize();
   if (
@@ -259,7 +259,6 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   panel.strike(1990);
   result(panel.advance(2000));
   if (!pending.size) throw Error("missing repaint request");
-  binding.unsubscribe();
   display.dispose();
   if (pending.size || !panel.read().box.spin)
     throw Error("detach changed motion");

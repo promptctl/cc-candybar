@@ -23,7 +23,8 @@ function matches(p: PairPicture, accepted: PairPicture) {
 function windowFor(scene: ReturnType<typeof pair>) {
   const pending = new Set<() => void>();
   const draws: PairPicture[] = [];
-  const display = repaint<PairPicture>(
+  const display = repaint(
+    scene.observe,
     (p) => draws.push(p),
     (paint) => {
       pending.add(paint);
@@ -31,7 +32,6 @@ function windowFor(scene: ReturnType<typeof pair>) {
     },
     () => 0,
   );
-  const listener = scene.observe(display.show);
   return {
     resize: display.resize,
     paint(expected: PairPicture) {
@@ -44,9 +44,8 @@ function windowFor(scene: ReturnType<typeof pair>) {
         throw Error("wrong corner picture");
     },
     close() {
-      listener.unsubscribe();
       display.dispose();
-      if (listener.failure || pending.size) throw Error("window lifetime");
+      if (display.failure || pending.size) throw Error("window lifetime");
     },
   };
 }

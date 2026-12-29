@@ -176,8 +176,12 @@ for (const playback of [1, 0.045]) {
   const old = start();
   now = 5;
   old.input((at) => run.speed(at, 0.5))();
+  const stale = old.input((at) => run.speed(at, 0.045));
   old.stop();
-  start();
+  const current = start();
+  now = 10;
+  stale();
+  if (w.time.rate !== 0.5) throw Error("a retired input changed playback");
   now = 15;
   timers[0]!.fire();
   timers[1]!.fire();
@@ -190,5 +194,34 @@ for (const playback of [1, 0.045]) {
   timers[2]!.fire();
   if (w.time.tick.value !== 1 || w.time.wake || refresh.join() !== "0,5,5,15")
     throw Error("expected a single wake through rest");
+  current.input((at) => run.speed(at, 1))();
+  if (Number(w.time.rate) !== 1) throw Error("new input inactive");
+  result(
+    w.edit((d) => {
+      d.onInterval(() => ({ needs: [{ kind: "advance", cause: "running" }] }));
+    }),
+  );
+  current.input(current.stop)();
+  if (timers.length !== 3) throw Error("stopped input rearmed");
+  const active = onDemand(
+    {
+      time: run.time,
+      advance(t) {
+        const next = run.advance(t);
+        active.stop();
+        return next;
+      },
+    },
+    now,
+    platform,
+    () => {},
+    (cause) => {
+      throw Error(cause);
+    },
+  );
+  now = 25;
+  timers.at(-1)!.fire();
+  if (Number(timers.length) !== 4 || Number(w.time.tick.value) !== 2)
+    throw Error("stopped timer rearmed");
   result(w.dispose());
 }

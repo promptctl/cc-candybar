@@ -1,3 +1,5 @@
+import type { Subscription } from "@promptctl/candymotion";
+
 interface Transform {
   readonly x: number;
   readonly y: number;
@@ -182,11 +184,17 @@ export function presenter(
   };
 }
 
+function nextFrame(draw: () => void) {
+  const id = globalThis.requestAnimationFrame(draw);
+  return () => globalThis.cancelAnimationFrame(id);
+}
+
 // A slow display can skip intermediate pictures. The independent recorder
 // still sees every accepted sample, including while no display is mounted.
 export function repaint<T extends object>(
+  observe: (show: (picture: T) => void) => Subscription,
   draw: (picture: T, light: number) => void,
-  schedule: (paint: () => void) => () => void,
+  schedule: (paint: () => void) => () => void = nextFrame,
   now = () => performance.now(),
 ) {
   let lit: number | undefined;
@@ -204,10 +212,13 @@ export function repaint<T extends object>(
       if (light) request();
     });
   }
+  const reader = observe((picture) => {
+    latest = picture;
+    request();
+  });
   return {
-    show(picture: T) {
-      latest = picture;
-      request();
+    get failure() {
+      return reader.failure;
     },
     resize: request,
     highlight() {
@@ -224,6 +235,7 @@ export function repaint<T extends object>(
       return lit !== undefined;
     },
     dispose() {
+      reader.unsubscribe();
       lit = undefined;
       cancel?.();
       latest = undefined;

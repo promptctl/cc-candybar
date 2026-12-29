@@ -368,13 +368,8 @@
       view,
       clock;
     function mount() {
-      const paint = repaint(draw, (fn) => {
-        const id = requestAnimationFrame(fn);
-        return () => cancelAnimationFrame(id);
-      });
-      const reader = run.observe(paint.show);
+      const paint = repaint(run.observe, draw);
       return () => {
-        reader.unsubscribe();
         paint.dispose();
         find("art").hidden = true;
         find("stamp").textContent = "";
