@@ -266,10 +266,23 @@ export function measure<R extends symbol>(region: Region<R>) {
 
 // The origin moment is second / 12. Subtract area times the squared
 // centroid distance on the same exact grid before returning to metres.
-export function polarMeasure<R extends symbol>(
+export function plateMass<R extends symbol>(
   region: Region<R>,
-  unit: number,
+  {
+    metresPerUnit: unit,
+    kilogramsPerSquareMetre: density,
+  }: {
+    readonly metresPerUnit: number;
+    readonly kilogramsPerSquareMetre: number;
+  },
 ) {
+  if (
+    !Number.isFinite(unit) ||
+    !Number.isFinite(density) ||
+    !(unit > 0) ||
+    !(density > 0)
+  )
+    throw RangeError("expected positive scale and density");
   const { centroid, twice, scale, mx, my, second } = moments(region, true);
   const [factor, denominator] = fraction(unit);
   const grid = scale * denominator;
@@ -277,11 +290,18 @@ export function polarMeasure<R extends symbol>(
     (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
     36n * twice * grid ** 4n,
   );
-  return {
-    area: squareUnits({ twice, scale: grid }, factor),
-    centroid,
-    central,
-  };
+  const mass = density * squareUnits({ twice, scale: grid }, factor);
+  const inertia = density * central;
+  if (
+    !(
+      mass > 0 &&
+      inertia > 0 &&
+      Number.isFinite(mass) &&
+      Number.isFinite(inertia)
+    )
+  )
+    throw RangeError("unrepresentable mass properties");
+  return { mass, centroid, inertia };
 }
 
 // Rotation of a contour's starting row, winding and loop order are

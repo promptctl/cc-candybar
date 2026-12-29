@@ -49,9 +49,27 @@ export function materialFrame<S extends symbol>(
   ): Point<"world"> {
     return placed(pose, metres(at));
   }
-  return { local, metres, material, world };
+  // Change the centre used to describe a rigid motion. Work with a
+  // relative arm before adding the position of the carrier in the world.
+  function motion(at: Point<S>, pose: RigidMotion): RigidMotion {
+    const { x, y, angle, vx, vy, spin } = pose;
+    const arm = rotated(metres(at), angle);
+    const velocity = carried({ vx, vy, spin }, arm);
+    return {
+      x: x + arm.x,
+      y: y + arm.y,
+      angle,
+      vx: velocity.xPerSecond,
+      vy: velocity.yPerSecond,
+      spin,
+    };
+  }
+  return { local, metres, material, world, motion };
 }
 
+export interface RigidMotion extends Centre, Motion {
+  readonly angle: number;
+}
 interface Centre {
   readonly x: number;
   readonly y: number;
@@ -129,8 +147,10 @@ export function pointVelocity(
   motion: Motion & (Centre | Orientation<symbol>),
   at: Point<"world" | Local<symbol>>,
 ): Velocity {
-  const arm = lever(motion, at);
-  const { spin, vx, vy } = motion;
+  return carried(motion, lever(motion, at));
+}
+
+function carried({ spin, vx, vy }: Motion, arm: Centre): Velocity {
   return {
     frame: "world",
     xPerSecond: vx - spin * arm.y,

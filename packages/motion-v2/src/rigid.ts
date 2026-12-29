@@ -62,6 +62,7 @@ export interface Box {
         readonly density: number;
         readonly vx?: number;
         readonly vy?: number;
+        readonly spin?: number;
       };
 }
 export interface Scene {
@@ -262,10 +263,9 @@ function populate(
       const desc =
         motion.kind === "fixed"
           ? rapier.RigidBodyDesc.fixed()
-          : rapier.RigidBodyDesc.dynamic().setLinvel(
-              finite(motion.vx ?? 0),
-              finite(motion.vy ?? 0),
-            );
+          : rapier.RigidBodyDesc.dynamic()
+              .setLinvel(finite(motion.vx ?? 0), finite(motion.vy ?? 0))
+              .setAngvel(finite(motion.spin ?? 0));
       desc.setTranslation(finite(x), finite(y)).setRotation(finite(angle));
       const body = changes.local(addBody(desc, shape));
       if (motion.kind === "dynamic") {

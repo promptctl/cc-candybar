@@ -1249,6 +1249,20 @@ The moment turns the plate and a later pull accelerates all 12 kg
 through the surviving bridge. Refusing the stock change rolls back
 the physical interval and both inputs remain available for retry.
 
+## Carry motion to a new centre
+
+`plateMass(region, { metresPerUnit, kilogramsPerSquareMetre })` gives
+mass in kg, central inertia in kg·m² and a centroid in source coordinates.
+Use `materialFrame(parent.centroid, metresPerUnit).motion(child.centroid, pose)`
+to express the same rigid motion at a new centre. Its position and velocity
+are in world axes. The angle and spin stay with the material. A dynamic
+body can start with `spin` in rad/s alongside its `vx` and `vy` in m/s.
+
+In `example/carried.ts` a plate spinning at 6/7 rad/s separates into
+halves centred 7/6 m either side of the old centre. Their opposite
+1 m/s components account for 14 kg·m²/s of angular momentum. Try the
+quarter-turn and unequal beam examples without installing Rapier.
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts

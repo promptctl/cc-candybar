@@ -31,6 +31,7 @@ export {
   Region,
   sameRegion,
   measure,
+  plateMass,
   area,
   locate,
   boundaryNormal,
@@ -105,4 +106,5 @@ export {
   pointVelocity,
   worldPoint,
   type Velocity,
+  type RigidMotion,
 } from "./placement.js";

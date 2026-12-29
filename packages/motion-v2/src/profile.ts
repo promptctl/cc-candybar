@@ -4,7 +4,7 @@ import { capturePoint } from "./geometry.js";
 import { materialFrame } from "./placement.js";
 import { finite, positive, inertial } from "./native.js";
 
-import { Region, centroid, polarMeasure } from "./region.js";
+import { Region, centroid, plateMass } from "./region.js";
 import { triangles } from "./triangles.js";
 
 type Shapes = Pick<typeof R, "Compound" | "CompoundFlags" | "Triangle">;
@@ -62,14 +62,21 @@ export function lamina<S extends symbol>(
   material: Material<NoInfer<S>>,
 ) {
   const scale = material.metresPerUnit;
-  const { area, centroid: sourceCentre, central } = polarMeasure(region, scale);
-  const { origin = sourceCentre, kilogramsPerSquareMetre: density } = material;
+  const {
+    mass,
+    centroid: sourceCentre,
+    inertia,
+  } = plateMass(region, {
+    metresPerUnit: scale,
+    kilogramsPerSquareMetre: material.kilogramsPerSquareMetre,
+  });
+  const { origin = sourceCentre } = material;
   const profile = collision(rapier, region, { metresPerUnit: scale, origin });
   const centre = profile.metres(sourceCentre);
   const collider = new rapier.ColliderDesc(profile.shape).setMassProperties(
-    inertial(density * area),
+    inertial(mass),
     { x: finite(centre.x), y: finite(centre.y) },
-    inertial(density * central),
+    inertial(inertia),
   );
   return { ...profile, collider };
 }
