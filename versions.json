@@ -2,6 +2,112 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1363",
+      "ref": "refs/pull/1363/merge",
+      "sha": "5cdc1cfa29fd743265c637a246af237fda9bd09b",
+      "timestamp": "2026-12-29T01:39:44.642Z",
+      "commits": [
+        {
+          "sha": "5cdc1cfa29fd743265c637a246af237fda9bd09b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:37:18-07:00",
+          "message": "Merge b0639e005c8319de4fd581d89be3013bb91cf516 into 80ff82400ac7caba9f3cd51a80ca97a028471a15\n"
+        },
+        {
+          "sha": "b0639e005c8319de4fd581d89be3013bb91cf516",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:36:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/point-loads\n"
+        },
+        {
+          "sha": "c1782dbf8f01c54fa9656f5abecb0742d153825c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:36:51-07:00",
+          "message": "test(motion): retry a survivor through replacement against a clean flight\n"
+        },
+        {
+          "sha": "30e8e20480f2a86193b71ff76f73daf22a93294b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:35:32-07:00",
+          "message": "refactor(motion): bind each submission rule to its selected output once\n"
+        },
+        {
+          "sha": "b2b6f54b5197201c804ed8934b5ff111dc67feb3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:31:06-07:00",
+          "message": "test(motion): keep pending loads with the surviving admission\n"
+        },
+        {
+          "sha": "e4438347bcc0f93f5843d17f45107bf82ab11751",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:30:18-07:00",
+          "message": "test(motion): distinguish refreshed operations from retained submissions\n"
+        },
+        {
+          "sha": "b0d40963db6ae32fdb7ee0f97c5a6c6e752158e8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:28:49-07:00",
+          "message": "refactor(motion): reduce authored points before rounding native commands\n"
+        },
+        {
+          "sha": "f9c7b473b445bb6410ad0148ee0541b26b7177d7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:27:03-07:00",
+          "message": "test(motion): combine independent loads across a refused solve\n"
+        },
+        {
+          "sha": "fea132059d09201891f3f9b4cbde0dfa4641bbc8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:26:11-07:00",
+          "message": "refactor(motion): share retained load data and native speed limits\n"
+        },
+        {
+          "sha": "0e776b7925656927454f00ab5cad954df579c0ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:24:25-07:00",
+          "message": "refactor(motion): retain only reduced loads for solver recovery\n"
+        },
+        {
+          "sha": "6e8b8f4cae4dab58ed9cc35f9280894f6bba4429",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:22:29-07:00",
+          "message": "feat(motion): integrate point forces for one physical interval\n"
+        },
+        {
+          "sha": "a230bf8debefc3388911b84c50cbca9924ceb478",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:20:58-07:00",
+          "message": "refactor(motion): preserve the roster through a body rotation\n"
+        },
+        {
+          "sha": "5815f9af906cc6c59bbfd46e09f0a2333655f3ca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:19:02-07:00",
+          "message": "refactor(motion): bind admission to just the chosen output and keep lever arms relative\n"
+        },
+        {
+          "sha": "7a3561c6bef02ad0d2ac3c7253d1d72af9f964bd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:15:08-07:00",
+          "message": "feat(motion): deliver a point impulse to a live member in its starting pose\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "80ff82400ac7caba9f3cd51a80ca97a028471a15",
