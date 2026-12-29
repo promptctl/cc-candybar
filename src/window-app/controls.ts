@@ -306,21 +306,26 @@ export function controls(
     }, delay);
   }
   function commit() {
-    // A menu covers the ordinary controls temporarily. Keep their layout
-    // alive so revealing the bar does not replace every binding.
     if (currentEffect?.layout && transitionView && !transitionView.holding) {
       if (transitionView.present(artwork)) {
         waiting = false;
+        // A menu reuses live buttons. Binding changes can remeasure them
+        // before reveal, so their colors must follow their text in this fit.
         if (currentEffect.layout === "startup") layout.commit(null);
+        else fitControls();
         accepted();
         return;
       }
       cancelShatter();
     }
+    waiting = true;
+    fitControls();
+    if (waiting && world.presentation.get().state === "current") publish();
+  }
+  function fitControls() {
     // [LAW:one-source-of-truth] The whole bar can scroll into view. Only
     // material below its last row has finished falling through the scene.
     bottom.set(live.getBoundingClientRect().height / pixelsPerMetre);
-    waiting = true;
     // Resolve system colors again on an appearance change, including
     // when there is no new renderer frame to supply another sample.
     const { color, backgroundColor } = win.getComputedStyle(bar);
@@ -334,7 +339,6 @@ export function controls(
           paint.set(button, ranges(runs, defaults));
     }
     layout.commit(String(selection), ink, paint);
-    if (waiting && world.presentation.get().state === "current") publish();
   }
   function transition(id: string) {
     if (id === "backspaceOut") return assemble();
