@@ -2,109 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1361",
-      "ref": "refs/pull/1361/merge",
-      "sha": "eedb954cef06a923c9d2b8b6e8c9ff50b450202a",
-      "timestamp": "2026-12-29T00:26:09.641Z",
-      "commits": [
-        {
-          "sha": "eedb954cef06a923c9d2b8b6e8c9ff50b450202a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T00:24:16Z",
-          "message": "Merge a685d04f863b3d79fa470c524bb25e9cac9a0e6b into 51e5139278f39522a8f83ef7dcbbf2f858ce6839\n"
-        },
-        {
-          "sha": "a685d04f863b3d79fa470c524bb25e9cac9a0e6b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:24:02-07:00",
-          "message": "fix(motion): derive wall directions and endpoint order from exact crossings\n"
-        },
-        {
-          "sha": "abf6ed32a8b462d03e76968466a168bbfaeed52b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:19:14-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/material-cut\n"
-        },
-        {
-          "sha": "1dd8440b68d553b78f6f3045f985820fc96d769b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:19:12-07:00",
-          "message": "fix(motion): retain a required mount when a pending cut loses its source\n"
-        },
-        {
-          "sha": "41b1c432018f708c3c2a98a545ac8faa14ceb150",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:17:57-07:00",
-          "message": "refactor(motion): bind the surviving region directly by face identity\n"
-        },
-        {
-          "sha": "fd302e9b7193712a13af034bfd8acd3144391159",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:16:59-07:00",
-          "message": "feat(motion): retarget a required pin and publish the computed parts in one edit\n"
-        },
-        {
-          "sha": "df97840a5f84a081307cb5a2b4052b2735c9765b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:16:17-07:00",
-          "message": "refactor(motion): read placed wall coverage from the returned endpoints\n"
-        },
-        {
-          "sha": "be2f8719804cc6a677b95b8abd8f3d639e5325bd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:15:02-07:00",
-          "message": "fix(motion): keep each selected region when a cut provider reuses its row\n"
-        },
-        {
-          "sha": "836234beb4c6c3b1ca06b739b0392546693d33d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:13:44-07:00",
-          "message": "feat(motion): map placed fronts and exposed walls back to the material\n"
-        },
-        {
-          "sha": "54fe67d7d1df34a187a2d48002e79c586860b3c3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:12:26-07:00",
-          "message": "fix(motion): preserve exact material crossings across queries and repeated cuts\n"
-        },
-        {
-          "sha": "4e6c7a261d6e7488ccba7bb37c9a13beb589b895",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:08:17-07:00",
-          "message": "refactor(motion): share exact orientation and crossing arithmetic across material operations\n"
-        },
-        {
-          "sha": "4339053577ef209c6ab3cfadf87fbbf998c59032",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:06:51-07:00",
-          "message": "feat(motion): cut planar material along a line and retain new walls\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "51e5139278f39522a8f83ef7dcbbf2f858ce6839",
-      "timestamp": "2026-12-29T00:13:51.468Z",
+      "sha": "e4d30d09e6883c5039d618ad072d72bbf1e657b4",
+      "timestamp": "2026-12-29T00:31:58.940Z",
       "commits": [
         {
-          "sha": "51e5139278f39522a8f83ef7dcbbf2f858ce6839",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T00:11:06Z",
-          "message": "chore(release): set `package.json` to 1.384.0\n\n## [1.384.0](https://github.com/promptctl/cc-candybar/compare/v1.383.0...v1.384.0) (2026-12-29)\n\n### Features\n\n* **motion:** measure and observe planar regions with holes and islands ([#1360](https://github.com/promptctl/cc-candybar/issues/1360)) ([2272f41](https://github.com/promptctl/cc-candybar/commit/2272f4132158ac8e9ab44f688bcba0d60cb1a6b8))\n"
+          "sha": "e4d30d09e6883c5039d618ad072d72bbf1e657b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T17:29:28-07:00",
+          "message": "feat(motion): cut planar parts and follow the material through placement (#1361)\n\n* feat(motion): cut planar material along a line and retain new walls\n\n* refactor(motion): share exact orientation and crossing arithmetic across material operations\n\n* fix(motion): preserve exact material crossings across queries and repeated cuts\n\n* feat(motion): map placed fronts and exposed walls back to the material\n\n* fix(motion): keep each selected region when a cut provider reuses its row\n\n* refactor(motion): read placed wall coverage from the returned endpoints\n\n* feat(motion): retarget a required pin and publish the computed parts in one edit\n\n* refactor(motion): bind the surviving region directly by face identity\n\n* fix(motion): retain a required mount when a pending cut loses its source\n\n* fix(motion): derive wall directions and endpoint order from exact crossings"
         }
       ]
     },
