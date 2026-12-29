@@ -100,6 +100,8 @@ export interface Frame {
 }
 
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
+export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
+export type BodyLoad = BodyImpulse | BodyForce;
 export type Strike = AppliedLoad<LoadReceiver<symbol, "N s">>;
 
 function frame(
@@ -114,12 +116,14 @@ function frame(
   return { moving, still, value };
 }
 
-interface Push {
-  readonly impulse: { x: number; y: number };
+interface Load {
+  readonly x: number;
+  readonly y: number;
   readonly moment: number;
 }
-type Blows = ReadonlyMap<number, readonly Push[]>;
-const empty: Blows = new Map();
+type Batch = Partial<Record<"N" | "N s", Load[]>>;
+type Loads = ReadonlyMap<number, Batch>;
+const empty: Loads = new Map();
 
 // Reduce each component in a reproducible order before touching velocity.
 // Retain small residuals even when two large terms cancel.
@@ -135,21 +139,40 @@ function total(terms: number[]) {
   return sum + correction;
 }
 
-function integrate(world: R.World, pushes: Blows) {
-  for (const [handle, batch] of pushes) {
+function resultant(parts: Load[]) {
+  if (parts.length === 1) return parts[0]!;
+  return {
+    x: total(parts.map((p) => p.x)),
+    y: total(parts.map((p) => p.y)),
+    moment: total(parts.map((p) => p.moment)),
+  };
+}
+function integrate(world: R.World, loads: Loads) {
+  for (const [handle, batch] of loads) {
     const body = world.getRigidBody(handle);
-    body.applyImpulse(
-      {
-        x: total(batch.map((p) => p.impulse.x)),
-        y: total(batch.map((p) => p.impulse.y)),
-      },
-      true,
-    );
-    body.applyTorqueImpulse(total(batch.map((p) => p.moment)), true);
-    // The next native step can reset an infinite velocity to zero.
-    velocity(body);
+    const impulses = batch["N s"];
+    if (impulses) {
+      const impulse = resultant(impulses);
+      body.applyImpulse(impulse, true);
+      body.applyTorqueImpulse(impulse.moment, true);
+      // The next native step can reset an infinite velocity to zero.
+      velocity(body);
+    }
+    if (batch.N) {
+      const force = resultant(batch.N);
+      body.addForce(force, true);
+      body.addTorque(force.moment, true);
+    }
   }
   world.step();
+  // Rapier retains applied forces and torques until they are cleared.
+  // Replay must see the same one-interval lifetime as the live step.
+  for (const [handle, batch] of loads)
+    if (batch.N) {
+      const body = world.getRigidBody(handle);
+      body.resetForces(false);
+      body.resetTorques(false);
+    }
 }
 
 function cuboid(
@@ -239,7 +262,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
 }
 
 interface Engine {
-  simulation: ReturnType<typeof recoverable<Blows>>;
+  simulation: ReturnType<typeof recoverable<Loads>>;
   bodies: Map<symbol, { key: symbol; handle: number }>;
   dynamic: Map<number, symbol>;
   names: Map<symbol, BodyId>;
@@ -341,10 +364,11 @@ function seconds(step: Step) {
 
 function command(
   { bodies, dynamic }: Pick<Engine, "bodies" | "dynamic">,
-  { target, at, x, y }: Strike | BodyImpulse,
+  { target, at, x, y }: Strike | BodyLoad,
   proposed: Frame,
-): Push & { handle: number } {
-  const { id } = target;
+  assembly: boolean,
+) {
+  const { id, accepts } = target;
   const { frame } = at;
   const handle = bodies.get(id)?.handle;
   const pose = proposed.get(id);
@@ -353,26 +377,28 @@ function command(
     !dynamic.has(handle) ||
     !pose ||
     (frame !== "world" && frame.local !== id) ||
-    target.accepts !== "N s" ||
-    x.unit !== "N s" ||
-    y.unit !== "N s"
+    (!assembly && (frame !== "world" || accepts !== "N s")) ||
+    (accepts !== "N s" && accepts !== "N") ||
+    x.unit !== accepts ||
+    y.unit !== accepts
   )
-    throw Error("expected an impulse on a dynamic body");
+    throw Error("expected a point load on a dynamic body");
   // Both supported shapes place the origin at their mass centre. Keep the
   // arm relative until after taking its moment, even far from world zero.
   const arm =
     frame === "world"
       ? { x: at.x - pose.x, y: at.y - pose.y }
       : rotated(at, pose.angle);
-  const impulse = { x: finite(x.value), y: finite(y.value) };
-  const moment = finite(arm.x) * impulse.y - finite(arm.y) * impulse.x;
+  const dx = finite(x.value),
+    dy = finite(y.value);
+  const moment = finite(arm.x) * dy - finite(arm.y) * dx;
   finite(moment);
-  return { handle, impulse, moment };
+  return { handle, unit: accepts, load: { x: dx, y: dy, moment } };
 }
 
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(engine: Engine, world: R.World, pushes: Blows) {
+function observe(engine: Engine, world: R.World, pushes: Loads) {
   const { current, dynamic } = engine;
   const changed = new Set(current.moving.keys());
   for (const handle of pushes.keys()) changed.add(dynamic.get(handle)!);
@@ -406,7 +432,7 @@ function readPoses(
 
 // Only installed state belongs to the live participant. Keep the assembly
 // inputs (including the author's scene and the draft) out of its scope.
-function participant<Kick extends Strike | BodyImpulse>(rapier?: Fork) {
+function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   let engine: Engine;
   let proposed: Engine["current"] | undefined;
   let retired = false;
@@ -449,25 +475,30 @@ function participant<Kick extends Strike | BodyImpulse>(rapier?: Fork) {
       },
     };
   }
-  const receiver: Receiver<Kick, Blows, readonly [Frame]> = {
+  const receiver: Receiver<Kick, Loads, readonly [Frame]> = {
     validateSubmission: {
       output: 0,
       check(kick, current) {
-        command(engine, kick, current);
+        command(engine, kick, current, !!rapier);
       },
     },
     receive(batch) {
-      const grouped = new Map<number, Push[]>();
+      const grouped = new Map<number, Batch>();
       for (const kick of batch) {
-        const push = command(engine, kick, engine.current.value);
-        const group = grouped.get(push.handle);
-        if (group) group.push(push);
-        else grouped.set(push.handle, [push]);
+        const { handle, unit, load } = command(
+          engine,
+          kick,
+          engine.current.value,
+          !!rapier,
+        );
+        let perBody = grouped.get(handle);
+        if (!perBody) grouped.set(handle, (perBody = {}));
+        (perBody[unit] ??= []).push(load);
       }
       return grouped;
     },
   };
-  const rule: Evolution<undefined, Blows | undefined, readonly [Frame]> = {
+  const rule: Evolution<undefined, Loads | undefined, readonly [Frame]> = {
     initial: undefined,
     supports(step) {
       return seconds(step) > 0;
@@ -522,9 +553,9 @@ export function assembly<W extends symbol>(
   scene: Assembly,
 ): readonly [
   Local<Reference<W, Frame, BodyEdit>>,
-  Local<Receiving<W, BodyImpulse>>,
+  Local<Receiving<W, BodyLoad>>,
 ] {
-  const { install, rule, receiver } = participant<BodyImpulse>(rapier);
+  const { install, rule, receiver } = participant<BodyLoad>(rapier);
   const state = draft.admit<Frame, BodyEdit>(() =>
     install(
       build(rapier, create(rapier, scene.gravity), (draft) => {

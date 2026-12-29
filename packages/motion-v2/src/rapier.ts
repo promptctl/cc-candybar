@@ -21,6 +21,8 @@ export {
   type BodyId,
   type BodyIdentity,
   type BodyImpulse,
+  type BodyForce,
+  type BodyLoad,
   type Assembly,
   type Box,
   type Scene,
