@@ -128,11 +128,7 @@ export function hitRun(
 ) {
   let { index } = label;
   const rect = button.getBoundingClientRect();
-  const binding = original[index]?.binding;
-  let start = index;
-  while (binding !== undefined && original[start - 1]?.binding === binding)
-    start--;
-  const whole = { run: index, start, box: rect };
+  const whole = { run: index, box: rect };
   if (!original[index + 1]) return whole;
   const width = cellLen(label.text);
   let end = cellLen(original[index]!.text) - label.offset;
@@ -169,18 +165,15 @@ export function hitRun(
       next.binding !== original[index]!.binding
     ) {
       if (hit !== undefined) {
-        if (linkStart === 0 && cells >= width)
-          return { run: hit, start, box: rect };
+        if (linkStart === 0 && cells >= width) return { run: hit, box: rect };
         range.setStart(button.firstChild!, linkStart);
         range.setEnd(button.firstChild!, utf16);
         const box = range.getBoundingClientRect();
         return {
           run: hit,
-          start,
           box: new DOMRect(box.left, rect.top, box.width, rect.height),
         };
       }
-      start = index + 1;
       linkStart = utf16;
     }
     if (!next) break;

@@ -8,7 +8,7 @@ function sameControl(a: Control, b: Control) {
     a.action === b.action &&
     a.binding === b.binding &&
     a.at.row === b.at.row &&
-    a.start === b.start
+    a.occurrence === b.occurrence
   );
 }
 

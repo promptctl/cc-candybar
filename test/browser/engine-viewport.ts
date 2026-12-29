@@ -131,12 +131,16 @@ async function measure(): Promise<string> {
           : undefined,
     ),
   );
-  const twins = (text: string, binding: number): PanelRow => {
+  const twins = (text: string, binding: number, split = true): PanelRow => {
     const shared = { clickable: true, action: "shared", attrs: [] };
     return {
       runs: [
-        { ...shared, text: "A", binding: 1, fg: "#abcdef" },
-        { ...shared, text: "B", binding: 1 },
+        ...(split
+          ? [
+              { ...shared, text: "A", binding: 1, fg: "#abcdef" },
+              { ...shared, text: "B", binding: 1 },
+            ]
+          : [{ ...shared, text: "AB", binding: 1 }]),
         { ...shared, text, binding },
       ],
     };
@@ -410,7 +414,17 @@ async function measure(): Promise<string> {
   );
   await nextFrame();
   expectCue("pressed", "after changing just the label");
-  rows = rows.map((row, i) => (i === 2 ? twins("XY", 3) : row));
+  // The first link loses a colour boundary. The second is still held
+  // even though its original run index has changed from 2 to 1.
+  rows = rows.map((row, i) => (i === 2 ? twins("UV", 2, false) : row));
+  changed(SESSION);
+  await until(
+    "the neighbour to repaint",
+    () => rowRun(2).textContent === "ABUV",
+  );
+  await nextFrame();
+  expectCue("pressed", "after adjacent colour runs combine");
+  rows = rows.map((row, i) => (i === 2 ? twins("UV", 3, false) : row));
   changed(SESSION);
   await drawn("shared");
   expectCue("hover", "after changing just the command");

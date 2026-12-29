@@ -52,12 +52,25 @@ export function device() {
   return shared;
 }
 
+// [LAW:one-source-of-truth] A colour boundary can vanish during a press.
+// Count earlier, separate copies of this command, independent of how many
+// runs each link uses. Without a binding only the addressed run is known.
+function occurrence(runs: readonly PanelRun[], run: number) {
+  const binding = runs[run]?.binding;
+  if (binding === undefined) return run;
+  let count = 0;
+  for (let i = 0; i < run; i++)
+    if (runs[i]!.binding === binding && runs[i + 1]!.binding !== binding)
+      count++;
+  return count;
+}
+
 export interface Control {
   at: { row: number; run: number };
   action: string | null;
   clickable: boolean;
   binding?: number;
-  start: number;
+  occurrence: number;
   box: DOMRectReadOnly;
   color: string;
 }
@@ -365,14 +378,14 @@ export function controls(
             button,
             runs: label.runs,
             target: (u) => {
-              const { run, box, start } = hitRun(button, u, label, base);
+              const { run, box } = hitRun(button, u, label, base);
               const target = base[run];
               return {
                 at: { row: y, run },
                 action: target?.action ?? null,
                 clickable: !!target?.clickable,
                 binding: target?.binding,
-                start,
+                occurrence: occurrence(base, run),
                 box,
                 color: target ? colors(target).foreground : button.style.color,
               };
