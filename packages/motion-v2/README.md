@@ -1274,7 +1274,10 @@ the remaining connectivity. Only the last pull uses
 `separating(force, split)` with that binding.
 The loaded carrier participates through the interval. Its replacement
 inherits the actual motion after contact. A material transformation checks
-the delivered requests and distributes the original stock once.
+the delivered requests and distributes the original stock once. The
+press reserves one cycle using a claim. Withdrawing its distributor
+prevents the interval from committing. Call `reattach()` on the accepted
+request and retry the owed interval without submitting another load.
 
 `frame.participated(id)` identifies members of the solve that supplied
 the frame's contacts. `frame.member(split.key(part.id))` resolves a successor's live

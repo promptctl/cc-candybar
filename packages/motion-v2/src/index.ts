@@ -45,7 +45,7 @@ export type { Additions } from "./declaration.js";
 export type { Checkpoint, Pair, Continuation } from "./continuation.js";
 export type { Control, Response, Respond } from "./responses.js";
 export type { Watch, Subscription, Sample, AcceptedInputs } from "./watch.js";
-export type { Outcome, Fault } from "./outcome.js";
+export type { Outcome, Fault, Busy } from "./outcome.js";
 export type { Tick } from "./description.js";
 export type { TransferLink } from "./occurrence.js";
 export type {

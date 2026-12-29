@@ -147,19 +147,26 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly applied: (actuation: Actuation) => boolean;
 }
 
-interface Observation {
+interface Configuration {
   readonly bodies: Roster;
   readonly links: Connections;
+  readonly moving: Map<symbol, Pose<BodyId>>;
+  readonly still: Map<symbol, Pose<BodyId>>;
+}
+interface Observation {
   readonly contacts?: readonly Contact[];
   readonly applied?: ReadonlySet<Actuation>;
   readonly participants?: Roster;
 }
+function poseOf({ moving, still }: Configuration, id: symbol) {
+  return moving.get(id) ?? still.get(id);
+}
 const noActuation = () => false;
 function frame(
-  moving: Map<symbol, Pose<BodyId>>,
-  still: Map<symbol, Pose<BodyId>>,
-  { bodies, links, contacts = quiet, applied, participants }: Observation,
+  state: Configuration,
+  { contacts = quiet, applied, participants }: Observation = {},
 ) {
+  const { moving, still, bodies, links } = state;
   const value: AssemblyFrame = Object.freeze({
     member: bodies.member,
     canReceive: bodies.canReceive,
@@ -167,7 +174,7 @@ function frame(
     connection: links.connection,
     contacts,
     applied: applied?.has.bind(applied) ?? noActuation,
-    get: (id: symbol) => moving.get(id) ?? still.get(id),
+    get: (id: symbol) => poseOf(state, id),
   });
   return { moving, still, bodies, links, value };
 }
@@ -231,16 +238,16 @@ function cuboid(
 function populate(
   rapier: Pick<Native, "RigidBodyDesc">,
   changes: Mutations,
-  prior?: Pick<AssemblyState, "bodies" | "moving" | "still" | "links">,
+  prior?: Configuration,
   links = prior?.links ?? new Connections(),
-  result?: Pick<Observation, "contacts" | "participants" | "applied">,
 ) {
   const bodies = new Roster(prior?.bodies);
-  const current = frame(new Map(prior?.moving), new Map(prior?.still), {
+  const current: Configuration = {
+    moving: new Map(prior?.moving),
+    still: new Map(prior?.still),
     bodies,
     links,
-    ...result,
-  });
+  };
   return {
     current,
     remove(id: symbol) {
@@ -276,7 +283,7 @@ function populate(
 }
 
 type AssemblyState = ReturnType<typeof frame>;
-type Initialization = (changes: Mutations) => AssemblyState;
+type Initialization = (changes: Mutations) => Configuration;
 function addBody(desc: R.RigidBodyDesc, shape: R.ColliderDesc) {
   return (world: R.World) => {
     const body = world.createRigidBody(desc);
@@ -300,7 +307,7 @@ function own(
   initialize: Initialization,
 ) {
   try {
-    const current = initialize(mutations(branch));
+    const current = frame(initialize(mutations(branch)));
     return {
       current,
       simulation: recoverable(rapier.World, branch, integrate),
@@ -385,11 +392,12 @@ function amend(
   const { bodies, links } = base;
   const { kind } = edit;
   function relink(apply: LinkChange): Initialization {
-    return (changes) =>
-      frame(base.moving, base.still, {
-        bodies,
-        links: apply(changes),
-      });
+    return (changes) => ({
+      moving: base.moving,
+      still: base.still,
+      bodies,
+      links: apply(changes),
+    });
   }
   if (kind === "fasten")
     return relink(links.fasten(edit, bodies, rapier.JointData));
@@ -445,7 +453,7 @@ function amend(
 // identities can leave before the native removal cascades to their joints.
 function consequence(
   rapier: Fork,
-  current: AssemblyState,
+  current: Configuration,
   input: ReturnType<typeof combine>,
 ) {
   const opening = input.releases && current.links.opening(input.releases);
@@ -454,24 +462,14 @@ function consequence(
   if (splits) {
     for (const id of splits.keys()) links.requireFree(id);
   }
-  return (changes: Mutations, evolved: AssemblyState) => {
+  return (changes: Mutations, evolved: Configuration) => {
     if (opening) changes.islands(opening.finish);
-    const evidence = {
-      participants: current.bodies,
-      contacts: evolved.value.contacts,
-      applied: input.applied,
-    };
-    if (!splits)
-      return frame(evolved.moving, evolved.still, {
-        bodies: current.bodies,
-        links,
-        ...evidence,
-      });
-    const draft = populate(rapier, changes, evolved, links, evidence);
+    if (!splits) return { ...evolved, links };
+    const draft = populate(rapier, changes, evolved, links);
     for (const [id, split] of splits) {
       const { region, metresPerUnit, density, friction, restitution, sensor } =
         current.bodies.require(id).plate!;
-      const pose = evolved.value.get(id)!;
+      const pose = poseOf(evolved, id)!;
       const carrier = plateFrame(region, metresPerUnit);
       draft.remove(id);
       for (const part of split.division.parts) {
@@ -502,12 +500,7 @@ function seconds(step: Step) {
 
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(
-  current: AssemblyState,
-  world: R.World,
-  pushes: Loads,
-  result: Observation,
-) {
+function observe(current: Configuration, world: R.World, pushes: Loads) {
   const { bodies } = current;
   const changed = new Set<BodyId>();
   for (const { id } of current.moving.values()) changed.add(id);
@@ -515,15 +508,14 @@ function observe(
   world.forEachActiveRigidBody((body) =>
     changed.add(bodies.identity(body.handle)),
   );
-  return readPoses(current, world, changed, new Map(), result);
+  return readPoses(current, world, changed, new Map());
 }
 
 function readPoses(
-  current: AssemblyState,
+  current: Configuration,
   world: R.World,
   changed: Iterable<BodyId>,
   moving: Map<symbol, Pose<BodyId>>,
-  result: Observation = current,
 ) {
   let still = current.still;
   for (const id of changed) {
@@ -538,7 +530,7 @@ function readPoses(
     if (active) moving.set(id, pose);
     else moving.delete(id);
   }
-  return frame(moving, still, result);
+  return { moving, still, bodies: current.bodies, links: current.links };
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
@@ -634,24 +626,27 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
         rapier && (input?.releases || input?.splits)
           ? consequence(rapier, engine.current, input)
           : undefined;
+      // Measure on the participants that just solved. Build a public
+      // frame only once the end-of-interval membership is known.
+      const active = engine.current;
+      let contacts: readonly Contact[] = quiet;
       const outcome = engine.simulation.step(
         seconds(interval.step),
         pushes,
-        (world) =>
-          observe(engine.current, world, pushes, {
-            bodies: engine.current.bodies,
-            links: engine.current.links,
-            participants: engine.current.bodies,
-            contacts: events
-              ? records(world, events, engine.current.bodies, interval)
-              : quiet,
-            applied: input?.applied,
-          }),
+        (world) => {
+          if (events)
+            contacts = records(world, events, active.bodies, interval);
+          return observe(active, world, pushes);
+        },
         events,
         finish,
       );
       if (outcome.kind === "lost state") return outcome;
-      proposed = outcome.reading;
+      proposed = frame(outcome.reading, {
+        contacts,
+        participants: active.bodies,
+        applied: input?.applied,
+      });
       return {
         next: prior,
         output: [proposed.value] as const,

@@ -1,5 +1,6 @@
 import {
   centroid,
+  accepted,
   dividePlate,
   connectedRegions,
   current,
@@ -203,6 +204,70 @@ for (const scale of [0.9, 0.95, 1.1, 1.27])
     run(-kick);
   }
 
+// A missing stock allocator cannot allow a mechanical half-result, even
+// when the requested load would open just one bridge. An independent
+// split request cannot remove the stock's required carrier either.
+for (const missing of ["upper", "both", "foreign"] as const) {
+  const s = panel();
+  const { id, w, state, port, read } = s;
+  const live = s.graph(),
+    old = read();
+  if (w.set(state, { kind: "remove", id }).accepted)
+    throw Error("abandoned the stock");
+  const pending = s.pull(missing === "both" ? "both" : "upper");
+  if (!pending.accepted) throw Error(pending.cause);
+  const [trial] = pending.result;
+  const facts = result(w.subscribe(trial));
+  if (w.set(s.stock, [live.bonds[1]!.id]).accepted)
+    throw Error("changed the reserved stock");
+  const offer = separating(force(id, centre(id)), s.plan);
+  const other =
+    missing === "foreign"
+      ? result(
+          w.edit(
+            (d) =>
+              [
+                d.contribute(
+                  port,
+                  { source: "other", decide: () => "once" },
+                  copy,
+                  [0],
+                  [accepted(s.stock, (g) => g.bonds.length)],
+                  () => offer,
+                  (v) => v,
+                ),
+              ] as const,
+          ),
+        )[0]
+      : undefined;
+  if (!other) result(w.withdraw(trial));
+  const step = w.time.elapse(ms(15));
+  if (
+    step.accepted ||
+    w.time.backlog !== 1 ||
+    w.time.remainder.decimal !== "5" ||
+    step.transfers.length ||
+    facts.read().some((e) => e.kind === "occurrence") ||
+    read() !== old ||
+    s.graph().bonds.length !== 2
+  )
+    throw Error("unaccounted press");
+  if (other) result(w.withdraw(other));
+  const restored = other ? trial : result(pending.reattach())[0];
+  const reader = result(w.subscribe(restored));
+  const retry = w.time.elapse(ms(0));
+  result(retry);
+  const n = missing === "both" ? 2 : 1;
+  if (
+    reader.read().filter((e) => e.kind === "occurrence").length !== n ||
+    retry.transfers.filter((t) => t.source === "clamp").length !== n ||
+    w.time.remainder.decimal !== "5" ||
+    Boolean(read().get(id)) !== (n === 1)
+  )
+    throw Error("lost accepted pulls");
+  result(w.dispose());
+}
+
 // An already submitted peer pulse reaches the peer across the split.
 {
   const sleeping = square(40, false),
@@ -254,6 +319,30 @@ for (const scale of [0.9, 0.95, 1.1, 1.27])
   for (const share of paid.bindings(last)[0]!.result)
     expect(result(w.read(share)).kg, 48);
   result(w.dispose());
+}
+
+// With this asymmetric cut the sum of the rounded child masses differs
+// from the rounded parent mass by one binary64 step.
+{
+  const s = panel(
+    {
+      ...carrier,
+      motion: { ...carrier.motion, density: 1.25 },
+      shape: { ...carrier.shape, metresPerUnit: 1.1 },
+    },
+    [],
+    dividePlate(plate, at(2.3, 0), at(2.3, 4)),
+  );
+  const [trial] = result(s.pull("both"));
+  const charged = s.w.time.advance(1);
+  result(charged);
+  const masses = charged
+    .bindings(trial)[0]!
+    .result.map((r) => result(s.w.read(r)).kg)
+    .sort((a, b) => a - b);
+  expect(masses[0]!, 8.1675);
+  expect(masses[1]!, 9.9825);
+  result(s.w.dispose());
 }
 
 // A second pressing uses the same pattern. The stock and the issued

@@ -1,5 +1,7 @@
 import {
-  accepted,
+  claim,
+  sameRegion,
+  type TimedEdit,
   current,
   plateMass,
   dividePlate,
@@ -26,6 +28,7 @@ import { plate, at } from "./plate.js";
 import { outward, breaks } from "./jet.js";
 import { R, setup, copy, force } from "./rapier-load.js";
 import { result } from "./result.js";
+import { inventory } from "./stock.js";
 
 const upper = Symbol("upper"),
   lower = Symbol("lower");
@@ -42,11 +45,6 @@ interface Share {
   readonly body: BodyId;
   readonly kg: number;
 }
-interface Evidence {
-  readonly before: Bonded;
-  readonly solved: AssemblyFrame;
-}
-
 export function patternFor(reverse = false) {
   return dividePlate(plate, at(2, reverse ? 4 : 0), at(2, reverse ? 0 : 4));
 }
@@ -61,47 +59,45 @@ export function panel(
   grid = 10,
   fork = R,
 ) {
+  if (pattern.parts.length !== 2) throw RangeError("the press joins two parts");
+  if (!sameRegion(pattern.source, body.shape.region))
+    throw RangeError("the pattern must match the carrier");
   const [first, second] = pattern.parts;
   const [a, b] = [first.id, second.id];
-  const links = bonded(
-    [a, b],
-    [
-      { key: upper, a, b },
-      { key: lower, a, b },
-    ],
+  const table = inventory(() =>
+    bonded(
+      [a, b],
+      [
+        { key: upper, a, b },
+        { key: lower, a, b },
+      ],
+    ),
   );
   const assembly = setup([body, ...others], grid, fork);
   const { w, port, state, id } = assembly;
   const plan = onCarrier(id, pattern);
-  const stock = result(
-    w.install({ id: Symbol("stock"), initial: links }, (g) => g),
+  const stock = result(w.admit(table.store().allocate));
+  // The carrier may leave only together with the original stock.
+  const carried = result(
+    w.connect(
+      [
+        "stock",
+        {
+          role: "carrier",
+          accepts: (f: AssemblyFrame) => f.canReceive(id),
+        },
+      ],
+      { stock, carrier: state },
+    ),
   );
+  const press = result(w.slot({ id: Symbol("press"), initial: true }));
   const metresPerUnit = body.shape.metresPerUnit;
   const density = {
     metresPerUnit,
     kilogramsPerSquareMetre: body.motion.density,
   };
-  const frame = plateFrame(plate, metresPerUnit);
+  const frame = plateFrame(pattern.source, metresPerUnit);
   const graph = () => result(w.read(stock));
-  const loading = result(
-    w.admit(() => {
-      let active = false;
-      return {
-        read: () => active,
-        prepare(next: boolean) {
-          if (next && active) throw Error("press already loaded");
-          return {
-            read: () => next,
-            publish() {
-              active = next;
-            },
-          };
-        },
-        retire() {},
-      };
-    }),
-  );
-
   // A single edit requests an interval of pull, possibly on both bridges.
   // The numerical owner takes just the physical consequence. The material
   // author accounts for the surviving regions and the delivered pulls.
@@ -133,45 +129,46 @@ export function panel(
         : actuation(load.amount),
     );
 
-    const rule: Evolution<undefined, Evidence, AssemblyFrame, "failure"> = {
-      initial: undefined,
-      evolve(next, { before: live, solved }, interval) {
-        if (live !== before || !commands.every(solved.applied))
-          throw Error("unconfirmed pull");
-        return {
-          next,
-          output: solved,
-          needs: [],
-          occurrences: failures.map(({ actuator, connection, pull }) =>
-            cracks.at(
-              interval.step,
-              "failure",
-              Object.freeze({ actuator, connection, pull, interval }),
+    const rule: Evolution<undefined, AssemblyFrame, AssemblyFrame, "failure"> =
+      {
+        initial: undefined,
+        evolve(next, solved, interval) {
+          if (!commands.every(solved.applied)) throw Error("unconfirmed pull");
+          return {
+            next,
+            output: solved,
+            needs: [],
+            occurrences: failures.map(({ actuator, connection, pull }) =>
+              cracks.at(
+                interval.step,
+                "failure",
+                Object.freeze({ actuator, connection, pull, interval }),
+              ),
             ),
-          ),
-        };
-      },
-    };
-
-    return w.edit((d) => {
-      d.set(loading, true);
-      for (const load of commands) d.submit(port, "clamp", load, copy);
-      const owner = d.transform(
-        rule,
-        ["before", "solved"],
-        {
-          before: accepted(stock, (g) => g, Object.is),
-          solved: current(state, (f) => f, Object.is),
+          };
         },
-        (before, solved) => ({ before, solved }),
+      };
+
+    // The accepted claim lasts exactly until this batch has been accounted
+    // for. An abandoned rule cannot allow its unrecorded forces to land.
+    function account(d: Pick<TimedEdit<symbol>, "transform">) {
+      return d.transform(
+        rule,
+        [0],
+        [current(state, (f) => f, Object.is)],
+        (f) => f,
         (solved, edit, self) => {
           edit.withdraw(self);
-          edit.set(loading, false);
+          edit.withdraw(reservation);
           if (!apart) {
-            if (after !== before) edit.set(stock, after);
+            if (head)
+              edit.set(stock, [
+                head.connection,
+                ...tail.map((load) => load.connection),
+              ]);
             return undefined;
           }
-          if (solved.get(id)) throw Error("carrier survived");
+          edit.withdraw(carried);
           const shares = edit.split(
             stock,
             "plate",
@@ -186,17 +183,55 @@ export function panel(
                 kg: plateMass(part.region, density).mass,
               });
             },
+            // The exact division supplies the complete set. Its independently
+            // rounded masses need not sum bit-for-bit to the rounded total.
             (parts) =>
-              parts.get(a)!.kg + parts.get(b)!.kg ===
-              plateMass(plate, density).mass,
+              pattern.parts.every((p) => parts.get(p.id)?.material === p.id),
             (s) => s,
           );
           return [shares.get(a)!, shares.get(b)!] as const;
         },
         (v) => v,
       );
-      return [owner] as const;
+    }
+    const submitted = w.edit((d) => {
+      const held = d.connect(
+        [
+          claim("press"),
+          {
+            role: "stock",
+            accepts: (g: Bonded) =>
+              g.bonds.length === before.bonds.length &&
+              before.bonds.every((e) =>
+                g.bonds.some((current) => current.id === e.id),
+              ),
+          },
+          {
+            role: "carrier",
+            accepts: (frame: AssemblyFrame) => !commands.some(frame.applied),
+          },
+        ],
+        { press, stock, carrier: state },
+      );
+      for (const load of commands) d.submit(port, "clamp", load, copy);
+      const owner = account(d);
+      return [owner, held] as const;
     });
+    if (!submitted.accepted) return submitted;
+    const [owner, reservation] = submitted.result;
+    let active = owner;
+    function reattach() {
+      if (result(w.claimAt(press))?.owner !== reservation)
+        throw Error("spent press");
+      // This is a repair of a withdrawn participant, never a second
+      // distribution of the same already reserved stock.
+      if (result(w.inspect()).work.some((job) => job.owner === active))
+        throw Error("already attached");
+      const replacement = w.edit((d) => [account(d)] as const);
+      if (replacement.accepted) active = replacement.result[0];
+      return replacement;
+    }
+    return { ...submitted, result: [owner] as const, reattach };
   }
   return { ...assembly, stock, plan, graph, pull };
 }
