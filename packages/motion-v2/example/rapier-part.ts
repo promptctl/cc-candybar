@@ -1,5 +1,5 @@
+import { pictures } from "./pictures.js";
 import {
-  accepted,
   createTimedWorld,
   cut,
   materialFrame,
@@ -77,27 +77,14 @@ export function drop(
       contacts: frame.contacts,
     };
   }
-  function read() {
-    const sample = world.read(state);
-    if (!sample.accepted) throw Error(sample.cause);
-    return picture(sample);
-  }
+  const frames = pictures(world, state, picture);
   return {
     ...control,
-    read,
+    ...frames,
     world,
     state,
     solver,
     id,
-    observe(draw: (frame: ReturnType<typeof picture>) => void) {
-      return result(
-        world.watch(
-          [accepted(state, (f) => f, Object.is)],
-          (f) => f,
-          (s) => draw(picture(s)),
-        ),
-      );
-    },
     strike: control.input(() => {
       result(
         world.edit((d) => d.submit(solver, "strike", hit(id), captureLoad)),

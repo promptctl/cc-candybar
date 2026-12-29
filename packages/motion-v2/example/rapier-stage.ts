@@ -1,5 +1,5 @@
+import { pictures } from "./pictures.js";
 import {
-  accepted,
   createTimedWorld,
   type Tick,
   type Sample,
@@ -86,31 +86,18 @@ export function stage(
   start: number,
 ) {
   const control = playback(world.time, start);
-  function read() {
-    const sample = world.read(poses);
-    if (!sample.accepted) throw Error(sample.cause);
-    return picture(sample);
-  }
+  const frames = pictures(world, poses, picture);
   return {
     ...control,
-    read,
+    ...frames,
     strike: control.input(() => {
-      const { box } = read();
+      const { box } = frames.read();
       result(
         world.edit((d) =>
           d.submit(solver, "strike", strike(box.x, box.y, 8), copyStrike),
         ),
       );
     }),
-    observe(draw: (shot: Picture) => void) {
-      return result(
-        world.watch(
-          [accepted(poses, (f) => f, Object.is)],
-          (f) => f,
-          (s) => draw(picture(s)),
-        ),
-      );
-    },
     dispose() {
       result(world.dispose());
     },
