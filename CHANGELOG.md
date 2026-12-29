@@ -1,3 +1,9 @@
+## [1.403.0](https://github.com/promptctl/cc-candybar/compare/v1.402.0...v1.403.0) (2026-12-29)
+
+### Features
+
+* **motion:** launch grains from a moving mark and advance independent flights ([#1383](https://github.com/promptctl/cc-candybar/issues/1383)) ([45bdad5](https://github.com/promptctl/cc-candybar/commit/45bdad57e79c7f95c9ff2ba666f68ae011726d9f))
+
 ## [1.402.0](https://github.com/promptctl/cc-candybar/compare/v1.401.0...v1.402.0) (2026-12-29)
 
 ### Features
