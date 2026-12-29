@@ -4,15 +4,22 @@
     {
       "version": "pr-1364",
       "ref": "refs/pull/1364/merge",
-      "sha": "a677c327bb61fbbd12fcdfee308841db7205e701",
-      "timestamp": "2026-12-29T02:24:39.900Z",
+      "sha": "f7747a87d724488f659a46762ff0d383f7a02773",
+      "timestamp": "2026-12-29T02:27:07.290Z",
       "commits": [
         {
-          "sha": "a677c327bb61fbbd12fcdfee308841db7205e701",
+          "sha": "f7747a87d724488f659a46762ff0d383f7a02773",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:22:04Z",
-          "message": "Merge 9b16eea5d318158a9c15a8a2199b7bf9707bda45 into a57d9d8577d0319901477f25c38615615a95296e\n"
+          "timestamp": "2026-12-29T02:24:43Z",
+          "message": "Merge e7d88a5f29d02cffbdb8e541b2a4e3d40137f6ad into a57d9d8577d0319901477f25c38615615a95296e\n"
+        },
+        {
+          "sha": "e7d88a5f29d02cffbdb8e541b2a4e3d40137f6ad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:24:10-07:00",
+          "message": "fix(motion): resolve exchanges from staged readings and capture event offsets\n"
         },
         {
           "sha": "9b16eea5d318158a9c15a8a2199b7bf9707bda45",
