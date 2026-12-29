@@ -12,7 +12,7 @@ import {
   type BodyLoad,
   type Loads,
 } from "./point-load.js";
-import { type Connection, Connections, type Fasten } from "./connection.js";
+import { type Connection, Connections, type Attachment } from "./connection.js";
 import { Roster, type BodyId } from "./roster.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
@@ -77,7 +77,7 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
       };
 };
 export type BodyEdit<S extends symbol = symbol> =
-  | Fasten<S>
+  | Attachment<S>
   | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
   | { readonly kind: "remove"; readonly id: BodyId<S> }
   | { readonly kind: "add"; readonly body: Body }
@@ -319,8 +319,9 @@ function amend(
 ): Initialization | undefined {
   const { bodies, links } = base;
   const { kind } = edit;
-  if (kind === "fasten") {
-    const join = links.fasten(edit, bodies);
+  if (kind === "fasten" || kind === "pin") {
+    const join =
+      kind === "pin" ? links.pin(edit, bodies) : links.fasten(edit, bodies);
     return (world) =>
       frame(base.moving, base.still, {
         bodies,

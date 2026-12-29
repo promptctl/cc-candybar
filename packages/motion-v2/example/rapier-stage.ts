@@ -1,15 +1,6 @@
-import { pictures } from "./pictures.js";
-import {
-  createTimedWorld,
-  type Tick,
-  type Sample,
-} from "@promptctl/candymotion";
-import {
-  boxes,
-  type BodyId,
-  type Frame,
-  type Pose,
-} from "@promptctl/candymotion/rapier";
+import { pictures, type Stamp } from "./pictures.js";
+import { createTimedWorld } from "@promptctl/candymotion";
+import { boxes, type BodyId, type Pose } from "@promptctl/candymotion/rapier";
 import { playback } from "./host.js";
 import { step } from "./drive.js";
 import {
@@ -21,23 +12,9 @@ import {
 } from "./rapier-fixture.js";
 import { result } from "./result.js";
 
-export interface Picture {
-  readonly tick: number;
-  readonly revision: number;
+export interface Picture extends Stamp {
   readonly box: Pose<BodyId>;
   readonly support: Pose<BodyId>;
-}
-function picture(
-  body: BodyId,
-  base: BodyId,
-  { tick, revision, result: frame }: Sample<Frame> & { tick: Tick },
-): Picture {
-  return {
-    tick: tick.value,
-    revision,
-    box: frame.get(body)!,
-    support: frame.get(base)!,
-  };
 }
 export function clearance({ box, support }: Picture) {
   const [shape, base] = supported.bodies;
@@ -93,9 +70,11 @@ export function stage(
   const { member } = result(world.read(poses));
   const body = member(block)!,
     base = member(floor)!;
-  const frames = pictures(world, poses, (sample) =>
-    picture(body, base, sample),
-  );
+  const frames = pictures(world, poses, (frame, stamp) => ({
+    ...stamp,
+    box: frame.get(body)!,
+    support: frame.get(base)!,
+  }));
   return {
     ...control,
     ...frames,

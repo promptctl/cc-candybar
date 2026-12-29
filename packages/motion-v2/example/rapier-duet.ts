@@ -1,43 +1,52 @@
-import { worldPoint } from "@promptctl/candymotion";
-import type { Pose } from "@promptctl/candymotion/rapier";
+import {
+  worldPoint,
+  type createTimedWorld,
+  type Outcome,
+  type Point,
+  type Reading,
+} from "@promptctl/candymotion";
+import type { BodyId, Frame } from "@promptctl/candymotion/rapier";
 import { playback } from "./host.js";
-import { pictures } from "./pictures.js";
-import type { corners } from "./rapier-mount.js";
+import { pictures, type Stamp } from "./pictures.js";
 import { result } from "./result.js";
 
-export interface PairPicture {
-  readonly tick: number;
-  readonly revision: number;
-  readonly a: Pose;
-  readonly b: Pose;
-  readonly joint: { readonly x: number; readonly y: number };
+// Tide carries the mark and Sun receives the strike, whichever way
+// the joint was declared. Both bodies are required by this mount.
+type Mark = Point<{ readonly local: BodyId }>;
+type Poses = Pick<Frame, "get">;
+function plates(mark: Mark, sun: BodyId) {
+  return (frame: Poses, stamp: Stamp) => {
+    const a = frame.get(mark.frame.local)!,
+      b = frame.get(sun)!;
+    return { ...stamp, a, b, joint: worldPoint(a, mark) };
+  };
 }
 
-// The fixed connection requires both live ends. Take their poses and
-// the corner from a single accepted sample, even when attaching late.
-export function pair(
+export type PairPicture = ReturnType<ReturnType<typeof plates>>;
+
+export function pair<W extends symbol>(
   {
     world,
     state,
-    key,
+    mark,
+    b,
     hit,
-  }: Pick<ReturnType<typeof corners>, "world" | "state" | "key" | "hit">,
+  }: {
+    world: Pick<
+      ReturnType<typeof createTimedWorld<W>>,
+      "time" | "read" | "watch" | "dispose"
+    >;
+    state: Reading<W, Poses>;
+    mark: Mark;
+    b: BodyId;
+    hit: () => Outcome<unknown>;
+  },
   start: number,
 ) {
   const control = playback(world.time, start);
-  const frames = pictures(
-    world,
-    state,
-    ({ tick, revision, result: frame }): PairPicture => {
-      const link = frame.connection(key)!;
-      const a = frame.get(link.a.frame.local)!,
-        b = frame.get(link.b.frame.local)!;
-      return { tick: tick.value, revision, a, b, joint: worldPoint(a, link.a) };
-    },
-  );
   return {
     ...control,
-    ...frames,
+    ...pictures(world, state, plates(mark, b)),
     strike: control.input(() => {
       result(hit());
     }),

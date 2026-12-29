@@ -34,12 +34,20 @@ function run(refuse?: "pose" | "dependent") {
       return world;
     }
   }
-  const { world, state, read, a, b, key, submit, hit } = sign({
+  const {
+    world,
+    state,
+    read,
+    a,
+    b,
+    link: mount,
+    submit,
+    hit,
+  } = sign({
     ...R,
     ...native,
     World,
   });
-  const mount = read().connection(key)!;
   const time = world.time;
   // The falling weight hits the exposed edge of the sign on tick 1.
   // Its real contact must survive suppression of the sign/bracket pair.
@@ -77,10 +85,10 @@ function run(refuse?: "pose" | "dependent") {
       plate = frame.get(b)!;
     const inputs = span.transfers.filter((t) => t.kind === "contribution");
     if (
-      frame.connection(key)?.id !== mount.id ||
+      frame.connection(mount.key)?.id !== mount.id ||
       mount.contacts ||
       !(
-        gap(frame, key) < 0.0001 &&
+        gap(frame, mount) < 0.0001 &&
         Math.abs(plate.angle - bracket.angle - Math.PI / 2) < 0.001
       ) ||
       inputs.length !== strikes ||

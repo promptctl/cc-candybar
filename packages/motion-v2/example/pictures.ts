@@ -7,12 +7,20 @@ import {
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 
+export interface Stamp {
+  readonly tick: number;
+  readonly revision: number;
+}
+
 // Both paths project the stamp and value from one accepted observation.
 export function pictures<W extends symbol, T extends object, P>(
   world: Pick<ReturnType<typeof createTimedWorld<W>>, "read" | "watch">,
   state: Reading<W, T>,
-  picture: (s: Sample<T> & { tick: Tick }) => P,
+  project: (frame: T, stamp: Stamp) => P,
 ) {
+  function picture({ result, tick, revision }: Sample<T> & { tick: Tick }): P {
+    return project(result, { tick: tick.value, revision });
+  }
   return {
     read() {
       const sample = world.read(state);

@@ -8,17 +8,25 @@ export type ConnectionId = symbol & { readonly [admitted]: true };
 
 // The local frame names the endpoint. There is no second target to keep in sync.
 type Anchor<S extends symbol> = Point<{ readonly local: BodyId<S> }>;
-export interface Fasten<S extends symbol = symbol> {
-  readonly kind: "fasten";
+interface Ends<S extends symbol> {
   readonly key: symbol;
   readonly a: Anchor<S>;
   readonly b: Anchor<S>;
-  /** B's orientation relative to A in counterclockwise radians. */
-  readonly angle: number;
   readonly contacts: boolean;
 }
 
-export type Connection<S extends symbol = symbol> = Fasten<S> & {
+export interface Fasten<S extends symbol = symbol> extends Ends<S> {
+  readonly kind: "fasten";
+  /** B's orientation relative to A in counterclockwise radians. */
+  readonly angle: number;
+}
+
+export interface Pin<S extends symbol = symbol> extends Ends<S> {
+  readonly kind: "pin";
+}
+
+export type Attachment<S extends symbol = symbol> = Fasten<S> | Pin<S>;
+export type Connection<S extends symbol = symbol> = Attachment<S> & {
   readonly id: ConnectionId;
 };
 
@@ -43,7 +51,24 @@ export class Connections {
         throw RangeError("body required by a live connection");
   }
 
+  // Each case reads only its own declaration. The native descriptor and
+  // retained observation both use this one captured connection.
   fasten(edit: Fasten, bodies: Pick<Roster, "require">) {
+    return this.#join(
+      {
+        ...this.#ends(edit),
+        kind: "fasten",
+        angle: finite(edit.angle),
+      },
+      bodies,
+    );
+  }
+
+  pin(edit: Pin, bodies: Pick<Roster, "require">) {
+    return this.#join({ ...this.#ends(edit), kind: "pin" }, bodies);
+  }
+
+  #ends(edit: Ends<symbol>) {
     const { key, contacts } = edit;
     if (typeof key !== "symbol" || this.joints.has(key))
       throw RangeError("missing or occupied connection key");
@@ -51,26 +76,23 @@ export class Connections {
       throw RangeError("expected pair contact policy");
     const a = anchor(edit.a);
     const b = anchor(edit.b);
-    const angle = finite(edit.angle);
+    return { key, a, b, contacts, id: Symbol("connection") as ConnectionId };
+  }
+
+  #join(connection: Connection, bodies: Pick<Roster, "require">) {
+    const reading = Object.freeze(connection);
+    const { key, a, b, contacts } = reading;
     const left = bodies.require(a.frame.local);
     const right = bodies.require(b.frame.local);
     if (left.handle === right.handle || !(left.dynamic || right.dynamic))
       throw RangeError("expected distinct bodies and a moving end");
-
-    const reading: Connection = Object.freeze({
-      kind: "fasten",
-      key,
-      a,
-      b,
-      angle,
-      contacts,
-      id: Symbol("connection") as ConnectionId,
-    });
     return (world: R.World, joint: typeof R.JointData) => {
       const first = world.getRigidBody(left.handle);
       const second = world.getRigidBody(right.handle);
       const link = world.createImpulseJoint(
-        joint.fixed(a, angle, b, 0),
+        reading.kind === "fasten"
+          ? joint.fixed(a, reading.angle, b, 0)
+          : joint.revolute(a, b),
         first,
         second,
         true,

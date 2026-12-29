@@ -1223,7 +1223,7 @@ would strand the load, so that edit fails. After delivery you can replace B
 and use the new identity for the next submission. See
 `example/rapier-members.ts` for slot reuse and retry with zero elapsed time.
 
-## Fasten two moving bodies
+## Connect two moving bodies
 
 Choose two members of the same assembly. Each anchor identifies its body
 through `frame.local` and gives the offset from that body's origin in local
@@ -1232,6 +1232,12 @@ metres. For two bodies already moving side by side, admit a connection with
 is a symbol. The angle is B's orientation relative to A in counterclockwise
 radians. Set `contacts` to false to suppress collision response between
 the two ends while connected.
+
+To let the plates turn independently around the same point, use
+`world.set(state, { kind: "pin", key, a, b, contacts })`. Both
+anchors move with their bodies. A pin on a fixed bracket is stationary
+because the bracket is stationary. The pin supplies no reference angle,
+stop or drive.
 
 The edit preserves both poses and velocities. Rapier reconciles the anchors
 on its next step, even if the bodies were asleep. Read `frame.connection(key)`
@@ -1261,6 +1267,13 @@ both centres, spin and the distance between the two anchor readings.
 It repeats after a quarter-turn of the experiment and reduces the
 interval from 10 ms to 1 ms.
 
+Change only the connection to a pin. The same initial centre velocities
+now come with opposite spins, approaching −1.5 and +4.5 rad/s. After
+100 ms the relative angle has grown to about 0.57 rad. In
+`example/rapier-pin.ts` a sign turns under gravity when hung off centre.
+Starting with its centre below the pin lets it settle and wait for an
+impulse while an adjacent sign stays asleep.
+
 The second arrangement in `example/rapier-mount.ts` fixes a sign to a
 bracket. Here the sign itself starts a quarter-turn from its support.
 The attachment must preserve that difference both under gravity and
@@ -1272,7 +1285,9 @@ pair and the pending strike available for retry.
 
 Run `npm --prefix packages/motion-v2 run demo` and open
 [Sun & Tide](http://127.0.0.1:4173/duet.html). The camera follows the
-plates. Each grid square spans one metre. Hide the rivet, slow the spin,
+plates. Each grid square spans one metre. Compare **Free flight** with
+**Pinned flight** under the same strike. Choose **Swinging sign** to
+see gravity turn the sun around a stationary pin. Hide the rivet, slow the spin,
 or detach the window during flight. Choose **Wall sign** while detached.
 Let the sign settle, then strike it and reattach. The two orientations
 stay a quarter turn apart. The same stamped readings drive the display

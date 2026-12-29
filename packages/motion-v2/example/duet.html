@@ -200,14 +200,16 @@
   <main>
     <header>
       <a href="./">← CandyMotion</a
-      ><span>FIXED CONNECTION &nbsp; / &nbsp; 10 ms</span>
+      ><span id="connection">FIXED CONNECTION &nbsp; / &nbsp; 10 ms</span>
     </header>
     <nav aria-label="Simulation controls">
       <h1>Sun <i>&amp;</i> Tide</h1>
       <section>
         <select id="scene" aria-label="Scene">
           <option value="free">Free flight</option>
+          <option value="hinge">Pinned flight</option>
           <option value="sign">Wall sign</option>
+          <option value="swing">Swinging sign</option>
         </select>
         <select aria-label="Playback rate" id="speed">
           <option value="1">1×</option>
@@ -395,21 +397,48 @@
         view = undefined;
       }
     };
+    const scenes = {
+      free: {
+        create: () => corners(fork),
+        launch: true,
+        caption:
+          "One upward strike on Sun sends both plates spinning. Grid spacing is 1 m.",
+      },
+      hinge: {
+        create: () => corners(fork, 10, 0, "pin"),
+        launch: true,
+        caption:
+          "The same strike sends Tide clockwise and Sun counterclockwise. Follow their shared corner.",
+      },
+      swing: {
+        create: () => sign(fork, 10, "pin"),
+        launch: false,
+        caption:
+          "Strike Sun to push its moving edge upward. Its corner stays pinned to Tide.",
+      },
+      sign: {
+        create: () => sign(fork),
+        launch: false,
+        caption:
+          "Tide is fixed to the wall. Strike Sun and watch the quarter turn hold.",
+      },
+    };
     function start() {
       clock?.stop();
       view?.();
       run?.dispose();
-      const free = find("scene").value === "free";
-      const trial = free ? corners(fork) : sign(fork);
+      const { create, launch, caption } = scenes[find("scene").value];
+      const trial = create();
+      const hinged = trial.link.kind === "pin";
+      find("connection").textContent =
+        (hinged ? "PIN JOINT" : "FIXED CONNECTION") + "  /  10 ms";
       const at = performance.now();
       run = pair(trial, at);
       run.speed(at, Number(find("speed").value));
-      if (free) run.strike(at);
-      find("caption").textContent = free
-        ? "One upward strike on Sun sends both plates spinning. Grid spacing is 1 m."
-        : "Tide is fixed to the wall. Strike Sun and watch the quarter turn hold.";
+      if (launch) run.strike(at);
+      find("caption").textContent = caption;
 
-      find("action").textContent = free ? "Launch again" : "Strike sign";
+      find("action").textContent = launch ? "Launch again" : "Strike sign";
       if (attached) view = mount();
       clock = onDemand(
         run,
@@ -417,13 +446,13 @@
         window,
         () => {
           find("error").textContent = "";
-          find("action").disabled = !free && !!run.time.wake;
+          find("action").disabled = !launch && !hinged && !!run.time.wake;
         },
         (reason) => {
           find("error").textContent = "Stopped · " + reason;
         },
       );
-      find("action").onclick = clock.input(free ? start : run.strike);
+      find("action").onclick = clock.input(launch ? start : run.strike);
       find("speed").onchange = clock.input((now) =>
         run.speed(now, Number(find("speed").value)),
       );
