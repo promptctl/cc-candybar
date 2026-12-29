@@ -1,3 +1,4 @@
+import type { Exchange } from "./evolution.js";
 import type {
   Identity,
   Lifetime,
@@ -14,15 +15,12 @@ export interface Measurement<W extends symbol> extends Use<W> {
   readonly select: (whole: unknown) => unknown;
   readonly same: (a: unknown, b: unknown) => boolean;
 }
-interface Reaction {
-  readonly from: symbol;
-  readonly to: symbol;
-  readonly source: string;
-  readonly amount: unknown;
+interface Members<T> {
+  readonly has: (sample: T, id: symbol) => boolean;
+  readonly exchanges: (sample: T) => ReadonlyArray<Exchange<symbol, symbol>>;
 }
-type Report<T> = (sample: T, emit: (reaction: Reaction) => void) => void;
 export interface Destination<W extends symbol> extends Measurement<W> {
-  readonly report?: Report<unknown>;
+  readonly members?: Members<unknown>;
   readonly coverage?: Span;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }
@@ -111,14 +109,19 @@ export function whole<W extends symbol, T>(
 // Read their exchanges from the same proposed sample used by the write.
 export function group<W extends symbol, T>(
   target: Target<W, T>,
-  report: Report<NoInfer<T>>,
+  members: Members<NoInfer<T>>,
 ) {
+  const { has, exchanges } = members;
   return new Portion<W, T>((owner, resolve) => {
     const output = entire(target, Object.is, owner, resolve);
     return (
       output && {
         ...output,
-        report: (sample, emit) => report(sample as T, emit),
+        members: {
+          has: (sample, id) => Reflect.apply(has, members, [sample as T, id]),
+          exchanges: (sample) =>
+            Reflect.apply(exchanges, members, [sample as T]),
+        },
       }
     );
   });

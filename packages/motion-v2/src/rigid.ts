@@ -11,7 +11,7 @@ import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
 import { whole, group } from "./output.js";
-import type { Evolution } from "./evolution.js";
+import { exchange, type Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
 import type { Receiver, Step } from "./description.js";
 import type {
@@ -563,13 +563,14 @@ export function assembly<W extends symbol>(
       }),
     ),
   );
-  const bodies = group(state, (frame, emit) => {
-    for (const hit of frame.contacts) {
-      if (hit.kind !== "solved") continue;
-      const { from, to } = hit;
-      if (!frame.get(from) || !frame.get(to)) throw Error("uncovered body");
-      emit({ from, to, source: "contact", amount: hit });
-    }
+  const bodies = group(state, {
+    has: (frame, id) => !!frame.get(id),
+    exchanges: (frame) =>
+      frame.contacts
+        .filter((hit) => hit.kind === "solved")
+        .map((hit) =>
+          exchange(hit.from, hit.to, "contact", hit, (value) => value),
+        ),
   });
   const owner = draft.receive([bodies], receiver, rule);
   return [state, owner];

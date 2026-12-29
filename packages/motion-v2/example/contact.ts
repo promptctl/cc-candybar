@@ -2,6 +2,7 @@ import {
   accepted,
   createTimedWorld,
   exchange,
+  group,
   type Evolved,
   type Evolution,
 } from "@promptctl/candymotion";
@@ -133,4 +134,77 @@ for (const release of ["read", "source"]) {
     log.at(-1) !== release
   )
     throw Error("retired solver accessed");
+}
+
+// Two reservoirs use one packed output and report only the liquid moved.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const left = Symbol(),
+    right = Symbol();
+  let to = Symbol();
+  const packed = result(
+    w.install(
+      {
+        id: Symbol(),
+        initial: new Map([
+          [left, 8],
+          [right, 2],
+        ]),
+      },
+      (rows) => new Map(rows),
+    ),
+  );
+  const drive = result(w.install({ id: Symbol(), initial: 3 }));
+  const output = group(packed, {
+    has: (rows, key) => rows.has(key),
+    exchanges: () => [exchange(left, to, "flow", 3)],
+  });
+  result(
+    w.edit((d) => {
+      d.evolve(
+        [output],
+        {
+          initial: 0,
+          evolve: (n) => ({
+            next: n + 1,
+            output: [
+              new Map([
+                [left, 5],
+                [right, 5],
+              ]),
+            ],
+            needs: [],
+          }),
+        },
+        [0],
+        [accepted(drive)],
+        (v) => v,
+      );
+    }),
+  );
+  for (const target of [to, left]) {
+    to = target;
+    const invalid = w.time.advance(1);
+    if (
+      invalid.accepted ||
+      invalid.transfers.length ||
+      w.time.tick.value ||
+      result(w.read(packed)).get(left) !== 8
+    )
+      throw Error("invalid group accepted");
+  }
+  to = right;
+  const report = w.time.advance(1);
+  result(report);
+  const [move] = report.transfers;
+  if (
+    report.transfers.length !== 1 ||
+    move?.kind !== "solved" ||
+    move.members?.from !== left ||
+    move.members.to !== right ||
+    move.amount !== 3 ||
+    result(w.read(packed)).get(right) !== 5
+  )
+    throw Error("lost flow");
+  result(w.dispose());
 }

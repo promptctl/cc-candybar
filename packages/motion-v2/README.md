@@ -658,6 +658,14 @@ a receiver. Use the amount's own capture rule for data such as the contact
 point and vector in `example/contact.ts`. A failed interval publishes no
 record, and earlier accepted intervals remain in the call's report.
 
+For one packed solver output use `group(target, {has, exchanges})` in its
+output layout. Both functions read the same proposed sample. Return the
+exchanges between member symbols from `exchanges(sample)`, using the usual
+`exchange(from, to, source, amount, ...capture)`. A self exchange or an end
+outside `has(sample, id)` refuses the interval. The receipt names the one
+output in both positions and identifies the actual ends in `members`.
+See the two reservoirs in `example/contact.ts`.
+
 ## Resolve a physical consequence
 
 A transformation runs an evolution with a decision as its result.
@@ -1204,6 +1212,15 @@ tangential impulses in N s. A zero can be measured. Missing reactions
 stay absent. The separate `solverPoints` are available world positions
 in metres. Their indices need not match the geometric slots. See
 `example/rapier-contact.ts` for a tilted landing and recovery.
+
+One solved pair yields one transfer. Its `amount` is the same frozen
+contact as the one in the frame. The world vector `impulse` sums the
+normal and tangential contributions on `to`. The impulse on `from` is its
+negative. There is no subsequent application. The reported sample gives
+neither pressure nor a time within the interval. Configure `friction`
+and `restitution` on a body and `solverIterations` on the assembly to
+change the native solve. Omitting each setting keeps Rapier’s default.
+See `example/rapier-exchange.ts` for the matched native runs.
 
 ### Velocity at a point
 

@@ -29,15 +29,19 @@ export interface LostState {
   readonly exchanges?: never;
 }
 export interface Exchange<
-  F extends number = number,
-  T extends number = number,
+  F extends number | symbol = number,
+  T extends number | symbol = number,
 > {
   readonly from: F;
   readonly to: T;
   readonly source: string;
   readonly read: () => unknown;
 }
-export function exchange<const F extends number, const T extends number, Q>(
+export function exchange<
+  const F extends number | symbol,
+  const T extends number | symbol,
+  Q,
+>(
   from: F,
   to: T,
   source: string,

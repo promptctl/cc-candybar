@@ -380,8 +380,11 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (result.exchanges)
           solved(
             step.owner,
-            step.outputs,
             result.exchanges,
+            (position) =>
+              Number.isSafeInteger(position)
+                ? step.outputs[position]
+                : undefined,
             checkActive,
             transfers,
           );
@@ -453,18 +456,20 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 const value = values[index];
                 checkActive();
                 output.assign(destinations, value);
-                output.report?.(value, ({ from, to, source, amount }) => {
-                  if (from === to) throw Error("self exchange");
-                  transfers.push({
-                    kind: "solved",
-                    solver: step.owner,
-                    from: output.reading,
-                    to: output.reading,
-                    members: Object.freeze({ from, to }),
-                    source,
-                    amount,
-                  });
-                });
+                const { members } = output;
+                if (interval && members && "evolve" in step.rule) {
+                  checkActive();
+                  solved(
+                    step.owner,
+                    members.exchanges(value),
+                    (id) =>
+                      typeof id === "symbol" && members.has(value, id)
+                        ? output
+                        : undefined,
+                    checkActive,
+                    transfers,
+                  );
+                }
               }
             for (const { reading } of step.outputs)
               for (const { input, step: consumer } of plan.consumers.get(
