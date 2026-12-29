@@ -4,15 +4,22 @@
     {
       "version": "pr-1370",
       "ref": "refs/pull/1370/merge",
-      "sha": "6836bd6add0f1aee86cd04cdd5326a7bf339860c",
-      "timestamp": "2026-12-29T10:07:04.519Z",
+      "sha": "9e2ddcac24fb5c19c73798661b0e5be694674123",
+      "timestamp": "2026-12-29T10:10:36.711Z",
       "commits": [
         {
-          "sha": "6836bd6add0f1aee86cd04cdd5326a7bf339860c",
+          "sha": "9e2ddcac24fb5c19c73798661b0e5be694674123",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T03:04:12-07:00",
-          "message": "Merge dfd0f5a2bd539b7bb9b5483fef89fc8f5fa970e3 into e1f63b5ecf105484b2a05448ca2c367448422901\n"
+          "timestamp": "2026-12-29T10:08:31Z",
+          "message": "Merge fccaa7bbcc56b106a3c9f4c4f4d423a326272778 into e1f63b5ecf105484b2a05448ca2c367448422901\n"
+        },
+        {
+          "sha": "fccaa7bbcc56b106a3c9f4c4f4d423a326272778",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T03:08:20-07:00",
+          "message": "Use the same display lookup for click delivery and the mailbox fixtures\n"
         },
         {
           "sha": "dfd0f5a2bd539b7bb9b5483fef89fc8f5fa970e3",
