@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1377",
+      "ref": "refs/pull/1377/merge",
+      "sha": "561aeb93e3f58cea097c5b5ce7a82bc5d7c6e95f",
+      "timestamp": "2026-12-29T15:38:10.697Z",
+      "commits": [
+        {
+          "sha": "561aeb93e3f58cea097c5b5ce7a82bc5d7c6e95f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:35:37-07:00",
+          "message": "Merge 2677be6674d8086023bf551ae9f840dff171912a into a6be7e6c9f42c99f8cc84b14404d0630e2bc03d4\n"
+        },
+        {
+          "sha": "2677be6674d8086023bf551ae9f840dff171912a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:35:01-07:00",
+          "message": "refactor(motion): resolve each attachment from a single joint declaration\n"
+        },
+        {
+          "sha": "6165b49f0d3e46e5f28d4dad01fec7e2a4a3e6ce",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:30:41-07:00",
+          "message": "refactor(motion): bind artwork to physical roles and stamp all views at observation\n"
+        },
+        {
+          "sha": "47e50c2b04fff4678e6382661fc45127cec8795f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:26:47-07:00",
+          "message": "feat(motion): turn a pair of plates about their shared moving pin\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a6be7e6c9f42c99f8cc84b14404d0630e2bc03d4",
