@@ -1,4 +1,4 @@
-import { components, fraction } from "./binary.js";
+import { insideRadius } from "./binary.js";
 import { inUnit, type Quantity } from "./description.js";
 
 import { traverse, type Positions, type Visit } from "./positions.js";
@@ -9,29 +9,6 @@ function reach(radius: Quantity<"m">) {
   const r = inUnit("m", radius);
   if (r < 0) throw RangeError("negative radius");
   return r;
-}
-
-function inside(x: number, y: number, a: number, b: number, r: number) {
-  const dx = x - a,
-    dy = y - b;
-  if (Math.abs(dx) > r || Math.abs(dy) > r) return false;
-  const d = dx * dx + dy * dy,
-    limit = r * r;
-  // Two differences, squaring and addition. If rounding could decide the
-  // strict inequality, compare the original binary coordinates exactly.
-  if (
-    limit >= 2 ** -1022 &&
-    Number.isFinite(limit) &&
-    Math.abs(d - limit) > 8 * Number.EPSILON * limit
-  )
-    return d < limit;
-  const [ax, ay, ad] = components(x, y),
-    [bx, by, bd] = components(a, b);
-  const [n, den] = fraction(r);
-  return (
-    ((ax * bd - bx * ad) ** 2n + (ay * bd - by * ad) ** 2n) * den ** 2n <
-    (n * ad * bd) ** 2n
-  );
 }
 
 function each<I extends symbol>(points: Positions<I>, take: Visit<I>) {
@@ -78,7 +55,11 @@ export function neighbors<B extends symbol>(points: Positions<B>) {
         a = xs[i]!,
         b = ys[i]!;
       const delta = horizontal ? x - a : y - b;
-      if (i > after && !Object.is(id, ids[i]) && inside(x, y, a, b, radius))
+      if (
+        i > after &&
+        !Object.is(id, ids[i]) &&
+        insideRadius(x, y, a, b, radius)
+      )
         accept(id, ids[i]!);
       // Include equality in the broad phase. The subtraction can round
       // an interior separation to exactly the radius.

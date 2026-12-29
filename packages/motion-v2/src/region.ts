@@ -1,5 +1,5 @@
 import type { Point } from "./description.js";
-import { fraction, ratio } from "./binary.js";
+import { fraction, ratio, squaredLength } from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
@@ -243,7 +243,8 @@ function moments<R extends symbol>(region: Region<R>, polar: boolean) {
     mx += weight * (x + u);
     my += weight * (y + v);
     if (polar)
-      second += weight * (x * x + x * u + u * u + y * y + y * v + v * v);
+      second +=
+        weight * (squaredLength(x, y) + x * u + y * v + squaredLength(u, v));
   });
   const denominator = 3n * twice * scale;
   const centroid = constructed(region.representation, mx, my, denominator);
@@ -288,7 +289,7 @@ export function plateMass<R extends symbol>(
   const [kg, area] = fraction(density);
   const mass = ratio(kg * twice * factor ** 2n, 2n * area * grid ** 2n);
   const inertia = ratio(
-    kg * (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
+    kg * (3n * twice * second - 2n * squaredLength(mx, my)) * factor ** 4n,
     36n * area * twice * grid ** 4n,
   );
   if (

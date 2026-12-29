@@ -1,4 +1,4 @@
-import { components, rootRatio } from "./binary.js";
+import { projection } from "./binary.js";
 import {
   captureQuantity,
   inUnit,
@@ -28,18 +28,7 @@ export function axialForce(
     throw RangeError("expected a world direction");
   const x = inUnit("N", force.x),
     y = inUnit("N", force.y);
-  let value: number;
-  if (!dy) value = dx < 0 ? -x : x;
-  else if (!dx) value = dy < 0 ? -y : y;
-  else {
-    // Direction scale cancels exactly. Retain the whole dot product for
-    // opposing components and strict comparisons at the breaking load.
-    const [a, b] = components(dx, dy);
-    const [u, v, scale] = components(x, y);
-    const dot = u * a + v * b;
-    const magnitude = rootRatio(dot * dot, (a * a + b * b) * scale * scale);
-    value = dot < 0n ? -magnitude : magnitude;
-  }
+  const value = projection(x, y, dx, dy);
   if (!Number.isFinite(value)) throw RangeError("invalid force component");
   return Object.freeze({ unit: "N", value });
 }
