@@ -112,12 +112,14 @@ export function transposedPalette(
   base: Palette,
   key: ColorAdjustment,
 ): Palette {
-  return TRANSPOSED(
-    base,
-    `${key.hueShift} ${key.chromaScale} ${key.lightnessScale} ${key.lightnessShift}`,
-    () => adjustPalette(base, key),
+  return TRANSPOSED(base, colorAdjustmentKey(key), () =>
+    adjustPalette(base, key),
   );
 }
+// [LAW:one-source-of-truth] Style names sharing these axes use one palette
+// adjustment, including when Deal compares the body looks they produce.
+export const colorAdjustmentKey = (key: ColorAdjustment): string =>
+  `${key.hueShift} ${key.chromaScale} ${key.lightnessScale} ${key.lightnessShift}`;
 const TRANSPOSED = memoPerPalette<Palette>();
 
 // ─── The theme as a name-or-rule selection (brandon-themes-dzl) ──────────────

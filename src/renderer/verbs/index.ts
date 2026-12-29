@@ -66,6 +66,7 @@ import type { Instant, Tick } from "../../utils/instant";
 import { stateKeyShown, configKeyShown, configKeySeed } from "./key-seeds";
 import {
   DEAL_STEP,
+  RESET_LOOK_STEP,
   availableRing,
   centreOf,
   landing as landOnOption,
@@ -249,7 +250,8 @@ import {
 } from "../../daemon/foundations/verb-error";
 import type { RequestFacts } from "../../daemon/foundations/request-event";
 import type { ActsOnTheirWay } from "../acts";
-import { dealSettings } from "../deal-settings";
+import { dealPlacementRows, dealSettings } from "../deal-settings";
+import { BUNDLED_DEAL_SCOPE } from "../../config/settings-menu";
 import { type SessionId } from "../../daemon/foundations/session-id";
 import type { IdleSpan } from "../menu-idle";
 import type { PreviewRequest } from "../animation-previews.js";
@@ -376,6 +378,10 @@ export interface VerbContext extends DaemonContext {
   readonly record: RequestFacts;
 }
 
+type SettingChoice =
+  | { readonly value: string; readonly options?: readonly string[] }
+  | { readonly value: null; readonly options?: never };
+
 // A context with the journals the verb table opens around a write.
 export type Journaled<C extends DaemonContext> = C & {
   readonly session: SessionId;
@@ -383,11 +389,7 @@ export type Journaled<C extends DaemonContext> = C & {
   readonly journal: Journal;
   readonly readConfigFile: (file: string) => LayerContent;
   readonly guardSetting: (key: string) => void;
-  readonly chooseSetting: (
-    key: string,
-    value: string,
-    options?: readonly string[],
-  ) => void;
+  readonly chooseSetting: (key: string, choice: SettingChoice) => void;
   readonly finishEdit: (finish: EditFinish) => void;
   readonly menu: NavigationTurn;
 };
@@ -676,7 +678,7 @@ function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
     );
   });
   for (const [key, { value, options }] of finalWrites)
-    if (isSettingKey(key)) ctx.chooseSetting(key, value, options);
+    if (isSettingKey(key)) ctx.chooseSetting(key, { value, options });
   ctx.menu.choose(sid, effectiveWrites, () => menuContext(ctx, sid, config));
   const summary = validated.map((p) => `${p.key}=${p.value}`).join(" ");
   ctx.log("info", `set-state: ${summary} (session=${sid})`);
@@ -1150,7 +1152,8 @@ const setConfig: VerbHandler = (args, ctx) => {
   );
   writeValues(editStore(ctx, sid), into, [[landing, result.value]]);
   const setting = CONFIG_KEY_TO_SETTING.get(key);
-  if (setting !== undefined) ctx.chooseSetting(setting, String(result.value));
+  if (setting !== undefined)
+    ctx.chooseSetting(setting, { value: String(result.value) });
   ctx.log(
     "info",
     `set-config: ${landing}=${result.value} → ${into.path} (session=${sid})`,
@@ -1496,12 +1499,23 @@ function landStateWrites(
   writes: readonly StateWriteEffect[],
   ctx: ClickContext,
 ): void {
-  writeState(
-    writes.map(({ verb, args }) =>
-      verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : { pairs: args },
-    ),
-    ctx,
-  );
+  const batch: StatePairs[] = [];
+  const flush = () => {
+    if (batch.length > 0) writeState(batch.splice(0), ctx);
+  };
+  for (const { verb, args } of writes) {
+    if (verb === VERB_RING_STATE && args[1] === RESET_LOOK_STEP) {
+      // [LAW:single-enforcer] A scoped clear ends the run of value writes.
+      // Both operations still land through the same click journal.
+      flush();
+      resetLook(args, ctx);
+    } else {
+      batch.push(
+        verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : { pairs: args },
+      );
+    }
+  }
+  flush();
 }
 
 // The name a layer's text declares at a value key, or nothing when it declares
@@ -2013,6 +2027,47 @@ const revert: VerbHandler = (_args, ctx) => {
   );
 };
 
+const resetLook: VerbHandler = (args, ctx) => {
+  const sid = ctx.session;
+  const config = sessionConfig(ctx);
+  const [name = ""] = args;
+  const action = config.actions[name];
+  if (
+    args.length !== 2 ||
+    !action ||
+    !("revert" in action) ||
+    action.revert !== "look"
+  )
+    throw new BadVerbArgs(`reset-look: "${name}" no longer resets the look`);
+  const { globals } = sessionSettings(config, (key) =>
+    ctx.sessionState.get(sid, key),
+  );
+  const placements = dealPlacementRows(
+    settingTable(config),
+    globals.preset,
+    BUNDLED_DEAL_SCOPE.placements,
+  );
+  const picked = ctx.sessionState.picked(sid);
+  if ([...placements].some(({ key }) => picked.has(key)))
+    ctx.guardSetting(SETTINGS.preset.sessionKey);
+  const dropped: string[] = [];
+  for (const key of [
+    ...BUNDLED_DEAL_SCOPE.globals,
+    ...Array.from(placements, (row) => row.key),
+  ]) {
+    // A destination can already match the configured value while its reel
+    // still spins. The explicit clear settles it even if the value agrees.
+    ctx.chooseSetting(key, { value: null });
+    if (!picked.has(key)) continue;
+    ctx.sessionState.clear(sid, key);
+    dropped.push(key);
+  }
+  ctx.log(
+    "info",
+    `reset-look: dropped ${dropped.join(" ") || "nothing"} (session=${sid})`,
+  );
+};
+
 // undo's mirror — steps the same history forward one click.
 const redo: VerbHandler = (_args, ctx) => {
   const sid = ctx.session;
@@ -2322,10 +2377,7 @@ function journaled<C extends DaemonContext>(
   const guarded = new Map<string, string | null>();
   // [LAW:one-source-of-truth] A compound click can mix a deal with ordinary
   // settings. The last write to each key owns its destination and clock.
-  const chosen = new Map<
-    string,
-    { value: string; options?: readonly string[] }
-  >();
+  const chosen = new Map<string, SettingChoice>();
   const requested: { finish?: EditFinish } = {};
   const failures: unknown[] = [];
   const sessionState = closingView(
@@ -2353,8 +2405,7 @@ function journaled<C extends DaemonContext>(
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
-      chooseSetting: (key, value, options) =>
-        chosen.set(key, { value, options }),
+      chooseSetting: (key, choice) => chosen.set(key, choice),
       guardSetting: (key) =>
         guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
@@ -2582,7 +2633,10 @@ function journaled<C extends DaemonContext>(
         return was === after ? [] : [{ key, before: was, after }];
       });
       const reselected = [...chosen].flatMap(([key, { value }]) =>
-        current.get(key) === value && before.get(key) === value ? [key] : [],
+        value === null ||
+        (current.get(key) === value && before.get(key) === value)
+          ? [key]
+          : [],
       );
       try {
         const change = { received, changes };
