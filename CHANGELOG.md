@@ -1,3 +1,9 @@
+## [1.398.0](https://github.com/promptctl/cc-candybar/compare/v1.397.0...v1.398.0) (2026-12-29)
+
+### Features
+
+* **motion:** open a moving joint and preserve the surviving assembly ([#1378](https://github.com/promptctl/cc-candybar/issues/1378)) ([fe8d911](https://github.com/promptctl/cc-candybar/commit/fe8d911b69993be212c27d618c6365c6e914fd8b))
+
 ## [1.397.0](https://github.com/promptctl/cc-candybar/compare/v1.396.0...v1.397.0) (2026-12-29)
 
 ### Features
