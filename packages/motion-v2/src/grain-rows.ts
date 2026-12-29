@@ -1,10 +1,8 @@
 // [LAW:locality-or-seam] The provider owns addressing and compaction. Its
 // copy is independently writable. A visitor consumes world metres in place.
-export type VisitRow = (number: number, x: number, y: number) => void;
-// Unlike a contextually ignored void result, this also excludes promises.
-// Existing synchronous methods can keep their inferred void signature.
-type Complete = void | undefined;
-export interface GrainRows {
+import type { Complete, Rows, Visit } from "./positions.js";
+export type VisitRow = Visit<number>;
+export interface GrainRows extends Rows<number> {
   copy(): GrainRows;
   // A packed provider may fill the optional scratch pair. The returned
   // coordinates are read before any subsequent row access.
@@ -12,7 +10,6 @@ export interface GrainRows {
     name: number,
     into?: { x: number; y: number },
   ): { readonly x: number; readonly y: number } | undefined;
-  visit(read: VisitRow): Complete;
   put(name: number, x: number, y: number): Complete;
   remove(name: number): Complete;
 }

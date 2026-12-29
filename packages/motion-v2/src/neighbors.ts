@@ -1,10 +1,8 @@
 import { components, fraction } from "./binary.js";
 import { inUnit, type Quantity } from "./description.js";
 
-// One visit per identity. Coordinates are world metres in a single reading.
-export interface Positions<Id extends symbol> {
-  visit(read: (id: Id, x: number, y: number) => void): void | undefined;
-}
+import { traverse, type Positions, type Visit } from "./positions.js";
+
 type Pair<A, B> = (a: A, b: B) => void;
 
 function reach(radius: Quantity<"m">) {
@@ -36,23 +34,11 @@ function inside(x: number, y: number, a: number, b: number, r: number) {
   );
 }
 
-function each<I extends symbol>(
-  points: Positions<I>,
-  take: (id: I, x: number, y: number) => void,
-) {
-  let live = true;
-  try {
-    const done = points.visit((id, x, y) => {
-      if (!live) throw Error("finished position traversal");
-      if (typeof id !== "symbol" || !Number.isFinite(x) || !Number.isFinite(y))
-        throw TypeError("invalid position");
-      take(id, x, y);
-    });
-    if (done !== undefined)
-      throw Error("expected synchronous position traversal");
-  } finally {
-    live = false;
-  }
+function each<I extends symbol>(points: Positions<I>, take: Visit<I>) {
+  traverse(points, (id, x, y) => {
+    if (typeof id !== "symbol") throw TypeError("expected a position identity");
+    take(id, x, y);
+  });
 }
 
 export function neighbors<B extends symbol>(points: Positions<B>) {
@@ -108,10 +94,12 @@ export function neighbors<B extends symbol>(points: Positions<B>) {
       accept: Pair<A, B>,
     ) {
       const r = reach(radius);
+      if (r === 0) return;
       each(from, (id, x, y) => search(id, x, y, -1, r, accept));
     },
     within(radius: Quantity<"m">, accept: Pair<B, B>) {
       const r = reach(radius);
+      if (r === 0) return;
       for (let i = 0; i < ids.length; i++)
         search(ids[i]!, xs[i]!, ys[i]!, i, r, accept);
     },

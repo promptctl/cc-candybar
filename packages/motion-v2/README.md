@@ -665,7 +665,10 @@ number until delivery. See `example/grain-arrival.ts` for competing senders.
 ## Find neighbors in a single reading
 
 Build `const index = neighbors(b)` over a grain frame or a `Positions`
-provider that visits each identity once with its world coordinates in metres.
+provider that visits each symbol once with its world coordinates in metres.
+Finish the visit synchronously and return no value. The query checks for
+duplicate identities in each input. Consume the pairs as a proposal and
+discard the result if the provider or the callback fails.
 Use `index.between(a, {unit: "m", value: 1}, (i, j) => ...)` for distinct
 identities less than a metre apart. The first ID comes from A. For a
 symmetric rule inside B use `index.within(radius, (i, j) => ...)` once.

@@ -1,4 +1,10 @@
 import { PackedGrains, type GrainRows } from "./grain-rows.js";
+import {
+  completed,
+  traverse,
+  type Positions,
+  type Visit,
+} from "./positions.js";
 import { whole } from "./output.js";
 import type { TimedEdit } from "./edit.js";
 import { ownedOutput } from "./owned-output.js";
@@ -21,23 +27,12 @@ export type GrainEdit<
   | { readonly kind: "emit"; readonly grains: Iterable<E> }
   | { readonly kind: "retire"; readonly id: GrainId<P> };
 
-export type VisitGrain<P extends symbol> = (
-  id: GrainId<P>,
-  x: number,
-  y: number,
-) => void;
-export interface Grains<P extends symbol = symbol> {
+export type VisitGrain<P extends symbol> = Visit<GrainId<P>>;
+export interface Grains<P extends symbol = symbol> extends Positions<
+  GrainId<P>
+> {
   readonly member: (number: number) => GrainId<P> | undefined;
   readonly get: (id: GrainId<P>) => Point<"world"> | undefined;
-  readonly visit: (read: VisitGrain<P>) => void;
-}
-
-// A late write can touch only the discarded layout. Observe its rejection
-// here as well, since the caller receives the synchronous refusal.
-function completed(result: unknown) {
-  if (result === undefined) return;
-  void Promise.resolve(result).catch(() => undefined);
-  throw TypeError("expected synchronous grain storage");
 }
 
 type Members<P extends symbol> = Admissions<number, GrainId<P>, number>;
@@ -45,22 +40,12 @@ function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
   function visit(
     read: (name: number, x: number, y: number, id: GrainId<P>) => void,
   ) {
-    const seen = new Set<number>();
-    let active = true;
-    try {
-      completed(
-        rows.visit((name, x, y) => {
-          if (!active) throw Error("finished grain traversal");
-          const id = members.member(name);
-          if (!id || seen.has(name)) throw Error("unexpected grain position");
-          seen.add(name);
-          read(name, x, y, id);
-        }),
-      );
-      if (seen.size !== members.size) throw Error("incomplete grain traversal");
-    } finally {
-      active = false;
-    }
+    const count = traverse(rows, (name, x, y) => {
+      const id = members.member(name);
+      if (!id) throw Error("unknown grain number");
+      read(name, x, y, id);
+    });
+    if (count !== members.size) throw Error("incomplete grain traversal");
   }
   const frame: Grains<P> = Object.freeze({
     member: members.member,

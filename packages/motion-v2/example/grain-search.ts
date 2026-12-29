@@ -51,6 +51,45 @@ invalid({ unit: "m", value: -1 });
 // @ts-expect-error Seconds do not define a spatial radius.
 invalid({ unit: "s", value: 1 });
 
+function refused(action: () => void) {
+  try {
+    action();
+  } catch {
+    return;
+  }
+  throw Error("accepted incomplete positions");
+}
+
+const one = Symbol();
+const twice: Positions<symbol> = {
+  visit(take) {
+    take(one, 0, 0);
+    take(one, 0, 0);
+  },
+};
+const delayed: Positions<symbol> = {
+  // @ts-expect-error Position delivery is synchronous.
+  async visit(take) {
+    await Promise.resolve();
+    take(one, 0, 0);
+  },
+};
+const cloud = neighbors(point(0));
+for (const provider of [twice, delayed, point(NaN)]) {
+  refused(() => neighbors(provider));
+  refused(() => cloud.between(provider, metre, () => {}));
+}
+cloud.between(
+  {
+    visit() {
+      throw Error("empty search read its input");
+    },
+  },
+  { unit: "m", value: 0 },
+  () => {},
+);
+await Promise.resolve();
+
 // Count actual row selections in the built permutation. A deliberate scan
 // through the same instrument must select the entire indexed population.
 const Original = Uint32Array;
