@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1371",
-      "ref": "refs/pull/1371/merge",
-      "sha": "242ae37690678058ebdb759be6ea2f4fbd3dc4bd",
-      "timestamp": "2026-12-29T12:48:28.175Z",
-      "commits": [
-        {
-          "sha": "242ae37690678058ebdb759be6ea2f4fbd3dc4bd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:45:50Z",
-          "message": "Merge 25ac9226dcac4eed7ec73025a729a1f5db758790 into aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d\n"
-        },
-        {
-          "sha": "25ac9226dcac4eed7ec73025a729a1f5db758790",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T05:45:08-07:00",
-          "message": "test: advertise WebKit support in the window startup test\n"
-        },
-        {
-          "sha": "18acfa5e804d201dea9f40ded8157ea8abcf99e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T05:36:46-07:00",
-          "message": "Default Candybar to the WebKit window\n\nUse web by default where the host supports it. Choose the engine once for the conversation so a poll from another terminal leaves the focused window in place. Keep renderer preferences and menu order intact.\n\nRefs candybar-settings-levels-3ljw.7ia\n"
-        },
-        {
-          "sha": "2f6281a4b5cfa2ea169f67ece209de07b46ac4ff",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T04:26:34-07:00",
-          "message": "Keep the renderer choice across bar resets and preset changes\n\nClassify core and style settings at their declarations. Deal and Reset Look derive their scope from the style fields. Keep core choices out of Reset All and preset loading and saving while accepting earlier config syntax.\n\nRefs candybar-settings-levels-3ljw.fh2\n"
-        },
-        {
-          "sha": "97f97ccf8b4117cab27eb0cf05afb9a419101084",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T04:14:34-07:00",
-          "message": "fix: restore the bar's default look when a Deal was saved\n\nResolve Reset Look against the active preset and segment defaults. Only stage overrides where clearing a pick would leave a saved look in place. Use Deal's scope so the renderer and other settings stay untouched.\n\nRefs candybar-settings-levels-3ljw.ebm\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d",
-      "timestamp": "2026-12-29T10:38:48.163Z",
+      "sha": "787b9d1f08bfcb84c935c58fa6e965164019f019",
+      "timestamp": "2026-12-29T12:54:37.762Z",
       "commits": [
         {
-          "sha": "aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T10:35:10Z",
-          "message": "chore(release): set `package.json` to 1.393.1\n\n## [1.393.1](https://github.com/promptctl/cc-candybar/compare/v1.393.0...v1.393.1) (2026-12-29)\n\n### Bug Fixes\n\n* **daemon:** keep the bar with the focused Claude process in a shared conversation ([#1370](https://github.com/promptctl/cc-candybar/issues/1370)) ([cce94a2](https://github.com/promptctl/cc-candybar/commit/cce94a2757943afc80de8844984c42e31c85db1c))\n"
+          "sha": "787b9d1f08bfcb84c935c58fa6e965164019f019",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:51:24-07:00",
+          "message": "feat(settings): default to WebKit and keep the renderer when resetting a saved Deal (#1371)\n\nRestore the default appearance after a saved Deal, including per-segment styles. Derive Deal and Reset Look from the style declarations and preserve the core renderer across resets and presets.\n\nPrefer WebKit on hosts that advertise window support and keep the native statusline available elsewhere. A shared conversation keeps its chosen renderer across terminal polls."
         }
       ]
     },

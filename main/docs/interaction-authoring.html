@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=aa73cdf4e3a1">
+  <link rel="stylesheet" href="../style.css?v=787b9d1f08bf">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -149,7 +149,7 @@ declares exactly one value source:</p>
 </tr>
 <tr>
 <td><code>{ revert: &quot;look&quot; }</code></td>
-<td>Clear the session picks for the bar and placement settings the bundled Deal changes. This is the <code>↺ reset look</code> button.</td>
+<td>Restore the defaults for the bar and placement settings the bundled Deal changes. This is the <code>↺ reset look</code> button.</td>
 </tr>
 <tr>
 <td><code>{ save: true, layer }</code></td>
@@ -482,12 +482,11 @@ is a render error on the bar:</p>
 <h3 id="save-as-preset"><a href="#save-as-preset">Save as preset</a></h3><p><code>{ preset: &quot;save&quot; }</code> keeps the bar your session renders as a new preset. It
 takes the first free name <code>custom-1</code>, <code>custom-2</code>, … (rename it in the file) and
 copies the preset you are in — its arrangement, comments included, and its
-<code>globals</code> — then pins over those every setting your session renders
-differently, drafts included. The new preset also keeps the active theme,
+<code>globals</code> — then applies your session’s display settings, drafts included. The new preset also keeps the active theme,
 even when it came from the global settings or the built-in default. If a
 template chooses the theme, the preset keeps that template. The session
-switches to the new preset and drops the picks it now holds, so the only draft
-left is the switch itself.
+switches to the new preset and drops the picks it now holds. Your renderer
+stays with the bar. Use regular Save to keep a new renderer choice across sessions.
 <code>{ preset: &quot;delete&quot;, name }</code> removes a preset your file declares — and
 <code>globals.preset</code> too when it selects that preset — but never a bundled one.
 Each click is one undo step. Neither click writes a file that would not load:
@@ -767,6 +766,7 @@ one as your default with <code>globals: { preset: &quot;compact&quot; }</code>.<
     <span class="hljs-string">&quot;presetControl&quot;</span>,
   ] },
 }</code></pre></figure>
+<p>The renderer is a core setting shared across presets. Its default is <code>web</code>. A session without local WebKit support falls back to the native statusline. Choose it in the renderer picker or set <code>globals.renderer</code> at the top level. Saving a preset leaves your renderer choice in the session. Older presets with a <code>renderer</code> entry still load and keep that entry in the file. Candybar ignores it when switching presets.</p>
 <p>A preset may supply a layout in <code>root</code>, display defaults in <code>globals</code>, and
 looks for the settings door, rate indicator, and click-mode toggle in
 <code>fixedPlacements</code>. The bar resolves all three fields for the active preset.
@@ -1015,7 +1015,7 @@ truncates rather than staying reachable past a new edit).</p>
 <p>For a real feed, <a href="./live-sessions.html#show-what-changed">try the deployment and health examples</a>. To carry a reading&#39;s effect into another project, start from <a href="./live-sessions.html#reuse-a-moving-reading">the tested minimal example</a>.</p>
 <h3 id="deal-an-editable-look"><a href="#deal-an-editable-look">Deal an editable look</a></h3><p>Click <strong>🎰 deal</strong> beside the theme in <strong>🎨 look</strong> or in the <strong>✎ arrange</strong> toolbar to mix the bar’s look and give each placement its own theme, named palette style, variation, shade, two outer endcaps and an outgoing seam. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.</p>
 <p>Deal spreads themes across placements before repeating one. When themes repeat, it looks for unused combinations of theme, palette adjustment, variation, and shade.</p>
-<p>Click <strong>↺ reset look</strong> beside Deal to restore the configured appearance for those settings. Your other session picks stay in place. Reset look is one undoable change and belongs to the draft while Arrange is open.</p>
+<p>Click <strong>↺ reset look</strong> beside Deal to restore the active preset’s default look, even after saving a Deal. Deal and Reset Look share the same style settings. Both leave the renderer and other settings in place. You can undo the reset in one step. Save to keep the restored look across sessions.</p>
 <p>Each reel in a deal runs on elapsed <strong>real seconds</strong> from the click. It cycles through its choices, then leaves progressively longer gaps between clicks. Each setting has its own starting position and lands between three and eight seconds after receipt. A placement can keep changing shade after its theme has landed. A join can hold its final shape while its neighbours still change its colours.</p>
 <p>The statusline and a feed sample the same deal. At one poll per second you see fewer of the early clicks. Changing renderer or adjusting its animation speed during a deal keeps every reel’s original stop time. With transitions off, the mixed look appears on the first draw.</p>
 <p>An authored deal can be as small as a single setting. This one changes the bar’s shade and the right end of each placement in the active preset.</p>
@@ -1707,10 +1707,10 @@ layer would, with <code>✓ save to &lt;layer&gt;</code> beneath the one chosen 
 <code>save</code>&quot; above). <code>↩ revert</code>, shown
 while this session holds any pick at all, drops every one of them, so the
 bar draws what your files give. Beside them, <code>↶</code> and <code>↷</code>
-undo and redo every one of those changes, saves included, and <code>⟲</code> resets
-every setting to the bundled default — a second click, <code>⟲ reset all?</code>,
-confirms. Each part shows only while it has something to do: <code>⟲</code> whenever a
-setting holds a draft or your config file holds a value for it.</li>
+undo and redo every one of those changes, saves included. Click <code>⟲</code> and
+confirm <code>⟲ reset all?</code> to restore the defaults while keeping your renderer.
+This button appears when it can reset at least one setting. To reset the
+renderer itself, use <code>↺</code> beside the renderer picker.</li>
 <li><strong><code>🎨 look</code></strong> holds, on its first row, the theme picker with its <code>⚙</code> (style,
 variation, shade, and <code>⤓ default for &lt;theme&gt;</code> while the look differs from
 the theme&#39;s default), the endcaps and the effect. On its
