@@ -1,35 +1,17 @@
 import {
   accepted,
-  ballistic,
   createTimedWorld,
   flight,
   type Flight,
   type FlightLaw,
-  type Launch,
   type GrainId,
   type GrainRows,
 } from "@promptctl/candymotion";
-import { addressed, emission } from "./grain-rows.js";
+import { addressed } from "./grain-rows.js";
 import { ms } from "./drive.js";
 import { result } from "./result.js";
 
-export function constant(y: number, x = 0) {
-  return ballistic({
-    frame: "world",
-    x: { unit: "m/s²", value: x },
-    y: { unit: "m/s²", value: y },
-  });
-}
-export function launch(
-  number: number,
-  xPerSecond: number,
-  yPerSecond = 0,
-): Launch {
-  return {
-    ...emission(number, 0),
-    velocity: { frame: "world", xPerSecond, yPerSecond },
-  };
-}
+import { constant, launch } from "./grain-seeds.js";
 const scope = Symbol("sparks");
 function reading(frame: Flight<typeof scope>, id: GrainId<typeof scope>) {
   const { x, y } = frame.get(id)!,

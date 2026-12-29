@@ -11,7 +11,7 @@ import {
 } from "./contribution.js";
 import { Refusal, type provision } from "./provision.js";
 import { Unsupported, type Seed } from "./continuation.js";
-import type { Receiver } from "./description.js";
+import type { Receiver, SubmissionKey } from "./description.js";
 import { Portion, type Destination } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
@@ -703,7 +703,7 @@ export function additions<W extends symbol>(
     ) {
       // The interval publishes consumption before it submits a
       // consequence. An ordinary edit adds to the outstanding batch.
-      let keys: Map<Lifetime<W>, Set<object | symbol>> | undefined;
+      let keys: Map<Lifetime<W>, Set<SubmissionKey>> | undefined;
       for (const request of incoming)
         request.validate?.(reading, (key, pending) => {
           const { to } = request;

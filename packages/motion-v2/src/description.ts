@@ -11,6 +11,7 @@ type Validation<Q, Outputs extends readonly unknown[]> = {
     readonly check: (value: Q, proposed: Outputs[K]) => undefined;
   };
 }[Position<keyof Outputs>];
+export type SubmissionKey = object | symbol | number;
 export interface Receiver<
   Input,
   Result,
@@ -23,7 +24,7 @@ export interface Receiver<
     | Validation<Input, Outputs>;
   // Direct submissions with the same key cannot share this receiver's
   // next interval. Unkeyed quantities retain their full multiplicity.
-  readonly submissionKey?: Operation<Input, object | symbol | undefined>;
+  readonly submissionKey?: Operation<Input, SubmissionKey | undefined>;
   readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 

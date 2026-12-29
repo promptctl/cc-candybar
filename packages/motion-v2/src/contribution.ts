@@ -11,7 +11,11 @@ import type {
   Read,
   Reading,
 } from "./access.js";
-import type { Interval, Receiver } from "./description.js";
+import type {
+  Interval,
+  Receiver,
+  SubmissionKey as Key,
+} from "./description.js";
 import { hold, isScalar, type Capture } from "./values.js";
 
 export interface Flow<Q> {
@@ -35,7 +39,6 @@ export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait";
 }
-type Key = object | symbol;
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
   readonly source: string;

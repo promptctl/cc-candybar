@@ -1,4 +1,5 @@
-import type { Local, Reference, Lifetime } from "./access.js";
+import type { Local, Reference, Receiving } from "./access.js";
+import type { Receiver } from "./description.js";
 import type { TimedEdit } from "./edit.js";
 import type { Velocity } from "./placement.js";
 import { trajectory, type FlightLaw } from "./trajectory.js";
@@ -19,6 +20,30 @@ import { whole } from "./output.js";
 export interface Launch extends Emission {
   readonly velocity: Velocity;
 }
+export function captureLaunch(grain: Launch): Launch {
+  const { number } = grain;
+  const { frame, x, y } = grain.at;
+  const { frame: axes, xPerSecond, yPerSecond } = grain.velocity;
+  if (
+    !Number.isSafeInteger(number) ||
+    frame !== "world" ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y)
+  )
+    throw Error("invalid grain position");
+  if (
+    axes !== "world" ||
+    !Number.isFinite(xPerSecond) ||
+    !Number.isFinite(yPerSecond)
+  )
+    throw Error("invalid grain velocity");
+  return {
+    number,
+    at: { frame, x, y },
+    velocity: { frame: axes, xPerSecond, yPerSecond },
+  };
+}
+
 export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly velocity: (id: GrainId<P>) => Velocity | undefined;
   readonly needsFlight: boolean;
@@ -137,7 +162,7 @@ export function flight<W extends symbol, const P extends symbol>(
   template?: GrainRows,
 ): readonly [
   Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
-  Local<Lifetime<W>>,
+  Local<Receiving<W, Launch>>,
 ] {
   let law: FlightLaw;
   const store = grainStore<P, Launch, Fliers<P>>((prior, command) =>
@@ -149,16 +174,35 @@ export function flight<W extends symbol, const P extends symbol>(
       return flying(initial<P>(template), new PackedGrains(), law.accelerates);
     }),
   );
+  const births: Receiver<Launch, readonly Launch[], readonly [Flight<P>]> = {
+    submissionKey: (grain) => grain.number,
+    validateSubmission: {
+      output: 0,
+      check(grain, frame) {
+        const { number } = captureLaunch(grain);
+        if (frame.member(number)) throw Error("occupied grain number");
+      },
+    },
+    receive: (batch) => batch,
+  };
   const owner = d.receive(
     [whole(state, (a, b) => !a.needsFlight && !b.needsFlight)],
-    { receive: (_: readonly never[]) => undefined },
+    births,
     {
       initial: undefined,
-      evolve(prior, _, interval) {
+      evolve(prior, additions, interval) {
         const current = store.current;
-        const next = current.frame.needsFlight
+        const advanced = current.frame.needsFlight
           ? drift(current, law, interval.step.value / 1000)
           : current;
+        // Birth is on the far boundary of this interval. Only the old rows fly.
+        const next = additions
+          ? amend(
+              advanced,
+              { kind: "emit", grains: additions },
+              law.accelerates,
+            )
+          : advanced;
         return {
           next: prior,
           output: [store.stage(next)],
