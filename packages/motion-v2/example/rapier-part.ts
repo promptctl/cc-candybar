@@ -1,4 +1,4 @@
-import { pair } from "./rapier-pair.js";
+import { pair, outline } from "./rapier-pair.js";
 export { impacts, type PartPicture } from "./rapier-pair.js";
 import { pictures } from "./pictures.js";
 import {
@@ -22,7 +22,11 @@ const region = cut(plate, at(2, 0), at(2, 1)).find(
   (p) => measure(p.region).centroid.x > 2,
 )!.region;
 export const local = materialFrame(measure(region).centroid, 1);
-export const mark = local.metres(at(3.5, 2));
+const shape = outline(region, at(3.5, 2), local.metres, "#22221c", {
+  width: 10,
+  height: 9.6,
+});
+export const mark = shape.mark;
 export const part = {
   id: Symbol("piece"),
   x: 0,
@@ -67,7 +71,7 @@ export function drop(
   return {
     ...control,
     ...frames,
-    shapes: [outline, platform.shape] as const,
+    shapes: [shape, platform.shape] as const,
     world,
     state,
     solver,
@@ -82,10 +86,3 @@ export function drop(
     },
   };
 }
-
-export const outline = {
-  contours: region.contours.map((loop) => loop.map((p) => local.metres(p))),
-  mark,
-  ink: "#22221c",
-  span: { width: 10, height: 9.6 },
-};

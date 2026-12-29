@@ -94,6 +94,13 @@ close(horizontal(quarterTurn, warm, { frame: "world", x: 1 / 3, y: 0 }), 0);
 if (horizontal(quarterTurn, "#229966") !== spin)
   throw new Error("Ink changed motion");
 
+// Both points belong to the same strip of material. With a −12 N s
+// impulse, the arms +1/3 and −1/24 m produce opposite angular velocities.
+const moved = landing(rapier, ring(warm, { x: 3.125 }));
+result(moved.world.time.advance(1));
+const other = result(moved.world.read(moved.state)).get(moved.id);
+if (!other) throw Error("Missing plate");
+result(moved.world.dispose());
 const part = ring(warm);
 const run = landing(rapier, part);
 const { world, id, base, port, state } = run;
@@ -101,8 +108,11 @@ const reader = result(world.subscribe(port));
 const pose = () => result(world.read(state)).get(id);
 result(world.time.advance(1));
 const falling = pose();
-if (!falling || falling.vy >= 0 || falling.spin >= 0)
-  throw new Error("Release");
+if (!falling) throw new Error("Release");
+close(falling.vy, -2.1);
+close(other.vy, falling.vy);
+close(falling.spin, -24 / 71);
+close(other.spin, 3 / 71);
 const mark = run.frame.world(part.mark, falling);
 const drop = world.time.advance(599);
 result(drop);

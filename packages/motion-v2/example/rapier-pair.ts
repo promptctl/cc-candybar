@@ -1,4 +1,4 @@
-import type { Sample, Tick } from "@promptctl/candymotion";
+import type { Point, Region, Sample, Tick } from "@promptctl/candymotion";
 import type { AssemblyFrame, BodyId } from "@promptctl/candymotion/rapier";
 export function pair(id: BodyId, base: BodyId) {
   return function picture({
@@ -36,5 +36,21 @@ export function impacts() {
     get response() {
       return response;
     },
+  };
+}
+
+// Project the surviving outline and its mark using the same body-local map.
+export function outline<S extends symbol>(
+  region: Region<S>,
+  point: Point<NoInfer<S>>,
+  metres: (p: Point<S>) => { readonly x: number; readonly y: number },
+  ink: string,
+  span: { width: number; height: number },
+) {
+  return {
+    contours: region.contours.map((loop) => loop.map(metres)),
+    mark: metres(point),
+    ink,
+    span,
   };
 }

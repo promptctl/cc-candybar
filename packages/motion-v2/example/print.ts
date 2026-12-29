@@ -1,7 +1,7 @@
 import { ring } from "./marked-cut.js";
 import { locate, measure } from "@promptctl/candymotion";
-const a = ring("#005b80", 10);
-const b = ring("#b92542", 0);
+const a = ring("#005b80");
+const b = ring("#b92542", { shift: 0 });
 if (
   a.ink !== "#005b80" ||
   b.ink !== "#b92542" ||

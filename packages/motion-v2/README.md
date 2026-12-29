@@ -1026,7 +1026,8 @@ the plate and leaves the floor. **Reset** starts a fresh installation.
 
 Try [red ink](http://127.0.0.1:4173/?study&ink=red). In the browser console,
 `await import("/app/rapier-print.js")` checks the actual pixels for both
-colours, including during rotation. It compares two views that skip frames
+colours during rotation and checks that the mark clears on withdrawal.
+It compares two views that skip frames
 and change rate with a headless run on the same physical ticks.
 
 Run `npm --prefix packages/motion-v2 test` for the clean installed examples.
@@ -1042,7 +1043,9 @@ the Rapier fork.
 - `example/rapier-coupon.ts` also cuts a 2 m square from a 4 by 2 m blank.
   At unit density a horizontal force of 8 N over 10 ms gives 0.02 m/s.
   Moving the point from 0.5 m above centre to 0.5 m below reverses the
-  spin from −0.015 to +0.015 rad/s.
+  spin from −0.015 to +0.015 rad/s. On the notched plate, moving just the
+  dot from x = 3.5 to x = 3.125 changes the first spin from −24/71 to
+  +3/71 rad/s. Both plates fall at 2.1 m/s after that first step.
 - `example/rapier-rehearsal.ts` refuses the first solved landing and
   retries without adding time. The two accepted flights use 832 native
   steps with 693 solved pair records. The refusal adds 60 native steps

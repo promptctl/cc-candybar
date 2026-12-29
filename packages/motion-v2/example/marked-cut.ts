@@ -40,7 +40,10 @@ export function markedCut<S extends symbol>(
   return { region: piece.region, mark, drawing, ink: sample(original) };
 }
 
-export function ring(colour = "#ff7754", shift = 10): Marked<symbol> {
+export function ring(
+  colour = "#ff7754",
+  { x = 3.5, shift = 10 } = {},
+): Marked<symbol> {
   const sheet = Symbol("sheet");
   const p = (x: number, y: number): Point<typeof sheet> => ({
     frame: sheet,
@@ -58,15 +61,20 @@ export function ring(colour = "#ff7754", shift = 10): Marked<symbol> {
     domain: "face",
     id: Symbol("front"),
   } as const;
-  const local = p(3.5, 2);
+  const local = p(x, 2);
   return markedCut(
     new Region(sheet, [square(0, 4), square(1, 3)]),
     [p(2, 0), p(2, 4)],
     { face, local },
-    (at) =>
-      at.face.id === face.id && at.local.x === local.x && at.local.y === local.y
-        ? colour
-        : "unprinted",
+    (at) => {
+      if (
+        at.face.id !== face.id ||
+        at.local.x !== local.x ||
+        at.local.y !== local.y
+      )
+        throw Error("No ink at the sampled location");
+      return colour;
+    },
     shift,
   );
 }

@@ -20,6 +20,8 @@ function trial(ink: string, visible: boolean, changing: boolean) {
   const display = pane && presenter(pane, run.shapes);
   let pending: (() => void) | undefined;
   let paints = 0;
+  let u = 0,
+    v = 0;
   const paint = repaint<PartPicture>(
     (p) => {
       const latest = run.read();
@@ -28,11 +30,19 @@ function trial(ink: string, visible: boolean, changing: boolean) {
       paints++;
       display?.draw(p);
       const canvas = pane?.querySelector("canvas");
-      if (!canvas || !p.box) return;
-      const { x, y, angle } = p.box;
-      // Original source point (3.5,2) minus the physical centre (19/6,2).
-      const u = 550 + 60 * (x + Math.cos(angle) / 3);
-      const v = 486 - 60 * (y + Math.sin(angle) / 3);
+      if (!canvas) return;
+      if (
+        canvas.dataset.tick !== String(p.tick) ||
+        canvas.dataset.revision !== String(p.revision)
+      )
+        throw Error("stale canvas");
+      if (p.box) {
+        const { x, y, angle } = p.box;
+        // Original source point (3.5,2) minus the physical centre (19/6,2).
+        u = 550 + 60 * (x + Math.cos(angle) / 3);
+        v = 486 - 60 * (y + Math.sin(angle) / 3);
+      }
+      // After withdrawal the last printed spot must also disappear.
       const pixel = canvas
         .getContext("2d")!
         .getImageData(
@@ -46,8 +56,7 @@ function trial(ink: string, visible: boolean, changing: boolean) {
         Array.from(pixel.slice(0, 3), (n) =>
           n.toString(16).padStart(2, "0"),
         ).join("");
-      if (printed !== ink || canvas.dataset.tick !== String(p.tick))
-        throw Error("wrong ink or position");
+      if ((printed === ink) !== !!p.box) throw Error("wrong ink or position");
     },
     (draw) => {
       pending = draw;
