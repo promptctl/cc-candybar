@@ -1128,6 +1128,29 @@ invalidates a pending cut. Moving just the pin allows the same proposal
 to resolve against the live point. Only the accepted edit publishes the
 new material and replacement connection.
 
+## Find connected material
+
+Give each region a `regionId()` independent of the drawing and carrier.
+Use `bonded` to name the bridges. Each admission issues fresh bond IDs.
+
+```ts
+import { bonded, connectedRegions, regionId } from "@promptctl/candymotion";
+const a = regionId(), b = regionId();
+const upper = Symbol(), lower = Symbol();
+const ring = bonded([a, b], [{key:upper,a,b}, {key:lower,a,b}]);
+const first = ring.without(ring.bonds.find(bond => bond.key === upper)!.id);
+const joined = connectedRegions(first); // one group, both regions
+const apart = connectedRegions(first.without(first.bonds[0]!.id)); // two groups
+```
+
+`without` accepts one or more live IDs together. Repeating a removal,
+using a name or addressing a bond on a different ring fails. Prior
+readings still describe the original material. The connectivity query
+also accepts independent iterables of region identities and endpoint
+pairs. Group order follows traversal. Use identities to compare members.
+In `example/bridges.ts` three pieces touch pairwise, but the two named
+bridges form a chain. Removing either one isolates a different piece.
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
