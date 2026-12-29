@@ -4,15 +4,22 @@
     {
       "version": "pr-1367",
       "ref": "refs/pull/1367/merge",
-      "sha": "5947b45537f365de4e330eab8430c5f8a2b947cc",
-      "timestamp": "2026-12-29T05:34:53.564Z",
+      "sha": "12f83141e9835ebcb4f764a5278252afd7bfb7e4",
+      "timestamp": "2026-12-29T05:37:38.134Z",
       "commits": [
         {
-          "sha": "5947b45537f365de4e330eab8430c5f8a2b947cc",
+          "sha": "12f83141e9835ebcb4f764a5278252afd7bfb7e4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T22:32:36-07:00",
-          "message": "Merge 27e42de6e779194804f6fc9c53e04e585249ae78 into a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e\n"
+          "timestamp": "2026-12-29T05:34:30Z",
+          "message": "Merge ec72cff3163d32cbc2ef3298a3eb60d0e2d28c4c into a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e\n"
+        },
+        {
+          "sha": "ec72cff3163d32cbc2ef3298a3eb60d0e2d28c4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T22:34:19-07:00",
+          "message": "fix(settings): use Node 20 compatible grouping for Deal\n"
         },
         {
           "sha": "27e42de6e779194804f6fc9c53e04e585249ae78",
