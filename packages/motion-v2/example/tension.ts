@@ -1,4 +1,6 @@
 import {
+  accepted,
+  createTimedWorld,
   axialForce,
   bonded,
   overload,
@@ -6,6 +8,8 @@ import {
   type Interval,
   type Quantity,
 } from "@promptctl/candymotion";
+import { testPull } from "./drive-load.js";
+import { result } from "./result.js";
 import { amber, breaks, outward } from "./jet.js";
 
 const a = regionId(),
@@ -82,6 +86,50 @@ for (const ms of [5, 10]) {
     )
       throw Error("wrong bridge");
   }
+}
+// No body, application point or native module is needed to sample a
+// bridge at the actual time of the pull.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 5 });
+  const stock = bonded(
+    [a, b],
+    [
+      { key: upper, a, b },
+      { key: lower, a, b },
+    ],
+  );
+  const row = result(w.install({ id: Symbol(), initial: stock }, (g) => g));
+  const selected = stock.bonds[0]!.id;
+  result(w.time.advance(360000));
+  const [trial] = result(
+    w.edit(
+      (d) =>
+        [
+          testPull(
+            d,
+            accepted(row, (g) => g.bonds.find((p) => p.id === selected)?.id),
+            {
+              actuator: amber,
+              force: vector(12),
+              capture: ({ x, y }) => vector(x.value, y.value),
+            },
+            outward,
+            breaks,
+          ).trial,
+        ] as const,
+    ),
+  );
+  result(w.time.advance(1));
+  const measured = result(w.read(trial))!.failure!;
+  if (
+    measured.connection !== selected ||
+    measured.interval.start.value !== 360000 ||
+    measured.interval.end.value !== 360001 ||
+    measured.pull.value !== 12 ||
+    w.time.wake
+  )
+    throw Error("missed the timed pull");
+  result(w.dispose());
 }
 const diagonal = { ...outward, x: 3, y: 4 };
 if (

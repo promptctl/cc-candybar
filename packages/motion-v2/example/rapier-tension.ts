@@ -1,4 +1,9 @@
-import { createTimedWorld, overload } from "@promptctl/candymotion";
+import { accepted, createTimedWorld } from "@promptctl/candymotion";
+import { testPull, type Attempt } from "./drive-load.js";
+import {
+  type ConnectionId,
+  type BodyForce,
+} from "@promptctl/candymotion/rapier";
 import { amber, breaks, outward } from "./jet.js";
 import { centre, star } from "./rapier-star.js";
 import { R, force, copy, expect } from "./rapier-load.js";
@@ -33,25 +38,18 @@ for (const ms of [10, 5]) {
         return row;
       },
     };
-    const jet = { actuator: amber, force: copy(supplied) };
+    const jet = {
+      actuator: amber,
+      force: copy(supplied),
+      capture: (f: BodyForce) => copy(f),
+    };
     const malformed = { ...jet.force, x: { unit: "N" as const, value: "12" } };
     if (
       // @ts-expect-error Refuse coercion even with an independent capture policy.
       w.edit((d) => d.submit(s.port, "invalid", malformed, (v) => v)).accepted
     )
       throw Error("coerced force");
-    const tick = w.time.tick;
-    const failure = overload(
-      { connection: s.seam.id, axis: outward },
-      jet,
-      {
-        start: tick,
-        end: { unit: "simulation tick", value: tick.value + 1 },
-        step,
-      },
-      breaks,
-    );
-    result(
+    const [trial, load] = result(
       w.edit((d) => {
         d.submit(s.port, "cyan", force(s.cyan, centre(s.cyan), cyan), copy);
         if (other)
@@ -61,12 +59,34 @@ for (const ms of [10, 5]) {
             force(s.amber, centre(s.amber), other),
             copy,
           );
-        d.submit(s.port, "amber", jet.force, copy);
+        const link = s.seam;
+        const tested = testPull(
+          d,
+          accepted(s.state, (f) =>
+            f.connection(link.key)?.id === link.id ? link.id : undefined,
+          ),
+          jet,
+          outward,
+          breaks,
+        );
+        d.contribute(
+          s.port,
+          { source: "amber", decide: () => "once" },
+          (p: Attempt<ConnectionId, BodyForce>) => p.force,
+          [0],
+          [tested.attempt],
+          (p) => p!,
+          copy,
+        );
+        return [tested.trial, tested.load] as const;
       }),
     );
+    result(w.calculate());
+    if (result(w.read(trial))) throw Error("calculation invented an interval");
     const solved = w.time.advance(1);
     result(solved);
     const frame = s.read();
+    const { failure } = result(w.read(trial))!;
     if (
       reads !== 2 ||
       !!failure !== (selected === 12) ||
@@ -84,6 +104,17 @@ for (const ms of [10, 5]) {
       expect(pose.vx, ((cyan + selected + other) * ms) / 2000);
       expect(pose.spin, 0);
     }
+    const first = result(w.read(load));
+    result(w.set(load, first));
+    const skipped = w.time.advance(1);
+    result(skipped);
+    if (skipped.transfers.length || result(w.read(trial))?.tick !== 2)
+      throw Error("a copied input fired twice");
+    result(w.set(load, { ...first, id: Symbol() }));
+    const next = w.time.advance(1);
+    result(next);
+    if (next.transfers.length !== 1 || result(w.read(trial))?.tick !== 4)
+      throw Error("lost a fresh command");
     result(w.dispose());
   }
 }

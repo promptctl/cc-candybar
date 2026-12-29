@@ -12,7 +12,7 @@ import {
 export interface Axis extends Components<number> {
   readonly frame: "world";
 }
-type Force = Components<Quantity<"N">>;
+export type Force = Components<Quantity<"N">>;
 
 export function axialForce(
   force: Force,

@@ -1181,6 +1181,35 @@ edit when both must succeed together. Moving the point along the seam or
 changing the tint reads no bond data. Relocating a row preserves its
 accepted graph and the identity of each surviving bridge.
 
+## Test a connection under an applied force
+
+Choose the load before any receiver adds it to the other forces.
+`axialForce` projects the two components in newtons onto the supplied
+world direction. A negative component is compression. `overload` gives
+the signed result to the author's predicate. On failure it returns the
+named connection, actuator, pull and interval as a retained proposal.
+The mechanical point of application can still be in a body frame.
+
+```ts
+import { overload, type Interval, type BondId } from "@promptctl/candymotion";
+function testBridge(connection: BondId, actuator: symbol, interval: Interval) {
+  const force = { x: {unit: "N", value: 12}, y: {unit: "N", value: 0} } as const;
+  return overload(
+    { connection, axis: { frame: "world", x: 1, y: 0 } },
+    { actuator, force }, interval, pull => pull.value > 10,
+  );
+}
+```
+
+In `example/rapier-tension.ts` one jet supplies 12 N. In another run that
+jet supplies 10 N and a second jet at the same point supplies 2 N. Their
+motion agrees. Only the first selected jet exceeds the threshold.
+`example/drive-load.ts` tests the accepted connection during the actual
+simulation interval and supplies the current force to the receiver.
+A copied command keeps its identity. A fresh command of equal strength
+acts again. The load is prescribed by the author. These measurements
+cannot tell how a single carrier distributes stress between two bridges.
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
