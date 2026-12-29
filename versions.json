@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1367",
+      "ref": "refs/pull/1367/merge",
+      "sha": "5947b45537f365de4e330eab8430c5f8a2b947cc",
+      "timestamp": "2026-12-29T05:34:53.564Z",
+      "commits": [
+        {
+          "sha": "5947b45537f365de4e330eab8430c5f8a2b947cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T22:32:36-07:00",
+          "message": "Merge 27e42de6e779194804f6fc9c53e04e585249ae78 into a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e\n"
+        },
+        {
+          "sha": "27e42de6e779194804f6fc9c53e04e585249ae78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T22:32:15-07:00",
+          "message": "feat(settings): vary Deal looks and add a reset button\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a0c8cb56dd6c6958a100ac1e15df4e03da73ab3e",
