@@ -2,7 +2,7 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { capture, fraction, scalePoint, translate } from "./planar.js";
 
-export function rotated(
+function rotated(
   at: { readonly x: number; readonly y: number },
   angle: number,
 ) {
@@ -46,8 +46,7 @@ export function materialFrame<S extends symbol>(
     at: Point<S>,
     pose: { readonly x: number; readonly y: number; readonly angle: number },
   ): Point<"world"> {
-    const arm = rotated(metres(at), pose.angle);
-    return { frame: "world", x: pose.x + arm.x, y: pose.y + arm.y };
+    return placed(pose, metres(at));
   }
   return { local, metres, material, world };
 }
@@ -69,6 +68,30 @@ interface Local<Id extends symbol> {
   readonly local: Id;
 }
 
+function placed(
+  origin: Centre & { readonly angle: number },
+  point: Centre,
+): Point<"world"> {
+  const arm = rotated(point, origin.angle);
+  return { frame: "world", x: origin.x + arm.x, y: origin.y + arm.y };
+}
+
+function requireLocal(
+  pose: Pick<Orientation<symbol>, "id">,
+  { local }: Local<symbol>,
+) {
+  if (typeof local !== "symbol" || local !== pose.id)
+    throw RangeError("expected a point on this body");
+}
+
+export function worldPoint<const P extends Centre & Orientation<symbol>>(
+  pose: P,
+  point: Point<Local<NoInfer<P["id"]>>>,
+): Point<"world"> {
+  requireLocal(pose, point.frame);
+  return placed(pose, point);
+}
+
 // Keep a carried offset relative, even when adding it to a distant
 // world position would erase the displacement.
 export function lever(
@@ -78,8 +101,10 @@ export function lever(
   const { frame } = point;
   if (frame === "world" && "x" in pose)
     return { x: point.x - pose.x, y: point.y - pose.y };
-  if (frame !== "world" && "id" in pose && frame.local === pose.id)
+  if (frame !== "world" && "id" in pose) {
+    requireLocal(pose, frame);
     return rotated(point, pose.angle);
+  }
   throw RangeError("expected a point on this body or in world metres");
 }
 

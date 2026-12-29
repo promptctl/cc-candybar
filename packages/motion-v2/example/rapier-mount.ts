@@ -1,10 +1,13 @@
-import { createTimedWorld, type TimedEdit } from "@promptctl/candymotion";
+import {
+  createTimedWorld,
+  worldPoint,
+  type TimedEdit,
+} from "@promptctl/candymotion";
 import {
   assembly,
   captureLoad,
   type AssemblyFrame,
   type Body,
-  type Fasten,
   type loadRapier,
 } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
@@ -112,15 +115,9 @@ export function corners(rapier: Fork, ms = 10, angle = 0) {
   };
 }
 
-function point(frame: AssemblyFrame, { frame: { local }, x, y }: Fasten["a"]) {
-  const pose = frame.get(local)!;
-  const c = Math.cos(pose.angle),
-    s = Math.sin(pose.angle);
-  return { x: pose.x + c * x - s * y, y: pose.y + s * x + c * y };
-}
 export function gap(frame: AssemblyFrame, key: symbol) {
   const link = frame.connection(key)!;
-  const a = point(frame, link.a),
-    b = point(frame, link.b);
+  const a = worldPoint(frame.get(link.a.frame.local)!, link.a),
+    b = worldPoint(frame.get(link.b.frame.local)!, link.b);
   return Math.hypot(a.x - b.x, a.y - b.y);
 }

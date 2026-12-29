@@ -1367,7 +1367,13 @@ with the occurrence. For exact continuation of structured samples use
 as in `example/unread.ts`. A live native solve
 still requires its own continuation support.
 
-### Velocity at a point
+### Position and velocity at a point
+
+Use `worldPoint(pose, local)` from the main package to locate an anchor.
+The pose supplies its body identity, centre and angle. The local point
+names that same body through `frame.local`. Position needs no velocity,
+native body or display. Use the original local offset when measuring
+velocity or torque so a distant centre cannot round it away.
 
 Use `pointVelocity(pose, point)` from the main package. A world point
 uses the centre position. A body-local point in metres uses the matching

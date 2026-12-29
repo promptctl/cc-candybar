@@ -98,4 +98,9 @@ export type {
 export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";
-export { materialFrame, pointVelocity, type Velocity } from "./placement.js";
+export {
+  materialFrame,
+  pointVelocity,
+  worldPoint,
+  type Velocity,
+} from "./placement.js";
