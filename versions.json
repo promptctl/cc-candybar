@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1ce9670cba694cd1628b5f1288cf9b6aec5f4570",
-      "timestamp": "2026-12-30T10:15:10.545Z",
+      "sha": "35c949b1053e2204dad35abbbb899cb5e29a6387",
+      "timestamp": "2026-12-30T10:24:10.458Z",
       "commits": [
         {
-          "sha": "1ce9670cba694cd1628b5f1288cf9b6aec5f4570",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T03:12:05-07:00",
-          "message": "feat(motion): sample offset sources on moving supports (#1386)\n\n* feat(motion): place a directional source at a live frame offset\n\n* refactor(motion): share physical point capture across authors\n\n* refactor(motion): rotate offsets and headings from one captured pose\n\n* feat(motion): sample moving sources at an explicit simulation instant\n\n* refactor(motion): share timed field sampling across light and wind\n\n* refactor(motion): share the simulation tick boundary with field readers\n\n* fix(motion): capture source coordinates and exposure time before use\n\n* test(motion): type the pressure harness with declared ticks"
+          "sha": "35c949b1053e2204dad35abbbb899cb5e29a6387",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T10:20:41Z",
+          "message": "chore(release): set `package.json` to 1.405.0\n\n## [1.405.0](https://github.com/promptctl/cc-candybar/compare/v1.404.0...v1.405.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample offset sources on moving supports ([#1386](https://github.com/promptctl/cc-candybar/issues/1386)) ([1ce9670](https://github.com/promptctl/cc-candybar/commit/1ce9670cba694cd1628b5f1288cf9b6aec5f4570))\n"
         }
       ]
     },
