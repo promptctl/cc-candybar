@@ -74,7 +74,7 @@ const rehearsal = path.join(here, "..", "packages", "motion", "example");
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
-const pages = documentation(here, tag, explorer);
+const pages = documentation(here, tag);
 const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
 // [LAW:one-source-of-truth] The same manifest drives the downloads, the
 // simulated filesystem and each ZIP. Bundle the HTML parser for the portable kit.

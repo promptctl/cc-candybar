@@ -75,6 +75,12 @@ test("the public catalogue refuses unlisted browser pages, missing links and emp
   await probed(`
     import assert from "node:assert/strict";
     import { checkStudies } from "./site/studies.mjs";
+    import { versionAssets } from "./site/asset-version.mjs";
+    const imports = '<script src="../../other.js?locale=en#chart"></script><script>import("./local.js?v=before")</script>';
+    assert.equal(versionAssets(imports, "updated"),
+      '<script src="../../other.js?locale=en&v=updated#chart"></script><script>import("./local.js?v=updated")</script>');
+    const remote = '<script src="https://example.com/remote.js"></script>';
+    assert.equal(versionAssets(remote, "updated"), remote);
     const entries = [{source:"site/index.html", href:"?inspect#demo"}];
     const contents = name => name === "studies.html" ? '<a href="./?inspect#demo">Open</a>' : "built";
     const tracked = ["site/index.html", "site/layout.html"];
@@ -84,9 +90,9 @@ test("the public catalogue refuses unlisted browser pages, missing links and emp
       : name === "studies/index.html"
         ? '<script src="./live.js?v=updated"></script><script>const label="xterm.js"</script>'
         : "built";
-    checkStudies(preview, tracked, live, "?v=updated");
-    assert.throws(() => checkStudies(preview, tracked, live, "?v=old"), /Outdated/);
-    assert.throws(() => checkStudies(preview, tracked, name => name === "studies/live.js" ? "" : live(name), "?v=updated"), /Empty study asset/);
+    checkStudies(preview, tracked, live, "updated");
+    assert.throws(() => checkStudies(preview, tracked, live, "old"), /Outdated/);
+    assert.throws(() => checkStudies(preview, tracked, name => name === "studies/live.js" ? "" : live(name), "updated"), /Empty study asset/);
     checkStudies(entries, tracked, contents);
     assert.throws(() => checkStudies(entries, [...tracked, "packages/motion-v2/example/new.html"], contents), /Unlisted browser page/);
     assert.throws(() => checkStudies(entries, tracked, () => "built"), /Missing study link/);

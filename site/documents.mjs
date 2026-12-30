@@ -117,24 +117,31 @@ function article(file, markdown) {
   };
 }
 
-function catalogue(landscape) {
-  const sections = studies(landscape).map(({ id, topic, title, entries }) => {
+function render(template, slots) {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, name) => slots[name]);
+}
+
+export function studyPage(template, tag, groups, online) {
+  const sections = groups.map(({ id, topic, title, entries }) => {
     const links = entries.map(({ href, portable, title, task }) =>
-      `<li><a href="${portable ? "./" : publicGuide}${html(href)}"${href.endsWith(".cast") ? " download" : ""}>
+      `<li><a href="${portable ? "./" : online}${html(href)}"${href.endsWith(".cast") ? " download" : ""}>
         <strong>${html(title)} <span aria-hidden="true">→</span></strong><p>${html(task)}</p>
       </a></li>`);
     return `<section id="${id}"><div><span class="eyebrow">${html(topic)}</span><h2>${html(title)}</h2></div>
       <ul>${links.join("")}</ul></section>`;
   });
-  return {
+  const navigation = groups.map(({ id, topic }) => `<a href="#${id}">${html(topic)}</a>`);
+  return render(template, {
+    tag, home: "./", base: "./", skip: "studies",
     head: "<title>Studies &amp; demos · cc-candybar</title>",
     body: `<main class="wrap studies" id="studies"><h1>Studies <em>&amp; demos</em></h1>
       <p>Run a simulation or step through a recorded comparison. Each replay uses readings from the original run.</p>
+      <nav aria-label="Jump to studies">${navigation.join("")}</nav>
       ${sections.join("")}</main>`,
-  };
+  });
 }
 
-export function documentation(here, tag, landscape) {
+export function documentation(here, tag) {
   const layout = path.join(here, "layout.html");
   const pages = new Map(sources.map((file) => [route(file), file]));
   const entries = Object.fromEntries([...pages.keys()].map((id) => ["docs/" + id, layout + "?doc=" + id]));
@@ -155,8 +162,11 @@ export function documentation(here, tag, landscape) {
             return readFileSync(filename, "utf8");
           }
           const motion = suffix === "?motion";
-          const index = suffix === "?studies";
-          const page = index ? catalogue(landscape) : motion
+          if (suffix === "?studies") {
+            const contents = studyPage(read("layout.html"), tag, studies(), publicGuide);
+            return { contents, watchFiles, loader: "copy" };
+          }
+          const page = motion
             ? { body: read("motion.html").replaceAll("{{tag}}", tag),
                 head: `<title>Motion playground · cc-candybar</title><link rel="stylesheet" href="./motion-style.css${tag}">` }
             : file ? article(file, read("../" + file))
@@ -164,11 +174,11 @@ export function documentation(here, tag, landscape) {
           const slots = {
             ...page,
             tag,
-            home: file ? "../" : motion || index ? "./" : "",
+            home: file ? "../" : motion ? "./" : "",
             base: file ? "../" : "./",
-            skip: file ? "article" : index ? "studies" : "demo",
+            skip: file ? "article" : "demo",
           };
-          const contents = read("layout.html").replace(/\{\{(\w+)\}\}/g, (_, name) => slots[name]);
+          const contents = render(read("layout.html"), slots);
           return { contents, watchFiles, loader: "copy" };
         });
       },
