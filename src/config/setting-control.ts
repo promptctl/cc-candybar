@@ -56,8 +56,7 @@ export const controlApply = (name: string): string =>
 // Every declaration projects onto a domain, and the shape of
 // the control follows from the arm alone. Themes are an arm of their own
 // because a theme is chosen by looking at it (brandon-theme-swatch-8v9r): its
-// control is the theme picker, swatches and a demo, never a list of names. The
-// two domains whose members are themes are the arm's whole range.
+// control offers swatches. Both bar and placement themes use this arm.
 export type ThemeDomain = "themes" | typeof PLACEMENT_THEMES;
 interface ControlArms {
   readonly bool: Readonly<Record<never, never>>;
@@ -99,21 +98,17 @@ export interface ControlDecl {
 // whether the control opens anything: an `inline` control is one cell of its
 // row; a `picker` opens a list of its options — `◀ label ▶`, whose arrows step
 // and whose label opens a plain list of every option (brandon-menu-ia-q30.jl1),
-// or the theme picker, whose label and swatch open a row of swatches over a
-// demo of the selected theme — and carries that list: the disclosure it opens
-// on and the template of each of its rows. The caller hangs the list on the
-// control (`disclosureNode`), with any rows of its own beneath it in the same
-// body, so they open, close and lead with one ✕ together. Either way it
-// carries the actions and state variables its templates name, so the two
-// cannot be separated.
+// or the theme picker, whose label and swatch open a row of swatches.
+// Each list has one options template. Its caller places it in a disclosure
+// with the actions and state its templates name.
 interface AffordanceParts {
   readonly template: string;
   readonly actions: Readonly<Record<string, ActionDecl>>;
   readonly variables: Readonly<Record<string, VariableDecl>>;
 }
-export interface PickerList {
+interface PickerList {
   readonly ref: DisclosureRef;
-  readonly rows: readonly string[];
+  readonly template: string;
 }
 export type Affordance =
   | (AffordanceParts & { readonly kind: "inline" })
@@ -249,11 +244,10 @@ export function settingControl(
       variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
       list: {
         ref,
-        rows: [
+        template:
           `{{ $checks := memberChecks "${name}" .${readVar} .${parentRead} }}` +
-            fixed.join(" ") +
-            `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`,
-        ],
+          fixed.join(" ") +
+          `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`,
       },
     };
   }
@@ -264,27 +258,20 @@ export function settingControl(
       listKey,
       (n) => ({
         template: `{{ carousel "${n.apply}" "${n.open}" "${label}" }}`,
-        rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`],
+        options: `{{ picker "${n.apply}" "${n.page}" false true true }}`,
       }),
     );
   }
   if (domain.kind === "themes") {
-    // The theme picker (design-docs/PROPOSAL-ui-pickers.md, "Theme picker"):
-    // closed, the setting's label and the swatch of the theme in force; open,
-    // that theme's name and swatch, over the row of swatches and the two-row
-    // demo of the theme selected. Brandon: "The name loses its styling and
-    // the swatch carries the colour." The name and the swatch are one button
-    // (`[Theme [=]]`): each is a link to the same open.
+    // The label and the current swatch both open the same list. Each
+    // selection takes effect on the bar while the list stays open.
     return optionPicker(
       writes({ set: key, from: domain.themes }),
       name,
       listKey,
       (n) => ({
         template: `{{ action "${n.open}" "${label}" .${readVar} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
-        rows: [
-          `{{ swatches "${n.apply}" "${n.page}" }}`,
-          `{{ themePreview "${n.apply}" }}`,
-        ],
+        options: `{{ swatches "${n.apply}" "${n.page}" }}`,
       }),
     );
   }
@@ -313,21 +300,18 @@ interface PickerNames {
   readonly page: string;
 }
 
-// What a picker looks like: the control's own template, and the rows of the
-// list it opens, first to last.
+// The template for a picker and the options it opens.
 interface PickerFace {
   readonly template: string;
-  readonly rows: readonly string[];
+  readonly options: string;
 }
 
 // [LAW:one-type-per-behavior] A choice among named options, whatever it looks
 // like: an apply action over the domain, the list on `listKey` that the
 // control opens, and the page cursor of that list. The list is a disclosure
 // body on `listKey`, so the body's ✕ is its close and no row draws one of its
-// own. Opening it shows the page holding the option in force. What the
-// control and its rows SHOW is the face — `◀ label ▶` over a plain list of
-// every option, "a regular menu, no carousel", or the theme picker — and only
-// the face differs.
+// own. Opening it shows the page holding the option in force. Only the
+// presentation differs between a plain list and theme swatches.
 // [LAW:one-source-of-truth] The toggle and the page cursor are named as a
 // shared-key `{{ menu }}` names its own (menu-keys.ts): the list IS a menu body
 // on an accordion key, so one cursor per key is exact, and the cursor lives in
@@ -343,7 +327,7 @@ function optionPicker(
   const open = `${name}.open`;
   const page = menuPageKey(listKey);
   const currentPage = `${page}.current`;
-  const { template, rows } = face({ apply: name, open, page });
+  const { template, options } = face({ apply: name, open, page });
   return {
     kind: "picker",
     template,
@@ -358,6 +342,6 @@ function optionPicker(
       [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
       [page]: { kind: "state", key: page, default: FIRST_PAGE },
     },
-    list: { ref, rows },
+    list: { ref, template: options },
   };
 }

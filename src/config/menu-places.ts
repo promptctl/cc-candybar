@@ -61,19 +61,6 @@ export const PLACE: Readonly<Record<SettingName, Place>> = perSetting(
   (name) => SETTINGS[name].place,
 );
 
-// [LAW:types-are-the-program] The rows that can hang under a picker's list of
-// options, each showing what the option in force does to the bar: the
-// arrangement drawn block by block (`layout`), the open state and plane of the
-// look (`palette`), and, on a preset the user made, the click that deletes it
-// (`presetDelete`). A setting's row names the ones it shows; the menu draws
-// each.
-export type PreviewName =
-  | "layout"
-  | "palette"
-  | "presetDelete"
-  | "startup"
-  | "switch";
-
 export const isSubmenu = (place: Place): place is SubmenuName =>
   Object.hasOwn(SUBMENUS, place);
 

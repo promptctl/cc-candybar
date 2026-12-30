@@ -7,9 +7,8 @@
 //   - A placement's theme recolours that placement alone; a pinned one holds
 //     when the bar's theme moves, and `bar` follows it again.
 //   - `segments.<name>.palette` is the default for every copy of the segment.
-//   - Configure mode picks it from a list whose options read in the text
-//     colour of the palette picking them would put on the placement, all on
-//     one ground, and save writes the pick into the placement.
+//   - Configure mode offers swatches and the pick recolours the placement.
+//     Save writes the pick into the placement.
 
 import JSON5 from "json5";
 import { textOf } from "../../src/render/frame";
@@ -246,6 +245,7 @@ describe("configure mode picks a placement's theme", () => {
     expect(open).toBeDefined();
     await rt.click(open!);
     const out = rt.render(BAR_A);
+    expect(textOf(out)).not.toMatch(/~\/code|▾ open/);
     // Every swatch of the row applies the theme it stands for, gated by the
     // theme domain.
     const writing = (value: string): string[] =>
