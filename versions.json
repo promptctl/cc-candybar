@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1393",
+      "ref": "refs/pull/1393/merge",
+      "sha": "242e054908df98366f1632dbb1bbf476d5adb7d1",
+      "timestamp": "2026-12-30T13:58:56.894Z",
+      "commits": [
+        {
+          "sha": "242e054908df98366f1632dbb1bbf476d5adb7d1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:55:12-07:00",
+          "message": "Merge 157c9d44d7b9c5464f776493b37c415678d11844 into 4e09cc6cd7cb76f6d10233308208f59be9173e66\n"
+        },
+        {
+          "sha": "157c9d44d7b9c5464f776493b37c415678d11844",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:54:48-07:00",
+          "message": "fix(daemon): attribute WebKit memory charges to their processes\n"
+        },
+        {
+          "sha": "586a9210a67df4210c82edb7248ca24b53fbe0a0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:54:47-07:00",
+          "message": "fix(usage): retire day aggregates with their cached scans\n"
+        },
+        {
+          "sha": "499d5f95c8341ee6ad8d0d12e9c2701742b6342a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:54:47-07:00",
+          "message": "fix(webkit): release bar graphics and native buffers under sustained use\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "4e09cc6cd7cb76f6d10233308208f59be9173e66",
