@@ -4,10 +4,10 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
-import { deployment, pageStamp, studyFile, versionAssets, revision, tag } from "./asset-version.mjs";
+import { deployment, pageStamp, versionAssets, revision, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { studyPage } from "./documents.mjs";
-import { studies, checkStudies, comparisonFiles } from "./studies.mjs";
+import { studies, studyFile, checkStudies, comparisonFiles } from "./studies.mjs";
 
 const destination = process.argv[2];
 if (!destination || process.argv.length !== 3) throw new Error("Usage: node site/publish-studies.mjs <version>");
@@ -64,7 +64,7 @@ checkStudies(entries, tracked.split("\0"), read, revision);
 // Only the assembled version contains every producer's HTML, including
 // the explorer and the self-contained probes. Leave the portable guide alone.
 if (deployment) {
-  for (const file of readdirSync(root, { recursive: true }))
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }))
     if (file.endsWith(".html")) writeFileSync(output(file), pageStamp(file, deployment) + read(file));
 }
 console.log(`Checked ${entries.length} public studies and demos in ${root}`);

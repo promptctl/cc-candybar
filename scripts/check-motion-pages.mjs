@@ -5,13 +5,13 @@ import { pathToFileURL, URL } from 'node:url'
 import { parse } from 'parse5'
 import process from 'node:process'
 import console from 'node:console'
-import { checkPage, localAssets, studyFile } from '../site/asset-version.mjs'
+import { landscapeDir } from '../site/landscape-dir.mjs'
+import { publicGuide, studies, studyFile } from '../site/studies.mjs'
+import { checkPage, localAssets } from '../site/asset-version.mjs'
 
 const { fetch, AbortSignal } = globalThis
 
-const root = new URL('https://promptctl.github.io/cc-candybar/')
-const main = new URL('main/', root)
-const catalog = new URL('studies.html', main)
+const catalog = new URL('studies.html', publicGuide)
 
 function* links(node) {
   const href = node.tagName === 'a' && node.attrs.find(a => a.name === 'href')?.value
@@ -29,8 +29,8 @@ export function destinations(html, routes) {
   const entries = new Set(links(parse(html)))
   const urls = new Set()
   for (const route of routes) {
-    const url = new URL(route, main)
-    assert.ok(url.href.startsWith(main.href) && entries.has(url.href),
+    const url = new URL(route, publicGuide)
+    assert.ok(url.href.startsWith(publicGuide) && entries.has(url.href),
       'Missing production catalogue entry for ' + route)
     urls.add(url.href)
   }
@@ -39,9 +39,9 @@ export function destinations(html, routes) {
 
 // A cached page can predate versions.json even at the right production URL.
 export function checkRevision(html, url, deployed) {
-  const page = new URL(url, main)
-  assert.ok(page.href.startsWith(main.href), 'Not a production URL: ' + url)
-  const file = studyFile(page.pathname.slice(main.pathname.length))
+  const page = new URL(url, publicGuide)
+  assert.ok(page.href.startsWith(publicGuide), 'Not a production URL: ' + url)
+  const file = studyFile(page.href.slice(publicGuide.length))
   assert.ok(html.trim(), 'Empty study at ' + url)
   if (file.endsWith('.cast')) return
   checkPage(html, file, deployed)
@@ -55,9 +55,7 @@ async function check() {
   const [merge, ...routes] = process.argv.slice(2)
   assert.ok(merge && /^[a-f0-9]{40}$/.test(merge) && routes.length,
     'Use check-motion-pages.mjs <merged-sha> <public-route>...')
-  const { studies } = await import('../site/studies.mjs')
-  const { landscapeDir } = await import('../site/landscape-dir.mjs')
-  const { versions } = JSON.parse(await read(new URL('versions.json', root)))
+  const { versions } = JSON.parse(await read(new URL('../versions.json', publicGuide)))
   const deployed = versions.find(entry => entry.ref === 'refs/heads/main' && entry.version === 'main')?.sha
   assert.match(deployed, /^[a-f0-9]{40}$/)
   execFileSync('git', ['merge-base', '--is-ancestor', merge, deployed])

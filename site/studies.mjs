@@ -1,10 +1,18 @@
 import path from "node:path";
 import benches from "./benches.json" with { type: "json" };
-import { localAssets, studyFile } from "./asset-version.mjs";
+import { localAssets } from "./asset-version.mjs";
 
 // Site-only experiments live beside the guide in a deployed version. A
 // standalone copy of the guide can still send readers to those experiments.
 export const publicGuide = "https://promptctl.github.io/cc-candybar/main/";
+
+// Queries and fragments choose an experience inside one file. A directory
+// request, including the guide's ?inspect#demo, serves its own index.
+export function studyFile(route) {
+  const [name] = route.split(/[?#]/, 1);
+  return !name || name.endsWith("/") ? name + "index.html" : name;
+}
+
 const guide = (source, href, title, task) => ({ source, href, title, task, portable: true });
 // Most Pages-only studies ship their own HTML. An independent builder
 // may produce a different artifact, or write directly into the version.

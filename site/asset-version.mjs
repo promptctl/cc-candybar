@@ -23,13 +23,6 @@ export function* localAssets(html) {
     yield { path, version: params(query).get("v") ?? undefined };
 }
 
-// Queries and fragments choose an experience inside one file. A directory
-// request, including the guide's ?inspect#demo, serves its own index.
-export function studyFile(route) {
-  const [name] = route.split(/[?#]/, 1);
-  return !name || name.endsWith("/") ? name + "index.html" : name;
-}
-
 // Keep a self-contained page identifiable without hashing the injected
 // Pages navigation. A different HTML file from the same build must fail too.
 const marker = "<!-- cc-candybar:page ";
