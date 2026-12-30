@@ -4,7 +4,10 @@ import {
   type TranslatingBox,
 } from "@promptctl/candymotion";
 
-type Point2 = { readonly x: number; readonly y: number };
+interface Point2 {
+  readonly x: number;
+  readonly y: number;
+}
 
 interface Translation {
   readonly x: number;

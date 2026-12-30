@@ -1,4 +1,10 @@
-import { compareRatios, components, fraction, squaredLength, type Ratio } from "./binary.js";
+import {
+  compareRatios,
+  components,
+  fraction,
+  squaredLength,
+  type Ratio,
+} from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { constructed, coordinates, halfOpenCrossing } from "./planar.js";

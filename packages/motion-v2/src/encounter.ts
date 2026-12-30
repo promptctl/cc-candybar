@@ -5,6 +5,7 @@ import {
   ratio,
   type Ratio,
 } from "./binary.js";
+import { halfExtents, type BoxShape } from "./box.js";
 import { inUnit, type Point, type Step } from "./description.js";
 import { captureWorldPoint, type LocalFrame } from "./physical-point.js";
 import { common, constructed, coordinates } from "./planar.js";
@@ -12,11 +13,7 @@ import type { Velocity } from "./placement.js";
 
 export interface TranslatingBox<Id extends symbol = symbol> {
   readonly id: Id;
-  readonly shape: {
-    readonly kind: "box";
-    readonly halfWidth: number;
-    readonly halfHeight: number;
-  };
+  readonly shape: BoxShape;
   readonly at: Point<"world">;
   readonly velocity: Velocity;
 }
@@ -53,18 +50,10 @@ type Span =
 
 function capture<Id extends symbol>(box: TranslatingBox<Id>) {
   const id = box.id;
-  const { kind, halfWidth, halfHeight } = box.shape;
-  if (
-    typeof id !== "symbol" ||
-    kind !== "box" ||
-    !Number.isFinite(halfWidth) ||
-    !Number.isFinite(halfHeight) ||
-    halfWidth <= 0 ||
-    halfHeight <= 0
-  )
-    throw RangeError(
-      "expected an identified box with positive finite half-extents",
-    );
+  const shape = box.shape;
+  if (typeof id !== "symbol" || shape?.kind !== "box")
+    throw RangeError("expected an identified translating box");
+  const half = components(...halfExtents(shape));
   const centre = coordinates(captureWorldPoint(box.at));
   const velocity = box.velocity;
   if (velocity.frame !== "world") throw RangeError("expected a world velocity");
@@ -74,7 +63,7 @@ function capture<Id extends symbol>(box: TranslatingBox<Id>) {
   return {
     id,
     centre,
-    half: components(halfWidth, halfHeight),
+    half,
     speed: components(vx, vy),
   };
 }

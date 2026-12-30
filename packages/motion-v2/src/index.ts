@@ -70,6 +70,7 @@ export {
 } from "./region.js";
 export { signedDistance, nearest, type Nearest } from "./rim.js";
 export { firstExit, type MaterialExit } from "./ray-exit.js";
+export type { BoxDimensions, BoxShape } from "./box.js";
 export {
   firstEncounter,
   type Encounter,
