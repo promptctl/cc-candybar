@@ -2,6 +2,98 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1412",
+      "ref": "refs/pull/1412/merge",
+      "sha": "5f8994567c79f9b452089d55a7aeded2b239af9b",
+      "timestamp": "2026-12-30T21:47:08.822Z",
+      "commits": [
+        {
+          "sha": "5f8994567c79f9b452089d55a7aeded2b239af9b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:43:15-07:00",
+          "message": "Merge c46a1156d2623dcfe8b34635d70633c23f2481f3 into 633638bd4a0add86e54f54707b3e8765e30bdf91\n"
+        },
+        {
+          "sha": "c46a1156d2623dcfe8b34635d70633c23f2481f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:42:03-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-materials\n"
+        },
+        {
+          "sha": "f989f5425e74ee886d85082683a287771ba26699",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:23:59-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-materials\n"
+        },
+        {
+          "sha": "9ec2d8a11182e006478bc1fb5f3dfc3404adebc3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:00:57-07:00",
+          "message": "fix(motion): preserve the accepted meter on an unsupported bias\n"
+        },
+        {
+          "sha": "913286e44db0e539d54e592dc8ea7dd9044a4bba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:56:10-07:00",
+          "message": "refactor(motion): deliver magnetic proofs through the installed package\n"
+        },
+        {
+          "sha": "0abc608dba4fec76eeacefd42ff19a4f7bfddcc2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:54:38-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-materials\n"
+        },
+        {
+          "sha": "20896aa4539f95b2a7c6038406202a7f884fcc20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:54:38-07:00",
+          "message": "refactor(motion): read magnetic loads at the accepted interval\n"
+        },
+        {
+          "sha": "3fabc6e09322bd7b48f6049844cc27a5975ac8ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:52:48-07:00",
+          "message": "refactor(motion): share an accepted coil between selected magnetic readers\n"
+        },
+        {
+          "sha": "9fbd79ed681ec26a69592aa9a7cb1e7db93982d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:49:16-07:00",
+          "message": "feat(motion): apply an induced moment from sampled flux and gradient\n"
+        },
+        {
+          "sha": "8bfca0d4ebdc4d64ee621fb6833b534d7074c816",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:41:48-07:00",
+          "message": "refactor(motion): bind fixed material to the selected derivative operation\n"
+        },
+        {
+          "sha": "eed35072942c52a40dd11db3d43d26f6647c4faf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:35:45-07:00",
+          "message": "refactor(motion): publish the fixed force meter from the accepted derivative\n"
+        },
+        {
+          "sha": "75c256913db633cbb6d717031df50deb878b7256",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:31:16-07:00",
+          "message": "feat(motion): apply a fixed moment from its axial derivative\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "633638bd4a0add86e54f54707b3e8765e30bdf91",
