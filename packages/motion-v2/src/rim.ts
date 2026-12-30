@@ -38,11 +38,11 @@ function projected(
   const length = squaredLength(dx, dy);
   const units = scale * scale;
   if (along <= 0n)
-    return { square: [squaredLength(x, y), units], along: 0n, length };
+    return { square: [squaredLength(x, y), units], along, length };
   if (along >= length)
     return {
       square: [squaredLength(x - dx, y - dy), units],
-      along: length,
+      along,
       length,
     };
   return { square: [(x * dy - y * dx) ** 2n, length * units], along, length };
