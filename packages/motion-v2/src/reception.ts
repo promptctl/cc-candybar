@@ -1,8 +1,10 @@
 import type { BoxShape } from "./box.js";
 import type { Connection } from "./connection.js";
 import type { Point, Step } from "./description.js";
+import { firstEncounter, type TranslatingBox } from "./encounter.js";
 import type { LocalFrame } from "./physical-point.js";
 import {
+  lever,
   pointVelocity,
   worldPoint,
   type RigidMotion,
@@ -99,7 +101,7 @@ export type ReceptionResult<S extends symbol = symbol> = (
 
 type Motion = RigidMotion & { readonly id: BodyId };
 
-export function witness(
+function witness(
   hit: Pick<ReceptionWitness, "time" | "a" | "b">,
   left: Motion,
   right: Motion,
@@ -108,8 +110,12 @@ export function witness(
   const atB = Object.freeze(worldPoint(right, hit.b));
   const a = pointVelocity(left, hit.a);
   const b = pointVelocity(right, hit.b);
+  const armA = lever(left, hit.a);
+  const armB = lever(right, hit.b);
   return Object.freeze({
-    ...hit,
+    time: hit.time,
+    a: hit.a,
+    b: hit.b,
     atA,
     atB,
     relative: Object.freeze({
@@ -117,13 +123,17 @@ export function witness(
       xPerSecond: a.xPerSecond - b.xPerSecond,
       yPerSecond: a.yPerSecond - b.yPerSecond,
     }),
-    separation: Math.hypot(atA.x - atB.x, atA.y - atB.y),
+    // Measure the relative gap before adding small arms to world origins.
+    separation: Math.hypot(
+      left.x - right.x + (armA.x - armB.x),
+      left.y - right.y + (armA.y - armB.y),
+    ),
   });
 }
 
 // Each common contact axis needs inward motion. A horizontal edge, vertical
 // edge and corner use the same condition on their own supporting axes.
-export function inward(hit: ReceptionWitness, left: BoxShape, right: BoxShape) {
+function inward(hit: ReceptionWitness, left: BoxShape, right: BoxShape) {
   const { a, b, relative } = hit;
   function face(a: number, b: number, first: number, second: number) {
     if (
@@ -141,4 +151,46 @@ export function inward(hit: ReceptionWitness, left: BoxShape, right: BoxShape) {
     (!x || relative.xPerSecond * x > 0) &&
     (!y || relative.yPerSecond * y > 0)
   );
+}
+
+interface TranslatingMotion {
+  readonly shape: BoxShape;
+  readonly pose: Motion;
+}
+
+function declared({ shape, pose }: TranslatingMotion): TranslatingBox<BodyId> {
+  return {
+    id: pose.id,
+    shape,
+    at: { frame: "world", x: pose.x, y: pose.y },
+    velocity: { frame: "world", xPerSecond: pose.vx, yPerSecond: pose.vy },
+  };
+}
+
+// [LAW:locality-or-seam] Placement and relative motion determine whether
+// a predicted meeting is realized. This check needs neither a native
+// handle nor the action the assembly will take on meeting.
+export function approach(
+  a: TranslatingMotion,
+  b: TranslatingMotion,
+  horizon: Step,
+) {
+  if (a.pose.spin || b.pose.spin || a.pose.angle || b.pose.angle) return;
+  const hit = firstEncounter(declared(a), declared(b), horizon);
+  if (hit.kind !== "entry") return;
+  const leftShape = a.shape;
+  const rightShape = b.shape;
+  return {
+    time: hit.time,
+    check(left: Motion, right: Motion) {
+      const actual = witness(hit, left, right);
+      if (actual.separation <= 2e-5 && inward(actual, leftShape, rightShape))
+        return {
+          kind: "meeting" as const,
+          witness: actual,
+          angle: right.angle - left.angle,
+        };
+      return { kind: "miss" as const, witness: actual };
+    },
+  };
 }

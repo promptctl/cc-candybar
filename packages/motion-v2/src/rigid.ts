@@ -29,12 +29,10 @@ import type { Separation } from "./separation.js";
 import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
 import { plateFrame } from "./placement.js";
-import { firstEncounter } from "./encounter.js";
 import {
   Reception,
   captureReception,
-  inward,
-  witness,
+  approach,
   type ReceptionResult,
 } from "./reception.js";
 import { halfExtents, type BoxDimensions, type BoxShape } from "./box.js";
@@ -651,19 +649,6 @@ function receptionEnds(request: Reception, current: AssemblyFrame) {
   return { a: select(request.parcel), b: select(request.pickup) };
 }
 
-function translation(end: ReturnType<typeof receptionEnds>["a"], pose: Pose) {
-  return {
-    id: end.id,
-    shape: end.shape,
-    at: { frame: "world" as const, x: pose.x, y: pose.y },
-    velocity: {
-      frame: "world" as const,
-      xPerSecond: pose.vx,
-      yPerSecond: pose.vy,
-    },
-  };
-}
-
 interface ObservedAssembly {
   readonly configuration: Configuration;
   readonly contacts: readonly Contact[];
@@ -709,21 +694,17 @@ function played(
     const second = program.world.getRigidBody(ends.b.handle);
     const left = sample(ends.a.id, first);
     const right = sample(ends.b.id, second);
-    const hit =
-      left.spin || right.spin
-        ? undefined
-        : firstEncounter(
-            translation(ends.a, left),
-            translation(ends.b, right),
-            interval.step,
-          );
-    function accepted(result: ReceptionResult): Received {
-      return Object.freeze({
-        request: request!,
+    const forecast = approach(
+      { pose: left, shape: ends.a.shape },
+      { pose: right, shape: ends.b.shape },
+      interval.step,
+    );
+    const accepted = (result: ReceptionResult): Received =>
+      Object.freeze({
+        request,
         result: Object.freeze(result),
       });
-    }
-    if (hit?.kind !== "entry") {
+    if (!forecast) {
       run(interval.step);
       reception = accepted({
         kind: "none",
@@ -732,22 +713,20 @@ function played(
     } else {
       const rest: Step = Object.freeze({
         unit: "simulation ms",
-        value: interval.step.value - hit.time.value,
+        value: interval.step.value - forecast.time.value,
       });
       const steps = Object.freeze(
-        [hit.time, rest].filter((step) => step.value > 0),
+        [forecast.time, rest].filter((step) => step.value > 0),
       );
-      if (hit.time.value > 0) run(hit.time);
+      if (forecast.time.value > 0) run(forecast.time);
       const a = sample(ends.a.id, first);
       const b = sample(ends.b.id, second);
-      const actual = witness({ time: hit.time, a: hit.a, b: hit.b }, a, b);
-      // [LAW:single-enforcer] Only an actual inward meeting of the two
-      // evolved points can install a link. The forecast supplies the time.
-      if (
-        actual.separation <= 2e-5 &&
-        inward(actual, ends.a.shape, ends.b.shape)
-      ) {
+      const measured = forecast.check(a, b);
+      const actual = measured.witness;
+      if (measured.kind === "meeting") {
         const { key, contacts } = request.action;
+        const joint = rapier.JointData;
+        const angle = measured.angle;
         function latch(
           changes: Mutations,
           state: Configuration,
@@ -759,10 +738,10 @@ function played(
               contacts,
               a: actual.a,
               b: actual.b,
-              angle: b.angle - a.angle,
+              angle,
             },
             state.bodies,
-            rapier!.JointData,
+            joint,
           );
           const next = connect(changes);
           reception = accepted({
