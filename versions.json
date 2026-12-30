@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1389",
-      "ref": "refs/pull/1389/merge",
-      "sha": "e325c1705462f5214694ea94b631bb722546b29f",
-      "timestamp": "2026-12-30T12:13:49.190Z",
-      "commits": [
-        {
-          "sha": "e325c1705462f5214694ea94b631bb722546b29f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:11:20Z",
-          "message": "Merge 89394aecca2aa01ff0427910f9599df2e039f446 into 6673a3d38e69acd32331531b4ff87eb739d6924b\n"
-        },
-        {
-          "sha": "89394aecca2aa01ff0427910f9599df2e039f446",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T05:11:06-07:00",
-          "message": "fix(motion): restore a live study after cached navigation\n"
-        },
-        {
-          "sha": "6e5399e0c1a6dd35e3e35ba7f41b8f942b0849cc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T05:05:59-07:00",
-          "message": "fix(motion): run the archived study in a fresh test context\n"
-        },
-        {
-          "sha": "a059145aaa6993978b77659899369e37752e0953",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T05:04:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/installed-interactions\n"
-        },
-        {
-          "sha": "67ff66ff214ecd71c4b2c5d53615560920b7a4d6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T05:04:43-07:00",
-          "message": "refactor(motion): share the plate painter across live and recorded views\n"
-        },
-        {
-          "sha": "ee890da57f1e5a3bfb55f8b8a9cf49d627cc1724",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T05:01:18-07:00",
-          "message": "refactor(motion): bind study fields to selected grain motion\n"
-        },
-        {
-          "sha": "08a7ad9709635f311bfeb7631e4d9462b4334941",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:59:47-07:00",
-          "message": "feat(motion): exercise the installed interaction study\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "6673a3d38e69acd32331531b4ff87eb739d6924b",
-      "timestamp": "2026-12-30T11:38:15.816Z",
+      "sha": "3436a158c44f58d9a976b2bdc183af5c26f9eefc",
+      "timestamp": "2026-12-30T12:21:17.468Z",
       "commits": [
         {
-          "sha": "6673a3d38e69acd32331531b4ff87eb739d6924b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T11:35:11Z",
-          "message": "chore(release): set `package.json` to 1.407.0\n\n## [1.407.0](https://github.com/promptctl/cc-candybar/compare/v1.406.0...v1.407.0) (2026-12-30)\n\n### Features\n\n* **motion:** combine field sources and deliver acceleration to grains ([#1388](https://github.com/promptctl/cc-candybar/issues/1388)) ([6d8359c](https://github.com/promptctl/cc-candybar/commit/6d8359c0dff17601e7410b1c286b3a3d4076dc7f))\n"
+          "sha": "3436a158c44f58d9a976b2bdc183af5c26f9eefc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:18:39-07:00",
+          "message": "feat(motion): deliver the installed interaction study (#1389)\n\n* feat(motion): exercise the installed interaction study\n\n* refactor(motion): bind study fields to selected grain motion\n\n* refactor(motion): share the plate painter across live and recorded views\n\n* fix(motion): run the archived study in a fresh test context\n\n* fix(motion): restore a live study after cached navigation"
         }
       ]
     },
