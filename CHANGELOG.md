@@ -1,3 +1,9 @@
+## [1.424.0](https://github.com/promptctl/cc-candybar/compare/v1.423.0...v1.424.0) (2026-12-30)
+
+### Features
+
+* **motion:** apply fixed and induced magnetic forces ([#1412](https://github.com/promptctl/cc-candybar/issues/1412)) ([052ede5](https://github.com/promptctl/cc-candybar/commit/052ede582bc1fc39d2cfa59f9b168fa77700fab4))
+
 ## [1.423.0](https://github.com/promptctl/cc-candybar/compare/v1.422.0...v1.423.0) (2026-12-30)
 
 ### Features
