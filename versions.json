@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1417",
+      "ref": "refs/pull/1417/merge",
+      "sha": "31985354bc2422151826283f1f5905b8e1f5d809",
+      "timestamp": "2026-12-30T23:55:25.241Z",
+      "commits": [
+        {
+          "sha": "31985354bc2422151826283f1f5905b8e1f5d809",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:51:37-07:00",
+          "message": "Merge bd991ea9d0b5b73a5cd11458753a3005b7a371a5 into b45df44e1c4d98f8003a77f42aecaaf3bdd0e3ef\n"
+        },
+        {
+          "sha": "bd991ea9d0b5b73a5cd11458753a3005b7a371a5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:50:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-transmission\n"
+        },
+        {
+          "sha": "1144a43b383cf354360e58318f5a9508f1e98ddf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:49:59-07:00",
+          "message": "Own selected band readings at coating admission\n"
+        },
+        {
+          "sha": "3ed6f5119415c2df26592c1aee54873795a7dae0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:46:51-07:00",
+          "message": "Carry measured quantities through the filter binding\n"
+        },
+        {
+          "sha": "7b4632b00876513f513eeb3047f520d692f53e15",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:44:10-07:00",
+          "message": "Measure transmission through a supplied interior path\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "b45df44e1c4d98f8003a77f42aecaaf3bdd0e3ef",
