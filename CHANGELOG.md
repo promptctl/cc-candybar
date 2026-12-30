@@ -1,3 +1,9 @@
+## [1.419.0](https://github.com/promptctl/cc-candybar/compare/v1.418.0...v1.419.0) (2026-12-30)
+
+### Features
+
+* **motion:** sample a planar frame along a closed rail ([#1407](https://github.com/promptctl/cc-candybar/issues/1407)) ([5b843cb](https://github.com/promptctl/cc-candybar/commit/5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589))
+
 ## [1.418.0](https://github.com/promptctl/cc-candybar/compare/v1.417.0...v1.418.0) (2026-12-30)
 
 ### Features
