@@ -1,3 +1,9 @@
+## [1.417.0](https://github.com/promptctl/cc-candybar/compare/v1.416.0...v1.417.0) (2026-12-30)
+
+### Features
+
+* **motion:** steer live Glasswing pieces toward accepted goals ([#1404](https://github.com/promptctl/cc-candybar/issues/1404)) ([1c805db](https://github.com/promptctl/cc-candybar/commit/1c805db340bea95cd58fce6998d5c8b114a6cf1e))
+
 ## [1.416.0](https://github.com/promptctl/cc-candybar/compare/v1.415.0...v1.416.0) (2026-12-30)
 
 ### Features
