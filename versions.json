@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1414",
+      "ref": "refs/pull/1414/merge",
+      "sha": "792f436be38e68b62f0721726be7484f1eaf4b64",
+      "timestamp": "2026-12-30T22:49:20.838Z",
+      "commits": [
+        {
+          "sha": "792f436be38e68b62f0721726be7484f1eaf4b64",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:45:10-07:00",
+          "message": "Merge 9c58e14d24c83072ef2de87b62c4ae3d8f240ebe into 82254b9ed21b010279ffdb1b333bc48b69b2e0cb\n"
+        },
+        {
+          "sha": "9c58e14d24c83072ef2de87b62c4ae3d8f240ebe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:44:05-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-coil-schedule\n"
+        },
+        {
+          "sha": "0aba99715e1a2a1c1c084e697a418b6b13f903ea",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:35:02-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-coil-schedule\n"
+        },
+        {
+          "sha": "ca2580cc8796583243fbe31fc56db01145027d5d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:34:37-07:00",
+          "message": "refactor(motion): let passive authors observe the same field independently\n"
+        },
+        {
+          "sha": "1578051bae8ddac01530591c3732349427649870",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:32:10-07:00",
+          "message": "refactor(motion): keep coil readings independent of receiver lifetime\n"
+        },
+        {
+          "sha": "1868b60aa50e97b6bc05c8e2e5dd0e24a179c007",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:29:06-07:00",
+          "message": "feat(motion): keep powered uniform fields quiet at rest\n"
+        },
+        {
+          "sha": "71c06f80ecd720b267e34ab32bfb9cffa6d058fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:24:38-07:00",
+          "message": "refactor(motion): let passive and native authors reuse coil appointments\n"
+        },
+        {
+          "sha": "5bad5e79e8158728be3fdb8955917288df5c65d6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:20:54-07:00",
+          "message": "refactor(motion): retain the accepted coil scene across native faults\n"
+        },
+        {
+          "sha": "0b7e60916db7dd2d3ba34c94d55290250e4c0bda",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:18:46-07:00",
+          "message": "feat(motion): apply scheduled coil drive at physical boundaries\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "82254b9ed21b010279ffdb1b333bc48b69b2e0cb",
