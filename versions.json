@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1398",
+      "ref": "refs/pull/1398/merge",
+      "sha": "3d5b622602f6f9a05e69936ceecaa5cf06db542a",
+      "timestamp": "2026-12-30T16:31:30.457Z",
+      "commits": [
+        {
+          "sha": "3d5b622602f6f9a05e69936ceecaa5cf06db542a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:26:43Z",
+          "message": "Merge ad6badcabcbed968580c9afa1922931f4d0bad36 into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+        },
+        {
+          "sha": "ad6badcabcbed968580c9afa1922931f4d0bad36",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:26:20-07:00",
+          "message": "fix(webkit): bound shatter raster work and replace previews\n"
+        },
+        {
+          "sha": "b36c9e29131129e28ac8a1da00b0b384ab532fdb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:14:26-07:00",
+          "message": "fix(webkit): suspend painting for fully covered bars\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8563231d96ce845ed6a655959a862cc6a2241194",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-30T16:20:02Z",
           "message": "chore(release): set `package.json` to 1.412.0\n\n## [1.412.0](https://github.com/promptctl/cc-candybar/compare/v1.411.0...v1.412.0) (2026-12-30)\n\n### Features\n\n* **motion:** combine panes and trace their surviving rims ([#1397](https://github.com/promptctl/cc-candybar/issues/1397)) ([295e90d](https://github.com/promptctl/cc-candybar/commit/295e90deeef3c80ef6fddf215d4161d164e2a257))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1398",
-      "ref": "refs/pull/1398/merge",
-      "sha": "e2bab9b22682f55998f883d5840bbf781e5b23f7",
-      "timestamp": "2026-12-30T16:18:03.978Z",
-      "commits": [
-        {
-          "sha": "e2bab9b22682f55998f883d5840bbf781e5b23f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:14:39-07:00",
-          "message": "Merge d15710c9c139f7fd29cb0880ffc40103cd6c16a5 into 295e90deeef3c80ef6fddf215d4161d164e2a257\n"
-        },
-        {
-          "sha": "d15710c9c139f7fd29cb0880ffc40103cd6c16a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:14:26-07:00",
-          "message": "fix(webkit): suspend painting for fully covered bars\n"
         }
       ]
     },
