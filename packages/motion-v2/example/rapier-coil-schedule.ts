@@ -48,7 +48,9 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
       ] as const;
     }),
   );
-  const id = result(world.read(state)).member(body.id)!;
+  const initial = result(world.read(state));
+  const id = initial.member(body.id)!;
+  let pose = initial.get(id)!;
   let selections = 0;
   let evaluations = 0;
   result(
@@ -95,6 +97,15 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
       },
     ),
   );
+  const motion = result(
+    world.watch(
+      [accepted(state, (frame) => frame.get(id), Object.is)],
+      (value) => value,
+      ({ result: value }) => {
+        if (value) pose = value;
+      },
+    ),
+  );
 
   return {
     world,
@@ -123,7 +134,7 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
       return {
         ...reading,
         tick: world.time.tick.value,
-        pose: result(world.read(state)).get(id)!,
+        pose,
         selections,
         evaluations,
         measurements,
@@ -133,6 +144,7 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
       };
     },
     dispose() {
+      motion.unsubscribe();
       meter.unsubscribe();
       return world.dispose();
     },

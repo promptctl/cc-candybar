@@ -278,3 +278,44 @@ same(
   "retry at another host rate changed accepted motion",
 );
 run("cancel");
+
+// A lost native world can stop new reads after accepting an earlier interval.
+// The station still has that interval's published motion and drive reading.
+{
+  let attempted: number | undefined;
+  class FaultOnSecond extends fork.World {
+    override step(
+      ...args: Parameters<InstanceType<typeof fork.World>["step"]>
+    ) {
+      if (attempted !== undefined && ++attempted === 2)
+        throw new WebAssembly.RuntimeError("lost the native coil solve");
+      return super.step(...args);
+    }
+  }
+  const trial = coilSchedule({ ...fork, World: FaultOnSecond });
+  const { time } = trial.world;
+  result(time.advance(200));
+  result(trial.schedule(tick(K)));
+  result(time.elapse(ms(3_600_000)));
+  attempted = 0;
+  const stopped = time.elapse(ms(25));
+  check(
+    !stopped.accepted && stopped.cause === "numerical fault",
+    "terminal native loss was not reported",
+  );
+  const accepted = trial.read();
+  same(
+    [stopped.completed, accepted.tick, time.backlog, time.remainder.decimal],
+    [1, K + 1, 1, "5"],
+    "terminal failure lost the accepted prefix or physical debt",
+  );
+  same(
+    meter(accepted),
+    [K + 1, 2, 0.4, 0.4],
+    "lost the committed boundary setting",
+  );
+  same(loads(trial, stopped), [[K, K + 1, 1]], "lost the first applied force");
+  near(accepted.pose.vx, 0.005, "lost the accepted terminal pose");
+  check(!time.wake, "a terminal loss was automatically rescheduled");
+  result(trial.dispose());
+}
