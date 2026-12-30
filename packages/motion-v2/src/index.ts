@@ -73,6 +73,7 @@ export { firstExit, type MaterialExit } from "./ray-exit.js";
 export {
   intersectRegions,
   uniteRegions,
+  subtractRegions,
   type RegionIntersection,
   type CombinedRegion,
   type CombinedRim,

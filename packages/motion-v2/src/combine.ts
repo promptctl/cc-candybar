@@ -181,18 +181,36 @@ function occupiedSides<R extends symbol>(
   return [covered, covered] as const;
 }
 
+interface MaterialRule {
+  readonly keeps: (a: boolean, b: boolean) => boolean;
+  readonly coincident: "both" | "left";
+}
+
+const intersection: MaterialRule = {
+  keeps: (a, b) => a && b,
+  coincident: "both",
+};
+const union: MaterialRule = {
+  keeps: (a, b) => a || b,
+  coincident: "both",
+};
+const difference: MaterialRule = {
+  keeps: (a, b) => a && !b,
+  coincident: "left",
+};
+
 function combinedRim<R extends symbol>(
   a: Region<R>,
   b: Region<R>,
   run: Run<R>,
-  includes: (a: boolean, b: boolean) => boolean,
+  rule: MaterialRule,
 ): DirectedRun<R> | undefined {
   const [aLeft, aRight] = occupiedSides(run.left, a, run);
   const [bLeft, bRight] = occupiedSides(run.right, b, run);
-  const forward = includes(aLeft, bLeft);
-  if (forward === includes(aRight, bRight)) return undefined;
+  const forward = rule.keeps(aLeft, bLeft);
+  if (forward === rule.keeps(aRight, bRight)) return undefined;
   const origins: RimOrigins<R> = run.left
-    ? run.right
+    ? run.right && rule.coincident === "both"
       ? [run.left.origin, run.right.origin]
       : [run.left.origin]
     : [run.right.origin];
@@ -278,7 +296,7 @@ function correspondence<R extends symbol>(
 function combine<R extends symbol>(
   a: Region<R>,
   b: Region<NoInfer<R>>,
-  includes: (a: boolean, b: boolean) => boolean,
+  rule: MaterialRule,
 ): { touching: boolean; material?: CombinedRegion<R> } {
   if (a.representation !== b.representation)
     throw new RangeError("regions belong to different representations");
@@ -291,7 +309,7 @@ function combine<R extends symbol>(
 
   const rim: Array<DirectedRun<R>> = [];
   for (const run of runs(left, right)) {
-    const selected = combinedRim(a, b, run, includes);
+    const selected = combinedRim(a, b, run, rule);
     if (selected) rim.push(selected);
   }
   if (!rim.length) return { touching };
@@ -303,7 +321,7 @@ export function intersectRegions<R extends symbol>(
   a: Region<R>,
   b: Region<NoInfer<R>>,
 ): RegionIntersection<R> {
-  const { material, touching } = combine(a, b, (left, right) => left && right);
+  const { material, touching } = combine(a, b, intersection);
   return material
     ? Object.freeze({ kind: "overlap", material })
     : Object.freeze({ kind: touching ? "touching" : "disjoint" });
@@ -313,7 +331,14 @@ export function uniteRegions<R extends symbol>(
   a: Region<R>,
   b: Region<NoInfer<R>>,
 ): CombinedRegion<R> {
-  const { material } = combine(a, b, (left, right) => left || right);
+  const { material } = combine(a, b, union);
   if (!material) throw new RangeError("a union of two regions has material");
   return material;
+}
+
+export function subtractRegions<R extends symbol>(
+  a: Region<R>,
+  b: Region<NoInfer<R>>,
+): CombinedRegion<R> | undefined {
+  return combine(a, b, difference).material;
 }

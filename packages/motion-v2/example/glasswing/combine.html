@@ -99,6 +99,10 @@
     p {
       margin: 0;
     }
+    #probe-choice:not([hidden]) {
+      display: grid;
+      gap: 10px;
+    }
     .reading {
       border-top: 1px solid #495761;
       margin-top: 8px;
@@ -156,7 +160,12 @@
         <select id="operation" disabled>
           <option value="intersection">Common to both panes</option>
           <option value="union">In either pane</option>
+          <option value="difference">Pane A after cutting with Pane B</option>
         </select>
+        <div id="probe-choice" hidden>
+          <label for="probe">Rim mark</label>
+          <select id="probe" disabled></select>
+        </div>
         <button id="reverse" type="button" aria-pressed="false" disabled>
           Reverse contour rows
         </button>

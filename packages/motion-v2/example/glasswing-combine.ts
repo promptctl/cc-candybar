@@ -8,6 +8,10 @@ interface PaneDesign {
   readonly label: string;
   readonly left?: ReadonlyArray<readonly number[]>;
   readonly right: ReadonlyArray<readonly number[]>;
+  readonly otherMarks?: ReadonlyArray<{
+    readonly label: string;
+    readonly at: Axes;
+  }>;
   readonly mark:
     | { readonly kind: "point"; readonly at: Axes }
     | {
@@ -26,6 +30,9 @@ function probe(x: number, y: number) {
   return { kind: "point", at: [x, y] } as const;
 }
 
+const squarePane = rectangle(0, 0, 4, 4);
+const diamond = (y: number) => [2, y, 3, 1 + y, 2, 2 + y, 1, 1 + y];
+
 // Each design provides its own two outlines and the exact mark to inspect.
 // The pane chooser and world-free witnesses read these same declarations.
 export const pairs = [
@@ -34,6 +41,10 @@ export const pairs = [
     label: "Open pane and stripe",
     right: [rectangle(2, 1.5, 5, 2.5)],
     mark: probe(3, 2),
+    otherMarks: [
+      { label: "Original opening wall", at: [3, 1.25] },
+      { label: "New cutter wall", at: [3.5, 1.5] },
+    ],
   },
   {
     key: "contained",
@@ -79,6 +90,20 @@ export const pairs = [
     right: [rectangle(2, 0, 4, 2)],
     mark: probe(2, 1),
   },
+  {
+    key: "pinch",
+    label: "Diamond touching the pane",
+    left: [squarePane],
+    right: [diamond(0)],
+    mark: probe(2, 0),
+  },
+  {
+    key: "inward",
+    label: "Diamond moved inward",
+    left: [squarePane],
+    right: [diamond(0.25)],
+    mark: probe(2, 0.25),
+  },
 ] as const satisfies readonly PaneDesign[];
 
 type PairName = (typeof pairs)[number]["key"];
@@ -105,18 +130,27 @@ export function panePair<R extends symbol>(
     : hollowPane(frame, at, reverse);
   const right = packedRegion(frame, at, design.right, reverse);
   const mark = design.mark;
+  const location =
+    mark.kind === "point"
+      ? at(...mark.at)
+      : firstExit(
+          right,
+          at(...mark.from),
+          turned(...mark.direction),
+          mark.reach,
+        )!.point;
   return {
     left,
     right,
     local,
-    mark:
-      mark.kind === "point"
-        ? at(...mark.at)
-        : firstExit(
-            right,
-            at(...mark.from),
-            turned(...mark.direction),
-            mark.reach,
-          )!.point,
+    at,
+    mark: location,
+    marks: [
+      { label: "Design mark", at: location },
+      ...(design.otherMarks ?? []).map((probe) => ({
+        label: probe.label,
+        at: at(...probe.at),
+      })),
+    ],
   };
 }

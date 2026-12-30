@@ -1449,6 +1449,16 @@ shared wall disappears if the union contains glass on both sides. On an
 exposed coincident wall, each original edge remains available to the
 printer. Adding the same glass again leaves the measured area unchanged.
 
+Use `subtractRegions(a, b)` to retain the material in the first pane
+after removing the second. The result is absent when the cut removes all
+material. An exposed cutter edge names the second pane with its original
+direction. The combined rim runs in the opposite direction so its
+material remains on the left. If the cutter merely touches the outside
+of an original wall, the surviving wall still comes from the first pane.
+In `example/subtract-panes.ts`, a required pinched contour refuses the
+pane edit. Moving the same cutter inward produces an interior opening and
+publishes one new layout. The earlier rim reading remains available.
+
 ## Cut along a line
 
 Use `cut(region, from, to)` with two distinct points in the region's frame.
