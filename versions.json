@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "3c24fbb2c7823b351d82b11ebcf0692e24f0c5a8",
-      "timestamp": "2026-12-30T18:13:31.484Z",
+      "sha": "ef4d5a5b43946475b055a0bb571b294627f1c791",
+      "timestamp": "2026-12-30T18:21:17.295Z",
       "commits": [
         {
-          "sha": "3c24fbb2c7823b351d82b11ebcf0692e24f0c5a8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:10:29-07:00",
-          "message": "feat(motion): fill vacant Glasswing seats from accepted claims (#1402)\n\n* feat(motion): fill vacant Glasswing seats from accepted claims\n\n* refactor(motion): choose vacant seats without decoding occupied pairs\n\n* refactor(motion): resolve exchanged seats and stage assignment restores\n\n* fix(motion): restore physical row order and refuse a stale owned swap"
+          "sha": "ef4d5a5b43946475b055a0bb571b294627f1c791",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T18:17:22Z",
+          "message": "chore(release): set `package.json` to 1.415.0\n\n## [1.415.0](https://github.com/promptctl/cc-candybar/compare/v1.414.0...v1.415.0) (2026-12-30)\n\n### Features\n\n* **motion:** fill vacant Glasswing seats from accepted claims ([#1402](https://github.com/promptctl/cc-candybar/issues/1402)) ([3c24fbb](https://github.com/promptctl/cc-candybar/commit/3c24fbb2c7823b351d82b11ebcf0692e24f0c5a8))\n"
         }
       ]
     },
