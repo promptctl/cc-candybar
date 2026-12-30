@@ -85,6 +85,14 @@ export interface Inlet<Q> extends Accepts<Q> {
   readonly external: true;
 }
 export type Receiving<W extends symbol, Q> = Access<W, Retire & Inlet<Q>>;
+interface AcceptsComputed<Q, T> extends Accepts<Q> {
+  readonly computed: true;
+  readonly result: T;
+}
+export type ComputedReceiving<W extends symbol, Q, T = unknown> = Access<
+  W,
+  Retire & AcceptsComputed<Q, T>
+>;
 // A client may give away fewer commands. A restore must still pair the
 // exact stored type, even if a wider command happens to accept that data.
 declare const saved: unique symbol;
@@ -120,22 +128,27 @@ export class Local<Ref> {
   [declareInput]<W extends symbol, R extends Lifetime<W>>(
     this: Local<Lifetime<W>>,
     route: InputRoute,
+    output?: Local<Reading<W, unknown>>,
   ): Local<R> {
     if (localInputs.has(this)) throw Error("expected a receiver declaration");
     const name = new Local<R>();
-    localInputs.set(name, { target: this, route });
+    localInputs.set(name, { target: this, route, output });
     return name;
   }
 }
 
 type InputRoute =
   | { readonly kind: "paired" }
-  | { readonly kind: "external"; readonly select: (value: unknown) => unknown };
+  | {
+      readonly kind: "external" | "computed";
+      readonly select: (value: unknown) => unknown;
+    };
 const localInputs = new WeakMap<
   object,
   {
     readonly target: Local<Lifetime<symbol>>;
     readonly route: InputRoute;
+    readonly output?: Local<Reading<symbol, unknown>>;
   }
 >();
 const liveInputs = new WeakMap<
@@ -143,6 +156,7 @@ const liveInputs = new WeakMap<
   {
     readonly target: Lifetime<symbol>;
     readonly route: InputRoute;
+    readonly output?: Lifetime<symbol>;
   }
 >();
 
@@ -160,6 +174,30 @@ export function externalInput<W extends symbol, Q, T>(
   });
 }
 
+// A solved amount belongs to the interval that produced it. It cannot be
+// submitted to a future interval's inbox.
+export function computedInput<W extends symbol, Q, I, T>(
+  target: Local<Receiving<W, I>>,
+  output: Local<Reading<W, T>>,
+  select: (value: Q) => NoInfer<I>,
+) {
+  return target[declareInput]<W, ComputedReceiving<W, Q, T>>(
+    {
+      kind: "computed",
+      select: (value) => select(value as Q),
+    },
+    output,
+  );
+}
+
+export function computedOutput<W extends symbol, Q, T>(
+  ref: ComputedReceiving<W, Q, T> | Local<ComputedReceiving<W, Q, T>>,
+) {
+  const output = localInputs.get(ref)?.output ?? liveInputs.get(ref)?.output;
+  if (!output) throw RangeError("expected the receiving owner's result");
+  return output as Reading<W, T> | Local<Reading<W, T>>;
+}
+
 // A receiving view shares its owner's lifetime and inbox. It carries its
 // own authority and appears in the receipt, with no additional world work.
 export function bindInput<W extends symbol>(
@@ -170,8 +208,10 @@ export function bindInput<W extends symbol>(
   if (!input) return undefined;
   const target = names.get(input.target);
   if (!target) return undefined;
+  const output = input.output && names.get(input.output);
+  if (input.output && !output) return undefined;
   const ref = inactive<W>();
-  liveInputs.set(ref, { target, route: input.route });
+  liveInputs.set(ref, { target, route: input.route, output });
   names.set(name, ref);
   return ref;
 }

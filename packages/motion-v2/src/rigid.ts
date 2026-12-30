@@ -49,9 +49,15 @@ import { whole } from "./output.js";
 import { exchange, type Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
 import type { Interval, Receiver, Step } from "./description.js";
-import { externalInput } from "./access.js";
+import { computedInput, externalInput } from "./access.js";
+import {
+  departingStock,
+  StockDeparture,
+  type StockOffer,
+} from "./stock-departure.js";
 import { throughViews } from "./contribution.js";
 import type {
+  ComputedReceiving,
   Local,
   Reading,
   Lifetime,
@@ -219,6 +225,9 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly [receptionBody]: (id: BodyId) => ReceptionBody | undefined;
   readonly [requireUnattached]: (id: BodyId) => void;
   readonly [received]?: Received;
+  readonly [departingStock]: (
+    request: StockDeparture,
+  ) => StockOffer | undefined;
   readonly reception: (request: Reception) => ReceptionResult<S> | undefined;
   readonly canReceive: (id: symbol, source?: Region<symbol>) => boolean;
   readonly participated: (id: symbol) => boolean;
@@ -238,6 +247,7 @@ interface Observation {
   readonly applied?: ReadonlySet<Actuation>;
   readonly participants?: Roster;
   readonly reception?: Received;
+  readonly stock?: ReadonlyMap<StockDeparture, StockOffer>;
 }
 function poseOf({ moving, still }: Configuration, id: symbol) {
   return moving.get(id) ?? still.get(id);
@@ -245,7 +255,13 @@ function poseOf({ moving, still }: Configuration, id: symbol) {
 const noActuation = () => false;
 function frame(
   state: Configuration,
-  { contacts = quiet, applied, participants, reception }: Observation = {},
+  {
+    contacts = quiet,
+    applied,
+    participants,
+    reception,
+    stock,
+  }: Observation = {},
 ) {
   const { moving, still, bodies, links } = state;
   const value: AssemblyFrame = Object.freeze({
@@ -258,6 +274,7 @@ function frame(
     },
     [requireUnattached]: (id: BodyId) => links.requireFree(id),
     [received]: reception,
+    [departingStock]: (request: StockDeparture) => stock?.get(request),
     reception: (request: Reception) =>
       reception?.request === request ? reception.result : undefined,
     canReceive: bodies.canReceive,
@@ -732,10 +749,19 @@ function readPoses(
   return { moving, still, bodies: current.bodies, links: current.links };
 }
 
-type AssemblyCommand = AssemblyInput | Reception;
+type AssemblyCommand = AssemblyInput | Reception | StockDeparture;
 type Batch = ReturnType<typeof combine> & {
   readonly reception?: ReturnType<typeof prepareReception>;
+  readonly departures?: ReadonlyMap<BodyId, StockDeparture>;
 };
+
+export function stockDonor(current: AssemblyFrame, id: BodyId) {
+  const pose = current.get(id);
+  if (!pose?.mass || !current.canReceive(id))
+    throw RangeError("expected live dynamic stock");
+  current[requireUnattached](id);
+  return pose;
+}
 
 function prepareReception(request: Reception, current: AssemblyFrame) {
   const { action } = request;
@@ -913,6 +939,7 @@ interface ObservedAssembly {
   readonly configuration: Configuration;
   readonly contacts: readonly Contact[];
   readonly reception?: Received;
+  readonly stock?: ReadonlyMap<StockDeparture, StockOffer>;
 }
 
 function played(
@@ -1027,15 +1054,33 @@ function played(
           prepare,
         )
       : undefined;
+  const departures = input?.departures;
   const finish =
-    finishTopology || finishReception
+    finishTopology || finishReception || departures
       ? (changes: Mutations, solved: ObservedAssembly): ObservedAssembly => {
           let configuration = finishTopology
             ? finishTopology(changes, solved.configuration)
             : solved.configuration;
           if (finishReception)
             configuration = finishReception(changes, configuration);
-          return { configuration, contacts: solved.contacts, reception };
+          if (!departures || !rapier)
+            return { configuration, contacts: solved.contacts, reception };
+          const draft = populate(rapier, changes, configuration);
+          const stock = new Map<StockDeparture, StockOffer>();
+          for (const [id, request] of configuration.bodies.ordered(
+            departures,
+          )) {
+            const pose = poseOf(configuration, id);
+            if (!pose) throw Error("missing solved donor");
+            stock.set(request, request.offer(pose, interval));
+            draft.remove(id);
+          }
+          return {
+            configuration: draft.current,
+            contacts: solved.contacts,
+            reception,
+            stock,
+          };
         }
       : undefined;
   return { reading, finish };
@@ -1145,11 +1190,13 @@ function participant<Kick extends AssemblyCommand>(
       ? (input) =>
           Reception.is(input)
             ? receptionSlot
-            : Actuation.is(input)
-              ? input.end?.kind === "separate"
-                ? input.force.target.id
-                : (input.release?.id ?? input)
-              : undefined
+            : StockDeparture.is(input)
+              ? input.donor
+              : Actuation.is(input)
+                ? input.end?.kind === "separate"
+                  ? input.force.target.id
+                  : (input.release?.id ?? input)
+                : undefined
       : undefined,
     validateSubmission: {
       output: 0,
@@ -1160,6 +1207,10 @@ function participant<Kick extends AssemblyCommand>(
           prepareReception(kick, current);
           return;
         }
+        if (StockDeparture.is(kick)) {
+          kick.validate(stockDonor(current, kick.donor));
+          return;
+        }
         const { split } = command(kick, current, rapier && current.connection);
         if (split) prepare(split, current);
       },
@@ -1168,22 +1219,35 @@ function participant<Kick extends AssemblyCommand>(
       const current = engine.current.value;
       const loads: AssemblyInput[] = [];
       let reception: Batch["reception"];
+      let departures: Map<BodyId, StockDeparture> | undefined;
       for (const kick of batch) {
         if (Reception.is(kick)) {
           if (reception || !acceptsReception)
             throw RangeError("conflicting reception");
           reception = prepareReception(kick, current);
+        } else if (StockDeparture.is(kick)) {
+          const { donor } = kick;
+          if (departures?.has(donor))
+            throw RangeError("conflicting stock departures");
+          kick.validate(stockDonor(current, donor));
+          (departures ??= new Map()).set(donor, kick);
         } else loads.push(kick);
       }
-      return {
-        ...combine(
-          loads,
-          current,
-          rapier && current.connection,
-          engine.current.bodies,
-        ),
-        reception,
-      };
+      const mechanics = combine(
+        loads,
+        current,
+        rapier && current.connection,
+        engine.current.bodies,
+      );
+      for (const id of departures?.keys() ?? []) {
+        if (
+          mechanics.splits?.has(id) ||
+          reception?.a.id === id ||
+          reception?.b.id === id
+        )
+          throw RangeError("conflicting changes to the departing stock");
+      }
+      return { ...mechanics, reception, departures };
     },
   };
   const rule: Evolution<
@@ -1203,12 +1267,13 @@ function participant<Kick extends AssemblyCommand>(
         played(rapier, active, input, interval, events, prepare, program),
       );
       if (outcome.kind === "lost state") return outcome;
-      const { configuration, contacts, reception } = outcome.reading;
+      const { configuration, contacts, reception, stock } = outcome.reading;
       const proposed = frame(configuration, {
         contacts,
         participants: active.bodies,
         applied: input?.applied,
         reception,
+        stock,
       });
       return {
         next: prior,
@@ -1332,14 +1397,53 @@ export function assemblyWithReception<W extends symbol>(
     scene,
     true,
   );
-  // [LAW:decomposition] The independently supplied input policies share
-  // one inbox and one solve without acquiring each other's authority.
+  return [state, ...receptionPorts(owner), owner] as const;
+}
+
+function receptionPorts<W extends symbol>(
+  owner: Local<Receiving<W, AssemblyCommand>>,
+) {
+  // [LAW:decomposition] Each command shares the same native owner.
   const loads = externalInput(owner, (load: AssemblyInput) => {
-    if (Reception.is(load)) throw RangeError("expected a point load");
+    if (Reception.is(load) || StockDeparture.is(load))
+      throw RangeError("expected a point load");
     return load;
   });
   const receptions = externalInput(owner, (request: Reception) =>
     captureReception(request),
   );
-  return [state, loads, receptions, owner] as const;
+  return [loads, receptions] as const;
+}
+
+export function assemblyWithStock<
+  W extends symbol,
+  const S extends symbol = symbol,
+>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Fork,
+  scene: ReceptionAssembly<S>,
+): readonly [
+  Local<Reference<W, AssemblyFrame<S>, BodyEdit<S>>>,
+  Local<Receiving<W, AssemblyInput>>,
+  Local<Receiving<W, Reception<S>>>,
+  Local<Events<W, Contact["kind"]> & Lifetime<W>>,
+  Local<ComputedReceiving<W, StockDeparture, AssemblyFrame<S>>>,
+];
+export function assemblyWithStock<W extends symbol>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Fork,
+  scene: ReceptionAssembly,
+) {
+  const [state, owner] = admittedAssembly<W, AssemblyCommand>(
+    draft,
+    rapier,
+    scene,
+    true,
+  );
+  const stock = computedInput(owner, state, (request: StockDeparture) => {
+    if (!StockDeparture.is(request))
+      throw RangeError("expected a stock departure");
+    return request;
+  });
+  return [state, ...receptionPorts(owner), owner, stock] as const;
 }

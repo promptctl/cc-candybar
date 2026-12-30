@@ -17,6 +17,7 @@ export {
   boxes,
   assembly,
   assemblyWithReception,
+  assemblyWithStock,
   type Body,
   type InertialBox,
   type ReceptionAssembly,
@@ -69,3 +70,10 @@ export {
   type MassProperties,
   type MassReading,
 } from "./body-mass.js";
+
+export {
+  offerStockToGrains,
+  type GrainShare,
+  type StockAllocation,
+} from "./stock-handoff.js";
+export type { GrainLayout, StockDeparture } from "./stock-departure.js";

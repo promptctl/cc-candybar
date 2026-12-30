@@ -45,6 +45,7 @@ export {
   type VisitGrain,
 } from "./grains.js";
 export * from "./flight.js";
+export { captureStockBirth, type StockBirth } from "./grain-stock.js";
 export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
 export {
   captureGrainAcceleration,
@@ -135,7 +136,7 @@ export type {
   Route,
 } from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";
-export type { Receiving, Transformation } from "./access.js";
+export type { ComputedReceiving, Receiving, Transformation } from "./access.js";
 export type { AdvanceNeed, Need } from "./needs.js";
 export { measurements, exchange } from "./evolution.js";
 export type {

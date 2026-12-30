@@ -4,6 +4,7 @@ import type { AdvanceNeed } from "./needs.js";
 import type { Exchange } from "./evolution.js";
 import { checkedAccess, savedData, attempt, Unsupported } from "./provision.js";
 import type {
+  ComputedReceiving,
   Identity,
   InputEnd,
   Lifetime,
@@ -27,7 +28,9 @@ export interface Flow<Q> {
 }
 export type Port<W extends symbol, Q> =
   | Receiving<W, Q>
-  | Local<Receiving<W, Q>>;
+  | Local<Receiving<W, Q>>
+  | ComputedReceiving<W, Q>
+  | Local<ComputedReceiving<W, Q>>;
 export type TransferEnd<W extends symbol, Q> = InputEnd<W, Flow<Q>>;
 type Partner<W extends symbol, Q> =
   | TransferEnd<W, Q>
@@ -299,7 +302,7 @@ export function inbox<
   }
   function selected(ref: Lifetime<W>, amount: unknown) {
     const route = inputRoute(ref);
-    return route?.kind === "external" ? route.select(amount) : amount;
+    return route && route.kind !== "paired" ? route.select(amount) : amount;
   }
   function input(
     ref: Lifetime<W>,
@@ -331,9 +334,10 @@ export function inbox<
   }
   const rule = constraint(owner, receiver, outputs, get);
   return {
-    allows(ref: Lifetime<W>, paired: boolean) {
+    allows(ref: Lifetime<W>, by: "submission" | "computed" | "paired") {
       const route = inputRoute(ref);
-      return route ? paired === (route.kind === "paired") : !viewsOnly;
+      if (!route) return !viewsOnly;
+      return route.kind === "external" ? by !== "paired" : route.kind === by;
     },
     input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
