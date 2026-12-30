@@ -123,6 +123,7 @@ export function historicalWorkPlans(id, current, entries, archive) {
     const change = event.changes.find(change => change.field === 'plan')
     if (change) timeline.push({ time: moment(event), from: change.from, to: change.to })
   }
+  if (!timeline.length) return new Map()
   timeline.sort((a, b) => a.time.localeCompare(b.time))
   const initial = timeline[0]
   assert(initial && timeline.at(-1)?.to === current, 'Expected current plan in the Lit history for ' + id)
@@ -161,10 +162,7 @@ export function activePlan(id, ticket, author) {
   const epic = parent === '-' ? undefined : readEpic(parent)
   const path = epic?.plan.match(/^## Candidate contents\n\nContract (.+) {2}[a-f0-9]{64}$/m)?.[1]
   const work = path ? readTranche(epic, path) : { epic, children: tickets('--ids', id) }
-  const hasEarlierWork = ticket.steps.length && ticket.entries.some(entry =>
-    entry.kind === 'Architecture' && entry.fields[0] === 'plan' &&
-    entry.fields[2] === 'approved' && entry.fields[1] !== ticket.digest)
-  const archive = hasEarlierWork ? JSON.parse(execFileSync('lit', ['export'], {
+  const archive = ticket.steps.length ? JSON.parse(execFileSync('lit', ['export'], {
     encoding: 'utf8', maxBuffer: constants.MAX_STRING_LENGTH,
   })) : undefined
   return implementationPlan(work, path && records(lit('show', parent)), id, ticket, author, archive)

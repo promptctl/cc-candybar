@@ -1,8 +1,13 @@
 import { Buffer } from 'node:buffer'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import process from 'node:process'
 import test from 'node:test'
+import { URL } from 'node:url'
 import { checkCycle, checkDesign, checkPhase, checkSignoff, records } from './motion-evidence.mjs'
 import { checkCandidate, historicalWorkPlans, implementationPlan } from './motion-tranche.mjs'
 import { pageStamp } from '../site/asset-version.mjs'
@@ -102,6 +107,7 @@ test('a delivery amendment retains work approved under the plan active at each r
     checkSignoff({ ...ticket, workPlans }, 'A')
   }
 
+  check({ events: [], comments: [] }, next, build, pass)
   check(history(), first, build, next, pass)
   assert.throws(() => check(history(), first, build, pass, next), /approved before implementation/)
   assert.throws(() => check(history(), build, next, pass), /approved before implementation/)
@@ -109,6 +115,49 @@ test('a delivery amendment retains work approved under the plan active at each r
   assert.throws(() => check(history(), first, build), /verify the current plan/)
   assert.throws(() => check(history('2026-12-30T12:00:00.09Z'), first, build, next), /approved before implementation/)
   assert.throws(() => check(history(undefined, 'Behavior: altered'), first, build, next), /behavior sequence/)
+})
+
+test('reverting a plan cannot hide work done under an unapproved amendment', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'motion-plan-history-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const plan = 'Behavior: load\n\nUse two owners.'
+  const amendment = 'Behavior: load\n\nUse one owner.'
+  const digest = hash(plan)
+  const subject = 'consumer'
+  const fixture = {
+    ticket: { id: subject, labels: ['motion-v2', 'motion-build'], plan },
+    archive: {
+      events: [
+        { issue_id: subject, created_at: '2026-12-30T12:00:00.1Z', changes: [{ field: 'plan', from: plan, to: amendment }] },
+        { issue_id: subject, created_at: '2026-12-30T12:00:00.3Z', changes: [{ field: 'plan', from: amendment, to: plan }] },
+      ],
+      comments: [{ id: 'cmt-b', issue_id: subject, created_at: '2026-12-30T12:00:00.2Z' }],
+    },
+  }
+  writeFileSync(join(dir, 'lit'), `#!/usr/bin/env node
+const { ticket, archive } = JSON.parse(process.env.MOTION_LIT_FIXTURE)
+if (process.argv.includes('--columns')) console.log('-')
+else if (process.argv[2] === 'ls') console.log(JSON.stringify(ticket))
+else if (process.argv[2] === 'export') console.log(JSON.stringify(archive))
+else process.exit(1)
+`, { mode: 0o755 })
+
+  const evidence = [
+    'plan (v1, digest ' + digest + '):',
+    'comments:',
+    '- cmt-a [R] Architecture plan | ' + digest + ' | approved | original edges',
+    '- cmt-b [A] Motion build | load | first | checks',
+    '- cmt-c [R] Architecture plan | ' + digest + ' | approved | original edges',
+  ].join('\n')
+  const script = `import { activePlan } from ${JSON.stringify(new URL('./motion-tranche.mjs', import.meta.url).href)}
+import { records } from ${JSON.stringify(new URL('./motion-evidence.mjs', import.meta.url).href)}
+activePlan(${JSON.stringify(subject)}, records(${JSON.stringify(evidence)}), 'A')`
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: dir + delimiter + process.env.PATH, MOTION_LIT_FIXTURE: JSON.stringify(fixture) },
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Get the current plan approved before implementation/)
 })
 
 test('only the independent reviewer can approve the candidate after both passes', () => {
