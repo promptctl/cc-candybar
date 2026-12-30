@@ -1,5 +1,8 @@
 import {
   materialFrame,
+  nearest,
+  locate,
+  Region,
   polyline,
   type Polyline,
   type Quantity,
@@ -77,4 +80,35 @@ for (const reversedStorage of [false, true]) {
         throw Error("the translated case should share its rounded coordinates");
     }
   }
+}
+
+for (const offset of [0, 2 ** 56]) {
+  const placement = materialFrame({ frame, x: offset, y: -offset }, 1);
+  const point = (x: number, y: number) =>
+    placement.material(placement.local(x, y));
+  const start = point(0, 0);
+  const end = point(3, 4);
+  const glass = new Region(frame, [[start, end, point(0, 5)]]);
+  const track = polyline(frame, [
+    { id: A, at: start },
+    { id: B, at: end },
+  ]);
+  const gauged = track.sample(metres(1));
+  const from: typeof A | typeof B = gauged.span.from;
+  const mark = gauged.at;
+  const rim = nearest(glass, point(3, -1));
+  const projected = rim.points[0];
+  const material = placement.metres(mark);
+  if (
+    from !== A ||
+    locate(glass, mark) !== "boundary" ||
+    material.x !== 0.6 ||
+    material.y !== 0.8 ||
+    rim.signed !== 3 ||
+    rim.points.length !== 1 ||
+    placement.metres(projected).x !== material.x ||
+    placement.metres(projected).y !== material.y ||
+    projected.edges.length !== 1
+  )
+    throw Error("distance and rim inspection disagree on the directed span");
 }

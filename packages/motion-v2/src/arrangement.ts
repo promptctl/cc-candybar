@@ -2,7 +2,7 @@ import type { Point } from "./description.js";
 import {
   compare,
   crossing,
-  linearCombination,
+  pointAlong,
   pointKey,
   segmentMeeting,
 } from "./planar.js";
@@ -101,13 +101,7 @@ export function readSides<R extends symbol>(span: Span<R>) {
   let midpoint: Point<R> | undefined;
   return (region: Region<R>, forward: boolean | undefined) => {
     if (forward !== undefined) return [forward, !forward] as const;
-    midpoint ??= linearCombination(
-      start.point.frame,
-      start.point,
-      [1n, 2n],
-      end.point,
-      [1n, 2n],
-    );
+    midpoint ??= pointAlong(start.point, end.point, [1n, 2n]);
     const covered = locate(region, midpoint) === "material";
     return [covered, covered] as const;
   };

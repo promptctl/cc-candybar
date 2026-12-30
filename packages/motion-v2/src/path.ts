@@ -6,7 +6,7 @@ import {
   type Ratio,
 } from "./binary.js";
 import { inUnit, type Point, type Quantity } from "./description.js";
-import { capture, common, coordinates, linearCombination } from "./planar.js";
+import { capture, common, coordinates, pointAlong } from "./planar.js";
 
 type Plane = symbol | "world";
 type Tangent = readonly [x: number, y: number];
@@ -59,8 +59,7 @@ function extent(a: Point<Plane>, b: Point<Plane>, [m, n]: Ratio) {
   return { length, tangent: Object.freeze([unit(x), unit(y)] as const) };
 }
 
-function position<F extends Plane, I extends symbol>(
-  frame: F,
+function place<F extends Plane, I extends symbol>(
   span: Span<F, I>,
   distance: number,
 ) {
@@ -72,21 +71,16 @@ function position<F extends Plane, I extends symbol>(
   const [a, b] = fraction(distance);
   const [c, d] = span.prefix;
   const [x, y] = span.length;
-  const into = (a * d - b * c) * y;
-  const whole = b * d * x;
-  return linearCombination(frame, span.from, [whole - into, whole], span.to, [
-    into,
-    whole,
-  ]);
+  return pointAlong(span.from, span.to, [(a * d - b * c) * y, b * d * x]);
 }
 
 /** Measure travel along a supplied path in metres. An exact join uses its
  * outgoing span. The last point keeps its last incoming span. */
-export function polyline<const F extends Plane, const I extends symbol>(
-  frame: F,
-  knots: ReadonlyArray<PathKnot<NoInfer<F>, I>>,
-  metresPerUnit = 1,
-): Polyline<F, I> {
+export function polyline<
+  const F extends Plane,
+  const Knots extends ReadonlyArray<PathKnot<NoInfer<F>>>,
+>(frame: F, knots: Knots, metresPerUnit = 1): Polyline<F, Knots[number]["id"]> {
+  type I = Knots[number]["id"];
   if (typeof frame !== "symbol" && frame !== "world")
     throw RangeError("expected a planar frame");
   if (!Number.isFinite(metresPerUnit) || metresPerUnit <= 0)
@@ -99,7 +93,7 @@ export function polyline<const F extends Plane, const I extends symbol>(
   let start = 0;
 
   for (let i = 0; i < knots.length; i++) {
-    const knot = knots[i];
+    const knot: Knots[number] | undefined = knots[i];
     if (!knot) throw RangeError("expected an ordered path knot");
     const { id, at } = knot;
     if (typeof id !== "symbol" || names.has(id))
@@ -151,7 +145,7 @@ export function polyline<const F extends Plane, const I extends symbol>(
       }
       const span = spans[left]!;
       return Object.freeze({
-        at: position(frame, span, metres),
+        at: place(span, metres),
         ...span.reading,
       });
     },
