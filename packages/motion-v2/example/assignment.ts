@@ -128,7 +128,8 @@ for (const [unrelated, preference, watch] of [
 
   const beforeSwap = trial.work();
   result(trial.swap(unrelated ? "withdraw last" : "withdraw first"));
-  same(trial.work().claimReads - beforeSwap.claimReads, 2);
+  const afterSwap = trial.work();
+  same(afterSwap.claimReads - beforeSwap.claimReads, 2);
   const swapped = trial.read();
   same(swapped.surplus, filled.surplus);
   same(
@@ -145,6 +146,24 @@ for (const [unrelated, preference, watch] of [
   same(
     Array.from(trial.rosters.seats.visit(), ({ key }) => key),
     oldOrder.reverse(),
+  );
+  const beforeLookups = trial.work();
+  const duplicate = trial.tryConflict();
+  if (duplicate.accepted || duplicate.cause !== "slot occupied")
+    throw Error("the restored seat accepted duplicate booking");
+  const afterLookups = trial.work();
+  // Physical lookups start at the first row, regardless of the visit direction.
+  same(
+    [
+      afterLookups.pieceVisits - beforeLookups.pieceVisits,
+      afterLookups.seatVisits - beforeLookups.seatVisits,
+    ],
+    [
+      2 * (initial.pieceCount + 1) -
+        (afterSwap.pieceVisits - beforeSwap.pieceVisits),
+      2 * (initial.seatCount + 1) -
+        (afterSwap.seatVisits - beforeSwap.seatVisits),
+    ],
   );
   for (const [index, fresh] of trial.census().choices.entries()) {
     const old = displaced[index]!;
@@ -171,6 +190,35 @@ for (const [unrelated, preference, watch] of [
   if (stale.accepted || stale.cause !== "inactive endpoint")
     throw Error("the old seat followed its reused description");
   same(result(trial.world.claimAt(replacement)), undefined);
+  result(trial.dispose());
+}
+
+{
+  const trial = assignment();
+  const [earlier] = result(trial.fill("highest"));
+  if (!earlier) throw Error("expected the first vacant seat to be filled");
+  const { choices, surplus } = trial.census();
+  const seat = choices.find((choice) => choice.seat.key === 27)!.seat.endpoint;
+  const piece = surplus.find(({ key }) => key === 2)!.endpoint;
+  const [otherOwner] = result(
+    trial.world.edit((draft) => {
+      draft.withdraw(earlier);
+      return [
+        draft.connect([claim("piece"), claim("seat")], { piece, seat }),
+      ] as const;
+    }),
+  );
+  const accepted = trial.read();
+  const refused = trial.swap();
+  if (
+    refused.accepted ||
+    refused.cause !== "inactive reference" ||
+    refused.target !== earlier ||
+    result(trial.world.claimAt(seat))?.owner !== otherOwner
+  )
+    throw Error("the exchange took authority over another author's booking");
+  same(trial.read(), accepted);
+  same(accepted.pairs[27]?.piece, 2);
   result(trial.dispose());
 }
 

@@ -7,6 +7,7 @@ import {
   type Identity,
   type Lifetime,
   type Local,
+  type Outcome,
   type Slot,
 } from "@promptctl/candymotion";
 import { step } from "./drive.js";
@@ -38,11 +39,11 @@ type Lookup<W extends symbol = Stage> = (
 class PackedRoster implements Roster {
   private keys: Uint16Array;
   private endpoints: Member[];
-  private reversed = false;
 
   constructor(
     rows: readonly Row[],
     private readonly visited: () => void,
+    private reversed = false,
   ) {
     this.keys = Uint16Array.from(rows, ({ key }) => key);
     this.endpoints = rows.map(({ endpoint }) => endpoint);
@@ -79,6 +80,15 @@ class PackedRoster implements Roster {
       this.visited();
       return endpoint === identity;
     });
+  }
+
+  reverseLayout() {
+    const rows: Row[] = [];
+    for (let index = this.keys.length - 1; index >= 0; index--) {
+      this.visited();
+      rows.push({ key: this.keys[index]!, endpoint: this.endpoints[index]! });
+    }
+    return { rows, reversed: this.reversed };
   }
 
   repack(offset: number) {
@@ -198,14 +208,22 @@ export function assignment(unrelated = 0) {
     newClaims = 0,
     removedClaims = 0,
     restoredClaims = 0;
-  const packPieces = (selected: readonly Row[]) =>
-    new PackedRoster(selected, () => {
-      pieceVisits++;
-    });
-  const packSeats = (selected: readonly Row[]) =>
-    new PackedRoster(selected, () => {
-      seatVisits++;
-    });
+  const packPieces = (selected: readonly Row[], reversed = false) =>
+    new PackedRoster(
+      selected,
+      () => {
+        pieceVisits++;
+      },
+      reversed,
+    );
+  const packSeats = (selected: readonly Row[], reversed = false) =>
+    new PackedRoster(
+      selected,
+      () => {
+        seatVisits++;
+      },
+      reversed,
+    );
 
   const pieceKeys = numbers(200);
   const seatKeys = numbers(175);
@@ -241,10 +259,11 @@ export function assignment(unrelated = 0) {
   let owned = new Map(authored.map(({ seat }, i) => [seat, installed[i]!]));
   newClaims = installed.length;
 
-  const lookup: Lookup = (endpoint) => {
+  const inspectClaim = (endpoint: Member) => {
     claimReads++;
-    return result(world.claimAt(endpoint));
+    return world.claimAt(endpoint);
   };
+  const lookup: Lookup = (endpoint) => result(inspectClaim(endpoint));
   const census = () => currentAssignments(pieces, seats, lookup);
 
   function read() {
@@ -283,27 +302,40 @@ export function assignment(unrelated = 0) {
     return attempt;
   }
 
-  function ownedChoice(key: number) {
+  function ownedChoice(key: number): Outcome<{
+    seat: Member;
+    piece: Member;
+    owner: Lifetime<Stage>;
+  }> {
     const owner = owned.get(key);
     const seat = seats.findByKey(key);
     if (seat && owner) {
-      const booking = lookup(seat);
+      const reading = inspectClaim(seat);
+      if (!reading.accepted) return reading;
+      const booking = reading.result;
       const held = booking?.owner === owner && reservedPiece(booking, seat);
       const piece = held && pieces.findByEndpoint(held);
-      if (piece) return { seat, piece, owner };
+      if (piece) return { ...reading, result: { seat, piece, owner } };
     }
-    return undefined;
+    return {
+      accepted: false,
+      cause: "inactive reference",
+      target: owner ?? seat ?? seats,
+      revision: world.revision,
+    };
   }
 
   function changePair(
     order: "withdraw first" | "withdraw last",
     conflict?: "seat" | "piece",
   ) {
-    const left = ownedChoice(firstSeat);
-    const right = ownedChoice(secondSeat);
+    const selectedLeft = ownedChoice(firstSeat);
+    if (!selectedLeft.accepted) return selectedLeft;
+    const selectedRight = ownedChoice(secondSeat);
+    if (!selectedRight.accepted) return selectedRight;
+    const left = selectedLeft.result;
+    const right = selectedRight.result;
     const attempt = world.edit((draft) => {
-      if (!left || !right)
-        throw Error("Expected the two accepted authored assignments");
       if (order === "withdraw first") {
         draft.withdraw(left.owner);
         draft.withdraw(right.owner);
@@ -349,8 +381,9 @@ export function assignment(unrelated = 0) {
     const saved = world.checkpoint(exact);
     if (!saved.accepted) return saved;
     const snapshot = saved.result;
-    const oldPieces = capture(pieces).reverse();
-    const oldSeats = capture(seats).reverse();
+    const { rows: oldPieces, reversed: pieceTraversal } =
+      pieces.reverseLayout();
+    const { rows: oldSeats, reversed: seatTraversal } = seats.reverseLayout();
     const oldSpares = [...spares].reverse();
     const oldClaims = [...owned].reverse();
 
@@ -397,12 +430,14 @@ export function assignment(unrelated = 0) {
       const members = bindings.slice(0, claimStart) as readonly Member[];
       pieces = packPieces(
         oldPieces.map(({ key }, i) => ({ key, endpoint: members[i]! })),
+        pieceTraversal,
       );
       seats = packSeats(
         oldSeats.map(({ key }, i) => ({
           key,
           endpoint: members[seatStart + i]!,
         })),
+        seatTraversal,
       );
       spares = members.slice(spareStart);
       owned = new Map(
