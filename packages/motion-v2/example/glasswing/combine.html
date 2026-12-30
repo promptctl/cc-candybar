@@ -63,6 +63,9 @@
       stroke-width: 0.1;
       stroke-linecap: round;
     }
+    .source.right {
+      stroke-dasharray: 0.2 0.1;
+    }
     .printer {
       fill: #ffcf84;
       stroke: #141c23;
@@ -149,13 +152,18 @@
         <p id="loading" role="status">Loading the pane study…</p>
         <label for="design">Pane designs</label>
         <select id="design" disabled></select>
+        <label for="operation">Material to keep</label>
+        <select id="operation" disabled>
+          <option value="intersection">Common to both panes</option>
+          <option value="union">In either pane</option>
+        </select>
         <button id="reverse" type="button" aria-pressed="false" disabled>
           Reverse contour rows
         </button>
         <div class="reading">
           <p>Area in square frame units</p>
-          <output id="area" for="design"></output>
-          <p id="status"></p>
+          <output id="area" for="design operation"></output>
+          <p id="status" role="status"></p>
         </div>
         <div class="reading">
           <p>Rim origins at the gold mark</p>

@@ -3,12 +3,16 @@ import {
   area,
   capturePoint,
   createTimedWorld,
+  firstExit,
+  materialFrame,
   intersectRegions,
   locate,
   nearest,
   sameRegion,
+  signedDistance,
+  uniteRegions,
   type Point,
-  type Region,
+  Region,
   type RegionIntersection,
 } from "@promptctl/candymotion";
 import { panePair } from "./glasswing-combine.js";
@@ -106,6 +110,96 @@ for (const offset of [0, 2 ** 56])
         ["left", "right"],
       );
     }
+
+// The printer tracks authored identities even when provider order changes.
+const greenDesign = Symbol("green design");
+const violetDesign = Symbol("violet design");
+
+for (const offset of [0, 2 ** 56])
+  for (const turn of [false, true])
+    for (const reverse of [false, true]) {
+      const layout = { offset, turn, reverse };
+      const stripe = panePair(frame, "stripe", layout);
+      const coated = uniteRegions(stripe.left, stripe.right);
+      same(area(coated.region), 14);
+      const repeated = uniteRegions(coated.region, stripe.right);
+      same(area(repeated.region), 14);
+      if (!sameRegion(repeated.region, coated.region))
+        throw Error("depositing the same stripe changed the material");
+
+      const panes = panePair(frame, "holes", layout);
+      const joined = uniteRegions(panes.left, panes.right);
+      const swapped = uniteRegions(panes.right, panes.left);
+      same(area(joined.region), 14);
+      if (!sameRegion(joined.region, swapped.region))
+        throw Error("swapping panes changed their union");
+      const stock = new Map([
+        [panes.left, greenDesign],
+        [panes.right, violetDesign],
+      ]);
+      for (const reading of [joined, swapped]) {
+        const locations = new Map(
+          reading.originsAt(panes.mark).map(({ edge, region, at }) => {
+            const { x: a } = panes.local(edge.start);
+            const { x: b } = panes.local(edge.end);
+            const { x } = panes.local(at);
+            return [stock.get(region), (x - Math.min(a, b)) / Math.abs(b - a)];
+          }),
+        );
+        same(
+          [
+            locations.size,
+            locations.get(greenDesign),
+            locations.get(violetDesign),
+          ],
+          [2, 3 / 4, 1 / 3],
+        );
+      }
+
+      const adjacent = panePair(frame, "adjacent", layout);
+      const filled = uniteRegions(adjacent.left, adjacent.right);
+      same(
+        [
+          area(filled.region),
+          signedDistance(adjacent.left, adjacent.mark),
+          signedDistance(adjacent.right, adjacent.mark),
+          signedDistance(filled.region, adjacent.mark),
+        ],
+        [8, 0, 0, -1],
+      );
+      same(filled.originsAt(adjacent.mark).length, 0);
+      same(filled.survivors("left", adjacent.left, adjacent.mark).length, 0);
+    }
+
+// A longer sloped rim is coincident only in the middle. Form the exact
+// source corners with the independent ray through the original triangle.
+for (const offset of [0, 2 ** 56]) {
+  const place = materialFrame({ frame, x: offset, y: -offset }, 1);
+  const at = (x: number, y: number) => place.material(place.local(x, y));
+  const triangle = new Region(frame, [[at(0, 0), at(6, 2), at(0, 4)]]);
+  const slope = (x: number, dy: number) =>
+    firstExit(triangle, at(x, 2), [0, dy], 4)!.point;
+  const other = new Region(frame, [
+    [slope(1, -1), slope(4, -1), slope(4, 1), slope(1, 1)],
+  ]);
+  for (const [a, b] of [
+    [triangle, other],
+    [other, triangle],
+  ] as const) {
+    const joined = uniteRegions(a, b);
+    same(area(joined.region), area(triangle));
+    for (const [x, count] of [
+      [0.5, 1],
+      [2, 2],
+      [5, 1],
+    ] as const) {
+      const origins = joined.originsAt(slope(x, -1));
+      same(origins.length, count);
+      if (!origins.some((origin) => origin.region === triangle))
+        throw Error("the original sloped wall disappeared");
+    }
+  }
+}
 
 const outside = Symbol("unplaced");
 const sameNumbers = panePair(outside, "stripe").right;

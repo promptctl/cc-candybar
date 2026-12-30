@@ -1443,6 +1443,12 @@ in a clean installation, or open
 [Glasswing · Combine panes](https://promptctl.github.io/cc-candybar/main/studies/glasswing/combine.html)
 to compare the material and the printed source at the mark.
 
+Use `uniteRegions(a, b)` to retain material covered by either region.
+It returns the combined material with the same rim correspondence. A
+shared wall disappears if the union contains glass on both sides. On an
+exposed coincident wall, each original edge remains available to the
+printer. Adding the same glass again leaves the measured area unchanged.
+
 ## Cut along a line
 
 Use `cut(region, from, to)` with two distinct points in the region's frame.

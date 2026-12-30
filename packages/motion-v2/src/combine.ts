@@ -140,10 +140,11 @@ interface DirectedRun<R extends symbol> {
 
 // [LAW:one-source-of-truth] A crossing splits the walls before coverage is
 // read. Apart from coincident walls, the occupancy is constant in each open run.
-function commonRim<R extends symbol>(
+function combinedRim<R extends symbol>(
   a: Region<R>,
   b: Region<R>,
   run: Run<R>,
+  includes: (a: boolean, b: boolean) => boolean,
 ): DirectedRun<R> | undefined {
   const left = run.origins.get("left"),
     right = run.origins.get("right");
@@ -160,8 +161,10 @@ function commonRim<R extends symbol>(
   const inA = !left && locate(a, mid!) === "material";
   const inB = !right && locate(b, mid!) === "material";
   const inside = (forward: boolean) =>
-    (left ? left.forward === forward : inA) &&
-    (right ? right.forward === forward : inB);
+    includes(
+      left ? left.forward === forward : inA,
+      right ? right.forward === forward : inB,
+    );
   const forward = inside(true);
   if (forward === inside(false)) return undefined;
   return {
@@ -243,10 +246,11 @@ function correspondence<R extends symbol>(
 
 // [LAW:one-way-deps] These planar operations need just retained material
 // outlines in one comparison frame. Any ink priority belongs to the reader.
-export function intersectRegions<R extends symbol>(
+function combine<R extends symbol>(
   a: Region<R>,
   b: Region<NoInfer<R>>,
-): RegionIntersection<R> {
+  includes: (a: boolean, b: boolean) => boolean,
+): { touching: boolean; material?: CombinedRegion<R> } {
   if (a.representation !== b.representation)
     throw new RangeError("regions belong to different representations");
   const intern = vertices<R>();
@@ -258,14 +262,29 @@ export function intersectRegions<R extends symbol>(
 
   const rim: Array<DirectedRun<R>> = [];
   for (const run of runs([...left, ...right])) {
-    const selected = commonRim(a, b, run);
+    const selected = combinedRim(a, b, run, includes);
     if (selected) rim.push(selected);
   }
-  if (!rim.length)
-    return Object.freeze({ kind: touching ? "touching" : "disjoint" });
+  if (!rim.length) return { touching };
   const region = new Region(a.representation, outlines(rim));
-  return Object.freeze({
-    kind: "overlap",
-    material: correspondence(region, rim),
-  });
+  return { touching, material: correspondence(region, rim) };
+}
+
+export function intersectRegions<R extends symbol>(
+  a: Region<R>,
+  b: Region<NoInfer<R>>,
+): RegionIntersection<R> {
+  const { material, touching } = combine(a, b, (left, right) => left && right);
+  return material
+    ? Object.freeze({ kind: "overlap", material })
+    : Object.freeze({ kind: touching ? "touching" : "disjoint" });
+}
+
+export function uniteRegions<R extends symbol>(
+  a: Region<R>,
+  b: Region<NoInfer<R>>,
+): CombinedRegion<R> {
+  const { material } = combine(a, b, (left, right) => left || right);
+  if (!material) throw new RangeError("a union of two regions has material");
+  return material;
 }

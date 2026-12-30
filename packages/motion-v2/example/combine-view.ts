@@ -1,4 +1,4 @@
-import { area, intersectRegions } from "@promptctl/candymotion";
+import { area, intersectRegions, uniteRegions } from "@promptctl/candymotion";
 import { pairs, panePair } from "./glasswing-combine.js";
 import { drawRim, mark, outline, showControls } from "./glasswing-view.js";
 
@@ -6,6 +6,7 @@ function mount(doc: Document) {
   const frame = Symbol("combined glass");
   const loading = doc.querySelector<HTMLElement>("#loading")!;
   const design = doc.querySelector<HTMLSelectElement>("#design")!;
+  const operation = doc.querySelector<HTMLSelectElement>("#operation")!;
   const reorder = doc.querySelector<HTMLButtonElement>("#reverse")!;
   const left = doc.querySelector<SVGPathElement>("#left")!;
   const right = doc.querySelector<SVGPathElement>("#right")!;
@@ -16,20 +17,47 @@ function mount(doc: Document) {
   const printer = doc.querySelector<HTMLElement>("#origins")!;
   let reverse = false;
 
-  function render() {
+  function prepare() {
     const key = pairs.find((choice) => choice.key === design.value)!.key;
     const input = panePair(frame, key, { reverse });
-    const reading = intersectRegions(input.left, input.right);
-    const selected = reading.kind === "overlap" ? reading.material : undefined;
+    const joining = operation.value === "union";
+    const reading = joining
+      ? undefined
+      : intersectRegions(input.left, input.right);
+    const selected = joining
+      ? uniteRegions(input.left, input.right)
+      : reading?.kind === "overlap"
+        ? reading.material
+        : undefined;
+    return {
+      input,
+      selected,
+      area: selected ? area(selected.region) : 0,
+      status: selected
+        ? joining
+          ? "Glass in either pane"
+          : "Common glass"
+        : reading?.kind === "touching"
+          ? "The panes touch with zero area."
+          : "The panes are apart.",
+    };
+  }
+
+  function render() {
+    let next: ReturnType<typeof prepare>;
+    try {
+      next = prepare();
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      status.textContent = "This outline pinches. Previous glass retained.";
+      return;
+    }
+    const { input, selected } = next;
     left.setAttribute("d", outline(input.left));
     right.setAttribute("d", outline(input.right));
     sheet.setAttribute("d", selected ? outline(selected.region) : "");
-    size.value = String(selected ? area(selected.region) : 0);
-    status.textContent = selected
-      ? "Common glass"
-      : reading.kind === "touching"
-        ? "The panes touch with zero area."
-        : "The panes are apart.";
+    size.value = String(next.area);
+    status.textContent = next.status;
     const point = input.mark;
     const origins = selected?.originsAt(point) ?? [];
     printer.textContent = origins.length
@@ -55,12 +83,13 @@ function mount(doc: Document) {
     }),
   );
   design.addEventListener("change", render);
+  operation.addEventListener("change", render);
   reorder.addEventListener("click", () => {
     reverse = !reverse;
     reorder.setAttribute("aria-pressed", String(reverse));
     render();
   });
-  showControls(loading, [design, reorder], render);
+  showControls(loading, [design, operation, reorder], render);
 }
 
 if (typeof document !== "undefined") mount(document);
