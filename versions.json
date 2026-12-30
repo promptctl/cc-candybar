@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "d51a610a37a4601b9b106c8198b974fdca261e6a",
+      "timestamp": "2026-12-30T21:25:54.336Z",
+      "commits": [
+        {
+          "sha": "d51a610a37a4601b9b106c8198b974fdca261e6a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:22:15-07:00",
+          "message": "feat(motion): appoint a moving release along connected material (#1409)\n\n* feat(motion): appoint a moving release along connected material\n\n* refactor(motion): share exact distance arithmetic with existing readers\n\n* refactor(motion): preserve equal-rate and completed appointments\n\n* fix(motion): preserve the accepted clock for headless release fronts\n\n* refactor(motion): distinguish absolute and clock-grid front times\n\n* refactor(motion): prepare an edited front at its current arm boundary"
+        }
+      ]
+    },
+    {
       "version": "pr-1410",
       "ref": "refs/pull/1410/merge",
       "sha": "8d014efcbcca2fdd6190243e2db60cdd66411ab1",
@@ -27,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T14:02:28-07:00",
           "message": "docs(motion): publish one integrated study per tranche\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "af073118424bf6444696961024eda4e449248647",
-      "timestamp": "2026-12-30T20:45:55.782Z",
-      "commits": [
-        {
-          "sha": "af073118424bf6444696961024eda4e449248647",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T20:42:40Z",
-          "message": "chore(release): set `package.json` to 1.421.0\n\n## [1.421.0](https://github.com/promptctl/cc-candybar/compare/v1.420.0...v1.421.0) (2026-12-30)\n\n### Features\n\n* **motion:** place independent marks at authored pitch ([#1408](https://github.com/promptctl/cc-candybar/issues/1408)) ([68f9854](https://github.com/promptctl/cc-candybar/commit/68f98547c4e8168ce7878f99d5c274f6b7687274))\n"
         }
       ]
     },
