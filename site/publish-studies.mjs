@@ -6,6 +6,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import { deployment, pageStamp, versionAssets, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
+import { buildStudyClients } from "./study-clients.mjs";
 import { studyPage } from "./documents.mjs";
 import { studies, studyFile, checkStudies, comparisonFiles } from "./studies.mjs";
 
@@ -33,18 +34,7 @@ run("npm", "--prefix", "packages/motion-v2", "run", "study");
 for (const [suite, directory] of [["demo", "studies/examples/app"], ["study", "studies/interactions/build"]])
   run("npm", "--prefix", "packages/motion-v2", "run", suite + ":bundle", "--",
     "--minify", "--outdir=" + output(directory));
-// Bundle catalogue-owned clients alongside their pages. Clients sharing a
-// destination directory can also share content-addressed dependencies.
-const clients = new Map();
-for (const entry of entries) {
-  if (!("entryPoint" in entry)) continue;
-  const folder = path.posix.dirname(entry.href.split(/[?#]/)[0]);
-  const outdir = output(path.posix.join(folder, "app"));
-  if (!clients.has(outdir)) clients.set(outdir, new Set());
-  clients.get(outdir).add(entry.entryPoint);
-}
-for (const [outdir, entryPoints] of clients)
-  await build({ entryPoints: [...entryPoints], outdir, bundle: true, splitting: true, format: "esm", minify: true });
+await buildStudyClients(root, entries);
 
 run(process.execPath, "docs/design/probes/split-star/build.mjs", output("split-star.html"));
 run("npm", "--prefix", "docs/design/probes/salva", "run", "build");

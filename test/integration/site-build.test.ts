@@ -72,6 +72,23 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
     expect(() => buildSite([out], { LANDSCAPE_DIR: bad })).toThrow(/LANDSCAPE_DIR must be folders/);
 });
 
+test("the study client loads beside the page for both a directory query and a file link", async () => {
+  const out = testDir("ccb-study-app-");
+  const source = path.join(out, "lamps.ts");
+  fs.writeFileSync(source, 'document.title = "Night shift"');
+  await probed(`
+    import { buildStudyClients } from "./site/study-clients.mjs";
+    const entryPoint = ${JSON.stringify(source)};
+    await buildStudyClients(${JSON.stringify(out)}, [
+      {entryPoint, href:"studies/night-shift/?sources"},
+      {entryPoint, href:"studies/glasswing/nearest.html"},
+    ]);
+  `);
+  for (const folder of ["night-shift", "glasswing"])
+    expect(fs.readFileSync(path.join(out, "studies", folder, "app", "lamps.js"), "utf8")).toContain("Night shift");
+  expect(fs.existsSync(path.join(out, "studies", "app"))).toBe(false);
+});
+
 test("the public catalogue refuses unlisted browser pages, missing links and empty replay data", async () => {
   await probed(`
     import assert from "node:assert/strict";

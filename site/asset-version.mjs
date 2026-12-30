@@ -39,7 +39,10 @@ export function pageStamp(file, sha) {
 export function checkPage(html, file, sha) {
   if (sha) {
     const stamp = pageStamp(file, sha);
-    if (!html.startsWith(stamp) || html.includes(marker, 1) || !html.slice(stamp.length).trim())
+    // The publisher can prepend a head to sketches that omit one.
+    const start = html.indexOf(marker);
+    if (start < 0 || !html.startsWith(stamp, start) || html.includes(marker, start + 1) ||
+        !html.slice(start + stamp.length).trim())
       throw new Error(`Missing production page or incorrect revision for ${file} at ${sha}`);
   }
   return checkedAssets(html, file, sha);

@@ -32,6 +32,17 @@ test('a standalone study must be the requested page from the full deployed revis
   ]) assert.throws(() => checkRevision(invalid, file, deployed), /Missing production/)
 })
 
+test('the Pages metadata before a standalone sketch preserves its one page identity', () => {
+  const deployed = 'a'.repeat(40)
+  const file = 'studies/colour-demo.html'
+  const head = '<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow"></head>'
+  const page = pageStamp(file, deployed) + '<!doctype html><title>Colour</title>'
+  checkRevision(head + page, file, deployed)
+  assert.throws(() => checkRevision(head + page + page, file, deployed), /Missing production/)
+  assert.throws(() => checkRevision(head + pageStamp('other.html', deployed) + page, file, deployed), /Missing production/)
+  assert.throws(() => checkRevision(head + page + pageStamp('other.html', deployed), file, deployed), /Missing production/)
+})
+
 test('a study directory and its explicit index select the same file, retaining exact links', () => {
   const deployed = 'f'.repeat(40)
   const index = 'studies/night-shift/index.html'
