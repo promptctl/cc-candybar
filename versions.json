@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "bbf5e46c71a6ee7cc47f37369a1556c982ec837a",
-      "timestamp": "2026-12-30T15:08:37.860Z",
+      "sha": "2b448ecee5f5ec834855646750f09651e93fe57a",
+      "timestamp": "2026-12-30T15:18:00.989Z",
       "commits": [
         {
-          "sha": "bbf5e46c71a6ee7cc47f37369a1556c982ec837a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T08:05:50-07:00",
-          "message": "feat(motion): follow a ray to its first material exit (#1396)\n\n* feat(motion): find the first true exit from the glass pane\n\n* refactor(motion): share actual rim crossings and readings\n\n* refactor(motion): read each material corner and start each view once"
+          "sha": "2b448ecee5f5ec834855646750f09651e93fe57a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T15:14:48Z",
+          "message": "chore(release): set `package.json` to 1.411.0\n\n## [1.411.0](https://github.com/promptctl/cc-candybar/compare/v1.410.1...v1.411.0) (2026-12-30)\n\n### Features\n\n* **motion:** follow a ray to its first material exit ([#1396](https://github.com/promptctl/cc-candybar/issues/1396)) ([bbf5e46](https://github.com/promptctl/cc-candybar/commit/bbf5e46c71a6ee7cc47f37369a1556c982ec837a))\n"
         }
       ]
     },
