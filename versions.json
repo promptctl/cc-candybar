@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "d51a610a37a4601b9b106c8198b974fdca261e6a",
-      "timestamp": "2026-12-30T21:25:54.336Z",
+      "sha": "8bbaad6e66f2476f79094b32165dc5dc7939bb49",
+      "timestamp": "2026-12-30T21:36:01.307Z",
       "commits": [
         {
-          "sha": "d51a610a37a4601b9b106c8198b974fdca261e6a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:22:15-07:00",
-          "message": "feat(motion): appoint a moving release along connected material (#1409)\n\n* feat(motion): appoint a moving release along connected material\n\n* refactor(motion): share exact distance arithmetic with existing readers\n\n* refactor(motion): preserve equal-rate and completed appointments\n\n* fix(motion): preserve the accepted clock for headless release fronts\n\n* refactor(motion): distinguish absolute and clock-grid front times\n\n* refactor(motion): prepare an edited front at its current arm boundary"
+          "sha": "8bbaad6e66f2476f79094b32165dc5dc7939bb49",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T21:31:58Z",
+          "message": "chore(release): set `package.json` to 1.422.0\n\n## [1.422.0](https://github.com/promptctl/cc-candybar/compare/v1.421.0...v1.422.0) (2026-12-30)\n\n### Features\n\n* **motion:** appoint a moving release along connected material ([#1409](https://github.com/promptctl/cc-candybar/issues/1409)) ([d51a610](https://github.com/promptctl/cc-candybar/commit/d51a610a37a4601b9b106c8198b974fdca261e6a))\n"
         }
       ]
     },
