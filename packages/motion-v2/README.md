@@ -1478,6 +1478,15 @@ Run `example/footprint.ts` in a clean installation, or open
 [Glasswing · Blocked footprint](https://promptctl.github.io/cc-candybar/main/studies/glasswing/footprint.html)
 and try the two shutters, a duplicate and a touching-only obstruction.
 
+The live `example/rapier-clearance.ts` assigns the numeric blocked area
+to a meter and gives the parked body's drive just its aperture's
+permission. An unrelated aperture can clear and a spare tile can move
+under the same Rapier owner. Opening the first relevant shutter still
+holds the wing. Refusing the last opening preserves the accepted meter
+and pose. A valid retry gives the 2 kg wing one 4 N force during its
+first 10 ms interval. Try the actual controls in
+[Glasswing · Approach clearance](https://promptctl.github.io/cc-candybar/main/studies/glasswing/approach.html).
+
 ## Cut along a line
 
 Use `cut(region, from, to)` with two distinct points in the region's frame.
