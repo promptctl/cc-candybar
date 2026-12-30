@@ -1,3 +1,13 @@
+## [1.404.0](https://github.com/promptctl/cc-candybar/compare/v1.403.0...v1.404.0) (2026-12-30)
+
+### Features
+
+* **motion:** exchange signed impulses between live grain pairs ([#1385](https://github.com/promptctl/cc-candybar/issues/1385)) ([c0b2bed](https://github.com/promptctl/cc-candybar/commit/c0b2bedd92ca86d0850fecb29b9602fd30ebc33c))
+
+### Bug Fixes
+
+* **settings:** show appearance changes on the live bar without duplicate previews ([#1384](https://github.com/promptctl/cc-candybar/issues/1384)) ([dba6a48](https://github.com/promptctl/cc-candybar/commit/dba6a480834fd85367e1c9e89cad5e04a88859fb))
+
 ## [1.403.0](https://github.com/promptctl/cc-candybar/compare/v1.402.0...v1.403.0) (2026-12-29)
 
 ### Features
