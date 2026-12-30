@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "92cfefd85e9fdfcf2a145a8b116a47478d349a8c",
+      "timestamp": "2026-12-30T19:23:08.782Z",
+      "commits": [
+        {
+          "sha": "92cfefd85e9fdfcf2a145a8b116a47478d349a8c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T19:19:15Z",
+          "message": "chore(release): set `package.json` to 1.417.0\n\n## [1.417.0](https://github.com/promptctl/cc-candybar/compare/v1.416.0...v1.417.0) (2026-12-30)\n\n### Features\n\n* **motion:** steer live Glasswing pieces toward accepted goals ([#1404](https://github.com/promptctl/cc-candybar/issues/1404)) ([1c805db](https://github.com/promptctl/cc-candybar/commit/1c805db340bea95cd58fce6998d5c8b114a6cf1e))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1405",
       "ref": "refs/pull/1405/merge",
       "sha": "a56557ab278631d16bf373f4060dbb077fcd59bd",
@@ -55,21 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T11:48:59-07:00",
           "message": "feat(motion): sample an authored path by travelled distance\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1c805db340bea95cd58fce6998d5c8b114a6cf1e",
-      "timestamp": "2026-12-30T19:13:02.140Z",
-      "commits": [
-        {
-          "sha": "1c805db340bea95cd58fce6998d5c8b114a6cf1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:09:21-07:00",
-          "message": "feat(motion): steer live Glasswing pieces toward accepted goals (#1404)\n\n* feat(motion): redirect live steering from accepted destinations\n\n* refactor(motion): give both steering authors the same selected force rule\n\n* refactor(motion): show the accepted steering prefix after a fault\n\n* fix(motion): retain scheduled steering goals across a fault"
         }
       ]
     },
