@@ -14,6 +14,24 @@ function integer(n: number, shift: number) {
 }
 export type Ratio = readonly [numerator: bigint, denominator: bigint];
 
+export function common(a: bigint, b: bigint) {
+  if (a === b) return a;
+  return (a / gcd(a, b)) * b;
+}
+export function gcd(a: bigint, b: bigint) {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a < 0n ? -a : a;
+}
+
+export function addRatios([a, b]: Ratio, [c, d]: Ratio): Ratio {
+  const scale = common(b, d);
+  return [a * (scale / b) + c * (scale / d), scale];
+}
+
+export function subtractRatios(a: Ratio, [b, c]: Ratio) {
+  return addRatios(a, [-b, c]);
+}
+
 // Keep representable output separate from exact ordering. Both
 // denominators are positive.
 export function compareRatios([a, b]: Ratio, [c, d]: Ratio) {

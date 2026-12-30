@@ -1,4 +1,4 @@
-import { components, ratio, type Ratio } from "./binary.js";
+import { common, components, gcd, ratio, type Ratio } from "./binary.js";
 import type { Point } from "./description.js";
 
 // [LAW:one-source-of-truth] A provider and a reader may use different
@@ -19,15 +19,6 @@ function retained(p: Place, x = p.x, y = p.y) {
 // coordinates. Keep the common denominator on that immutable value so a
 // later cut, query or measurement still sees the intersection it came from.
 type Coordinates = readonly [bigint, bigint, bigint];
-
-export function common(a: bigint, b: bigint) {
-  if (a === b) return a;
-  return (a / gcd(a, b)) * b;
-}
-function gcd(a: bigint, b: bigint) {
-  while (b !== 0n) [a, b] = [b, a % b];
-  return a < 0n ? -a : a;
-}
 
 export function coordinates(p: Place): Coordinates {
   const { x, y } = p;

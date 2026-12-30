@@ -1,3 +1,9 @@
+## [1.422.0](https://github.com/promptctl/cc-candybar/compare/v1.421.0...v1.422.0) (2026-12-30)
+
+### Features
+
+* **motion:** appoint a moving release along connected material ([#1409](https://github.com/promptctl/cc-candybar/issues/1409)) ([d51a610](https://github.com/promptctl/cc-candybar/commit/d51a610a37a4601b9b106c8198b974fdca261e6a))
+
 ## [1.421.0](https://github.com/promptctl/cc-candybar/compare/v1.420.0...v1.421.0) (2026-12-30)
 
 ### Features

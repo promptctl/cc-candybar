@@ -1578,6 +1578,31 @@ It does not change the identities assigned by the application. Run
 The [Spaced marks study](https://promptctl.github.io/cc-candybar/main/studies/lantern/pitch.html)
 compares a 3 m path, a closed lap and the alternative sensor placement.
 
+## Appoint a front along connected material
+
+Supply `connectedRoute(from, to, bridges)` with named regions and their
+surviving bridges measured in millimetres. The shortest connected route
+retains its length for timing. Across an opening the target is unreachable
+unless another bridge connects it.
+
+`beginFront(route, start, rate)` takes an absolute simulation time and a
+front speed in mm/s. Supply `{kind: "time", at}` with absolute milliseconds
+or `{kind: "tick", tick, step}` with the world's accepted clock boundary. The front reports `progress(at)`
+and `retime(at, rate)` carries forward the distance already travelled. `due(step)` gives the first simulation tick reaching the
+target. An equal rate keeps the same front. A completed front retains its
+arrival time, and a disconnected route has no target appointment.
+
+The support author prepares the selected live connection at the boundary
+before its deadline. If a rate edit moves the preparation to the current
+boundary, the same accepted edit prepares the new appointment. The
+connection opens at the accepted end of its interval. The independent coating author uses the
+same calculation to schedule an observation. Run
+`example/lantern-coating.ts` and `example/rapier-lantern-release-proof.ts`
+from a clean package installation. They compare the two initial rates, an
+edited appointment, interrupted stock and a refused release paid with zero
+new host time. The Lantern Relay press uses the release to determine which
+moving stencil the pickup can catch.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.

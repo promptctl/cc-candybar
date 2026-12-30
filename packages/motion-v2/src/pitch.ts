@@ -1,8 +1,6 @@
-import { compareRatios, fraction, ratio } from "./binary.js";
+import { common, compareRatios, fraction, ratio } from "./binary.js";
 import { inUnit, type Quantity } from "./description.js";
 import { sampleStation, type PathKind, type StationPath } from "./path.js";
-import { common } from "./planar.js";
-
 export interface PitchLayout<K extends PathKind = PathKind> {
   readonly origin: Quantity<"m">;
   readonly pitch: Quantity<"m">;
