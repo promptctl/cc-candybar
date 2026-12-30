@@ -177,7 +177,7 @@ const [sender] = result(
       ] as const,
   ),
 );
-const notYet = w.time.advance(1);
+const notYet = w.time.elapse(ms(step.value));
 if (
   notYet.accepted ||
   notYet.transfers.length ||
