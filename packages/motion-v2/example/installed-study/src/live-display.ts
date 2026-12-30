@@ -198,3 +198,6 @@ window.addEventListener("pageshow", (event) => {
 });
 configure();
 controls(app.status());
+document.querySelectorAll<HTMLElement>("main [inert]").forEach((group) => {
+  group.inert = false;
+});

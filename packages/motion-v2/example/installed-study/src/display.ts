@@ -469,6 +469,9 @@ for (const id of ["trails-main", "trails-second"])
   element(id, HTMLInputElement).addEventListener("change", render);
 new ResizeObserver(render).observe(display);
 buildPlateFrames();
+document.querySelectorAll<HTMLElement>("main [inert]").forEach((group) => {
+  group.inert = false;
+});
 const initialScene = new URLSearchParams(location.search).get("scene");
 if (initialScene === "joint" || initialScene === "star")
   document

@@ -103,7 +103,8 @@ jobs:
           path: published
 
       - name: Deploy with gh-pages-multiplexer
-        uses: brandon-fryslie/gh-pages-multiplexer@v1
+        # Upstream #8 resolves the manifest, index and version links from the site root on nested pages.
+        uses: brandon-fryslie/gh-pages-multiplexer@847e2f46e2fb4f87d191b5f91c28cf4eb2262fa7
         with:
           # Both pages use relative URLs. A base tag rewrites same-document
           # links like #demo and the SVG symbols into index.html requests,
