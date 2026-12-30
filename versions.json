@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1415",
+      "ref": "refs/pull/1415/merge",
+      "sha": "39efea414153d31beaec2fa03bbfec29ed2fc61d",
+      "timestamp": "2026-12-30T23:06:06.170Z",
+      "commits": [
+        {
+          "sha": "39efea414153d31beaec2fa03bbfec29ed2fc61d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:02:20Z",
+          "message": "Merge d4689b1cf61665c5fe9cbd1574fae6375a6a12ae into 7f88dc29b5301ccf65a2e2abef869f9db18ec3d6\n"
+        },
+        {
+          "sha": "d4689b1cf61665c5fe9cbd1574fae6375a6a12ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:58:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-installed-press\n"
+        },
+        {
+          "sha": "87abece464985f9123dbad426baa7766e38ae261",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:57:39-07:00",
+          "message": "Publish each study client beside its page\n"
+        },
+        {
+          "sha": "68434b2ae680319709b24b147aa1ee027d5e78b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:55:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-installed-press\n"
+        },
+        {
+          "sha": "06f845bd33251f79c8d52f0246adfc3f96d3e28a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:55:29-07:00",
+          "message": "Declare each Lantern press cue and its timing together\n"
+        },
+        {
+          "sha": "f38b06febb343c2a4d753ad988f5781b46d611f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:51:40-07:00",
+          "message": "Reuse accepted Lantern pictures across passive scene reads\n"
+        },
+        {
+          "sha": "c8b4e80b37c595da0b36209e174ef729ea3ddc79",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:46:52-07:00",
+          "message": "Run the integrated Lantern Relay press through the installed package\n"
+        },
+        {
+          "sha": "c099ef38acb12a8e02a2af3ff074891ea1359f43",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:04:04-07:00",
+          "message": "fix(motion): highlight the press strike target by lifetime\n"
+        },
+        {
+          "sha": "df71a78ce2a06b97369123685432b6e6b41a8d1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:41:35-07:00",
+          "message": "fix(motion): load the open press comparison on startup\n"
+        },
+        {
+          "sha": "d659fa83266595dc124216dd973c4b95c8da491f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:12:23-07:00",
+          "message": "feat(motion): author the integrated Lantern press view\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7f88dc29b5301ccf65a2e2abef869f9db18ec3d6",
