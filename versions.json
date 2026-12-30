@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1407",
+      "ref": "refs/pull/1407/merge",
+      "sha": "e6ac9bee00d57a84be8c966b01cb71efdec73fcf",
+      "timestamp": "2026-12-30T19:48:37.253Z",
+      "commits": [
+        {
+          "sha": "e6ac9bee00d57a84be8c966b01cb71efdec73fcf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:45:22-07:00",
+          "message": "Merge e5547649d241d85302d8647380132977d54caed0 into bfad5369aeae0fa495dbdc923d92e71b41d566e8\n"
+        },
+        {
+          "sha": "e5547649d241d85302d8647380132977d54caed0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:42:42-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-rail\n"
+        },
+        {
+          "sha": "a63d92def2ce992959dfa3e78d3eb2d55b3a0c12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:42:42-07:00",
+          "message": "refactor(motion): bound exact sample placement in the span\n"
+        },
+        {
+          "sha": "882beca9812958ebc26c3ef518ae7426d17edf35",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:41:52-07:00",
+          "message": "refactor(motion): measure authored path sections in one traversal\n"
+        },
+        {
+          "sha": "e867267bad7b97c7b25cb7bd3dedea5f99fb41e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:39:03-07:00",
+          "message": "feat(motion): sample a planar frame along a closed rail\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1406",
       "ref": "refs/pull/1406/merge",
       "sha": "8e1c99398babdd5af9c3b3655ca96432ad9ea64d",
