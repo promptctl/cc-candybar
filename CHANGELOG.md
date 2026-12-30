@@ -1,3 +1,9 @@
+## [1.423.0](https://github.com/promptctl/cc-candybar/compare/v1.422.0...v1.423.0) (2026-12-30)
+
+### Features
+
+* **motion:** Accumulate confirmed wear on a named bond ([#1411](https://github.com/promptctl/cc-candybar/issues/1411)) ([a43a64e](https://github.com/promptctl/cc-candybar/commit/a43a64ed8b98073bfa2b0d392b82c41b8003b2f3))
+
 ## [1.422.0](https://github.com/promptctl/cc-candybar/compare/v1.421.0...v1.422.0) (2026-12-30)
 
 ### Features
