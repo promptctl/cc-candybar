@@ -6,12 +6,164 @@ import {
 import { scene as prototype } from "../../site/ui/shatter/scene";
 import { playback } from "../../site/ui/shatter/playback";
 import { frames } from "../../site/ui/shatter/frame";
+import { partKey } from "../../src/render/part";
+import { inPixels, pictureOf } from "../../src/render/picture";
 import { stage } from "../../src/window-app/shatter-view";
-import { contour, panelSurface } from "../../src/window-app/shatter-art";
-import { shatterMotion } from "../../src/window-app/shatter-motion";
+import {
+  contour,
+  panelSurface,
+  type Surface,
+} from "../../src/window-app/shatter-art";
+import type { PaintedFrame } from "../../src/window-app/shatter-menu";
+import {
+  shatterMotion,
+  type Lettering,
+} from "../../src/window-app/shatter-motion";
 import { land } from "./runner";
 
 type SurfaceEffect = Exclude<AssembleEffect, "assemble">;
+
+// [LAW:behavior-not-structure] Read the painted pixels and observe the
+// browser's actual raster extraction and texture transfer boundaries.
+function checkLiveArtwork(
+  panel: ReturnType<typeof stage>,
+  grid: readonly number[],
+) {
+  const width = 96,
+    height = 64,
+    background = "#202030";
+  const resize = () =>
+    panel.resize({ width, height, background, scale: 1, left: -48, top: 0 });
+  function fit(text: string, font: string, previous?: Surface) {
+    const art = pictureOf([
+      {
+        runs: [
+          {
+            text,
+            fg: "#ffedbc",
+            bg: "#415081",
+            [partKey]: { kind: "body" as const, key: "preview" },
+          },
+        ],
+      },
+    ]);
+    return panelSurface(
+      inPixels(art, ({ row, from, to }) => ({
+        x: from * 12,
+        y: row * 30,
+        w: (to - from) * 12,
+        h: 30,
+      })),
+      grid,
+      113,
+      1,
+      width,
+      { background, font },
+      undefined,
+      previous,
+    ).surface!;
+  }
+  const gl = panel.canvas.getContext("webgl2")!;
+  const upload = gl.texSubImage2D;
+  let uploads = 0;
+  gl.texSubImage2D = new Proxy(upload, {
+    apply(method, context, args) {
+      uploads++;
+      return Reflect.apply(method, context, args);
+    },
+  });
+  const proto = CanvasRenderingContext2D.prototype;
+  const snapshot = proto.getImageData;
+  let snapshots = 0;
+  const backing = new Set<HTMLCanvasElement>();
+  proto.getImageData = function (
+    this: CanvasRenderingContext2D,
+    ...args: Parameters<typeof snapshot>
+  ) {
+    snapshots++;
+    backing.add(this.canvas);
+    return snapshot.apply(this, args);
+  };
+  function paint(surface: Surface, lettering?: Lettering) {
+    const frame: PaintedFrame = {
+      time: 0,
+      idle: false,
+      outgoing: [],
+      incoming: surface.segments.map(() => ({
+        kind: "surface",
+        phase: "entry",
+        effect: "scramble",
+        progress: 0.5,
+        seed: surface.seed,
+        clearAt: 0,
+        ignition: [0, 0, -1, 0],
+        scramble: true,
+        lettering,
+      })),
+    };
+    panel.paint(frame, undefined, surface);
+    const bytes = new Uint8Array(panel.canvas.width * panel.canvas.height * 4);
+    if (!panel.readPixels(bytes))
+      throw Error("Shatter context lost during live artwork");
+    return bytes;
+  }
+  const equal = (a: Uint8Array, b: Uint8Array) =>
+    a.every((pixel, i) => pixel === b[i]);
+  try {
+    resize();
+    const initial = fit("HHH", "18px monospace");
+    const first = paint(initial);
+    if (!snapshots || !uploads)
+      throw Error(
+        "Did not observe Shatter raster extraction and texture transfer",
+      );
+    const before = { snapshots, uploads, backing: backing.size };
+    const same = fit("HHH", "18px monospace", initial);
+    if (
+      !equal(first, paint(same)) ||
+      snapshots !== before.snapshots ||
+      uploads !== before.uploads
+    )
+      throw Error(
+        "An equivalent live label changed pixels or rebuilt its atlas",
+      );
+    const flicker = paint(same, { draw: 10, resolved: 0 });
+    if (
+      equal(flicker, paint(same, { draw: 11, resolved: 0 })) ||
+      snapshots !== before.snapshots ||
+      uploads !== before.uploads + 2
+    )
+      throw Error(
+        "Scramble ticks must change letters without rerasterizing static art",
+      );
+    const ink = fit("AAA", "18px monospace", same);
+    const changed = paint(ink);
+    if (
+      equal(first, changed) ||
+      snapshots !== before.snapshots + 2 ||
+      backing.size !== before.backing
+    )
+      throw Error(
+        "New glyphs must repaint in the existing canvas backing and keep the alphabet",
+      );
+    const face = fit("AAA", "18px serif", ink);
+    const fitted = paint(face);
+    if (equal(changed, fitted))
+      throw Error("Changing the fitted font must change its pixels");
+    panel.clear();
+    if (
+      [...backing].some((canvas) => canvas.width !== 1 || canvas.height !== 1)
+    )
+      throw Error("The idle stage retained atlas backing");
+    resize();
+    if (!equal(fitted, paint(face)))
+      throw Error("Live redraw differed from a fresh atlas");
+  } finally {
+    gl.texSubImage2D = upload;
+    proto.getImageData = snapshot;
+    panel.clear();
+  }
+}
 
 // [LAW:behavior-not-structure] Measure the signed change at each pixel.
 // Matching stationary labels cannot hide a missing flash, a reversed
@@ -104,22 +256,12 @@ async function compare() {
           box: { ...g.box, x: g.box.x + shift, y: i * 30 },
         })),
       );
-      return panelSurface(
-        document,
-        { units: "pixels", lines },
-        profile,
-        seed,
-        1,
-        width,
-        {
-          background: "transparent",
-          font:
-            "18px " +
-            getComputedStyle(document.documentElement).getPropertyValue(
-              "--mono",
-            ),
-        },
-      ).surface!;
+      return panelSurface({ units: "pixels", lines }, profile, seed, 1, width, {
+        background: "transparent",
+        font:
+          "18px " +
+          getComputedStyle(document.documentElement).getPropertyValue("--mono"),
+      }).surface!;
     }
     const before = fitted(source),
       after = fitted(next);
@@ -213,6 +355,7 @@ async function compare() {
   const surfaces = (Object.keys(entryEffects) as AssembleEffect[])
     .filter((style) => style !== "assemble")
     .map((style) => pass(12, 0, false, style));
+  checkLiveArtwork(panel, profile);
   original.dispose();
   panel.dispose();
   return JSON.stringify({ physical, surfaces });

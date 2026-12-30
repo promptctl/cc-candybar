@@ -3,8 +3,10 @@ import { admitClick } from "../../src/click/wire";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
-import { textOf } from "../../src/render/frame";
+import { textOf, type Frame } from "../../src/render/frame";
+import { AnimationPreviews } from "../../src/renderer/animation-previews";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
+import { instantOf, tickFromMilliseconds } from "../../src/utils/instant";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import {
   answered,
@@ -14,6 +16,46 @@ import {
 } from "../helpers/main-renderer";
 import { done, dueFrame, followFeed } from "../helpers/renderer-turns";
 import { SESSION } from "../helpers/session-rig";
+
+test("a late WebKit impact receipt preserves the glyph preview that replaced it", () => {
+  const previews = new AnimationPreviews();
+  const rows: Frame = {
+    rows: [
+      { kind: "menu", runs: [{ text: "Animation" }] },
+      { kind: "bar", runs: [{ text: "Cranberry" }] },
+    ],
+    depth: "none",
+    motion: "still",
+    pending: [],
+    nextChange: Infinity,
+  };
+  const fit = (ms: number) =>
+    previews.draw(SESSION, rows, "webkit", true, {
+      at: instantOf(new Date(ms)),
+      tick: tickFromMilliseconds(ms),
+    });
+  const play = (id: string) =>
+    previews.play(SESSION, { target: "debug", id, speed: null });
+
+  play("shatter");
+  const outgoing = fit(0);
+  expect(outgoing?.window).toMatchObject({ kind: "impact", barRows: [1] });
+  expect(fit(10)?.window).toEqual(outgoing?.window);
+
+  play("typeIn");
+  outgoing?.accept?.();
+  const incoming = fit(20);
+  expect(incoming?.window).toMatchObject({ kind: "glyph" });
+  expect(incoming?.window?.sequence).not.toBe(outgoing?.window?.sequence);
+  expect(incoming?.frame.rows[1]).not.toEqual(rows.rows[1]);
+  incoming?.accept?.();
+  expect(fit(40)?.window).toEqual(incoming?.window);
+
+  play("shatter");
+  const replay = fit(60)?.window;
+  expect(replay).toMatchObject({ kind: "impact", id: "shatter", barRows: [1] });
+  expect(replay?.sequence).not.toBe(outgoing?.window?.sequence);
+});
 
 test("Look previews the startup animation on the fitted Juiced bar", async () => {
   const r = rendererOf();

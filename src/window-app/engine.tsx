@@ -181,7 +181,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let playing: Effect | undefined;
       let erasing = false;
       let finished: number | undefined;
-      let preview: Effect | undefined;
+      let handledPreview: number | undefined;
       let previewing: Effect | undefined;
       let menu: DisplayView["menu"] | undefined;
       let menuChanges = 0;
@@ -307,9 +307,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (!panel || !current.revision) return;
         const view = current.view;
         const next = command;
-        if (erasing && previewing && view?.preview && view.preview !== preview)
-          erasing = false;
-        if (erasing) return;
+        const preview =
+          !next && phase().clock && view?.preview?.sequence !== handledPreview
+            ? view?.preview
+            : undefined;
+        if (erasing && (!preview || !previewing)) return;
         let effect = playing;
         if (next?.frame && next.direction !== "hold" && playing === undefined) {
           const id = switchName(
@@ -346,16 +348,16 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             playing = effect = { id, seed: next.seed };
           } else if (next.direction === "web") terminal = next.frame;
         }
-        if (
-          !next &&
-          view?.preview &&
-          phase().clock &&
-          !reduced.matches &&
-          preview !== view.preview
-        ) {
-          preview = view.preview;
-          previewing = effect = view.preview;
-          if (effect.id === "backspaceOut") erasing = true;
+        if (preview) {
+          handledPreview = preview.sequence;
+          if (preview.kind === "impact" && !reduced.matches) {
+            previewing = preview;
+          } else if (!previewing?.layout) {
+            // Glyph rows carry their own animation even when the click
+            // came from a different surface.
+            previewing = undefined;
+          }
+          erasing = previewing?.id === "backspaceOut";
         }
         // The native host asks for a first picture before ordering the
         // window in. Prepare the startup material under that cover.
@@ -374,7 +376,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           } else if (
             !next &&
             !terminal &&
-            !view.preview &&
+            view.preview?.kind !== "impact" &&
             (entering || navigated)
           ) {
             previewing = entering

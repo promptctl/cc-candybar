@@ -1300,7 +1300,14 @@ async function measure(): Promise<string> {
   if (shatter()) throw Error("Disabled WebKit transitions animated the menu");
   transitions = true;
   const beforePreview = requests.length;
-  preview = { id: "backspaceOut", seed: 9, rate: 0.5, barRows: [1] };
+  preview = {
+    kind: "impact",
+    sequence: 1,
+    id: "backspaceOut",
+    seed: 9,
+    rate: 0.5,
+    barRows: [1],
+  };
   changed(SESSION);
   await until(
     "preview animation",
@@ -1310,7 +1317,14 @@ async function measure(): Promise<string> {
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
   await drawn("menu");
   if (reports().at(-1) !== "menu") throw Error("Preview moved its own menu");
-  const replay = { id: "shatter", seed: 9, rate: 1, barRows: [1] };
+  const replay = {
+    kind: "impact" as const,
+    sequence: 2,
+    id: "shatter",
+    seed: 9,
+    rate: 1,
+    barRows: [1],
+  };
   preview = replay;
   changed(SESSION);
   await until(
@@ -1332,6 +1346,32 @@ async function measure(): Promise<string> {
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
   await drawn("menu");
   if (reports().at(-1) !== "menu") throw Error("Shatter hid the preview menu");
+  const statusRow = rows[1]!;
+  rows = [
+    rows[0]!,
+    { ...statusRow, runs: [{ ...statusRow.runs[0]!, text: "Glyph preview" }] },
+  ];
+  // This replacement arrives through the renderer link. No panel press
+  // or animation frame can end the running Shatter for it.
+  const previewClock = handClock(child.performance.now());
+  child.requestAnimationFrame = (paint) =>
+    previewClock.clock.requestAnimationFrame(() => paint(previewClock.now()));
+  child.cancelAnimationFrame = previewClock.clock.cancelAnimationFrame;
+  if (!layer.isConnected) throw Error("Shatter ended before the glyph request");
+  preview = { kind: "glyph", sequence: 3 };
+  changed(SESSION);
+  await until(
+    "renderer-driven glyph preview",
+    () => rowRun(1).textContent === "Glyph preview",
+  );
+  if (layer.isConnected) throw Error("Shatter outlived the glyph preview");
+  previewClock.turn(16);
+  child.requestAnimationFrame = requestFrame;
+  child.cancelAnimationFrame = cancelFrame;
+  rows = [rows[0]!, statusRow];
+  preview = { ...replay, sequence: 4 };
+  changed(SESSION);
+  await until("replayed Shatter", () => !!shatter());
   bar.dispatchEvent(new PointerEvent("pointerdown", pointAt(rowRun(0))));
   await until("preview menu activation", () =>
     told.some(
@@ -1339,7 +1379,7 @@ async function measure(): Promise<string> {
     ),
   );
   if (shatter()) throw Error("Press did not interrupt Shatter");
-  preview = { ...replay, seed: 11 };
+  preview = { ...replay, sequence: 5, seed: 11 };
   changed(SESSION);
   await until("preview before detach", () => !!shatter());
   // A failed draw ends the animation before the host detaches the panel.
