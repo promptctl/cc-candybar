@@ -59,13 +59,53 @@ const liveBridges = (graph: typeof stock) =>
     length: bridges.find((bridge) => bridge.key === bond.key)!.length,
   }));
 
-type Trial = "fast" | "slow" | "edited" | "already armed" | "interrupted";
+type Trial =
+  | "fast"
+  | "slow"
+  | "edited"
+  | "already armed"
+  | "same interval"
+  | "interrupted";
+type FrontEdit =
+  | { readonly kind: "interrupt"; readonly at: number }
+  | {
+      readonly kind: "retime";
+      readonly at: number;
+      readonly rate: number;
+      readonly arrivalMs: number;
+    };
+interface TrialPlan {
+  readonly initialRate: number;
+  readonly opening?: number;
+  readonly change?: FrontEdit;
+}
+const trials: Readonly<Record<Trial, TrialPlan>> = {
+  fast: { initialRate: 100, opening: 10 },
+  slow: { initialRate: 50, opening: 20 },
+  edited: {
+    initialRate: 100,
+    opening: 16,
+    change: { kind: "retime", at: 4, rate: 50, arrivalMs: 160 },
+  },
+  "already armed": {
+    initialRate: 100,
+    opening: 11,
+    change: { kind: "retime", at: 9, rate: 50, arrivalMs: 110 },
+  },
+  "same interval": {
+    initialRate: 100,
+    opening: 10,
+    change: { kind: "retime", at: 9, rate: 200, arrivalMs: 95 },
+  },
+  interrupted: { initialRate: 100, change: { kind: "interrupt", at: 4 } },
+};
 interface Appointment {
   readonly id: symbol;
   readonly opening: Tick;
 }
 
 function move(trial: Trial, veto = false) {
+  const { initialRate, opening: requested, change } = trials[trial];
   const box = (id: symbol, x: number): Body => ({
     id,
     x,
@@ -120,7 +160,7 @@ function move(trial: Trial, veto = false) {
   let front = beginFront(
     connectedRoute(near, far, liveBridges(stock)),
     { kind: "time", at: time(0) },
-    speed(trial === "slow" ? 50 : 100),
+    speed(initialRate),
   );
   const independent = beginFront(
     connectedRoute(coatingStart, coatingEnd, liveBridges(stock)),
@@ -175,34 +215,18 @@ function move(trial: Trial, veto = false) {
   const assay = () =>
     result(w.inspect()).scheduled.find((entry) => entry.owner === coating);
   const peerAppointment = assay();
-  const requested =
-    trial === "slow"
-      ? 20
-      : trial === "edited"
-        ? 16
-        : trial === "already armed"
-          ? 11
-          : trial === "fast"
-            ? 10
-            : undefined;
-
-  const boundary =
-    trial === "edited" || trial === "interrupted"
-      ? 4
-      : trial === "already armed"
-        ? 9
-        : 0;
-  if (boundary) {
+  const boundary = change?.at ?? 0;
+  if (change) {
     result(w.time.advance(boundary));
     const now = { kind: "tick" as const, tick: w.time.tick, step: w.time.step };
     const wasPrepared = result(w.read(armed)) === choice.id;
     expect(front.progress(now).value, boundary);
     if (
-      wasPrepared !== (trial === "already armed") ||
+      wasPrepared !== (boundary === 9) ||
       (wasPrepared && w.withdraw(arm).accepted)
     )
       throw Error("wrong prior arm lifetime");
-    if (trial === "interrupted") {
+    if (change.kind === "interrupt") {
       const cut = stock.without(
         stock.bonds.find((bond) => bond.key === middle)!.id,
       );
@@ -220,8 +244,10 @@ function move(trial: Trial, veto = false) {
       if (front.due(step))
         throw Error("the cut stock still appointed an opening");
     } else {
-      front = front.retime(now, speed(50));
+      front = front.retime(now, speed(change.rate));
       expect(front.progress(now).value, boundary);
+      if (front.due(time(1))?.value !== change.arrivalMs)
+        throw Error("the recomputed appointment lost the physical arrival");
       const next = Object.freeze({
         id: Symbol("Recomputed appointment"),
         opening: front.due(step)!,
@@ -230,12 +256,15 @@ function move(trial: Trial, veto = false) {
         w.edit((d) => {
           if (!wasPrepared) d.withdraw(arm);
           d.set(plan, next);
-          d.at(
-            tick(next.opening.value - 1),
-            "Prepare recomputed opening",
-            armed,
-            () => next.id,
-          );
+          const prepare = next.opening.value - 1;
+          if (prepare === now.tick.value) d.set(armed, next.id);
+          else
+            d.at(
+              tick(prepare),
+              "Prepare recomputed opening",
+              armed,
+              () => next.id,
+            );
         }),
       );
     }
@@ -357,7 +386,13 @@ function move(trial: Trial, veto = false) {
   result(w.dispose());
   return { opening, firstFree, pickup, releaseCount, remainder };
 }
-for (const trial of ["fast", "slow", "edited", "interrupted"] as const)
+for (const trial of [
+  "fast",
+  "slow",
+  "edited",
+  "same interval",
+  "interrupted",
+] as const)
   move(trial);
 const clean = move("already armed");
 const retried = move("already armed", true);

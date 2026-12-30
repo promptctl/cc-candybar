@@ -1592,9 +1592,10 @@ and `retime(at, rate)` carries forward the distance already travelled. `due(step
 target. An equal rate keeps the same front. A completed front retains its
 arrival time, and a disconnected route has no target appointment.
 
-The support author schedules an arm for the selected live connection just
-before that deadline. The activated appointment opens the connection at
-the accepted end of its interval. The independent coating author uses the
+The support author prepares the selected live connection at the boundary
+before its deadline. If a rate edit moves the preparation to the current
+boundary, the same accepted edit prepares the new appointment. The
+connection opens at the accepted end of its interval. The independent coating author uses the
 same calculation to schedule an observation. Run
 `example/lantern-coating.ts` and `example/rapier-lantern-release-proof.ts`
 from a clean package installation. They compare the two initial rates, an
