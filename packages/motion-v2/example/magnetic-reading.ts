@@ -1,8 +1,11 @@
 import {
+  captureWorldPoint,
   sampleField,
   type Field,
+  type InputAt,
   type Point,
   type Tick,
+  type Watch,
   type WorldVector,
 } from "@promptctl/candymotion";
 
@@ -38,4 +41,26 @@ export function measureFlux({
     magnitude: Math.hypot(x, y),
     bearing: x === 0 && y === 0 ? undefined : Math.atan2(y, x),
   });
+}
+
+export function observeFlux<W extends symbol, Value extends number>(
+  watch: Watch<W, { readonly tick: Tick }>,
+  input: InputAt<W, Value, "accepted">,
+  at: Point<"world">,
+  fieldAt: (value: Value) => MagneticField,
+  publish: (reading: {
+    readonly source: Value;
+    readonly when: Tick;
+    readonly flux: ReturnType<typeof measureFlux>;
+  }) => void,
+) {
+  const point = captureWorldPoint(at);
+  return watch(
+    [input],
+    (value) => value,
+    ({ result: source, tick: when }) => {
+      const flux = measureFlux({ field: fieldAt(source), at: point, when });
+      publish({ source, when, flux });
+    },
+  );
 }
