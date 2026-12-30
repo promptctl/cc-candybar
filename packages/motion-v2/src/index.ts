@@ -71,6 +71,11 @@ export {
 export { signedDistance, nearest, type Nearest } from "./rim.js";
 export { firstExit, type MaterialExit } from "./ray-exit.js";
 export {
+  firstEncounter,
+  type Encounter,
+  type TranslatingBox,
+} from "./encounter.js";
+export {
   intersectRegions,
   uniteRegions,
   subtractRegions,

@@ -29,6 +29,14 @@ const plate = (file, title, task) => page(
 export function studies(landscape) {
   return [
     {
+      id: "tranche-4", topic: "CandyMotion · Tranche 4", title: "Lantern Relay",
+      entries: [{
+        ...page("packages/motion-v2/example/lantern/crossing.html", "studies/lantern/crossing.html",
+          "Lantern Relay · First meeting", "Change how two shapes move and find when they first touch, even when they start and finish apart."),
+        entryPoint: "packages/motion-v2/example/lantern-crossing-view.ts",
+      }],
+    },
+    {
       id: "tranche-3", topic: "CandyMotion · Tranche 3", title: "Glasswing",
       entries: [{
         ...page("packages/motion-v2/example/glasswing/nearest.html", "studies/glasswing/nearest.html",

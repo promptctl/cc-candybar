@@ -1418,6 +1418,27 @@ parts within a single coordinate buffer. A triangle replaces the plate in
 its old slot and responds only to its own edits. The old reading survives the move,
 a new opening and disposal.
 
+## Measure the first meeting of two translations
+
+Use `firstEncounter(a, b, horizon)` with two `TranslatingBox` values. Each box
+has a local identity, positive half-extents in metres, a world centre and a
+constant world velocity in metres per second. The boxes keep their orientation
+aligned with the world axes throughout the supplied simulation-ms interval.
+
+An `entry` gives the first time the shapes meet on their way into overlap. A
+`touch` gives boundary contact such as a graze or a departure from an initially
+closed gap. Both include a time offset and local points on the two shapes.
+`overlap` identifies interior overlap at the start, and `miss` identifies
+separation throughout the supplied interval. The horizon includes its
+endpoint. The query orders meetings using the supplied coordinates before
+rounding the reported time.
+
+Run `example/encounter-gauge.ts` for the moving pair at 40 ms and
+`example/light-curtain.ts` for the same query on an independently packed gate.
+The [interactive crossing study](https://promptctl.github.io/cc-candybar/main/studies/lantern/crossing.html)
+shows both endpoints and the local witnesses. An owner that acts on a forecast
+still needs to resolve its live participants and check the actual evolved pose.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.
