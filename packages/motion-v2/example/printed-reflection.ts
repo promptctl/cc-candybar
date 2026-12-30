@@ -28,12 +28,31 @@ export function captureReflectionBeam(value: ReflectionBeam | undefined) {
   if (unit !== "W/m²" || !Number.isFinite(power) || power < 0)
     throw RangeError("expected nonnegative beam-normal irradiance");
   const [x, y] = value.towardSource;
-  unitBearing([x, y]);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
+    throw RangeError("expected a finite, nonzero bearing");
+  // Beam power is supplied separately. Use the same direction scale
+  // that unitBearing uses before computing the angle.
+  const scale = Math.max(Math.abs(x), Math.abs(y));
   return Object.freeze({
     band,
-    towardSource: Object.freeze([x, y] as const),
+    towardSource: Object.freeze([x / scale, y / scale] as const),
     irradiance: Object.freeze({ unit, value: power }),
   });
+}
+
+export function sameReflectionBeam(
+  left: ReflectionBeam | undefined,
+  right: ReflectionBeam | undefined,
+) {
+  return (
+    left === right ||
+    (!!left &&
+      !!right &&
+      left.band === right.band &&
+      left.irradiance.value === right.irradiance.value &&
+      left.towardSource[0] === right.towardSource[0] &&
+      left.towardSource[1] === right.towardSource[1])
+  );
 }
 
 export function reflectNormal(

@@ -18,6 +18,7 @@ import {
   captureReflectionBeam,
   reflectNormal,
   reflectSpot,
+  sameReflectionBeam,
   type ReflectionBeam,
 } from "./printed-reflection.js";
 import { result } from "./result.js";
@@ -59,6 +60,11 @@ near(reflectAt(irradiance(8), 0.6, 0.8).reflectance, 0.999999943078319);
 check(
   reflectAt(irradiance(8), 0.6 - 2 ** -53, 0.8).reflectance === 1,
   "the next smaller cosine is on the total reflection side",
+);
+const almostMatched = reflectAt(irradiance(8), 1, 1 + Number.EPSILON);
+check(
+  almostMatched.reflectance > 0 && almostMatched.reflected.value > 0,
+  "the nearest representable index mismatch must still reflect",
 );
 near(reflectAt(irradiance(8), 1, 2 ** -27).reflectance, 0.9999999701976781);
 near(reflectAt(irradiance(8), 2 ** -1022, Number.MAX_VALUE).reflectance, 0.68);
@@ -172,18 +178,7 @@ const beam = result(
   ),
 );
 
-const illumination = accepted(
-  beam,
-  (value) => value,
-  (a, b) =>
-    a === b ||
-    (!!a &&
-      !!b &&
-      a.band === b.band &&
-      a.irradiance.value === b.irradiance.value &&
-      a.towardSource[0] === b.towardSource[0] &&
-      a.towardSource[1] === b.towardSource[1]),
-);
+const illumination = accepted(beam, (value) => value, sameReflectionBeam);
 const keys = ["first", "second"] as const;
 const evaluations = [0, 0] as [number, number];
 const published: [Sample<Reading>[], Sample<Reading>[]] = [[], []];
@@ -399,6 +394,25 @@ check(
   "a passive print requested work",
 );
 work(8, 7);
+// A direction's authored magnitude carries no optical power. A real change
+// in direction or the selected band still gets its own observation.
+const obliqueBeam = { ...beamAt(8), towardSource: [3, 4] } as const;
+result(world.set(beam, obliqueBeam));
+const obliqueSample = latest(1);
+power(obliqueSample.result, [4.8, 0.06452497133057472, 0.30971986238675664]);
+work(9, 8);
+result(world.set(beam, { ...obliqueBeam, towardSource: [12, 16] }));
+check(latest(1) === obliqueSample, "rescaling the bearing replaced the sample");
+work(9, 8);
+const secondBand = Symbol(band.description);
+result(world.set(beam, { ...obliqueBeam, band: secondBand }));
+check(latest(1).result?.band === secondBand, "lost the changed band identity");
+work(10, 9);
+result(world.set(beam, { ...obliqueBeam, towardSource: [-12, -16] }));
+check(latest(1).result?.cosine === -0.6, "lost the changed direction");
+power(latest(1).result, [0, 0, 0]);
+work(11, 10);
+
 for (const subscription of [...subscriptions, ...placements])
   check(!subscription.failure, "lost a spot reader");
 result(world.dispose());
