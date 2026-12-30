@@ -142,7 +142,11 @@ test("the fitted close mark uses the new palette when equal resting reds diverge
       ground,
       restingRed,
     ).bg = ground;
-    const text = segmentColorFuncs(ref).errorRedText!.fn(close);
+    const text: unknown = Reflect.apply(
+      segmentColorFuncs(ref).errorRedText!.fn,
+      undefined,
+      [close],
+    );
     if (!(text instanceof RichText)) throw new Error("Missing close mark");
     return { ...button, text };
   };
