@@ -2,87 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1400",
-      "ref": "refs/pull/1400/merge",
-      "sha": "836ca5ea3e1dd0a9148c4a775055336acff7ef35",
-      "timestamp": "2026-12-30T17:18:11.391Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "baa6cd355752ff42fe218f4eec60eef1be80f8b9",
+      "timestamp": "2026-12-30T17:25:01.315Z",
       "commits": [
         {
-          "sha": "836ca5ea3e1dd0a9148c4a775055336acff7ef35",
+          "sha": "baa6cd355752ff42fe218f4eec60eef1be80f8b9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:11:02Z",
-          "message": "Merge b9b766a53b5c01145d427dbc9b5a96449a8d4248 into 2289a0084e72e9d151b99153666b1839558f6553\n"
-        },
-        {
-          "sha": "b9b766a53b5c01145d427dbc9b5a96449a8d4248",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T10:09:39-07:00",
-          "message": "fix(motion): keep the approach view readable after a solver fault\n"
-        },
-        {
-          "sha": "e0d1618673de9de86fb5c031afa49c83995c7bb9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T10:06:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-footprint-clearance\n"
-        },
-        {
-          "sha": "3fd611258602279256ddf7feb02837d172d1f126",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:59:41-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-footprint-clearance\n"
-        },
-        {
-          "sha": "d98c9677ffe906bbeb061c8b599f2bee2bbe0899",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:56:35-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-footprint-clearance\n"
-        },
-        {
-          "sha": "e4fc0686549ea1d57cc722d9ed8c80a60554d116",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:56:14-07:00",
-          "message": "refactor(motion): retain unchanged named shutter selections\n"
-        },
-        {
-          "sha": "3883f3c00cdae0bf9b3667ba6729a31a50eeaec5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:53:01-07:00",
-          "message": "refactor(motion): share aperture measurement and contact policy\n"
-        },
-        {
-          "sha": "afd6fb1b4f4b04707d906353ade452861dfea312",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:49:29-07:00",
-          "message": "feat(motion): wake a parked wing when its aperture clears\n"
-        },
-        {
-          "sha": "3c42e67ec78b525046861f4ce1410daed87f90cb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:41:03-07:00",
-          "message": "refactor(motion): limit each shutter to relevant footprint spans\n"
-        },
-        {
-          "sha": "3526bba466b3fa6a3695f22ac14bead4f0409582",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:37:04-07:00",
-          "message": "refactor(motion): share an exact probe across each material span\n"
-        },
-        {
-          "sha": "5f082fc18f26b697168b89eccec032845148279e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:34:50-07:00",
-          "message": "feat(motion): measure covered footprints and name each shutter\n"
+          "timestamp": "2026-12-30T10:22:23-07:00",
+          "message": "feat(motion): measure blocked footprints and wake cleared approaches (#1400)\n\n* feat(motion): measure covered footprints and name each shutter\n\n* refactor(motion): share an exact probe across each material span\n\n* refactor(motion): limit each shutter to relevant footprint spans\n\n* feat(motion): wake a parked wing when its aperture clears\n\n* refactor(motion): share aperture measurement and contact policy\n\n* refactor(motion): retain unchanged named shutter selections\n\n* fix(motion): keep the approach view readable after a solver fault"
         }
       ]
     },
@@ -126,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T10:04:15-07:00",
           "message": "feat(motion): find the first meeting of translating boxes\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2289a0084e72e9d151b99153666b1839558f6553",
-      "timestamp": "2026-12-30T17:08:21.233Z",
-      "commits": [
-        {
-          "sha": "2289a0084e72e9d151b99153666b1839558f6553",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T17:05:21Z",
-          "message": "chore(release): set `package.json` to 1.412.1\n\n## [1.412.1](https://github.com/promptctl/cc-candybar/compare/v1.412.0...v1.412.1) (2026-12-30)\n\n### Bug Fixes\n\n* **menu:** keep the close mark red and use the Nerd Font About icon ([#1399](https://github.com/promptctl/cc-candybar/issues/1399)) ([84b406a](https://github.com/promptctl/cc-candybar/commit/84b406af1d007d5e081918f7866217f878223362))\n* **webkit:** bound covered rendering and Shatter preview memory ([#1398](https://github.com/promptctl/cc-candybar/issues/1398)) ([acad802](https://github.com/promptctl/cc-candybar/commit/acad8022bf0acf34c2a107047e9de54ceb5b468c))\n"
         }
       ]
     },

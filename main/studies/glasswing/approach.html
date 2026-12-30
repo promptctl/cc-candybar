@@ -1,16 +1,524 @@
-<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow"></head><!-- cc-candybar:page 836ca5ea3e1dd0a9148c4a775055336acff7ef35 examples/plugins/service/index.html -->
+<!-- cc-candybar:page baa6cd355752ff42fe218f4eec60eef1be80f8b9 studies/glasswing/approach.html -->
 <!doctype html>
-<title>Afterglow · Live</title>
-<link rel="stylesheet" href="poster.css">
-<style>
-  :root { --sky: #ff8869; --ink: #251735; }
-</style>
-<body lang="en">
-  <small>Open air concert</small>
-  <h1>Afterglow</h1>
-  <p>Jun 21 · Red Canyon · 7 PM</p>
-  <a id="box-office" href="/book">Get tickets ↗</a>
-<script><!-- gh-pages-multiplexer:nav-widget -->
+<html lang="en">
+  <head><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/studies/glasswing/approach.html">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <title>Glasswing · Approach clearance</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #11171c;
+        color: #eef4f3;
+        --surface: #171f25;
+        --rule: #33434b;
+        --muted: #afc0c5;
+        --mint: #8ee6cf;
+        --amber: #ffd098;
+        --blue: #b8d3ee;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(
+          ellipse at 28% 0%,
+          #203039,
+          transparent 60%
+        );
+      }
+      main {
+        width: min(100% - 32px, 1120px);
+        margin: 0 auto;
+        padding: clamp(1.125rem, 4vw, 2.75rem) 0 2rem;
+      }
+      a {
+        color: var(--mint);
+        text-underline-offset: 0.22em;
+      }
+      h1,
+      h2,
+      p,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1 {
+        margin: 0.65rem 0 0.45rem;
+        font-size: clamp(2rem, 5vw, 3.8rem);
+        line-height: 1.04;
+        letter-spacing: -0.045em;
+        text-wrap: balance;
+      }
+      header p {
+        max-width: 54ch;
+        color: var(--muted);
+      }
+      .study {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+        align-items: start;
+        gap: clamp(0.875rem, 2.5vw, 1.5rem);
+        margin-top: clamp(1rem, 3vw, 1.875rem);
+      }
+      .stage,
+      .panel {
+        min-width: 0;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 1rem;
+      }
+      .stage {
+        overflow: hidden;
+      }
+      .readouts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .readouts > div {
+        padding: 0.75rem clamp(0.75rem, 2vw, 1.25rem);
+      }
+      .readouts > div + div {
+        border-left: 1px solid var(--rule);
+      }
+      dt,
+      .unit {
+        color: var(--muted);
+      }
+      dt {
+        font-size: 0.875rem;
+      }
+      output {
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      .readouts output {
+        font-size: clamp(1.45rem, 3vw, 2rem);
+        font-weight: 620;
+        line-height: 1.1;
+      }
+      #area {
+        color: var(--amber);
+      }
+      #velocity {
+        color: var(--mint);
+      }
+      #peer-velocity {
+        color: var(--blue);
+      }
+      .scene {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #0e181e;
+        border-block: 1px solid var(--rule);
+      }
+      figcaption {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.625rem;
+        padding: 0.65rem clamp(0.75rem, 2vw, 1.25rem);
+        font-size: 0.8125rem;
+        color: var(--muted);
+      }
+      .key {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.425rem;
+      }
+      .key::before {
+        content: "";
+        width: 0.75rem;
+        height: 0.55rem;
+        border: 1px solid var(--key);
+        border-radius: 0.125rem;
+        background: color-mix(in srgb, var(--key) 28%, transparent);
+      }
+      .footprint-key::before {
+        border-style: dashed;
+        background: transparent;
+      }
+      .footprint-key {
+        --key: #d5e8e5;
+      }
+      .wing-key {
+        --key: var(--mint);
+      }
+      .shutter-key {
+        --key: var(--amber);
+      }
+      .peer-key {
+        --key: var(--blue);
+      }
+      .speeds {
+        border-top: 1px solid var(--rule);
+      }
+      .panel {
+        padding: clamp(0.875rem, 2vw, 1.25rem);
+      }
+      h2 {
+        font-size: 1.0625rem;
+        line-height: 1.3;
+        font-weight: 650;
+      }
+      .actions,
+      .utilities {
+        display: grid;
+        gap: 0.5rem;
+      }
+      .actions {
+        margin-top: 0.5rem;
+      }
+      .utilities {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 0.5rem;
+      }
+      button {
+        min-height: 44px;
+        padding: 0.5rem 0.625rem;
+        border: 1px solid #566a76;
+        border-radius: 0.55rem;
+        color: inherit;
+        background: #232e37;
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-align: left;
+      }
+      button:enabled {
+        cursor: pointer;
+      }
+      .actions button:enabled {
+        border-color: #62baa5;
+        background: #1c3938;
+        color: #d8fff2;
+      }
+      button:enabled:hover {
+        border-color: var(--mint);
+        background: #2b4248;
+      }
+      button:disabled {
+        border-color: #3b4a53;
+        background: #1e252c;
+        color: #a7b5bc;
+      }
+      :focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 3px;
+      }
+      .feedback {
+        min-height: 2.625rem;
+        margin-top: 0.5rem;
+        font-size: 0.875rem;
+      }
+      #loading {
+        color: var(--muted);
+      }
+      #status {
+        color: var(--amber);
+      }
+      .work {
+        margin-top: 0.875rem;
+        border-top: 1px solid var(--rule);
+        padding-top: 0.875rem;
+      }
+      .work dl {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem 0.75rem;
+        margin-top: 0.6rem;
+      }
+      .work output {
+        font-weight: 600;
+      }
+      @media (max-width: 740px) {
+        .study {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .actions {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #retry {
+          grid-column: 1 / -1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="../../studies.html"
+          ><span aria-hidden="true">←</span> All studies</a
+        >
+        <h1>Glasswing · Approach clearance</h1>
+        <p>
+          Open the shutters and see when the parked wing gets its first push.
+        </p>
+      </header>
+
+      <div class="study">
+        <div class="stage">
+          <dl class="readouts">
+            <div>
+              <dt>Blocked footprint</dt>
+              <dd>
+                <output id="area" aria-live="off">—</output>
+                <span class="unit">m²</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Other aperture</dt>
+              <dd>
+                <output id="other-area" aria-live="off">—</output>
+                <span class="unit">m²</span>
+              </dd>
+            </div>
+          </dl>
+          <figure>
+            <svg
+              class="scene"
+              viewBox="-4.2 -2 8.4 5"
+              role="img"
+              aria-label="The proposed footprint, wing and shutters above a separate peer"
+            >
+              <defs>
+                <pattern
+                  id="grid"
+                  width="0.5"
+                  height="0.5"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M 0 0 H .5 M 0 0 V .5"
+                    fill="none"
+                    stroke="#2b414c"
+                    stroke-width=".014"
+                  />
+                </pattern>
+                <pattern
+                  id="shutter-hatch"
+                  width=".15"
+                  height=".15"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(38)"
+                >
+                  <path
+                    d="M 0 0 V .15"
+                    stroke="#ffc98c"
+                    stroke-opacity=".42"
+                    stroke-width=".03"
+                  />
+                </pattern>
+                <linearGradient id="wing-glass" x2="0" y2="1">
+                  <stop stop-color="#1c4b46" />
+                  <stop offset="1" stop-color="#36786b" />
+                </linearGradient>
+                <linearGradient id="peer-glass" x2="0" y2="1">
+                  <stop stop-color="#263d56" />
+                  <stop offset="1" stop-color="#466684" />
+                </linearGradient>
+              </defs>
+              <rect x="-4.2" y="-2" width="8.4" height="5" fill="url(#grid)" />
+              <g transform="scale(1 -1)">
+                <!-- [LAW:one-source-of-truth] The controller places both bodies from accepted scene readings. -->
+                <g id="wing" transform="translate(0 .5)">
+                  <rect
+                    x="-3"
+                    y="-.5"
+                    width="6"
+                    height="1"
+                    fill="url(#wing-glass)"
+                    stroke="#8ee6cf"
+                    stroke-width=".025"
+                  />
+                  <path
+                    d="M -2.74 .31 H 2.74 M -2.74 -.31 H 2.74"
+                    fill="none"
+                    stroke="#8ee6cf"
+                    stroke-opacity=".38"
+                    stroke-width=".014"
+                  />
+                  <path
+                    d="M -.11 0 H .11 M 0 -.11 V .11"
+                    stroke="#d4f9ea"
+                    stroke-width=".018"
+                  />
+                  <circle
+                    r=".195"
+                    fill="none"
+                    stroke="#a5f1d9"
+                    stroke-opacity=".65"
+                    stroke-width=".017"
+                  />
+                </g>
+                <rect
+                  x="-3"
+                  y="0"
+                  width="6"
+                  height="1"
+                  fill="none"
+                  stroke="#d5e8e5"
+                  stroke-dasharray=".075 .075"
+                  stroke-width=".028"
+                />
+                <g id="peer" transform="translate(-1 -2)">
+                  <rect
+                    x="-.5"
+                    y="-.5"
+                    width="1"
+                    height="1"
+                    fill="url(#peer-glass)"
+                    stroke="#b8d3ee"
+                    stroke-width=".025"
+                  />
+                  <rect
+                    x="-.36"
+                    y="-.36"
+                    width=".72"
+                    height=".72"
+                    fill="none"
+                    stroke="#b8d3ee"
+                    stroke-opacity=".55"
+                    stroke-width=".015"
+                  />
+                  <path
+                    d="M -.1 0 H .1 M 0 -.1 V .1"
+                    stroke="#dcecff"
+                    stroke-width=".018"
+                  />
+                </g>
+                <g id="left-shutter">
+                  <rect
+                    x="-3.5"
+                    y="-.25"
+                    width="1"
+                    height="1.5"
+                    fill="#a35925"
+                    fill-opacity=".39"
+                    stroke="#ffd098"
+                    stroke-width=".028"
+                  />
+                  <rect
+                    x="-3.5"
+                    y="-.25"
+                    width="1"
+                    height="1.5"
+                    fill="url(#shutter-hatch)"
+                  />
+                </g>
+                <g id="right-shutter">
+                  <rect
+                    x="2.5"
+                    y="-.25"
+                    width="1"
+                    height="1.5"
+                    fill="#a35925"
+                    fill-opacity=".39"
+                    stroke="#ffd098"
+                    stroke-width=".028"
+                  />
+                  <rect
+                    x="2.5"
+                    y="-.25"
+                    width="1"
+                    height="1.5"
+                    fill="url(#shutter-hatch)"
+                  />
+                </g>
+              </g>
+            </svg>
+            <figcaption>
+              <span class="key footprint-key">Proposed footprint</span>
+              <span class="key wing-key">Wing</span>
+              <span class="key shutter-key">Shutter</span>
+              <span class="key peer-key">Peer</span>
+            </figcaption>
+          </figure>
+          <dl class="readouts speeds">
+            <div>
+              <dt>Wing speed</dt>
+              <dd>
+                <output id="velocity" aria-live="off">—</output>
+                <span class="unit">m/s</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Peer speed</dt>
+              <dd>
+                <output id="peer-velocity" aria-live="off">—</output>
+                <span class="unit">m/s</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <section class="panel" aria-labelledby="controls-title">
+          <h2 id="controls-title">Run the trial</h2>
+          <div class="feedback">
+            <p id="loading" role="status">Loading the approach study…</p>
+            <p
+              id="status"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            ></p>
+          </div>
+          <div class="actions">
+            <button id="open-left" type="button" disabled>
+              Open left shutter
+            </button>
+            <button id="open-other" type="button" disabled>
+              Open other aperture
+            </button>
+            <button id="kick-peer" type="button" disabled>Move peer</button>
+            <button id="open-right" type="button" disabled>
+              Open right shutter
+            </button>
+            <button id="retry" type="button" disabled>
+              Retry final opening
+            </button>
+          </div>
+          <div class="utilities">
+            <button id="repaint" type="button" disabled>Repaint</button>
+            <button id="restart" type="button" disabled>Restart</button>
+          </div>
+          <section class="work" aria-labelledby="work-title">
+            <h2 id="work-title">Accepted work</h2>
+            <dl>
+              <div>
+                <dt>Tick</dt>
+                <dd><output id="tick" aria-live="off">—</output></dd>
+              </div>
+              <div>
+                <dt>Revision</dt>
+                <dd><output id="revision" aria-live="off">—</output></dd>
+              </div>
+              <div>
+                <dt>Drive evaluations</dt>
+                <dd><output id="drive" aria-live="off">—</output></dd>
+              </div>
+              <div>
+                <dt>Solver steps</dt>
+                <dd><output id="steps" aria-live="off">—</output></dd>
+              </div>
+              <div>
+                <dt>Load deliveries</dt>
+                <dd><output id="deliveries" aria-live="off">—</output></dd>
+              </div>
+            </dl>
+          </section>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./app/rapier-approach-view.js?v=baa6cd355752"></script>
+  <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.
   var SITE_ROOT = "/cc-candybar/";
@@ -19,7 +527,7 @@
   var SITE = SITE_ROOT.slice(0, -1);
   var MANIFEST_URL = "/cc-candybar/versions.json";
   var INDEX_URL = "/cc-candybar/_versions/";
-  var CURRENT = "pr-1400";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
@@ -180,3 +688,4 @@
   }
 })();
 </script></body>
+</html>
