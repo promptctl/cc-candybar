@@ -164,6 +164,21 @@ for (const unrelated of [0, 32, 64]) {
   same([old.area, retained.map(({ operand }) => operand)], [11, ["left"]]);
   const revision = w.revision;
   const tick = w.time.tick.value;
+  const invalid = w.set(ref, {
+    ...request(stripe),
+    // @ts-expect-error JavaScript callers can supply an unrecognized choice.
+    operation: "unknown",
+  });
+  if (
+    invalid.accepted ||
+    invalid.cause !== "provider refused" ||
+    !(invalid.error instanceof RangeError) ||
+    result(w.read(ref)) !== old ||
+    w.revision !== revision
+  )
+    throw Error("an unrecognized operation changed the accepted glass");
+  same(revisions, [revision]);
+
   const pinch = panePair(frame, "pinch");
   const refused = w.edit((draft) => {
     draft.set(peer, 1);

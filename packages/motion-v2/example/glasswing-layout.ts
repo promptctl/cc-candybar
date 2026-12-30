@@ -52,6 +52,8 @@ function layout<R extends symbol>(input: LayoutRequest<R>): Layout<R> {
         ? measured(material)
         : Object.freeze({ request, kind: "empty" });
     }
+    default:
+      throw new RangeError("unknown material operation");
   }
 }
 
