@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1384",
+      "ref": "refs/pull/1384/merge",
+      "sha": "398b3411dfc780bf016ef35ee3e3e11a09bf075c",
+      "timestamp": "2026-12-30T09:20:29.417Z",
+      "commits": [
+        {
+          "sha": "398b3411dfc780bf016ef35ee3e3e11a09bf075c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:16:52-07:00",
+          "message": "Merge 5fbd0f29b8411d094e08855280274460f7526849 into 48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708\n"
+        },
+        {
+          "sha": "5fbd0f29b8411d094e08855280274460f7526849",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:58:31-07:00",
+          "message": "fix(settings): show appearance changes on the live bar without duplicate previews\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708",
