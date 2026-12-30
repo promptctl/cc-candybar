@@ -108,11 +108,12 @@ for (const sign of [1, -1]) {
   result(waiting.setGradient(0));
   check(!waiting.wake, "an equal copy requested work");
   const validRevision = waiting.read().revision;
-  check(
-    !waiting.setGradient(Infinity).accepted &&
-      waiting.read().revision === validRevision,
-    "invalid derivative published",
-  );
+  for (const unavailable of [Infinity, Number.MAX_VALUE])
+    check(
+      !waiting.setGradient(unavailable).accepted &&
+        waiting.read().revision === validRevision,
+      "derivative with an unrepresentable force published",
+    );
   result(waiting.setGradient(0.4));
   check(!!waiting.wake, "nonzero derivative did not request work");
   const repeated = waiting.advance(2);

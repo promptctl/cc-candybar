@@ -10,8 +10,6 @@ import {
   captureLoad,
   type AssemblyInput,
   type Body,
-  type BodyForce,
-  type BodyImpulse,
   type BodyId,
 } from "@promptctl/candymotion/rapier";
 import { counted, nativeCost } from "./rapier-counters.js";
@@ -25,30 +23,21 @@ export const impulseSource = "Start impulse";
 const gradientAt = (value: number): Quantity<"T/m"> => ({ unit: "T/m", value });
 const moment = fixedMoment({ unit: "A·m²", value: 5 });
 function captureGradient({ unit, value }: Quantity<"T/m">): Quantity<"T/m"> {
-  if (unit !== "T/m" || !Number.isFinite(value))
-    throw RangeError("expected a finite magnetic derivative in T/m");
-  return Object.freeze({ unit, value });
+  const reading = Object.freeze({ unit, value });
+  moment(reading);
+  return reading;
 }
 
-function centre(id: BodyId) {
-  return { frame: { local: id }, x: 0, y: 0 };
-}
-
-function force(id: BodyId, value: number): BodyForce {
+function centreLoad<Unit extends "N" | "N s">(
+  id: BodyId,
+  unit: Unit,
+  value: number,
+) {
   return {
-    target: { id, accepts: "N" },
-    at: centre(id),
-    x: { unit: "N", value },
-    y: { unit: "N", value: 0 },
-  };
-}
-
-function impulse(id: BodyId, value: number): BodyImpulse {
-  return {
-    target: { id, accepts: "N s" },
-    at: centre(id),
-    x: { unit: "N s", value },
-    y: { unit: "N s", value: 0 },
+    target: { id, accepts: unit },
+    at: { frame: { local: id }, x: 0, y: 0 },
+    x: { unit, value },
+    y: { unit, value: 0 },
   };
 }
 
@@ -82,12 +71,18 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
   );
   const initial = result(world.read(state));
   const id = initial.member(body.id)!;
+  const measure = (value: number) => ({
+    gradient: value,
+    force: moment(gradientAt(value)).value,
+  });
+  let reading = measure(result(world.read(gradient)).value);
   const meter = result(
-    world.bind(
-      moment,
-      ["derivative"],
-      { derivative: gradient },
-      (value) => value,
+    world.watch(
+      [accepted(gradient, (derivative) => derivative.value)],
+      measure,
+      ({ result: value }) => {
+        reading = value;
+      },
     ),
   );
   let pose = initial.get(id)!;
@@ -109,7 +104,7 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
           draft.contribute(
             port,
             { source: fixedSource, decide: () => "repeat" },
-            (amount: number) => force(id, amount),
+            (amount: number) => centreLoad(id, "N", amount),
             ["derivative"],
             {
               derivative: accepted(gradient, (reading) => {
@@ -119,7 +114,8 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
             },
             (value) => {
               evaluations++;
-              return moment(gradientAt(value)).value || skipContribution;
+              const amount = moment(gradientAt(value)).value;
+              return amount === 0 ? skipContribution : amount;
             },
             captureLoad,
           ),
@@ -128,8 +124,6 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
   );
 
   let motor: typeof installed | undefined = installed;
-  let derivative = result(world.read(gradient)).value;
-  let measured = result(world.evaluate(meter)).value;
   let receipts: readonly {
     source: string;
     value: number;
@@ -166,32 +160,25 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
         steps: cost.steps,
         selections,
         evaluations,
-        gradient: derivative,
-        force: measured,
+        ...reading,
         x: pose.x,
         vx: pose.vx,
         spin: pose.spin,
         receipts,
       };
     },
-    setGradient(value: number) {
-      const edited = world.set(gradient, gradientAt(value));
-      if (edited.accepted) {
-        derivative = result(world.read(gradient)).value;
-        measured = result(world.evaluate(meter)).value;
-      }
-      return edited;
-    },
+    setGradient: (value: number) => world.set(gradient, gradientAt(value)),
     setBias: (value: number) => world.set(bias, value),
     advance,
     impulseOnce() {
+      const { force } = reading;
       const submitted = world.edit((draft) => {
         if (motor) draft.withdraw(motor);
-        if (measured !== 0)
+        if (force !== 0)
           draft.submit(
             port,
             impulseSource,
-            impulse(id, measured * (step.value / 1_000)),
+            centreLoad(id, "N s", force * (step.value / 1_000)),
             captureLoad,
           );
       });
@@ -201,6 +188,7 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
     },
     dispose() {
       observed.unsubscribe();
+      meter.unsubscribe();
       return world.dispose();
     },
   };
