@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1401",
+      "ref": "refs/pull/1401/merge",
+      "sha": "ff8acb17a23bc03a2869cfc3e11415835325c6af",
+      "timestamp": "2026-12-30T17:15:47.663Z",
+      "commits": [
+        {
+          "sha": "ff8acb17a23bc03a2869cfc3e11415835325c6af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:11:14-07:00",
+          "message": "Merge 1b85e48e8c6d6f484d9a6e4d8e92e10f15137fef into 2289a0084e72e9d151b99153666b1839558f6553\n"
+        },
+        {
+          "sha": "1b85e48e8c6d6f484d9a6e4d8e92e10f15137fef",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:09:34-07:00",
+          "message": "refactor(motion): use one box geometry description\n"
+        },
+        {
+          "sha": "100c60120c20627240296a529b69e3e99179f812",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:07:18-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-crossing\n"
+        },
+        {
+          "sha": "d01638b7007297a2d13c26b72d52482aa5d71359",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:06:48-07:00",
+          "message": "refactor(motion): share exact measurement ordering\n"
+        },
+        {
+          "sha": "a35fdc2d5d1e1c1cb03fc98411abf5b13174e1a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:04:15-07:00",
+          "message": "feat(motion): find the first meeting of translating boxes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1400",
       "ref": "refs/pull/1400/merge",
       "sha": "f2801ec742649e138c3f2f4d1e6a7883a5fe8027",
