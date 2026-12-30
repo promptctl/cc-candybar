@@ -25,6 +25,7 @@ import {
   trajectory,
   type AcceleratedFlightLaw,
   type FlightLaw,
+  type Trajectory,
 } from "./trajectory.js";
 import {
   grainStore,
@@ -97,7 +98,7 @@ type Fliers<P extends symbol> = ReturnType<typeof flying<P>>;
 function amend<P extends symbol>(
   prior: Fliers<P>,
   change: GrainEdit<P, Launch>,
-  law: FlightLaw,
+  law: Trajectory,
 ) {
   switch (change.kind) {
     case "emit":
@@ -115,8 +116,6 @@ function amend<P extends symbol>(
 }
 
 const noBirths: readonly Launch[] = [];
-type FlightPolicy = FlightLaw &
-  Partial<Pick<AcceleratedFlightLaw, "acceleratedSample">>;
 interface Effects {
   readonly impelled?: ImpelledVelocities;
   readonly accelerated?: AppliedAccelerations;
@@ -124,7 +123,7 @@ interface Effects {
 
 function integrate<P extends symbol>(
   prior: Fliers<P>,
-  law: FlightPolicy,
+  law: Trajectory,
   seconds: number,
   births: Iterable<Launch>,
   effects: Effects = {},
@@ -148,13 +147,12 @@ function integrate<P extends symbol>(
         const ax = accelerated?.get(name);
         const u = updated?.x ?? vx,
           v = updated?.y ?? vy;
-        let moved;
-        if (ax) {
-          if (!law.acceleratedSample)
-            throw Error("trajectory does not accept acceleration");
-          moved = law.acceleratedSample(seconds, x, y, u, v, ax.x, ax.y);
-        } else moved = law.sample(seconds, x, y, u, v);
-        const { x: px, y: py, vx: ux, vy: uy } = moved;
+        const {
+          x: px,
+          y: py,
+          vx: ux,
+          vy: uy,
+        } = law.sample(seconds, x, y, u, v, ax);
         next.put(name, px, py);
         velocity(target, name, ux, uy);
       },
@@ -308,12 +306,12 @@ function birthInput<W extends symbol, P extends symbol>(
 function installFlight<W extends symbol, P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
   scope: P,
-  policy: () => FlightPolicy,
+  policy: () => Trajectory,
   template?: GrainRows,
   mass?: Quantity<"kg">,
 ) {
   let kg: number | undefined;
-  let law: FlightPolicy;
+  let law: Trajectory;
   const store = grainStore<P, Launch, Fliers<P>>((prior, command) =>
     amend(prior, command, law),
   );

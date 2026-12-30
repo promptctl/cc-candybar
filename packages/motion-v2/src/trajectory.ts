@@ -31,6 +31,21 @@ export interface AcceleratedFlightLaw extends FlightLaw {
   ) => ReturnType<FlightLaw["sample"]>;
 }
 
+interface Components {
+  readonly x: number;
+  readonly y: number;
+}
+export interface Trajectory extends FlightLaw {
+  readonly sample: (
+    seconds: number,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    field?: Components,
+  ) => ReturnType<FlightLaw["sample"]>;
+}
+
 export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
   const [ax, ay] = worldComponents("m/s²", acceleration);
   const row = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -74,16 +89,34 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
 
 export function acceleratedTrajectory(
   policy: AcceleratedFlightLaw,
-): AcceleratedFlightLaw {
-  const own = trajectory(policy);
-  const sample = policy.acceleratedSample;
-  if (typeof sample !== "function")
+): Trajectory {
+  const { accelerates, sample } = capturePolicy(policy);
+  const accelerated = policy.acceleratedSample;
+  if (typeof accelerated !== "function")
     throw Error("expected an acceleration-aware trajectory");
-  return { ...own, acceleratedSample: sample.bind(policy) };
+  const withField = accelerated.bind(policy);
+  return {
+    accelerates,
+    sample(t, x, y, vx, vy, field) {
+      return field
+        ? withField(t, x, y, vx, vy, field.x, field.y)
+        : sample(t, x, y, vx, vy);
+    },
+  };
 }
-export function trajectory(policy: FlightLaw): FlightLaw {
+function capturePolicy(policy: FlightLaw): FlightLaw {
   const { accelerates, sample } = policy;
   if (typeof accelerates !== "boolean" || typeof sample !== "function")
     throw Error("invalid trajectory");
   return { accelerates, sample: sample.bind(policy) };
+}
+export function trajectory(policy: FlightLaw): Trajectory {
+  const { accelerates, sample } = capturePolicy(policy);
+  return {
+    accelerates,
+    sample(t, x, y, vx, vy, field) {
+      if (field) throw Error("trajectory does not accept acceleration");
+      return sample(t, x, y, vx, vy);
+    },
+  };
 }

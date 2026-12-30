@@ -15,15 +15,19 @@ import {
   type AdditiveSource,
   type GrainAcceleration,
   type GrainImpulse,
+  type InputAt,
   type Launch,
+  type Point,
+  type Receiving,
   type Superposed,
+  type TimedEdit,
   type WorldVector,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { ms } from "./drive.js";
 import { launch } from "./grain-seeds.js";
 import { addressed } from "./grain-rows.js";
-import { point } from "./source-field.js";
+import { point, tick } from "./source-field.js";
 
 const unit = "m/s²";
 const step = { unit: "simulation ms", value: 100 } as const;
@@ -53,7 +57,68 @@ function sameSources(a: Sources, b: Sources) {
   if (a.length !== b.length) return false;
   const byId = new Map(b.map(({ id, field }) => [id, field]));
   return (
-    byId.size === b.length && a.every(({ id, field }) => byId.get(id) === field)
+    byId.size === b.length &&
+    a.every(({ id, field }) => byId.get(id) === field && byId.delete(id))
+  );
+}
+
+interface Selection {
+  readonly sources: Sources;
+  readonly firing: number;
+}
+const copySelection = ({ sources, firing }: Selection): Selection =>
+  Object.freeze({ sources: Object.freeze(sources.slice()), firing });
+const sameSelection = (a: Selection, b: Selection) =>
+  a.firing === b.firing && sameSources(a.sources, b.sources);
+
+function probe<W extends symbol>(
+  d: TimedEdit<W>,
+  selection: InputAt<W, Selection>,
+  position: InputAt<W, Point<"world"> | undefined>,
+  read: () => void,
+) {
+  const sample = d.install<Superposed<typeof unit> | undefined>(
+    { id: Symbol("field reading"), initial: undefined },
+    (value) => value,
+  );
+  d.evolve(
+    [whole(sample, Object.is)],
+    {
+      initial: 0,
+      evolve(
+        prior,
+        [choice, at]: readonly [Selection, Point<"world"> | undefined],
+        interval,
+      ) {
+        read();
+        const value =
+          at &&
+          sampleField(additiveField(unit, choice.sources), at, interval.start);
+        return { next: prior, output: [value], needs: [] };
+      },
+    },
+    ["selection", "position"],
+    { selection, position },
+    (choice, at) => [choice, at] as const,
+  );
+  return sample;
+}
+
+function driveFrom<W extends symbol, P extends symbol>(
+  d: TimedEdit<W>,
+  drive: Receiving<W, GrainAcceleration<P>>,
+  id: GrainAcceleration<P>["id"],
+  sample: ReturnType<typeof probe<W>>,
+) {
+  d.contribute(
+    drive,
+    { source: "acceleration", decide: () => "once" },
+    (value: WorldVector<typeof unit>): GrainAcceleration<P> => ({ id, value }),
+    ["field"],
+    { field: current(sample, (v) => v, Object.is) },
+    (v) =>
+      v && (v.value.x.value || v.value.y.value) ? v.value : skipContribution,
+    captureGrainAcceleration,
   );
 }
 
@@ -91,60 +156,27 @@ function releaseCancellation(reject: boolean, packed: boolean) {
       (values) => Object.freeze(values.slice()),
     ),
   );
-  const sample = result(
-    w.install<Superposed<typeof unit> | undefined>(
-      { id: Symbol("active field"), initial: undefined },
-      (value) => value,
-    ),
-  );
   let samples = 0;
-  result(
+  const [sample] = result(
     w.edit((d) => {
-      d.evolve(
-        [whole(sample, Object.is)],
-        {
-          initial: 0,
-          evolve(
-            prior,
-            [members, at]: readonly [
-              Sources,
-              ReturnType<ReturnType<typeof read>["get"]>,
-            ],
-            interval,
-          ) {
-            samples++;
-            const value =
-              at &&
-              sampleField(additiveField(unit, members), at, interval.start);
-            return { next: prior, output: [value], needs: [] };
-          },
+      const sample = probe(
+        d,
+        accepted(
+          sources,
+          (sources): Selection => ({ sources, firing: 0 }),
+          sameSelection,
+        ),
+        accepted(
+          fliers,
+          (f) => f.get(id),
+          (a, b) => a?.x === b?.x && a?.y === b?.y,
+        ),
+        () => {
+          samples++;
         },
-        ["sources", "position"],
-        {
-          sources: accepted(sources, (values) => values, sameSources),
-          position: accepted(
-            fliers,
-            (f) => f.get(id),
-            (a, b) => a?.x === b?.x && a?.y === b?.y,
-          ),
-        },
-        (members, at) => [members, at] as const,
       );
-      d.contribute(
-        drive,
-        { source: "acceleration", decide: () => "once" },
-        (value: WorldVector<typeof unit>): GrainAcceleration<typeof scope> => ({
-          id,
-          value,
-        }),
-        ["field"],
-        { field: current(sample, (v) => v, Object.is) },
-        (v) =>
-          v && (v.value.x.value || v.value.y.value)
-            ? v.value
-            : skipContribution,
-        captureGrainAcceleration,
-      );
+      driveFrom(d, drive, id, sample);
+      return [sample] as const;
     }),
   );
   const first = w.time.advance(1);
@@ -251,6 +283,147 @@ function releaseCancellation(reject: boolean, packed: boolean) {
 
 if (releaseCancellation(false, true) !== releaseCancellation(true, false))
   throw Error("compacted retry changed the accepted trajectory");
+
+function scheduledFields() {
+  const w = createTimedWorld(Symbol(), step);
+  const [fliers, , drive] = result(
+    w.edit((d) => acceleratedFlight(d, Symbol(), empty)),
+  );
+  result(w.set(fliers, { kind: "emit", grains: [launch(1, 0)] }));
+  const reading = () => result(w.read(fliers));
+  const id = reading().member(1)!;
+  function fieldSelection(sources: Sources) {
+    return result(
+      w.install(
+        { id: Symbol(), initial: { sources, firing: 0 } },
+        copySelection,
+      ),
+    );
+  }
+  const arm = fieldSelection([east, west]);
+  const quiet = fieldSelection([]);
+  const sites = result(
+    w.install(
+      {
+        id: Symbol(),
+        initial: Object.freeze([
+          point(0, 0),
+          point(2, 0),
+          point(-5, 0),
+        ] as const),
+      },
+      (value) => value,
+    ),
+  );
+  const choice = accepted(arm, (value) => value, sameSelection);
+  const work = [0, 0, 0];
+  const counted = (index: 0 | 1 | 2) => () => {
+    work[index] = work[index]! + 1;
+  };
+  function checkCounts(expected: readonly number[]) {
+    if (work.some((n, i) => n !== expected[i]))
+      throw Error(`expected field evaluations ${expected}, got ${work}`);
+  }
+  const samePoint = (a: Point<"world">, b: Point<"world">) =>
+    a.x === b.x && a.y === b.y;
+  const [first, idle] = result(
+    w.edit((d) => {
+      const sample = probe(
+        d,
+        choice,
+        accepted(sites, (p) => p[0], samePoint),
+        counted(0),
+      );
+      const idle = probe(
+        d,
+        accepted(quiet, (v) => v, sameSelection),
+        accepted(sites, (p) => p[2], samePoint),
+        counted(2),
+      );
+      driveFrom(d, drive, id, sample);
+      return [sample, idle] as const;
+    }),
+  );
+  const initial = w.time.advance(1);
+  result(initial);
+  if (initial.transfers.length || w.time.wake)
+    throw Error("cancelling field kept time active");
+  checkCounts([1, 0, 1]);
+  result(w.set(arm, { sources: [west, east], firing: 0 }));
+  if (w.time.wake) throw Error("reordered cancellation woke a probe");
+  const secondEast = {
+    id: Symbol("east"),
+    field: { sample: () => acceleration(2) },
+  };
+  result(
+    w.edit((d) => {
+      d.at(tick(4), "surviving field", arm, ({ firing }) => ({
+        sources: [east],
+        firing,
+      }));
+      d.at(tick(7), "repeat field", arm, ({ firing, sources }) => ({
+        sources,
+        firing: firing + 1,
+      }));
+      d.at(tick(10), "add equal source", arm, ({ firing }) => ({
+        sources: [east, secondEast],
+        firing,
+      }));
+    }),
+  );
+  function advance(count: number, impulses: number) {
+    const interval = w.time.advance(count);
+    result(interval);
+    if (interval.transfers.length !== impulses)
+      throw Error("wrong scheduled field delivery count");
+  }
+  advance(3, 0);
+  checkCounts([1, 0, 1]);
+  advance(1, 1);
+  checkCounts([2, 0, 1]);
+  close(reading().get(id)?.x, 0.01);
+  close(reading().velocity(id)?.xPerSecond, 0.2);
+  const [second] = result(
+    w.edit(
+      (d) =>
+        [
+          probe(
+            d,
+            choice,
+            accepted(sites, (p) => p[1], samePoint),
+            counted(1),
+          ),
+        ] as const,
+    ),
+  );
+  advance(2, 0);
+  checkCounts([2, 1, 1]);
+  advance(1, 1);
+  checkCounts([3, 2, 1]);
+  close(result(w.read(first))?.when.value, 7);
+  close(reading().get(id)?.x, 0.08);
+  close(reading().velocity(id)?.xPerSecond, 0.4);
+  advance(2, 0);
+  advance(1, 1);
+  checkCounts([4, 3, 1]);
+  for (const [probe, x] of [
+    [first, 0],
+    [second, 2],
+  ] as const) {
+    const value = result(w.read(probe));
+    close(value?.when.value, 10);
+    close(value?.at.x, x);
+    close(value?.value.x.value, 4);
+    if (value?.sources[0] !== east.id || value.sources[1] !== secondEast.id)
+      throw Error("equal sources lost their independent identities");
+  }
+  close(reading().get(id)?.x, 0.22);
+  close(reading().velocity(id)?.xPerSecond, 0.8);
+  if (result(w.read(idle)) !== undefined)
+    throw Error("unrelated probe changed");
+  result(w.dispose());
+}
+scheduledFields();
 
 // Existing births and paired transfers share the owner with the new field input.
 const w = createTimedWorld(Symbol(), step);
