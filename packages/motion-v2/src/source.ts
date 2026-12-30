@@ -1,5 +1,5 @@
 import type { Point } from "./description.js";
-import { insideCone } from "./binary.js";
+import { insideCone, insideRadius } from "./binary.js";
 import {
   capturePhysicalPoint,
   captureWorldPoint,
@@ -54,15 +54,29 @@ export function cone(
   source: DirectionalSource<"world">,
   minimumCosine: number,
 ): (probe: Point<"world">) => boolean {
+  return directionalDomain(source, minimumCosine).contains;
+}
+
+export function directionalDomain(
+  source: DirectionalSource<"world">,
+  minimumCosine: number,
+  radius?: number,
+) {
   const at = captureWorldPoint(source.at);
   if (!Number.isFinite(minimumCosine) || Math.abs(minimumCosine) > 1)
     throw RangeError("expected a cone cosine between -1 and 1");
   const [dx, dy] = source.forward;
   checkBearing(dx, dy);
-  const contains = insideCone(at.x, at.y, dx, dy, minimumCosine);
-  return ({ frame, x, y }) => {
-    if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-      throw RangeError("expected a finite world probe");
-    return contains(x, y);
+  const inCone = insideCone(at.x, at.y, dx, dy, minimumCosine);
+  return {
+    forward: [dx, dy] as const,
+    contains({ frame, x, y }: Point<"world">) {
+      if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
+        throw RangeError("expected a finite world probe");
+      const inReach =
+        radius === undefined ||
+        (radius > 0 && insideRadius(x, y, at.x, at.y, radius));
+      return inReach && inCone(x, y);
+    },
   };
 }

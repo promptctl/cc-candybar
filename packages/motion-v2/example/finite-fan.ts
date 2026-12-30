@@ -64,6 +64,16 @@ for (const mounted of [false, true]) {
     throw Error("rounded distance lost the strict boundary");
 }
 
+const strongest = parallelFan(
+  directionalSource(point(0, 0), [Number.MAX_VALUE, 1e-20]),
+  0.9,
+  reach,
+  speed(Number.MAX_VALUE),
+);
+const oblique = sampleField(strongest, point(1, 0), tick(0));
+if (oblique?.xPerSecond !== Number.MAX_VALUE || oblique.yPerSecond !== 1e-20)
+  throw Error("normalizing before scaling lost a component of the wind");
+
 interface Motion {
   readonly x: number;
   readonly v: number;
