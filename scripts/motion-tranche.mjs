@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, URL } from 'node:url'
 import { parseAllDocuments } from 'yaml'
 import { checkCycle, checkDesign, checkSignoff, records } from './motion-evidence.mjs'
 
@@ -11,10 +11,18 @@ const heading = '## Candidate contents'
 const notes = '\n\n## Implementation notes\n'
 // [LAW:locality-or-seam] Keep the approved scope attached to these IDs even after a move or missing index.
 const lantern = 'candybar-lantern-relay-kbdj'
-const tranches = ['candybar-motion-interactions-j9av', 'candybar-motion-glasswing-u3mg', lantern]
+const fracture = 'candybar-break-room-4tjb'
+const mvp = [
+  'candybar-signal-foundry-qrnd', 'candybar-night-shift-6qg2', fracture, 'candybar-whole-bar-g58j'
+]
+const tranches = ['candybar-motion-interactions-j9av', 'candybar-motion-glasswing-u3mg', lantern, ...mvp]
+const targets = 'design-docs/motion-v2/MVP.md'
 const moved = new Map([
   ['candybar-motion-assemblies-gdu0.i0w', lantern],
-  ['candybar-motion-assemblies-gdu0.plc', lantern]
+  ['candybar-motion-assemblies-gdu0.plc', lantern],
+  ['candybar-motion-assemblies-gdu0.gbz', fracture],
+  ['candybar-motion-assemblies-gdu0.ni0', fracture],
+  ['candybar-motion-assemblies-gdu0.h15', fracture]
 ])
 const digest = text => createHash('sha256').update(text).digest('hex')
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -37,7 +45,8 @@ function readEpic(id) {
 }
 
 function readTranche(epic, path) {
-  return { epic, children: tickets(...siblings(epic.id)), path, bytes: readFileSync(resolve(root, path)) }
+  const performance = mvp.includes(epic.id) ? readFileSync(resolve(root, targets)) : undefined
+  return { epic, children: tickets(...siblings(epic.id)), path, bytes: readFileSync(resolve(root, path)), performance }
 }
 
 function authored({ title, description, prompt }, plan) {
@@ -51,7 +60,7 @@ function checkBuild({ labels, id }) {
 
 // [LAW:one-source-of-truth] The epic plan pins its own prose through Lit's digest.
 // Its index binds every other reviewed input, including the order of the tickets.
-function index({ epic, children, path, bytes }) {
+function index({ epic, children, path, bytes, performance }) {
   assert(path, 'Missing contract in the candidate index for ' + epic.id)
   assert(children.length, 'Missing implementation tickets for ' + epic.id)
   const lines = children.map(child => {
@@ -64,6 +73,7 @@ function index({ epic, children, path, bytes }) {
     return '- ' + id + '  ' + authored(child, plan)
   })
   return [heading, '', 'Contract ' + path + '  ' + digest(bytes),
+    ...(performance ? ['Shared ' + targets + '  ' + digest(performance)] : []),
     'Epic ' + epic.id + '  ' + authored(epic, ''), '', ...lines].join('\n')
 }
 
@@ -119,7 +129,7 @@ export function implementationPlan(tranche, history, id, ticket, author) {
 export function activePlan(id, ticket, author) {
   const parent = lit('ls', '--ids', id, '--columns', 'parent')
   const epic = parent === '-' ? undefined : readEpic(parent)
-  const path = epic?.plan.match(/^## Candidate contents\n\nContract (.+)  [a-f0-9]{64}$/m)?.[1]
+  const path = epic?.plan.match(/^## Candidate contents\n\nContract (.+) {2}[a-f0-9]{64}$/m)?.[1]
   const work = path ? readTranche(epic, path) : { epic, children: tickets('--ids', id) }
   return implementationPlan(work, path && records(lit('show', parent)), id, ticket, author)
 }

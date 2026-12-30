@@ -157,6 +157,7 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | C2 | Encounters | C1 P01a | Latch at the witnesses and carry both objects through the remaining fraction of the interval. | — |
 | C3 | Encounters | C1 | Receive a crossing parcel once. Retire the donor, account for offset momentum and retry a refusal. | — |
 | P05b | Encounters | P05a P06a | Remove one grain during a scrape. Retry its deposition without counting it twice. | HO140 HO203 |
+| D1 | Destinations | G1 X01 P01c | Delay a moving release under obstruction. Measure the off-centre reaction at a free or fixed support. | — |
 | G2 | Destinations | G1 | Distinguish whole-group clearance from completion. Refuse the last landing and check the earlier reading. | — |
 | X12 | Destinations | A1a A2a G1 | Negotiate opposing traffic through one bend. Preserve both reservations and an unrelated arrival. | BE009 UE139 HO145 HO148 |
 | M03 ? | Magnetism | M02 | Turn a free needle in a uniform field. At zero field its angular momentum still matters. | HO198 HC016 |
@@ -169,7 +170,7 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | F06a | Transport | F03 | Advect dye with a prescribed flow. Check total quantity and travel at two cell sizes. | BL102 UE060 UE062 HO112 HC012 |
 | F06b | Transport | F03 | Spread a deposit in still fluid. Distinguish diffusion from directed travel. | HO113 |
 | L02 | Illumination | L05a | Make two tips equally bright on screen. Allow only one to illuminate a card. | BL157 UE079 HO229 |
-| L03 | Illumination | G06b L01a | Shadow one receiver. Move the blocker independently of the beam cone. | BL153 UE083 HO220 HC001 |
+| L03a | Illumination | G06b L01a | Shadow one receiver. Move the blocker independently of the beam cone. | BL153 UE083 HO220 HC001 |
 | L06 ? | Illumination | L05a G06b | Reflect a source in a plate. Move the source outside the camera frame. | BL162 BL163 BL165 UE086 |
 | L07 ? | Illumination | G06b | Bend a ray at a boundary. Distinguish the displaced image from light landing on a receiver. | BL166 UE072 HO233 HC003 HC004 HC044 |
 | L08 ? | Illumination | L05b | Move the viewer around scattering dust and wax. Compare their silhouettes. | BL168 UE085 HO128 HO235 HC007 |
@@ -208,6 +209,7 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 
 | ID | Topic | Needs | First proof | Leads |
 | --- | --- | --- | --- | --- |
+| P04f | Fracture | P02d P04b P11a | Convert measured work on one surviving load path into moving fragments. Balance consumed fracture work and residual energy. | UE034 HO200 |
 | A2b | Destinations | A1b A2a G1 C2 | Keep 174 attachments while the last approach sleeps. Clear one obstacle and resume. | — |
 | M06 | Magnetism | M05 | Exchange momentum with a mobile source. Anchor it and identify the support's share. | BE003 HO056 |
 | M08 | Magnetism | M05 P01a | Compare attraction with a retained latch. Increase the opposing load on each. | BL093 |
@@ -219,9 +221,10 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | X09 | Transport | F06a | Move the sampled region under stationary material. Preserve world position and record any loss. | BL099 HO117 |
 | X03 ? | Transport | F07 F06b | Split a spreading stain across two moving surfaces and continue both histories. | BL117 UE066 HO048 HC009 |
 | P07b | Fluids | P07a C3 | Catch a parcel as it crosses a moving rim. Account for liquid in flight and received. | BL096 HO129 |
-| L04 | Illumination | L03 L05b | Hide a blocker from the camera only. Replace it with sheets of different thicknesses. | BL155 UE078 UE084 HO223 HO224 HC002 |
+| L03b | Illumination | L03a L01b | Cover one of two finite source samples. Distinguish half light from a narrowed cone. | BL153 UE083 HO220 |
+| L04 | Illumination | L03a L05b | Hide a blocker from the camera only. Replace it with sheets of different thicknesses. | BL155 UE078 UE084 HO223 HO224 HC002 |
 | L09 ? | Illumination | L06 | Turn the surroundings. Compare the reflected rim with a diffuse face. | BL156 UE082 HO226 HO227 |
-| L12 | Illumination | L03 V12 | Spend a fixed shadow budget on more sparks. Preserve requested physical readings. | BL160 BL161 UE080 UE081 UE162 HC006 |
+| L12 | Illumination | L03a V12 | Spend a fixed shadow budget on more sparks. Preserve requested physical readings. | BL160 BL161 UE080 UE081 UE162 HC006 |
 | A10 | Choreography | A09 | Interrupt, reverse and redirect a running sequence. Preserve accepted events through cancellation. | UE108 UE111 UE124 UE138 |
 | A14 | Choreography | A09 | Bind a sequence to a different provider. Omit decoration, then remove one required input. | BL048 BL060 BL130 UE098 UE110 |
 | X13 ? | Steering | A13 | Delay a handover until a loaded foot unloads. Compare an immediate switch. | HO150 HO151 |
@@ -234,6 +237,7 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 
 | ID | Topic | Needs | First proof | Leads |
 | --- | --- | --- | --- | --- |
+| L13 | Illumination | L02 L03b L04 L05a | Sum directional responses on one moving patch before display mapping. | BL157 UE069 HO231 |
 | M09 | Magnetism | M08 P01c | Turn off the pull during a swing. Compare a surviving latch with an actual release. | — |
 | P08b | Fluids | F09 P08a | Put a barrier in a moving flow. Measure the wake and the reaction on a free barrier. | UE063 HO081 HO116 HO125 HO183 |
 | P07d | Fluids | P07b P07c F09 | Move one wall during a viscous pour. Compare discharge and momentum received by the vessel. | — |
@@ -243,6 +247,7 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 
 | ID | Topic | Needs | First proof | Leads |
 | --- | --- | --- | --- | --- |
+| L14 | Illumination | L13 L10 V01 V02 V03 V04 | Change exposure in one projected view of lit ink. Hold the other view and measured light constant. | BL189 UE090 UE091 |
 | R3 | Reuse and replay | R1 P04b F2 I2 P01a | Resume private history, grip, joint, liquid and damage in a fresh host. Redirect only one branch. | — |
 
 ## Other decisions

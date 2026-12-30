@@ -47,6 +47,15 @@ Record evidence with `lit comment add <id> --by "$CODEX_THREAD_ID" --body-file -
 
 Each pass starts from the preceding result. The checker verifies the sequence and links between revisions. Engineering judgment determines when a pass is complete. Record that judgment in the comment body as described [below](#the-full-pass). A failed or unfinished pass leaves the next step blocked.
 
+## Public delivery
+
+**Every tranche and every study or demo ships on [public GitHub Pages](https://promptctl.github.io/cc-candybar/).** Give each tranche a named, runnable outcome. Publish each study and demo as it lands, including earlier standalone trials, live controls and any recorded comparisons. Give a headless study a public, reproducible presentation of its inputs and measured results. Keep a live experience interactive. Local builds, source links, movies and PR previews alone cannot complete delivery.
+
+1. In the owning plan, identify each destination in the [studies catalogue](https://promptctl.github.io/cc-candybar/main/studies.html), what a visitor can do and what they should see. Include deep links for distinct experiences sharing an entry point. Keep relative assets working under the preview and production prefixes.
+2. Require the catalogue coverage check in the Pages build. From the guide in the PR preview follow every new or changed link. Exercise real controls and dependent assets at desktop and phone widths. Confirm an accepted change reaches the drawing, where applicable. A missing entry, broken comparison, stale bundle or unusable control blocks delivery.
+3. After merge run `node scripts/check-motion-pages.mjs <merged-sha> <public-route>...` with every promised destination relative to `main/`. Quote query strings and fragments, for example `'studies/examples/index.html?study'`. It checks the union of those promises and the entire registered catalogue. The public version must contain the merge. Fetch current main first if another change has shipped since.
+4. Repeat the browser check through the production guide. Record stable URLs, deployed revision and observed results on the ticket before closing it. At the tranche exit verify the complete set together and record the links on the epic before the last child closes. A package release and a Pages deployment have independent outcomes.
+
 ## Before implementing
 
 Choose a real use within the [current stage](README.md#order-of-work). For the foundation, a headless author is a real user. Name the smallest observable change, a second use that challenges the same claim, and one thing that must stay unchanged. Trace each through the contract. If the contract already explains them, use it as written. If a decision is missing, propose only the clause needed to distinguish those outcomes.
