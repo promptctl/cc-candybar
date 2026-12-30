@@ -689,6 +689,20 @@ coincident distinct points and excludes the exact radius. See
 `example/grain-neighbors.ts` for the exhaustive comparison and
 `example/grain-search.ts` for construction, local queries and a full scan.
 
+## Run the Lantern Relay press
+
+Open [Lantern Relay · Live press](https://promptctl.github.io/cc-candybar/main/studies/lantern/press.html)
+from the public study guide. The press compares one continuous machine with
+three release histories. Run through a refused catch and retry, change playback
+rate or detach the view while the physical clock keeps going. A missed stencil
+goes to the collector. The recorded runs are available in the same study.
+
+In this checkout, `npm --prefix packages/motion-v2 run lantern` builds and runs
+the independent author and generates the comparison data. `npm --prefix
+packages/motion-v2 run lantern:live` serves the study at `127.0.0.1:4175`.
+The clean package test runs the same installed study using the public exports
+and pinned Rapier fork. Its authored source is in `example/installed-lantern`.
+
 ## Hand off moving stock to grains
 
 Use `assemblyWithStock` from the Rapier entry and `stockedFlight` from the
