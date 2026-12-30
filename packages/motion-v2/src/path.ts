@@ -27,6 +27,19 @@ export interface PathSample<F extends Plane, I extends symbol = symbol> {
   readonly span: { readonly from: I; readonly to: I };
 }
 
+// A precise placement consumer must be able to select the span before
+// formatting a station for display.
+export const sampleStation = Symbol.for("@promptctl/candymotion/path-station");
+export type PathKind = "open" | "closed";
+export interface StationPath<S, K extends PathKind = PathKind> {
+  readonly length: Quantity<"m">;
+  readonly [sampleStation]: {
+    readonly kind: K;
+    readonly extent: Ratio;
+    readonly at: (distance: Ratio) => S;
+  };
+}
+
 export interface Polyline<F extends Plane, I extends symbol = symbol> {
   readonly length: Quantity<"m">;
   readonly sample: (distance: Quantity<"m">) => PathSample<F, I>;
@@ -202,7 +215,7 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
   }
   return {
     length: Object.freeze({ unit: "m" as const, value: metres }),
-    period: station,
+    period: Object.freeze(station),
     at(distance: Ratio) {
       let left = 0;
       let right = spans.length - 1;
@@ -223,15 +236,22 @@ export function polyline<const F extends Plane, const K extends KnotsIn<F>>(
   frame: F,
   knots: K,
   metresPerUnit?: Scale<F>,
-): Polyline<F, K[number]["id"]> {
+): Polyline<F, K[number]["id"]> &
+  StationPath<PathSample<F, K[number]["id"]>, "open"> {
   const path = pathLayout(frame, knots, metresPerUnit, false);
+  const at = (distance: Ratio) => Object.freeze(path.at(distance));
   return Object.freeze({
     length: path.length,
+    [sampleStation]: Object.freeze({
+      kind: "open" as const,
+      extent: path.period,
+      at,
+    }),
     sample(distance: Quantity<"m">) {
       const metres = inUnit("m", distance);
       if (metres < 0 || metres > path.length.value)
         throw RangeError("distance outside the path");
-      return Object.freeze(path.at(fraction(metres)));
+      return at(fraction(metres));
     },
   });
 }
@@ -250,18 +270,26 @@ export function closedPolyline<
   frame: F,
   knots: K,
   metresPerUnit?: Scale<F>,
-): ClosedPolyline<F, K[number]["id"]> {
+): ClosedPolyline<F, K[number]["id"]> &
+  StationPath<ClosedPathSample<F, K[number]["id"]>, "closed"> {
   const path = pathLayout(frame, knots, metresPerUnit, true);
+  const at = (phase: Ratio) => {
+    const point = path.at(phase);
+    const [x, y] = point.tangent;
+    return Object.freeze({
+      ...point,
+      left: Object.freeze([y ? -y : 0, x] as const),
+    });
+  };
   return Object.freeze({
     length: path.length,
+    [sampleStation]: Object.freeze({
+      kind: "closed" as const,
+      extent: path.period,
+      at,
+    }),
     sample(distance: Quantity<"m">) {
-      const phase = wrap(fraction(inUnit("m", distance)), path.period);
-      const point = path.at(phase);
-      const [x, y] = point.tangent;
-      return Object.freeze({
-        ...point,
-        left: Object.freeze([y ? -y : 0, x] as const),
-      });
+      return at(wrap(fraction(inUnit("m", distance)), path.period));
     },
   });
 }
