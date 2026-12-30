@@ -4,15 +4,22 @@
     {
       "version": "pr-1394",
       "ref": "refs/pull/1394/merge",
-      "sha": "43a117bb4baac1a7e9d83b29b0947c19e644ba2f",
-      "timestamp": "2026-12-30T14:11:00.263Z",
+      "sha": "1c59e39cad45e4548286d9eb351f0b594078f05a",
+      "timestamp": "2026-12-30T14:14:43.889Z",
       "commits": [
         {
-          "sha": "43a117bb4baac1a7e9d83b29b0947c19e644ba2f",
+          "sha": "1c59e39cad45e4548286d9eb351f0b594078f05a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:06:53Z",
-          "message": "Merge 4a6a64696f17da4f18a23a1eba4ecbb35af2b71c into 4e09cc6cd7cb76f6d10233308208f59be9173e66\n"
+          "timestamp": "2026-12-30T14:08:00Z",
+          "message": "Merge d9d1028e5e730ffe9f9126e45affa350d9d7e138 into 426753c6340e71a1fd5a3b437b24f627f6d2468f\n"
+        },
+        {
+          "sha": "d9d1028e5e730ffe9f9126e45affa350d9d7e138",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:07:49-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-material\n"
         },
         {
           "sha": "4a6a64696f17da4f18a23a1eba4ecbb35af2b71c",
