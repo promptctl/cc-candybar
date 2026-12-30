@@ -1,6 +1,6 @@
 import { inUnit, type Point, type Quantity, type Tick } from "./description.js";
 import type { Field } from "./field.js";
-import { capturePhysicalPoint } from "./physical-point.js";
+import { captureWorldPoint } from "./physical-point.js";
 
 export type DistanceLaw<Sample> = (
   distance: Quantity<"m">,
@@ -11,8 +11,7 @@ export function radialField<Sample>(
   origin: Point<"world">,
   law: DistanceLaw<Sample>,
 ): Field<Sample> {
-  const centre = capturePhysicalPoint(origin);
-  if (centre.frame !== "world") throw RangeError("expected a world source");
+  const centre = captureWorldPoint(origin);
   return {
     sample({ frame, x, y }, when) {
       if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))

@@ -136,6 +136,7 @@ export {
   type DistanceLaw,
 } from "./radial-field.js";
 export { captureTick } from "./description.js";
+export { captureWorldPoint } from "./physical-point.js";
 export {
   materialFrame,
   mountedSource,

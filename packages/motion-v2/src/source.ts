@@ -2,6 +2,7 @@ import type { Point } from "./description.js";
 import { insideCone } from "./binary.js";
 import {
   capturePhysicalPoint,
+  captureWorldPoint,
   type LocalFrame,
   type PhysicalPointFrame,
 } from "./physical-point.js";
@@ -53,9 +54,7 @@ export function cone(
   source: DirectionalSource<"world">,
   minimumCosine: number,
 ): (probe: Point<"world">) => boolean {
-  const at = capturePhysicalPoint(source.at);
-  if (at.frame !== "world")
-    throw RangeError("expected world source coordinates");
+  const at = captureWorldPoint(source.at);
   if (!Number.isFinite(minimumCosine) || Math.abs(minimumCosine) > 1)
     throw RangeError("expected a cone cosine between -1 and 1");
   const [dx, dy] = source.forward;
