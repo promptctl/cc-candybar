@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1402",
+      "ref": "refs/pull/1402/merge",
+      "sha": "2ceeb517f41382f21412a7814664a84e2bf9f4c9",
+      "timestamp": "2026-12-30T17:54:34.983Z",
+      "commits": [
+        {
+          "sha": "2ceeb517f41382f21412a7814664a84e2bf9f4c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:50:51-07:00",
+          "message": "Merge 109ad130ededc332ffc53ad9e78616c89a810820 into ef1ad5bd2e152b74fb854b18f2b7fd2f28095dcb\n"
+        },
+        {
+          "sha": "109ad130ededc332ffc53ad9e78616c89a810820",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:49:43-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-assignment\n"
+        },
+        {
+          "sha": "ee9a88e2afcb196d80798db3601e0199e0050d8d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:47:34-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-assignment\n"
+        },
+        {
+          "sha": "e664892fa7f786c0969ed0b784ccbce44b63c72b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:47:07-07:00",
+          "message": "refactor(motion): resolve exchanged seats and stage assignment restores\n"
+        },
+        {
+          "sha": "6583e2425458a510cf8f379cac09aaffb27d0af9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:43:35-07:00",
+          "message": "refactor(motion): choose vacant seats without decoding occupied pairs\n"
+        },
+        {
+          "sha": "1731c88c9a608661af6d3acd22bb317ee719724b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:40:53-07:00",
+          "message": "feat(motion): fill vacant Glasswing seats from accepted claims\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ef1ad5bd2e152b74fb854b18f2b7fd2f28095dcb",
