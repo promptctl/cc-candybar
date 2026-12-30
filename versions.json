@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "64bc582a33918c004f641fa1bbe8ce547a132968",
-      "timestamp": "2026-12-30T14:49:41.284Z",
+      "sha": "f62ca525456f54e3bac72cec36c2148f143f7785",
+      "timestamp": "2026-12-30T14:57:15.906Z",
       "commits": [
         {
-          "sha": "64bc582a33918c004f641fa1bbe8ce547a132968",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:46:23-07:00",
-          "message": "fix(site): verify the deployment and filename of each public study (#1395)\n\n* fix(site): verify each deployed HTML page by revision and filename\n\n* refactor(site): use the catalogue to resolve guide links and files\n\n* refactor(site): share the page and asset checks across assembly and deployment\n\n* fix(site): keep page identity after metadata and bundle beside directory indexes"
+          "sha": "f62ca525456f54e3bac72cec36c2148f143f7785",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T14:53:22Z",
+          "message": "chore(release): set `package.json` to 1.410.1\n\n## [1.410.1](https://github.com/promptctl/cc-candybar/compare/v1.410.0...v1.410.1) (2026-12-30)\n\n### Bug Fixes\n\n* **site:** verify the deployment and filename of each public study ([#1395](https://github.com/promptctl/cc-candybar/issues/1395)) ([64bc582](https://github.com/promptctl/cc-candybar/commit/64bc582a33918c004f641fa1bbe8ce547a132968))\n"
         }
       ]
     },
