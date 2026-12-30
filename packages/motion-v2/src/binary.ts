@@ -54,6 +54,10 @@ export function ratio(n: bigint, d: bigint) {
   return n < 0n ? -rounded(-n, d, 1) : rounded(n, d, 1);
 }
 
+export function rootRatio(n: bigint, d: bigint) {
+  return rounded(n, d, 2);
+}
+
 export function divideBySquare(value: number, divisor: number) {
   if (value === 0) return 0;
   const squared = divisor * divisor;

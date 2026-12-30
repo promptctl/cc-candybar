@@ -66,6 +66,7 @@ export {
   boundaryNormal,
   type Normal,
 } from "./region.js";
+export { signedDistance } from "./rim.js";
 export type * from "./loads.js";
 export * from "./membership.js";
 export type { Additions } from "./declaration.js";
