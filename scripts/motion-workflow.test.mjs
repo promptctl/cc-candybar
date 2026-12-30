@@ -5,17 +5,55 @@ import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { checkCycle, checkDesign, checkPhase, checkSignoff, records } from './motion-evidence.mjs'
 import { checkCandidate, implementationPlan } from './motion-tranche.mjs'
+import { pageStamp } from '../site/asset-version.mjs'
 import { checkRevision, destinations } from './check-motion-pages.mjs'
 
 test('a main manifest cannot certify a stale catalogue or mixed study assets', () => {
   const deployed = 'f'.repeat(40)
   const url = 'https://promptctl.github.io/cc-candybar/main/studies.html'
-  const current = '<link rel="stylesheet" href="./style.css?v=ffffffffffff">'
+  const current = pageStamp('studies.html', deployed) + '<link rel="stylesheet" href="./style.css?v=ffffffffffff">'
   checkRevision(current, url, deployed)
   assert.throws(() => checkRevision('<a href="./view.html">Study</a>', url, deployed), /Missing production/)
-  assert.throws(() => checkRevision(current.replace('ffffffffffff', 'bbbbbbbbbbbb'), url, deployed), /Outdated/)
+  assert.throws(() => checkRevision(current.replace('v=ffffffffffff', 'v=bbbbbbbbbbbb'), url, deployed), /Outdated/)
   const mixed = current + '<script src="../../live.js?lang=en&amp;v=bbbbbbbbbbbb"></script>'
-  assert.throws(() => checkRevision(mixed, 'view.html', deployed), /Outdated/)
+  assert.throws(() => checkRevision(mixed, url, deployed), /Outdated/)
+})
+
+test('a standalone study must be the requested page from the full deployed revision', () => {
+  const deployed = 'f'.repeat(40)
+  const file = 'landscape/index.html'
+  const body = '<!doctype html><title>Explorer</title><script>start()</script>'
+  const current = pageStamp(file, deployed) + body
+  checkRevision(current, file, deployed)
+  for (const invalid of [
+    body, '<p>Wrong document</p>', current + current, pageStamp(file, deployed),
+    pageStamp(file, 'f'.repeat(39) + '0') + body,
+    pageStamp('other/index.html', deployed) + body,
+  ]) assert.throws(() => checkRevision(invalid, file, deployed), /Missing production/)
+})
+
+test('the Pages metadata before a standalone sketch preserves its one page identity', () => {
+  const deployed = 'a'.repeat(40)
+  const file = 'studies/colour-demo.html'
+  const head = '<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow"></head>'
+  const page = pageStamp(file, deployed) + '<!doctype html><title>Colour</title>'
+  checkRevision(head + page, file, deployed)
+  assert.throws(() => checkRevision(head + page + page, file, deployed), /Missing production/)
+  assert.throws(() => checkRevision(head + pageStamp('other.html', deployed) + page, file, deployed), /Missing production/)
+  assert.throws(() => checkRevision(head + page + pageStamp('other.html', deployed), file, deployed), /Missing production/)
+})
+
+test('a study directory and its explicit index select the same file, retaining exact links', () => {
+  const deployed = 'f'.repeat(40)
+  const index = 'studies/night-shift/index.html'
+  const page = pageStamp(index, deployed) + '<title>Light</title>'
+  checkRevision(page, 'studies/night-shift/?sources', deployed)
+  checkRevision(page, index + '#stage', deployed)
+  const guide = pageStamp('index.html', deployed) + '<title>Guide</title>'
+  checkRevision(guide, '?inspect#demo', deployed)
+  assert.throws(() => checkRevision(guide, 'studies/night-shift/?sources', deployed), /Missing production/)
+  checkRevision('{"version":2}', 'recording.cast', deployed)
+  assert.throws(() => checkRevision('', 'recording.cast', deployed), /Empty study/)
 })
 
 test('a new missing public study fails even when the other views share a working page', () => {

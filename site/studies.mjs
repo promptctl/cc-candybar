@@ -1,20 +1,28 @@
 import path from "node:path";
 import benches from "./benches.json" with { type: "json" };
-import { localAssets } from "./asset-version.mjs";
+import { checkPage } from "./asset-version.mjs";
 
 // Site-only experiments live beside the guide in a deployed version. A
 // standalone copy of the guide can still send readers to those experiments.
 export const publicGuide = "https://promptctl.github.io/cc-candybar/main/";
+
+// Queries and fragments choose an experience inside one file. A directory
+// request, including the guide's ?inspect#demo, serves its own index.
+export function studyFile(route) {
+  const [name] = route.split(/[?#]/, 1);
+  return !name || name.endsWith("/") ? name + "index.html" : name;
+}
+
 const guide = (source, href, title, task) => ({ source, href, title, task, portable: true });
 // Most Pages-only studies ship their own HTML. An independent builder
 // may produce a different artifact, or write directly into the version.
 const page = (source, href, title, task, artifact = source) =>
   ({ source, href, title, task, portable: false, artifact });
 const example = (file, title, task) => page(
-  "packages/motion-v2/example/" + file.split("?")[0], "studies/examples/" + file, title, task,
+  "packages/motion-v2/example/" + studyFile(file), "studies/examples/" + file, title, task,
 );
 const plate = (file, title, task) => page(
-  "packages/motion-v2/example/installed-study/view/" + file.split("?")[0],
+  "packages/motion-v2/example/installed-study/view/" + studyFile(file),
   "studies/interactions/view/" + file, title, task,
 );
 
@@ -84,8 +92,8 @@ const otherPages = new Set([
   "scripts/bar-web/index.html", "src/window-app/index.html", // native hosts
 ]);
 
-/** @param {string} [revision] */
-export function checkStudies(entries, tracked, read, revision) {
+/** @param {string} [deployment] */
+export function checkStudies(entries, tracked, read, deployment) {
   const sources = new Set(entries.map(entry => entry.source));
   for (const file of tracked) {
     if (file.endsWith(".html") && !otherPages.has(file) && !sources.has(file)
@@ -94,6 +102,7 @@ export function checkStudies(entries, tracked, read, revision) {
   }
   const index = read("studies.html");
   const files = new Set([
+    "studies.html",
     ...comparisonFiles.map(name => "studies/interactions/" + name),
     // Browser console probes are entry points with no importing HTML.
     ...["screen", "windows", "print"].map(name => `studies/examples/app/rapier-${name}.js`),
@@ -101,15 +110,13 @@ export function checkStudies(entries, tracked, read, revision) {
   for (const { href } of entries) {
     const link = "./" + href.replaceAll("&", "&amp;");
     if (!index.includes(`<a href="${link}"`)) throw new Error(`Missing study link: ${href}`);
-    const target = href.split(/[?#]/)[0] || "index.html";
-    files.add(target);
+    files.add(studyFile(href));
   }
   for (const target of files) {
-    const contents = read(target);
+    const contents = target === "studies.html" ? index : read(target);
     if (!contents.length) throw new Error(`Empty study asset: ${target}`);
     if (target.endsWith(".html")) {
-      for (const { path: asset, version } of localAssets(contents)) {
-        if (version !== revision) throw new Error(`Outdated ${asset} in ${target}`);
+      for (const asset of checkPage(contents, target, deployment)) {
         const file = path.posix.join(path.posix.dirname(target), asset);
         if (file.startsWith("../")) throw new Error(`Asset outside the published version: ${asset} in ${target}`);
         files.add(file);

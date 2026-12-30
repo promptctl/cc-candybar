@@ -26,6 +26,7 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(deployed("llms.txt")).toContain("](./studies.html)");
   // The portable build precedes the experiment builders, even in CI.
   const catalogue = deployed("studies.html");
+  expect(catalogue).not.toContain("cc-candybar:page");
   expect(catalogue).toContain('href="./motion.html#scene=fracture"');
   expect(catalogue).toContain('href="./shatter.html"');
   expect(catalogue).toContain('href="./release.html"');
@@ -71,11 +72,28 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
     expect(() => buildSite([out], { LANDSCAPE_DIR: bad })).toThrow(/LANDSCAPE_DIR must be folders/);
 });
 
+test("the study client loads beside the page for both a directory query and a file link", async () => {
+  const out = testDir("ccb-study-app-");
+  const source = path.join(out, "lamps.ts");
+  fs.writeFileSync(source, 'document.title = "Night shift"');
+  await probed(`
+    import { buildStudyClients } from "./site/study-clients.mjs";
+    const entryPoint = ${JSON.stringify(source)};
+    await buildStudyClients(${JSON.stringify(out)}, [
+      {entryPoint, href:"studies/night-shift/?sources"},
+      {entryPoint, href:"studies/glasswing/nearest.html"},
+    ]);
+  `);
+  for (const folder of ["night-shift", "glasswing"])
+    expect(fs.readFileSync(path.join(out, "studies", folder, "app", "lamps.js"), "utf8")).toContain("Night shift");
+  expect(fs.existsSync(path.join(out, "studies", "app"))).toBe(false);
+});
+
 test("the public catalogue refuses unlisted browser pages, missing links and empty replay data", async () => {
   await probed(`
     import assert from "node:assert/strict";
     import { checkStudies } from "./site/studies.mjs";
-    import { versionAssets } from "./site/asset-version.mjs";
+    import { pageStamp, versionAssets } from "./site/asset-version.mjs";
     const imports = '<script src="../../other.js?locale=en#chart"></script><script>import("./local.js?v=before")</script>';
     assert.equal(versionAssets(imports, "updated"),
       '<script src="../../other.js?locale=en&v=updated#chart"></script><script>import("./local.js?v=updated")</script>');
@@ -85,14 +103,30 @@ test("the public catalogue refuses unlisted browser pages, missing links and emp
     const contents = name => name === "studies.html" ? '<a href="./?inspect#demo">Open</a>' : "built";
     const tracked = ["site/index.html", "site/layout.html"];
     const preview = [{source:"site/index.html", href:"studies/index.html"}];
+    const page = (name, html) => pageStamp(name, "updated") + html;
     const live = name => name === "studies.html"
-      ? '<a href="./studies/index.html">View</a>'
+      ? page(name, '<a href="./studies/index.html">View</a>')
       : name === "studies/index.html"
-        ? '<script src="./live.js?v=updated"></script><script>const label="xterm.js"</script>'
+        ? page(name, '<script src="./live.js?v=updated"></script><script>const label="xterm.js"</script>')
         : "built";
     checkStudies(preview, tracked, live, "updated");
-    assert.throws(() => checkStudies(preview, tracked, live, "old"), /Outdated/);
+    assert.throws(() => checkStudies(preview, tracked, live, "old"), /Missing production/);
+    assert.throws(() => checkStudies(preview, tracked,
+      name => live(name).replace("v=updated", "v=old"), "updated"), /Outdated/);
     assert.throws(() => checkStudies(preview, tracked, name => name === "studies/live.js" ? "" : live(name), "updated"), /Empty study asset/);
+    const nested = [{source:"site/index.html", href:"studies/night-shift/?sources"}];
+    const read = name => {
+      if (name === "studies.html") return page(name, '<a href="./studies/night-shift/?sources">Lights</a>');
+      if (name === "studies/night-shift/index.html") return page(name, '<script src="./lamps.js?v=updated"></script>');
+      if (name === "studies/night-shift/") throw Error("read a directory");
+      return "built";
+    };
+    checkStudies(nested, tracked, read, "updated");
+    assert.throws(() => checkStudies(nested, tracked, name =>
+      name === "studies/night-shift/index.html" ? page("index.html", "wrong page") : read(name),
+    "updated"), /Missing production/);
+    for (const absent of ["studies/night-shift/index.html", "studies/night-shift/lamps.js"])
+      assert.throws(() => checkStudies(nested, tracked, name => name === absent ? "" : read(name), "updated"), /Empty study asset/);
     checkStudies(entries, tracked, contents);
     assert.throws(() => checkStudies(entries, [...tracked, "packages/motion-v2/example/new.html"], contents), /Unlisted browser page/);
     assert.throws(() => checkStudies(entries, tracked, () => "built"), /Missing study link/);

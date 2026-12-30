@@ -5,12 +5,13 @@ import { pathToFileURL, URL } from 'node:url'
 import { parse } from 'parse5'
 import process from 'node:process'
 import console from 'node:console'
-import { localAssets } from '../site/asset-version.mjs'
+import { landscapeDir } from '../site/landscape-dir.mjs'
+import { publicGuide, studies, studyFile } from '../site/studies.mjs'
+import { checkPage } from '../site/asset-version.mjs'
 
 const { fetch, AbortSignal } = globalThis
 
-const root = new URL('https://promptctl.github.io/cc-candybar/')
-const catalog = new URL('main/studies.html', root)
+const catalog = new URL('studies.html', publicGuide)
 
 function* links(node) {
   const href = node.tagName === 'a' && node.attrs.find(a => a.name === 'href')?.value
@@ -28,8 +29,8 @@ export function destinations(html, routes) {
   const entries = new Set(links(parse(html)))
   const urls = new Set()
   for (const route of routes) {
-    const url = new URL(route, new URL('./', catalog))
-    assert.ok(url.href.startsWith(new URL('main/', root).href) && entries.has(url.href),
+    const url = new URL(route, publicGuide)
+    assert.ok(url.href.startsWith(publicGuide) && entries.has(url.href),
       'Missing production catalogue entry for ' + route)
     urls.add(url.href)
   }
@@ -38,13 +39,12 @@ export function destinations(html, routes) {
 
 // A cached page can predate versions.json even at the right production URL.
 export function checkRevision(html, url, deployed) {
-  const stamp = deployed.slice(0, 12)
-  let stamped = false
-  for (const asset of localAssets(html)) {
-    assert.equal(asset.version, stamp, 'Outdated ' + asset.path + ' at ' + url)
-    stamped = true
-  }
-  if (url === catalog.href) assert.ok(stamped, 'Missing production catalogue revision')
+  const page = new URL(url, publicGuide)
+  assert.ok(page.href.startsWith(publicGuide), 'Not a production URL: ' + url)
+  const file = studyFile(page.href.slice(publicGuide.length))
+  assert.ok(html.trim(), 'Empty study at ' + url)
+  if (file.endsWith('.cast')) return
+  checkPage(html, file, deployed)
 }
 
 // [LAW:verifiable-goals] Production can lag both the reviewed preview and the Pages branch.
@@ -52,9 +52,7 @@ async function check() {
   const [merge, ...routes] = process.argv.slice(2)
   assert.ok(merge && /^[a-f0-9]{40}$/.test(merge) && routes.length,
     'Use check-motion-pages.mjs <merged-sha> <public-route>...')
-  const { studies } = await import('../site/studies.mjs')
-  const { landscapeDir } = await import('../site/landscape-dir.mjs')
-  const { versions } = JSON.parse(await read(new URL('versions.json', root)))
+  const { versions } = JSON.parse(await read(new URL('../versions.json', publicGuide)))
   const deployed = versions.find(entry => entry.ref === 'refs/heads/main' && entry.version === 'main')?.sha
   assert.match(deployed, /^[a-f0-9]{40}$/)
   execFileSync('git', ['merge-base', '--is-ancestor', merge, deployed])
@@ -63,9 +61,7 @@ async function check() {
   const html = await read(catalog)
   checkRevision(html, catalog.href, deployed)
   for (const url of destinations(html, [...registered, ...routes])) {
-    const contents = await read(url)
-    assert.ok(contents.trim(), 'Empty study at ' + url)
-    if (!url.endsWith('.cast')) checkRevision(contents, url, deployed)
+    checkRevision(await read(url), url, deployed)
     console.log(url)
   }
 }
