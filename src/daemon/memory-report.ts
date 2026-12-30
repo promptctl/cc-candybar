@@ -198,13 +198,13 @@ interface ServiceFootprint extends FootprintMember {
   readonly instance: string;
 }
 
-type WebKitCharge = {
+interface WebKitCharge {
   readonly kind: "webkit";
   readonly members: readonly [
     helper: FootprintMember,
     ...services: ServiceFootprint[],
   ];
-};
+}
 
 export type SampledCharge = ProcessCharge | WebKitCharge;
 
