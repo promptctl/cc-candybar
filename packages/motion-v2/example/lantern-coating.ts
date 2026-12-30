@@ -226,3 +226,22 @@ if (
   fractional.progress(time(0.6)).value !== 3
 )
   throw Error("front did not share the simulation clock's decimal grid");
+
+// The route display rounds both distances to 2^53. One more exact
+// millimetre still moves the deadline past 8000 ms.
+const midpoint = regionId();
+const longBridges = [
+  { a: tinyStart, b: midpoint, length: mm(2 ** 53) },
+  { a: midpoint, b: tinyEnd, length: mm(1) },
+];
+const long = connectedRoute(tinyStart, tinyEnd, longBridges);
+const shortcut = connectedRoute(tinyStart, tinyEnd, [
+  ...longBridges,
+  { a: tinyStart, b: tinyEnd, length: mm(2 ** 53) },
+]);
+if (
+  long.length?.value !== shortcut.length?.value ||
+  beginFront(long, time(0), speed(2 ** 50)).due(time(1))?.value !== 8001 ||
+  beginFront(shortcut, time(0), speed(2 ** 50)).due(time(1))?.value !== 8000
+)
+  throw Error("the displayed route length decided the opening tick");

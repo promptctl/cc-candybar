@@ -1,9 +1,14 @@
-import { compareRatios, fraction, ratio, type Ratio } from "./binary.js";
+import {
+  addRatios,
+  compareRatios,
+  fraction,
+  ratio,
+  subtractRatios,
+  type Ratio,
+} from "./binary.js";
 import type { RegionId } from "./bonds.js";
 import { inUnit, type Quantity, type Step, type Tick } from "./description.js";
 import { duration } from "./duration.js";
-import { common } from "./planar.js";
-
 export interface MeasuredBridge {
   readonly a: RegionId;
   readonly b: RegionId;
@@ -29,15 +34,6 @@ const disconnected: MaterialRoute = Object.freeze({
   length: undefined,
   [routeExtent]: undefined,
 });
-
-function sum([a, b]: Ratio, [c, d]: Ratio): Ratio {
-  const scale = common(b, d);
-  return [a * (scale / b) + c * (scale / d), scale];
-}
-
-function difference(a: Ratio, [b, c]: Ratio) {
-  return sum(a, [-b, c]);
-}
 
 function millimetres(distance: Ratio): Quantity<"mm"> {
   const value = ratio(...distance);
@@ -91,7 +87,7 @@ export function connectedRoute(
     reached.add(region);
     for (const { end, distance } of neighbors.get(region) ?? []) {
       if (reached.has(end)) continue;
-      const then = sum(travelled, distance);
+      const then = addRatios(travelled, distance);
       const previous = distances.get(end);
       if (!previous || compareRatios(then, previous) < 0)
         distances.set(end, then);
@@ -119,10 +115,10 @@ function front(
   [rate, rateUnit]: Ratio,
 ): MaterialFront {
   const selected = route[routeExtent];
-  const remaining = selected && difference(selected, travelled);
+  const remaining = selected && subtractRatios(selected, travelled);
   const arrival =
     remaining &&
-    sum(start, [remaining[0] * rateUnit * 1000n, remaining[1] * rate]);
+    addRatios(start, [remaining[0] * rateUnit * 1000n, remaining[1] * rate]);
   function elapsed(at: Step) {
     const time = simulationTime(at);
     if (compareRatios(time, start) < 0)
@@ -132,8 +128,8 @@ function front(
   function progress(time: Ratio) {
     if (!selected || !arrival) return zero;
     if (compareRatios(time, arrival) >= 0) return selected;
-    const [ms, units] = difference(time, start);
-    return sum(travelled, [ms * rate, units * rateUnit * 1000n]);
+    const [ms, units] = subtractRatios(time, start);
+    return addRatios(travelled, [ms * rate, units * rateUnit * 1000n]);
   }
 
   const result: MaterialFront = Object.freeze({

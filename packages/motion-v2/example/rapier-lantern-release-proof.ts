@@ -127,7 +127,7 @@ function move(trial: Trial, veto = false) {
     time(0),
     speed(50),
   );
-  let choice: Appointment = Object.freeze({
+  const choice: Appointment = Object.freeze({
     id: Symbol("Initial appointment"),
     opening: front.due(step)!,
   });
@@ -238,7 +238,6 @@ function move(trial: Trial, veto = false) {
           );
         }),
       );
-      choice = next;
     }
     if (
       assay()?.owner !== peerAppointment?.owner ||

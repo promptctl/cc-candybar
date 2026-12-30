@@ -1,5 +1,5 @@
 import type { Point } from "./description.js";
-import { fraction, ratio, rootRatio, squaredLength } from "./binary.js";
+import { common, fraction, ratio, rootRatio, squaredLength } from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
@@ -10,7 +10,6 @@ import {
   order,
   compare,
   coordinates,
-  common,
   between,
   onWall,
   rangesApart,
