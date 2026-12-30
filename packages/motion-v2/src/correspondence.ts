@@ -7,8 +7,8 @@ import {
   captureFace,
   translatedPartition,
 } from "./geometry.js";
-import { translate } from "./planar.js";
-import { type Region, locate, onWall } from "./region.js";
+import { onWall, translate } from "./planar.js";
+import { type Region, locate } from "./region.js";
 
 // [LAW:one-way-deps] A front inherits its material coordinates. A new wall
 // has a face of its own, even at a point shared by the fronts.

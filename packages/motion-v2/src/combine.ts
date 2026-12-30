@@ -5,9 +5,10 @@ import {
   crossing,
   linearCombination,
   pointKey,
-  turn,
+  onWall,
+  segmentMeeting,
 } from "./planar.js";
-import { locate, onWall, Region, rimEdges, type RimEdge } from "./region.js";
+import { locate, Region, rimEdges, type RimEdge } from "./region.js";
 
 type Operand = "left" | "right";
 
@@ -82,36 +83,15 @@ function splitMeeting<R extends symbol>(
 ): boolean {
   const { start: a, end: b } = left.origin.edge;
   const { start: c, end: d } = right.origin.edge;
-  if (
-    Math.max(a.x, b.x) < Math.min(c.x, d.x) ||
-    Math.max(c.x, d.x) < Math.min(a.x, b.x) ||
-    Math.max(a.y, b.y) < Math.min(c.y, d.y) ||
-    Math.max(c.y, d.y) < Math.min(a.y, b.y)
-  )
-    return false;
-
-  const s = turn(a, b, c),
-    t = turn(a, b, d),
-    u = turn(c, d, a),
-    v = turn(c, d, b);
-  if (s * t < 0 && u * v < 0) {
-    const point = intern(crossing(a, b, c, d));
-    left.split.add(point);
-    right.split.add(point);
-    return true;
+  const meeting = segmentMeeting(a, b, c, d);
+  if (!meeting) return false;
+  const points = meeting === "crossing" ? [crossing(a, b, c, d)] : meeting;
+  for (const point of points) {
+    const vertex = intern(point);
+    left.split.add(vertex);
+    right.split.add(vertex);
   }
-
-  let touching = false;
-  function endpoint(point: Point<R>, other: Wall<R>) {
-    if (!onWall(other.origin.edge.start, other.origin.edge.end, point)) return;
-    other.split.add(intern(point));
-    touching = true;
-  }
-  if (!s) endpoint(c, left);
-  if (!t) endpoint(d, left);
-  if (!u) endpoint(a, right);
-  if (!v) endpoint(b, right);
-  return touching;
+  return true;
 }
 
 interface OrientedOrigin<R extends symbol> {
@@ -269,7 +249,11 @@ export function intersectRegions<R extends symbol>(
     const selected = commonRim(a, b, run);
     if (selected) rim.push(selected);
   }
-  if (!rim.length) return { kind: touching ? "touching" : "disjoint" };
+  if (!rim.length)
+    return Object.freeze({ kind: touching ? "touching" : "disjoint" });
   const region = new Region(a.representation, outlines(rim));
-  return { kind: "overlap", material: correspondence(region, rim) };
+  return Object.freeze({
+    kind: "overlap",
+    material: correspondence(region, rim),
+  });
 }

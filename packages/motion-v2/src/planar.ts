@@ -139,6 +139,47 @@ export function turn(a: Place, b: Place, p: Place) {
     [u, v, w] = coordinates(p);
   return sign(x * u + y * v + z * w);
 }
+export function between(a: Place, b: Place, point: Place) {
+  return (
+    order("x", a, point) * order("x", b, point) <= 0 &&
+    order("y", a, point) * order("y", b, point) <= 0
+  );
+}
+
+export function onWall(a: Place, b: Place, point: Place) {
+  return between(a, b, point) && !turn(a, b, point);
+}
+
+// Rounded coordinates can prune only a strict gap. Overlapping estimates
+// still need exact orientation and finite segment bounds.
+export function rangesApart(a: number, b: number, c: number, d: number) {
+  return Math.max(a, b) < Math.min(c, d) || Math.max(c, d) < Math.min(a, b);
+}
+
+// [LAW:single-enforcer] Validating a contour and combining two contours
+// ask the same exact segment question. A crossing point need only be
+// constructed for a caller that uses the intersection coordinates.
+export function segmentMeeting<P extends Place>(a: P, b: P, c: P, d: P) {
+  if (rangesApart(a.x, b.x, c.x, d.x) || rangesApart(a.y, b.y, c.y, d.y))
+    return undefined;
+  const s = turn(a, b, c),
+    t = turn(a, b, d);
+  if (s * t > 0) return undefined;
+  const u = turn(c, d, a),
+    v = turn(c, d, b);
+  if (u * v > 0) return undefined;
+  if (s * t < 0 && u * v < 0) return "crossing";
+
+  const points: P[] = [];
+  if (!s && between(a, b, c)) points.push(c);
+  if (!t && between(a, b, d)) points.push(d);
+  if (!u && between(c, d, a) && points.every((p) => compare(a, p)))
+    points.push(a);
+  if (!v && between(c, d, b) && points.every((p) => compare(b, p)))
+    points.push(b);
+  return points.length ? points : undefined;
+}
+
 export function crossing<S extends symbol>(
   a: Point<S>,
   b: Point<S>,

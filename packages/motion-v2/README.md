@@ -1422,8 +1422,10 @@ a new opening and disposal.
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.
 The reply distinguishes an empty gap, touching boundaries, and positive
-overlap. For overlap, `material.region` is a Region that a gauge can pass
-to `area`. The printer can use the same result to trace its rim.
+overlap. Edge and vertex touch both report zero overlap. To inspect an
+authored contact mark, use `nearest` on each input. For overlap,
+`material.region` is a Region that a gauge can pass to `area`. The printer
+can use the same result to trace its rim.
 
 `material.originsAt(point)` gives the original oriented edges at the
 exact point. Each reading identifies the declared operand and the

@@ -11,48 +11,25 @@ import {
   compare,
   coordinates,
   common,
+  between,
+  onWall,
+  rangesApart,
+  segmentMeeting,
 } from "./planar.js";
 
 type Place = Point<symbol>;
-function between(a: Place, b: Place, p: Place) {
-  return (
-    order("x", a, p) * order("x", b, p) <= 0 &&
-    order("y", a, p) * order("y", b, p) <= 0
-  );
-}
-
-export function onWall<S extends symbol>(
-  a: Point<S>,
-  b: Point<S>,
-  p: Point<S>,
-) {
-  return between(a, b, p) && !turn(a, b, p);
-}
-
 // A collinear point is only on the finite wall between its endpoints.
 function side(a: Place, b: Place, p: Place) {
   const orientation = turn(a, b, p);
   return !orientation && between(a, b, p) ? "wall" : orientation;
 }
 
-function disjoint(a: number, b: number, c: number, d: number) {
-  return Math.max(a, b) < Math.min(c, d) || Math.max(c, d) < Math.min(a, b);
-}
-
 // Adjacent edges share one captured vertex. A second common point is
 // an overlap, even when the shared vertex is the contour's first.
 function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
-  if (disjoint(a.x, b.x, c.x, d.x) || disjoint(a.y, b.y, c.y, d.y))
-    return false;
   if (d === a) return overlaps(c, d, a, b);
   if (b === c) return !turn(a, b, d) && !between(a, d, b);
-  const abC = side(a, b, c),
-    abD = side(a, b, d);
-  if (abC === "wall" || abD === "wall") return true;
-  if (abC * abD > 0) return false;
-  const cdA = side(c, d, a),
-    cdB = side(c, d, b);
-  return cdA === "wall" || cdB === "wall" || (abC * abD < 0 && cdA * cdB < 0);
+  return segmentMeeting(a, b, c, d) !== undefined;
 }
 
 export interface RimEdge<R extends symbol> {
@@ -114,7 +91,7 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
 export function contains(loop: readonly Place[], p: Place) {
   let inside = false;
   for (const { start: a, end: b } of edges(loop, (point) => point)) {
-    if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
+    if (p.x > Math.max(a.x, b.x) || rangesApart(a.y, b.y, p.y, p.y)) continue;
     const where = side(a, b, p);
     if (where === "wall") return "boundary";
     const crossing = halfOpenCrossing(order("y", a, p), order("y", b, p));

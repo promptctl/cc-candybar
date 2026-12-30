@@ -4,6 +4,8 @@ import {
   capturePoint,
   createTimedWorld,
   intersectRegions,
+  locate,
+  nearest,
   sameRegion,
   type Point,
   type Region,
@@ -48,11 +50,21 @@ for (const offset of [0, 2 ** 56])
       );
 
       for (const name of ["touch", "corner", "gap"] as const) {
-        const { left, right } = panePair(frame, name, layout);
-        same(
-          intersectRegions(left, right).kind,
-          name === "gap" ? "disjoint" : "touching",
-        );
+        const { left, right, mark } = panePair(frame, name, layout);
+        const gap = name === "gap";
+        same(intersectRegions(left, right).kind, gap ? "disjoint" : "touching");
+        for (const source of [left, right]) {
+          same(locate(source, mark), gap ? "exterior" : "boundary");
+          const witness = nearest(source, mark);
+          same(
+            [
+              witness.signed,
+              witness.points.length,
+              witness.points[0].edges.length,
+            ],
+            [gap ? 0.125 : 0, 1, name === "corner" ? 2 : 1],
+          );
+        }
       }
 
       const { left, right, mark } = panePair(frame, "slant", layout);
