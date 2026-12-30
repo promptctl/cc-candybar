@@ -294,9 +294,7 @@ same(
 );
 run("cancel");
 
-// A lost native world can stop new reads after accepting an earlier interval.
-// The station still has that interval's published motion and drive reading.
-{
+function failSecondSolve() {
   let attempted: number | undefined;
   class FaultOnSecond extends fork.World {
     override step(
@@ -307,12 +305,24 @@ run("cancel");
       return super.step(...args);
     }
   }
-  const trial = coilSchedule({ ...fork, World: FaultOnSecond });
+  return {
+    engine: { ...fork, World: FaultOnSecond },
+    arm: () => {
+      attempted = 0;
+    },
+  };
+}
+
+// A lost native world can stop new reads after accepting an earlier interval.
+// The station still has that interval's published motion and drive reading.
+{
+  const failure = failSecondSolve();
+  const trial = coilSchedule(failure.engine);
   const { time } = trial.world;
   result(time.advance(200));
   result(trial.schedule(tick(K)));
   result(time.elapse(ms(3_600_000)));
-  attempted = 0;
+  failure.arm();
   const stopped = time.elapse(ms(25));
   check(
     !stopped.accepted && stopped.cause === "numerical fault",
@@ -432,6 +442,30 @@ run("cancel");
 
   const stale = timers.values().next().value;
   check(stale, "the live writer did not have a next appointment");
+  const retained = trial.read().pose;
+  const dependency = result(
+    trial.world.connect(
+      [
+        {
+          role: "receiver",
+          accepts: (frame: AssemblyFrame) => Boolean(frame.get(trial.id)),
+        },
+      ] as const,
+      { receiver: trial.state },
+    ),
+  );
+  const revision = trial.world.revision;
+  const refusal = trial.retireReceiver();
+  const dueTick = () => time.wake?.tick.value;
+  check(
+    !refusal.accepted &&
+      refusal.cause === "required endpoint" &&
+      trial.world.revision === revision &&
+      trial.read().pose === retained &&
+      dueTick() === K + 4,
+    "a refused retirement changed accepted authority or motion",
+  );
+  result(trial.world.withdraw(dependency));
   attached.input(clock.input(() => trial.retireReceiver()))();
   const retired = trial.read();
   check(
@@ -459,5 +493,40 @@ run("cancel");
     "the retired receiver resumed physical work",
   );
   attached.stop();
+  result(trial.dispose());
+}
+
+{
+  const failure = failSecondSolve();
+  const trial = uniformCoil(failure.engine);
+  const { time } = trial.world;
+  result(time.advance(200));
+  result(trial.setGradient(0.4));
+  failure.arm();
+  const stopped = time.elapse(ms(25));
+  check(
+    !stopped.accepted && stopped.cause === "numerical fault",
+    "missing terminal native refusal",
+  );
+  const reading = trial.read();
+  same(
+    [
+      stopped.completed,
+      reading.tick,
+      reading.flux,
+      reading.gradient,
+      time.backlog,
+      time.remainder.decimal,
+    ],
+    [1, 201, 0.4, 0.4, 1, "5"],
+    "native loss removed an already accepted probe or gradient",
+  );
+  check(reading.pose, "native loss retired the accepted pose");
+  near(reading.pose.vx, 0.01, "lost the accepted uniform-field drift");
+  same(
+    loads(trial, stopped),
+    [[200, 201, 2]],
+    "lost the accepted force on the terminal prefix",
+  );
   result(trial.dispose());
 }

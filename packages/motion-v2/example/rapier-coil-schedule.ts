@@ -60,7 +60,7 @@ function receiver<T>(
   );
   const initial = result(world.read(state));
   const id = initial.member(body.id)!;
-  let pose = initial.get(id)!;
+  let pose = initial.get(id);
   let selections = 0;
   let evaluations = 0;
   const [motor] = result(
@@ -90,7 +90,7 @@ function receiver<T>(
       [accepted(state, (frame) => frame.get(id), Object.is)],
       (value) => value,
       ({ result: value }) => {
-        if (value) pose = value;
+        pose = value;
       },
     ),
   );
@@ -100,12 +100,15 @@ function receiver<T>(
     port,
     id,
     drive,
-    retire: () =>
-      world.edit((draft) => {
+    retire() {
+      const removal = world.edit((draft) => {
         draft.withdraw(motor);
         draft.withdraw(port);
         draft.withdraw(state);
-      }),
+      });
+      if (removal.accepted) pose = undefined;
+      return removal;
+    },
     read() {
       return {
         tick: world.time.tick.value,
@@ -178,8 +181,10 @@ export function coilSchedule(fork: Fork) {
       world.edit((draft) => appointCoil(draft, drive, start)),
     read() {
       const { value: current, ...sample } = meter.read();
+      const motion = station.read();
       return {
-        ...station.read(),
+        ...motion,
+        pose: motion.pose!,
         ...sample,
         current,
         gradient: derivative(current),
@@ -205,6 +210,16 @@ export function uniformCoil(fork: Fork) {
     ({ value }) => value,
   );
   const { world, state, port, id, drive } = station;
+  let gradient = 0;
+  const derivativeMeter = result(
+    world.watch(
+      [accepted(drive, ({ value }) => value)],
+      (value) => value,
+      ({ result: value }) => {
+        gradient = value;
+      },
+    ),
+  );
   const bias = result(
     world.install(
       { id: Symbol("Uniform field"), initial: tesla(0.4) },
@@ -233,16 +248,15 @@ export function uniformCoil(fork: Fork) {
     retireReceiver: station.retire,
     read() {
       const { value, ...sample } = meter.read();
-      const body = world.read(state);
       return {
         ...station.read(),
         ...sample,
         bias: value,
-        gradient: result(world.read(drive)).value,
-        pose: body.accepted ? body.result.get(id) : undefined,
+        gradient,
       };
     },
     dispose() {
+      derivativeMeter.unsubscribe();
       meter.dispose();
       return station.dispose();
     },
