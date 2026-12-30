@@ -214,14 +214,14 @@ export function linearCombination<F>(
 }
 
 // [LAW:single-enforcer] Placing a reading on a finite span has one exact
-// affine law. Its endpoints remain the original retained points.
+// affine law. Clamp to its original retained endpoints outside the span.
 export function pointAlong<F>(
   start: Point<F>,
   end: Point<F>,
   [along, length]: Ratio,
 ): Point<F> {
-  if (along === 0n) return start;
-  if (along === length) return end;
+  if (along <= 0n) return start;
+  if (along >= length) return end;
   return linearCombination(start.frame, start, [length - along, length], end, [
     along,
     length,

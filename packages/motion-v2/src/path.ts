@@ -103,11 +103,7 @@ function place<F extends Plane, I extends symbol>(
   const [a, b] = distance;
   const [c, d] = span.prefix;
   const [x, y] = span.length;
-  const into = (a * d - b * c) * y;
-  const whole = b * d * x;
-  if (into <= 0n) return span.from;
-  if (into >= whole) return span.to;
-  return pointAlong(span.from, span.to, [into, whole]);
+  return pointAlong(span.from, span.to, [(a * d - b * c) * y, b * d * x]);
 }
 
 function* captureKnots<const F extends Plane, const K extends KnotsIn<F>>(

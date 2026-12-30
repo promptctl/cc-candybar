@@ -99,3 +99,22 @@ if (
   edge.at.y !== 3
 )
   throw Error("the selected side of a rounded join was lost");
+
+// When the last join rounds down, the exact phase can lie on the
+// outgoing side of that station but before the measured start.
+const higher = closedPolyline(frame, [
+  at(seam, 0, 0),
+  at(bottom, width, 0),
+  at(high, width, 5),
+  at(west, 0, 5),
+]);
+const departure = higher.sample(metres(-3.5));
+if (
+  higher.length.value !== 2 ** 54 + 8 ||
+  departure.span.from !== west ||
+  departure.span.to !== seam ||
+  departure.tangent[1] !== -1 ||
+  departure.at.x !== 0 ||
+  departure.at.y !== 5
+)
+  throw Error("a rounded-down station extrapolated outside its selected span");
