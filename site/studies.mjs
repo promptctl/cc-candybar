@@ -58,6 +58,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/glasswing/approach.html", "studies/glasswing/approach.html",
           "Glasswing · Approach clearance", "Open the shutters in sequence, then retry the final opening and watch the parked body move."),
         entryPoint: "packages/motion-v2/example/rapier-approach-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/assignment.html", "studies/glasswing/assignment.html",
+          "Glasswing · Assign pieces", "Fill 25 vacant seats, then reorder the rows, exchange two assigned pieces, and restore the accepted layout."),
+        entryPoint: "packages/motion-v2/example/assignment-view.ts",
       }],
     },
     {
