@@ -1,3 +1,9 @@
+## [1.407.0](https://github.com/promptctl/cc-candybar/compare/v1.406.0...v1.407.0) (2026-12-30)
+
+### Features
+
+* **motion:** combine field sources and deliver acceleration to grains ([#1388](https://github.com/promptctl/cc-candybar/issues/1388)) ([6d8359c](https://github.com/promptctl/cc-candybar/commit/6d8359c0dff17601e7410b1c286b3a3d4076dc7f))
+
 ## [1.406.0](https://github.com/promptctl/cc-candybar/compare/v1.405.0...v1.406.0) (2026-12-30)
 
 ### Features
