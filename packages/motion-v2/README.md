@@ -941,6 +941,43 @@ bench, translate the coil and traveller together, turn the apparatus,
 or compare the bound probes before and after repacking.
 [Glasswing · Magnetic field](https://promptctl.github.io/cc-candybar/main/studies/glasswing/magnetic-field.html)
 
+## Compare fixed and induced magnetic moments
+
+`fixedMoment` takes a signed moment in A·m² and returns a force law for
+an axial field derivative in T/m. A derivative provider supplies the
+point and simulation-time measurement. The law returns signed newtons.
+
+```ts
+import { fixedMoment } from "@promptctl/candymotion";
+
+const pull = fixedMoment({ unit: "A·m²", value: 5 });
+const force = pull({ unit: "T/m", value: -0.4 });
+```
+
+`example/magnetic-moment.ts` binds the same force meter to a standalone
+derivative provider. `example/rapier-magnetic-materials-proof.ts`
+compares actual ±2 N centre forces with equal start impulses on a 2 kg
+body. The continuous force reaches the same speed with a different
+displacement. A bias edit beside a settled fixed moment leaves its
+selected derivative and physical work alone.
+
+`inducedMoment` takes a susceptibility in A·m²/T. The returned operation
+uses the signed axial flux in T and derivative in T/m at the same point
+and simulation instant. It returns signed newtons.
+
+```ts
+import { inducedMoment } from "@promptctl/candymotion";
+
+const pull = inducedMoment({ unit: "A·m²/T", value: 12.5 });
+const force = pull({ unit: "T", value: -0.4 }, { unit: "T/m", value: -0.4 });
+```
+
+`example/magnetic-induced.ts` runs the material law with independent field
+providers. `example/rapier-induced-materials-proof.ts` tests the actual
+signed loads, an inert bead, and a refused solve retried with a changed
+bias. Run the installed examples and proofs from the repository root
+with `npm --prefix packages/motion-v2 test`.
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and
