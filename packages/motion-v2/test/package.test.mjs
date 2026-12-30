@@ -251,6 +251,15 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  const study = join(cwd, "example/installed-study");
+  execFileSync("tsc", ["--project", "tsconfig.json"], {
+    cwd: study,
+    stdio: "inherit",
+  });
+  execFileSync(process.execPath, ["--test", "headless.test.mjs"], {
+    cwd: study,
+    stdio: "inherit",
+  });
 });
 
 function run(cwd, files, lib) {

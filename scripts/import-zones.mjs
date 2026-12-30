@@ -165,7 +165,9 @@ const jestConfig = "Jest reads this bootstrap before installing its worker globa
 const lintConfig = "ESLint loads its own flat configuration to construct the rules.";
 const claudeTyped = "Hooks wiring typed against the declarations Claude Code generates, which are not ours to commit; `claude plugin validate plugin` checks it.";
 const packedExamples = "packages/motion-v2/example/";
+const installedStudy = packedExamples + "installed-study/";
 const exemptions = {
+  [installedStudy]: "The installed consumer test builds the study project with DOM and Disposable declarations and runs its headless entry.",
   [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "jest.config.js": jestConfig,
@@ -200,6 +202,8 @@ export const coverageOf = (file) =>
   table.find(({row}) => {
     if (!row.endsWith("/")) return file === row;
     if (!file.startsWith(row)) return false;
+    if (row === installedStudy)
+      return /^(?:src\/[^/]+\.ts|headless\.test\.mjs)$/.test(file.slice(row.length));
     return row !== packedExamples || /^[^/]+\.ts$/.test(file.slice(row.length));
   });
 
