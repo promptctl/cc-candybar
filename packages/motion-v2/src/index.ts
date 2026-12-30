@@ -182,8 +182,11 @@ export {
   materialFrame,
   mountedSource,
   plateFrame,
+  placedVectorField,
   pointVelocity,
   worldPoint,
+  type LocalVector,
+  type VectorFieldPlacement,
   type Velocity,
   type RigidMotion,
 } from "./placement.js";

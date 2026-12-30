@@ -1,4 +1,11 @@
-import type { Point } from "./description.js";
+import {
+  inUnit,
+  type Point,
+  type Quantity,
+  type Tick,
+  type WorldVector,
+} from "./description.js";
+import { fieldContext, type Field } from "./field.js";
 import { capturePoint } from "./geometry.js";
 import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
@@ -9,11 +16,33 @@ import {
   unitBearing,
   type DirectionalSource,
 } from "./source.js";
-import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
+import {
+  capturePhysicalPoint,
+  captureWorldPoint,
+  type LocalFrame,
+} from "./physical-point.js";
 
 function rotation(angle: number) {
   if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
-  return { cos: Math.cos(angle), sin: Math.sin(angle) };
+  const quarter = Math.PI / 2;
+  // These authored angles name perpendicular or parallel axes exactly.
+  switch (angle) {
+    case 0:
+    case 4 * quarter:
+    case -4 * quarter:
+      return { cos: 1, sin: 0 };
+    case quarter:
+    case -3 * quarter:
+      return { cos: 0, sin: 1 };
+    case 2 * quarter:
+    case -2 * quarter:
+      return { cos: -1, sin: 0 };
+    case 3 * quarter:
+    case -quarter:
+      return { cos: 0, sin: -1 };
+    default:
+      return { cos: Math.cos(angle), sin: Math.sin(angle) };
+  }
 }
 
 function rotated(at: Centre, { cos, sin }: ReturnType<typeof rotation>) {
@@ -165,6 +194,61 @@ export function mountedSource<const P extends Centre & Orientation<symbol>>(
   const [u, v] = unitBearing([dx, dy]);
   const stable = rotated({ x: u, y: v }, axes);
   return directionalSource(origin, [stable.x, stable.y]);
+}
+
+export interface VectorFieldPlacement<F extends symbol> {
+  readonly frame: F;
+  readonly origin: Point<"world">;
+  readonly angle: number;
+}
+
+export interface LocalVector<F extends symbol, U extends string> {
+  readonly frame: F;
+  readonly x: Quantity<U>;
+  readonly y: Quantity<U>;
+}
+
+// The probe is a point relative to the source. The measured vector only rotates.
+export function placedVectorField<
+  const F extends symbol,
+  const U extends string,
+>(
+  { frame, origin, angle }: VectorFieldPlacement<F>,
+  unit: U,
+  law: (
+    at: Point<NoInfer<F>>,
+    when: Tick,
+  ) => LocalVector<NoInfer<F>, NoInfer<U>> | undefined,
+): Field<WorldVector<U> | undefined> {
+  if (typeof frame !== "symbol")
+    throw RangeError("expected a local field frame");
+  if (typeof unit !== "string" || unit.trim() === "")
+    throw RangeError("expected a declared vector unit");
+  const centre = captureWorldPoint(origin);
+  const axes = rotation(angle);
+  const inverse = { cos: axes.cos, sin: -axes.sin };
+  return Object.freeze<Field<WorldVector<U> | undefined>>({
+    sample(point, time) {
+      const { at, when } = fieldContext(point, time);
+      const local = rotated(lever(centre, at), inverse);
+      if (!Number.isFinite(local.x) || !Number.isFinite(local.y))
+        throw RangeError("unrepresentable field probe");
+      const measured = law(Object.freeze({ frame, ...local }), when);
+      if (measured === undefined) return;
+      if (measured?.frame !== frame)
+        throw RangeError("expected a vector in this field frame");
+      const x = inUnit(unit, measured.x);
+      const y = inUnit(unit, measured.y);
+      const world = rotated({ x, y }, axes);
+      if (!Number.isFinite(world.x) || !Number.isFinite(world.y))
+        throw RangeError("unrepresentable world vector");
+      return Object.freeze({
+        frame: "world",
+        x: Object.freeze({ unit, value: world.x }),
+        y: Object.freeze({ unit, value: world.y }),
+      });
+    },
+  });
 }
 
 // Keep a carried offset relative, even when adding it to a distant

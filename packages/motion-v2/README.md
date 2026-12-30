@@ -880,6 +880,41 @@ and solved end of an interval. A refused solve leaves the previous
 reading available for observation. The same `Field` contract serves
 irradiance in `example/sunshine.ts` and speed in `example/drag.ts`.
 
+## Place a vector field
+
+`placedVectorField` gives a local law the requested point in its named
+frame and the simulation tick. Positions are in metres. The reported
+vector turns into world axes and keeps its unit. A field can supply a
+zero vector or leave a sample absent.
+
+```ts
+import { placedVectorField, sampleField } from "@promptctl/candymotion";
+
+const coil = Symbol("coil metres");
+const field = placedVectorField(
+  { frame: coil, origin: { frame: "world", x: 0, y: 0 }, angle: 0 },
+  "T",
+  ({ frame, x, y }) => ({
+    frame,
+    x: { unit: "T", value: 0.2 + 0.4 * x },
+    y: { unit: "T", value: -0.4 * y },
+  }),
+);
+const flux = sampleField(
+  field,
+  { frame: "world", x: 0.5, y: 0 },
+  { unit: "simulation tick", value: 7 },
+);
+```
+
+`example/magnetic-field.ts` compares a fixed probe and a travelling
+probe, then measures an independent uniform field with the same meter.
+`example/magnetic-field-proof.ts` verifies timed and bound reads through
+200 actual storage moves using the installed package. At the bench,
+translate the coil and traveller together, turn the apparatus, or
+compare the bound probes before and after repacking.
+[Glasswing · Magnetic field](https://promptctl.github.io/cc-candybar/main/studies/glasswing/magnetic-field.html)
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and
