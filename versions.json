@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8563231d96ce845ed6a655959a862cc6a2241194",
+      "timestamp": "2026-12-30T16:23:38.087Z",
+      "commits": [
+        {
+          "sha": "8563231d96ce845ed6a655959a862cc6a2241194",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T16:20:02Z",
+          "message": "chore(release): set `package.json` to 1.412.0\n\n## [1.412.0](https://github.com/promptctl/cc-candybar/compare/v1.411.0...v1.412.0) (2026-12-30)\n\n### Features\n\n* **motion:** combine panes and trace their surviving rims ([#1397](https://github.com/promptctl/cc-candybar/issues/1397)) ([295e90d](https://github.com/promptctl/cc-candybar/commit/295e90deeef3c80ef6fddf215d4161d164e2a257))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1398",
       "ref": "refs/pull/1398/merge",
       "sha": "e2bab9b22682f55998f883d5840bbf781e5b23f7",
@@ -20,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T09:14:26-07:00",
           "message": "fix(webkit): suspend painting for fully covered bars\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "295e90deeef3c80ef6fddf215d4161d164e2a257",
-      "timestamp": "2026-12-30T16:14:05.170Z",
-      "commits": [
-        {
-          "sha": "295e90deeef3c80ef6fddf215d4161d164e2a257",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:10:45-07:00",
-          "message": "feat(motion): combine panes and trace their surviving rims (#1397)\n\n* feat(motion): intersect panes and trace their retained rims\n\n* refactor(motion): share exact segment meetings across region owners\n\n* refactor(motion): share captured rim traversal and drawing\n\n* feat(motion): unite panes without duplicating material\n\n* refactor(motion): pair coincident sources as one classified run\n\n* refactor(motion): keep authored panes across operation changes\n\n* feat(motion): subtract panes and publish the exposed rim\n\n* refactor(motion): carry shared closed rims and preserve source changes\n\n* refactor(motion): sample accepted rims without a material edit\n\n* fix(motion): refuse unknown pane operations during preparation"
         }
       ]
     },
