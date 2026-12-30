@@ -953,6 +953,17 @@ signed loads, an inert bead, and a refused solve retried with a changed
 bias. Run the installed examples and proofs from the repository root
 with `npm --prefix packages/motion-v2 test`.
 
+## Drive a coil at physical boundaries
+
+`example/rapier-coil-schedule.ts` installs a fixed magnet, a field probe
+and individually cancellable drive changes. The probe observes accepted
+current at each scheduled boundary. The fixed law uses its derivative
+at the start of the next physical interval.
+
+`example/rapier-coil-schedule-proof.ts` compares an hour of quiet time,
+playback changes, cancellation and the recovery of an owed interval.
+Run the installed proof with `npm --prefix packages/motion-v2 test`.
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and
