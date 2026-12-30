@@ -131,6 +131,7 @@ result(grains.dispose());
     "example/lantern-path-view.ts",
     "example/lantern-pitch-view.ts",
     "example/lantern-rail-view.ts",
+    "example/magnetic-field-view.ts",
     "example/nearest-view.ts",
     "example/ray-view.ts",
   ];
@@ -161,6 +162,15 @@ assert.throws(() => motion.sampleField(
   {frame:"world",x:0,y:0},
   {unit:"simulation tick",value:0},
 ), /expected a world vector/);
+const origin = {frame:"world",x:0,y:0};
+const localFrame = Symbol("local axes");
+const localSource = motion.placedVectorField(
+  {frame:localFrame,origin,angle:0}, "T",
+  () => runInNewContext('Promise.reject(new Error("late local rejection"))'),
+);
+assert.throws(() => motion.sampleField(localSource, origin, {
+  unit:"simulation tick",value:0,
+}), /expected a vector in this field frame/);
 `,
   });
 

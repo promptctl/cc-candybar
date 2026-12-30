@@ -213,6 +213,36 @@ export function linearCombination<F>(
   return result;
 }
 
+// Apply the complete affine map before rounding a constructed point.
+export function rotatedOffset<F>(
+  frame: F,
+  origin: Place,
+  point: Place,
+  { cos, sin }: { readonly cos: number; readonly sin: number },
+): Point<F> {
+  const dx = point.x - origin.x;
+  const dy = point.y - origin.y;
+  const x = dx * cos - dy * sin;
+  const y = dx * sin + dy * cos;
+  if (
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    !retained(origin) &&
+    !retained(point)
+  )
+    return { frame, x, y };
+
+  const [px, py, pz] = coordinates(point);
+  const [ox, oy, oz] = coordinates(origin);
+  const scale = common(pz, oz);
+  const pointFactor = scale / pz;
+  const originFactor = scale / oz;
+  const u = px * pointFactor - ox * originFactor;
+  const v = py * pointFactor - oy * originFactor;
+  const [c, s, axesScale] = components(cos, sin);
+  return constructed(frame, u * c - v * s, u * s + v * c, scale * axesScale);
+}
+
 // [LAW:single-enforcer] Placing a reading on a finite span has one exact
 // affine law. Clamp to its original retained endpoints outside the span.
 export function pointAlong<F>(

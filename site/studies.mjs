@@ -86,6 +86,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/glasswing/steering.html", "studies/glasswing/steering.html",
           "Glasswing · Redirect in flight", "Exchange two live goals, then retry a refused step while a separate push remains pending."),
         entryPoint: "packages/motion-v2/example/rapier-steering-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/magnetic-field.html", "studies/glasswing/magnetic-field.html",
+          "Glasswing · Magnetic field", "Move a coil and its travelling probe, turn their axes, and compare tesla readings from the same field."),
+        entryPoint: "packages/motion-v2/example/magnetic-field-view.ts",
       }],
     },
     {
