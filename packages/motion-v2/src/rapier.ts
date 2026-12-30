@@ -75,5 +75,6 @@ export {
   offerStockToGrains,
   type GrainShare,
   type StockAllocation,
+  type StockHandoff,
 } from "./stock-handoff.js";
 export type { GrainLayout, StockDeparture } from "./stock-departure.js";

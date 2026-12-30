@@ -1,7 +1,9 @@
 import {
   computedOutput,
   type ComputedReceiving,
+  type Lifetime,
   type Local,
+  type Reference,
 } from "./access.js";
 import type { TimedEdit } from "./edit.js";
 import type { Flight, Launch } from "./flight.js";
@@ -12,9 +14,12 @@ import {
   type GrainStock,
   type StockBirth,
 } from "./grain-stock.js";
-import { accepted, current } from "./input.js";
+import { accepted, current, type InputAt } from "./input.js";
+import type { createTimedWorld } from "./membership.js";
+import type { Outcome } from "./outcome.js";
 import { skipContribution } from "./contribution.js";
 import { whole } from "./output.js";
+import { completed } from "./operation.js";
 import { stockDonor, type AssemblyFrame, type Pose } from "./rigid.js";
 import type { BodyId } from "./roster.js";
 import {
@@ -48,8 +53,75 @@ export interface StockAllocation<P extends symbol> {
   readonly shares: readonly [GrainShare<P>, GrainShare<P>];
 }
 
-/** Prepare a donor and its accepted allocation check. The author routes its two offers. */
+type Offers<W extends symbol> = (
+  side: 0 | 1,
+) => InputAt<W, StockBirth | undefined, "current">;
+export interface StockHandoff<W extends symbol, P extends symbol> {
+  readonly record: Reference<W, StockAllocation<P> | null>;
+  readonly withdraw: (d: Pick<TimedEdit<W>, "withdraw">) => undefined;
+}
+
+/** Group the author routes and matched acceptance, with one withdrawal operation. */
 export function offerStockToGrains<W extends symbol, P extends symbol>(
+  world: Pick<ReturnType<typeof createTimedWorld<W>>, "edit">,
+  donor: Donor<W>,
+  recipient: Recipient<W, P>,
+  layout: GrainLayout,
+  routes: (d: Pick<TimedEdit<W>, "contribute">, offers: Offers<W>) => undefined,
+): Outcome<StockHandoff<W, P>> {
+  const installed = world.edit((d) => {
+    const { record, dependencies, offer } = declareStockHandoff(
+      d,
+      donor,
+      recipient,
+      layout,
+    );
+    const senders: Local<Lifetime<W>>[] = [];
+    completed(
+      routes(
+        {
+          contribute(
+            to,
+            supply,
+            operation,
+            roles,
+            provider,
+            project,
+            ...policy
+          ) {
+            const sender = d.contribute(
+              to,
+              supply,
+              operation,
+              roles,
+              provider,
+              project,
+              ...policy,
+            );
+            senders.push(sender);
+            return sender;
+          },
+        },
+        offer,
+      ),
+    );
+    return [record, ...dependencies, ...senders] as const;
+  });
+  if (!installed.accepted) return installed;
+  const [record, ...dependencies] = installed.result;
+  return {
+    ...installed,
+    result: Object.freeze({
+      record,
+      withdraw(d: Pick<TimedEdit<W>, "withdraw">) {
+        for (const binding of dependencies) d.withdraw(binding);
+        return undefined;
+      },
+    }),
+  };
+}
+
+function declareStockHandoff<W extends symbol, P extends symbol>(
   d: Pick<TimedEdit<W>, "install" | "connect" | "contribute" | "evolve">,
   { departure, accepted: source, id }: Donor<W>,
   { credit, accepted: destination }: Recipient<W, P>,
@@ -67,7 +139,7 @@ export function offerStockToGrains<W extends symbol, P extends symbol>(
     numbers: [a, b],
     axis: layout.axis,
   });
-  d.connect(
+  const required = d.connect(
     [
       {
         role: "recipient",
@@ -107,7 +179,7 @@ export function offerStockToGrains<W extends symbol, P extends symbol>(
     unit: "kg" as const,
     value: stock.recipient.kilograms,
   });
-  d.evolve(
+  const settlement = d.evolve(
     [whole(record, Object.is)],
     {
       initial: null as StockAllocation<P> | null,
@@ -147,8 +219,8 @@ export function offerStockToGrains<W extends symbol, P extends symbol>(
     (offer, arrived) => [offer, arrived] as const,
   );
   return {
-    pending,
     record,
+    dependencies: [pending, required, settlement] as const,
     offer: (side: 0 | 1) =>
       current(
         donorFrame,

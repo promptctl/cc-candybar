@@ -1,12 +1,7 @@
 import type { Interval } from "./description.js";
 import { captureLaunch } from "./flight.js";
 import { StockBirth, type StockRecipient } from "./grain-stock.js";
-import {
-  rotated,
-  rotation,
-  velocityAtOffset,
-  worldPoint,
-} from "./placement.js";
+import { rotated, rotation, worldPoint } from "./placement.js";
 import type { BodyId } from "./roster.js";
 import type { Pose } from "./rigid.js";
 
@@ -24,6 +19,24 @@ export interface StockOffer {
   readonly interval: Interval;
   readonly pose: Pose<BodyId>;
   readonly births: readonly [StockBirth, StockBirth];
+}
+
+interface Vector {
+  readonly x: number;
+  readonly y: number;
+}
+
+function placedOffset(origin: Vector, offset: Vector, message: string) {
+  const placed = { x: origin.x + offset.x, y: origin.y + offset.y };
+  const length = Math.hypot(offset.x, offset.y);
+  const error = Math.hypot(
+    placed.x - origin.x - offset.x,
+    placed.y - origin.y - offset.y,
+  );
+  // Preserve relative position and rotational velocity at native precision.
+  if (length && Math.fround(1 + error / length) !== 1)
+    throw RangeError(message);
+  return placed;
 }
 
 export class StockDeparture {
@@ -86,23 +99,25 @@ export class StockDeparture {
     );
     const launch = (number: number, side: number) => {
       const arm = { x: side * offset.x, y: side * offset.y };
-      const at = {
-        frame: "world" as const,
-        x: origin.x + arm.x,
-        y: origin.y + arm.y,
-      };
-      const error = Math.hypot(
-        at.x - origin.x - arm.x,
-        at.y - origin.y - arm.y,
+      const at = placedOffset(
+        origin,
+        arm,
+        "grain offsets exceed world position precision",
       );
-      // A world position must retain its arm at the native mass precision.
-      // Distinct rounded points can still lose part of the donor's moment.
-      if (Math.fround(1 + error / radius) !== 1)
-        throw RangeError("grain offsets exceed world position precision");
+      const tangent = { x: -pose.spin * arm.y, y: pose.spin * arm.x };
+      const velocity = placedOffset(
+        { x: pose.vx, y: pose.vy },
+        tangent,
+        "grain spin exceeds world velocity precision",
+      );
       return captureLaunch({
         number,
-        at,
-        velocity: velocityAtOffset(pose, arm),
+        at: { frame: "world", ...at },
+        velocity: {
+          frame: "world",
+          xPerSecond: velocity.x,
+          yPerSecond: velocity.y,
+        },
       });
     };
     return [launch(this.#numbers[0], -1), launch(this.#numbers[1], 1)] as const;

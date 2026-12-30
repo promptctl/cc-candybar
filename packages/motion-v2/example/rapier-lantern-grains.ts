@@ -14,7 +14,6 @@ import {
   type GrainImpulse,
   type GrainRows,
   type Launch,
-  type Lifetime,
   type Outcome,
   type Receiving,
   type Reference,
@@ -33,7 +32,7 @@ import {
   type BodyEdit,
   type BodyId,
   type GrainLayout,
-  type StockAllocation,
+  type StockHandoff,
   type StockDeparture,
   type loadRapier,
 } from "@promptctl/candymotion/rapier";
@@ -44,12 +43,16 @@ type Fork = Awaited<ReturnType<typeof loadRapier>>;
 interface TrialOptions {
   readonly angle?: number;
   readonly position?: Point<"world">;
+  readonly vx?: number;
+  readonly spin?: number;
   readonly rows?: GrainRows;
   readonly kilograms?: number;
   readonly collected?: boolean;
 }
 
-type AllocationReading = Reference<symbol, StockAllocation<symbol> | null>;
+interface MeasuredHandoff extends StockHandoff<symbol, symbol> {
+  readonly counter: Reference<symbol, number>;
+}
 interface GrainScene {
   readonly world: ReturnType<typeof createTimedWorld<symbol>>;
   readonly rigid: Reference<symbol, AssemblyFrame, BodyEdit>;
@@ -68,15 +71,9 @@ interface GrainScene {
   readonly arm: (
     axis?: GrainLayout["axis"],
     substitute?: boolean,
-  ) => Outcome<
-    readonly [AllocationReading, Reference<symbol, number>, Lifetime<symbol>]
-  >;
+  ) => Outcome<MeasuredHandoff>;
 }
-interface ArmedHandoff extends GrainScene {
-  readonly record: AllocationReading;
-  readonly counter: Reference<symbol, number>;
-  readonly pending: Lifetime<symbol>;
-}
+interface ArmedHandoff extends GrainScene, MeasuredHandoff {}
 
 const q100 = { unit: "simulation ms", value: 100 } as const;
 const planar = { unit: "kg", value: 1 } as const;
@@ -92,6 +89,8 @@ export function grainScene(
   {
     angle = -0.19983358681201935,
     position = point(26, -12),
+    vx = 3,
+    spin = 2,
     rows,
     kilograms = 1,
     collected = false,
@@ -115,7 +114,7 @@ export function grainScene(
     angle,
     sensor: true,
     shape: { kind: "plate", region, metresPerUnit: 1 },
-    motion: { kind: "dynamic", density: 1, vx: 3, spin: 2 },
+    motion: { kind: "dynamic", density: 1, vx, spin },
   } satisfies Body;
   const sibling = {
     ...sheet,
@@ -197,56 +196,61 @@ export function grainScene(
   );
   const read = () => result(world.read(grains));
 
-  function arm(axis: GrainLayout["axis"] = [1, 0], substitute = false) {
-    const acceptedRigid = native();
-    const acceptedGrains = read();
-    return world.edit((d) => {
-      const chosen = offerStockToGrains(
-        d,
-        { accepted: acceptedRigid, id: donor, departure },
-        { accepted: acceptedGrains, credit: credits },
-        { numbers: stockNames, axis },
-      );
-      for (const side of [0, 1] as const)
-        d.contribute(
-          credits,
-          {
-            source: side === 0 ? "Left stock birth" : "Right stock birth",
-            decide: () => "once",
-          },
-          (value: StockBirth) => value,
-          ["offer", "ready"],
-          { offer: chosen.offer(side), ready: accepted(ready) },
-          (offer, active, interval) =>
-            offer?.interval === interval && (side === 0 || active)
-              ? offer
-              : skipContribution,
-          captureStockBirth,
-        );
-      if (substitute)
-        d.contribute(
-          births,
-          {
-            source: "Unrelated launch with reused number",
-            decide: () => "once",
-          },
-          (number: number) => at(number, -50, -50, 0),
-          ["offer", "ready"],
-          { offer: chosen.offer(0), ready: accepted(ready) },
-          (offer, active, interval) =>
-            !active && offer?.interval === interval
-              ? stockNames[1]
-              : skipContribution,
-          captureLaunch,
-        );
+  function arm(
+    axis: GrainLayout["axis"] = [1, 0],
+    substitute = false,
+  ): Outcome<MeasuredHandoff> {
+    const offered = offerStockToGrains(
+      world,
+      { accepted: native(), id: donor, departure },
+      { accepted: read(), credit: credits },
+      { numbers: stockNames, axis },
+      (d, offer) => {
+        for (const side of [0, 1] as const)
+          d.contribute(
+            credits,
+            {
+              source: side === 0 ? "Left stock birth" : "Right stock birth",
+              decide: () => "once",
+            },
+            (value: StockBirth) => value,
+            ["offer", "ready"],
+            { offer: offer(side), ready: accepted(ready) },
+            (offer, active, interval) =>
+              offer?.interval === interval && (side === 0 || active)
+                ? offer
+                : skipContribution,
+            captureStockBirth,
+          );
+        if (substitute)
+          d.contribute(
+            births,
+            {
+              source: "Unrelated launch with reused number",
+              decide: () => "once",
+            },
+            (number: number) => at(number, -50, -50, 0),
+            ["offer", "ready"],
+            { offer: offer(0), ready: accepted(ready) },
+            (offer, active, interval) =>
+              !active && offer?.interval === interval
+                ? stockNames[1]
+                : skipContribution,
+            captureLaunch,
+          );
+      },
+    );
+    if (!offered.accepted) return offered;
+    const { record, withdraw } = offered.result;
+    const counted = world.edit((d) => {
       const kilograms = d.install({ id: Symbol("counted stock"), initial: 0 });
-      d.derive(
+      const measurement = d.derive(
         kilograms,
         (value: number) => value,
         ["record"],
         {
           record: current(
-            chosen.record,
+            record,
             (record) =>
               record?.shares.reduce(
                 (sum, share) => sum + share.mass.value,
@@ -256,8 +260,21 @@ export function grainScene(
         },
         (value) => value,
       );
-      return [chosen.record, kilograms, chosen.pending] as const;
+      return [kilograms, measurement] as const;
     });
+    const [counter, measurement] = result(counted);
+    return {
+      ...offered,
+      revision: counted.revision,
+      result: {
+        record,
+        counter,
+        withdraw(draft) {
+          withdraw(draft);
+          return draft.withdraw(measurement);
+        },
+      },
+    };
   }
 
   return {
@@ -286,6 +303,5 @@ export function grainHandoff(fork: Fork, options?: TrialOptions): ArmedHandoff {
     result(scene.world.dispose());
     throw ("error" in armed && armed.error) || Error(armed.cause);
   }
-  const [record, counter, pending] = result(armed);
-  return { ...scene, record, counter, pending };
+  return { ...scene, ...result(armed) };
 }

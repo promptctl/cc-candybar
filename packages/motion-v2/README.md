@@ -693,12 +693,13 @@ coincident distinct points and excludes the exact radius. See
 
 Use `assemblyWithStock` from the Rapier entry and `stockedFlight` from the
 root to bind a moving donor to an installed grain population. Give
-`offerStockToGrains` the two inlet bindings and their accepted readings,
-two grain numbers, and a local axis. The point grains share the measured
+`offerStockToGrains` the world, the two inlets and their accepted readings,
+two grain numbers, a local axis, and the contribution declarations for the
+two offers. The point grains share the measured
 mass equally. Their separation comes from the donor's central inertia.
 Each is placed at its own solved material point and inherits that point's
-velocity. If world coordinate rounding cannot retain the offsets at the
-native mass precision, the chosen distribution refuses. The ordinary
+velocity. The distribution requires its stored offsets and rotational
+velocity components to retain the native mass precision. The ordinary
 launch and paired impulse inlets remain available
 on the same flight owner.
 
@@ -707,7 +708,9 @@ solved the donor. The allocation commits only when both exact births
 arrive. An ordinary launch using one of the chosen numbers supplies no
 stock receipt. The accepted allocation names the donor lifetime and both
 issued grains. Existing grains advance during the handoff. The newborns
-first move in the next interval.
+first move in the next interval. Call the returned `withdraw(d)` inside
+an edit to remove the temporary handoff and its contribution declarations
+together. The allocation remains available through the returned record.
 
 `example/rapier-lantern-grains-proof.ts` checks the material totals and
 compares a clean handoff with zero-time recovery from incomplete offers.

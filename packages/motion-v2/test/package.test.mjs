@@ -311,29 +311,24 @@ const second = world.edit(d => stockedFlight(d, Symbol(), ballistic({
 }), undefined, { unit: "kg", value: 1 }));
 assert.equal(second.accepted, true);
 const revision = world.revision;
-const mismatched = world.edit(d => {
-  const offer = extendStock(d, source, { accepted, credit: second.result[3] }, layout);
-  return [offer.record];
-});
+const mismatched = extendStock(world, source, { accepted, credit: second.result[3] }, layout, () => undefined);
 assert.equal(mismatched.accepted, false);
 assert.equal(mismatched.cause, "incompatible endpoint");
 assert.equal(world.revision, revision);
 assert.equal(scene.native().get(donor), source.accepted.get(donor));
 
-const bound = world.edit(d => {
-  const offer = extendStock(d, source, { accepted, credit }, layout);
+const bound = extendStock(world, source, { accepted, credit }, layout, (d, offer) => {
   for (const side of [0, 1]) d.contribute(credit, {
     source: "extension stock birth", decide: () => "once",
-  }, value => value, ["offer"], { offer: offer.offer(side) }, (birth, interval) =>
+  }, value => value, ["offer"], { offer: offer(side) }, (birth, interval) =>
     birth?.interval === interval ? birth : skipContribution, captureStockBirth);
-  return [offer.record];
 });
 assert.equal(bound.accepted, true);
 const moved = world.time.advance(1);
 assert.equal(moved.accepted, true);
 assert.equal(moved.transfers.length, 3);
 assert.equal(scene.native().canReceive(donor), false);
-const receipt = world.read(bound.result[0]).result;
+const receipt = world.read(bound.result.record).result;
 assert.equal(receipt.shares.length, 2);
 assert.equal(receipt.shares[0].id, scene.read().member(101));
 assert.equal(receipt.shares[1].id, scene.read().member(102));

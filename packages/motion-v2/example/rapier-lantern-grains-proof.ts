@@ -185,6 +185,19 @@ function measuredRelease() {
     near(s.read().get(id)!.x, launch.at.x + 0.1 * launch.velocity.xPerSecond);
     near(s.read().get(id)!.y, launch.at.y + 0.1 * launch.velocity.yPerSecond);
   }
+  result(
+    s.world.edit((d) => {
+      s.withdraw(d);
+      d.withdraw(s.credits);
+      d.withdraw(s.grains);
+    }),
+  );
+  check(
+    result(s.world.read(s.record)) === record,
+    "teardown did not retain the accepted stock allocation",
+  );
+  near(result(s.world.read(s.counter)), 2);
+  result(s.world.withdraw(s.record));
   result(s.world.dispose());
 }
 
@@ -222,6 +235,7 @@ function impossible() {
       axis: [1, 0],
       position: { frame: "world", x: 2 ** 52, y: 0 },
     },
+    { kilograms: 1, axis: [0, 1], angle: 0, vx: 20, spin: 1e-16 },
   ] as const;
   for (const trial of cases) {
     const { fork, work } = trackedFork();
@@ -245,7 +259,8 @@ function impossible() {
         s.world.time.backlog === 0,
       "an impossible layout reserved native retirement",
     );
-    const repaired = trial.axis[0] === 0 ? result(s.arm()) : undefined;
+    const repaired =
+      trial.axis[0] === 0 && trial.axis[1] === 0 ? result(s.arm()) : undefined;
     const accepted = s.world.time.advance(1);
     result(accepted);
     check(
@@ -254,7 +269,7 @@ function impossible() {
       ).length === 1,
       "refusing an impossible layout lost the independent input",
     );
-    if (repaired) balance(s, repaired[0]);
+    if (repaired) balance(s, repaired.record);
     else
       check(
         s.native().canReceive(s.donor),
@@ -291,7 +306,9 @@ function receiveWithOrWithoutRetry(
   const s = grainScene(fork, { angle: 0.7, rows: new ObservedRows(writes) });
   const { world: w } = s;
   if (mode !== "complete") result(w.set(s.ready, false));
-  const [ledger, counter] = result(s.arm([1, 0], mode === "substituted"));
+  const { record: ledger, counter } = result(
+    s.arm([1, 0], mode === "substituted"),
+  );
   peerImpulse(s, 0.5, "Original independent pulse");
   if (mode === "complete")
     peerImpulse(s, 1, "Independent edit before acceptance");
@@ -385,17 +402,19 @@ function independentFrameCannotAuthorizeRetirement() {
       (value) => value,
     ),
   );
-  const [ledger, pending] = result(
-    w.edit((d) => {
-      const claimedSource = { accepted, id: donor, departure, frame: decoy };
-      const nominated = offerStockToGrains(
-        d,
-        claimedSource,
-        { accepted: s.read(), credit: credits },
-        { numbers: [101, 102], axis: [1, 0] },
-      );
-      return [nominated.record, nominated.pending] as const;
-    }),
+  const claimedSource = { accepted, id: donor, departure, frame: decoy };
+  const { record: ledger, withdraw } = result(
+    offerStockToGrains(
+      w,
+      claimedSource,
+      { accepted: s.read(), credit: credits },
+      { numbers: [101, 102], axis: [1, 0] },
+      () => undefined,
+    ),
+  );
+  check(
+    !w.withdraw(ledger).accepted,
+    "active settlement lost its allocation reading",
   );
   const before = w.revision;
   const refused = w.time.elapse(ms(100));
@@ -410,7 +429,14 @@ function independentFrameCannotAuthorizeRetirement() {
       result(w.read(ledger)) === null,
     "a decoy assembly print allowed a retirement without grain deliveries",
   );
-  result(w.withdraw(pending));
+  result(
+    w.edit((d) => {
+      withdraw(d);
+      d.withdraw(s.credits);
+      d.withdraw(s.grains);
+      d.withdraw(ledger);
+    }),
+  );
   result(w.time.elapse(ms(0)));
   check(
     s.native().canReceive(donor) && w.time.backlog === 0,
