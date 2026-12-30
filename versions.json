@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1391",
+      "ref": "refs/pull/1391/merge",
+      "sha": "af2208f1c65606a6345c82ec65a2de2bf414db1e",
+      "timestamp": "2026-12-30T13:28:56.299Z",
+      "commits": [
+        {
+          "sha": "af2208f1c65606a6345c82ec65a2de2bf414db1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:25:25-07:00",
+          "message": "Merge 231d49b7684472dafbabfecd8fa8a04abdd2e377 into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
+        },
+        {
+          "sha": "231d49b7684472dafbabfecd8fa8a04abdd2e377",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:24:30-07:00",
+          "message": "refactor(site): derive catalogue, deployments and bench routes from shared definitions\n"
+        },
+        {
+          "sha": "4a35da5d7f9544a6d3821e3dfcc62def10cc4a7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:20:45-07:00",
+          "message": "refactor(site): share browser entry points and pin each study to the guide revision\n"
+        },
+        {
+          "sha": "31ad679aa5e238f96c1d77387c1e0d4b17e9f893",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:18:32-07:00",
+          "message": "feat(site): publish a version-local catalogue of live studies and comparisons\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "fe52ca018f9fd36cfe5db5028af318ed20ba4921",
