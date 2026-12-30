@@ -327,8 +327,8 @@ function installFlight<W extends symbol, P extends symbol>(
   );
   const incoming: Receiver<FlightInput<P>, Arrivals, readonly [Flight<P>]> = {
     submissionKey(value) {
-      if ("kind" in value)
-        return value.kind === "launch" ? value.grain.number : value.field.id;
+      if (!("kind" in value)) return undefined;
+      return value.kind === "launch" ? value.grain.number : value.field.id;
     },
     validateSubmission: {
       output: 0,
