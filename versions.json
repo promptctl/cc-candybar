@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "6d8359c0dff17601e7410b1c286b3a3d4076dc7f",
-      "timestamp": "2026-12-30T11:30:54.089Z",
+      "sha": "6673a3d38e69acd32331531b4ff87eb739d6924b",
+      "timestamp": "2026-12-30T11:38:15.816Z",
       "commits": [
         {
-          "sha": "6d8359c0dff17601e7410b1c286b3a3d4076dc7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:28:27-07:00",
-          "message": "feat(motion): combine field sources and deliver acceleration to grains (#1388)\n\n* feat(motion): add compatible field samples with source identity\n\n* refactor(motion): share framed quantities between fields and trajectories\n\n* refactor(motion): capture one field sample context and declared source list\n\n* feat(motion): integrate selected acceleration during grain flight\n\n* refactor(motion): let the admitting draft issue flight input views\n\n* refactor(motion): let the trajectory own field integration\n\n* fix(motion): use an interface for receiving view metadata\n\n* fix(motion): preserve flight input lifetime and finite results\n\n* fix(motion): return no reservation for paired inputs"
+          "sha": "6673a3d38e69acd32331531b4ff87eb739d6924b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T11:35:11Z",
+          "message": "chore(release): set `package.json` to 1.407.0\n\n## [1.407.0](https://github.com/promptctl/cc-candybar/compare/v1.406.0...v1.407.0) (2026-12-30)\n\n### Features\n\n* **motion:** combine field sources and deliver acceleration to grains ([#1388](https://github.com/promptctl/cc-candybar/issues/1388)) ([6d8359c](https://github.com/promptctl/cc-candybar/commit/6d8359c0dff17601e7410b1c286b3a3d4076dc7f))\n"
         }
       ]
     },
