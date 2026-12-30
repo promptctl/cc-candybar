@@ -13,7 +13,21 @@
         "vx": 1,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "carriage",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       },
       {
         "id": {
@@ -26,7 +40,21 @@
         "vx": 1,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "sign",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       }
     ],
     "connection": {
@@ -76,7 +104,21 @@
           "vx": 1.75786292552948,
           "vy": 0.2612302005290985,
           "spin": 1.3606854677200317,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -89,7 +131,21 @@
           "vx": 0.24213767051696777,
           "vy": 1.7387700080871582,
           "spin": 1.3606854677200317,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -106,7 +162,21 @@
           "vx": 1.7678412199020386,
           "vy": 0.27161362767219543,
           "spin": 1.3606795072555542,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -119,7 +189,21 @@
           "vx": 0.23215928673744202,
           "vy": 1.728386402130127,
           "spin": 1.3606795072555542,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -136,7 +220,21 @@
           "vx": 1.7776776552200317,
           "vy": 0.2821318805217743,
           "spin": 1.3606736660003662,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -149,7 +247,21 @@
           "vx": 0.22232326865196228,
           "vy": 1.717868447303772,
           "spin": 1.3606736660003662,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -166,7 +278,21 @@
           "vx": 1.7873698472976685,
           "vy": 0.2927827835083008,
           "spin": 1.3606678247451782,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -179,7 +305,21 @@
           "vx": 0.21263131499290466,
           "vy": 1.707217812538147,
           "spin": 1.3606678247451782,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -196,7 +336,21 @@
           "vx": 1.7969157695770264,
           "vy": 0.30356425046920776,
           "spin": 1.360661268234253,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -209,7 +363,21 @@
           "vx": 0.20308539271354675,
           "vy": 1.6964359283447266,
           "spin": 1.360661268234253,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -226,7 +394,21 @@
           "vx": 1.8063138723373413,
           "vy": 0.3144749701023102,
           "spin": 1.3606549501419067,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -239,7 +421,21 @@
           "vx": 0.19368687272071838,
           "vy": 1.6855251789093018,
           "spin": 1.3606549501419067,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -256,7 +452,21 @@
           "vx": 1.8155629634857178,
           "vy": 0.3255122900009155,
           "spin": 1.3606488704681396,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -269,7 +479,21 @@
           "vx": 0.18443791568279266,
           "vy": 1.6744880676269531,
           "spin": 1.3606488704681396,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -286,7 +510,21 @@
           "vx": 1.8246606588363647,
           "vy": 0.336674302816391,
           "spin": 1.360642671585083,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -299,7 +537,21 @@
           "vx": 0.17533999681472778,
           "vy": 1.6633260250091553,
           "spin": 1.360642671585083,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -316,7 +568,21 @@
           "vx": 1.8336057662963867,
           "vy": 0.34795889258384705,
           "spin": 1.3606363534927368,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -329,7 +595,21 @@
           "vx": 0.16639506816864014,
           "vy": 1.6520411968231201,
           "spin": 1.3606363534927368,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       },
@@ -346,7 +626,21 @@
           "vx": 1.8423961400985718,
           "vy": 0.35936427116394043,
           "spin": 1.360629916191101,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -359,7 +653,21 @@
           "vx": 0.1576043963432312,
           "vy": 1.6406357288360596,
           "spin": 1.360629916191101,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0
       }
@@ -378,7 +686,21 @@
           "vx": 1.8423961400985718,
           "vy": 0.35936427116394043,
           "spin": 1.360629916191101,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         {
           "id": {
@@ -391,7 +713,21 @@
           "vx": 0.1576043963432312,
           "vy": 1.6406357288360596,
           "spin": 1.360629916191101,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       ],
       "released": [
@@ -406,7 +742,21 @@
           "vx": 1.8423961400985718,
           "vy": 0.35936427116394043,
           "spin": 1.360629916191101,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         {
           "id": {
@@ -419,7 +769,21 @@
           "vx": 0.1576043963432312,
           "vy": 1.6406357288360596,
           "spin": 1.360629916191101,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       ],
       "p0": {
@@ -456,7 +820,21 @@
         "vx": 1,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "carriage",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       },
       {
         "id": {
@@ -469,7 +847,21 @@
         "vx": 1,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "sign",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       }
     ],
     "connection": {
@@ -518,7 +910,21 @@
           "vx": 1.8037101030349731,
           "vy": 0.30795422196388245,
           "spin": -1.632979154586792,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -531,7 +937,21 @@
           "vx": 0.1962900459766388,
           "vy": 1.6920461654663086,
           "spin": 4.355980396270752,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.059957295656204224
       },
@@ -548,7 +968,21 @@
           "vx": 1.860909342765808,
           "vy": 0.36832550168037415,
           "spin": -1.6132184267044067,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -561,7 +995,21 @@
           "vx": 0.13909046351909637,
           "vy": 1.6316750049591064,
           "spin": 4.341643333435059,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.11967369168996811
       },
@@ -578,7 +1026,21 @@
           "vx": 1.9155445098876953,
           "vy": 0.42820650339126587,
           "spin": -1.5807846784591675,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -591,7 +1053,21 @@
           "vx": 0.08445540070533752,
           "vy": 1.571793556213379,
           "spin": 4.318393230438232,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.17892612516880035
       },
@@ -608,7 +1084,21 @@
           "vx": 1.967048168182373,
           "vy": 0.4868830740451813,
           "spin": -1.5368602275848389,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -621,7 +1111,21 @@
           "vx": 0.03295190632343292,
           "vy": 1.5131163597106934,
           "spin": 4.287318229675293,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.23751091212034225
       },
@@ -638,7 +1142,21 @@
           "vx": 2.0150134563446045,
           "vy": 0.5437658429145813,
           "spin": -1.4829049110412598,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -651,7 +1169,21 @@
           "vx": -0.015013573691248894,
           "vy": 1.4562339782714844,
           "spin": 4.249753475189209,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.2952502593398094
       },
@@ -668,7 +1200,21 @@
           "vx": 2.059197425842285,
           "vy": 0.5984086394309998,
           "spin": -1.4205191135406494,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -681,7 +1227,21 @@
           "vx": -0.059197958558797836,
           "vy": 1.4015913009643555,
           "spin": 4.207158088684082,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.3519962206482887
       },
@@ -698,7 +1258,21 @@
           "vx": 2.099508285522461,
           "vy": 0.6505127549171448,
           "spin": -1.3513070344924927,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -711,7 +1285,21 @@
           "vx": -0.09950832277536392,
           "vy": 1.3494869470596313,
           "spin": 4.160978317260742,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.4076313450932503
       },
@@ -728,7 +1316,21 @@
           "vx": 2.135974884033203,
           "vy": 0.6999138593673706,
           "spin": -1.2767747640609741,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -741,7 +1343,21 @@
           "vx": -0.13597582280635834,
           "vy": 1.3000860214233398,
           "spin": 4.11255407333374,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.4620676636695862
       },
@@ -758,7 +1374,21 @@
           "vx": 2.1687252521514893,
           "vy": 0.7465586066246033,
           "spin": -1.1982663869857788,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -771,7 +1401,21 @@
           "vx": -0.1687251627445221,
           "vy": 1.2534410953521729,
           "spin": 4.0630693435668945,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.51524418592453
       },
@@ -788,7 +1432,21 @@
           "vx": 2.1979472637176514,
           "vy": 0.7904820442199707,
           "spin": -1.116935133934021,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "sign": {
           "id": {
@@ -801,7 +1459,21 @@
           "vx": -0.19794747233390808,
           "vy": 1.2095173597335815,
           "spin": 4.013513565063477,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "relative": 0.5671229660511017
       }
@@ -820,7 +1492,21 @@
           "vx": 2.1979472637176514,
           "vy": 0.7904820442199707,
           "spin": -1.116935133934021,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         {
           "id": {
@@ -833,7 +1519,21 @@
           "vx": -0.19794747233390808,
           "vy": 1.2095173597335815,
           "spin": 4.013513565063477,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       ],
       "released": [
@@ -848,7 +1548,21 @@
           "vx": 2.1979472637176514,
           "vy": 0.7904820442199707,
           "spin": -1.116935133934021,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "carriage",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         {
           "id": {
@@ -861,7 +1575,21 @@
           "vx": -0.19794747233390808,
           "vy": 1.2095173597335815,
           "spin": 4.013513565063477,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "sign",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       ],
       "p0": {
@@ -897,7 +1625,21 @@
         "vx": 0,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "cyan comet",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       },
       {
         "id": {
@@ -910,7 +1652,21 @@
         "vx": 0,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "amber comet",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       }
     ],
     "seam": {
@@ -958,7 +1714,21 @@
         "vx": 0.020000005140900612,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "cyan comet",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       },
       {
         "id": {
@@ -971,7 +1741,21 @@
         "vx": 0.02000000700354576,
         "vy": 0,
         "spin": 0,
-        "sleeping": false
+        "sleeping": false,
+        "mass": {
+          "mass": 1,
+          "inertia": 0.1666666716337204,
+          "centre": {
+            "frame": {
+              "local": {
+                "role": "amber comet",
+                "life": 1
+              }
+            },
+            "x": 0,
+            "y": 0
+          }
+        }
       }
     ],
     "paths": [
@@ -988,7 +1772,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1001,7 +1799,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1017,7 +1829,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1030,7 +1856,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1046,7 +1886,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1059,7 +1913,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1075,7 +1943,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1088,7 +1970,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1104,7 +2000,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1117,7 +2027,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1133,7 +2057,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1146,7 +2084,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1162,7 +2114,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1175,7 +2141,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1191,7 +2171,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1204,7 +2198,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1220,7 +2228,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1233,7 +2255,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1249,7 +2285,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1262,7 +2312,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1278,7 +2342,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1291,7 +2369,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1307,7 +2399,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1320,7 +2426,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1336,7 +2456,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1349,7 +2483,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1365,7 +2513,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1378,7 +2540,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1394,7 +2570,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1407,7 +2597,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1423,7 +2627,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1436,7 +2654,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1452,7 +2684,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1465,7 +2711,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1481,7 +2741,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1494,7 +2768,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1510,7 +2798,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1523,7 +2825,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1539,7 +2855,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1552,7 +2882,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1568,7 +2912,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1581,7 +2939,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1597,7 +2969,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1610,7 +2996,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1626,7 +3026,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1639,7 +3053,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1655,7 +3083,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1668,7 +3110,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1684,7 +3140,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1697,7 +3167,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1713,7 +3197,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1726,7 +3224,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1742,7 +3254,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1755,7 +3281,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1771,7 +3311,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1784,7 +3338,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1800,7 +3368,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1813,7 +3395,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1829,7 +3425,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1842,7 +3452,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1858,7 +3482,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1871,7 +3509,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1887,7 +3539,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1900,7 +3566,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1916,7 +3596,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1929,7 +3623,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1945,7 +3653,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1958,7 +3680,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -1974,7 +3710,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -1987,7 +3737,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2003,7 +3767,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2016,7 +3794,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2032,7 +3824,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2045,7 +3851,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2061,7 +3881,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2074,7 +3908,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2090,7 +3938,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2103,7 +3965,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2119,7 +3995,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2132,7 +4022,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2148,7 +4052,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2161,7 +4079,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2177,7 +4109,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2190,7 +4136,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2206,7 +4166,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2219,7 +4193,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2235,7 +4223,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2248,7 +4250,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       },
       {
@@ -2264,7 +4280,21 @@
           "vx": -1.9800000190734863,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "cyan comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         },
         "amber": {
           "id": {
@@ -2277,7 +4307,21 @@
           "vx": 2.0199999809265137,
           "vy": 0,
           "spin": 0,
-          "sleeping": false
+          "sleeping": false,
+          "mass": {
+            "mass": 1,
+            "inertia": 0.1666666716337204,
+            "centre": {
+              "frame": {
+                "local": {
+                  "role": "amber comet",
+                  "life": 1
+                }
+              },
+              "x": 0,
+              "y": 0
+            }
+          }
         }
       }
     ],

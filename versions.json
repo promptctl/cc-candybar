@@ -2,95 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1403",
-      "ref": "refs/pull/1403/merge",
-      "sha": "cebe5db01975e60e1121d461c93bb0ce2e372982",
-      "timestamp": "2026-12-30T18:33:36.983Z",
-      "commits": [
-        {
-          "sha": "cebe5db01975e60e1121d461c93bb0ce2e372982",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T18:30:37Z",
-          "message": "Merge bca1d4a74341c3ec775c70c7b61493780c987117 into ef4d5a5b43946475b055a0bb571b294627f1c791\n"
-        },
-        {
-          "sha": "bca1d4a74341c3ec775c70c7b61493780c987117",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:29:38-07:00",
-          "message": "fix(motion): verify reception orientation and carry the remaining force\n"
-        },
-        {
-          "sha": "45a144c0654dc71e58480468e4688b92658b8cc3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:20:13-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-reception\n"
-        },
-        {
-          "sha": "f81c6e59159775a9341c7990ff3de55c16bf39c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:19:58-07:00",
-          "message": "refactor(motion): carry one resolved reception into each solve\n"
-        },
-        {
-          "sha": "d627827e2c449dcfca042b42ba6809dae809eee9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:16:33-07:00",
-          "message": "refactor(motion): install native mass through one boundary\n"
-        },
-        {
-          "sha": "62c591fb4b2751ebea27311c9581cf311587993a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:14:21-07:00",
-          "message": "feat(motion): collect a parcel and account for its motion\n"
-        },
-        {
-          "sha": "e085b92313914424613739963e93908b32e616d1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:04:27-07:00",
-          "message": "refactor(motion): share the reception witness check\n"
-        },
-        {
-          "sha": "08cbc31cd18df82cb4776837c20342b2b2c3837d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:01:27-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-reception\n"
-        },
-        {
-          "sha": "09571de8d4ba4ac7a7c68a0fbe17467486191ab6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:01:25-07:00",
-          "message": "refactor(motion): apply impulses once before native steps\n"
-        },
-        {
-          "sha": "263ccadd1638124a4eb7c4011a0f5d4894e12043",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T10:59:13-07:00",
-          "message": "feat(motion): latch at a witnessed native encounter\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ef4d5a5b43946475b055a0bb571b294627f1c791",
-      "timestamp": "2026-12-30T18:21:17.295Z",
+      "sha": "d97ec939e9e751fac6c55dca20f0c9ccc762584b",
+      "timestamp": "2026-12-30T18:42:15.748Z",
       "commits": [
         {
-          "sha": "ef4d5a5b43946475b055a0bb571b294627f1c791",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T18:17:22Z",
-          "message": "chore(release): set `package.json` to 1.415.0\n\n## [1.415.0](https://github.com/promptctl/cc-candybar/compare/v1.414.0...v1.415.0) (2026-12-30)\n\n### Features\n\n* **motion:** fill vacant Glasswing seats from accepted claims ([#1402](https://github.com/promptctl/cc-candybar/issues/1402)) ([3c24fbb](https://github.com/promptctl/cc-candybar/commit/3c24fbb2c7823b351d82b11ebcf0692e24f0c5a8))\n"
+          "sha": "d97ec939e9e751fac6c55dca20f0c9ccc762584b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:38:57-07:00",
+          "message": "feat(motion): receive and collect a moving parcel (#1403)\n\n* feat(motion): latch at a witnessed native encounter\n\n* refactor(motion): apply impulses once before native steps\n\n* refactor(motion): share the reception witness check\n\n* feat(motion): collect a parcel and account for its motion\n\n* refactor(motion): install native mass through one boundary\n\n* refactor(motion): carry one resolved reception into each solve\n\n* fix(motion): verify reception orientation and carry the remaining force"
         }
       ]
     },

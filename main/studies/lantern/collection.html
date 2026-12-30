@@ -1,18 +1,23 @@
-<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow"></head><!-- cc-candybar:page cebe5db01975e60e1121d461c93bb0ce2e372982 studies/glasswing/footprint.html -->
+<!-- cc-candybar:page d97ec939e9e751fac6c55dca20f0c9ccc762584b studies/lantern/collection.html -->
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
-  <title>Glasswing · Blocked footprint</title>
+  <title>Lantern Relay · Parcel collection</title>
   <style>
     :root {
       color-scheme: dark;
       font:
         16px/1.5 system-ui,
         sans-serif;
-      color: #f5f4f0;
-      background: #12151a;
+      background: #141917;
+      color: #eaf2ed;
+      --mint: #75e5ca;
+      --brass: #ffc375;
+      --muted: #b9c7bc;
+      --panel: #1c2722;
+      --line: #374a42;
     }
     * {
       box-sizing: border-box;
@@ -21,200 +26,220 @@
       margin: 0;
     }
     main {
-      width: min(100% - 32px, 980px);
-      margin: 2rem auto;
-    }
-    a {
-      color: #60e2cd;
+      max-width: 1050px;
+      margin: auto;
+      padding: 25px clamp(16px, 4vw, 52px) 38px;
     }
     h1 {
-      margin: 12px 0 24px;
-      line-height: 1.1;
-      font-size: clamp(2rem, 6vw, 4rem);
+      margin: 18px 0 6px;
+      font-size: clamp(2rem, 5vw, 3.7rem);
+      letter-spacing: -0.04em;
+      line-height: 1.08;
     }
-    .study {
-      display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
-      gap: 24px;
-    }
-    .scene {
-      width: 100%;
-      aspect-ratio: 4/3;
-      background: #171d24;
-      border-radius: 12px;
-    }
-    #wing {
-      fill: #195750;
-      fill-rule: evenodd;
-      stroke: #60e2cd;
-      stroke-width: 0.035;
-    }
-    #clip {
-      clip-rule: evenodd;
-    }
-    .cover {
-      fill: #d79246;
-      fill-rule: evenodd;
-    }
-    .shutter {
-      fill: none;
-      stroke-width: 0.04;
-      stroke-linejoin: round;
-      fill-rule: evenodd;
-    }
-    .overlap {
-      stroke: #ffbf6d;
-    }
-    .touch {
-      stroke: #f0a8d7;
-      stroke-dasharray: 0.1 0.05;
-    }
-    .free {
-      stroke: #aeb8c2;
-      stroke-dasharray: 0.12 0.07;
-    }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75em;
-      padding-top: 0.3em;
-    }
-    .wing-key {
-      color: #60e2cd;
-    }
-    .cover-key {
-      color: #ffbf6d;
-    }
-    .touch-key {
-      color: #f0a8d7;
-    }
-    .controls {
-      display: grid;
-      align-content: start;
-      gap: 10px;
-      min-width: 0;
-    }
-    button,
-    select {
-      min-height: 44px;
-      padding: 10px 12px;
-      font: inherit;
-      border: 1px solid #536470;
-      border-radius: 7px;
-      color: inherit;
-      background: #202832;
-    }
-    button[aria-pressed="true"] {
-      border-color: #60e2cd;
-      color: #60e2cd;
-    }
-    fieldset {
-      margin: 0;
-      padding: 4px 12px 8px;
-      border: 1px solid #536470;
-      border-radius: 7px;
-    }
-    fieldset label {
-      display: block;
-      min-height: 29px;
-    }
-    input {
-      accent-color: #60e2cd;
-    }
-    output {
-      color: #ffcf84;
-      font-variant-numeric: tabular-nums;
-    }
-    #area {
-      font-size: 1.8rem;
+    a {
+      color: var(--mint);
     }
     p {
       margin: 0;
     }
-    .reading {
-      border-top: 1px solid #495761;
-      margin-top: 8px;
-      padding-top: 10px;
+    header p {
+      color: var(--muted);
+      margin-bottom: 22px;
+      max-width: 59ch;
+    }
+    .study {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(270px, 0.58fr);
+      gap: 14px;
+    }
+    .diagram,
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-width: 0;
+    }
+    .diagram {
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: clamp(198px, 36vw, 310px);
+      background: #101b17;
+    }
+    .legend {
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 17px;
+      padding: 10px 15px;
+      font-size: 0.91rem;
+    }
+    .legend span {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .legend i {
+      display: block;
+      width: 8px;
+      height: 8px;
+      border: 1px solid currentColor;
+    }
+    .parcel {
+      color: var(--mint);
+    }
+    .centre {
+      color: var(--brass);
+    }
+    .centre i {
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .movement {
+      padding: 0 15px 13px;
+    }
+    dl {
+      margin: 4px 0 0;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    dd {
+      margin: 0;
+      text-align: right;
+    }
+    .controls,
+    .buttons {
       display: grid;
       gap: 8px;
+      align-content: start;
     }
-    @media (max-width: 630px) {
+    .controls {
+      padding: 14px;
+    }
+    .buttons {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    button,
+    select {
+      background: #23352d;
+      border: 1px solid #526d60;
+      border-radius: 6px;
+      min-height: 44px;
+      padding: 6px 9px;
+      min-width: 0;
+      color: inherit;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled,
+    select:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    :focus-visible {
+      outline: 2px solid var(--mint);
+      outline-offset: 2px;
+    }
+    #loading,
+    #status {
+      color: var(--muted);
+    }
+    #result {
+      color: var(--brass);
+      font-weight: 650;
+    }
+    .account {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+    }
+    @media (max-width: 700px) {
       main {
-        margin: 1rem auto;
+        padding-top: 16px;
       }
       .study {
-        grid-template-columns: 1fr;
-        gap: 18px;
+        grid-template-columns: minmax(0, 1fr);
       }
     }
   </style>
   <main>
     <a href="../../studies.html">All studies</a>
-    <h1>Glasswing · Blocked footprint</h1>
+    <header><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/studies/lantern/collection.html">
+      <h1>Lantern Relay · Parcel collection</h1>
+      <p>
+        Collect the offset parcel. Then compare a strike at the new centre of
+        mass with one at the old material mark. Reset before trying the other
+        strike.
+      </p>
+    </header>
     <div class="study">
-      <div>
-        <svg
-          class="scene"
-          viewBox="-4.1 -2 8.2 5"
+      <div class="diagram">
+        <canvas
           role="img"
-          aria-label="The proposed wing footprint and the area under its shutters"
-        >
-          <defs>
-            <clipPath id="footprint"><path id="clip"></path></clipPath>
-          </defs>
-          <g transform="translate(0 1) scale(1 -1)">
-            <path id="wing"></path>
-            <g id="mask" clip-path="url(#footprint)"></g>
-            <g id="shutters"></g>
-          </g>
-        </svg>
-        <p class="legend">
-          <span class="wing-key">Wing</span
-          ><span class="cover-key">Blocked area</span
-          ><span class="touch-key">Touch</span>
-        </p>
+          aria-label="Accepted parcel and collector poses, with the collector’s centre of mass and material origin marked"
+        ></canvas>
+        <div class="legend">
+          <span class="parcel"><i></i> Parcel</span>
+          <span class="centre"><i></i> Centre of mass</span>
+          <span><i></i> Old material mark</span>
+        </div>
+        <dl class="movement">
+          <dt>Collector mass</dt>
+          <dd id="mass">—</dd>
+          <dt>Central inertia</dt>
+          <dd id="inertia">—</dd>
+          <dt>Centre speed along x</dt>
+          <dd id="speed">—</dd>
+          <dt>Spin</dt>
+          <dd id="spin">—</dd>
+          <dt>Local centre (x, y)</dt>
+          <dd id="centre">—</dd>
+          <dt>Old mark velocity (x, y)</dt>
+          <dd id="mark-speed">—</dd>
+        </dl>
       </div>
       <div class="controls">
-        <p id="loading" role="status">Loading the footprint study…</p>
-        <label for="trial">Footprint trial</label>
+        <p id="loading" role="status">Loading the collection study…</p>
+        <label for="trial">Trial</label>
         <select id="trial" disabled></select>
-        <fieldset id="ends">
-          <legend>Shutters</legend>
-          <label
-            ><input id="left" type="checkbox" checked disabled /> Left
-            shutter</label
-          >
-          <label
-            ><input id="right" type="checkbox" checked disabled /> Right
-            shutter</label
-          >
-          <label
-            ><input id="duplicate" type="checkbox" disabled /> Duplicate left
-            shutter</label
-          >
-        </fieldset>
-        <label
-          ><input id="touch" type="checkbox" disabled /> Block if shutters
-          touch</label
-        >
-        <button id="reverse" type="button" aria-pressed="false" disabled>
-          Reverse contour rows
-        </button>
-        <div class="reading">
-          <p>
-            Blocked area in m²<br /><output
-              id="area"
-              for="trial left right duplicate"
-            ></output>
-          </p>
-          <p>Overlapping shutters <span id="names"></span></p>
-          <p>Touching shutters <span id="contact"></span></p>
-          <p>Passage <output id="permission" for="trial touch"></output></p>
+        <div class="buttons">
+          <button id="receive" type="button" disabled>Advance 100 ms</button>
+          <button id="reset" type="button" disabled>Reset trial</button>
+        </div>
+        <button id="retry" type="button" disabled>Retry collection</button>
+        <div class="buttons">
+          <button id="strike-centre" type="button" disabled>
+            Strike centre
+          </button>
+          <button id="strike-mark" type="button" disabled>
+            Strike old mark
+          </button>
+        </div>
+        <p id="status" role="status"></p>
+        <div class="account">
+          <p id="result" aria-live="polite">—</p>
+          <dl>
+            <dt>Parcel</dt>
+            <dd id="parcel">—</dd>
+            <dt>Meeting time</dt>
+            <dd id="time">—</dd>
+            <dt>Mass debited from parcel</dt>
+            <dd id="debit">—</dd>
+            <dt>Tick · revision</dt>
+            <dd id="stamp">—</dd>
+            <dt>Owed intervals</dt>
+            <dd id="owed">—</dd>
+          </dl>
         </div>
       </div>
     </div>
   </main>
-  <script type="module" src="./app/footprint-view.js?v=cebe5db01975"></script>
+  <script type="module" src="./app/rapier-lantern-collection-view.js?v=d97ec939e9e7"></script>
 <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.
@@ -224,7 +249,7 @@
   var SITE = SITE_ROOT.slice(0, -1);
   var MANIFEST_URL = "/cc-candybar/versions.json";
   var INDEX_URL = "/cc-candybar/_versions/";
-  var CURRENT = "pr-1403";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
