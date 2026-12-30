@@ -1,4 +1,5 @@
 import {
+  compareRatios,
   fraction,
   ratio,
   rootRatio,
@@ -12,6 +13,8 @@ import { common, coordinates, pointAlong } from "./planar.js";
 type Plane = symbol | "world";
 type Tangent = readonly [x: number, y: number];
 type Coordinates = ReturnType<typeof coordinates>;
+type KnotsIn<F extends Plane> = ReadonlyArray<PathKnot<NoInfer<F>>>;
+type Scale<F extends Plane> = NoInfer<F extends "world" ? 1 : number>;
 
 export interface PathKnot<F extends Plane, I extends symbol = symbol> {
   readonly id: I;
@@ -36,11 +39,25 @@ interface CapturedKnot<F extends Plane, I extends symbol> extends PathKnot<
   readonly local: Coordinates;
 }
 
+export interface ClosedPathSample<
+  F extends Plane,
+  I extends symbol = symbol,
+> extends PathSample<F, I> {
+  readonly left: Tangent;
+}
+
+export interface ClosedPolyline<
+  F extends Plane,
+  I extends symbol = symbol,
+> extends Polyline<F, I> {
+  readonly sample: (distance: Quantity<"m">) => ClosedPathSample<F, I>;
+}
+
 interface Span<F extends Plane, I extends symbol> {
   readonly prefix: Ratio;
   readonly length: Ratio;
-  readonly start: number;
-  readonly end: number;
+  readonly start: Ratio;
+  readonly end: Ratio;
   readonly from: Point<F>;
   readonly to: Point<F>;
   readonly reading: Omit<PathSample<F, I>, "at">;
@@ -52,6 +69,10 @@ function sum([a, b]: Ratio, [c, d]: Ratio): Ratio {
   return [a * (scale / b) + c * (scale / d), scale];
 }
 
+function samePlace([x, y, z]: Coordinates, [a, b, c]: Coordinates) {
+  return x * c === a * z && y * c === b * z;
+}
+
 function extent(
   [ax, ay, az]: Coordinates,
   [bx, by, bz]: Coordinates,
@@ -61,7 +82,6 @@ function extent(
   const x = bx * (scale / bz) - ax * (scale / az);
   const y = by * (scale / bz) - ay * (scale / az);
   const square = squaredLength(x, y);
-  if (!square) return undefined;
   const length = rootRatio(square * m * m, (scale * n) ** 2n);
   const unit = (axis: bigint) => {
     const magnitude = rootRatio(axis ** 2n, square);
@@ -72,30 +92,54 @@ function extent(
 
 function place<F extends Plane, I extends symbol>(
   span: Span<F, I>,
-  distance: number,
+  distance: Ratio,
 ) {
-  if (distance === span.start) return span.from;
-  if (distance === span.end) return span.to;
+  if (compareRatios(distance, span.start) === 0) return span.from;
+  if (compareRatios(distance, span.end) === 0) return span.to;
 
   // A displayed station selects the authored knot. Travel between knots
-  // uses the actual measured span and its exact cumulative prefix.
-  const [a, b] = fraction(distance);
+  // uses the actual measured span and its exact cumulative prefix. A
+  // wrapped phase within an endpoint's rounding interval keeps its span.
+  const [a, b] = distance;
   const [c, d] = span.prefix;
   const [x, y] = span.length;
-  return pointAlong(span.from, span.to, [(a * d - b * c) * y, b * d * x]);
+  const into = (a * d - b * c) * y;
+  const whole = b * d * x;
+  if (into <= 0n) return span.from;
+  if (into >= whole) return span.to;
+  return pointAlong(span.from, span.to, [into, whole]);
 }
 
-/** Measure travel along a supplied path in metres. An exact join uses its
- * outgoing span. The last point keeps its last incoming span. */
-export function polyline<
-  const F extends Plane,
-  const Knots extends ReadonlyArray<PathKnot<NoInfer<F>>>,
->(
+function captureKnots<const F extends Plane, const K extends KnotsIn<F>>(
   frame: F,
-  knots: Knots,
-  metresPerUnit?: NoInfer<F extends "world" ? 1 : number>,
-): Polyline<F, Knots[number]["id"]> {
-  type I = Knots[number]["id"];
+  knots: K,
+) {
+  type I = K[number]["id"];
+  const names = new Set<I>();
+  const selected: Array<CapturedKnot<F, I>> = [];
+  for (let i = 0; i < knots.length; i++) {
+    const knot: K[number] | undefined = knots[i];
+    if (!knot) throw RangeError("expected an ordered path knot");
+    const { id, at } = knot;
+    if (typeof id !== "symbol" || names.has(id))
+      throw RangeError("expected a distinct path knot name");
+    names.add(id);
+    const point = Object.freeze(capturePoint(frame, at));
+    const local = coordinates(point);
+    const previous = selected.at(-1);
+    if (!previous || !samePlace(previous.local, local))
+      selected.push({ id, at: point, local });
+  }
+  return selected;
+}
+
+function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
+  frame: F,
+  knots: K,
+  metresPerUnit: Scale<F> | undefined,
+  closed: boolean,
+) {
+  type I = K[number]["id"];
   if (typeof frame !== "symbol" && frame !== "world")
     throw RangeError("expected a planar frame");
   const scale = metresPerUnit === undefined ? 1 : metresPerUnit;
@@ -104,67 +148,109 @@ export function polyline<
   if (frame === "world" && scale !== 1)
     throw RangeError("world coordinates already use metres");
   const factor = fraction(scale);
-  const names = new Set<I>();
-  const spans: Array<Span<F, I>> = [];
-  let from: CapturedKnot<F, I> | undefined;
-  let prefix: Ratio = zero;
-  let start = 0;
-
-  for (let i = 0; i < knots.length; i++) {
-    const knot: Knots[number] | undefined = knots[i];
-    if (!knot) throw RangeError("expected an ordered path knot");
-    const { id, at } = knot;
-    if (typeof id !== "symbol" || names.has(id))
-      throw RangeError("expected a distinct path knot name");
-    names.add(id);
-    const point = Object.freeze(capturePoint(frame, at));
-    const to = { id, at: point, local: coordinates(point) };
-    if (from) {
-      const span = extent(from.local, to.local, factor);
-      if (!span) continue;
-      if (!Number.isFinite(span.length) || span.length <= 0)
-        throw RangeError("unrepresentable path span");
-      const length = fraction(span.length);
-      const next = sum(prefix, length);
-      const end = ratio(...next);
-      if (!Number.isFinite(end) || end <= start)
-        throw RangeError("unrepresentable path station");
-      spans.push({
-        prefix,
-        length,
-        start,
-        end,
-        from: from.at,
-        to: to.at,
-        reading: {
-          tangent: span.tangent,
-          span: Object.freeze({ from: from.id, to: to.id }),
-        },
-      });
-      prefix = next;
-      start = end;
-    }
-    from = to;
+  const selected = captureKnots(frame, knots);
+  const first = selected[0];
+  if (!first || selected.length < 2)
+    throw RangeError("expected a nonempty path span");
+  if (closed) {
+    if (samePlace(first.local, selected.at(-1)!.local)) selected.pop();
+    selected.push(first);
   }
-  const last = spans.at(-1);
-  if (!last) throw RangeError("expected a nonempty path span");
-  return Object.freeze({
-    length: Object.freeze({ unit: "m" as const, value: last.end }),
-    sample(distance: Quantity<"m">) {
-      const metres = inUnit("m", distance);
-      if (metres < 0 || metres > last.end)
-        throw RangeError("distance outside the path");
+
+  const spans: Array<Span<F, I>> = [];
+  let from = first;
+  let prefix: Ratio = zero;
+  let station: Ratio = zero;
+  let metres = 0;
+  for (let i = 1; i < selected.length; i++) {
+    const to = selected[i]!;
+    const measured = extent(from.local, to.local, factor);
+    if (!Number.isFinite(measured.length) || measured.length <= 0)
+      throw RangeError("unrepresentable path span");
+    const length = fraction(measured.length);
+    const next = sum(prefix, length);
+    const end = ratio(...next);
+    if (!Number.isFinite(end) || end <= metres)
+      throw RangeError("unrepresentable path station");
+    const boundary = fraction(end);
+    spans.push({
+      prefix,
+      length,
+      start: station,
+      end: boundary,
+      from: from.at,
+      to: to.at,
+      reading: {
+        tangent: measured.tangent,
+        span: Object.freeze({ from: from.id, to: to.id }),
+      },
+    });
+    from = to;
+    prefix = next;
+    station = boundary;
+    metres = end;
+  }
+  return {
+    length: Object.freeze({ unit: "m" as const, value: metres }),
+    period: station,
+    at(distance: Ratio) {
       let left = 0;
       let right = spans.length - 1;
       while (left < right) {
         const middle = Math.floor((left + right) / 2);
-        if (metres < spans[middle]!.end) right = middle;
+        if (compareRatios(distance, spans[middle]!.end) < 0) right = middle;
         else left = middle + 1;
       }
       const span = spans[left]!;
+      return { at: place(span, distance), ...span.reading };
+    },
+  };
+}
+
+/** Measure travel along a supplied path in metres. An exact join uses its
+ * outgoing span. The last point keeps its last incoming span. */
+export function polyline<const F extends Plane, const K extends KnotsIn<F>>(
+  frame: F,
+  knots: K,
+  metresPerUnit?: Scale<F>,
+): Polyline<F, K[number]["id"]> {
+  const path = pathLayout(frame, knots, metresPerUnit, false);
+  return Object.freeze({
+    length: path.length,
+    sample(distance: Quantity<"m">) {
+      const metres = inUnit("m", distance);
+      if (metres < 0 || metres > path.length.value)
+        throw RangeError("distance outside the path");
+      return Object.freeze(path.at(fraction(metres)));
+    },
+  });
+}
+
+function wrap([distance, scale]: Ratio, [length, unit]: Ratio): Ratio {
+  const lap = scale * length;
+  const remainder = (distance * unit) % lap;
+  return [remainder < 0n ? remainder + lap : remainder, scale * unit];
+}
+
+/** Follow one periodic path. The first authored knot defines the seam. */
+export function closedPolyline<
+  const F extends Plane,
+  const K extends KnotsIn<F>,
+>(
+  frame: F,
+  knots: K,
+  metresPerUnit?: Scale<F>,
+): ClosedPolyline<F, K[number]["id"]> {
+  const path = pathLayout(frame, knots, metresPerUnit, true);
+  return Object.freeze({
+    length: path.length,
+    sample(distance: Quantity<"m">) {
+      const phase = wrap(fraction(inUnit("m", distance)), path.period);
+      const point = path.at(phase);
+      const [x, y] = point.tangent;
       return Object.freeze({
-        at: place(span, metres),
-        ...span.reading,
+        ...point,
+        left: Object.freeze([y ? -y : 0, x] as const),
       });
     },
   });

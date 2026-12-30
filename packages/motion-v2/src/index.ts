@@ -72,7 +72,10 @@ export { signedDistance, nearest, type Nearest } from "./rim.js";
 export { firstExit, type MaterialExit } from "./ray-exit.js";
 export {
   polyline,
+  closedPolyline,
   type Polyline,
+  type ClosedPolyline,
+  type ClosedPathSample,
   type PathKnot,
   type PathSample,
 } from "./path.js";
