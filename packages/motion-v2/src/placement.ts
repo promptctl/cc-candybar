@@ -2,7 +2,7 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
-import { capture, scalePoint, translate } from "./planar.js";
+import { capture, linearCombination } from "./planar.js";
 import {
   checkBearing,
   directionalSource,
@@ -49,10 +49,13 @@ export function materialFrame<S extends symbol>(
   if (!(scale > 0) || !Number.isFinite(scale))
     throw RangeError("expected positive metres per unit");
   const zero = capture(frame, origin);
-  const [top, bottom] = fraction(scale);
+  const toMetres = fraction(scale);
+  const [top, bottom] = toMetres;
+  const fromMetres = [bottom, top] as const;
+  const toOrigin = [-top, bottom] as const;
   function project<F>(destination: F, at: Point<S>): Point<F> {
-    const offset = translate(frame, capturePoint(frame, at), zero, -1);
-    return scalePoint(destination, offset, top, bottom);
+    const point = capturePoint(frame, at);
+    return linearCombination(destination, point, toMetres, zero, toOrigin);
   }
   function metres(at: Point<S>) {
     return project(coordinates, at);
@@ -63,7 +66,13 @@ export function materialFrame<S extends symbol>(
   function material(point: Point<typeof coordinates>): Point<S> {
     if (point.frame !== coordinates)
       throw RangeError("foreign body coordinates");
-    return translate(frame, scalePoint(frame, point, bottom, top), zero, 1);
+    return linearCombination(
+      frame,
+      capture(coordinates, point),
+      fromMetres,
+      zero,
+      [1n, 1n],
+    );
   }
   function world(
     at: Point<S>,

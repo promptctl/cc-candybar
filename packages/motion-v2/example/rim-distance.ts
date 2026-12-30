@@ -168,3 +168,10 @@ for (const sleepers of [0, 32, 64]) {
     throw Error("the changed pane did not update exactly one reading");
   result(world.dispose());
 }
+
+// Intermediate offsets can exceed binary64 even when the selected
+// coordinate is exactly representable in both directions.
+const max = Number.MAX_VALUE;
+const scaledFrame = materialFrame(at(-max, 0), 0.5);
+same(scaledFrame.metres(at(max, 0)).x, max);
+same(scaledFrame.material(scaledFrame.local(max, 0)).x, max);
