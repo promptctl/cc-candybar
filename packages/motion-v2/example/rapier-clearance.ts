@@ -1,6 +1,7 @@
 import { loadRapier, type Pose } from "@promptctl/candymotion/rapier";
 import { approach, approachSource } from "./rapier-approach.js";
 import { ms } from "./drive.js";
+import { permitsPassage } from "./glasswing-shutters.js";
 import { result } from "./result.js";
 
 const fork = await loadRapier();
@@ -16,8 +17,13 @@ function physical(pose: Pose<symbol>) {
   return [x, y, vx, vy, angle, spin, sleeping];
 }
 
-function run(unrelated: number, veto: boolean, movesPeer: boolean) {
-  const t = approach(fork, unrelated, veto);
+function run(
+  unrelated: number,
+  veto: boolean,
+  movesPeer: boolean,
+  retainContact = false,
+) {
+  const t = approach(fork, { unrelated, holdFinal: veto, retainContact });
   const { world, active, state, order } = t;
   const initial = t.read();
   const read = t.read;
@@ -31,8 +37,7 @@ function run(unrelated: number, veto: boolean, movesPeer: boolean) {
     ],
     [1, 1, 0, 0],
   );
-  if (wake() !== undefined)
-    throw Error("the parked world requires work");
+  if (wake() !== undefined) throw Error("the parked world requires work");
   const quiet = t.advance(360_000);
   result(quiet);
   same(
@@ -59,11 +64,22 @@ function run(unrelated: number, veto: boolean, movesPeer: boolean) {
       one.area,
       one.activeQueries,
       one.meterReads,
+      one.otherQueries,
+      one.otherReads,
       one.driveEvaluations,
       one.nativeSteps,
       first.transfers.length,
     ],
-    [0.5, initial.activeQueries + 1, initial.meterReads + 1, 0, 0, 0],
+    [
+      0.5,
+      initial.activeQueries + 1,
+      initial.meterReads + 1,
+      initial.otherQueries,
+      initial.otherReads,
+      0,
+      0,
+      0,
+    ],
   );
   result(t.openOther());
   result(t.advance());
@@ -73,10 +89,22 @@ function run(unrelated: number, veto: boolean, movesPeer: boolean) {
       other.area,
       other.otherArea,
       other.activeQueries,
+      other.meterReads,
+      other.otherQueries,
+      other.otherReads,
       other.driveEvaluations,
       other.nativeSteps,
     ],
-    [0.5, 0, one.activeQueries, 0, 0],
+    [
+      0.5,
+      0,
+      one.activeQueries,
+      one.meterReads,
+      one.otherQueries + 1,
+      one.otherReads + 1,
+      0,
+      0,
+    ],
   );
   if (movesPeer) {
     result(t.kickPeer());
@@ -139,12 +167,7 @@ function run(unrelated: number, veto: boolean, movesPeer: boolean) {
       ],
     );
     same(
-      [
-        world.time.tick,
-        wake(),
-        world.time.remainder,
-        world.time.backlog,
-      ],
+      [world.time.tick, wake(), world.time.remainder, world.time.backlog],
       clock,
     );
     result(t.retryRight());
@@ -157,6 +180,15 @@ function run(unrelated: number, veto: boolean, movesPeer: boolean) {
   )
     throw Error("permission did not request the next eligible solve");
   same(read().driveEvaluations, 0);
+  const opened = result(world.read(active)).coverage;
+  same(
+    [
+      opened.touching.length,
+      permitsPassage(opened, "allow"),
+      permitsPassage(opened, "hold"),
+    ],
+    [retainContact ? 1 : 0, true, !retainContact],
+  );
   const next = t.advance();
   result(next);
   const final = read();
@@ -196,3 +228,4 @@ for (const unrelated of [0, 32, 64]) {
   for (const movesPeer of [false, true])
     same(run(unrelated, true, movesPeer), run(unrelated, false, movesPeer));
 }
+same(run(0, true, true, true), run(0, false, true, true));

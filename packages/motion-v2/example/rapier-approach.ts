@@ -17,7 +17,13 @@ import {
   type BodyImpulse,
 } from "@promptctl/candymotion/rapier";
 import { step } from "./drive.js";
-import { aperture, leftShutter, rightShutter } from "./glasswing-shutters.js";
+import {
+  aperture,
+  leftShutter,
+  permitsPassage,
+  rectangle,
+  rightShutter,
+} from "./glasswing-shutters.js";
 import { counted, nativeCost } from "./rapier-counters.js";
 import { result } from "./result.js";
 
@@ -26,42 +32,60 @@ interface ApertureReading<R extends symbol> {
   readonly shutters: Selection<R>;
   readonly coverage: FootprintCoverage<symbol>;
 }
+interface ApertureWork {
+  queries: number;
+  readings: number;
+}
 
 function apertureAt<W extends symbol, R extends symbol>(
-  draft: Pick<Additions<W>, "admit">,
+  draft: Pick<Additions<W>, "admit" | "install" | "derive">,
   footprint: Region<R>,
   shutters: Selection<R>,
-  measured: () => void,
+  work: ApertureWork,
 ) {
   function sample(shutters: Selection<R>): ApertureReading<R> {
     const captured = Object.freeze(shutters.slice());
-    measured();
+    work.queries++;
     return Object.freeze({
       shutters: captured,
       coverage: footprintCoverage(footprint, captured),
     });
   }
-  return draft.admit((): Location<ApertureReading<R>, Selection<R>> => {
-    let current = sample(shutters);
-    return {
-      read: () => current,
-      retain() {
-        const reading = current;
-        return () => reading;
-      },
-      prepare(next) {
-        const reading = sample(next);
-        return {
-          read: () => reading,
-          publish() {
-            current = reading;
-            return undefined;
-          },
-        };
-      },
-      retire: () => undefined,
-    };
-  });
+  const opening = draft.admit(
+    (): Location<ApertureReading<R>, Selection<R>> => {
+      let current = sample(shutters);
+      return {
+        read: () => current,
+        retain() {
+          const reading = current;
+          return () => reading;
+        },
+        prepare(next) {
+          const reading = sample(next);
+          return {
+            read: () => reading,
+            publish() {
+              current = reading;
+              return undefined;
+            },
+          };
+        },
+        retire: () => undefined,
+      };
+    },
+  );
+  const meter = draft.install({ id: Symbol("blockage meter"), initial: 0 });
+  draft.derive(
+    meter,
+    (coverage: FootprintCoverage<symbol>) => {
+      work.readings++;
+      return coverage.blockedArea();
+    },
+    ["coverage"],
+    { coverage: accepted(opening, (reading) => reading.coverage, Object.is) },
+    (coverage) => coverage,
+  );
+  return [opening, meter] as const;
 }
 
 const force = 4;
@@ -69,15 +93,17 @@ export const approachSource = "Last shutter cleared";
 
 export function approach(
   fork: Parameters<typeof counted>[0],
-  unrelated = 0,
-  holdFinal = true,
+  { unrelated = 0, holdFinal = true, retainContact = false } = {},
 ) {
   const world = createTimedWorld(Symbol("wing approach"), step);
   const geometry = aperture(Symbol("proposed wing footprint"), "ends");
-  const [left, right] = geometry.obstacles;
-  function initial() {
-    return [left!, right!] as const;
-  }
+  const initial = geometry.obstacles.slice(0, 2);
+  const selected = retainContact
+    ? [
+        ...initial,
+        geometry.shutter(Symbol("Guide rail"), rectangle(3, 0.25, 3.5, 0.75)),
+      ]
+    : initial;
   const cost = nativeCost();
   const wing: Body = {
     id: Symbol("Wing"),
@@ -93,22 +119,16 @@ export function approach(
     shape: { kind: "box", halfWidth: 0.5, halfHeight: 0.5 },
     motion: { kind: "dynamic", density: 1 },
   };
-  let activeQueries = 0,
-    otherQueries = 0,
-    meterReads = 0,
-    otherReads = 0,
-    driveEvaluations = 0,
+  const activeWork = { queries: 0, readings: 0 };
+  const otherWork = { queries: 0, readings: 0 };
+  let driveEvaluations = 0,
     deliveries = 0;
-  const [active, other, state, port] = result(
+  const [active, meter, other, otherMeter, state, port] = result(
     world.edit(
       (draft) =>
         [
-          apertureAt(draft, geometry.footprint, initial(), () => {
-            activeQueries++;
-          }),
-          apertureAt(draft, geometry.footprint, initial(), () => {
-            otherQueries++;
-          }),
+          ...apertureAt(draft, geometry.footprint, selected, activeWork),
+          ...apertureAt(draft, geometry.footprint, initial, otherWork),
           ...assembly(
             draft,
             { ...fork, ...counted(fork, () => cost) },
@@ -122,48 +142,18 @@ export function approach(
   );
   const order = result(
     world.install({
-      id: Symbol("accepted arrival permission"),
+      id: Symbol("right shutter opening"),
       initial: false,
     }),
   );
   for (let i = 0; i < unrelated; i++)
     result(world.install({ id: Symbol(), initial: i }));
-  const meter = result(
-    world.install({ id: Symbol("active blockage meter"), initial: 0 }),
-  );
-  const otherMeter = result(
-    world.install({ id: Symbol("other blockage meter"), initial: 0 }),
-  );
   const readFrame = () => result(world.read(state));
   const wingId = readFrame().member(wing.id)!;
   const peerId = readFrame().member(peer.id)!;
 
   result(
     world.edit((draft) => {
-      draft.derive(
-        meter,
-        (coverage: FootprintCoverage<symbol>) => {
-          meterReads++;
-          return coverage.blockedArea();
-        },
-        ["reading"],
-        {
-          reading: accepted(active, (gate) => gate.coverage, Object.is),
-        },
-        (reading) => reading,
-      );
-      draft.derive(
-        otherMeter,
-        (coverage: FootprintCoverage<symbol>) => {
-          otherReads++;
-          return coverage.blockedArea();
-        },
-        ["reading"],
-        {
-          reading: accepted(other, (gate) => gate.coverage, Object.is),
-        },
-        (reading) => reading,
-      );
       draft.contribute(
         port,
         { source: approachSource, decide: () => "once" },
@@ -175,9 +165,8 @@ export function approach(
         }),
         ["permitted"],
         {
-          permitted: accepted(
-            active,
-            (gate) => gate.coverage.overlapping.length === 0,
+          permitted: accepted(active, (gate) =>
+            permitsPassage(gate.coverage, "allow"),
           ),
         },
         (permitted) => {
@@ -194,7 +183,7 @@ export function approach(
       role: "shutters",
       accepts: (
         reading: ApertureReading<typeof geometry.footprint.representation>,
-      ) => reading.coverage.overlapping.length !== 0,
+      ) => !permitsPassage(reading.coverage, "allow"),
     },
   ] as const;
   let veto = holdFinal
@@ -225,10 +214,10 @@ export function approach(
       driveEvaluations: driveEvaluations - waiting,
       nativeSteps: cost.steps - rested,
       deliveries,
-      activeQueries,
-      otherQueries,
-      meterReads,
-      otherReads,
+      activeQueries: activeWork.queries,
+      otherQueries: otherWork.queries,
+      meterReads: activeWork.readings,
+      otherReads: otherWork.readings,
     };
   }
   function without(id: symbol) {
@@ -240,7 +229,7 @@ export function approach(
     const remaining = without(rightShutter);
     return world.edit((draft) => {
       draft.set(active, remaining);
-      draft.set(order, remaining.length === 0);
+      draft.set(order, true);
     });
   }
   return {

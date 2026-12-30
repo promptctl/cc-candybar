@@ -1,9 +1,25 @@
-import { materialFrame, type Obstacle } from "@promptctl/candymotion";
+import {
+  materialFrame,
+  type FootprintCoverage,
+  type Obstacle,
+} from "@promptctl/candymotion";
 import { packedRegion } from "./glasswing-pane.js";
 
 export const leftShutter = Symbol("Left shutter");
 export const rightShutter = Symbol("Right shutter");
 export const duplicateShutter = Symbol("Duplicate left shutter");
+
+export function permitsPassage(
+  {
+    overlapping,
+    touching,
+  }: Pick<FootprintCoverage<symbol>, "overlapping" | "touching">,
+  contact: "allow" | "hold",
+) {
+  return (
+    overlapping.length === 0 && (contact === "allow" || touching.length === 0)
+  );
+}
 
 export function rectangle(
   left: number,

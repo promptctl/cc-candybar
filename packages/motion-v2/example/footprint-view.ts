@@ -3,6 +3,7 @@ import {
   aperture,
   duplicateShutter,
   leftShutter,
+  permitsPassage,
   rightShutter,
   trials,
 } from "./glasswing-shutters.js";
@@ -64,9 +65,10 @@ function mount(doc: Document) {
   }
 
   function paintPermission() {
-    const permitted =
-      !coverage.overlapping.length &&
-      (!touching.checked || !coverage.touching.length);
+    const permitted = permitsPassage(
+      coverage,
+      touching.checked ? "hold" : "allow",
+    );
     permission.value = permitted ? "Clear" : "Blocked";
   }
   function labels(ids: readonly symbol[]) {
