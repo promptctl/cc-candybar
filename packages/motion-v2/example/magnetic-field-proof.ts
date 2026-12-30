@@ -108,6 +108,9 @@ const field = placedVectorField(pose, "T", (at, time) => {
   calls++;
   return {
     frame: at.frame,
+    get then(): never {
+      throw Error("valid samples do not use a then property");
+    },
     get x() {
       scratch.value = at.x + time.value / 10;
       return scratch;

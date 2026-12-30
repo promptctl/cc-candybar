@@ -165,6 +165,11 @@ export {
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
 export {
+  placedVectorField,
+  type LocalVector,
+  type VectorFieldPlacement,
+} from "./vector-field.js";
+export {
   additiveField,
   type AdditiveSource,
   type Superposed,
@@ -182,11 +187,8 @@ export {
   materialFrame,
   mountedSource,
   plateFrame,
-  placedVectorField,
   pointVelocity,
   worldPoint,
-  type LocalVector,
-  type VectorFieldPlacement,
   type Velocity,
   type RigidMotion,
 } from "./placement.js";

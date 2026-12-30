@@ -159,6 +159,15 @@ assert.throws(() => motion.sampleField(
   {frame:"world",x:0,y:0},
   {unit:"simulation tick",value:0},
 ), /expected a world vector/);
+const origin = {frame:"world",x:0,y:0};
+const localFrame = Symbol("local axes");
+const localSource = motion.placedVectorField(
+  {frame:localFrame,origin,angle:0}, "T",
+  () => runInNewContext('Promise.reject(new Error("late local rejection"))'),
+);
+assert.throws(() => motion.sampleField(localSource, origin, {
+  unit:"simulation tick",value:0,
+}), /expected a vector in this field frame/);
 `,
   });
 

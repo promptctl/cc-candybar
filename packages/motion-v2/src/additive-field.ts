@@ -1,10 +1,10 @@
+import type { Point, Tick, WorldVector } from "./description.js";
 import {
-  worldComponents,
-  type Point,
-  type Tick,
-  type WorldVector,
-} from "./description.js";
-import { fieldContext, type Field } from "./field.js";
+  fieldComponents,
+  fieldContext,
+  requireVectorUnit,
+  type Field,
+} from "./field.js";
 import { total } from "./total.js";
 
 export interface AdditiveSource<Unit extends string> {
@@ -19,30 +19,11 @@ export interface Superposed<Unit extends string> {
   readonly sources: readonly symbol[];
 }
 
-function sampledVector<Unit extends string>(
-  unit: Unit,
-  value: WorldVector<Unit>,
-) {
-  try {
-    return worldComponents(unit, value);
-  } catch (error) {
-    // Observe a rejected Promise from any realm without querying a
-    // valid vector for a then property that the field does not select.
-    try {
-      Promise.prototype.then.call(value).catch(() => undefined);
-    } catch {
-      // An ordinary malformed vector keeps its original error.
-    }
-    throw error;
-  }
-}
-
 export function additiveField<const Unit extends string>(
   unit: Unit,
   members: ReadonlyArray<AdditiveSource<NoInfer<Unit>>>,
 ): Field<Superposed<Unit> | undefined> {
-  if (typeof unit !== "string" || unit.trim() === "")
-    throw RangeError("expected a declared vector unit");
+  requireVectorUnit(unit);
   const names = new Set<symbol>();
   const sources: Array<{
     id: symbol;
@@ -67,7 +48,7 @@ export function additiveField<const Unit extends string>(
       for (const { id, sample } of sources) {
         const result = sample(at, when);
         if (result === undefined) continue;
-        const [dx, dy] = sampledVector(unit, result);
+        const [dx, dy] = fieldComponents("world", unit, result);
         x.push(dx);
         y.push(dy);
         active.push(id);
