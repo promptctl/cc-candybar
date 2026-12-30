@@ -3,6 +3,7 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 import {
   ANIMATION_GROUPS,
   PREVIEW_RATES,
+  type WindowImpactPreview,
   type WindowPreview,
 } from "../render/animations.js";
 import type { Frame } from "../render/frame.js";
@@ -20,8 +21,11 @@ export type PreviewRequest =
     }
   | { readonly target: "bar"; readonly id: string };
 
-type Preview = { readonly target: PreviewRequest["target"] } & (
-  | { kind: "impact"; playback: Omit<WindowPreview, "barRows"> }
+type Preview = {
+  readonly target: PreviewRequest["target"];
+  readonly sequence: number;
+} & (
+  | { kind: "impact"; playback: Omit<WindowImpactPreview, "barRows"> }
   | { kind: "glyph"; motion: GlyphAnimation; clock: GlyphClock; rate: number }
 );
 
@@ -35,6 +39,7 @@ interface PreviewDraw {
 // even on replay. A delayed receipt can advance only the one it sampled.
 export class AnimationPreviews {
   private readonly active = new Map<SessionId, Preview>();
+  private sequence = 0;
 
   play(session: SessionId, request: PreviewRequest): void {
     const { id, target } = request;
@@ -48,16 +53,19 @@ export class AnimationPreviews {
           ).rate
         : 1;
     const seed = hashUtf16(session);
+    const sequence = ++this.sequence;
     this.active.set(
       session,
       group.kind === "impact"
         ? {
             target,
+            sequence,
             kind: "impact",
             playback: { id, seed, rate },
           }
         : {
             target,
+            sequence,
             kind: "glyph",
             motion: group.examples[id]!.motion,
             clock: { kind: "ready", seed },
@@ -103,11 +111,14 @@ export class AnimationPreviews {
         ? animationOpen
         : !frame.rows.some((row) => row.kind === "menu");
     if (!here || !barRows.length) return { frame, accept: accept() };
+    const { sequence } = request;
     if (request.kind === "impact")
       return {
         frame,
         window:
-          renderer === "webkit" ? { ...request.playback, barRows } : undefined,
+          renderer === "webkit"
+            ? { kind: "impact", sequence, ...request.playback, barRows }
+            : undefined,
         accept: accept(),
       };
 
@@ -121,6 +132,7 @@ export class AnimationPreviews {
     });
     return {
       frame: { ...drawn.frame, rows },
+      window: renderer === "webkit" ? { kind: "glyph", sequence } : undefined,
       accept:
         next === clock
           ? undefined

@@ -26,7 +26,8 @@ private final class RelatedPanel {
     private let display: PanelDisplay
     var web: WKWebView? { placement.web }
     var failed = false
-    var ready = false
+    private(set) var ready = false
+    private var exposure: PanelExposureWatch?
     private var refresh: FrameRequests?
     // The last image can outlive the clock while the controls repaint.
     var canvas: MetalCanvas? {
@@ -47,9 +48,14 @@ private final class RelatedPanel {
     }
     @available(macOS 14.0, *)
     func nextFrame(in view: WKWebView, reply: @escaping (Double?) -> Void) {
-        guard ready, view.window?.isVisible == true else {
+        guard ready, let window = view.window, window.isVisible else {
             endFrames()
             canvas = nil
+            reply(nil)
+            return
+        }
+        guard window.occlusionState.contains(.visible) else {
+            endFrames()
             reply(nil)
             return
         }
@@ -57,11 +63,19 @@ private final class RelatedPanel {
         refresh = frames
         frames.next(reply)
     }
+    func becomeReady(in window: NSWindow?, send: @escaping (Bool, @escaping () -> Void) -> Void) {
+        ready = true
+        guard let window, window.isVisible else { return }
+        let watch = PanelExposureWatch(window: window, read: { window.occlusionState.contains(.visible) }, send: send)
+        exposure = watch
+        watch.update()
+    }
     func endFrames() {
         refresh?.stop()
         refresh = nil
     }
     func leave() {
+        exposure = nil
         endFrames()
         canvas = nil
         ready = false
@@ -253,13 +267,34 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             // [LAW:no-silent-failure] Ready follows the session's own drawing,
             // which only a document in the display can make.
             guard let child = panel.web else { return lost(source, "The bar was ready with no document in the display") }
-            deliver(message(.ready), onError: { self.lost(source, $0) }) { self.display.acceptsInput(child) }
-            panel.ready = true
+            // [LAW:no-ambient-temporal-coupling] The ordered-in window's
+            // initial exposure reaches the opener before ready starts time.
+            panel.becomeReady(in: child.window) { [weak self, weak panel, weak child] exposed, done in
+                guard let self, let panel, let child, self.attached === panel, panel.web === child else { return }
+                self.exposure(exposed, for: panel, child: child, done)
+            }
+            deliver(message(.ready), onError: { [weak self, weak panel, weak child] reason in
+                guard let self, let panel, let child, self.attached === panel, panel.web === child else { return }
+                self.lost(source, reason)
+            }) { self.display.acceptsInput(child) }
         case .hidden, .unavailable:
             panel.leave()
             waiting.removeAll { $0.panel === panel }
             deliver(message(state), onError: { self.lost(source, $0) }) {}
         }
+    }
+
+    private func exposure(_ exposed: Bool, for panel: RelatedPanel, child: WKWebView, _ done: @escaping () -> Void) {
+        let source = panel.source
+        deliver(.panelExposure(WindowPanelExposure(generation: generation, attachment: source.attachment,
+                                                   session: source.session, exposed: exposed)),
+                onError: { [weak self, weak panel, weak child] reason in
+            guard let self, let panel, let child, self.attached === panel, panel.web === child else { return }
+            self.lost(source, reason)
+        }, done)
+        // Settle an old frame after publishing the occlusion. Its last image
+        // stays in the panel until a visible drawing takes over.
+        if !exposed { panel.endFrames() }
     }
 
     // [LAW:no-ambient-temporal-coupling] WebKit supplies no attachment ID

@@ -11,6 +11,7 @@ import { MotionError, type Vec } from "./contract.js";
 import type { Bounds, MaterialSample } from "./geometry.js";
 import { unitsPerSecond } from "./time.js";
 import { admit } from "./values.js";
+import { fillRasterText } from "./canvas-text.js";
 
 const settings = z.strictObject({
   seconds: z.optional(z.number().check(z.positive())),
@@ -112,7 +113,7 @@ function substitute(
     ctx.clip();
     ctx.fillStyle = cell.foreground;
     ctx.font = cell.font;
-    ctx.fillText(text[i]!, x + width / 2, y + height / 2, width);
+    fillRasterText(ctx, text[i]!, x + width / 2, y + height / 2, width);
     ctx.restore();
   }
   return ctx.canvas;
