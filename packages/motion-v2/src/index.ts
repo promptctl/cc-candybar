@@ -130,6 +130,7 @@ export {
   type DirectionalSource,
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
+export { captureTick } from "./description.js";
 export {
   materialFrame,
   mountedSource,

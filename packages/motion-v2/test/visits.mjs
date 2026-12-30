@@ -957,7 +957,7 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
   }
   const startup = advance(1, size + 1, size + 1);
   assert.equal(ok(world.read(impulse)), 2);
-  const edit = measure(() => ok(world.set(sample, 2)));
+  const edit = measure(() => ok(world.set(sample, tick(2))));
   assert.equal(
     edit.calculations + edit.calls + edit.evaluations + edit.reductions,
     0,
@@ -972,13 +972,13 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
   const added = advance(1, 0, 1);
   assert.equal(ok(world.read(other)), 3);
   assert.deepEqual(
-    measure(() => ok(world.set(sample, 4))),
+    measure(() => ok(world.set(sample, tick(4)))),
     edit,
   );
   const both = advance(1, 1, 2);
   assert.equal(ok(world.read(impulse)), 4);
   assert.equal(ok(world.read(other)), 4);
-  ok(world.set(sample, 5));
+  ok(world.set(sample, tick(5)));
   const steady = advance(1, 1, 2);
   assert.equal(ok(world.read(speed)), 2 + 3 + 4 + 4);
   assert.equal(ok(world.read(otherSpeed)), 3 + 4 + 4);

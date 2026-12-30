@@ -37,9 +37,10 @@ export function directionalSource<const Id extends symbol>(
 ): DirectionalSource<LocalFrame<Id>>;
 export function directionalSource(
   point: Point<PhysicalPointFrame>,
-  [dx, dy]: Bearing,
+  bearing: Bearing,
 ): DirectionalSource<PhysicalPointFrame> {
   const at = capturePhysicalPoint(point);
+  const [dx, dy] = bearing;
   checkBearing(dx, dy);
   if (at.frame !== "world") Object.freeze(at.frame);
   return Object.freeze({
@@ -52,18 +53,14 @@ export function cone(
   source: DirectionalSource<"world">,
   minimumCosine: number,
 ): (probe: Point<"world">) => boolean {
-  const { at, forward } = directionalSource(source.at, source.forward);
+  const at = capturePhysicalPoint(source.at);
   if (at.frame !== "world")
     throw RangeError("expected world source coordinates");
   if (!Number.isFinite(minimumCosine) || Math.abs(minimumCosine) > 1)
     throw RangeError("expected a cone cosine between -1 and 1");
-  const contains = insideCone(
-    at.x,
-    at.y,
-    forward[0],
-    forward[1],
-    minimumCosine,
-  );
+  const [dx, dy] = source.forward;
+  checkBearing(dx, dy);
+  const contains = insideCone(at.x, at.y, dx, dy, minimumCosine);
   return ({ frame, x, y }) => {
     if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
       throw RangeError("expected a finite world probe");

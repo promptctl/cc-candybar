@@ -305,3 +305,30 @@ function recoil() {
   ok(w.dispose());
 }
 recoil();
+
+const measured = createTimedWorld(Symbol(), step);
+let readings = 0;
+const instrumented: Beam = {
+  sample(position, time) {
+    readings++;
+    return sunlight.sample(position, time);
+  },
+};
+const invalid = measured.edit((d) => {
+  exposure(d, sheet, instrumented, {
+    // @ts-expect-error A host timestamp cannot supply an exposure tick.
+    unit: "host ms",
+    get value(): never {
+      throw Error("read the value of a host timestamp");
+    },
+  });
+});
+check(
+  !invalid.accepted &&
+    "error" in invalid &&
+    invalid.error instanceof RangeError &&
+    readings === 0 &&
+    !measured.time.wake,
+  "invalid exposure time",
+);
+ok(measured.dispose());

@@ -4,6 +4,7 @@ import {
   mountedSource,
   unitBearing,
   type Bearing,
+  type DirectionalSource,
 } from "@promptctl/candymotion";
 
 const arm = Symbol("arm");
@@ -173,3 +174,50 @@ if (
 ) {
   throw Error("misclassified the probe at the representable cone boundary");
 }
+
+const suppliedPose = { id: arm, x: 10, y: 20, angle: Math.PI / 2 };
+refuses(() =>
+  mountedSource(suppliedPose, {
+    // @ts-expect-error A raw local coordinate must be a number before rotation.
+    at: { frame: local, x: "1", y: 0 },
+    forward: [1, 0],
+  }),
+);
+refuses(() =>
+  // @ts-expect-error A structural pose must have numeric world coordinates.
+  mountedSource({ ...suppliedPose, y: true }, tip),
+);
+
+function borrowed<F>(frame: F): DirectionalSource<F> {
+  const slot = { frame, x: 0, y: 0 };
+  return {
+    get at() {
+      slot.x = 1;
+      return slot;
+    },
+    get forward() {
+      slot.x = 3;
+      return [1, 0] as const;
+    },
+  };
+}
+const selected = mountedSource(
+  { id: arm, x: 0, y: 0, angle: 0 },
+  borrowed(local),
+);
+if (
+  selected.at.x !== 1 ||
+  !cone(borrowed("world" as const), 0.9)({ frame: "world", x: 2, y: 0 })
+)
+  throw Error("bearing displaced the borrowed point");
+
+const slot = { frame: "world" as const, x: 1, y: 0 };
+const borrowedBearing = [1, 0] as const;
+Object.defineProperty(borrowedBearing, 0, {
+  get() {
+    slot.x = 3;
+    return 1;
+  },
+});
+if (directionalSource(slot, borrowedBearing).at.x !== 1)
+  throw Error("source construction reread the borrowed point");

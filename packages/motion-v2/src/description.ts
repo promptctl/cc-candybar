@@ -118,6 +118,10 @@ export function tickValue(
   return value;
 }
 
+export function captureTick(tick: Tick): Tick {
+  return Object.freeze({ unit: "simulation tick", value: tickValue(tick) });
+}
+
 export type Step = Quantity<"simulation ms">;
 export interface Interval {
   readonly start: Tick;

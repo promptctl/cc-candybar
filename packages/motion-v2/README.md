@@ -861,6 +861,8 @@ cosine cutoff. A downstream law can use `unitBearing` when it needs a
 unit vector from the source.
 
 `sampleField` takes a world point and an explicit simulation tick.
+An author storing that tick can use `captureTick` to keep its unit and
+reject invalid times at admission.
 `example/timed-source.ts` schedules a source change with the simulation
 clock. `example/rapier-source.ts` reads a moving arm at the accepted start
 and solved end of an interval. A refused solve leaves the previous

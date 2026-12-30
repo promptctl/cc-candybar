@@ -9,7 +9,7 @@ import {
   unitBearing,
   type DirectionalSource,
 } from "./source.js";
-import type { LocalFrame } from "./physical-point.js";
+import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
 
 function rotation(angle: number) {
   if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
@@ -134,12 +134,15 @@ export function worldPoint<const P extends Centre & Orientation<symbol>>(
 
 export function mountedSource<const P extends Centre & Orientation<symbol>>(
   { id, x, y, angle }: P,
-  { at, forward }: DirectionalSource<LocalFrame<NoInfer<P["id"]>>>,
+  source: DirectionalSource<LocalFrame<NoInfer<P["id"]>>>,
 ): DirectionalSource<"world"> {
+  if (!Number.isFinite(x) || !Number.isFinite(y))
+    throw RangeError("expected a finite pose position");
+  const at = capturePhysicalPoint(source.at);
   requireLocal({ id }, at.frame);
   const axes = rotation(angle);
   const origin = translated({ x, y }, rotated(at, axes));
-  const [dx, dy] = forward;
+  const [dx, dy] = source.forward;
   checkBearing(dx, dy);
   const bearing = rotated({ x: dx, y: dy }, axes);
   const scale = Math.max(Math.abs(dx), Math.abs(dy));

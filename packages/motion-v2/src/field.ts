@@ -1,4 +1,4 @@
-import { tickValue, type Point, type Tick } from "./description.js";
+import { captureTick, type Point, type Tick } from "./description.js";
 import { capturePhysicalPoint } from "./physical-point.js";
 
 export interface Field<Sample> {
@@ -10,8 +10,8 @@ export function sampleField<Sample>(
   at: Point<"world">,
   when: Tick,
 ): Sample {
-  const value = tickValue(when);
+  const time = captureTick(when);
   const point = capturePhysicalPoint(at);
   if (point.frame !== "world") throw RangeError("expected a world probe");
-  return field.sample(point, { unit: "simulation tick", value });
+  return field.sample(point, time);
 }
