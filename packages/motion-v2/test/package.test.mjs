@@ -171,6 +171,12 @@ assert.throws(() => motion.proposeDamage(history, tap,
   () => runInNewContext('Promise.reject(new Error("late damage law"))')),
   /expected finite cumulative damage/);
 assert.equal(motion.proposeDamage(history, tap, () => ({damage: .6, opens: false})).damage, .6);
+let called = false;
+assert.throws(() => motion.proposeDamage(history, {...tap, load: {unit: "N s", value: 6}}, () => {
+  called = true;
+  return {damage: .6, opens: false};
+}), /finite value in N/);
+assert.equal(called, false);
 const origin = {frame:"world",x:0,y:0};
 const localFrame = Symbol("local axes");
 const localSource = motion.placedVectorField(

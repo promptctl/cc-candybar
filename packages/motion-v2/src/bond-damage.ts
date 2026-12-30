@@ -31,13 +31,17 @@ export function damageHistory(bond: BondId): DamageHistory {
   return Object.freeze({ bond, damage: 0, opened: false, [spent]: unused });
 }
 
+function measuredLoad(load: Quantity<"N">): Quantity<"N"> {
+  return Object.freeze({ unit: "N", value: inUnit("N", load) });
+}
+
 /** Nominate one authored load, with a fresh identity even for equal loads. */
 export function damageTap(bond: BondId, load: Quantity<"N">): DamageTap {
   if (typeof bond !== "symbol") throw TypeError("expected a bond identity");
   return Object.freeze({
     id: Symbol("damage tap") as TapId,
     bond,
-    load: Object.freeze({ unit: "N" as const, value: inUnit("N", load) }),
+    load: measuredLoad(load),
   });
 }
 
@@ -53,7 +57,7 @@ export function proposeDamage(
   const used = history[spent];
   const id = tap.id;
   if (used.includes(id)) return undefined;
-  const decided = law(history.damage, tap.load);
+  const decided = law(history.damage, measuredLoad(tap.load));
   const { damage, opens } = decided ?? {};
   if (
     !Number.isFinite(damage) ||

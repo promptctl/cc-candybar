@@ -55,6 +55,28 @@ if (
 )
   throw Error("the wear law spent a different identity than it selected");
 
+let measurements = 0;
+const sampled = proposeDamage(
+  damageHistory(seam.id),
+  {
+    ...first,
+    load: {
+      unit: "N",
+      get value() {
+        return ++measurements === 1 ? 6 : 12;
+      },
+    },
+  },
+  (current, load) => {
+    const value = load.value;
+    if (value !== load.value)
+      throw Error("the selected force expired during the law");
+    return law(current, load);
+  },
+);
+if (measurements !== 1 || sampled?.damage !== 0.6)
+  throw Error("damage did not retain the selected force before evaluation");
+
 const keep = (value: DamageHistory) => value;
 const retained = { exact: keep };
 const copy = (tap: DamageTap): DamageTap =>
