@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1815853e143f017735d38e1305c76b6f37e2849f",
-      "timestamp": "2026-12-30T23:09:47.082Z",
-      "commits": [
-        {
-          "sha": "1815853e143f017735d38e1305c76b6f37e2849f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T23:05:52Z",
-          "message": "chore(release): set `package.json` to 1.426.0\n\n## [1.426.0](https://github.com/promptctl/cc-candybar/compare/v1.425.0...v1.426.0) (2026-12-30)\n\n### Features\n\n* **motion:** schedule coil drive through rest and reversal ([#1414](https://github.com/promptctl/cc-candybar/issues/1414)) ([7f88dc2](https://github.com/promptctl/cc-candybar/commit/7f88dc29b5301ccf65a2e2abef869f9db18ec3d6))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1415",
       "ref": "refs/pull/1415/merge",
-      "sha": "39efea414153d31beaec2fa03bbfec29ed2fc61d",
-      "timestamp": "2026-12-30T23:06:06.170Z",
+      "sha": "3c6cff7d11de106858eca0e58067467aa6aff057",
+      "timestamp": "2026-12-30T23:11:54.634Z",
       "commits": [
         {
-          "sha": "39efea414153d31beaec2fa03bbfec29ed2fc61d",
+          "sha": "3c6cff7d11de106858eca0e58067467aa6aff057",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:02:20Z",
-          "message": "Merge d4689b1cf61665c5fe9cbd1574fae6375a6a12ae into 7f88dc29b5301ccf65a2e2abef869f9db18ec3d6\n"
+          "timestamp": "2026-12-30T23:07:28Z",
+          "message": "Merge 87f4295078098b7f2166fa491ebaa93e41626fb8 into 1815853e143f017735d38e1305c76b6f37e2849f\n"
+        },
+        {
+          "sha": "87f4295078098b7f2166fa491ebaa93e41626fb8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:06:47-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-installed-press\n"
         },
         {
           "sha": "d4689b1cf61665c5fe9cbd1574fae6375a6a12ae",
@@ -91,6 +83,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T14:12:23-07:00",
           "message": "feat(motion): author the integrated Lantern press view\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1815853e143f017735d38e1305c76b6f37e2849f",
+      "timestamp": "2026-12-30T23:09:47.082Z",
+      "commits": [
+        {
+          "sha": "1815853e143f017735d38e1305c76b6f37e2849f",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T23:05:52Z",
+          "message": "chore(release): set `package.json` to 1.426.0\n\n## [1.426.0](https://github.com/promptctl/cc-candybar/compare/v1.425.0...v1.426.0) (2026-12-30)\n\n### Features\n\n* **motion:** schedule coil drive through rest and reversal ([#1414](https://github.com/promptctl/cc-candybar/issues/1414)) ([7f88dc2](https://github.com/promptctl/cc-candybar/commit/7f88dc29b5301ccf65a2e2abef869f9db18ec3d6))\n"
         }
       ]
     },
