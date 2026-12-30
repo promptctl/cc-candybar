@@ -1,8 +1,16 @@
-import { rootRatio, squaredLength } from "./binary.js";
+import { squaredLength } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { common, compare, coordinates, linearCombination } from "./planar.js";
-import { locate, rimEdges, type Region, type RimEdge } from "./region.js";
+import {
+  locate,
+  mappedRim,
+  rimLength,
+  rimPoint,
+  type Region,
+  type RimEdge,
+  type RimPoint,
+} from "./region.js";
 
 type Coordinates = ReturnType<typeof coordinates>;
 type Square = readonly [numerator: bigint, denominator: bigint];
@@ -47,23 +55,22 @@ function minimum<R extends symbol>(
 ): Square {
   const p = coordinates(point);
   let best: Square | undefined;
-  for (const edge of rimEdges(region)) {
-    const { start: a, end: b } = edge;
-    const hit = projected(p, coordinates(a), coordinates(b));
+  for (const { start, end } of mappedRim(region, (at) => ({
+    at,
+    local: coordinates(at),
+  }))) {
+    const hit = projected(p, start.local, end.local);
     const [n, d] = hit.square;
     const change = best ? n * best[1] - best[0] * d : -1n;
     if (change > 0n) continue;
     best = hit.square;
-    take?.(edge, hit, change < 0n);
+    take?.({ start: start.at, end: end.at }, hit, change < 0n);
   }
   return best!;
 }
 
 function signedLength(inside: boolean, square: Square) {
-  if (!square[0]) return 0;
-  const distance = rootRatio(...square);
-  if (!(distance > 0) || !Number.isFinite(distance))
-    throw new RangeError("unrepresentable rim distance");
+  const distance = rimLength(...square);
   return inside ? -distance : distance;
 }
 
@@ -77,10 +84,6 @@ export function signedDistance<R extends symbol>(
   return where === "boundary"
     ? 0
     : signedLength(where === "material", minimum(region, point));
-}
-
-export interface RimPoint<R extends symbol> extends Point<R> {
-  readonly edges: readonly [RimEdge<R>, ...Array<RimEdge<R>>];
 }
 
 export interface Nearest<R extends symbol> {
@@ -113,7 +116,7 @@ export function nearest<R extends symbol>(
                 along,
                 length,
               ]);
-      return { at, edge: Object.freeze(edge) };
+      return { at, edge };
     })
     .sort((a, b) => compare(a.at, b.at));
 
@@ -128,8 +131,7 @@ export function nearest<R extends symbol>(
     if (compare(previous.at, at) === 0) previous.edges.push(edge);
     else groups.push({ at, edges: [edge] });
   }
-  const view = ({ at, edges }: Group) =>
-    Object.freeze({ ...at, edges: Object.freeze(edges) });
+  const view = ({ at, edges }: Group) => rimPoint(at, edges);
   const [head, ...rest] = groups;
   const points: [RimPoint<R>, ...Array<RimPoint<R>>] = [
     view(head),

@@ -122,7 +122,11 @@ result(grains.dispose());
   );
   files.push("consumer.ts");
   const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
-  const browser = ["example/nearest-view.ts"];
+  const browser = [
+    "example/glasswing-view.ts",
+    "example/nearest-view.ts",
+    "example/ray-view.ts",
+  ];
   run(
     cwd,
     files.filter((file) => !solvers.includes(file) && !browser.includes(file)),

@@ -12,6 +12,41 @@ export const probes = [
 
 const outer = [0, 0, 4, 0, 4, 4, 0, 4];
 const inner = [1, 1, 3, 1, 3, 3, 1, 3];
+const ledge = [0, 0, 1, 0, 1, 2, 2, 2, 3, 2, 3, 4, 0, 4];
+
+function packedRegion<F extends symbol>(
+  frame: F,
+  at: (x: number, y: number) => Point<NoInfer<F>>,
+  contours: ReadonlyArray<ReadonlyArray<number>>,
+  reverse: boolean,
+) {
+  const lengths = contours.map((loop) => loop.length);
+  const storage = new Float64Array(contours.flat());
+  if (reverse) {
+    const before = storage.slice();
+    for (let i = 0; i < storage.length; i += 2) {
+      const from = storage.length - 2 - i;
+      storage.set(before.subarray(from, from + 2), i);
+    }
+    lengths.reverse();
+  }
+  function* vertices(start: number, count: number) {
+    const row = { frame, x: 0, y: 0 };
+    for (let i = start; i < start + count; i += 2) {
+      Object.assign(row, at(storage[i]!, storage[i + 1]!));
+      yield row;
+    }
+  }
+  let start = 0;
+  const rows = lengths.map((count) => {
+    const loop = vertices(start, count);
+    start += count;
+    return loop;
+  });
+  const captured = new Region(frame, rows);
+  storage.fill(NaN);
+  return captured;
+}
 
 export function pane<F extends symbol>(
   frame: F,
@@ -20,30 +55,19 @@ export function pane<F extends symbol>(
   const placement = materialFrame({ frame, x: offset, y: offset }, 1 / scale);
   const at = (x: number, y: number) =>
     placement.material(placement.local(x, y));
-  const packed = new Float64Array([...outer, ...inner]);
-  if (reverse) {
-    const before = packed.slice();
-    for (let i = 0; i < packed.length; i += 2) {
-      const from = packed.length - 2 - i;
-      packed.set(before.subarray(from, from + 2), i);
-    }
-  }
-  function* contour(rows: ArrayLike<number>, start: number, length: number) {
-    const row = { frame, x: 0, y: 0 };
-    for (let i = start; i < start + length; i += 2) {
-      Object.assign(row, at(rows[i]!, rows[i + 1]!));
-      yield row;
-    }
-  }
-  const shape = new Region(frame, [
-    contour(packed, 0, outer.length),
-    contour(packed, outer.length, inner.length),
-  ]);
-  packed.fill(NaN);
+  const shape = packedRegion(frame, at, [outer, inner], reverse);
   const local = (point: Point<F>) => {
     const { x, y } = placement.metres(point);
     return [x, y] as const;
   };
-  const solid = () => new Region(frame, [contour(outer, 0, outer.length)]);
+  const solid = () => packedRegion(frame, at, [outer], reverse);
   return { shape, at, local, solid };
+}
+
+export function shoulder<F extends symbol>(
+  frame: F,
+  at: (x: number, y: number) => Point<NoInfer<F>>,
+  reverse: boolean,
+) {
+  return packedRegion(frame, at, [ledge], reverse);
 }

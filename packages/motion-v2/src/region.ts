@@ -1,9 +1,10 @@
 import type { Point } from "./description.js";
-import { fraction, ratio, squaredLength } from "./binary.js";
+import { fraction, ratio, rootRatio, squaredLength } from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
   rightNormal,
+  halfOpenCrossing,
   constructed,
   turn,
   order,
@@ -59,12 +60,38 @@ export interface RimEdge<R extends symbol> {
   readonly end: Point<R>;
 }
 
-function* edges<P extends Place>(loop: readonly P[]) {
-  let start = loop.at(-1)!;
-  for (const end of loop) {
+export interface RimPoint<R extends symbol> extends Point<R> {
+  readonly edges: readonly [RimEdge<R>, ...Array<RimEdge<R>>];
+}
+
+export function rimPoint<R extends symbol>(
+  at: Point<R>,
+  edges: [RimEdge<R>, ...Array<RimEdge<R>>],
+): RimPoint<R> {
+  for (const edge of edges) Object.freeze(edge);
+  return Object.freeze({ ...at, edges: Object.freeze(edges) });
+}
+
+export function rimLength(numerator: bigint, denominator: bigint) {
+  if (!numerator) return 0;
+  const distance = rootRatio(numerator, denominator);
+  if (!(distance > 0) || !Number.isFinite(distance))
+    throw new RangeError("unrepresentable rim distance");
+  return distance;
+}
+
+// [LAW:one-source-of-truth] Each contour owns its closed traversal and
+// each corner is sampled once even though two edges use it.
+function* edges<P, V>(loop: readonly P[], read: (point: P) => V) {
+  if (!loop.length) return;
+  const last = read(loop.at(-1)!);
+  let start = last;
+  for (let index = 0; index + 1 < loop.length; index++) {
+    const end = read(loop[index]!);
     yield { start, end };
     start = end;
   }
+  yield { start, end: last };
 }
 
 function check(loops: ReadonlyArray<readonly Place[]>) {
@@ -72,7 +99,7 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
   const seen: Array<RimEdge<symbol>> = [];
   for (const loop of loops) {
     if (loop.length < 3) throw new RangeError("incomplete contour");
-    for (const edge of edges(loop)) {
+    for (const edge of edges(loop, (point) => point)) {
       const { start: a, end: b } = edge;
       if (!compare(a, b)) throw new RangeError("empty edge");
       for (const { start: c, end: d } of seen)
@@ -86,13 +113,12 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
 // a vertex crossing to one edge, and a tangent contributes even parity.
 export function contains(loop: readonly Place[], p: Place) {
   let inside = false;
-  for (const { start: a, end: b } of edges(loop)) {
+  for (const { start: a, end: b } of edges(loop, (point) => point)) {
     if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
     const where = side(a, b, p);
     if (where === "wall") return "boundary";
-    const ascending = order("y", a, p) <= 0 && order("y", b, p) > 0;
-    const descending = order("y", a, p) > 0 && order("y", b, p) <= 0;
-    if ((ascending && where > 0) || (descending && where < 0)) inside = !inside;
+    const crossing = halfOpenCrossing(order("y", a, p), order("y", b, p));
+    if (crossing * where > 0) inside = !inside;
   }
   return inside;
 }
@@ -158,8 +184,15 @@ export class Region<R extends symbol> implements Selection<R, "shape"> {
 
 // A consumer that needs all material walls need not recover them from
 // individual contour layouts. Their direction leaves material on the left.
-export function* rimEdges<R extends symbol>(region: Region<R>) {
-  for (const loop of region.contours) yield* edges(loop);
+export function* mappedRim<R extends symbol, V>(
+  region: Region<R>,
+  read: (point: Point<R>) => V,
+) {
+  for (const loop of region.contours) yield* edges(loop, read);
+}
+
+export function rimEdges<R extends symbol>(region: Region<R>) {
+  return mappedRim(region, (point) => point);
 }
 
 export function locate<R extends symbol>(
@@ -220,17 +253,15 @@ function integrateArea(
     return [x * multiplier, y * multiplier] as const;
   }
   let twice = 0n;
-  for (const contour of loops) {
-    let [x, y] = lift(contour.at(-1)!);
-    for (const p of contour) {
-      const [nextX, nextY] = lift(p);
-      const weight = x * nextY - y * nextX;
+  for (const contour of loops)
+    for (const {
+      start: [x, y],
+      end: [u, v],
+    } of edges(contour, lift)) {
+      const weight = x * v - y * u;
       twice += weight;
-      moment?.(weight, x, y, nextX, nextY);
-      x = nextX;
-      y = nextY;
+      moment?.(weight, x, y, u, v);
     }
-  }
   return { twice, scale };
 }
 
