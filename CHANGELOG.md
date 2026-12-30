@@ -1,3 +1,9 @@
+## [1.405.0](https://github.com/promptctl/cc-candybar/compare/v1.404.0...v1.405.0) (2026-12-30)
+
+### Features
+
+* **motion:** sample offset sources on moving supports ([#1386](https://github.com/promptctl/cc-candybar/issues/1386)) ([1ce9670](https://github.com/promptctl/cc-candybar/commit/1ce9670cba694cd1628b5f1288cf9b6aec5f4570))
+
 ## [1.404.0](https://github.com/promptctl/cc-candybar/compare/v1.403.0...v1.404.0) (2026-12-30)
 
 ### Features
