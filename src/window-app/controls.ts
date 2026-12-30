@@ -140,7 +140,14 @@ export function controls(
     origin = at;
     rate = speed;
   }
-  const layout = elements<string>(live, { ...clock, performance: { now } });
+  let suspended = false;
+  // [LAW:single-enforcer] Even the layout's own resize and font observers
+  // must wait while the native display cannot consume their raster work.
+  const layout = elements<string>(
+    live,
+    { ...clock, performance: { now } },
+    () => !suspended,
+  );
   const world = motion(layout, gpu, () => {});
   const bottom = signal(0);
   world.use(debris({ bottom }));
@@ -276,6 +283,7 @@ export function controls(
   let waiting = false;
   let recoilPending = false;
   function publish() {
+    if (suspended) return;
     const state = world.presentation.get();
     if (state.state === "failed" || state.state === "stale")
       failed(state.error);
@@ -293,7 +301,7 @@ export function controls(
   let blinkTimer: number | undefined;
   function blink() {
     win.clearTimeout(blinkTimer);
-    if (!blinking.size) return;
+    if (suspended || !blinking.size) return;
     const elapsed = win.performance.now();
     let delay = Infinity;
     for (const [button, period] of blinking) {
@@ -306,6 +314,7 @@ export function controls(
     }, delay);
   }
   function commit() {
+    if (suspended) return;
     if (currentEffect?.layout && transitionView && !transitionView.holding) {
       if (transitionView.present(artwork)) {
         waiting = false;
@@ -358,13 +367,15 @@ export function controls(
       return true;
     },
     covers(effect: Effect, rows: readonly PanelRow[]) {
+      const shown = transitionView;
       return (
+        shown !== undefined &&
+        !shown.holding &&
         currentEffect === effect &&
         rows.length === artwork.rows.length &&
         rows.length > 0 &&
         rows.every(
-          (row, i) =>
-            row.role === artwork.rows[i]?.role && transitionView?.covers(i),
+          (row, i) => row.role === artwork.rows[i]?.role && shown.covers(i),
         )
       );
     },
@@ -638,6 +649,18 @@ export function controls(
       } else layout.commit(null);
     },
     sample: world.beforeFrame,
+    suspend() {
+      suspended = true;
+      win.clearTimeout(blinkTimer);
+      const resume = world.suspend();
+      // The current transition can leave its last image in place. The
+      // next accepted fit replaces it when the panel can draw again.
+      transitionView?.finish();
+      return () => {
+        suspended = false;
+        resume();
+      };
+    },
     refit() {
       if (nodes.size) commit();
     },

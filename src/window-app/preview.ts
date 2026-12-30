@@ -1,5 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
-import { previewMotion, type WindowPreview } from "../render/animations.js";
+import {
+  previewMotion,
+  type WindowImpactPreview,
+  type WindowPreview,
+} from "../render/animations.js";
 import { clip, graphical, mountImpact } from "./impact.js";
 
 type Rows = Parameters<typeof graphical>[1];
@@ -10,7 +14,7 @@ type Rows = Parameters<typeof graphical>[1];
 function play(
   bar: HTMLElement,
   rows: Rows,
-  preview: WindowPreview,
+  preview: WindowImpactPreview,
   life: AbortController,
 ) {
   const doc = bar.ownerDocument;
@@ -136,6 +140,8 @@ export function useWindowPreview(
   useLayoutEffect(() => {
     if (!lifetime || lifetime.aborted || !request) return;
     active.current?.abort();
+    active.current = null;
+    if (request.kind === "glyph") return;
     const { bar, rows } = fitted();
     const life = new AbortController();
     active.current = life;

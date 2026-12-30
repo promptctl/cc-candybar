@@ -67,6 +67,7 @@ window.receiveWindow = (value) => {
       "detachPanel",
       "panelMetrics",
       "panelHandoff",
+      "panelExposure",
       "panelState",
     ],
     "page command",
