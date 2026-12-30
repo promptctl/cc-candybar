@@ -2,38 +2,45 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1410",
-      "ref": "refs/pull/1410/merge",
-      "sha": "f342dbff01eb6eee54566949b6f3d551a7802117",
-      "timestamp": "2026-12-30T21:37:44.096Z",
+      "version": "pr-1411",
+      "ref": "refs/pull/1411/merge",
+      "sha": "d259fd04ede3e01ea93683b7b18a9e2bab11cdca",
+      "timestamp": "2026-12-30T21:44:07.176Z",
       "commits": [
         {
-          "sha": "f342dbff01eb6eee54566949b6f3d551a7802117",
+          "sha": "d259fd04ede3e01ea93683b7b18a9e2bab11cdca",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:33:44Z",
-          "message": "Merge f4db752552f7e7fcfc3f59b1b0b4a488cbc04456 into 8bbaad6e66f2476f79094b32165dc5dc7939bb49\n"
+          "timestamp": "2026-12-30T14:40:20-07:00",
+          "message": "Merge 51e547de320cf703eb19d91db08e329ec4031c8f into 8bbaad6e66f2476f79094b32165dc5dc7939bb49\n"
         },
         {
-          "sha": "f4db752552f7e7fcfc3f59b1b0b4a488cbc04456",
+          "sha": "51e547de320cf703eb19d91db08e329ec4031c8f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:33:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into docs/motion-one-study\n"
+          "timestamp": "2026-12-30T14:39:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-damage\n"
         },
         {
-          "sha": "ee386e32f499e25f10c535ce88cb7b5050860620",
+          "sha": "bf6aa8faaaedb64207b727f971bb72d071efeda8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:19:22-07:00",
-          "message": "fix(motion): verify the plan active for retained work\n"
+          "timestamp": "2026-12-30T14:39:01-07:00",
+          "message": "Publish the tap receipt alongside the authored wear reading\n"
         },
         {
-          "sha": "13f240dae8eda111432f57c5003b41e9a7d778af",
+          "sha": "bc30282b82d7c751f0800164cad768fdef1722db",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:02:28-07:00",
-          "message": "docs(motion): publish one integrated study per tranche\n"
+          "timestamp": "2026-12-30T14:35:20-07:00",
+          "message": "refactor(motion): capture the nominated force at the wear boundary\n"
+        },
+        {
+          "sha": "d933f8b5ba4a6e411e9374d1c4948cb5eea939e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:33:22-07:00",
+          "message": "feat(motion): accumulate confirmed wear on a named bond\n"
         }
       ]
     },
