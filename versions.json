@@ -2,42 +2,20 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1399",
-      "ref": "refs/pull/1399/merge",
-      "sha": "6ba2fd6ce99478043457d4f8e923fdf7e281adc6",
-      "timestamp": "2026-12-30T16:41:24.588Z",
-      "commits": [
-        {
-          "sha": "6ba2fd6ce99478043457d4f8e923fdf7e281adc6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:38:28-07:00",
-          "message": "Merge 4853d7e52c006cd3f126b83739332da100c1c602 into 8563231d96ce845ed6a655959a862cc6a2241194\n"
-        },
-        {
-          "sha": "4853d7e52c006cd3f126b83739332da100c1c602",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:22:18-07:00",
-          "message": "fix(menu): keep the close mark red and use the Nerd Font About icon\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1398",
       "ref": "refs/pull/1398/merge",
-      "sha": "fb272afe4fcc6770017ffc961f9d306a68f78b22",
-      "timestamp": "2026-12-30T16:39:53.162Z",
+      "sha": "74eb4e62e632bafdc0c85a9fe1ddd5c5b227f86b",
+      "timestamp": "2026-12-30T16:44:40.622Z",
       "commits": [
         {
-          "sha": "fb272afe4fcc6770017ffc961f9d306a68f78b22",
+          "sha": "74eb4e62e632bafdc0c85a9fe1ddd5c5b227f86b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T16:36:45Z",
-          "message": "Merge fe7137e379ba3f0027cf8bcedbe8a7bf6907ef8e into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+          "timestamp": "2026-12-30T16:39:37Z",
+          "message": "Merge f99e84628427b2e7df05c12114ae73c8d6fbbe65 into 8563231d96ce845ed6a655959a862cc6a2241194\n"
         },
         {
-          "sha": "fe7137e379ba3f0027cf8bcedbe8a7bf6907ef8e",
+          "sha": "f99e84628427b2e7df05c12114ae73c8d6fbbe65",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T09:36:34-07:00",
@@ -56,6 +34,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T09:14:26-07:00",
           "message": "fix(webkit): suspend painting for fully covered bars\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1399",
+      "ref": "refs/pull/1399/merge",
+      "sha": "6ba2fd6ce99478043457d4f8e923fdf7e281adc6",
+      "timestamp": "2026-12-30T16:41:24.588Z",
+      "commits": [
+        {
+          "sha": "6ba2fd6ce99478043457d4f8e923fdf7e281adc6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:38:28-07:00",
+          "message": "Merge 4853d7e52c006cd3f126b83739332da100c1c602 into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+        },
+        {
+          "sha": "4853d7e52c006cd3f126b83739332da100c1c602",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:22:18-07:00",
+          "message": "fix(menu): keep the close mark red and use the Nerd Font About icon\n"
         }
       ]
     },
