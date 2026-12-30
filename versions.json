@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
-      "timestamp": "2026-12-30T20:05:52.119Z",
-      "commits": [
-        {
-          "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T20:02:23Z",
-          "message": "chore(release): set `package.json` to 1.419.0\n\n## [1.419.0](https://github.com/promptctl/cc-candybar/compare/v1.418.0...v1.419.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample a planar frame along a closed rail ([#1407](https://github.com/promptctl/cc-candybar/issues/1407)) ([5b843cb](https://github.com/promptctl/cc-candybar/commit/5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1406",
       "ref": "refs/pull/1406/merge",
-      "sha": "b877b60ccda1e3194c76896ec7ec4c57a2d97e73",
-      "timestamp": "2026-12-30T19:55:56.894Z",
+      "sha": "887afdb60306bb99bba895cf544a98ad5f99df63",
+      "timestamp": "2026-12-30T20:08:54.094Z",
       "commits": [
         {
-          "sha": "b877b60ccda1e3194c76896ec7ec4c57a2d97e73",
+          "sha": "887afdb60306bb99bba895cf544a98ad5f99df63",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T19:52:20Z",
-          "message": "Merge 20f525915e263bd4a2ece55b12b3443e0843316c into bfad5369aeae0fa495dbdc923d92e71b41d566e8\n"
+          "timestamp": "2026-12-30T20:04:51Z",
+          "message": "Merge c7b3ebf9cd1caf61d1baee905acf88c303f2c51e into 2655af2c6316d0599ac420d90ee901198b143daf\n"
+        },
+        {
+          "sha": "c7b3ebf9cd1caf61d1baee905acf88c303f2c51e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:03:36-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-field\n"
+        },
+        {
+          "sha": "b9003e462e55b1b1c170b6b9df9f7be977ed3be9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:57:10-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-field\n\n# Conflicts:\n#\tpackages/motion-v2/test/package.test.mjs\n"
         },
         {
           "sha": "20f525915e263bd4a2ece55b12b3443e0843316c",
@@ -70,6 +69,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T12:28:46-07:00",
           "message": "feat(motion): sample Glasswing magnetic vectors in world axes\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
+      "timestamp": "2026-12-30T20:05:52.119Z",
+      "commits": [
+        {
+          "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T20:02:23Z",
+          "message": "chore(release): set `package.json` to 1.419.0\n\n## [1.419.0](https://github.com/promptctl/cc-candybar/compare/v1.418.0...v1.419.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample a planar frame along a closed rail ([#1407](https://github.com/promptctl/cc-candybar/issues/1407)) ([5b843cb](https://github.com/promptctl/cc-candybar/commit/5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589))\n"
         }
       ]
     },
