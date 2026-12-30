@@ -685,12 +685,15 @@ coincident distinct points and excludes the exact radius. See
 
 Give `flight(d, scope, law, rows, {unit: "kg", value: 2})` a mass per
 grain. Use `undefined` for the default rows. Its three results are the
-reading, the launch input and the transfer endpoint. The last two address
-the **same** owner. Withdrawing it ends both uses. Only a two-ended
+reading, the launch input and the transfer endpoint. The two input handles
+address the **same** owner. Withdrawing it ends both uses. Only a two-ended
 transfer can use the impulse endpoint. Each received
 `GrainImpulse` supplies world X and Y in N s and the two live IDs.
 The `from` grain loses that vector and the `to` grain gains it.
 Each owner sums its own impulses before any flight, then admits births.
+When an input handle differs from its owner, the receipt keeps the
+selected handles in `from` and `to` and the owning identities in
+`receivers`. The owner identities match the work listed by `inspect()`.
 
 In `example/grain-pulses.ts` the pulse rule selects both accepted
 readings. After 100 ms a 1 kg grain at 0 m has moved to 0.06 m and its
@@ -883,6 +886,28 @@ outside. `example/finite-fan.ts` selects the sample at the start of an
 interval, ahead of the receiving body's motion. `example/gust-clock.ts`
 shows an authored deadline for a co-moving fan and the difference between
 withdrawn wind and present air at zero speed.
+
+## Add compatible field samples
+
+`additiveField` samples its selected members at one world point and
+simulation tick. The author declares one vector unit for the sum.
+The result lists the sources that contributed, including sources that
+cancel to a present zero. If no source contributes, the reading is absent.
+`example/field-sum.ts` compares vector addition with a separate
+resistance-weighted wind law.
+
+Use `acceleratedFlight` to bind a field to the same population that accepts
+launches and paired impulses. It returns the reading, the launch input
+and the acceleration input, plus a paired endpoint when given a mass.
+Submit a world acceleration in m/s² to the acceleration input with the
+selected live grain ID and `captureGrainAcceleration`. The trajectory
+integrates it over that interval, after paired impulses and before new
+grains arrive. `ballistic` supports this input directly.
+Each grain takes one selected acceleration per interval. Compose the
+applicable sources before delivery with the field law you choose.
+`example/field-flight.ts` follows a cancelling field through removal,
+refusal and retry on two storage layouts, then combines a launch, a
+paired impulse and a field in one interval.
 
 ## Report a solved exchange
 

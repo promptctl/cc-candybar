@@ -112,9 +112,78 @@ export function isSlot<W extends symbol>(
 
 // A local name cannot designate a live member, even after acceptance.
 declare const binding: unique symbol;
+const declareInput = Symbol.for("@promptctl/candymotion/declare-input");
 export class Local<Ref> {
   declare private readonly local: void;
   declare readonly [binding]: Ref;
+
+  [declareInput]<W extends symbol, R extends Lifetime<W>>(
+    this: Local<Lifetime<W>>,
+    route: InputRoute,
+  ): Local<R> {
+    if (localInputs.has(this)) throw Error("expected a receiver declaration");
+    const name = new Local<R>();
+    localInputs.set(name, { target: this, route });
+    return name;
+  }
+}
+
+type InputRoute =
+  | { readonly kind: "paired" }
+  | { readonly kind: "external"; readonly select: (value: unknown) => unknown };
+const localInputs = new WeakMap<
+  object,
+  {
+    readonly target: Local<Lifetime<symbol>>;
+    readonly route: InputRoute;
+  }
+>();
+const liveInputs = new WeakMap<
+  object,
+  {
+    readonly target: Lifetime<symbol>;
+    readonly route: InputRoute;
+  }
+>();
+
+export function pairedInput<W extends symbol, Q>(target: Local<Lifetime<W>>) {
+  return target[declareInput]<W, InputEnd<W, Q>>({ kind: "paired" });
+}
+
+export function externalInput<W extends symbol, Q, T>(
+  target: Local<Receiving<W, T>>,
+  select: (value: Q) => NoInfer<T>,
+) {
+  return target[declareInput]<W, Receiving<W, Q>>({
+    kind: "external",
+    select: (value) => select(value as Q),
+  });
+}
+
+// A receiving view shares its owner's lifetime and inbox. It carries its
+// own authority and appears in the receipt, with no additional world work.
+export function bindInput<W extends symbol>(
+  name: object,
+  names: Map<object, Lifetime<W>>,
+) {
+  const input = localInputs.get(name);
+  if (!input) return undefined;
+  const target = names.get(input.target);
+  if (!target) return undefined;
+  const ref = inactive<W>();
+  liveInputs.set(ref, { target, route: input.route });
+  names.set(name, ref);
+  return ref;
+}
+
+export function receivingOwner<W extends symbol>(
+  ref: Lifetime<W>,
+): Lifetime<W> {
+  return (liveInputs.get(ref)?.target as Lifetime<W> | undefined) ?? ref;
+}
+
+export function inputRoute<W extends symbol>(ref: Lifetime<W>) {
+  return liveInputs.get(ref)?.route;
 }
 
 export interface Association<W extends symbol> {

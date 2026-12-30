@@ -79,7 +79,21 @@ if (second.accepted || second.cause !== "competing writers")
   throw Error("competing writer");
 const oldA = left(),
   oldB = right();
-for (const mode of ["single", "stale", "partial"] as const) {
+const missingDebit = w.edit((d) => {
+  d.contribute(
+    // @ts-expect-error A single contribution would omit the reaction.
+    to,
+    sender,
+    () => credit,
+    [0],
+    [accepted(fire)],
+    one,
+    copy,
+  );
+});
+if (missingDebit.accepted || w.time.backlog)
+  throw Error("one-ended sender was installed");
+for (const mode of ["stale", "partial"] as const) {
   const [bad] = result(
     w.edit((d) => {
       function* amounts() {
@@ -88,26 +102,15 @@ for (const mode of ["single", "stale", "partial"] as const) {
         yield { ...impulse, to: retired };
       }
       return [
-        mode === "single"
-          ? d.contribute(
-              // @ts-expect-error A single contribution would omit the reaction.
-              to,
-              sender,
-              () => credit,
-              [0],
-              [accepted(fire)],
-              one,
-              copy,
-            )
-          : d.transferEach(
-              { from, to },
-              sender,
-              amounts,
-              [0],
-              [accepted(fire)],
-              one,
-              captureGrainImpulse,
-            ),
+        d.transferEach(
+          { from, to },
+          sender,
+          amounts,
+          [0],
+          [accepted(fire)],
+          one,
+          captureGrainImpulse,
+        ),
       ] as const;
     }),
   );

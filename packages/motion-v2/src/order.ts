@@ -2,7 +2,7 @@ import type { inbox, Delivery, Path } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Demand } from "./needs.js";
 import type { PreparedEvolution } from "./evolution.js";
-import type { Lifetime } from "./access.js";
+import { receivingOwner, type Lifetime } from "./access.js";
 import type { InputAt } from "./input.js";
 import { overlaps } from "./coverage.js";
 
@@ -76,11 +76,12 @@ export function recipient<W extends symbol>(
   steps: ReadonlyMap<Lifetime<W>, Calculation<W>>,
   owner: Lifetime<W>,
 ) {
-  const step = steps.get(owner);
+  const step = steps.get(receivingOwner(owner));
   if (step && "receiving" in step.rule && step.rule.receiving)
     return { step, inbox: step.rule.receiving };
   return undefined;
 }
+
 // Follow current inputs and contributions to their producers to report a
 // real loop without including a downstream consumer that led to the loop.
 export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
@@ -121,7 +122,7 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   for (const step of all.values()) {
     if ("send" in step.rule) {
       const { from, to } = step.rule.path;
-      if (from === to)
+      if (from && receivingOwner(from) === receivingOwner(to))
         return {
           cause: "incompatible endpoint",
           role: "debit",
@@ -132,6 +133,12 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
         if (!endpoint)
           return {
             cause: "inactive endpoint",
+            target: owner,
+            role: owner === from ? "debit" : "receiver",
+          } as const;
+        if (!endpoint.inbox.allows(owner, from !== undefined))
+          return {
+            cause: "incompatible endpoint",
             target: owner,
             role: owner === from ? "debit" : "receiver",
           } as const;

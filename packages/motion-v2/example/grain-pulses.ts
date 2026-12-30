@@ -128,7 +128,7 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
         ] as const,
     ),
   );
-  if (to === from || !Object.is(birth, from)) throw Error("owner identities");
+  if (to === from || Object.is(birth, from)) throw Error("input identities");
   const pending =
     mode === "one"
       ? w.edit((d) => d.submit(birth, "launch", seed(8, -0.5), captureLaunch))

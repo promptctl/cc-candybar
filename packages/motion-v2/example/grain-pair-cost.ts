@@ -119,11 +119,20 @@ function trial(far: number, partners: 1 | 2) {
     }),
   );
   const { members, work } = result(w.inspect());
+  const owners = [a, b].map((side) => {
+    const installed = work.find(
+      ({ kind, outputs }) =>
+        kind === "receiver" &&
+        outputs.some(({ target }) => target === side.state),
+    );
+    if (!installed) throw Error("missing flight owner");
+    return { count: side.work, owner: installed.owner };
+  });
   result(
     w.trace([], ({ evaluated }) => {
-      for (const side of [a, b])
-        side.work.steps += evaluated.filter(
-          (owner) => owner === side.port,
+      for (const { count, owner } of owners)
+        count.steps += evaluated.filter(
+          (candidate) => candidate === owner,
         ).length;
     }),
   );

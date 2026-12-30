@@ -19,6 +19,7 @@ import type {
 } from "./description.js";
 import { hold, isScalar, type Capture } from "./values.js";
 import { completed } from "./operation.js";
+import { inputRoute, receivingOwner } from "./access.js";
 
 export interface Flow<Q> {
   readonly direction: "debit" | "credit";
@@ -41,6 +42,15 @@ interface Ends<End> {
 }
 export type Path<W extends symbol> = Ends<Lifetime<W>>;
 export type Recipients<W extends symbol> = Ends<Identity<W>>;
+const viewOnly = Symbol.for("@promptctl/candymotion/receiving-views");
+interface ViewOnly {
+  readonly [viewOnly]?: true;
+}
+
+export function throughViews<R extends object>(receiver: R): R {
+  return Object.assign(receiver, { [viewOnly]: true });
+}
+
 // A missing input prevents calculation. A measured zero remains a quantity.
 export const skipContribution = Symbol.for(
   "@promptctl/candymotion/skip-contribution",
@@ -129,6 +139,7 @@ interface Delivered extends Recipients<symbol> {
   readonly kind: "contribution";
   readonly source: string;
   readonly amount: unknown;
+  readonly receivers?: Recipients<symbol>;
 }
 interface Solved {
   readonly kind: "solved";
@@ -219,7 +230,19 @@ export function distribute<W extends symbol>(
     deliver(to, read(), "credit");
   } else deliver(to, read());
   check();
-  return { kind: "contribution", origin, from, to, source, amount };
+  const receipt: Delivered = {
+    kind: "contribution",
+    origin,
+    from,
+    to,
+    source,
+    amount,
+  };
+  const receiver = receivingOwner(to);
+  const donor = from && receivingOwner(from);
+  return receiver === to && donor === from
+    ? receipt
+    : { ...receipt, receivers: Object.freeze({ to: receiver, from: donor }) };
 }
 
 // Pending submissions belong to the installed receiver, so withdrawing
@@ -270,13 +293,23 @@ export function inbox<
   get: ReturnType<typeof checkedAccess>,
 ) {
   const external = get(receiver, "validateExternal");
+  const viewsOnly = get(receiver as ViewOnly, viewOnly) === true;
   function validateExternal(amount: unknown) {
     if (external) completed(external.call(receiver, amount as Q));
   }
-  function input(amount: unknown, direction?: Flow<unknown>["direction"]) {
+  function selected(ref: Lifetime<W>, amount: unknown) {
+    const route = inputRoute(ref);
+    return route?.kind === "external" ? route.select(amount) : amount;
+  }
+  function input(
+    ref: Lifetime<W>,
+    amount: unknown,
+    direction?: Flow<unknown>["direction"],
+  ) {
     if (direction) return { direction, amount };
-    validateExternal(amount);
-    return amount;
+    const value = selected(ref, amount);
+    validateExternal(value);
+    return value;
   }
   const identify = get(receiver, "submissionKey");
   let pending: Map<Key, Submission<W>> | undefined;
@@ -298,18 +331,25 @@ export function inbox<
   }
   const rule = constraint(owner, receiver, outputs, get);
   return {
+    allows(ref: Lifetime<W>, paired: boolean) {
+      const route = inputRoute(ref);
+      return route ? paired === (route.kind === "paired") : !viewsOnly;
+    },
     input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
       if (typeof rule === "object" && rule.target === output)
         for (const { offer } of pending?.values() ?? [])
-          rule.verify(attempt(owner, offer.read), value);
+          rule.verify(
+            attempt(owner, () => selected(offer.to, offer.read())),
+            value,
+          );
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
       const item = capture();
       if (!live()) return;
       if (!rule && !identify && !external) return { item };
-      const value = item.read();
+      const value = selected(item.to, item.read());
       if (!live()) return;
       if (external) {
         validateExternal(value);
@@ -366,7 +406,7 @@ export function inbox<
           distribute(
             offer,
             origin,
-            (_owner, value) => values.push(value),
+            (ref, value) => values.push(selected(ref, value)),
             check,
           ),
         );

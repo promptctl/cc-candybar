@@ -4,7 +4,12 @@ import type { Due } from "./work.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
-import type { registry, Lifetime, Reading } from "./access.js";
+import {
+  receivingOwner,
+  type registry,
+  type Lifetime,
+  type Reading,
+} from "./access.js";
 import type { Timing, Request } from "./schedule.js";
 import type { Interval } from "./description.js";
 import { additions } from "./additions.js";
@@ -51,6 +56,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     function withdraw(target: Lifetime<W>): undefined {
       guard();
+      target = receivingOwner(target);
       if (scope) {
         scope.withdrawals.add(target);
         (removedBy ??= new Map()).set(target, scope.owner);

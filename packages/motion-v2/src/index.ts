@@ -38,9 +38,18 @@ export {
 } from "./grains.js";
 export * from "./flight.js";
 export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
+export {
+  captureGrainAcceleration,
+  type GrainAcceleration,
+} from "./grain-acceleration.js";
 export { neighbors } from "./neighbors.js";
 export type { Positions } from "./positions.js";
-export { ballistic, type FlightLaw, type Acceleration } from "./trajectory.js";
+export {
+  ballistic,
+  type FlightLaw,
+  type AcceleratedFlightLaw,
+  type Acceleration,
+} from "./trajectory.js";
 export * from "./grain-rows.js";
 export { dividePlate, type Division } from "./division.js";
 export * from "./tension.js";
@@ -130,6 +139,12 @@ export {
   type DirectionalSource,
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
+export {
+  additiveField,
+  type AdditiveSource,
+  type Superposed,
+} from "./additive-field.js";
+export type { WorldVector } from "./description.js";
 export {
   inverseSquare,
   radialField,
