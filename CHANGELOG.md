@@ -1,3 +1,9 @@
+## [1.408.0](https://github.com/promptctl/cc-candybar/compare/v1.407.0...v1.408.0) (2026-12-30)
+
+### Features
+
+* **motion:** deliver the installed interaction study ([#1389](https://github.com/promptctl/cc-candybar/issues/1389)) ([3436a15](https://github.com/promptctl/cc-candybar/commit/3436a158c44f58d9a976b2bdc183af5c26f9eefc))
+
 ## [1.407.0](https://github.com/promptctl/cc-candybar/compare/v1.406.0...v1.407.0) (2026-12-30)
 
 ### Features
