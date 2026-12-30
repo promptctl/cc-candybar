@@ -126,6 +126,7 @@ result(grains.dispose());
     "example/combine-view.ts",
     "example/footprint-view.ts",
     "example/glasswing-view.ts",
+    "example/lantern-crossing-view.ts",
     "example/nearest-view.ts",
     "example/ray-view.ts",
   ];

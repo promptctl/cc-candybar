@@ -28,6 +28,7 @@ import type { Separation } from "./separation.js";
 import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
 import { plateFrame } from "./placement.js";
+import { halfExtents, type BoxDimensions, type BoxShape } from "./box.js";
 import { finite, positive, inertial } from "./native.js";
 import { whole } from "./output.js";
 import type { Evolution } from "./evolution.js";
@@ -54,12 +55,10 @@ import type * as R from "@promptctl/rapier2d-compat";
 
 type Native = Pick<typeof R, "World" | "RigidBodyDesc" | "ColliderDesc">;
 
-export interface Box {
+export interface Box extends BoxDimensions {
   readonly id: symbol;
   readonly x: number;
   readonly y: number;
-  readonly halfWidth: number;
-  readonly halfHeight: number;
   readonly motion:
     | { readonly kind: "fixed" }
     | {
@@ -84,11 +83,7 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
   readonly friction?: number;
   readonly restitution?: number;
   readonly shape:
-    | {
-        readonly kind: "box";
-        readonly halfWidth: number;
-        readonly halfHeight: number;
-      }
+    | BoxShape
     | {
         readonly kind: "plate";
         readonly region: Region<symbol>;
@@ -230,15 +225,9 @@ function integrate(world: R.World, loads: Loads, events?: R.EventQueue) {
     }
 }
 
-function cuboid(
-  rapier: Native,
-  box: Pick<Box, "halfWidth" | "halfHeight">,
-  motion: Box["motion"],
-) {
-  const shape = rapier.ColliderDesc.cuboid(
-    positive(box.halfWidth),
-    positive(box.halfHeight),
-  );
+function cuboid(rapier: Native, box: BoxDimensions, motion: Box["motion"]) {
+  const [width, height] = halfExtents(box);
+  const shape = rapier.ColliderDesc.cuboid(positive(width), positive(height));
   if (motion.kind === "dynamic") shape.setDensity(positive(motion.density));
   return shape;
 }
