@@ -1,3 +1,9 @@
+## [1.406.0](https://github.com/promptctl/cc-candybar/compare/v1.405.0...v1.406.0) (2026-12-30)
+
+### Features
+
+* **motion:** sample point lights and finite parallel fans ([#1387](https://github.com/promptctl/cc-candybar/issues/1387)) ([424d82c](https://github.com/promptctl/cc-candybar/commit/424d82c2034f93a7a241f725aedc55b08be307c0))
+
 ## [1.405.0](https://github.com/promptctl/cc-candybar/compare/v1.404.0...v1.405.0) (2026-12-30)
 
 ### Features
