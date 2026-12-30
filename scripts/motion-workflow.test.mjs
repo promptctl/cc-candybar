@@ -187,8 +187,13 @@ test('a consumer keeps independent review while a tranche child cannot lose its 
   assert.equal(start(consumer, application), first.plan)
   assert.throws(() => start(consumer, application, 'previous'), /current plan/)
   assert.throws(() => start({ ...consumer, labels: [] }, application), /build workflow/)
-  for (const key of ['candybar-motion-interactions-j9av.bwv', 'candybar-motion-glasswing-u3mg.szl']) {
-    const [id] = key.split('.')
+  for (const [key, id] of [
+    ['candybar-motion-interactions-j9av.bwv', 'candybar-motion-interactions-j9av'],
+    ['candybar-motion-glasswing-u3mg.szl', 'candybar-motion-glasswing-u3mg'],
+    ['candybar-lantern-relay-kbdj.dpx', 'candybar-lantern-relay-kbdj'],
+    ['candybar-motion-assemblies-gdu0.i0w', 'candybar-lantern-relay-kbdj'],
+    ['candybar-motion-assemblies-gdu0.plc', 'candybar-lantern-relay-kbdj']
+  ]) {
     const managed = { ...first, id: key, parent: id }
     assert.throws(() => start(managed, { id, plan: 'Lost the contract' }), /Missing contract/)
     assert.throws(() => start({ ...managed, parent: application.id }, application), /original parent/)

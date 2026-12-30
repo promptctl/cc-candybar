@@ -10,7 +10,12 @@ import { checkCycle, checkDesign, checkSignoff, records } from './motion-evidenc
 const heading = '## Candidate contents'
 const notes = '\n\n## Implementation notes\n'
 // [LAW:locality-or-seam] Keep the approved scope attached to these IDs even after a move or missing index.
-const tranches = ['candybar-motion-interactions-j9av', 'candybar-motion-glasswing-u3mg']
+const lantern = 'candybar-lantern-relay-kbdj'
+const tranches = ['candybar-motion-interactions-j9av', 'candybar-motion-glasswing-u3mg', lantern]
+const moved = new Map([
+  ['candybar-motion-assemblies-gdu0.i0w', lantern],
+  ['candybar-motion-assemblies-gdu0.plc', lantern]
+])
 const digest = text => createHash('sha256').update(text).digest('hex')
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -102,7 +107,7 @@ export function implementationPlan(tranche, history, id, ticket, author) {
   const { epic, children } = tranche
   const current = children.find(child => child.id === id)
   assert(current, 'Expected ' + id + ' in the current tranche')
-  const owner = tranches.find(key => id.startsWith(key + '.'))
+  const owner = moved.get(id) ?? tranches.find(key => id.startsWith(key + '.'))
   if (owner) assert.equal(epic?.id, owner, 'Expected the original parent for ' + id)
   if (tranche.path || tranches.includes(epic?.id)) checkApproval(tranche, history)
   else checkBuild(current)

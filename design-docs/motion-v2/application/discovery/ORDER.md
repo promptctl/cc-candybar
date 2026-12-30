@@ -2,7 +2,7 @@
 
 Pick from this list when choosing new CandyMotion work. **Start with the smallest result an independent author can prove using what already ships.** Two moving shapes can meet between frames even when nobody wants to catch either one. Finding the meeting comes first. Catching adds a connection and a decision about what happens during the remaining time.
 
-This is a proposed order relative to the [first tranche](../../CAPABILITIES.md) through #1366. It covers the [140 author choices](REGISTER.md), adds smaller operations where the choices bundle several results, and indexes the [737 product observations](README.md#the-product-notebooks) beside them. Read the rank as dependency depth. A short chain can still contain a difficult problem.
+This is the proposed order after the [first tranche](../../CAPABILITIES.md) and the [delivered interaction tranche](../../INTERACTIONS.md), verified through [#1389](https://github.com/promptctl/cc-candybar/pull/1389). It covers the [140 author choices](REGISTER.md), adds smaller operations where the choices bundle several results, and indexes the [737 product observations](README.md#the-product-notebooks) beside them. Read the rank as dependency depth. A short chain can still contain a difficult problem.
 
 ## How to pick
 
@@ -12,16 +12,9 @@ Choose three or four topics with a reason to invest now. Within each, take the f
 
 Check delivery against the [public package](../../../../packages/motion-v2/README.md) and Lit. An example may already prove the outcome. An open plan cannot. As capabilities ship, count those proofs as zero and read the remaining levels from **Needs** again. If a proposed operation hides two independently useful missing results, separate them here first. The [application cases](../CASES.md) test combinations. Their “Next” label describes the moving assembly study.
 
-### How the twelve selected outcomes fit
+### What a delivered prerequisite changes
 
-| Topic | First three choices in order | What waits for them |
-| --- | --- | --- |
-| Connections | P01a fasten, P01b pivot, P01c release | Stops, limited drives and a loaded winch |
-| Fracture | G10 connectivity, P04a tensile failure, P11a moving split | Damage history, front propagation and conversion to loose grains |
-| Populations | P06a membership, P06b flight, P06c pair exchange | Packing, friction and cohesive piles |
-| Sources | L01a position and aim, F10a extent and falloff, M10 addition | Aimed light through a shield, a masked fan and magnetic response |
-
-The [current proposal](../../INTERACTIONS.md) also has to prove **P04c** on the split star and **P11c** on the plate. These connect the chosen operations. A pure load comparison cannot prove an atomic release. A prescribed split cannot prove that a just-retired body received the final contact. These checks belong with the deliveries they challenge.
+Fastening, pinning and release move to Level 0. A pivot stop and a limited drive each move to Level 1. Moving separation and grain membership also become independent controls, making a selective handoff to grains a Level 1 result. Glasswing's [thirteen held tickets](../../SIGN.md) remain at their current dependency levels until they are delivered.
 
 ### Reading the rows
 
@@ -46,19 +39,29 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | W1 | Advance through quiet time with no physical polling. Wake on an actual physical change. | UE035 |
 | W2 | Retain equal facts separately across an interval and order ties for each reader. | — |
 | R2 | Recover an accepted prefix and replay a refused step with a new input. | — |
+| P01a | An off-centre push preserves the relative pose of two already-live fastened bodies. [Example](../../../../packages/motion-v2/example/rapier-join.ts). | BL071 UE027 UE028 |
+| P01b | A pin keeps local points together while the bodies spin independently. [Example](../../../../packages/motion-v2/example/rapier-pin.ts). | UE023 |
+| P01c | Release preserves velocity at the edit and wakes the released body in the next solve. [Example](../../../../packages/motion-v2/example/rapier-release.ts). | — |
+| G10 | One material bond can open while an independent path still connects both regions. [Example](../../../../packages/motion-v2/example/live-bonds.ts). | BL022 BL025 BL051 UE011 UE012 HO018 HO027 HO028 HO064 HO066 HO107 HO178 |
+| P04a | A named applied force crosses a strict tensile threshold under the balancing-load control. [Example](../../../../packages/motion-v2/example/rapier-tension.ts). | UE026 |
+| P04c | The loaded seam opens with its evolved motion and one failure. Recovery preserves the native release. [Example](../../../../packages/motion-v2/example/rapier-opening.ts). | BL072 HO199 |
+| P11a | A prescribed split preserves moving stock, linear and angular momentum, and its material correspondence. [Example](../../../../packages/motion-v2/example/rapier-separation.ts). | UE039 |
+| P11c | The final carrier contact survives separation as evidence, and new commands address the successor bodies. [Example](../../../../packages/motion-v2/example/rapier-panel.ts). | UE045 HO067 |
+| P06a | Grains retain identity through compaction and refuse commands to a retired lifetime. [Example](../../../../packages/motion-v2/example/grain-storage.ts). | BL053 BL082 UE141 UE142 HO072 HO074 HO120 |
+| P06b | Resident grains advance under the law. A solved-mark birth has zero elapsed flight in its admission interval. [Example](../../../../packages/motion-v2/example/grain-arrival.ts). | BL083 UE055 |
+| P06c | Every eligible pair supplies signed impulses to its two numerical owners before drift. [Example](../../../../packages/motion-v2/example/grain-reaction.ts). | HO078 |
+| L01a | A mounted source supplies a placed point and a rotated bearing from the selected pose. [Example](../../../../packages/motion-v2/example/rapier-source.ts). | BL152 BL159 UE075 UE076 HO219 HO221 |
+| F10a | A finite travelling fan distinguishes absence from zero, with a separately supplied distance law. [Example](../../../../packages/motion-v2/example/finite-fan.ts). | UE009 HO205 HO222 |
+| M10 | Vector sources sum at one point and time. Cancellation retains the contributing identities. [Example](../../../../packages/motion-v2/example/field-sum.ts). | BL095 |
+| F10b | A fixed-radius query includes all tied neighbours and excludes self using supplied position rows. [Example](../../../../packages/motion-v2/example/grain-neighbors.ts). | BE004 UE002 UE134 HO077 HO177 HO257 |
+| F08 | A fixed-radius query retains the exhaustive pair set after compaction and prunes distant candidates. [Example](../../../../packages/motion-v2/example/grain-search.ts). | HO095 |
+| M2 | One cut mapping provides stable, opposed wall faces before and after the last connecting bridge opens. [Installed probe](../EVIDENCE.md#what-the-installed-interaction-study-establishes). | HO068 HO069 |
+| G04a | Independent site records can use one prototype and replace a single placement while preserving its peers. [Installed probe](../EVIDENCE.md#what-the-installed-interaction-study-establishes). | BL011 BL026 BL040 BL057 BL059 BL115 UE001 UE007 HO038 HO039 HO040 HO041 HO042 HO043 HO123 HO152 HO160 HO217 |
 
 ## Level 1
 
 | ID | Topic | Needs | First proof | Leads |
 | --- | --- | --- | --- | --- |
-| P01a | Connections | — | Fasten two live bodies under one solver. An off-centre push preserves their relative pose. | BL071 UE027 UE028 |
-| P01b | Connections | — | Pin two local points. An off-centre push turns the plate while the points stay together. | UE023 |
-| G10 | Fracture | — | Trace components through named material bonds. A second parallel path survives the first break. | BL022 BL025 BL051 UE011 UE012 HO018 HO027 HO028 HO064 HO066 HO107 HO178 |
-| P04a | Fracture | — | Project a load onto a named link. Detect failure above its tensile limit even under a balancing load. | UE026 |
-| P06a | Populations | — | Admit and retire individual grains. Compact storage with a pending input and reuse a row. | BL053 BL082 UE141 UE142 HO072 HO074 HO120 |
-| L01a | Sources | — | Locate and aim a source from a supplied pose. Rotate a displaced tip between fixed probes. | BL152 BL159 UE075 UE076 HO219 HO221 |
-| F10a | Sources | — | Change strength with distance and bound the domain separately. Distinguish outside from zero. | UE009 HO205 HO222 |
-| M10 | Sources | — | Add compatible samples at one instant. Rotate perpendicular vectors and withdraw one source. | BL095 |
 | G06a | Geometry | — | Find the nearest boundary point and signed distance inside material, outside and in a hole. | BL003 BL006 BL029 BL035 BL037 UE073 HO023 HO146 HO174 |
 | G06b | Geometry | — | Query the first true exit along a ray. Ignore interior mesh edges. | BL039 UE047 UE048 UE050 HO024 HO176 HC018 |
 | G01 | Geometry | — | Intersect, subtract and unite two regions. Preserve inherited edges where holes overlap. | BL020 BL021 BL203 HO029 HO209 |
@@ -67,11 +70,9 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | G07 ? | Geometry | — | Partition a region around supplied sites. Move one site and inspect the new shared wall. | UE033 HO063 HO097 HO212 |
 | G05 | Geometry | — | Change tessellation while retaining a small island, a hinge location and a real opening. | BL030 BL114 BL205 BL206 HO213 HO214 HO215 |
 | G03a | Curves and patterns | — | Sample a path by travelled distance across unequal knot spacing. Check the tangent at the join. | BL041 BL042 BL043 BL044 BL046 BL147 UE056 HO030 HO193 |
-| G04a | Curves and patterns | — | Repeat a shape at supplied sites. Replace one placement without changing its peers. | BL011 BL026 BL040 BL057 BL059 BL115 UE001 UE007 HO038 HO039 HO040 HO041 HO042 HO043 HO123 HO152 HO160 HO217 |
 | G11 | Curves and patterns | — | Weight a selection by distance on a connected surface. Spare the near fold across a gap. | BL001 BL109 BL111 BL113 BL118 UE004 HO011 HO016 HO055 HO073 HO098 HO154 |
 | F01 | Sampling | — | Sample a supplied scalar, vector and signed distance in a named frame. Change the frame and repeat. | BL067 HO139 |
 | F03 | Sampling | — | Read a lattice between samples. Separate a boundary value, extrapolation and missing data. | BL105 BL173 HO109 HO175 |
-| F10b | Sampling | — | Query a neighbourhood without requiring moving objects. Include tied points and exclude self. | BE004 UE002 UE134 HO077 HO177 HO257 |
 | F11 | Sampling | — | Draw from a seed by member and event. Reordering or refusing an emission preserves the next draw. | BL208 UE008 HO180 |
 | F07 | Sampling | — | Deposit onto a measured area. Separate a capped mark from additive inventory. | BL116 HO103 HO166 |
 | C1 | Encounters | — | Find the first encounter of two moving shapes that end apart. Return the time and both witnesses. | UE049 |
@@ -128,22 +129,23 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | BL065 | Numerical methods | — | Vary private step size independently of solver iterations. Report residuals and interval totals. | BL065 BL098 |
 | HO170 | Numerical methods | — | Feed back a delayed signal. Read history across the delay boundary and after a refusal. | HO170 |
 | HO087 ? | Numerical methods | — | Prepare a settled initial condition under load. Start observation after the preparation. | HO087 HO254 |
+| P01d | Connections | P01b | Limit a pivot's travel. Change the stop while unloaded and again while bearing weight. | UE024 HO197 |
+| P01e | Connections | P01b | Drive a joint under a declared effort limit. Measure stall separately from reaching the target. | BL073 HO196 |
+| P04b | Fracture | P04a | Accumulate damage on a surviving bond. Resume between two individually harmless taps. | UE034 HO200 |
+| X01 | Fracture | G10 | Propagate a prescribed front by path length. A gap across a U offers no shortcut. | BL052 BL112 HO019 HO025 HO026 HO104 HO121 HO201 HC011 |
+| L01b | Sources | L01a F10a | Compare a point, a finite emitter and a parallel beam at two distances. | BL154 UE074 |
+| L11 | Sources | L01a | Drive a moving source from one accepted hit. Refuse the hit and count pulses with no view. | UE077 HO228 |
+| P11b | Fracture | P11a P06a | Convert just one moving piece to grains. Account for the remaining stock and each birth. | — |
+| X05 | Populations | P06b | Give a moving grain its own spin. Stop translation and compare with an arrow aligned to travel. | BL074 HO079 HO082 HO083 |
+| P08a | Fluids | P06b | Read one prescribed wind from two populations. Replace it with a reacting mass and balance the exchange. | BE005 BE007 UE038 |
+| R1 | Reuse and replay | P06b A1a | Restore a stateful population twice with a blocked claim, private history and a pending delivery. | HO131 |
+| P06d ? | Populations | P06c | Build a dry pile. Change friction while holding cohesion fixed, then vary cohesion alone. | HO094 HO141 HO204 HC041 |
 
 ## Level 2
 
 | ID | Topic | Needs | First proof | Leads |
 | --- | --- | --- | --- | --- |
-| P01c | Connections | P01a | Disconnect a moving pair without changing either velocity. Wake a hanging load when its support goes. | — |
-| P01d | Connections | P01b | Limit a pivot's travel. Change the stop while unloaded and again while bearing weight. | UE024 HO197 |
-| P01e | Connections | P01b | Drive a joint under a declared effort limit. Measure stall separately from reaching the target. | BL073 HO196 |
-| P11a | Fracture | G10 | Split moving stock on prescribed removal of the last bond. Preserve marks, mass and both momenta. | UE039 |
-| P04b | Fracture | P04a | Accumulate damage on a surviving bond. Resume between two individually harmless taps. | UE034 HO200 |
-| M2 | Fracture | G10 | Keep both new walls identifiable while a second path holds. Expose the matching faces on opening. | HO068 HO069 |
-| X01 | Fracture | G10 | Propagate a prescribed front by path length. A gap across a U offers no shortcut. | BL052 BL112 HO019 HO025 HO026 HO104 HO121 HO201 HC011 |
-| P06b | Populations | P06a | Advance each survivor from its own launch velocity. Compare against isolated flight. | BL083 UE055 |
 | F04 | Sources | F03 M10 | Combine fields on offset grids and move a mask across their overlap. | BL090 BE006 UE022 HO133 HO138 |
-| L01b | Sources | L01a F10a | Compare a point, a finite emitter and a parallel beam at two distances. | BL154 UE074 |
-| L11 | Sources | L01a | Drive a moving source from one accepted hit. Refuse the hit and count pulses with no view. | UE077 HO228 |
 | G02b | Geometry | G02a | Round a corner or raise a rim. Separate newly exposed walls from the original printed face. | BL027 BL028 BL204 HO034 HO210 HO211 |
 | G09 | Geometry | G05 | Transfer a corner attribute through remeshing. Resolve both copies of a mark on a seam. | BL031 BL032 BL050 BL194 UE013 UE016 HO013 HO014 HO015 HO044 HO045 HO046 HO059 HO060 HO071 HO156 HO182 |
 | G03b | Curves and patterns | G03a | Carry a local frame around a closed path. Inspect the twist of a swept rail at the join. | BL045 UE042 HO031 HO032 HO035 |
@@ -199,16 +201,13 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | X38 ? | Reuse and replay | X36 | Apply a saved cut revision on a new base. Preserve the last good result when a mark is missing. | BL009 UE159 HC037 |
 | X44 ? | Reuse and replay | E06 | Change one physical parameter per trial. Identify the first divergent step and its trial. | HC030 |
 | BL106 ? | Numerical methods | F03 | Compress a uniform sampled region. Check interpolation across its border. | BL106 |
+| P01f | Connections | P01d P01e | Couple two shafts at 2 to 1. Stop the load and check the reaction on the drive. | UE036 UC029 |
+| X02 ? | Transport | P10 P06b | Change excitation frequency. Compare motion of a nodal pattern with actual grains settling. | HC008 |
 
 ## Level 3
 
 | ID | Topic | Needs | First proof | Leads |
 | --- | --- | --- | --- | --- |
-| P01f | Connections | P01d P01e | Couple two shafts at 2 to 1. Stop the load and check the reaction on the drive. | UE036 UC029 |
-| P04c | Fracture | P04a P01c | Fire the star’s opposing jets through the interval when its seam opens. Accept motion and release together, or neither. | BL072 HO199 |
-| P11b | Fracture | P11a P06a | Convert just one moving piece to grains. Account for the remaining stock and each birth. | — |
-| P06c | Populations | P06b | Exchange one impulse for each eligible pair across populations. Check both positions in that interval. | HO078 |
-| X05 | Populations | P06b | Give a moving grain its own spin. Stop translation and compare with an arrow aligned to travel. | BL074 HO079 HO082 HO083 |
 | A2b | Destinations | A1b A2a G1 C2 | Keep 174 attachments while the last approach sleeps. Clear one obstacle and resume. | — |
 | M06 | Magnetism | M05 | Exchange momentum with a mobile source. Anchor it and identify the support's share. | BE003 HO056 |
 | M08 | Magnetism | M05 P01a | Compare attraction with a retained latch. Increase the opposing load on each. | BL093 |
@@ -219,8 +218,6 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | F09 | Transport | F06a | Move a wall and open an outlet. Measure what crosses and what acts on the wall. | BL097 BL104 UE061 HO096 HO124 HO130 HO144 |
 | X09 | Transport | F06a | Move the sampled region under stationary material. Preserve world position and record any loss. | BL099 HO117 |
 | X03 ? | Transport | F07 F06b | Split a spreading stain across two moving surfaces and continue both histories. | BL117 UE066 HO048 HC009 |
-| X02 ? | Transport | P10 P06b | Change excitation frequency. Compare motion of a nodal pattern with actual grains settling. | HC008 |
-| P08a | Fluids | P06b | Read one prescribed wind from two populations. Replace it with a reacting mass and balance the exchange. | BE005 BE007 UE038 |
 | P07b | Fluids | P07a C3 | Catch a parcel as it crosses a moving rim. Account for liquid in flight and received. | BL096 HO129 |
 | L04 | Illumination | L03 L05b | Hide a blocker from the camera only. Replace it with sheets of different thicknesses. | BL155 UE078 UE084 HO223 HO224 HC002 |
 | L09 ? | Illumination | L06 | Turn the surroundings. Compare the reflected rim with a diffuse face. | BL156 UE082 HO226 HO227 |
@@ -232,15 +229,11 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | X30 | Input and content | T2 G1 | Reflow around a reserved area. Preserve the inline action while clearance changes. | BL202 UE130 UE132 UE133 |
 | I2 | Input and content | I1 | Hold two material points independently through movement, lost capture and withdrawal. | UE120 UE121 |
 | X29 | Input and content | I1 | Reuse a held row with the same label. Releasing it cannot target the replacement. | UE127 UE129 |
-| R1 | Reuse and replay | P06b A1a | Restore a stateful population twice with a blocked claim, private history and a pending delivery. | HO131 |
 
 ## Level 4
 
 | ID | Topic | Needs | First proof | Leads |
 | --- | --- | --- | --- | --- |
-| P11c | Fracture | P04c P11a | Split on accepted failure. Attribute the last contact to the old member, then test the new members. | UE045 HO067 |
-| P06d ? | Populations | P06c | Build a dry pile. Change friction while holding cohesion fixed, then vary cohesion alone. | HO094 HO141 HO204 HC041 |
-| F08 | Populations | P06c F10b | Preserve the exhaustive pair set while reducing work on distant members after compaction. | HO095 |
 | M09 | Magnetism | M08 P01c | Turn off the pull during a swing. Compare a surviving latch with an actual release. | — |
 | P08b | Fluids | F09 P08a | Put a barrier in a moving flow. Measure the wake and the reaction on a free barrier. | UE063 HO081 HO116 HO125 HO183 |
 | P07d | Fluids | P07b P07c F09 | Move one wall during a viscous pour. Compare discharge and momentum received by the vessel. | — |

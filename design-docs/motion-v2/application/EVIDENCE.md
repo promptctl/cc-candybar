@@ -2,7 +2,17 @@
 
 [Review choices](README.md) · [Proposed cases](CASES.md)
 
-The design starts from the [approved model](../MODEL.md), [participation contracts](../PARTICIPATION.md), [first tranche](../CAPABILITIES.md) and [delivered public package](../../../packages/motion-v2/README.md). The baseline is the first tranche through [#1366](https://github.com/promptctl/cc-candybar/pull/1366). The proposed cases include work the package cannot yet do. No second-tranche feature has been implemented or approved here.
+The design starts from the [approved model](../MODEL.md), [participation contracts](../PARTICIPATION.md) and [delivered public package](../../../packages/motion-v2/README.md). The earlier controls used the [first tranche](../CAPABILITIES.md) through [#1366](https://github.com/promptctl/cc-candybar/pull/1366). The public baseline now includes the [interaction tranche](../INTERACTIONS.md) through [#1389](https://github.com/promptctl/cc-candybar/pull/1389). The [Glasswing](../SIGN.md) work is pending.
+
+## What the installed interaction study establishes
+
+- One Rapier owner advances the loaded carrier and can publish its new topology with the evolved motion. A refused split keeps the last accepted roster and the owed interval. The changed retry applies the original pending load once and preserves contact attribution to the carrier that actually solved. The surviving live pin follows the selected material.
+- The established grain owner accepts a scheduled birth at a solved mark, a paired impulse with another population and a selected acceleration from a field. The birth uses the mark's point velocity and starts flight in the next interval. The pulse changes both positions in the interval that accepts it. Two cancelling sources remain visible as measured zero while delivering no physical input.
+- The two stock fixtures run against the packed public package and the pinned fork. For each stock, four view modes and three rate modes produce the same accepted motion and receipts. The live display detaches through refusal and birth, reattaches at the accepted stamp and repaints a highlight at rest with zero native steps. The next strike wakes the same body. See the [study entry point](../../../packages/motion-v2/README.md#run-the-installed-interaction-study).
+
+The packed [neighbourhood examples](../../../packages/motion-v2/example/grain-neighbors.ts) keep the exhaustive pair identities through real compaction. In an installed probe at 108 and 216 distant rows, a tied two-neighbour result needed 22 and 31 candidate visits after compaction. A full scan of those same indexes needed 110 and 218. Both admission orders agreed. Index construction still reads each row once for the selected instant. See the [instrumented search](../../../packages/motion-v2/example/grain-search.ts).
+
+Two independent compositions also work on this baseline. The public [cut mapping](../../../packages/motion-v2/README.md#locate-material-in-a-flat-part) and [bond graph](../../../packages/motion-v2/README.md#find-connected-material) preserved four distinct wall faces and their owning halves while removing two bridges changed the connected group count from one to one to two. The author declares when a wall is exposed. In a separate placement probe, two live records shared one prototype and placed its mark at world x = 1 and 4. Editing the first record moved its mark to 6, while the second stayed at 4. Retiring and reusing the first description placed its new mark at 3 and invalidated the old reference. Both use the existing [live-value and lifetime contract](../../../packages/motion-v2/README.md#edit-a-live-value).
 
 ## From two rounds of building
 
