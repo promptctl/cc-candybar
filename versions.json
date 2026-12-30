@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1411",
+      "ref": "refs/pull/1411/merge",
+      "sha": "9af07015f2ddce7db896ebacc6ae3ed6aa1548bc",
+      "timestamp": "2026-12-30T21:49:55.218Z",
+      "commits": [
+        {
+          "sha": "9af07015f2ddce7db896ebacc6ae3ed6aa1548bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:46:25Z",
+          "message": "Merge 2f789d08012312b8202186769837abfa2be4ee42 into 633638bd4a0add86e54f54707b3e8765e30bdf91\n"
+        },
+        {
+          "sha": "2f789d08012312b8202186769837abfa2be4ee42",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:44:07-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-damage\n"
+        },
+        {
+          "sha": "36a3da50d85075df0988758591836ee12418e0ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:44:07-07:00",
+          "message": "Retain the selected wear history before evaluating a tap\n"
+        },
+        {
+          "sha": "51e547de320cf703eb19d91db08e329ec4031c8f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:39:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-damage\n"
+        },
+        {
+          "sha": "bf6aa8faaaedb64207b727f971bb72d071efeda8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:39:01-07:00",
+          "message": "Publish the tap receipt alongside the authored wear reading\n"
+        },
+        {
+          "sha": "bc30282b82d7c751f0800164cad768fdef1722db",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:35:20-07:00",
+          "message": "refactor(motion): capture the nominated force at the wear boundary\n"
+        },
+        {
+          "sha": "d933f8b5ba4a6e411e9374d1c4948cb5eea939e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:33:22-07:00",
+          "message": "feat(motion): accumulate confirmed wear on a named bond\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1412",
       "ref": "refs/pull/1412/merge",
       "sha": "5f8994567c79f9b452089d55a7aeded2b239af9b",
@@ -105,49 +162,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T14:41:36-07:00",
           "message": "docs(motion): publish one integrated study per tranche (#1410)\n\n* docs(motion): publish one integrated study per tranche\n\n* fix(motion): verify the plan active for retained work"
-        }
-      ]
-    },
-    {
-      "version": "pr-1411",
-      "ref": "refs/pull/1411/merge",
-      "sha": "d259fd04ede3e01ea93683b7b18a9e2bab11cdca",
-      "timestamp": "2026-12-30T21:44:07.176Z",
-      "commits": [
-        {
-          "sha": "d259fd04ede3e01ea93683b7b18a9e2bab11cdca",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:40:20-07:00",
-          "message": "Merge 51e547de320cf703eb19d91db08e329ec4031c8f into 8bbaad6e66f2476f79094b32165dc5dc7939bb49\n"
-        },
-        {
-          "sha": "51e547de320cf703eb19d91db08e329ec4031c8f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:39:17-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-damage\n"
-        },
-        {
-          "sha": "bf6aa8faaaedb64207b727f971bb72d071efeda8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:39:01-07:00",
-          "message": "Publish the tap receipt alongside the authored wear reading\n"
-        },
-        {
-          "sha": "bc30282b82d7c751f0800164cad768fdef1722db",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:35:20-07:00",
-          "message": "refactor(motion): capture the nominated force at the wear boundary\n"
-        },
-        {
-          "sha": "d933f8b5ba4a6e411e9374d1c4948cb5eea939e4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:33:22-07:00",
-          "message": "feat(motion): accumulate confirmed wear on a named bond\n"
         }
       ]
     },
