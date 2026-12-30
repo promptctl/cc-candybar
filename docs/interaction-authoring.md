@@ -1751,7 +1751,7 @@ theme and style are picked in this session and not yet saved, and the
 theme's `⚙` is open:
 
 ```
-✖ ⓘ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
+✖ 󰙎 ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
   ◀ 📺 renderer ▶ (?)   ⚙ options

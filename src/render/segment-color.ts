@@ -14,6 +14,10 @@
 import type { FuncMap, TemplateFunc } from "@promptctl/go-template-js";
 import type { ColorDepth } from "@promptctl/rich-js";
 import {
+  ColorSpec,
+  DEFAULT_TERMINAL_THEME,
+  RichText,
+  Style,
   contrastRatio,
   compositedColor,
   Oklch,
@@ -31,6 +35,32 @@ import {
   requireActiveSegment,
   type ActiveSegmentRef,
 } from "./active-segment.js";
+import { resolvedStyle } from "./rich-theme.js";
+
+const ERROR_RED = Symbol("error red palette");
+
+export function errorRedPalette(style: Style): Palette | undefined {
+  return (
+    style.meta && (Reflect.get(style.meta, ERROR_RED) as Palette | undefined)
+  );
+}
+
+// [LAW:single-enforcer] Select the close mark's red on the background the
+// effects actually paint. The marker travels with the glyph's style.
+export function drawnErrorRed(
+  style: Style,
+  ground: ColorSpec | undefined,
+  depth: ColorDepth,
+): ColorSpec | undefined {
+  const palette = errorRedPalette(style);
+  if (palette === undefined) return undefined;
+  const background =
+    ground?.getTruecolor(undefined, false) ??
+    DEFAULT_TERMINAL_THEME.backgroundColor;
+  return ColorSpec.fromRgba(errorRed(palette, background, depth)).downgrade(
+    depth,
+  );
+}
 
 /**
  * Bind rich-js's palette functions (`color`, `ramp`, …), and `bgOf`, `tint`,
@@ -100,7 +130,7 @@ export function segmentColorFuncs(ref: ActiveSegmentRef): FuncMap {
   };
 
   // `errorRedOn bg`: an error red on `bg` at the depth this render draws at,
-  // its hue kept over its contrast (`errorRed`); the door's ✖ wears it.
+  // its hue kept over its contrast (`errorRed`).
   const errorRedOn: TemplateFunc = {
     fn: ((bgRef: string) => {
       const { palette } = requireActiveSegment(ref, "{{ errorRedOn }}");
@@ -110,6 +140,26 @@ export function segmentColorFuncs(ref: ActiveSegmentRef): FuncMap {
     argTypes: ["string"],
     arity: { kind: "exact" },
     returnType: "string",
+  };
+
+  const errorRedText: TemplateFunc = {
+    fn: (text: RichText) => {
+      if (!(text instanceof RichText))
+        throw new TypeError("errorRedText needs a text fragment");
+      const { palette, bg } = requireActiveSegment(ref, "{{ errorRedText }}");
+      const ground = bg ?? DEFAULT_TERMINAL_THEME.backgroundColor;
+      return text.withFormat({
+        style: resolvedStyle(text.style).add(
+          new Style({
+            color: errorRed(palette, ground, ref.drawnAt()).hex,
+            meta: { [ERROR_RED]: palette },
+          }),
+        ),
+      });
+    },
+    argTypes: ["liftable"],
+    arity: { kind: "exact" },
+    returnType: "T",
   };
 
   // One getter serves every palette reader, so the message names them.
@@ -173,7 +223,7 @@ export function segmentColorFuncs(ref: ActiveSegmentRef): FuncMap {
     returnType: "T",
   };
 
-  return { ...palette, bgOf, tint, errorRedOn, gauge };
+  return { ...palette, bgOf, tint, errorRedOn, errorRedText, gauge };
 }
 
 /** A rung of the error ladder other than the role itself. */

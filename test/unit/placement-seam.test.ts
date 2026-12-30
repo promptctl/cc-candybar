@@ -1,11 +1,17 @@
 import {
+  Animation,
   cellLen,
+  ColorDepth,
   DEFAULT_TERMINAL_THEME,
+  Effected,
+  getThemePalette,
+  Palette,
+  parseRgbHex,
   RichText,
   Style,
 } from "@promptctl/rich-js";
 import { plainOf, type Run } from "../../src/render/frame";
-import { STILL } from "../../src/render/effect";
+import { STILL, type RowMotion } from "../../src/render/effect";
 import { fitRow, fittedRow } from "../../src/render/fill";
 import {
   drawPlacedCells,
@@ -14,6 +20,12 @@ import {
   type BuildLineOptions,
 } from "../../src/render/strip";
 import type { LaidCell } from "../../src/template-engine/layout";
+import { DOOR_CLOSE_GLYPH } from "../../src/config/glyph-library";
+import { createActiveSegmentRef, openSegment } from "../../src/render/active-segment";
+import { actionTarget } from "../../src/render/drawn-link";
+import { styleWithLink } from "../../src/render/link-style";
+import { segmentColorFuncs } from "../../src/render/segment-color";
+import { DEFAULT_DECOR } from "../helpers/decor";
 import {
   ENDCAPS_SHAPES,
   type Endcaps,
@@ -89,6 +101,68 @@ const catalogue = (shape: Endcaps, cells: readonly LaidCell[]) =>
 function drawn(cells: readonly LaidCell[], options = opts) {
   return drawPlacedCells(fitRow(cells, options), options).lines;
 }
+
+test("the fitted close mark uses the new palette when equal resting reds diverge on a lit background", () => {
+  const ground = parseRgbHex("000000");
+  const lit = parseRgbHex("484848");
+  const restingRed = parseRgbHex("e53236");
+  const motion: RowMotion = {
+    kind: "moving",
+    time: 0,
+    wrap: (strip) =>
+      new Effected(
+        strip,
+        () => Animation.constant((look) => ({ ...look, bg: lit })),
+        { key: "close-light" },
+      ),
+  };
+  const button = placed(DOOR_CLOSE_GLYPH, ground.hex, {
+    leftEndcap: "plain",
+    rightEndcap: "plain",
+  });
+  const close = button.text.withFormat({
+    style: styleWithLink(new Style({ bgcolor: ground.hex }), actionTarget([])),
+  });
+  const withRed = (litRed: string): LaidCell => {
+    const roles = new Map([
+      ["text-error", restingRed],
+      ["error", parseRgbHex(litRed)],
+    ]);
+    const palette = new Palette(
+      litRed,
+      true,
+      getThemePalette("nord").mapRoles((color, role) => roles.get(role) ?? color),
+    );
+    const ref = createActiveSegmentRef(() => ColorDepth.TRUECOLOR);
+    openSegment(
+      ref,
+      button.placement,
+      palette,
+      { decor: DEFAULT_DECOR, depth: 0 },
+      ground,
+      restingRed,
+    ).bg = ground;
+    const text: unknown = Reflect.apply(
+      segmentColorFuncs(ref).errorRedText!.fn,
+      undefined,
+      [close],
+    );
+    if (!(text instanceof RichText)) throw new Error("Missing close mark");
+    return { ...button, text };
+  };
+  const old = fittedRow([withRed("ffc1c1")], opts);
+  const next = [withRed("ffa1a1")];
+  const fresh = fittedRow(next, opts);
+  const reused = fittedRow(next, opts, old);
+  const ink = (row: typeof old, lighting: RowMotion) =>
+    drawPreparedStrip(row.strip, opts, lighting)
+      .lines.flat()
+      .find((run) => run.text === DOOR_CLOSE_GLYPH)?.fg;
+  expect(ink(old, STILL)).toBe(restingRed.hex);
+  expect(ink(fresh, STILL)).toBe(restingRed.hex);
+  expect(ink(old, motion)).toBe("#ffc1c1");
+  expect(ink(reused, motion)).toBe("#ffa1a1");
+});
 
 test("the outgoing placement's seam meets its current neighbour and physical edges use their own endcaps", () => {
   const [line] = drawn([a, b, c]);

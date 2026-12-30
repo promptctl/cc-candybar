@@ -1170,7 +1170,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         template:
           `{{ $door := ${disclosureTriggerCall(SETTINGS_ANCHOR, templateLiteral(doorGlyph), templateLiteral(DOOR_CLOSE_GLYPH))} }}` +
           `{{ if ${disclosureTerm(SETTINGS_REF)} }}` +
-          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_TRIGGER}` +
+          `{{ errorRedText $door }} ${ABOUT_TRIGGER}` +
           `{{ else }}{{ $door }}{{ end }}` +
           DIAGNOSTICS_INDICATOR,
       },
