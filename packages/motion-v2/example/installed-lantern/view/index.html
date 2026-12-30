@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./app/study.css" />
+    <title>Lantern Relay · CandyMotion</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <nav aria-label="Site">
+          <a href="../../studies.html">← Studies</a>
+        </nav>
+        <h1>Lantern Relay</h1>
+        <p>
+          Time the moving cut to catch a stencil on the first pass. Arrive too
+          late and the stencil misses the print and goes to the collector.
+        </p>
+      </header>
+
+      <div class="workbench">
+        <section class="scenes" aria-label="Accepted press views">
+          <figure id="overview">
+            <canvas
+              id="press"
+              aria-label="Live drawing of the lantern press"
+            ></canvas>
+            <figcaption>
+              <span>Press overview</span>
+              <span id="stamp">Waiting for press</span>
+            </figcaption>
+          </figure>
+          <figure id="detail-view" hidden>
+            <canvas
+              id="detail"
+              aria-label="Live close view of the selected stencil"
+            ></canvas>
+            <figcaption>
+              <span>Pickup close-up</span>
+              <span id="detail-stamp">Waiting for press</span>
+            </figcaption>
+          </figure>
+          <p id="detached" class="detached" hidden>
+            Views detached. The press can keep running.
+          </p>
+
+          <dl class="readings" aria-label="Accepted press readings">
+            <div>
+              <dt>Release</dt>
+              <dd id="release">—</dd>
+            </div>
+            <div>
+              <dt>Pickup</dt>
+              <dd id="pickup">—</dd>
+            </div>
+            <div>
+              <dt>Encounter</dt>
+              <dd id="encounter">—</dd>
+            </div>
+            <div>
+              <dt>Collector</dt>
+              <dd id="collector">—</dd>
+            </div>
+            <div>
+              <dt>Damage</dt>
+              <dd id="damage">—</dd>
+            </div>
+            <div>
+              <dt>Grains</dt>
+              <dd id="grains">—</dd>
+            </div>
+          </dl>
+        </section>
+
+        <aside aria-label="Press controls">
+          <fieldset id="controls" disabled>
+            <legend>Run the press</legend>
+            <div class="settings">
+              <label>
+                Stock
+                <select id="stock">
+                  <option value="original">Original stencil</option>
+                  <option value="offset">Offset stencil</option>
+                </select>
+              </label>
+              <label>
+                Cut front
+                <select id="front">
+                  <option value="fast">Fast · 100 mm/s</option>
+                  <option value="slow">Slow · 50 mm/s</option>
+                  <option value="edited">Slow at 40 ms</option>
+                </select>
+              </label>
+              <label>
+                Playback rate
+                <select id="rate">
+                  <option value="1">1×</option>
+                  <option value="0.045">0.045×</option>
+                </select>
+              </label>
+              <label class="check">
+                <input type="checkbox" id="veto" checked />
+                Refuse first pickup
+              </label>
+            </div>
+
+            <div class="actions">
+              <button type="button" id="play" class="primary">Play</button>
+              <button type="button" id="next">Next event</button>
+              <button type="button" id="retry" disabled>
+                Retry with changed load
+              </button>
+              <button type="button" id="strike">Strike</button>
+              <button type="button" id="reset">Reset</button>
+            </div>
+
+            <hr />
+
+            <div class="actions">
+              <button type="button" id="attached" aria-pressed="true">
+                Detach views
+              </button>
+              <button type="button" id="second" aria-pressed="false">
+                Add close-up
+              </button>
+              <button type="button" id="highlight">Highlight stencil</button>
+            </div>
+          </fieldset>
+
+          <p id="status" class="status" role="status">Loading the press…</p>
+          <dl class="clock" aria-label="Clock and view measurements">
+            <div>
+              <dt>Simulation tick</dt>
+              <dd id="tick">—</dd>
+            </div>
+            <div>
+              <dt>Owed intervals</dt>
+              <dd id="debt">—</dd>
+            </div>
+            <div>
+              <dt>Native steps</dt>
+              <dd id="native">—</dd>
+            </div>
+            <div>
+              <dt>View paints</dt>
+              <dd id="paints">0</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+
+      <details id="comparison" data-source="./app/press-comparisons.json">
+        <summary>Compare recorded press runs</summary>
+        <div class="compare">
+          <div>
+            <p>
+              Inspect the accepted samples from different cut speeds and stock.
+            </p>
+            <fieldset id="compare-controls" disabled>
+              <legend>Recorded run</legend>
+              <label
+                ><span>Run</span
+                ><select id="recording"></select
+              ></label>
+              <label>
+                <span>Accepted sample</span>
+                <input type="range" id="sample" min="0" max="0" value="0" />
+              </label>
+            </fieldset>
+            <p id="compare-status" class="status" role="status">
+              Open to load the installed run evidence.
+            </p>
+          </div>
+          <figure>
+            <canvas
+              id="recorded"
+              aria-label="Recorded accepted press scene"
+            ></canvas>
+            <figcaption>
+              <span>Recorded scene</span>
+              <span id="recorded-stamp">—</span>
+            </figcaption>
+          </figure>
+        </div>
+      </details>
+    </main>
+    <script type="module" src="./app/live-display.js"></script>
+  </body>
+</html>
