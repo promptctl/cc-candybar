@@ -200,7 +200,7 @@ function run(
     "unexpected idle calls",
   );
 
-  ok(w.set(time, w.time.tick.value));
+  ok(w.set(time, w.time.tick));
   const wake = ok(w.inspect());
   const ready = wake.work.filter((item) => item.trigger);
   const trigger = ready[0]?.trigger;
@@ -297,7 +297,7 @@ for (const [at, expected, count] of [
   [2, 10, 1],
   [2, 10, 0],
 ] as const) {
-  ok(steady.set(sampleTick, at));
+  ok(steady.set(sampleTick, { unit: "simulation tick", value: at }));
   const report = steady.time.advance(1);
   ok(report);
   check(
@@ -305,4 +305,13 @@ for (const [at, expected, count] of [
     "wrong exposure count",
   );
 }
+const heldTick = ok(steady.read(sampleTick));
+// @ts-expect-error A host timestamp cannot replace the accepted exposure tick.
+const wrongTick = steady.set(sampleTick, { unit: "host ms", value: 3 });
+check(
+  !wrongTick.accepted &&
+    ok(steady.read(sampleTick)).value === heldTick.value &&
+    !steady.time.wake,
+  "invalid exposure edit changed the accepted tick",
+);
 ok(steady.dispose());

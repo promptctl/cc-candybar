@@ -23,7 +23,7 @@ import {
   type Request,
   type Timing,
 } from "./schedule.js";
-import type { Interval, Tick } from "./description.js";
+import { tickValue, type Interval, type Tick } from "./description.js";
 import {
   history,
   eventPayload,
@@ -340,11 +340,9 @@ export function additions<W extends symbol>(
       return resources.prepare(owner.ref, () => {
         throw Error("expected a timed world");
       });
-    const at = resources.prepare(owner.ref, () => {
-      if (resources.get(tick, "unit") !== "simulation tick")
-        throw Error("expected a simulation tick");
-      return resources.get(tick, "value");
-    });
+    const at = resources.prepare(owner.ref, () =>
+      tickValue(tick, resources.get),
+    );
     const request = build({ owner: owner.ref, tick: at, cause });
     if (request) {
       deadlines.push(request);

@@ -60,7 +60,7 @@ function run(
           { unit: "simulation tick", value: 1 },
           "second exposure",
           sampleTick,
-          () => 1,
+          () => ({ unit: "simulation tick", value: 1 }) as const,
         );
         return [
           mounted.port,
@@ -171,7 +171,7 @@ function run(
       due.wake?.tick.value === 2 &&
       due.wake.delay.value === 0 &&
       !due.scheduled.length &&
-      result(w.read(requested)) === 1 &&
+      result(w.read(requested)).value === 1 &&
       priors.join() === "2",
     "lost pending interval",
   );

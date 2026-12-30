@@ -3,14 +3,21 @@ import { capturePoint } from "./geometry.js";
 import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
 import { capture, scalePoint, translate } from "./planar.js";
+import {
+  checkBearing,
+  directionalSource,
+  unitBearing,
+  type DirectionalSource,
+} from "./source.js";
+import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
 
-function rotated(
-  at: { readonly x: number; readonly y: number },
-  angle: number,
-) {
+function rotation(angle: number) {
+  if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
+  return { cos: Math.cos(angle), sin: Math.sin(angle) };
+}
+
+function rotated(at: Centre, { cos, sin }: ReturnType<typeof rotation>) {
   const { x, y } = at;
-  const cos = Math.cos(angle),
-    sin = Math.sin(angle);
   return {
     x: x * cos - y * sin,
     y: x * sin + y * cos,
@@ -68,7 +75,7 @@ export function materialFrame<S extends symbol>(
   // relative arm before adding the position of the carrier in the world.
   function motion(at: Point<S>, pose: RigidMotion): RigidMotion {
     const { x, y, angle, vx, vy, spin } = pose;
-    const arm = rotated(metres(at), angle);
+    const arm = rotated(metres(at), rotation(angle));
     const velocity = carried({ vx, vy, spin }, arm);
     return {
       x: x + arm.x,
@@ -98,21 +105,20 @@ interface Motion {
   readonly vy: number;
   readonly spin: number;
 }
-interface Local<Id extends symbol> {
-  readonly local: Id;
-}
-
 function placed(
   origin: Centre & { readonly angle: number },
   point: Centre,
 ): Point<"world"> {
-  const arm = rotated(point, origin.angle);
+  return translated(origin, rotated(point, rotation(origin.angle)));
+}
+
+function translated(origin: Centre, arm: Centre): Point<"world"> {
   return { frame: "world", x: origin.x + arm.x, y: origin.y + arm.y };
 }
 
 function requireLocal(
   pose: Pick<Orientation<symbol>, "id">,
-  { local }: Local<symbol>,
+  { local }: LocalFrame<symbol>,
 ) {
   if (typeof local !== "symbol" || local !== pose.id)
     throw RangeError("expected a point on this body");
@@ -120,24 +126,50 @@ function requireLocal(
 
 export function worldPoint<const P extends Centre & Orientation<symbol>>(
   pose: P,
-  point: Point<Local<NoInfer<P["id"]>>>,
+  point: Point<LocalFrame<NoInfer<P["id"]>>>,
 ): Point<"world"> {
   requireLocal(pose, point.frame);
   return placed(pose, point);
+}
+
+export function mountedSource<const P extends Centre & Orientation<symbol>>(
+  { id, x, y, angle }: P,
+  source: DirectionalSource<LocalFrame<NoInfer<P["id"]>>>,
+): DirectionalSource<"world"> {
+  if (!Number.isFinite(x) || !Number.isFinite(y))
+    throw RangeError("expected a finite pose position");
+  const at = capturePhysicalPoint(source.at);
+  requireLocal({ id }, at.frame);
+  const axes = rotation(angle);
+  const origin = translated({ x, y }, rotated(at, axes));
+  const [dx, dy] = source.forward;
+  checkBearing(dx, dy);
+  const bearing = rotated({ x: dx, y: dy }, axes);
+  const scale = Math.max(Math.abs(dx), Math.abs(dy));
+  if (
+    Number.isFinite(bearing.x) &&
+    Number.isFinite(bearing.y) &&
+    (axes.sin === 0 || scale >= 2 ** -1022)
+  )
+    return directionalSource(origin, [bearing.x, bearing.y]);
+  // Only rescale if rotation would overflow or round a subnormal direction.
+  const [u, v] = unitBearing([dx, dy]);
+  const stable = rotated({ x: u, y: v }, axes);
+  return directionalSource(origin, [stable.x, stable.y]);
 }
 
 // Keep a carried offset relative, even when adding it to a distant
 // world position would erase the displacement.
 export function lever(
   pose: Centre | Orientation<symbol>,
-  point: Point<"world" | Local<symbol>>,
+  point: Point<"world" | LocalFrame<symbol>>,
 ) {
   const { frame } = point;
   if (frame === "world" && "x" in pose)
     return { x: point.x - pose.x, y: point.y - pose.y };
   if (frame !== "world" && "id" in pose) {
     requireLocal(pose, frame);
-    return rotated(point, pose.angle);
+    return rotated(point, rotation(pose.angle));
   }
   throw RangeError("expected a point on this body or in world metres");
 }
@@ -153,14 +185,14 @@ export function pointVelocity<M extends Motion & Centre>(
 ): Velocity;
 export function pointVelocity<const M extends Motion & Orientation<symbol>>(
   motion: M,
-  at: Point<Local<NoInfer<M["id"]>>>,
+  at: Point<LocalFrame<NoInfer<M["id"]>>>,
 ): Velocity;
 export function pointVelocity<
   const M extends Motion & Centre & Orientation<symbol>,
->(motion: M, at: Point<"world" | Local<NoInfer<M["id"]>>>): Velocity;
+>(motion: M, at: Point<"world" | LocalFrame<NoInfer<M["id"]>>>): Velocity;
 export function pointVelocity(
   motion: Motion & (Centre | Orientation<symbol>),
-  at: Point<"world" | Local<symbol>>,
+  at: Point<"world" | LocalFrame<symbol>>,
 ): Velocity {
   return carried(motion, lever(motion, at));
 }

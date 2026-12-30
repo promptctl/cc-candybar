@@ -1,4 +1,10 @@
-import type { Interval, Step, Quantity, Tick } from "./description.js";
+import {
+  tickValue,
+  type Interval,
+  type Step,
+  type Quantity,
+  type Tick,
+} from "./description.js";
 import {
   accumulate,
   duration,
@@ -121,9 +127,7 @@ export function clock(
     return outcome;
   }
   function delayUntil(deadline: Tick): Elapsed | undefined {
-    const due = deadline.value;
-    if (!Number.isSafeInteger(due) || due < 0)
-      throw RangeError("expected an exact tick");
+    const due = tickValue(deadline);
     if (paused) return undefined;
     if (owed || due <= at) return { unit: "host ms", value: 0 };
     const value = delay(due - at, interval, part, duration(rate));

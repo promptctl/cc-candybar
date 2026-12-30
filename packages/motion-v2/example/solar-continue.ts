@@ -51,7 +51,7 @@ function appointment(
   tick: Tick,
 ) {
   const [, sample] = light;
-  return d.at(tick, "expose again", sample, () => tick.value);
+  return d.at(tick, "expose again", sample, () => tick);
 }
 
 interface Trial {
@@ -349,7 +349,7 @@ for (const trial of [
   const peer = result(reopen(saved, keys));
   const { world: w, bindings } = resumed;
   const live = names(bindings);
-  const stale = w.set(prior.sample, 8);
+  const stale = w.set(prior.sample, { unit: "simulation tick", value: 8 });
   check(
     !stale.accepted && stale.cause === "inactive reference",
     "original handle",
@@ -360,7 +360,7 @@ for (const trial of [
     first,
     0.5,
   );
-  result(w.set(live.sample, due + 3));
+  result(w.set(live.sample, { unit: "simulation tick", value: due + 3 }));
   const awake = w.time.advance(1);
   result(awake);
   check(
@@ -372,7 +372,7 @@ for (const trial of [
   );
   check(
     peer.world.time.tick.value === 1 &&
-      result(peer.world.read(names(peer.bindings).sample)) === 1,
+      result(peer.world.read(names(peer.bindings).sample)).value === 1,
     "branches shared a clock or sample",
   );
   const order = onPlate ? [resumed, peer] : [peer, resumed];

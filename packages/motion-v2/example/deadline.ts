@@ -102,7 +102,12 @@ if (
 )
   throw Error("three slow ticks");
 function invalid() {
-  // @ts-expect-error Host elapsed time is not a simulation instant.
-  quiet.delayUntil(ms(5));
+  try {
+    // @ts-expect-error Host elapsed time is not a simulation instant.
+    quiet.delayUntil(ms(5));
+    throw Error("accepted a host time as a simulation deadline");
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
 }
-void invalid;
+invalid();

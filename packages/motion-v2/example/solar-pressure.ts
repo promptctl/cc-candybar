@@ -1,5 +1,6 @@
 import {
   accepted,
+  captureTick,
   current,
   whole,
   type Assembly,
@@ -27,7 +28,7 @@ function sameSurface(a: Surface, b: Surface) {
   );
 }
 // Equal forces from two requested exposures are two deliveries.
-type Exposure = Load & { readonly sampledAt: number };
+type Exposure = Load & { readonly sampledAt: number | undefined };
 export function sameExposure(a: Exposure, b: Exposure) {
   return (
     a.at.x === b.at.x &&
@@ -54,11 +55,14 @@ export function exposure<W extends symbol>(
       }),
     },
   );
-  const tick = d.install({ id: Symbol("sample tick"), initial: at.value });
+  const tick = d.install(
+    { id: Symbol("sample tick"), initial: at },
+    { exact: captureTick },
+  );
   const load = d.install<Exposure>(
     {
       id: Symbol("force"),
-      initial: { ...horizontal(selected.at, 0), sampledAt: at.value },
+      initial: { ...horizontal(selected.at, 0), sampledAt: undefined },
     },
     {
       exact: (sample) => ({ ...copyLoad(sample), sampledAt: sample.sampledAt }),
@@ -71,10 +75,17 @@ export function exposure<W extends symbol>(
       sampledAt: incident.sampledAt,
     }),
     ["surface", "tick"],
-    { surface: accepted(surface, (s) => s, sameSurface), tick: accepted(tick) },
-    (s, n) => ({
-      ...illuminate(s, beam, { unit: "simulation tick", value: n }),
-      sampledAt: n,
+    {
+      surface: accepted(surface, (s) => s, sameSurface),
+      tick: accepted(
+        tick,
+        (t) => t,
+        (a, b) => a.unit === b.unit && a.value === b.value,
+      ),
+    },
+    (s, instant) => ({
+      ...illuminate(s, beam, instant),
+      sampledAt: instant.value,
     }),
   );
   return {

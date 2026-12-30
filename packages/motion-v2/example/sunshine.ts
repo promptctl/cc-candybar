@@ -1,9 +1,12 @@
-import type { Point, Quantity, Tick } from "@promptctl/candymotion";
+import {
+  sampleField,
+  type Field,
+  type Quantity,
+  type Tick,
+} from "@promptctl/candymotion";
 import type { Surface } from "./solar-types.js";
 
-export interface Beam {
-  readonly sample: (at: Point<"world">, time: Tick) => Quantity<"W/m²">;
-}
+export type Beam = Field<Quantity<"W/m²">>;
 
 export const lightSpeed = 299_792_458; // m/s
 
@@ -19,5 +22,5 @@ export function illuminate(
   beam: Beam,
   time: Tick,
 ) {
-  return { at, projectedArea, intensity: beam.sample(at, time) };
+  return { at, projectedArea, intensity: sampleField(beam, at, time) };
 }

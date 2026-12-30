@@ -123,7 +123,17 @@ export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";
 export {
+  cone,
+  directionalSource,
+  unitBearing,
+  type Bearing,
+  type DirectionalSource,
+} from "./source.js";
+export { sampleField, type Field } from "./field.js";
+export { captureTick } from "./description.js";
+export {
   materialFrame,
+  mountedSource,
   plateFrame,
   pointVelocity,
   worldPoint,

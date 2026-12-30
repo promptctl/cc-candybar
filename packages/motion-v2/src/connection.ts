@@ -2,9 +2,10 @@ import type { Mutations } from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
-import { capture, compare } from "./planar.js";
+import { compare } from "./planar.js";
 import { Separation, type Destination } from "./separation.js";
 import { finite } from "./native.js";
+import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
 
 declare const admitted: unique symbol;
 export interface ConnectionIdentity<S extends symbol = symbol> {
@@ -14,7 +15,7 @@ export type ConnectionId<S extends symbol = symbol> = symbol &
   ConnectionIdentity<S>;
 
 // The local frame names the endpoint. There is no second target to keep in sync.
-type Anchor<S extends symbol> = Point<{ readonly local: BodyId<S> }>;
+type Anchor<S extends symbol> = Point<LocalFrame<BodyId<S>>>;
 interface Ends<S extends symbol> {
   readonly key: symbol;
   readonly a: Anchor<S>;
@@ -266,8 +267,9 @@ function attach(
   };
 }
 function anchor(point: Anchor<symbol>) {
-  const at = capture(Object.freeze({ local: point.frame.local }), point);
+  const at = capturePhysicalPoint(point);
   finite(at.x);
   finite(at.y);
+  Object.freeze(at.frame);
   return Object.freeze(at);
 }

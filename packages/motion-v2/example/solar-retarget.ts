@@ -69,7 +69,7 @@ function trial(
   speeds(...firstStep);
   const held = w.read(oldLoad);
   const first = ok(held);
-  ok(w.set(time, 1));
+  ok(w.set(time, { unit: "simulation tick", value: 1 }));
   function pending() {
     const view = ok(w.inspect());
     const link = view.work.find((item) => item.owner === sender);
