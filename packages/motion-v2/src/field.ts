@@ -5,6 +5,7 @@ import {
   type Tick,
   type VectorReading,
 } from "./description.js";
+import { observeRejectedPromise } from "./operation.js";
 import { captureWorldPoint } from "./physical-point.js";
 
 export interface Field<Sample> {
@@ -38,13 +39,7 @@ export function fieldComponents<
   try {
     return vectorComponents(frame, unit, sample);
   } catch (error) {
-    // Quarantine a rejected asynchronous sample, including from another
-    // realm. Reading a valid vector only selects its declared components.
-    try {
-      Promise.prototype.then.call(sample).catch(() => undefined);
-    } catch {
-      // An ordinary malformed sample retains its original failure.
-    }
+    observeRejectedPromise(sample);
     throw error;
   }
 }

@@ -162,6 +162,15 @@ assert.throws(() => motion.sampleField(
   {frame:"world",x:0,y:0},
   {unit:"simulation tick",value:0},
 ), /expected a world vector/);
+const a = motion.regionId();
+const b = motion.regionId();
+const [bond] = motion.bonded([a, b], [{ key: Symbol(), a, b }]).bonds;
+const history = motion.damageHistory(bond.id);
+const tap = motion.damageTap(bond.id, { unit: "N", value: 6 });
+assert.throws(() => motion.proposeDamage(history, tap,
+  () => runInNewContext('Promise.reject(new Error("late damage law"))')),
+  /expected finite cumulative damage/);
+assert.equal(motion.proposeDamage(history, tap, () => ({damage: .6, opens: false})).damage, .6);
 const origin = {frame:"world",x:0,y:0};
 const localFrame = Symbol("local axes");
 const localSource = motion.placedVectorField(

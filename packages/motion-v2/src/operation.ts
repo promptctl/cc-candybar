@@ -27,6 +27,14 @@ export function completed(result: unknown) {
   throw TypeError("expected synchronous completion");
 }
 
+// Observe an invalid reply if it is a real promise, including across
+// realms. A synchronous malformed reply retains its own failure.
+export function observeRejectedPromise(result: unknown) {
+  try {
+    Promise.prototype.then.call(result).catch(() => undefined);
+  } catch {}
+}
+
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs
 // each use with its reading. No provider object is needed during evaluation.
 export function readings<U, Args extends unknown[]>(uses: readonly U[]) {
