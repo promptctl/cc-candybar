@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "fec7e2b1dd71851db0c476b1598e4c937957f8fe",
-      "timestamp": "2026-12-30T20:26:50.273Z",
-      "commits": [
-        {
-          "sha": "fec7e2b1dd71851db0c476b1598e4c937957f8fe",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T20:23:26Z",
-          "message": "chore(release): set `package.json` to 1.420.0\n\n## [1.420.0](https://github.com/promptctl/cc-candybar/compare/v1.419.0...v1.420.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample placed magnetic fields in world axes ([#1406](https://github.com/promptctl/cc-candybar/issues/1406)) ([06b2074](https://github.com/promptctl/cc-candybar/commit/06b2074880e591e97037db939d720acd676cc2c6))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1408",
       "ref": "refs/pull/1408/merge",
-      "sha": "164b31b3c06624e499ca0961f167e5aa43528a40",
-      "timestamp": "2026-12-30T20:26:35.236Z",
+      "sha": "a088c45562bddbb437eed88491183a990d11dc06",
+      "timestamp": "2026-12-30T20:29:50.390Z",
       "commits": [
         {
-          "sha": "164b31b3c06624e499ca0961f167e5aa43528a40",
+          "sha": "a088c45562bddbb437eed88491183a990d11dc06",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:19:47Z",
-          "message": "Merge 041c7cd21095706e7028f44210d8b6e2a8015339 into 06b2074880e591e97037db939d720acd676cc2c6\n"
+          "timestamp": "2026-12-30T20:25:42Z",
+          "message": "Merge 5d55431899c48f3018c57016992fdfe4c3207042 into fec7e2b1dd71851db0c476b1598e4c937957f8fe\n"
+        },
+        {
+          "sha": "5d55431899c48f3018c57016992fdfe4c3207042",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:24:04-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-pitch\n"
         },
         {
           "sha": "041c7cd21095706e7028f44210d8b6e2a8015339",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T13:09:01-07:00",
           "message": "feat(motion): place independent marks at authored pitch\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "fec7e2b1dd71851db0c476b1598e4c937957f8fe",
+      "timestamp": "2026-12-30T20:26:50.273Z",
+      "commits": [
+        {
+          "sha": "fec7e2b1dd71851db0c476b1598e4c937957f8fe",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T20:23:26Z",
+          "message": "chore(release): set `package.json` to 1.420.0\n\n## [1.420.0](https://github.com/promptctl/cc-candybar/compare/v1.419.0...v1.420.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample placed magnetic fields in world axes ([#1406](https://github.com/promptctl/cc-candybar/issues/1406)) ([06b2074](https://github.com/promptctl/cc-candybar/commit/06b2074880e591e97037db939d720acd676cc2c6))\n"
         }
       ]
     },
