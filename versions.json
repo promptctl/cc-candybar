@@ -4,15 +4,22 @@
     {
       "version": "pr-1403",
       "ref": "refs/pull/1403/merge",
-      "sha": "c54a81c12c359bc6679d1077537373811cf8d91b",
-      "timestamp": "2026-12-30T18:26:07.975Z",
+      "sha": "cebe5db01975e60e1121d461c93bb0ce2e372982",
+      "timestamp": "2026-12-30T18:33:36.983Z",
       "commits": [
         {
-          "sha": "c54a81c12c359bc6679d1077537373811cf8d91b",
+          "sha": "cebe5db01975e60e1121d461c93bb0ce2e372982",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:22:59-07:00",
-          "message": "Merge 45a144c0654dc71e58480468e4688b92658b8cc3 into ef4d5a5b43946475b055a0bb571b294627f1c791\n"
+          "timestamp": "2026-12-30T18:30:37Z",
+          "message": "Merge bca1d4a74341c3ec775c70c7b61493780c987117 into ef4d5a5b43946475b055a0bb571b294627f1c791\n"
+        },
+        {
+          "sha": "bca1d4a74341c3ec775c70c7b61493780c987117",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:29:38-07:00",
+          "message": "fix(motion): verify reception orientation and carry the remaining force\n"
         },
         {
           "sha": "45a144c0654dc71e58480468e4688b92658b8cc3",
