@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c84fcc12943d22003b682282e91c2ba464329974",
+      "timestamp": "2026-12-30T14:20:47.831Z",
+      "commits": [
+        {
+          "sha": "c84fcc12943d22003b682282e91c2ba464329974",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T14:17:26Z",
+          "message": "chore(release): set `package.json` to 1.409.0\n\n## [1.409.0](https://github.com/promptctl/cc-candybar/compare/v1.408.0...v1.409.0) (2026-12-30)\n\n### Features\n\n* **site:** publish every CandyMotion study and renderer demo from the guide ([#1391](https://github.com/promptctl/cc-candybar/issues/1391)) ([e7ff0d7](https://github.com/promptctl/cc-candybar/commit/e7ff0d76febb087f292c2ba4e6d044d3abdf3226))\n\n### Bug Fixes\n\n* **webkit:** release bar memory during sustained use ([426753c](https://github.com/promptctl/cc-candybar/commit/426753c6340e71a1fd5a3b437b24f627f6d2468f))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1394",
       "ref": "refs/pull/1394/merge",
       "sha": "1c59e39cad45e4548286d9eb351f0b594078f05a",
@@ -69,21 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T06:40:49-07:00",
           "message": "feat(motion): measure signed distance to the material rim\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "426753c6340e71a1fd5a3b437b24f627f6d2468f",
-      "timestamp": "2026-12-30T14:10:35.777Z",
-      "commits": [
-        {
-          "sha": "426753c6340e71a1fd5a3b437b24f627f6d2468f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:06:54-07:00",
-          "message": "fix(webkit): release bar memory during sustained use\n\nReduce GPU surface churn from animated label rasters, release idle Shatter buffers and WebGL contexts, and retire the display link when its Metal canvas goes away. Bound retained socket storage across partial writes and retire usage aggregates with their cached scans.\n\nPreserve the original memory limit and report each verified WebKit process contribution at measurement and breach.\n\nLit: brandon-window-apps-tz22.fcd"
         }
       ]
     },
