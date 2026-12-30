@@ -2,25 +2,25 @@ import {
   accepted,
   captureTick,
   createTimedWorld,
+  PackedGrains,
   placedVectorField,
   sampleField,
   whole,
   type Field,
+  type GrainRows,
   type LocalVector,
   type Point,
   type Quantity,
   type Tick,
   type WorldVector,
 } from "@promptctl/candymotion";
+import { coilField, magneticStudy } from "./magnetic-field.js";
+import { comparePackedProbes, probeStep } from "./magnetic-probes.js";
 import {
-  coilField,
-  comparePackedProbes,
-  magneticStudy,
   measureFlux,
   probePoint,
-  probeStep,
   type MagneticField,
-} from "./magnetic-field.js";
+} from "./magnetic-reading.js";
 import { result } from "./result.js";
 
 const when = (value: number): Tick => ({ unit: "simulation tick", value });
@@ -254,8 +254,42 @@ const captured = measureFlux({
 row.value = 77;
 reading(captured, 0.125, -0.25);
 
+// The other provider keeps y before x and lends one reusable coordinate row.
+class BorrowedColumns implements GrainRows {
+  readonly #scratch = { x: 0, y: 0 };
+  constructor(private readonly rows = new PackedGrains()) {}
+  copy() {
+    return new BorrowedColumns(this.rows.copy());
+  }
+  visit(take: Parameters<GrainRows["visit"]>[0]) {
+    return this.rows.visit((id, y, x) => take(id, x, y));
+  }
+  get(id: number) {
+    const point = this.rows.get(id, this.#scratch);
+    if (!point) return;
+    const { x: y, y: x } = point;
+    this.#scratch.x = x;
+    this.#scratch.y = y;
+    return this.#scratch;
+  }
+  put(id: number, x: number, y: number) {
+    return this.rows.put(id, y, x);
+  }
+  remove(id: number) {
+    return this.rows.remove(id);
+  }
+}
 for (const provider of [field, uniform]) {
   const comparison = comparePackedProbes(provider, when(7));
+  const borrowed = comparePackedProbes(
+    provider,
+    when(7),
+    new BorrowedColumns(),
+  );
+  check(
+    JSON.stringify(borrowed) === JSON.stringify(comparison),
+    "borrowed columns changed a selected sample or the measured work",
+  );
   check(
     comparison.count === 200 &&
       comparison.moved === 200 &&

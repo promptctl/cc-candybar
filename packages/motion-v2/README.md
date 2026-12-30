@@ -909,10 +909,11 @@ const flux = sampleField(
 
 `example/magnetic-field.ts` compares a fixed probe and a travelling
 probe, then measures an independent uniform field with the same meter.
-`example/magnetic-field-proof.ts` verifies timed and bound reads through
-200 actual storage moves using the installed package. At the bench,
-translate the coil and traveller together, turn the apparatus, or
-compare the bound probes before and after repacking.
+`example/magnetic-probes.ts` binds readings to 200 live probes before
+their storage moves. `example/magnetic-field-proof.ts` exercises the
+installed readers with interleaved and borrowed column layouts. At the
+bench, translate the coil and traveller together, turn the apparatus,
+or compare the bound probes before and after repacking.
 [Glasswing · Magnetic field](https://promptctl.github.io/cc-candybar/main/studies/glasswing/magnetic-field.html)
 
 ## Set falloff and reach independently
