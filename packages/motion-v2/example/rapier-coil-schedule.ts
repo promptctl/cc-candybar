@@ -13,7 +13,7 @@ import { appointCoil, type CoilCurrent } from "./coil-schedule.js";
 import { step } from "./drive.js";
 import { coilField } from "./magnetic-field.js";
 import {
-  measureFlux,
+  observeFlux,
   probePoint,
   type MagneticField,
 } from "./magnetic-reading.js";
@@ -137,18 +137,15 @@ function probe<T, Value extends number>(
   let measurements = 0;
   let reading: { value: Value; flux: number; sampledAt: number };
   const meter = result(
-    world.watch(
-      [accepted(source, select)],
-      (value) => value,
-      ({ result: value, tick }) => {
-        const sample = measureFlux({
-          field: fieldAt(value),
-          at: fixedProbe,
-          when: tick,
-        });
-        if (!sample) throw Error("expected a field reading");
+    observeFlux(
+      world.watch,
+      accepted(source, select),
+      fixedProbe,
+      fieldAt,
+      ({ source: value, when, flux }) => {
+        if (!flux) throw Error("expected a field reading");
         measurements++;
-        reading = { value, flux: sample.x, sampledAt: tick.value };
+        reading = { value, flux: flux.x, sampledAt: when.value };
       },
     ),
   );

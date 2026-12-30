@@ -1,13 +1,8 @@
-import {
-  accepted,
-  createTimedWorld,
-  sampleField,
-  type Tick,
-} from "@promptctl/candymotion";
+import { accepted, createTimedWorld, type Tick } from "@promptctl/candymotion";
 import { appointCoil, type CoilCurrent } from "./coil-schedule.js";
 import { ms, step } from "./drive.js";
 import { coilField } from "./magnetic-field.js";
-import { probePoint } from "./magnetic-reading.js";
+import { observeFlux, probePoint } from "./magnetic-reading.js";
 import { result } from "./result.js";
 
 const world = createTimedWorld(Symbol("Two passive coil probes"), step);
@@ -30,19 +25,22 @@ const [cancelLeft] = result(
 );
 
 type Reading = readonly [tick: number, amps: CoilCurrent, flux: number];
+const selectedPoint = { frame: "world" as const, x: 0.5, y: 0.125 };
 function record(current: typeof left) {
   const readings: Reading[] = [];
   const watcher = result(
-    world.watch(
-      [accepted(current)],
-      (amps) => amps,
-      ({ tick, result: amps }) => {
-        const field = coilField(
+    observeFlux(
+      world.watch,
+      accepted(current),
+      selectedPoint,
+      (amps) =>
+        coilField(
           { at: probePoint(-0.25, 0.125), angle: 0 },
           { unit: "A", value: amps },
-        );
-        const sample = sampleField(field, probePoint(0.5, 0.125), tick)!;
-        readings.push([tick.value, amps, sample.x.value]);
+        ),
+      ({ source: amps, when, flux }) => {
+        if (!flux) throw Error("expected a passive coil reading");
+        readings.push([when.value, amps, flux.x]);
       },
     ),
   );
@@ -51,6 +49,7 @@ function record(current: typeof left) {
 
 const a = record(left);
 const b = record(right);
+selectedPoint.x = 40;
 result(world.time.elapse(ms(397)));
 if (a.readings.length !== 1 || b.readings.length !== 1)
   throw Error("a passive coil sampled ahead of its declared boundary");
@@ -83,4 +82,40 @@ if (world.time.wake || result(world.inspect()).scheduled.length)
   throw Error("the passive coils retained recurring work");
 a.watcher.unsubscribe();
 b.watcher.unsubscribe();
+
+const bias = result(
+  world.install({ id: Symbol("Independent uniform source"), initial: 0.4 }),
+);
+const snapshots: [number, number][] = [];
+const passive = result(
+  observeFlux(
+    world.watch,
+    accepted(bias),
+    probePoint(0, 0),
+    (value) => ({
+      sample: () => ({
+        frame: "world",
+        x: { unit: "T", value },
+        y: { unit: "T", value: 0 },
+      }),
+    }),
+    ({ flux, when }) => {
+      if (!flux) throw Error("expected a uniform field reading");
+      snapshots.push([when.value, flux.x]);
+    },
+  ),
+);
+const tickAtEdit = world.time.tick.value;
+result(world.set(bias, 0.6));
+result(world.time.advance(360_000));
+if (
+  JSON.stringify(snapshots) !==
+    JSON.stringify([
+      [tickAtEdit, 0.4],
+      [tickAtEdit, 0.6],
+    ]) ||
+  world.time.wake
+)
+  throw Error("a passive meter lost its accepted edit or sampled idle time");
+passive.unsubscribe();
 result(world.dispose());
