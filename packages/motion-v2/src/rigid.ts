@@ -210,7 +210,7 @@ export interface Frame<S extends symbol = symbol> {
 // is published. Resolve both identity and the material from that frame.
 const plateOf = Symbol("carrier material");
 const receptionBody = Symbol("reception body");
-const requireUnattached = Symbol("unattached body");
+const requireUnattached = Symbol.for("@promptctl/candymotion/unattached-body");
 const received = Symbol("reception result");
 interface ReceptionBody {
   readonly handle: number;

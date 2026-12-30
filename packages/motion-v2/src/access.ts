@@ -1,5 +1,6 @@
 declare const scope: unique symbol;
 declare const authority: unique symbol;
+const receivingResult = Symbol.for("@promptctl/candymotion/receiving-result");
 
 // [LAW:types-are-the-program] An issued reference can be passed with only
 // the authority needed by its recipient. Resolution preserves that restriction.
@@ -7,6 +8,10 @@ class Access<W extends symbol, Use> {
   declare private readonly admission: void;
   declare readonly [scope]: W;
   declare readonly [authority]: Use;
+
+  [receivingResult]() {
+    return computedResult(liveInputs.get(this)?.route);
+  }
 }
 
 export interface Read<T> {
@@ -127,38 +132,46 @@ export class Local<Ref> {
 
   [declareInput]<W extends symbol, R extends Lifetime<W>>(
     this: Local<Lifetime<W>>,
-    route: InputRoute,
-    output?: Local<Reading<W, unknown>>,
+    route: InputRoute<Local<Reading<W, unknown>>>,
   ): Local<R> {
     if (localInputs.has(this)) throw Error("expected a receiver declaration");
     const name = new Local<R>();
-    localInputs.set(name, { target: this, route, output });
+    localInputs.set(name, { target: this, route });
     return name;
+  }
+
+  [receivingResult]() {
+    return computedResult(localInputs.get(this)?.route);
   }
 }
 
-type InputRoute =
+type Selection = (value: unknown) => unknown;
+type InputRoute<Output> =
   | { readonly kind: "paired" }
+  | { readonly kind: "external"; readonly select: Selection }
   | {
-      readonly kind: "external" | "computed";
-      readonly select: (value: unknown) => unknown;
+      readonly kind: "computed";
+      readonly select: Selection;
+      readonly output: Output;
     };
 const localInputs = new WeakMap<
   object,
   {
     readonly target: Local<Lifetime<symbol>>;
-    readonly route: InputRoute;
-    readonly output?: Local<Reading<symbol, unknown>>;
+    readonly route: InputRoute<Local<Reading<symbol, unknown>>>;
   }
 >();
 const liveInputs = new WeakMap<
   object,
   {
     readonly target: Lifetime<symbol>;
-    readonly route: InputRoute;
-    readonly output?: Lifetime<symbol>;
+    readonly route: InputRoute<Reading<symbol, unknown>>;
   }
 >();
+
+function computedResult<T>(route: InputRoute<T> | undefined) {
+  return route?.kind === "computed" ? route.output : undefined;
+}
 
 export function pairedInput<W extends symbol, Q>(target: Local<Lifetime<W>>) {
   return target[declareInput]<W, InputEnd<W, Q>>({ kind: "paired" });
@@ -181,19 +194,18 @@ export function computedInput<W extends symbol, Q, I, T>(
   output: Local<Reading<W, T>>,
   select: (value: Q) => NoInfer<I>,
 ) {
-  return target[declareInput]<W, ComputedReceiving<W, Q, T>>(
-    {
-      kind: "computed",
-      select: (value) => select(value as Q),
-    },
+  return target[declareInput]<W, ComputedReceiving<W, Q, T>>({
+    kind: "computed",
     output,
-  );
+    select: (value) => select(value as Q),
+  });
 }
 
 export function computedOutput<W extends symbol, Q, T>(
   ref: ComputedReceiving<W, Q, T> | Local<ComputedReceiving<W, Q, T>>,
 ) {
-  const output = localInputs.get(ref)?.output ?? liveInputs.get(ref)?.output;
+  // Resolve through the issuer, including a compatible installed package copy.
+  const output = ref[receivingResult]();
   if (!output) throw RangeError("expected the receiving owner's result");
   return output as Reading<W, T> | Local<Reading<W, T>>;
 }
@@ -208,10 +220,13 @@ export function bindInput<W extends symbol>(
   if (!input) return undefined;
   const target = names.get(input.target);
   if (!target) return undefined;
-  const output = input.output && names.get(input.output);
-  if (input.output && !output) return undefined;
+  const { route } = input;
   const ref = inactive<W>();
-  liveInputs.set(ref, { target, route: input.route, output });
+  if (route.kind === "computed") {
+    const output = names.get(route.output) as Reading<W, unknown> | undefined;
+    if (!output) return undefined;
+    liveInputs.set(ref, { target, route: { ...route, output } });
+  } else liveInputs.set(ref, { target, route });
   names.set(name, ref);
   return ref;
 }

@@ -290,6 +290,56 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd,
+    input: `
+import assert from "node:assert/strict";
+import { ballistic, skipContribution, stockedFlight } from "@promptctl/candymotion";
+import { loadRapier, offerStockToGrains } from "@promptctl/candymotion/rapier";
+import { grainScene } from "./example/rapier-lantern-grains.js";
+import { offerStockToGrains as extendStock } from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
+import { captureStockBirth } from "./extension/node_modules/@promptctl/candymotion/dist/index.js";
+
+assert.notEqual(offerStockToGrains, extendStock);
+const scene = grainScene(await loadRapier());
+const { world, credits: credit, donor, departure } = scene;
+const layout = { numbers: [101, 102], axis: [1, 0] };
+const accepted = scene.read();
+const source = { accepted: scene.native(), id: donor, departure };
+const second = world.edit(d => stockedFlight(d, Symbol(), ballistic({
+  frame: "world", x: { unit: "m/s²", value: 0 }, y: { unit: "m/s²", value: 0 },
+}), undefined, { unit: "kg", value: 1 }));
+assert.equal(second.accepted, true);
+const revision = world.revision;
+const mismatched = world.edit(d => {
+  const offer = extendStock(d, source, { accepted, credit: second.result[3] }, layout);
+  return [offer.record];
+});
+assert.equal(mismatched.accepted, false);
+assert.equal(mismatched.cause, "incompatible endpoint");
+assert.equal(world.revision, revision);
+assert.equal(scene.native().get(donor), source.accepted.get(donor));
+
+const bound = world.edit(d => {
+  const offer = extendStock(d, source, { accepted, credit }, layout);
+  for (const side of [0, 1]) d.contribute(credit, {
+    source: "extension stock birth", decide: () => "once",
+  }, value => value, ["offer"], { offer: offer.offer(side) }, (birth, interval) =>
+    birth?.interval === interval ? birth : skipContribution, captureStockBirth);
+  return [offer.record];
+});
+assert.equal(bound.accepted, true);
+const moved = world.time.advance(1);
+assert.equal(moved.accepted, true);
+assert.equal(moved.transfers.length, 3);
+assert.equal(scene.native().canReceive(donor), false);
+const receipt = world.read(bound.result[0]).result;
+assert.equal(receipt.shares.length, 2);
+assert.equal(receipt.shares[0].id, scene.read().member(101));
+assert.equal(receipt.shares[1].id, scene.read().member(102));
+assert.equal(world.dispose().accepted, true);
+`,
+  });
   // Exercise the shipped controls with a deterministic failure of the native step.
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,

@@ -6,7 +6,6 @@ const issued = Symbol.for("@promptctl/candymotion/stock-birth");
 export const stockReading = Symbol.for("@promptctl/candymotion/flight-stock");
 
 export interface StockRecipient {
-  readonly identity: symbol;
   readonly kilograms: number;
 }
 export interface GrainStock<P extends symbol> {

@@ -7,7 +7,9 @@ import type { BodyId } from "./roster.js";
 import type { Pose } from "./rigid.js";
 
 const issued = Symbol.for("@promptctl/candymotion/stock-departure");
-export const departingStock = Symbol("departing stock");
+export const departingStock = Symbol.for(
+  "@promptctl/candymotion/departing-stock",
+);
 
 export interface GrainLayout {
   readonly numbers: readonly [number, number];

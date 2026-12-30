@@ -400,7 +400,6 @@ function installFlight<W extends symbol, P extends symbol>(
         if (kg === undefined) throw RangeError("expected a stock grain mass");
         stock = Object.freeze({
           recipient: Object.freeze({
-            identity: Symbol("stock recipient"),
             kilograms: kg,
           }),
           admitted: () => undefined,
