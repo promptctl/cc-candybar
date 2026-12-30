@@ -112,14 +112,18 @@ function front(
   route: MaterialRoute,
   start: Ratio,
   travelled: Ratio,
-  [rate, rateUnit]: Ratio,
+  rate: Ratio,
 ): MaterialFront {
+  const [perSecond, rateUnit] = rate;
   const selected = route[routeExtent];
   const remaining = selected && subtractRatios(selected, travelled);
   const arrival =
     remaining &&
-    addRatios(start, [remaining[0] * rateUnit * 1000n, remaining[1] * rate]);
-  function elapsed(at: Step) {
+    addRatios(start, [
+      remaining[0] * rateUnit * 1000n,
+      remaining[1] * perSecond,
+    ]);
+  function currentTime(at: Step) {
     const time = simulationTime(at);
     if (compareRatios(time, start) < 0)
       throw RangeError("time before the current front rate");
@@ -129,17 +133,21 @@ function front(
     if (!selected || !arrival) return zero;
     if (compareRatios(time, arrival) >= 0) return selected;
     const [ms, units] = subtractRatios(time, start);
-    return addRatios(travelled, [ms * rate, units * rateUnit * 1000n]);
+    return addRatios(travelled, [ms * perSecond, units * rateUnit * 1000n]);
   }
 
   const result: MaterialFront = Object.freeze({
     progress(at: Step) {
-      return millimetres(progress(elapsed(at)));
+      return millimetres(progress(currentTime(at)));
     },
-    retime(at: Step, rate: Quantity<"mm/s">) {
-      const time = elapsed(at);
-      const nextRate = speed(rate);
-      if (arrival && compareRatios(time, arrival) >= 0) return result;
+    retime(at: Step, requested: Quantity<"mm/s">) {
+      const time = currentTime(at);
+      const nextRate = speed(requested);
+      if (
+        compareRatios(rate, nextRate) === 0 ||
+        (arrival && compareRatios(time, arrival) >= 0)
+      )
+        return result;
       return front(route, time, progress(time), nextRate);
     },
     due(grid: Step) {

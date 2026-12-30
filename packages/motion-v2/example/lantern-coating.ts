@@ -177,6 +177,13 @@ function inspectCoating(reversed: boolean, playback: number) {
   const previous = scheduled();
   result(world.time.advance(4));
   const at = time(world.time.tick.value * step.value);
+  if (
+    fast.retime(at, speed(100)) !== fast ||
+    !result(world.inspect()).scheduled.some(
+      (entry) => entry.owner === front && entry.tick.value === 10,
+    )
+  )
+    throw Error("an equal rate replaced the live appointment");
   const retimed = fast.retime(at, speed(50));
   if (
     fast.progress(at).value !== 4 ||
@@ -226,6 +233,13 @@ if (
   fractional.progress(time(0.6)).value !== 3
 )
   throw Error("front did not share the simulation clock's decimal grid");
+const fractionalEdit = fractional.retime(time(0.3), speed(2500));
+if (
+  fractionalEdit.progress(time(0.3)).value !== 1.5 ||
+  fractionalEdit.due(time(0.3))?.value !== 3 ||
+  fractionalEdit.retime(time(0.9), speed(5000)) !== fractionalEdit
+)
+  throw Error("a rate edit lost prior distance or moved a completed arrival");
 
 // The route display rounds both distances to 2^53. One more exact
 // millimetre still moves the deadline past 8000 ms.

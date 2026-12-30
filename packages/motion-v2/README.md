@@ -1589,7 +1589,8 @@ unless another bridge connects it.
 and a front speed in mm/s. The front can report `progress(at)` or produce a
 new front with `retime(at, rate)`, which carries forward the distance
 already travelled. `due(step)` gives the first simulation tick reaching the
-target. A disconnected route has no target appointment.
+target. An equal rate keeps the same front. A completed front retains its
+arrival time, and a disconnected route has no target appointment.
 
 The support author schedules an arm for the selected live connection just
 before that deadline. The activated appointment opens the connection at
