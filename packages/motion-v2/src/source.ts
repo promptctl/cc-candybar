@@ -1,4 +1,4 @@
-import type { Point, Tick } from "./description.js";
+import type { Point } from "./description.js";
 import { insideCone } from "./binary.js";
 import {
   capturePhysicalPoint,
@@ -11,23 +11,6 @@ export type Bearing = readonly [x: number, y: number];
 export interface DirectionalSource<F> {
   readonly at: Point<F>;
   readonly forward: Bearing;
-}
-
-export interface Field<Sample> {
-  readonly sample: (at: Point<"world">, when: Tick) => Sample;
-}
-
-export function sampleField<Sample>(
-  field: Field<Sample>,
-  at: Point<"world">,
-  when: Tick,
-): Sample {
-  const { unit, value } = when;
-  if (unit !== "simulation tick" || !Number.isSafeInteger(value) || value < 0)
-    throw RangeError("expected a simulation tick");
-  const point = capturePhysicalPoint(at);
-  if (point.frame !== "world") throw RangeError("expected a world probe");
-  return field.sample(point, { unit, value });
 }
 
 export function checkBearing(x: number, y: number) {

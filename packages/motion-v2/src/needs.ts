@@ -1,6 +1,6 @@
 import type { Lifetime } from "./access.js";
 import { type Timing, checkDeadline } from "./schedule.js";
-import type { Tick } from "./description.js";
+import { tickValue, type Tick } from "./description.js";
 import { roleKey } from "./requirements.js";
 import { checkedAccess } from "./provision.js";
 export interface AdvanceNeed {
@@ -35,13 +35,15 @@ export function captureNeeds(
       needs.push({ kind, cause, input: read(need, "input") });
     else if (kind === "at") {
       const tick = read(need, "tick");
-      const unit = read(tick, "unit"),
-        value = read(tick, "value");
-      if (unit !== "simulation tick") throw Error("expected a simulation tick");
+      const value = tickValue(tick, read);
       checkDeadline(value, now);
       if (!Number.isSafeInteger(value + 1))
         throw RangeError("deadline has no following interval");
-      needs.push({ kind, cause, tick: Object.freeze({ unit, value }) });
+      needs.push({
+        kind,
+        cause,
+        tick: Object.freeze({ unit: "simulation tick", value }),
+      });
     } else throw Error("invalid interval need");
   }
   return needs;

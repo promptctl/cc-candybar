@@ -102,6 +102,22 @@ export type Bind<T, K extends keyof T> =
     : never;
 
 export type Tick = Quantity<"simulation tick">;
+
+export function tickValue(
+  tick: Tick,
+  read: <K extends keyof Tick>(source: Tick, key: K) => Tick[K] = (
+    source,
+    key,
+  ) => source[key],
+) {
+  if (read(tick, "unit") !== "simulation tick")
+    throw RangeError("expected a simulation tick");
+  const value = read(tick, "value");
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw RangeError("expected a representable tick");
+  return value;
+}
+
 export type Step = Quantity<"simulation ms">;
 export interface Interval {
   readonly start: Tick;
