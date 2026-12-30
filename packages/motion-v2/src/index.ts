@@ -26,6 +26,14 @@ export type {
 export * from "./geometry.js";
 export * from "./bonds.js";
 export {
+  damageHistory,
+  damageTap,
+  proposeDamage,
+  type DamageHistory,
+  type DamageLaw,
+  type DamageTap,
+} from "./bond-damage.js";
+export {
   grains,
   population,
   captureDisplacement,

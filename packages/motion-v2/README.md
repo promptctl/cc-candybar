@@ -1640,6 +1640,25 @@ edited appointment, interrupted stock and a refused release paid with zero
 new host time. The Lantern Relay press uses the release to determine which
 moving stencil the pickup can catch.
 
+## Retain wear on a selected bond
+
+Create `damageHistory(bond)` for the selected live material bond. Use
+`damageTap(bond, load)` to nominate a load in newtons. Each new tap has its
+own identity, including two taps of the same size. `proposeDamage` gives
+an immutable candidate score and opening using the supplied cumulative
+law. A spent tap or completed history returns no new candidate.
+
+Record the candidate after the native owner confirms the exact issued
+actuation and the connection result for that interval. The author can
+read the stored wear headlessly. The paper observer can restore the
+partial score through a fresh exact provider independently of native
+continuation.
+
+The installed examples `example/rapier-lantern-damage-proof.ts`,
+`example/rapier-lantern-damage-stale.ts` and `example/lantern-damage-history.ts`
+exercise partial wear, the strict threshold, one opening, refusal and
+retry, interval-scoped evidence and restored history.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.
