@@ -192,6 +192,7 @@ export {
   type DirectionalSource,
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
+export { reflectAt } from "./reflection.js";
 export {
   placedVectorField,
   type LocalVector,
