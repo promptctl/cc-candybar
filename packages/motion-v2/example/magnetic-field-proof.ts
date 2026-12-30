@@ -4,6 +4,7 @@ import {
   createTimedWorld,
   PackedGrains,
   placedVectorField,
+  polyline,
   sampleField,
   whole,
   type Field,
@@ -91,6 +92,94 @@ reading(
   0,
   0.2,
 );
+
+// The source and probe share displayed coordinates but have different
+// stations on the authored path.
+const exactTrack = polyline("world", [
+  { id: Symbol("Track start"), at: far },
+  { id: Symbol("Track end"), at: probePoint(far.x + 4, far.y) },
+]);
+const origin = exactTrack.sample({ unit: "m", value: 0.75 }).at;
+const along = exactTrack.sample({ unit: "m", value: 1.5 }).at;
+check(
+  far.x === origin.x && origin.x === along.x && origin.y === along.y,
+  "expected rounding to collapse the displayed positions",
+);
+const axes = Symbol("Track-relative axes");
+function transverseField(origin: Point<"world">) {
+  return placedVectorField(
+    { frame: axes, origin, angle: Math.PI / 2 },
+    "T",
+    ({ frame, y }) => ({ frame, x: tesla(-y), y: tesla(0) }),
+  );
+}
+reading(
+  measureFlux({ field: transverseField(origin), at: along, when: when(8) }),
+  0,
+  0.75,
+);
+reading(
+  measureFlux({ field: transverseField(along), at: origin, when: when(8) }),
+  0,
+  -0.75,
+);
+reading(
+  measureFlux({ field: transverseField(origin), at: far, when: when(8) }),
+  0,
+  -0.75,
+);
+reading(
+  measureFlux({ field: transverseField(far), at: along, when: when(8) }),
+  0,
+  1.5,
+);
+
+const inLocalPath = placedVectorField(
+  { frame: axes, origin: probePoint(0, 0), angle: 0 },
+  "T",
+  (local) => {
+    const path = polyline(local.frame, [
+      {
+        id: Symbol("Local start"),
+        at: { frame: local.frame, x: far.x, y: far.y },
+      },
+      { id: Symbol("Local end"), at: local },
+    ]);
+    return { frame: local.frame, x: tesla(path.length.value), y: tesla(0) };
+  },
+);
+reading(
+  measureFlux({ field: inLocalPath, at: origin, when: when(8) }),
+  0.75,
+  0,
+);
+
+const largeOrigin = probePoint(-1e308, 0);
+const largeProbe = probePoint(1e308, 0);
+const largeField = placedVectorField(
+  { frame: axes, origin: largeOrigin, angle: Math.PI / 4 },
+  "T",
+  ({ frame, x, y }) => {
+    near(y / 1e308, -Math.SQRT2);
+    return { frame, x: tesla(x / 1e308), y: tesla(0) };
+  },
+);
+reading(
+  measureFlux({ field: largeField, at: largeProbe, when: when(8) }),
+  1,
+  1,
+);
+let triedUnrepresentable = false;
+const unrepresentable = placedVectorField(
+  { frame: axes, origin: largeOrigin, angle: 0 },
+  "T",
+  () => {
+    triedUnrepresentable = true;
+    return undefined;
+  },
+);
+refuses(() => sampleField(unrepresentable, largeProbe, when(8)));
+check(!triedUnrepresentable, "unrepresentable local probe reached the law");
 
 const frame = Symbol("Independent local frame");
 const foreign = Symbol("Foreign frame");

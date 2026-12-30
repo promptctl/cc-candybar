@@ -6,7 +6,8 @@ import {
   type Field,
 } from "./field.js";
 import { captureWorldPoint } from "./physical-point.js";
-import { lever, rotated, rotation } from "./placement.js";
+import { rotatedOffset } from "./planar.js";
+import { rotated, rotation } from "./placement.js";
 
 export interface VectorFieldPlacement<F extends symbol> {
   readonly frame: F;
@@ -40,10 +41,10 @@ export function placedVectorField<
   return Object.freeze<Field<WorldVector<U> | undefined>>({
     sample(point, time) {
       const { at, when } = fieldContext(point, time);
-      const local = rotated(lever(centre, at), inverse);
+      const local = rotatedOffset(frame, centre, at, inverse);
       if (!Number.isFinite(local.x) || !Number.isFinite(local.y))
         throw RangeError("unrepresentable field probe");
-      const measured = law(Object.freeze({ frame, ...local }), when);
+      const measured = law(Object.freeze(local), when);
       if (measured === undefined) return;
       const [x, y] = fieldComponents(frame, unit, measured);
       const world = rotated({ x, y }, axes);
