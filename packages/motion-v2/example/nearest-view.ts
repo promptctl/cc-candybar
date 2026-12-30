@@ -4,7 +4,7 @@ import { pane, probes } from "./glasswing-pane.js";
 function drawStudy(doc: Document) {
   const frame = Symbol("glasswing pane");
   let reversed = false;
-  let glass = pane(frame, reversed);
+  let glass = pane(frame, { reverse: reversed });
   const choices = doc.querySelector<HTMLSelectElement>("#probe")!;
   const reverse = doc.querySelector<HTMLButtonElement>("#reverse")!;
   const shape = doc.querySelector<SVGPathElement>(".glass")!;
@@ -81,7 +81,7 @@ function drawStudy(doc: Document) {
   reverse.addEventListener("click", () => {
     reversed = !reversed;
     reverse.setAttribute("aria-pressed", String(reversed));
-    glass = pane(frame, reversed);
+    glass = pane(frame, { reverse: reversed });
     outline();
     render();
   });

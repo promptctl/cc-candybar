@@ -8,17 +8,10 @@ import {
   type Point,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
+import { pane as glassPane } from "./glasswing-pane.js";
 
 const glass = Symbol("stained glass");
-const at = (x: number, y: number): Point<typeof glass> => ({
-  frame: glass,
-  x,
-  y,
-});
-const outlines = [
-  [at(0, 0), at(4, 0), at(4, 4), at(0, 4)],
-  [at(1, 1), at(3, 1), at(3, 3), at(1, 3)],
-];
+const { at, shape: pane, solid: solidPane } = glassPane(glass);
 
 function same(actual: number, expected: number) {
   if (!Object.is(actual, expected))
@@ -35,41 +28,27 @@ function refused(read: () => unknown, message: string) {
 }
 
 for (const offset of [0, 2 ** 56]) {
-  const placement = materialFrame(at(offset, offset), 1);
-  const placed = ({ x, y }: Point<typeof glass>) =>
-    placement.material(placement.local(x, y));
   for (const reverse of [false, true]) {
-    const rows = outlines.map((loop) => loop.map(placed));
-    if (reverse) for (const loop of rows.reverse()) loop.reverse();
-    const pane = new Region(glass, rows);
+    const { shape, at, solid } = glassPane(glass, { offset, reverse });
     for (const [x, y, expected] of [
       [0.75, 2, -0.25],
       [1.25, 2, 0.25],
       [4.25, 2, 0.25],
       [1, 2, 0],
     ] as const)
-      same(signedDistance(pane, placed(at(x, y))), expected);
+      same(signedDistance(shape, at(x, y)), expected);
 
-    const triangle = new Region(glass, [
-      [at(0, 0), at(4, 0), at(0, 2)].map(placed),
-    ]);
-    same(signedDistance(triangle, placed(at(3, 2))), Math.sqrt(1.8));
-    const solid = new Region(glass, [outlines[0]!.map(placed)]);
-    same(signedDistance(solid, placed(at(1.25, 2))), -1.25);
+    const triangle = new Region(glass, [[at(0, 0), at(4, 0), at(0, 2)]]);
+    same(signedDistance(triangle, at(3, 2)), Math.sqrt(1.8));
+    same(signedDistance(solid(), at(1.25, 2)), -1.25);
   }
 }
 
 for (const scale of [2 ** -600, 2 ** 600]) {
-  const scalePoint = ({ x, y }: Point<typeof glass>) =>
-    at(x * scale, y * scale);
-  const scaled = new Region(
-    glass,
-    outlines.map((loop) => loop.map(scalePoint)),
-  );
-  same(signedDistance(scaled, scalePoint(at(1.25, 2))), 0.25 * scale);
+  const { shape, at } = glassPane(glass, { scale });
+  same(signedDistance(shape, at(1.25, 2)), 0.25 * scale);
 }
 
-const pane = new Region(glass, outlines);
 const probe = {
   ...at(0.75, 2),
   get paint(): never {
@@ -127,13 +106,7 @@ for (const sleepers of [0, 32, 64]) {
   if (tick.transfers.length || world.time.wake || evaluations !== 1)
     throw Error("gauge did recurrent physical work");
 
-  const reversed = new Region(
-    glass,
-    outlines
-      .slice()
-      .reverse()
-      .map((loop) => loop.slice().reverse()),
-  );
+  const reversed = glassPane(glass, { reverse: true }).shape;
   result(world.set(shape, reversed));
   result(world.time.advance(360_000));
   if (world.time.wake || evaluations !== 1)
@@ -151,7 +124,7 @@ for (const sleepers of [0, 32, 64]) {
     ),
   );
   const stamp = world.revision;
-  const solid = new Region(glass, [outlines[0]!]);
+  const solid = solidPane();
   if (
     world.set(shape, solid).accepted ||
     world.revision !== stamp ||

@@ -10,13 +10,17 @@ export const probes = [
   { label: "Corner with two edges", x: 1, y: 1 },
 ] as const;
 
-export function pane<F extends symbol>(frame: F, reverse = false, offset = 0) {
-  const placement = materialFrame({ frame, x: offset, y: offset }, 1);
+const outer = [0, 0, 4, 0, 4, 4, 0, 4];
+const inner = [1, 1, 3, 1, 3, 3, 1, 3];
+
+export function pane<F extends symbol>(
+  frame: F,
+  { reverse = false, offset = 0, scale = 1 } = {},
+) {
+  const placement = materialFrame({ frame, x: offset, y: offset }, 1 / scale);
   const at = (x: number, y: number) =>
     placement.material(placement.local(x, y));
-  const packed = new Float64Array([
-    0, 0, 4, 0, 4, 4, 0, 4, 1, 1, 3, 1, 3, 3, 1, 3,
-  ]);
+  const packed = new Float64Array([...outer, ...inner]);
   if (reverse) {
     const before = packed.slice();
     for (let i = 0; i < packed.length; i += 2) {
@@ -24,18 +28,22 @@ export function pane<F extends symbol>(frame: F, reverse = false, offset = 0) {
       packed.set(before.subarray(from, from + 2), i);
     }
   }
-  function* contour(start: number) {
+  function* contour(rows: ArrayLike<number>, start: number, length: number) {
     const row = { frame, x: 0, y: 0 };
-    for (let i = start; i < start + 8; i += 2) {
-      Object.assign(row, at(packed[i]!, packed[i + 1]!));
+    for (let i = start; i < start + length; i += 2) {
+      Object.assign(row, at(rows[i]!, rows[i + 1]!));
       yield row;
     }
   }
-  const shape = new Region(frame, [contour(0), contour(8)]);
+  const shape = new Region(frame, [
+    contour(packed, 0, outer.length),
+    contour(packed, outer.length, inner.length),
+  ]);
   packed.fill(NaN);
   const local = (point: Point<F>) => {
     const { x, y } = placement.metres(point);
     return [x, y] as const;
   };
-  return { shape, at, local };
+  const solid = () => new Region(frame, [contour(outer, 0, outer.length)]);
+  return { shape, at, local, solid };
 }

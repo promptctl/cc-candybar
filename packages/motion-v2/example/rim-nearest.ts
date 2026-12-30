@@ -34,7 +34,7 @@ function expect(actual: unknown, expected: unknown) {
 }
 
 for (const offset of [0, 2 ** 56]) {
-  const first = pane(glass, false, offset);
+  const first = pane(glass, { offset });
   const order = (p: typeof first) =>
     probes.map(({ x, y }) => {
       const query = p.at(x, y);
@@ -60,7 +60,7 @@ for (const offset of [0, 2 ** 56]) {
       [1, 3],
     ],
   ]);
-  expect(order(pane(glass, true, offset)), hits);
+  expect(order(pane(glass, { reverse: true, offset })), hits);
   for (const [x, expected] of [
     [0.5 - 2 ** -54, 0],
     [0.5 + 2 ** -53, 1],
@@ -126,7 +126,7 @@ const keepOpening = result(
     { glass: live },
   ),
 );
-const solid = new Region(glass, [rectangle(0, 0, 4, 4)]);
+const solid = stock.solid();
 const stamp = world.revision;
 const trySolid = world.set(live, solid);
 if (

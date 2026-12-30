@@ -21,6 +21,14 @@ const plate = (file, title, task) => page(
 export function studies(landscape) {
   return [
     {
+      id: "tranche-3", topic: "CandyMotion · Tranche 3", title: "Glasswing",
+      entries: [{
+        ...page("packages/motion-v2/example/glasswing/nearest.html", "studies/glasswing/nearest.html",
+          "Glasswing · Nearest rim", "Move the probe across the rim, then reverse the source rows and compare the highlighted ties."),
+        entryPoint: "packages/motion-v2/example/nearest-view.ts",
+      }],
+    },
+    {
       id: "tranche-2", topic: "CandyMotion · Tranche 2", title: "Interactions",
       entries: [
         plate("live.html", "Suspended Plate · Live", "Press Play. Adjust and retry at each pause, then strike the plate after it settles."),

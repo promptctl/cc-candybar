@@ -80,12 +80,12 @@ export function signedDistance<R extends symbol>(
 }
 
 export interface RimPoint<R extends symbol> extends Point<R> {
-  readonly edges: readonly [RimEdge<R>, ...RimEdge<R>[]];
+  readonly edges: readonly [RimEdge<R>, ...Array<RimEdge<R>>];
 }
 
 export interface Nearest<R extends symbol> {
   readonly signed: number;
-  readonly points: readonly [RimPoint<R>, ...RimPoint<R>[]];
+  readonly points: readonly [RimPoint<R>, ...Array<RimPoint<R>>];
 }
 
 /** Every minimizing position and actual rim span that witnesses it. */
@@ -117,7 +117,10 @@ export function nearest<R extends symbol>(
     })
     .sort((a, b) => compare(a.at, b.at));
 
-  type Group = { at: Point<R>; edges: [RimEdge<R>, ...RimEdge<R>[]] };
+  interface Group {
+    readonly at: Point<R>;
+    readonly edges: [RimEdge<R>, ...Array<RimEdge<R>>];
+  }
   const first = located[0]!;
   const groups: [Group, ...Group[]] = [{ at: first.at, edges: [first.edge] }];
   for (const { at, edge } of located.slice(1)) {
@@ -128,7 +131,7 @@ export function nearest<R extends symbol>(
   const view = ({ at, edges }: Group) =>
     Object.freeze({ ...at, edges: Object.freeze(edges) });
   const [head, ...rest] = groups;
-  const points: [RimPoint<R>, ...RimPoint<R>[]] = [
+  const points: [RimPoint<R>, ...Array<RimPoint<R>>] = [
     view(head),
     ...rest.map(view),
   ];
