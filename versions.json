@@ -2,102 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1388",
-      "ref": "refs/pull/1388/merge",
-      "sha": "b773f9d434f48926c07a3e4cd7bfa39e88f8fceb",
-      "timestamp": "2026-12-30T11:26:39.326Z",
-      "commits": [
-        {
-          "sha": "b773f9d434f48926c07a3e4cd7bfa39e88f8fceb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:20:37Z",
-          "message": "Merge 51e1e614065c53eb7ddb7d86816c37d0276379d7 into 8419def9c93e331864f14e504a82e0d1fc92db44\n"
-        },
-        {
-          "sha": "51e1e614065c53eb7ddb7d86816c37d0276379d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:20:25-07:00",
-          "message": "fix(motion): return no reservation for paired inputs\n"
-        },
-        {
-          "sha": "039c0c5e0d95d56637ba524a2b0476e8f9545ebe",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:19:36-07:00",
-          "message": "fix(motion): preserve flight input lifetime and finite results\n"
-        },
-        {
-          "sha": "c3d7ded81ad7b7c7cb588d6a68fbce6b0cf544d5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:10:52-07:00",
-          "message": "fix(motion): use an interface for receiving view metadata\n"
-        },
-        {
-          "sha": "9b63f7661aab7382e1698f3ce783749030c4f03e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:06:57-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/combine-fields\n"
-        },
-        {
-          "sha": "d21e6396612ca3c032642cf1211ac614e1841c6f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:06:56-07:00",
-          "message": "refactor(motion): let the trajectory own field integration\n"
-        },
-        {
-          "sha": "8031074c4ae37bfc5d51f28f515585222080a9dc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:04:15-07:00",
-          "message": "refactor(motion): let the admitting draft issue flight input views\n"
-        },
-        {
-          "sha": "ba2307cda58cb720f9acf526f08414d5da874fad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T04:01:14-07:00",
-          "message": "feat(motion): integrate selected acceleration during grain flight\n"
-        },
-        {
-          "sha": "0ffc7348d71a5a3724431b0e9dcc63e44081adee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T03:48:10-07:00",
-          "message": "refactor(motion): capture one field sample context and declared source list\n"
-        },
-        {
-          "sha": "87ce61b80a15dadebe0370575b75918dfd98bb5d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T03:46:45-07:00",
-          "message": "refactor(motion): share framed quantities between fields and trajectories\n"
-        },
-        {
-          "sha": "d326432d3a5c082fff2f2712383a0bcb4e95032a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T03:44:49-07:00",
-          "message": "feat(motion): add compatible field samples with source identity\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8419def9c93e331864f14e504a82e0d1fc92db44",
-      "timestamp": "2026-12-30T10:50:56.189Z",
+      "sha": "6d8359c0dff17601e7410b1c286b3a3d4076dc7f",
+      "timestamp": "2026-12-30T11:30:54.089Z",
       "commits": [
         {
-          "sha": "8419def9c93e331864f14e504a82e0d1fc92db44",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T10:47:40Z",
-          "message": "chore(release): set `package.json` to 1.406.0\n\n## [1.406.0](https://github.com/promptctl/cc-candybar/compare/v1.405.0...v1.406.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample point lights and finite parallel fans ([#1387](https://github.com/promptctl/cc-candybar/issues/1387)) ([424d82c](https://github.com/promptctl/cc-candybar/commit/424d82c2034f93a7a241f725aedc55b08be307c0))\n"
+          "sha": "6d8359c0dff17601e7410b1c286b3a3d4076dc7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:28:27-07:00",
+          "message": "feat(motion): combine field sources and deliver acceleration to grains (#1388)\n\n* feat(motion): add compatible field samples with source identity\n\n* refactor(motion): share framed quantities between fields and trajectories\n\n* refactor(motion): capture one field sample context and declared source list\n\n* feat(motion): integrate selected acceleration during grain flight\n\n* refactor(motion): let the admitting draft issue flight input views\n\n* refactor(motion): let the trajectory own field integration\n\n* fix(motion): use an interface for receiving view metadata\n\n* fix(motion): preserve flight input lifetime and finite results\n\n* fix(motion): return no reservation for paired inputs"
         }
       ]
     },
