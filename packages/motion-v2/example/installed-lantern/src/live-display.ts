@@ -7,6 +7,11 @@ interface Point {
   readonly y: number;
 }
 
+interface Highlight {
+  readonly life: string;
+  readonly intensity: number;
+}
+
 interface RecordedRun {
   readonly label: string;
   readonly frames: readonly PressScene[];
@@ -112,7 +117,7 @@ function drawPrint(
 function drawing(canvas: HTMLCanvasElement) {
   const ink = canvas.getContext("2d")!;
   const density = () => canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1;
-  return (scene: PressScene, close: boolean, highlight = 0) => {
+  return (scene: PressScene, close: boolean, highlight?: Highlight) => {
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return false;
     const stageHeight = close ? height : height - 52;
@@ -222,14 +227,16 @@ function drawing(canvas: HTMLCanvasElement) {
       ink.fillRect(x - 2, y - 2, 4, 4);
     }
 
-    if (stencil && highlight > 0) {
-      const { x, y } = place(stencil.body);
+    const target =
+      highlight && scene.bodies.find(({ life }) => life === highlight.life);
+    if (highlight && target) {
+      const { x, y } = place(target);
       ink.save();
-      ink.globalAlpha = highlight;
+      ink.globalAlpha = highlight.intensity;
       ink.strokeStyle = "#ffc480";
       ink.lineWidth = 2;
       ink.beginPath();
-      ink.arc(x, y, 21 + 18 * (1 - highlight), 0, 2 * Math.PI);
+      ink.arc(x, y, 21 + 18 * (1 - highlight.intensity), 0, 2 * Math.PI);
       ink.stroke();
       ink.restore();
     }
@@ -252,10 +259,10 @@ function attach(
   const view = canvas.ownerDocument.defaultView!;
   const draw = drawing(canvas);
   let scene = clock.read();
-  let high = 0;
+  let halo: Highlight | undefined;
   let animation: number | undefined;
   function paint() {
-    if (draw(scene, close, high)) {
+    if (draw(scene, close, halo)) {
       label.textContent = stamp(scene);
       painted();
     }
@@ -268,12 +275,15 @@ function attach(
   size.observe(canvas);
   return {
     highlight() {
+      const life = scene.strikeTarget;
+      if (!life) return;
       if (animation !== undefined) view.cancelAnimationFrame(animation);
       const start = view.performance.now();
       const fade = (at: number) => {
-        high = Math.max(0, 1 - (at - start) / 650);
+        const intensity = Math.max(0, 1 - (at - start) / 650);
+        halo = intensity > 0 ? { life, intensity } : undefined;
         paint();
-        animation = high > 0 ? view.requestAnimationFrame(fade) : undefined;
+        animation = halo ? view.requestAnimationFrame(fade) : undefined;
       };
       animation = view.requestAnimationFrame(fade);
     },
@@ -437,7 +447,7 @@ async function mount(doc: Document) {
     attached.setAttribute("aria-pressed", String(show));
     second.textContent = showClose ? "Remove close-up" : "Add close-up";
     second.setAttribute("aria-pressed", String(showClose));
-    highlight.disabled = !show;
+    highlight.disabled = !show || !run.read().strikeTarget;
     if (show) {
       views.push(
         attach(run, byId(doc, "press"), byId(doc, "stamp"), false, painted),
@@ -462,7 +472,8 @@ async function mount(doc: Document) {
     playing = transport.kind === "running";
     play.textContent = playing ? "Pause" : "Play";
     play.disabled = rate.disabled = blocked;
-    strike.disabled = blocked || status.hasWake;
+    strike.disabled = blocked || status.hasWake || !scene.strikeTarget;
+    highlight.disabled = !show || !scene.strikeTarget;
     next.disabled = blocked || playing || !status.hasWake;
     retry.disabled = !blocked;
     rate.value = String(status.rate);
