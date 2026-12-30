@@ -4,15 +4,22 @@
     {
       "version": "pr-1397",
       "ref": "refs/pull/1397/merge",
-      "sha": "e0f89cf77e8f0fc9d702184c7ae36f2b5c710718",
-      "timestamp": "2026-12-30T15:58:02.248Z",
+      "sha": "b5fe76cafd63cb5f0c21f8029fd0e52f5aa8a44b",
+      "timestamp": "2026-12-30T16:07:16.379Z",
       "commits": [
         {
-          "sha": "e0f89cf77e8f0fc9d702184c7ae36f2b5c710718",
+          "sha": "b5fe76cafd63cb5f0c21f8029fd0e52f5aa8a44b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T08:53:53-07:00",
-          "message": "Merge cd266aa03a87e4d0273da436fb6ab29513293edc into 2b448ecee5f5ec834855646750f09651e93fe57a\n"
+          "timestamp": "2026-12-30T16:04:06Z",
+          "message": "Merge a65d0646224f425244593e207feac6524b809316 into 2b448ecee5f5ec834855646750f09651e93fe57a\n"
+        },
+        {
+          "sha": "a65d0646224f425244593e207feac6524b809316",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:03:55-07:00",
+          "message": "fix(motion): refuse unknown pane operations during preparation\n"
         },
         {
           "sha": "cd266aa03a87e4d0273da436fb6ab29513293edc",
