@@ -962,6 +962,8 @@ at the start of the next physical interval.
 
 `example/rapier-coil-schedule-proof.ts` compares an hour of quiet time,
 playback changes, cancellation and the recovery of an owed interval.
+`example/coil-schedule-proof.ts` applies the same appointments to two
+passive probes with independent reversal lifetimes.
 Run the installed proof with `npm --prefix packages/motion-v2 test`.
 
 ## Set falloff and reach independently

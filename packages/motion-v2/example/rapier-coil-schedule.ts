@@ -1,11 +1,11 @@
 import {
   accepted,
-  captureTick,
   createTimedWorld,
   fixedMoment,
   type Tick,
 } from "@promptctl/candymotion";
 import { assembly, type Body } from "@promptctl/candymotion/rapier";
+import { appointCoil, type CoilCurrent } from "./coil-schedule.js";
 import { step } from "./drive.js";
 import { coilField } from "./magnetic-field.js";
 import { measureFlux, probePoint } from "./magnetic-reading.js";
@@ -18,8 +18,7 @@ import {
 import { result } from "./result.js";
 
 const stage = Symbol("Coil schedule");
-type Current = -2 | 0 | 1 | 2;
-const derivative = (amps: Current) => gradientAt(0.2 * amps);
+const derivative = (amps: CoilCurrent) => gradientAt(0.2 * amps);
 const magnet = fixedMoment({ unit: "A·m²", value: 5 });
 const fixedProbe = probePoint(0.5, 0);
 const winding = { at: probePoint(0, 0), angle: 0 };
@@ -44,7 +43,7 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
       return [
         state,
         port,
-        draft.install<Current>({ id: Symbol("Coil current"), initial: 0 }),
+        draft.install<CoilCurrent>({ id: Symbol("Coil current"), initial: 0 }),
       ] as const;
     }),
   );
@@ -75,7 +74,7 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
 
   // A boundary can change the probe reading before a body takes a step.
   let measurements = 0;
-  function measure(current: Current, when: Tick) {
+  function measure(current: CoilCurrent, when: Tick) {
     const field = coilField(winding, { unit: "A", value: current });
     const sample = measureFlux({ field, at: fixedProbe, when });
     if (!sample) throw Error("expected a coil reading");
@@ -112,24 +111,8 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
     state,
     port,
     id,
-    schedule(start: Tick) {
-      return world.edit((draft) => {
-        const { unit, value } = captureTick(start);
-        const change = (offset: number, cause: string, amps: Current) =>
-          draft.queue(
-            { unit, value: value + offset },
-            cause,
-            drive,
-            () => amps,
-          );
-        return [
-          change(0, "Energize", 1),
-          change(1, "Full current", 2),
-          change(4, "Reverse", -2),
-          change(5, "Switch off", 0),
-        ] as const;
-      });
-    },
+    schedule: (start: Tick) =>
+      world.edit((draft) => appointCoil(draft, drive, start)),
     read() {
       return {
         ...reading,
