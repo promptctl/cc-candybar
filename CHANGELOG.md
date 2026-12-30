@@ -1,3 +1,9 @@
+## [1.420.0](https://github.com/promptctl/cc-candybar/compare/v1.419.0...v1.420.0) (2026-12-30)
+
+### Features
+
+* **motion:** sample placed magnetic fields in world axes ([#1406](https://github.com/promptctl/cc-candybar/issues/1406)) ([06b2074](https://github.com/promptctl/cc-candybar/commit/06b2074880e591e97037db939d720acd676cc2c6))
+
 ## [1.419.0](https://github.com/promptctl/cc-candybar/compare/v1.418.0...v1.419.0) (2026-12-30)
 
 ### Features
