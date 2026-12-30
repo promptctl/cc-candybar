@@ -38,6 +38,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/lantern/pickup.html", "studies/lantern/pickup.html",
           "Lantern Relay · Moving pickup", "Latch the moving parcel, block its path, then retry a refused pickup with a changed impulse."),
         entryPoint: "packages/motion-v2/example/rapier-lantern-pickup-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/lantern/collection.html", "studies/lantern/collection.html",
+          "Lantern Relay · Parcel collection", "Collect the parcel, compare strikes at two points on the receiver, and follow an accounted outlet exit."),
+        entryPoint: "packages/motion-v2/example/rapier-lantern-collection-view.ts",
       }],
     },
     {

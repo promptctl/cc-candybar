@@ -30,6 +30,12 @@ import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
 import { plateFrame } from "./placement.js";
 import {
+  collected,
+  parcelOf,
+  type MassProperties,
+  type MassReading,
+} from "./body-mass.js";
+import {
   Reception,
   captureReception,
   approach,
@@ -87,6 +93,14 @@ export interface Scene {
 type Fork = Native &
   Parameters<typeof collision>[0] &
   Pick<typeof R, "EventQueue" | "ActiveEvents" | "JointData" | "ConvexPolygon">;
+interface InertialMotion {
+  readonly kind: "dynamic with mass";
+  readonly massProperties: MassProperties;
+  readonly vx?: number;
+  readonly vy?: number;
+  readonly spin?: number;
+}
+type BodyMotion = Box["motion"] | InertialMotion;
 export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
   readonly angle?: number;
   readonly sensor?: boolean;
@@ -100,6 +114,11 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
         readonly metresPerUnit: number;
       };
 };
+export type InertialBox = Omit<Body, "motion" | "shape"> & {
+  readonly shape: BoxShape;
+  readonly motion: InertialMotion;
+};
+type MechanicalBody = Body | InertialBox;
 export type BodyEdit<S extends symbol = symbol> =
   | Attachment<S>
   | Follow<S>
@@ -111,13 +130,19 @@ export type BodyEdit<S extends symbol = symbol> =
     }
   | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
   | { readonly kind: "remove"; readonly id: BodyId<S> }
-  | { readonly kind: "add"; readonly body: Body }
+  | { readonly kind: "add"; readonly body: MechanicalBody }
   | { readonly kind: "replace"; readonly id: BodyId<S>; readonly body: Body };
 export interface Assembly<S extends symbol = symbol> {
   readonly solver?: S;
   readonly solverIterations?: number;
   readonly gravity: Scene["gravity"];
   readonly bodies: readonly Body[];
+}
+export interface ReceptionAssembly<S extends symbol = symbol> extends Omit<
+  Assembly<S>,
+  "bodies"
+> {
+  readonly bodies: readonly MechanicalBody[];
 }
 function measured(n: number) {
   if (!Number.isFinite(n)) throw new InvalidState("non-finite native state");
@@ -131,7 +156,30 @@ function velocity(body: R.RigidBody) {
     spin: measured(body.angvel()),
   };
 }
-function sample<I extends symbol>(id: I, body: R.RigidBody) {
+function measureMass<I extends symbol>(
+  id: I,
+  body: R.RigidBody,
+): MassReading<I> {
+  const { x, y } = body.localCom();
+  const mass = measured(body.mass());
+  const inertia = measured(body.principalInertia());
+  inertial(mass);
+  inertial(inertia);
+  return Object.freeze({
+    mass,
+    inertia,
+    centre: Object.freeze({
+      frame: Object.freeze({ local: id }),
+      x: measured(x),
+      y: measured(y),
+    }),
+  });
+}
+function sample<I extends symbol>(
+  id: I,
+  body: R.RigidBody,
+  mass?: MassReading<I>,
+) {
   const { x, y } = body.translation();
 
   return Object.freeze({
@@ -141,6 +189,7 @@ function sample<I extends symbol>(id: I, body: R.RigidBody) {
     angle: measured(body.rotation()),
     ...velocity(body),
     sleeping: body.isSleeping(),
+    mass,
   });
 }
 export type Pose<I extends symbol = symbol> = ReturnType<typeof sample<I>>;
@@ -153,6 +202,7 @@ export interface Frame<S extends symbol = symbol> {
 // is published. Resolve both identity and the material from that frame.
 const plateOf = Symbol("carrier material");
 const receptionBody = Symbol("reception body");
+const requireUnattached = Symbol("unattached body");
 const received = Symbol("reception result");
 interface ReceptionBody {
   readonly handle: number;
@@ -165,6 +215,7 @@ interface Received {
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly [plateOf]: (id: BodyId) => Plate | undefined;
   readonly [receptionBody]: (id: BodyId) => ReceptionBody | undefined;
+  readonly [requireUnattached]: (id: BodyId) => void;
   readonly [received]?: Received;
   readonly reception: (request: Reception) => ReceptionResult<S> | undefined;
   readonly canReceive: (id: symbol, source?: Region<symbol>) => boolean;
@@ -203,6 +254,7 @@ function frame(
       if (body?.dynamic && body.profile?.kind === "box")
         return { handle: body.handle, shape: body.profile };
     },
+    [requireUnattached]: (id: BodyId) => links.requireFree(id),
     [received]: reception,
     reception: (request: Reception) =>
       reception?.request === request ? reception.result : undefined,
@@ -265,13 +317,14 @@ function integrate(world: R.World, forces: Forces, events?: R.EventQueue) {
   }
 }
 
-function cuboid(rapier: Native, box: BoxDimensions, motion: Box["motion"]) {
+function cuboid(rapier: Native, box: BoxDimensions, motion: BodyMotion) {
   const [halfWidth, halfHeight] = halfExtents(box);
   const collider = rapier.ColliderDesc.cuboid(
     positive(halfWidth),
     positive(halfHeight),
   );
   if (motion.kind === "dynamic") collider.setDensity(positive(motion.density));
+  if (motion.kind === "dynamic with mass") collider.setDensity(0);
   return {
     collider,
     profile: Object.freeze({ kind: "box", halfWidth, halfHeight } as const),
@@ -301,7 +354,7 @@ function populate(
       current.still.delete(id);
     },
     add(
-      spec: Pick<Box, "id" | "motion" | "x" | "y">,
+      spec: Pick<Box, "id" | "x" | "y"> & { readonly motion: BodyMotion },
       angle: number,
       shape: R.ColliderDesc,
       profile?: Profile,
@@ -314,25 +367,39 @@ function populate(
               .setLinvel(finite(motion.vx ?? 0), finite(motion.vy ?? 0))
               .setAngvel(finite(motion.spin ?? 0));
       desc.setTranslation(finite(x), finite(y)).setRotation(finite(angle));
-      const body = changes.local(addBody(desc, shape));
-      if (motion.kind === "dynamic") {
-        inertial(body.mass());
-        inertial(body.principalInertia());
+      if (motion.kind === "dynamic with mass") {
+        const { mass, inertia } = motion.massProperties;
+        desc.setAdditionalMassProperties(
+          inertial(mass),
+          { x: 0, y: 0 },
+          inertial(inertia),
+        );
       }
-      const dynamic = motion.kind === "dynamic";
+      const body = changes.local(
+        addBody(desc, shape, motion.kind === "dynamic with mass"),
+      );
+      const dynamic = motion.kind !== "fixed";
       const live = bodies.add({ key, handle: body.handle, dynamic, profile });
       const poses = dynamic ? current.moving : current.still;
-      poses.set(live, sample(live, body));
+      poses.set(
+        live,
+        sample(live, body, dynamic ? measureMass(live, body) : undefined),
+      );
     },
   };
 }
 
 type AssemblyState = ReturnType<typeof frame>;
 type Initialization = (changes: Mutations) => Configuration;
-function addBody(desc: R.RigidBodyDesc, shape: R.ColliderDesc) {
+function addBody(
+  desc: R.RigidBodyDesc,
+  shape: R.ColliderDesc,
+  prescribedMass: boolean,
+) {
   return (world: R.World) => {
     const body = world.createRigidBody(desc);
     world.createCollider(shape, body);
+    if (prescribedMass) body.recomputeMassPropertiesFromColliders();
     return body;
   };
 }
@@ -411,7 +478,7 @@ function dynamicPlate(rapier: Fork, plate: Plate, seam?: CutEdge<symbol>) {
 function insert(
   rapier: Fork,
   draft: ReturnType<typeof populate>,
-  body: Body,
+  body: MechanicalBody,
   id = body.id,
 ) {
   const {
@@ -437,6 +504,8 @@ function insert(
   }
   if (shape.kind !== "plate") throw Error("unsupported shape");
   const { region, metresPerUnit } = shape;
+  if (motion.kind === "dynamic with mass")
+    throw RangeError("a divided plate needs a material density");
   if (motion.kind === "fixed") {
     const desc = new rapier.ColliderDesc(
       collision(rapier, region, { metresPerUnit }).shape,
@@ -529,7 +598,7 @@ function amend(
       return draft.current;
     };
   }
-  function place(body: Body, removed?: BodyId) {
+  function place(body: MechanicalBody, removed?: BodyId) {
     const key = body.id;
     const occupant = bodies.member(key);
     if (typeof key !== "symbol" || (occupant && occupant !== removed))
@@ -599,12 +668,20 @@ function seconds(step: Step) {
 
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(current: Configuration, world: R.World, pushes: Loads) {
+function observe(
+  current: Configuration,
+  world: R.World,
+  pushes: Loads,
+  participants = current.bodies,
+) {
   const { bodies } = current;
   const changed = new Set<BodyId>();
   for (const { id } of current.moving.values()) changed.add(id);
   for (const loads of [pushes.impulses, pushes.forces])
-    for (const { handle } of loads) changed.add(bodies.identity(handle));
+    for (const { handle } of loads) {
+      const id = participants.identity(handle);
+      if (bodies.has(id)) changed.add(id);
+    }
   world.forEachActiveRigidBody((body) =>
     changed.add(bodies.identity(body.handle)),
   );
@@ -620,7 +697,11 @@ function readPoses(
   let still = current.still;
   for (const id of changed) {
     const { handle, dynamic } = current.bodies.require(id);
-    const pose = sample(id, world.getRigidBody(handle));
+    const pose = sample(
+      id,
+      world.getRigidBody(handle),
+      poseOf(current, id)?.mass,
+    );
     const active = dynamic && !pose.sleeping;
     if (!active || still.has(id)) {
       if (still === current.still) still = new Map(still);
@@ -637,16 +718,154 @@ type AssemblyCommand = AssemblyInput | Reception;
 type Batch = ReturnType<typeof combine> & { readonly request?: Reception };
 
 function receptionEnds(request: Reception, current: AssemblyFrame) {
-  if (current.connection(request.action.key))
-    throw RangeError("occupied reception connection key");
+  const { action } = request;
+  if (action.kind === "latch") {
+    if (current.connection(action.key))
+      throw RangeError("occupied reception connection key");
+  } else current[requireUnattached](request.parcel);
   function select(id: BodyId) {
     const body = current[receptionBody](id);
     const pose = current.get(id);
-    if (!body || !pose || pose.angle !== 0 || pose.spin !== 0)
+    if (!body || !pose?.mass || pose.angle !== 0 || pose.spin !== 0)
       throw RangeError("expected a live translating box");
-    return { id, ...body };
+    return { id, ...body, mass: pose.mass };
   }
-  return { a: select(request.parcel), b: select(request.pickup) };
+  const a = select(request.parcel);
+  const b = select(request.pickup);
+  if (action.kind === "collect") {
+    inertial(a.mass.mass + b.mass.mass);
+    inertial(a.mass.inertia + b.mass.inertia);
+  }
+  return { a, b };
+}
+
+type End = ReturnType<typeof receptionEnds>["a"];
+type Approach = NonNullable<ReturnType<typeof approach>>;
+type ActualMeeting = Extract<
+  ReturnType<Approach["check"]>,
+  { kind: "meeting" }
+>;
+
+function forecastReception(
+  first: R.RigidBody,
+  second: R.RigidBody,
+  a: { pose: Pose<BodyId>; shape: BoxShape },
+  b: { pose: Pose<BodyId>; shape: BoxShape },
+  step: Step,
+) {
+  const declared = approach(a, b, step);
+  if (declared) return declared;
+  // The native closed endpoint uses float32 time and geometry. A native
+  // cast may admit that precise boundary where binary64 pose arithmetic
+  // falls just after it. Obtain local points from the admitted direction,
+  // and still require actual agreement after the native step.
+  const whole = seconds(step);
+  const later = approach(a, b, {
+    unit: "simulation ms",
+    value: Number.MAX_VALUE,
+  });
+  if (!later) return;
+  const left = first.collider(0).shape;
+  const right = second.collider(0).shape;
+  const hit = left.castShape(
+    first.translation(),
+    a.pose.angle,
+    first.linvel(),
+    right,
+    second.translation(),
+    b.pose.angle,
+    second.linvel(),
+    0,
+    whole,
+    true,
+  );
+  if (hit?.time_of_impact === whole)
+    return {
+      time: step,
+      check: (left: Pose<BodyId>, right: Pose<BodyId>) =>
+        later.check(left, right, step),
+    };
+}
+
+function reweight(handle: number, change: ReturnType<typeof collected>) {
+  const mass = inertial(change.mass);
+  const inertia = inertial(change.inertia);
+  const centre = { x: finite(change.centre.x), y: finite(change.centre.y) };
+  const velocity = {
+    x: finite(change.velocity.x),
+    y: finite(change.velocity.y),
+  };
+  const spin = finite(change.spin);
+  speedRange(velocity.x, velocity.y, spin);
+  return (world: R.World) => {
+    const receiver = world.getRigidBody(handle);
+    receiver.collider(0).setDensity(0);
+    receiver.setAdditionalMassProperties(mass, centre, inertia, true);
+    receiver.recomputeMassPropertiesFromColliders();
+    receiver.setLinvel(velocity, true);
+    receiver.setAngvel(spin, true);
+    return receiver;
+  };
+}
+
+function receptionChange(
+  rapier: Fork,
+  request: Reception,
+  pickup: End,
+  a: Pose<BodyId>,
+  b: Pose<BodyId>,
+  { witness, angle }: ActualMeeting,
+  steps: readonly Step[],
+) {
+  const { action } = request;
+  type Change = (
+    changes: Mutations,
+    state: Configuration,
+  ) => { configuration: Configuration; result: ReceptionResult };
+  if (action.kind === "latch") {
+    const { key, contacts } = action;
+    const latch: Change = (changes, state) => {
+      const connect = state.links.fasten(
+        { kind: "fasten", key, contacts, a: witness.a, b: witness.b, angle },
+        state.bodies,
+        rapier.JointData,
+      );
+      const links = connect(changes);
+      return {
+        configuration: { ...state, links },
+        result: {
+          kind: "latched",
+          witness,
+          steps,
+          connection: links.connection(key)!,
+        },
+      };
+    };
+    return latch;
+  }
+  const donor = parcelOf(a);
+  const installMass =
+    action.kind === "collect"
+      ? reweight(pickup.handle, collected(a, b))
+      : undefined;
+  const dispense: Change = (changes, state) => {
+    const draft = populate(rapier, changes, state);
+    draft.remove(a.id);
+    if (!installMass)
+      return {
+        configuration: draft.current,
+        result: { kind: "exited", witness, steps, donor },
+      };
+    const body = changes.local(installMass);
+    const received = measureMass(b.id, body);
+    draft.current.still.delete(b.id);
+    draft.current.moving.set(b.id, sample(b.id, body, received));
+    return {
+      configuration: draft.current,
+      result: { kind: "collected", witness, steps, donor, received },
+    };
+  };
+  return dispense;
 }
 
 interface ObservedAssembly {
@@ -669,18 +888,19 @@ function played(
   const ends = request && receptionEnds(request, active.value);
   startMotion(program, pushes.impulses);
   let contacts = quiet;
-  let links = active.links;
+  let evolving: Configuration = active;
+  let forces = pushes.forces;
   let reception: Received | undefined;
   let finishReception:
     | ((changes: Mutations, state: Configuration) => Configuration)
     | undefined;
   function run(step: Step, offset = step) {
-    program.advance(seconds(step), pushes.forces, events);
+    program.advance(seconds(step), forces, events);
     if (events) {
       const hits = records(
         program.world,
         events,
-        active.bodies,
+        evolving.bodies,
         interval,
         offset,
       );
@@ -692,9 +912,13 @@ function played(
   else {
     const first = program.world.getRigidBody(ends.a.handle);
     const second = program.world.getRigidBody(ends.b.handle);
-    const left = sample(ends.a.id, first);
-    const right = sample(ends.b.id, second);
-    const forecast = approach(
+    const massA = ends.a.mass;
+    const massB = ends.b.mass;
+    const left = sample(ends.a.id, first, massA);
+    const right = sample(ends.b.id, second, massB);
+    const forecast = forecastReception(
+      first,
+      second,
       { pose: left, shape: ends.a.shape },
       { pose: right, shape: ends.b.shape },
       interval.step,
@@ -719,52 +943,49 @@ function played(
         [forecast.time, rest].filter((step) => step.value > 0),
       );
       if (forecast.time.value > 0) run(forecast.time);
-      const a = sample(ends.a.id, first);
-      const b = sample(ends.b.id, second);
+      const a = sample(ends.a.id, first, massA);
+      const b = sample(ends.b.id, second, massB);
       const measured = forecast.check(a, b);
-      const actual = measured.witness;
       if (measured.kind === "meeting") {
-        const { key, contacts } = request.action;
-        const joint = rapier.JointData;
-        const angle = measured.angle;
-        function latch(
-          changes: Mutations,
-          state: Configuration,
-        ): Configuration {
-          const connect = state.links.fasten(
-            {
-              kind: "fasten",
-              key,
-              contacts,
-              a: actual.a,
-              b: actual.b,
-              angle,
-            },
-            state.bodies,
-            joint,
-          );
-          const next = connect(changes);
-          reception = accepted({
-            kind: "latched",
-            witness: actual,
-            steps,
-            connection: next.connection(key)!,
-          });
-          return { ...state, links: next };
+        const change = receptionChange(
+          rapier,
+          request,
+          ends.b,
+          a,
+          b,
+          measured,
+          steps,
+        );
+        function receiveAtMeeting(changes: Mutations, state: Configuration) {
+          const { configuration, result } = change(changes, state);
+          reception = accepted(result);
+          return configuration;
         }
-        // An endpoint joint still has its native island edit waiting for
-        // the next advance. Reuse the existing end-edit checkpoint.
-        if (rest.value > 0) links = latch(program, active).links;
-        else finishReception = latch;
-      } else reception = accepted({ kind: "miss", witness: actual, steps });
+        // A native end edit is replayed after the solved snapshot.
+        if (rest.value > 0) {
+          evolving = receiveAtMeeting(program, evolving);
+          if (request.action.kind !== "latch")
+            forces = forces.filter(({ handle }) => handle !== ends.a.handle);
+        } else finishReception = receiveAtMeeting;
+      } else
+        reception = accepted({
+          kind: "miss",
+          witness: measured.witness,
+          steps,
+        });
       if (rest.value > 0) run(rest, interval.step);
     }
   }
-  const configuration = observe({ ...active, links }, program.world, pushes);
+  const configuration = observe(evolving, program.world, pushes, active.bodies);
   const reading: ObservedAssembly = { configuration, contacts, reception };
   const finishTopology =
     rapier && (input?.releases || input?.splits)
-      ? consequence(rapier, { ...active, links }, input, prepare)
+      ? consequence(
+          rapier,
+          { ...active, links: evolving.links },
+          input,
+          prepare,
+        )
       : undefined;
   const finish =
     finishTopology || finishReception
@@ -783,12 +1004,16 @@ function played(
 function mechanicalExchanges(frame: AssemblyFrame) {
   const contacts = reactions(frame);
   const accepted = frame[received];
-  if (accepted?.result.kind !== "latched") return contacts;
+  if (
+    accepted?.result.kind !== "latched" &&
+    accepted?.result.kind !== "collected"
+  )
+    return contacts;
   const { request, result } = accepted;
   const evidence = exchange(
     request.parcel,
     request.pickup,
-    "latch",
+    result.kind === "latched" ? "latch" : "collection",
     result,
     (value) => value,
   );
@@ -992,7 +1217,7 @@ export function boxes<W extends symbol>(
 function admittedAssembly<W extends symbol, Kick extends AssemblyCommand>(
   draft: Pick<TimedEdit<W>, "admit" | "receive">,
   rapier: Fork,
-  scene: Assembly,
+  scene: ReceptionAssembly,
   acceptsReception: boolean,
 ) {
   const { install, rule, receiver } = participant<Kick>(
@@ -1050,7 +1275,7 @@ export function assemblyWithReception<
 >(
   draft: Pick<TimedEdit<W>, "admit" | "receive">,
   rapier: Fork,
-  scene: Assembly<S>,
+  scene: ReceptionAssembly<S>,
 ): readonly [
   Local<Reference<W, AssemblyFrame<S>, BodyEdit<S>>>,
   Local<Receiving<W, AssemblyInput>>,
@@ -1060,7 +1285,7 @@ export function assemblyWithReception<
 export function assemblyWithReception<W extends symbol>(
   draft: Pick<TimedEdit<W>, "admit" | "receive">,
   rapier: Fork,
-  scene: Assembly,
+  scene: ReceptionAssembly,
 ) {
   const [state, owner] = admittedAssembly<W, AssemblyCommand>(
     draft,

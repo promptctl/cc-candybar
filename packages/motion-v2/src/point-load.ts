@@ -1,7 +1,7 @@
 import { total } from "./total.js";
 import { uses, type Connection, type ConnectionId } from "./connection.js";
 import { Separation } from "./separation.js";
-import { lever } from "./placement.js";
+import { bodyArm, type MassReading } from "./body-mass.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 import { captureQuantity, inUnit, type Point } from "./description.js";
@@ -143,6 +143,7 @@ interface Pose {
   readonly x: number;
   readonly y: number;
   readonly angle: number;
+  readonly mass?: MassReading;
 }
 interface Destinations extends Pick<Roster, "canReceive" | "member"> {
   readonly get: (id: symbol) => Pose | undefined;
@@ -185,7 +186,7 @@ export function command(
       throw RangeError("expected a force on a live connection endpoint");
     release = live.id;
   }
-  const arm = lever(pose, at);
+  const arm = bodyArm(pose, at);
   // Range-check the authored terms, but round just the final result.
   finite(dx);
   finite(dy);

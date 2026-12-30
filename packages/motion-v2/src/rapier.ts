@@ -18,6 +18,8 @@ export {
   assembly,
   assemblyWithReception,
   type Body,
+  type InertialBox,
+  type ReceptionAssembly,
   type BodyEdit,
   type Assembly,
   type Box,
@@ -60,3 +62,10 @@ export {
   type ReceptionResult,
   type ReceptionWitness,
 } from "./reception.js";
+
+export {
+  bodyPointVelocity,
+  type CollectedParcel,
+  type MassProperties,
+  type MassReading,
+} from "./body-mass.js";

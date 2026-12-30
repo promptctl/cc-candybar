@@ -1,11 +1,15 @@
 import type { BoxShape } from "./box.js";
+import {
+  bodyPointVelocity,
+  type CollectedParcel,
+  type MassReading,
+} from "./body-mass.js";
 import type { Connection } from "./connection.js";
 import type { Point, Step } from "./description.js";
 import { firstEncounter, type TranslatingBox } from "./encounter.js";
 import type { LocalFrame } from "./physical-point.js";
 import {
   lever,
-  pointVelocity,
   worldPoint,
   type RigidMotion,
   type Velocity,
@@ -18,10 +22,15 @@ interface LatchAction {
   readonly contacts: boolean;
 }
 
+type Action =
+  | LatchAction
+  | { readonly kind: "collect" }
+  | { readonly kind: "outlet" };
+
 interface Request<S extends symbol> {
   readonly parcel: BodyId<S>;
   readonly pickup: BodyId<S>;
-  readonly action: LatchAction;
+  readonly action: Action;
 }
 
 const issued = Symbol.for("@promptctl/candymotion/reception");
@@ -39,7 +48,7 @@ export class Reception<S extends symbol = symbol> implements Request<S> {
 
   readonly parcel: BodyId<S>;
   readonly pickup: BodyId<S>;
-  readonly action: LatchAction;
+  readonly action: Action;
 
   constructor({ parcel, pickup, action }: Request<S>) {
     if (
@@ -48,16 +57,17 @@ export class Reception<S extends symbol = symbol> implements Request<S> {
       parcel === pickup
     )
       throw RangeError("expected distinct reception bodies");
-    const { kind, key, contacts } = action;
-    if (
-      kind !== "latch" ||
-      typeof key !== "symbol" ||
-      typeof contacts !== "boolean"
-    )
-      throw RangeError("expected a fixed latch and its contact policy");
     this.parcel = parcel;
     this.pickup = pickup;
-    this.action = Object.freeze({ kind, key, contacts });
+    const { kind } = action;
+    if (kind === "latch") {
+      const { key, contacts } = action;
+      if (typeof key !== "symbol" || typeof contacts !== "boolean")
+        throw RangeError("expected a fixed latch and its contact policy");
+      this.action = Object.freeze({ kind, key, contacts });
+    } else if (kind === "collect" || kind === "outlet")
+      this.action = Object.freeze({ kind });
+    else throw RangeError("unknown reception action");
     Object.freeze(this);
   }
 }
@@ -65,7 +75,7 @@ export class Reception<S extends symbol = symbol> implements Request<S> {
 export function reception<const S extends symbol>(request: {
   readonly parcel: BodyId<S>;
   readonly pickup: BodyId<NoInfer<S>>;
-  readonly action: LatchAction;
+  readonly action: Action;
 }): Reception<S> {
   return new Reception(request);
 }
@@ -97,9 +107,23 @@ export type ReceptionResult<S extends symbol = symbol> = (
       readonly witness: ReceptionWitness<S>;
       readonly connection: Connection<S>;
     }
+  | {
+      readonly kind: "collected";
+      readonly witness: ReceptionWitness<S>;
+      readonly donor: CollectedParcel<BodyId<S>>;
+      readonly received: MassReading<BodyId<S>>;
+    }
+  | {
+      readonly kind: "exited";
+      readonly witness: ReceptionWitness<S>;
+      readonly donor: CollectedParcel<BodyId<S>>;
+    }
 ) & { readonly steps: readonly Step[] };
 
-type Motion = RigidMotion & { readonly id: BodyId };
+type Motion = RigidMotion & {
+  readonly id: BodyId;
+  readonly mass: MassReading<BodyId> | undefined;
+};
 
 function witness(
   hit: Pick<ReceptionWitness, "time" | "a" | "b">,
@@ -108,8 +132,8 @@ function witness(
 ): ReceptionWitness {
   const atA = Object.freeze(worldPoint(left, hit.a));
   const atB = Object.freeze(worldPoint(right, hit.b));
-  const a = pointVelocity(left, hit.a);
-  const b = pointVelocity(right, hit.b);
+  const a = bodyPointVelocity(left, hit.a);
+  const b = bodyPointVelocity(right, hit.b);
   const armA = lever(left, hit.a);
   const armB = lever(right, hit.b);
   return Object.freeze({
@@ -182,8 +206,8 @@ export function approach(
   const rightShape = b.shape;
   return {
     time: hit.time,
-    check(left: Motion, right: Motion) {
-      const actual = witness(hit, left, right);
+    check(left: Motion, right: Motion, time = hit.time) {
+      const actual = witness({ time, a: hit.a, b: hit.b }, left, right);
       if (actual.separation <= 2e-5 && inward(actual, leftShape, rightShape))
         return {
           kind: "meeting" as const,
