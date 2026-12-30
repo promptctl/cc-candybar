@@ -1,12 +1,12 @@
 import { compareRatios, fraction, ratio } from "./binary.js";
 import { inUnit, type Quantity } from "./description.js";
-import { sampleStation, type StationPath } from "./path.js";
+import { sampleStation, type PathKind, type StationPath } from "./path.js";
 import { common } from "./planar.js";
 
-export interface PitchLayout {
+export interface PitchLayout<K extends PathKind = PathKind> {
   readonly origin: Quantity<"m">;
   readonly pitch: Quantity<"m">;
-  readonly end: "include" | "exclude";
+  readonly end: "exclude" | ("open" extends K ? "include" : never);
 }
 
 export interface PitchSite<S> {
@@ -15,9 +15,9 @@ export interface PitchSite<S> {
 }
 
 /** Project the authored, equally spaced stations within the selected path. */
-export function pitchSites<S>(
-  path: StationPath<S>,
-  layout: PitchLayout,
+export function pitchSites<S, K extends PathKind>(
+  path: StationPath<S, K>,
+  layout: PitchLayout<NoInfer<K>>,
 ): Iterable<PitchSite<S>> {
   const origin = fraction(inUnit("m", layout.origin));
   const spacing = inUnit("m", layout.pitch);

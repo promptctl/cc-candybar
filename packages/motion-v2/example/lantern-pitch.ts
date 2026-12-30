@@ -108,6 +108,7 @@ try {
     ...pitchSites(loop, {
       origin: metres(0),
       pitch: metres(2),
+      // @ts-expect-error A raw caller must receive the same closed-lap refusal.
       end: "include",
     }),
   ];

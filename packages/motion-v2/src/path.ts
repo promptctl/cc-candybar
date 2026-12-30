@@ -30,10 +30,11 @@ export interface PathSample<F extends Plane, I extends symbol = symbol> {
 // A precise placement consumer must be able to select the span before
 // formatting a station for display.
 export const sampleStation = Symbol.for("@promptctl/candymotion/path-station");
-export interface StationPath<S> {
+export type PathKind = "open" | "closed";
+export interface StationPath<S, K extends PathKind = PathKind> {
   readonly length: Quantity<"m">;
   readonly [sampleStation]: {
-    readonly kind: "open" | "closed";
+    readonly kind: K;
     readonly extent: Ratio;
     readonly at: (distance: Ratio) => S;
   };
@@ -66,7 +67,8 @@ export interface ClosedPolyline<
 > extends Polyline<F, I> {
   readonly sample: (distance: Quantity<"m">) => ClosedPathSample<F, I>;
   readonly [sampleStation]: StationPath<
-    ClosedPathSample<F, I>
+    ClosedPathSample<F, I>,
+    "closed"
   >[typeof sampleStation];
 }
 
