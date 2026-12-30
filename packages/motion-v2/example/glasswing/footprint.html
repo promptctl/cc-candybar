@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <title>Glasswing · Blocked footprint</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      color: #f5f4f0;
+      background: #12151a;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      width: min(100% - 32px, 980px);
+      margin: 2rem auto;
+    }
+    a {
+      color: #60e2cd;
+    }
+    h1 {
+      margin: 12px 0 24px;
+      line-height: 1.1;
+      font-size: clamp(2rem, 6vw, 4rem);
+    }
+    .study {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
+      gap: 24px;
+    }
+    .scene {
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #171d24;
+      border-radius: 12px;
+    }
+    #wing {
+      fill: #195750;
+      fill-rule: evenodd;
+      stroke: #60e2cd;
+      stroke-width: 0.035;
+    }
+    #clip {
+      clip-rule: evenodd;
+    }
+    .cover {
+      fill: #d79246;
+      fill-rule: evenodd;
+    }
+    .shutter {
+      fill: none;
+      stroke-width: 0.04;
+      stroke-linejoin: round;
+      fill-rule: evenodd;
+    }
+    .overlap {
+      stroke: #ffbf6d;
+    }
+    .touch {
+      stroke: #f0a8d7;
+      stroke-dasharray: 0.1 0.05;
+    }
+    .free {
+      stroke: #aeb8c2;
+      stroke-dasharray: 0.12 0.07;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75em;
+      padding-top: 0.3em;
+    }
+    .wing-key {
+      color: #60e2cd;
+    }
+    .cover-key {
+      color: #ffbf6d;
+    }
+    .touch-key {
+      color: #f0a8d7;
+    }
+    .controls {
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      min-width: 0;
+    }
+    button,
+    select {
+      min-height: 44px;
+      padding: 10px 12px;
+      font: inherit;
+      border: 1px solid #536470;
+      border-radius: 7px;
+      color: inherit;
+      background: #202832;
+    }
+    button[aria-pressed="true"] {
+      border-color: #60e2cd;
+      color: #60e2cd;
+    }
+    fieldset {
+      margin: 0;
+      padding: 4px 12px 8px;
+      border: 1px solid #536470;
+      border-radius: 7px;
+    }
+    fieldset label {
+      display: block;
+      min-height: 29px;
+    }
+    input {
+      accent-color: #60e2cd;
+    }
+    output {
+      color: #ffcf84;
+      font-variant-numeric: tabular-nums;
+    }
+    #area {
+      font-size: 1.8rem;
+    }
+    p {
+      margin: 0;
+    }
+    .reading {
+      border-top: 1px solid #495761;
+      margin-top: 8px;
+      padding-top: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    @media (max-width: 630px) {
+      main {
+        margin: 1rem auto;
+      }
+      .study {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+    }
+  </style>
+  <main>
+    <a href="../../studies.html">All studies</a>
+    <h1>Glasswing · Blocked footprint</h1>
+    <div class="study">
+      <div>
+        <svg
+          class="scene"
+          viewBox="-4.1 -2 8.2 5"
+          role="img"
+          aria-label="The proposed wing footprint and the area under its shutters"
+        >
+          <defs>
+            <clipPath id="footprint"><path id="clip"></path></clipPath>
+          </defs>
+          <g transform="translate(0 1) scale(1 -1)">
+            <path id="wing"></path>
+            <g id="mask" clip-path="url(#footprint)"></g>
+            <g id="shutters"></g>
+          </g>
+        </svg>
+        <p class="legend">
+          <span class="wing-key">Wing</span
+          ><span class="cover-key">Blocked area</span
+          ><span class="touch-key">Touch</span>
+        </p>
+      </div>
+      <div class="controls">
+        <p id="loading" role="status">Loading the footprint study…</p>
+        <label for="trial">Footprint trial</label>
+        <select id="trial" disabled></select>
+        <fieldset id="ends">
+          <legend>Shutters</legend>
+          <label
+            ><input id="left" type="checkbox" checked disabled /> Left
+            shutter</label
+          >
+          <label
+            ><input id="right" type="checkbox" checked disabled /> Right
+            shutter</label
+          >
+          <label
+            ><input id="duplicate" type="checkbox" disabled /> Duplicate left
+            shutter</label
+          >
+        </fieldset>
+        <label
+          ><input id="touch" type="checkbox" disabled /> Block if shutters
+          touch</label
+        >
+        <button id="reverse" type="button" aria-pressed="false" disabled>
+          Reverse contour rows
+        </button>
+        <div class="reading">
+          <p>
+            Blocked area in m²<br /><output
+              id="area"
+              for="trial left right duplicate"
+            ></output>
+          </p>
+          <p>Overlapping shutters <span id="names"></span></p>
+          <p>Touching shutters <span id="contact"></span></p>
+          <p>Passage <output id="permission" for="trial touch"></output></p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./app/footprint-view.js"></script>
+</html>

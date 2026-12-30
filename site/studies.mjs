@@ -42,6 +42,14 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/glasswing/combine.html", "studies/glasswing/combine.html",
           "Glasswing · Combine panes", "Change the selected material and follow the highlighted rim back to either original pane."),
         entryPoint: "packages/motion-v2/example/combine-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/footprint.html", "studies/glasswing/footprint.html",
+          "Glasswing · Blocked footprint", "Move the end shutters, duplicate one and compare the same measured touch under two clearance choices."),
+        entryPoint: "packages/motion-v2/example/footprint-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/approach.html", "studies/glasswing/approach.html",
+          "Glasswing · Approach clearance", "Open the shutters in sequence, then retry the final opening and watch the parked body move."),
+        entryPoint: "packages/motion-v2/example/rapier-approach-view.ts",
       }],
     },
     {
