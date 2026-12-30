@@ -125,7 +125,7 @@ result(grains.dispose());
   run(
     cwd,
     files.filter((file) => !solvers.includes(file)),
-    "ES2022",
+    "ES2022,DOM",
   );
 
   // The probe instruments JS collections in its own process.
