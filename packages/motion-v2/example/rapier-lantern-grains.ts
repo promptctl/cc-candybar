@@ -43,6 +43,7 @@ import { result } from "./result.js";
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
 interface TrialOptions {
   readonly angle?: number;
+  readonly position?: Point<"world">;
   readonly rows?: GrainRows;
   readonly kilograms?: number;
   readonly collected?: boolean;
@@ -90,6 +91,7 @@ export function grainScene(
   fork: Fork,
   {
     angle = -0.19983358681201935,
+    position = point(26, -12),
     rows,
     kilograms = 1,
     collected = false,
@@ -108,8 +110,8 @@ export function grainScene(
   const region = new Region(material, [[m(0, 0), m(2, 0), m(2, 1), m(0, 1)]]);
   const sheet = {
     id: stockKey,
-    x: 26,
-    y: -12,
+    x: position.x,
+    y: position.y,
     angle,
     sensor: true,
     shape: { kind: "plate", region, metresPerUnit: 1 },

@@ -697,7 +697,9 @@ root to bind a moving donor to an installed grain population. Give
 two grain numbers, and a local axis. The point grains share the measured
 mass equally. Their separation comes from the donor's central inertia.
 Each is placed at its own solved material point and inherits that point's
-velocity. The ordinary launch and paired impulse inlets remain available
+velocity. If world coordinate rounding cannot retain the offsets at the
+native mass precision, the chosen distribution refuses. The ordinary
+launch and paired impulse inlets remain available
 on the same flight owner.
 
 Route both offers to the stock credit inlet during the interval that

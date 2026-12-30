@@ -212,17 +212,26 @@ function measuredCentreAfterCollection() {
 }
 
 function impossible() {
-  for (const [kilograms, axis] of [
-    [2, [1, 0]],
-    [1, [0, 0]],
-  ] as const) {
+  const cases = [
+    { kilograms: 2, axis: [1, 0], position: undefined },
+    { kilograms: 1, axis: [0, 0], position: undefined },
+    // The two X offsets here round to −0.5 and +1 m. They are distinct
+    // but would yield 1.936 kg·m²/s from a donor carrying 1.667 kg·m²/s.
+    {
+      kilograms: 1,
+      axis: [1, 0],
+      position: { frame: "world", x: 2 ** 52, y: 0 },
+    },
+  ] as const;
+  for (const trial of cases) {
     const { fork, work } = trackedFork();
-    const s = grainScene(fork, { kilograms });
+    const s = grainScene(fork, trial);
+    peerImpulse(s, 0.5, "Pending independent impulse");
     const before = s.native();
     const revision = s.world.revision;
     let refused = false;
     try {
-      refused = !s.arm(axis).accepted;
+      refused = !s.arm(trial.axis).accepted;
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       refused = true;
@@ -236,11 +245,21 @@ function impossible() {
         s.world.time.backlog === 0,
       "an impossible layout reserved native retirement",
     );
-    if (kilograms === 1) {
-      const [ledger] = result(s.arm());
-      result(s.world.time.advance(1));
-      balance(s, ledger);
-    }
+    const repaired = trial.axis[0] === 0 ? result(s.arm()) : undefined;
+    const accepted = s.world.time.advance(1);
+    result(accepted);
+    check(
+      accepted.transfers.filter(
+        ({ source }) => source === "Pending independent impulse",
+      ).length === 1,
+      "refusing an impossible layout lost the independent input",
+    );
+    if (repaired) balance(s, repaired[0]);
+    else
+      check(
+        s.native().canReceive(s.donor),
+        "the impossible layout retired the donor",
+      );
     result(s.world.dispose());
   }
 }

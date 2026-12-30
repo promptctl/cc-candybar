@@ -1,8 +1,12 @@
-import { bodyPointVelocity } from "./body-mass.js";
 import type { Interval } from "./description.js";
 import { captureLaunch } from "./flight.js";
 import { StockBirth, type StockRecipient } from "./grain-stock.js";
-import { worldPoint } from "./placement.js";
+import {
+  rotated,
+  rotation,
+  velocityAtOffset,
+  worldPoint,
+} from "./placement.js";
 import type { BodyId } from "./roster.js";
 import type { Pose } from "./rigid.js";
 
@@ -75,23 +79,33 @@ export class StockDeparture {
     // Opposed equal shares retain the donor's measured central inertia.
     const radius = Math.sqrt(inertia / mass);
     const [dx, dy] = this.#axis;
+    const origin = worldPoint(pose, centre);
+    const offset = rotated(
+      { x: dx * radius, y: dy * radius },
+      rotation(pose.angle),
+    );
     const launch = (number: number, side: number) => {
-      const point = {
-        frame: centre.frame,
-        x: centre.x + side * dx * radius,
-        y: centre.y + side * dy * radius,
+      const arm = { x: side * offset.x, y: side * offset.y };
+      const at = {
+        frame: "world" as const,
+        x: origin.x + arm.x,
+        y: origin.y + arm.y,
       };
+      const error = Math.hypot(
+        at.x - origin.x - arm.x,
+        at.y - origin.y - arm.y,
+      );
+      // A world position must retain its arm at the native mass precision.
+      // Distinct rounded points can still lose part of the donor's moment.
+      if (Math.fround(1 + error / radius) !== 1)
+        throw RangeError("grain offsets exceed world position precision");
       return captureLaunch({
         number,
-        at: worldPoint(pose, point),
-        velocity: bodyPointVelocity(pose, point),
+        at,
+        velocity: velocityAtOffset(pose, arm),
       });
     };
-    const first = launch(this.#numbers[0], -1);
-    const second = launch(this.#numbers[1], 1);
-    if (first.at.x === second.at.x && first.at.y === second.at.y)
-      throw RangeError("the two stock grains have indistinguishable positions");
-    return [first, second] as const;
+    return [launch(this.#numbers[0], -1), launch(this.#numbers[1], 1)] as const;
   }
 
   offer(pose: Pose<BodyId>, interval: Interval): StockOffer {
