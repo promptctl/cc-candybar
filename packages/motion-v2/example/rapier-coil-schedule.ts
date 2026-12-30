@@ -2,15 +2,24 @@ import {
   accepted,
   createTimedWorld,
   fixedMoment,
+  type Local,
+  type Quantity,
+  type Reference,
   type Tick,
+  type TimedEdit,
 } from "@promptctl/candymotion";
 import { assembly, type Body } from "@promptctl/candymotion/rapier";
 import { appointCoil, type CoilCurrent } from "./coil-schedule.js";
 import { step } from "./drive.js";
 import { coilField } from "./magnetic-field.js";
-import { measureFlux, probePoint } from "./magnetic-reading.js";
+import {
+  measureFlux,
+  probePoint,
+  type MagneticField,
+} from "./magnetic-reading.js";
 import { counted, nativeCost } from "./rapier-counters.js";
 import {
+  captureGradient,
   contributeFixed,
   fixedSource,
   gradientAt,
@@ -18,12 +27,18 @@ import {
 import { result } from "./result.js";
 
 const stage = Symbol("Coil schedule");
-const derivative = (amps: CoilCurrent) => gradientAt(0.2 * amps);
+type Stage = typeof stage;
+type Fork = Parameters<typeof counted>[0];
+const derivative = (amps: CoilCurrent) => 0.2 * amps;
 const magnet = fixedMoment({ unit: "A·m²", value: 5 });
 const fixedProbe = probePoint(0.5, 0);
 const winding = { at: probePoint(0, 0), angle: 0 };
 
-export function coilSchedule(fork: Parameters<typeof counted>[0]) {
+function receiver<T>(
+  fork: Fork,
+  install: (draft: TimedEdit<Stage>) => Local<Reference<Stage, T>>,
+  gradient: (drive: T) => number,
+) {
   const world = createTimedWorld(stage, step);
   const cost = nativeCost();
   const body: Body = {
@@ -40,11 +55,7 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
         { ...fork, ...counted(fork, () => cost) },
         { gravity: { x: 0, y: 0 }, bodies: [body] },
       );
-      return [
-        state,
-        port,
-        draft.install<CoilCurrent>({ id: Symbol("Coil current"), initial: 0 }),
-      ] as const;
+      return [state, port, install(draft)] as const;
     }),
   );
   const initial = result(world.read(state));
@@ -52,48 +63,26 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
   let pose = initial.get(id)!;
   let selections = 0;
   let evaluations = 0;
-  result(
-    world.edit((draft) => {
-      contributeFixed(
-        draft,
-        port,
-        id,
-        fixedSource,
-        accepted(drive, (amps) => {
-          selections++;
-          return amps;
-        }),
-        (amps) => {
-          evaluations++;
-          return derivative(amps);
-        },
-        magnet,
-      );
-    }),
-  );
-
-  // A boundary can change the probe reading before a body takes a step.
-  let measurements = 0;
-  function measure(current: CoilCurrent, when: Tick) {
-    const field = coilField(winding, { unit: "A", value: current });
-    const sample = measureFlux({ field, at: fixedProbe, when });
-    if (!sample) throw Error("expected a coil reading");
-    measurements++;
-    return {
-      current,
-      flux: sample.x,
-      gradient: derivative(current).value,
-      sampledAt: when.value,
-    };
-  }
-  let reading: ReturnType<typeof measure>;
-  const meter = result(
-    world.watch(
-      [accepted(drive)],
-      (amps) => amps,
-      ({ result: amps, tick }) => {
-        reading = measure(amps, tick);
-      },
+  const [motor] = result(
+    world.edit(
+      (draft) =>
+        [
+          contributeFixed(
+            draft,
+            port,
+            id,
+            fixedSource,
+            accepted(drive, (value) => {
+              selections++;
+              return gradient(value);
+            }),
+            (value) => {
+              evaluations++;
+              return gradientAt(value);
+            },
+            magnet,
+          ),
+        ] as const,
     ),
   );
   const motion = result(
@@ -105,7 +94,81 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
       },
     ),
   );
+  return {
+    world,
+    state,
+    port,
+    id,
+    drive,
+    retire: () =>
+      world.edit((draft) => {
+        draft.withdraw(motor);
+        draft.withdraw(port);
+        draft.withdraw(state);
+      }),
+    read() {
+      return {
+        tick: world.time.tick.value,
+        pose,
+        selections,
+        evaluations,
+        steps: cost.steps,
+        restores: cost.restores,
+        snapshots: cost.snapshots,
+      };
+    },
+    dispose() {
+      motion.unsubscribe();
+      return world.dispose();
+    },
+  };
+}
 
+// A boundary can change the probe reading before a body takes a step.
+function probe<T, Value extends number>(
+  world: ReturnType<typeof createTimedWorld<Stage>>,
+  source: Reference<Stage, T>,
+  select: (source: T) => Value,
+  fieldAt: (value: Value) => MagneticField,
+) {
+  let measurements = 0;
+  let reading: { value: Value; flux: number; sampledAt: number };
+  const meter = result(
+    world.watch(
+      [accepted(source, select)],
+      (value) => value,
+      ({ result: value, tick }) => {
+        const sample = measureFlux({
+          field: fieldAt(value),
+          at: fixedProbe,
+          when: tick,
+        });
+        if (!sample) throw Error("expected a field reading");
+        measurements++;
+        reading = { value, flux: sample.x, sampledAt: tick.value };
+      },
+    ),
+  );
+  return {
+    read: () => ({ ...reading, measurements }),
+    dispose: () => meter.unsubscribe(),
+  };
+}
+
+export function coilSchedule(fork: Fork) {
+  const station = receiver<CoilCurrent>(
+    fork,
+    (draft) =>
+      draft.install<CoilCurrent>({ id: Symbol("Coil current"), initial: 0 }),
+    derivative,
+  );
+  const { world, state, port, id, drive } = station;
+  const meter = probe(
+    world,
+    drive,
+    (amps) => amps,
+    (value) => coilField(winding, { unit: "A", value }),
+  );
   return {
     world,
     state,
@@ -114,22 +177,74 @@ export function coilSchedule(fork: Parameters<typeof counted>[0]) {
     schedule: (start: Tick) =>
       world.edit((draft) => appointCoil(draft, drive, start)),
     read() {
+      const { value: current, ...sample } = meter.read();
       return {
-        ...reading,
-        tick: world.time.tick.value,
-        pose,
-        selections,
-        evaluations,
-        measurements,
-        steps: cost.steps,
-        restores: cost.restores,
-        snapshots: cost.snapshots,
+        ...station.read(),
+        ...sample,
+        current,
+        gradient: derivative(current),
       };
     },
     dispose() {
-      motion.unsubscribe();
-      meter.unsubscribe();
-      return world.dispose();
+      meter.dispose();
+      return station.dispose();
+    },
+  };
+}
+
+const tesla = (value: number): Quantity<"T"> => ({ unit: "T", value });
+
+export function uniformCoil(fork: Fork) {
+  const station = receiver<Quantity<"T/m">>(
+    fork,
+    (draft) =>
+      draft.install(
+        { id: Symbol("Field gradient"), initial: gradientAt(0) },
+        captureGradient,
+      ),
+    ({ value }) => value,
+  );
+  const { world, state, port, id, drive } = station;
+  const bias = result(
+    world.install(
+      { id: Symbol("Uniform field"), initial: tesla(0.4) },
+      ({ unit, value }) => {
+        if (unit !== "T" || !Number.isFinite(value))
+          throw RangeError("expected finite tesla");
+        return Object.freeze(tesla(value));
+      },
+    ),
+  );
+  const meter = probe(
+    world,
+    bias,
+    ({ value }) => value,
+    (flux) => ({
+      sample: () => ({ frame: "world", x: tesla(flux), y: tesla(0) }),
+    }),
+  );
+  return {
+    world,
+    state,
+    port,
+    id,
+    setGradient: (value: number) => world.set(drive, gradientAt(value)),
+    setBias: (value: number) => world.set(bias, tesla(value)),
+    retireReceiver: station.retire,
+    read() {
+      const { value, ...sample } = meter.read();
+      const body = world.read(state);
+      return {
+        ...station.read(),
+        ...sample,
+        bias: value,
+        gradient: result(world.read(drive)).value,
+        pose: body.accepted ? body.result.get(id) : undefined,
+      };
+    },
+    dispose() {
+      meter.dispose();
+      return station.dispose();
     },
   };
 }

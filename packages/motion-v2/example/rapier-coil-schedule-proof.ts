@@ -1,11 +1,14 @@
-import type { Advance, Tick } from "@promptctl/candymotion";
+import type { Advance, Receiving, Tick } from "@promptctl/candymotion";
 import {
   loadRapier,
   type AssemblyFrame,
+  type AssemblyInput,
   type BodyForce,
+  type BodyId,
 } from "@promptctl/candymotion/rapier";
 import { ms } from "./drive.js";
-import { coilSchedule } from "./rapier-coil-schedule.js";
+import { onDemand, playback } from "./host.js";
+import { coilSchedule, uniformCoil } from "./rapier-coil-schedule.js";
 import { fixedSource } from "./rapier-magnetic-materials.js";
 import { result } from "./result.js";
 
@@ -14,6 +17,15 @@ const K = 360_200;
 const tick = (value: number): Tick => ({ unit: "simulation tick", value });
 type Trial = ReturnType<typeof coilSchedule>;
 type Reading = ReturnType<Trial["read"]>;
+type Work = Pick<
+  Reading,
+  | "steps"
+  | "snapshots"
+  | "restores"
+  | "selections"
+  | "evaluations"
+  | "measurements"
+>;
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw Error(message);
@@ -31,7 +43,7 @@ function work({
   selections,
   evaluations,
   measurements,
-}: Reading) {
+}: Work) {
   return { steps, snapshots, restores, selections, evaluations, measurements };
 }
 function meter({ sampledAt, current, flux, gradient }: Reading) {
@@ -40,7 +52,10 @@ function meter({ sampledAt, current, flux, gradient }: Reading) {
 function motion({ x, y, vx, vy, angle, spin, sleeping }: Reading["pose"]) {
   return { x, y, vx, vy, angle, spin, sleeping };
 }
-function loads(trial: Trial, advance: Advance) {
+function loads<W extends symbol>(
+  trial: { port: Receiving<W, AssemblyInput>; id: BodyId },
+  advance: Advance,
+) {
   return advance.transfers.map((entry) => {
     check(
       entry.kind === "contribution" &&
@@ -317,5 +332,132 @@ run("cancel");
   same(loads(trial, stopped), [[K, K + 1, 1]], "lost the first applied force");
   near(accepted.pose.vx, 0.005, "lost the accepted terminal pose");
   check(!time.wake, "a terminal loss was automatically rescheduled");
+  result(trial.dispose());
+}
+
+{
+  const trial = uniformCoil(fork);
+  const { time } = trial.world;
+  result(time.advance(200));
+  const settled = trial.read();
+  check(
+    settled.pose?.sleeping && !time.wake,
+    "powered receiver did not settle",
+  );
+  same([settled.flux, settled.gradient], [0.4, 0], "missing uniform reading");
+
+  let now = 0;
+  let arms = 0;
+  const timers = new Map<number, { at: number; run: () => void }>();
+  const clock = playback(time, now);
+  const reports: Advance[] = [];
+  const advance = (at: number) => {
+    const report = clock.advance(at);
+    reports.push(report);
+    return report;
+  };
+  const attached = onDemand(
+    { time, advance },
+    now,
+    {
+      performance: { now: () => now },
+      setTimeout(run, delay) {
+        check(timers.size === 0, "host armed more than one timer");
+        const handle = ++arms;
+        timers.set(handle, { at: now + delay, run });
+        return handle;
+      },
+      clearTimeout: (handle) => {
+        timers.delete(handle);
+      },
+    },
+    () => {},
+    (cause) => {
+      throw Error(cause);
+    },
+  );
+  const account = attached.input(advance);
+  now = 3_600_000;
+  account();
+  same(
+    [time.tick.value, arms, timers.size, loads(trial, reports.at(-1)!)],
+    [K, 0, 0, []],
+    "the powered uniform field requested elapsed work",
+  );
+  const before = trial.read();
+  same(
+    work(before),
+    work(settled),
+    "the quiet hour selected or solved something",
+  );
+  check(before.pose === settled.pose, "quiet time replaced the accepted body");
+
+  attached.input(clock.input(() => trial.setGradient(0.4)))();
+  check(
+    trial.read().pose === settled.pose,
+    "the gradient edit itself moved the body",
+  );
+  const delivered: ReturnType<typeof loads> = [];
+  for (const step of [1, 2, 3]) {
+    const entry = timers.entries().next().value;
+    check(entry, "a real gradient did not arm a host timer");
+    const [handle, timer] = entry;
+    same(
+      [timer.at - now, timers.size],
+      [10, 1],
+      "the wake is not one physical interval away",
+    );
+    now = timer.at;
+    timers.delete(handle);
+    timer.run();
+    delivered.push(...loads(trial, reports.at(-1)!));
+    const sample = trial.read();
+    check(sample.pose, "the active receiver disappeared");
+    near(
+      sample.pose.vx,
+      step * 0.01,
+      "sustained gradient did not accelerate the body",
+    );
+    same(
+      [sample.steps - before.steps, sample.measurements, sample.flux, arms],
+      [step, before.measurements, 0.4, step + 1],
+      "one gradient interval woke another probe or performed extra work",
+    );
+  }
+  same(
+    delivered,
+    [0, 1, 2].map((i) => [K + i, K + i + 1, 2]),
+    "the held gradient missed a continuous load",
+  );
+
+  const stale = timers.values().next().value;
+  check(stale, "the live writer did not have a next appointment");
+  attached.input(clock.input(() => trial.retireReceiver()))();
+  const retired = trial.read();
+  check(
+    !retired.pose &&
+      !trial.world.read(trial.state).accepted &&
+      !time.wake &&
+      timers.size === 0,
+    "retirement left a receiver or timer live",
+  );
+  const completed = reports.length;
+  stale.run();
+  same(reports.length, completed, "a retired timer could still solve");
+  attached.input(clock.input(() => trial.setBias(0.6)))();
+  const powered = trial.read();
+  same(
+    [powered.flux, powered.sampledAt, powered.measurements, arms, timers.size],
+    [0.6, K + 3, retired.measurements + 1, 4, 0],
+    "the independent meter did not publish after retirement",
+  );
+  now += 3_600_000;
+  account();
+  same(
+    [time.tick.value, work(trial.read()), arms, loads(trial, reports.at(-1)!)],
+    [K + 3 + 360_000, work(powered), 4, []],
+    "the retired receiver resumed physical work",
+  );
+  attached.stop();
   result(trial.dispose());
 }

@@ -964,6 +964,11 @@ at the start of the next physical interval.
 playback changes, cancellation and the recovery of an owed interval.
 `example/coil-schedule-proof.ts` applies the same appointments to two
 passive probes with independent reversal lifetimes.
+
+The native proof also holds a uniform .4 T field with zero gradient
+across an hour of idle time. Changing the gradient starts a sustained
+force. Retiring the receiving assembly cancels its pending host timer,
+and the independent field meter continues to publish readings.
 Run the installed proof with `npm --prefix packages/motion-v2 test`.
 
 ## Set falloff and reach independently
