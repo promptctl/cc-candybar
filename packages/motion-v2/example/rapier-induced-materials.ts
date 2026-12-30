@@ -29,6 +29,7 @@ import { counted, nativeCost } from "./rapier-counters.js";
 import {
   captureGradient,
   centreLoad,
+  centreReceipts,
   contributeFixed,
   fixedSource,
   gradientAt,
@@ -334,31 +335,12 @@ export function magneticMaterialsStudy(
   );
 
   let attemptedX: number | undefined;
-  let receipts: readonly {
-    source: string;
-    value: number;
-    unit: "N" | "N s";
-    target: BodyId;
-  }[] = [];
+  const receipts = centreReceipts(port, [ids.fixed, ids.induced, ids.inert]);
 
   function account(outcome: Advance) {
     if (!outcome.accepted && outcome.cause === "incompatible endpoint")
       attemptedX = checkedX;
-    if (outcome.completed)
-      receipts = outcome.transfers.flatMap((entry) => {
-        if (entry.kind !== "contribution" || entry.to !== port) return [];
-        const amount = entry.amount as AssemblyInput;
-        if (!("target" in amount)) return [];
-        return [
-          {
-            source: entry.source,
-            value: amount.x.value,
-            unit: amount.x.unit,
-            target: amount.target.id,
-          },
-        ];
-      });
-    return outcome;
+    return receipts.account(outcome);
   }
 
   function drive(value: Current) {
@@ -400,7 +382,7 @@ export function magneticMaterialsStudy(
         fixedSelections,
         fixedEvaluations,
         inducedEvaluations,
-        receipts,
+        receipts: receipts.read(),
       };
     },
     advance: (ticks = 1) => account(world.time.advance(ticks)),

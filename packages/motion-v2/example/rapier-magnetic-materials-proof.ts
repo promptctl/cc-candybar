@@ -138,7 +138,14 @@ for (const sign of [1, -1]) {
       repeated.transfers.every(({ source }) => source === fixedSource),
     "a sustained derivative lost a needed force",
   );
-  near(waiting.read().vx, 0.2);
+  const latest = waiting.read();
+  check(
+    latest.receipts.length === 1 &&
+      latest.receipts[0]?.tick === latest.tick &&
+      latest.receipts[0].target === waiting.body,
+    "the fixed meter mixed loads from two intervals",
+  );
+  near(latest.vx, 0.2);
   result(waiting.dispose());
 }
 

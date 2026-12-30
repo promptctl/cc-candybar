@@ -161,7 +161,29 @@ result(moving.advance());
 const first = moving.read();
 near(first.induced.x, 0.50625, "first continuous interval displacement");
 result(moving.advance());
-near(effort(moving.read(), inducedSource), 2.0125, "moving coil start sample");
+const moved = moving.read();
+near(effort(moved, inducedSource), 2.0125, "moving coil start sample");
+const batch = magneticMaterialsStudy(fork);
+const advanced = batch.advance(2);
+result(advanced);
+same(
+  advanced.transfers.map((entry) => entry.interval.end.value),
+  [1, 1, 2, 2],
+  "the complete simulation report lost a physical interval",
+);
+const latest = batch.read();
+same(poses(latest), poses(moved), "batching changed physical motion");
+same(
+  latest.receipts.map(({ tick }) => tick),
+  [2, 2],
+  "the displayed receipts mix two accepted intervals",
+);
+same(
+  amounts(batch, latest),
+  amounts(moving, moved),
+  "last applied load differs",
+);
+result(batch.dispose());
 result(moving.dispose());
 
 const refused = magneticMaterialsStudy(fork, "retry");

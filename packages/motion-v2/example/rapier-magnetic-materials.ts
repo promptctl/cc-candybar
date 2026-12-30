@@ -3,6 +3,7 @@ import {
   createTimedWorld,
   fixedMoment,
   skipContribution,
+  type Advance,
   type InputAt,
   type Quantity,
   type Receiving,
@@ -48,6 +49,51 @@ export function centreLoad<Unit extends "N" | "N s">(
     at: { frame: { local: id }, x: 0, y: 0 },
     x: { unit, value },
     y: { unit, value: 0 },
+  };
+}
+
+interface CentreReceipt {
+  readonly source: string;
+  readonly value: number;
+  readonly unit: "N" | "N s";
+  readonly target: BodyId;
+  readonly tick: number;
+}
+
+export function centreReceipts<W extends symbol>(
+  port: Receiving<W, AssemblyInput>,
+  members: readonly BodyId[],
+) {
+  let latest: readonly CentreReceipt[] = [];
+  return {
+    read: () => latest,
+    account(advance: Advance) {
+      if (!advance.completed) return advance;
+      const tick = advance.tick.value;
+      latest = Object.freeze(
+        advance.transfers.flatMap((entry) => {
+          if (
+            entry.kind !== "contribution" ||
+            entry.to !== port ||
+            entry.interval.end.value !== tick
+          )
+            return [];
+          const amount = entry.amount as AssemblyInput;
+          if (!("target" in amount) || !members.includes(amount.target.id))
+            return [];
+          return [
+            Object.freeze({
+              source: entry.source,
+              value: amount.x.value,
+              unit: amount.x.unit,
+              target: amount.target.id,
+              tick,
+            }),
+          ];
+        }),
+      );
+      return advance;
+    },
   };
 }
 
@@ -154,28 +200,10 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
   );
 
   let motor: typeof installed | undefined = installed;
-  let receipts: readonly {
-    source: string;
-    value: number;
-    unit: "N" | "N s";
-  }[] = [];
+  const receipts = centreReceipts(port, [id]);
 
   function advance(ticks = 1) {
-    const applied = world.time.advance(ticks);
-    if (applied.completed)
-      receipts = applied.transfers.flatMap((transfer) => {
-        if (transfer.kind !== "contribution" || transfer.to !== port) return [];
-        const amount = transfer.amount as AssemblyInput;
-        if (!("target" in amount) || amount.target.id !== id) return [];
-        return [
-          {
-            source: transfer.source,
-            value: amount.x.value,
-            unit: amount.x.unit,
-          },
-        ];
-      });
-    return applied;
+    return receipts.account(world.time.advance(ticks));
   }
 
   return {
@@ -194,7 +222,7 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
         x: pose.x,
         vx: pose.vx,
         spin: pose.spin,
-        receipts,
+        receipts: receipts.read(),
       };
     },
     setGradient: (value: number) => world.set(gradient, gradientAt(value)),
