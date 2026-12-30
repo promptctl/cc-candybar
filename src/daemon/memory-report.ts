@@ -25,7 +25,11 @@ import {
   type LaunchResult,
   type Launcher,
 } from "../proc/launcher.js";
-import type { MemoryCharge, OwnUsage } from "./foundations/memory-limit";
+import type {
+  MemoryCharge,
+  OwnUsage,
+  ProcessCharge,
+} from "./foundations/memory-limit";
 
 // [LAW:parse-dont-validate] A probe either produced text or could not, and the
 // reason travels with the failure — it is what the post-mortem reads when no
@@ -116,6 +120,57 @@ export function platformProbes(
   return [];
 }
 
+export async function captureMemoryReport(
+  launcher: Launcher,
+  platform: NodeJS.Platform,
+  pid: number,
+  charge: SampledCharge,
+  members: WebKitMembers,
+): Promise<string> {
+  const read = (pid: number) =>
+    memoryReport(platformProbes(launcher, platform, pid));
+  if (charge.kind !== "webkit") return read(pid);
+
+  // [LAW:no-ambient-temporal-coupling] Name the original sample even if a WebKit
+  // service has exited by the time the detailed probes run. Check its launchd
+  // instance again before attributing output to a potentially recycled PID.
+  const [helper, ...services] = charge.members;
+  const domain = readDomain(members, pid);
+  const verified = (service: ServiceFootprint, reading: Domain) =>
+    "services" in reading &&
+    reading.services.get(service.instance) === service.pid;
+  const captures = services.map(async (service) => {
+    if (!verified(service, await domain)) return null;
+    return read(service.pid);
+  });
+  const [ownerReport, reports] = await Promise.all([
+    read(helper.pid),
+    Promise.all(captures),
+  ]);
+  const last = reports.some((report) => report !== null)
+    ? await readDomain(members, pid)
+    : await domain;
+  const heading = (member: FootprintMember, name: string) =>
+    `# ${name} [${member.pid}]: ${member.bytes} bytes at the limit check`;
+  return [
+    "# WebKit group memory report",
+    [heading(helper, "helper"), ownerReport].join("\n"),
+    ...services.map((service, index) =>
+      [
+        heading(service, webkitServiceName(service.instance)),
+        (verified(service, last) && reports[index]) ||
+          ("unread" in last
+            ? `# detailed footprint unavailable: ${last.unread}`
+            : "# detailed footprint unavailable: sampled service instance no longer verified"),
+      ].join("\n"),
+    ),
+  ].join("\n\n");
+}
+
+export function webkitServiceName(instance: string): string {
+  return instance.slice("com.apple.WebKit.".length, instance.lastIndexOf("."));
+}
+
 // A process as a reading finds it: its pid, and what it last said of its own
 // memory, whose RSS is the charge itself where the platform charges RSS, and
 // the stand-in where its probe fails.
@@ -130,14 +185,43 @@ export interface ReadProcess {
 // charges between the WebKit membership checks. A charge read off an RSS (Linux's, or a
 // stand-in) is as old as its process's own last read of itself (OwnUsage): a
 // renderer's is its latest ping's.
-export type ChargeProbe = (
+export type ChargeProbe<Charge extends SampledCharge = SampledCharge> = (
   processes: readonly ReadProcess[],
-) => Promise<Charges>;
+) => Promise<(process: ReadProcess) => Charge>;
 
-// [LAW:types-are-the-program] Each process's charge as one reading read it,
-// asked of the process: total, so a reader judges whichever process it holds
-// in whichever order it chooses.
-export type Charges = (process: ReadProcess) => MemoryCharge;
+interface FootprintMember {
+  readonly pid: number;
+  readonly bytes: number;
+}
+
+interface ServiceFootprint extends FootprintMember {
+  readonly instance: string;
+}
+
+type WebKitCharge = {
+  readonly kind: "webkit";
+  readonly members: readonly [
+    helper: FootprintMember,
+    ...services: ServiceFootprint[],
+  ];
+};
+
+export type SampledCharge = ProcessCharge | WebKitCharge;
+
+// [LAW:one-source-of-truth] Derive the stats and backstop total from the same
+// members kept for diagnostics. The stats wire still carries a single total.
+export function totalCharge(charge: SampledCharge): MemoryCharge {
+  return charge.kind === "webkit"
+    ? {
+        kind: "charged",
+        measure: "webkit_phys_footprint",
+        bytes: charge.members.reduce(
+          (total, member) => total + member.bytes,
+          0,
+        ),
+      }
+    : charge;
+}
 
 // [LAW:dataflow-not-control-flow] The platform is the discriminator, chosen
 // once: the backstop asks the probe it was handed, never which platform runs.
@@ -145,8 +229,7 @@ export function chargeProbe(
   launcher: Launcher,
   platform: NodeJS.Platform,
   footprint?: Kernel["footprint"],
-  services?: Kernel["services"],
-  log?: DaemonLogger,
+  members = webkitMembers(launcher),
 ): ChargeProbe {
   if (platform !== "darwin")
     return async () =>
@@ -168,36 +251,48 @@ export function chargeProbe(
             category: "limits.charge",
           }),
         ),
-    async (pid) => {
-      if (services) {
-        try {
-          return webkitServices(Object.entries(await services(pid)));
-        } catch (error) {
-          log?.(
-            "warn",
-            `WebKit ownership for ${pid} unavailable, using launchctl: ${String(error)}`,
-          );
-        }
-      }
-      const result = await launcher.launch({
-        ...OWNER_CONTEXT,
-        bin: "/bin/launchctl",
-        args: ["print", `pid/${pid}`],
-        timeoutMs: PROBE_TIMEOUT_MS,
-        category: "limits.charge",
-      });
-      if (!result.ok)
-        throw new Error(
-          `cannot read WebKit process domain of pid ${pid}: ${result.reason}`,
-        );
-      return domainServices(result.stdout);
-    },
+    members,
   );
 }
 
-function nativeCharge(read: (pid: number) => number): ChargeProbe {
+type WebKitMembers = (pid: number) => Promise<ReadonlyMap<string, number>>;
+
+export function webkitMembers(
+  launcher: Launcher,
+  services?: Kernel["services"],
+  log?: DaemonLogger,
+): WebKitMembers {
+  return async (pid) => {
+    if (services) {
+      try {
+        return webkitServices(Object.entries(await services(pid)));
+      } catch (error) {
+        log?.(
+          "warn",
+          `WebKit ownership for ${pid} unavailable, using launchctl: ${String(error)}`,
+        );
+      }
+    }
+    const result = await launcher.launch({
+      ...OWNER_CONTEXT,
+      bin: "/bin/launchctl",
+      args: ["print", `pid/${pid}`],
+      timeoutMs: PROBE_TIMEOUT_MS,
+      category: "limits.charge",
+    });
+    if (!result.ok)
+      throw new Error(
+        `cannot read WebKit process domain of pid ${pid}: ${result.reason}`,
+      );
+    return domainServices(result.stdout);
+  };
+}
+
+function nativeCharge(
+  read: (pid: number) => number,
+): ChargeProbe<ProcessCharge> {
   return async (processes) => {
-    const measured = new Map<number, MemoryCharge>();
+    const measured = new Map<number, ProcessCharge>();
     for (const { pid, usage } of processes) {
       try {
         measured.set(pid, {
@@ -213,7 +308,7 @@ function nativeCharge(read: (pid: number) => number): ChargeProbe {
   };
 }
 
-function standIn(usage: OwnUsage, unread: string): MemoryCharge {
+function standIn(usage: OwnUsage, unread: string): ProcessCharge {
   return usage.kind === "read"
     ? { kind: "stand-in", rss: usage.sizes.rss, unread }
     : { kind: "unread", unread: `${unread}, and ${usage.why}` };
@@ -248,23 +343,28 @@ function webkitServices(entries: ReadonlyArray<readonly [string, number]>) {
   return instances;
 }
 
+type Domain = { services: ReadonlyMap<string, number> } | { unread: string };
+
+async function readDomain(
+  members: WebKitMembers,
+  pid: number,
+): Promise<Domain> {
+  try {
+    return { services: await members(pid) };
+  } catch (error) {
+    return { unread: String(error) };
+  }
+}
+
 export function webkitFootprint(
-  read: ChargeProbe,
-  members: (pid: number) => Promise<ReadonlyMap<string, number>>,
+  read: ChargeProbe<ProcessCharge>,
+  members: WebKitMembers,
 ): ChargeProbe {
-  type Domain = { services: ReadonlyMap<string, number> } | { unread: string };
-  const domainOf = async (pid: number): Promise<Domain> => {
-    try {
-      return { services: await members(pid) };
-    } catch (error) {
-      return { unread: String(error) };
-    }
-  };
   return async (processes) => {
     const owners = processes.filter((item) => item.engine === "webkit");
     if (!owners.length) return read(processes);
     const domains = await Promise.all(
-      owners.map((owner) => domainOf(owner.pid)),
+      owners.map((owner) => readDomain(members, owner.pid)),
     );
     const sampled = new Map(processes.map((item) => [item.pid, item]));
     for (const domain of domains)
@@ -277,7 +377,7 @@ export function webkitFootprint(
             });
       }
     const charge = await read([...sampled.values()]);
-    const totals = new Map<number, MemoryCharge>();
+    const totals = new Map<number, SampledCharge>();
     await Promise.all(
       owners.map(async (owner, index) => {
         const first = domains[index]!;
@@ -285,7 +385,7 @@ export function webkitFootprint(
           totals.set(owner.pid, { kind: "unread", unread: why });
         };
         if ("unread" in first) return unread(first.unread);
-        const last = await domainOf(owner.pid);
+        const last = await readDomain(members, owner.pid);
         if ("unread" in last) return unread(last.unread);
         if (
           last.services.size !== first.services.size ||
@@ -296,19 +396,30 @@ export function webkitFootprint(
           return unread(
             "WebKit service membership changed during the footprint reading",
           );
-        let bytes = 0;
-        for (const pid of new Set([owner.pid, ...first.services.values()])) {
+        const readMember = (
+          pid: number,
+        ): FootprintMember | { unread: string } => {
           const part = charge(sampled.get(pid)!);
-          if (part.kind !== "charged" || part.measure !== "phys_footprint")
-            return unread(
-              `WebKit pid ${pid}: ${"unread" in part ? part.unread : "no physical footprint"}`,
-            );
-          bytes += part.bytes;
+          return part.kind === "charged" && part.measure === "phys_footprint"
+            ? { pid, bytes: part.bytes }
+            : {
+                unread: `WebKit pid ${pid}: ${"unread" in part ? part.unread : "no physical footprint"}`,
+              };
+        };
+        const helper = readMember(owner.pid);
+        if ("unread" in helper) return unread(helper.unread);
+        const parts: [FootprintMember, ...ServiceFootprint[]] = [helper];
+        const seen = new Set([owner.pid]);
+        for (const [instance, pid] of first.services) {
+          if (seen.has(pid)) continue;
+          seen.add(pid);
+          const part = readMember(pid);
+          if ("unread" in part) return unread(part.unread);
+          parts.push({ ...part, instance });
         }
         totals.set(owner.pid, {
-          kind: "charged",
-          measure: "webkit_phys_footprint",
-          bytes,
+          kind: "webkit",
+          members: parts,
         });
       }),
     );
@@ -321,7 +432,7 @@ export function webkitFootprint(
 // process.
 export function footprintCharge(
   run: (args: string[]) => Promise<LaunchResult>,
-): ChargeProbe {
+): ChargeProbe<ProcessCharge> {
   return async (processes) => {
     const result = await run([
       ...processes.flatMap(({ pid }) => ["-p", String(pid)]),
