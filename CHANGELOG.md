@@ -1,3 +1,9 @@
+## [1.412.0](https://github.com/promptctl/cc-candybar/compare/v1.411.0...v1.412.0) (2026-12-30)
+
+### Features
+
+* **motion:** combine panes and trace their surviving rims ([#1397](https://github.com/promptctl/cc-candybar/issues/1397)) ([295e90d](https://github.com/promptctl/cc-candybar/commit/295e90deeef3c80ef6fddf215d4161d164e2a257))
+
 ## [1.411.0](https://github.com/promptctl/cc-candybar/compare/v1.410.1...v1.411.0) (2026-12-30)
 
 ### Features
