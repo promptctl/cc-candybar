@@ -496,6 +496,14 @@ and its declared endpoint roles, identities and exclusivity. These detached
 records require no value reads. See `example/policy.ts` for a policy that
 uses only the lookup and candidate identities.
 
+The author in `example/assignment.ts` claims capacity at both ends. It
+keeps 150 existing pairs among 200 pieces and 175 seats, then fills the
+remaining seats in a chosen key order. A second reader reconstructs the
+accepted pairs from the current rosters and `claimAt`, including after a
+repack, swap and exact continuation through fresh world references. Try
+[Glasswing · Assign pieces](https://promptctl.github.io/cc-candybar/main/studies/glasswing/assignment.html)
+to fill the vacancies, move the packed rows and restore the swapped layout.
+
 Call `world.dispose()` to end remaining connections, retire the world's
 locations and end live access. Detached readings remain usable. In
 `example/dispose.ts` the provider releases its shared resource only after
