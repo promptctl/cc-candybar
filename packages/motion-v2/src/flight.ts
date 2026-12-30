@@ -1,14 +1,31 @@
-import type { Local, Reference, Receiving } from "./access.js";
+import {
+  externalInput,
+  pairedInput,
+  type Local,
+  type Reference,
+  type Receiving,
+} from "./access.js";
 import { inUnit, type Quantity, type Receiver } from "./description.js";
-import type { Flow, TransferEnd } from "./contribution.js";
+import { throughViews, type Flow, type TransferEnd } from "./contribution.js";
 import {
   impelledVelocities,
   type GrainImpulse,
   type ImpelledVelocities,
 } from "./grain-impulse.js";
+import {
+  appliedAccelerations,
+  captureGrainAcceleration,
+  type AppliedAccelerations,
+  type GrainAcceleration,
+} from "./grain-acceleration.js";
 import type { TimedEdit } from "./edit.js";
 import type { Velocity } from "./placement.js";
-import { trajectory, type FlightLaw } from "./trajectory.js";
+import {
+  acceleratedTrajectory,
+  trajectory,
+  type AcceleratedFlightLaw,
+  type FlightLaw,
+} from "./trajectory.js";
 import {
   grainStore,
   initial,
@@ -98,31 +115,46 @@ function amend<P extends symbol>(
 }
 
 const noBirths: readonly Launch[] = [];
+type FlightPolicy = FlightLaw &
+  Partial<Pick<AcceleratedFlightLaw, "acceleratedSample">>;
+interface Effects {
+  readonly impelled?: ImpelledVelocities;
+  readonly accelerated?: AppliedAccelerations;
+}
+
 function integrate<P extends symbol>(
   prior: Fliers<P>,
-  law: FlightLaw,
+  law: FlightPolicy,
   seconds: number,
   births: Iterable<Launch>,
-  impelled?: ImpelledVelocities,
+  effects: Effects = {},
 ) {
+  const { impelled, accelerated } = effects;
   const next = changes(prior.positions);
   let speeds: PackedGrains | undefined;
   const writable = () => (speeds ??= prior.speeds.copy());
-  if (seconds && (prior.frame.needsFlight || impelled?.size)) {
+  if (
+    seconds &&
+    (prior.frame.needsFlight || impelled?.size || accelerated?.size)
+  ) {
     const target = writable();
     visitFlight(
       prior.positions,
       prior.speeds,
       law.accelerates,
-      impelled,
+      effects,
       (name, x, y, vx, vy) => {
         const updated = impelled?.get(name);
-        const {
-          x: px,
-          y: py,
-          vx: ux,
-          vy: uy,
-        } = law.sample(seconds, x, y, updated?.x ?? vx, updated?.y ?? vy);
+        const ax = accelerated?.get(name);
+        const u = updated?.x ?? vx,
+          v = updated?.y ?? vy;
+        let moved;
+        if (ax) {
+          if (!law.acceleratedSample)
+            throw Error("trajectory does not accept acceleration");
+          moved = law.acceleratedSample(seconds, x, y, u, v, ax.x, ax.y);
+        } else moved = law.sample(seconds, x, y, u, v);
+        const { x: px, y: py, vx: ux, vy: uy } = moved;
         next.put(name, px, py);
         velocity(target, name, ux, uy);
       },
@@ -143,7 +175,7 @@ function visitFlight<P extends symbol>(
   { rows, visit }: Population<P>,
   speeds: PackedGrains,
   accelerates: boolean,
-  impelled: ImpelledVelocities | undefined,
+  { impelled, accelerated }: Effects,
   apply: (name: number, x: number, y: number, vx: number, vy: number) => void,
 ) {
   const pair = { x: 0, y: 0 };
@@ -158,6 +190,9 @@ function visitFlight<P extends symbol>(
     if (impelled)
       for (const name of impelled.keys())
         if (!speeds.get(name, pair)) moving(name, 0, 0);
+    if (accelerated)
+      for (const name of accelerated.keys())
+        if (!impelled?.has(name) && !speeds.get(name, pair)) moving(name, 0, 0);
     return;
   }
   visit((name, x, y) => {
@@ -166,10 +201,12 @@ function visitFlight<P extends symbol>(
   });
 }
 
-type FlightInput = Launch | Flow<GrainImpulse>;
-interface Arrivals {
-  births: readonly Launch[];
-  impelled?: ImpelledVelocities;
+type FlightInput<P extends symbol> =
+  | { readonly kind: "launch"; readonly grain: Launch }
+  | Flow<GrainImpulse>
+  | GrainAcceleration<P>;
+interface Arrivals extends Effects {
+  readonly births: readonly Launch[];
 }
 type Flying<W extends symbol, P extends symbol> = readonly [
   Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
@@ -197,14 +234,89 @@ export function flight<W extends symbol, const P extends symbol>(
 ):
   | Flying<W, P>
   | readonly [...Flying<W, P>, Local<TransferEnd<W, GrainImpulse>>] {
+  const [state, owner] = installFlight(
+    d,
+    scope,
+    () => trajectory(policy),
+    template,
+    mass,
+  );
+  const birth = birthInput(owner);
+  return mass === undefined
+    ? ([state, birth] as const)
+    : ([state, birth, pairedInput<W, Flow<GrainImpulse>>(owner)] as const);
+}
+
+type Driven<W extends symbol, P extends symbol> = readonly [
+  ...Flying<W, P>,
+  Local<Receiving<W, GrainAcceleration<P>>>,
+];
+
+export function acceleratedFlight<W extends symbol, const P extends symbol>(
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
+  scope: P,
+  policy: AcceleratedFlightLaw,
+  template?: GrainRows,
+): Driven<W, P>;
+export function acceleratedFlight<W extends symbol, const P extends symbol>(
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
+  scope: P,
+  policy: AcceleratedFlightLaw,
+  template: GrainRows | undefined,
+  mass: Quantity<"kg">,
+): readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>];
+export function acceleratedFlight<W extends symbol, const P extends symbol>(
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
+  scope: P,
+  policy: AcceleratedFlightLaw,
+  template?: GrainRows,
+  mass?: Quantity<"kg">,
+):
+  | Driven<W, P>
+  | readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>] {
+  const [state, owner] = installFlight(
+    d,
+    scope,
+    () => acceleratedTrajectory(policy),
+    template,
+    mass,
+  );
+  const birth = birthInput(owner);
+  const drive = externalInput(owner, captureGrainAcceleration<P>);
+  return mass === undefined
+    ? ([state, birth, drive] as const)
+    : ([
+        state,
+        birth,
+        drive,
+        pairedInput<W, Flow<GrainImpulse>>(owner),
+      ] as const);
+}
+
+function birthInput<W extends symbol, P extends symbol>(
+  owner: Local<Receiving<W, FlightInput<P>>>,
+) {
+  return externalInput(owner, (grain: Launch) => ({
+    kind: "launch" as const,
+    grain: captureLaunch(grain),
+  }));
+}
+
+function installFlight<W extends symbol, P extends symbol>(
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
+  scope: P,
+  policy: () => FlightPolicy,
+  template?: GrainRows,
+  mass?: Quantity<"kg">,
+) {
   let kg: number | undefined;
-  let law: FlightLaw;
+  let law: FlightPolicy;
   const store = grainStore<P, Launch, Fliers<P>>((prior, command) =>
     amend(prior, command, law),
   );
   const state = d.admit(() =>
     store.allocate(scope, () => {
-      law = trajectory(policy);
+      law = policy();
       if (mass !== undefined) {
         kg = inUnit("kg", mass);
         if (kg <= 0) throw RangeError("expected positive grain mass");
@@ -212,49 +324,55 @@ export function flight<W extends symbol, const P extends symbol>(
       return flying(initial<P>(template), new PackedGrains(), law.accelerates);
     }),
   );
-  function birth(value: FlightInput) {
-    if (!("number" in value)) throw Error("an exchange requires a transfer");
-    return value;
-  }
-  const incoming: Receiver<FlightInput, Arrivals, readonly [Flight<P>]> = {
-    validateExternal(value) {
-      captureLaunch(birth(value));
-    },
-    submissionKey: (value) => birth(value).number,
+  const incoming: Receiver<FlightInput<P>, Arrivals, readonly [Flight<P>]> = {
+    submissionKey: (value) =>
+      "kind" in value && value.kind === "launch"
+        ? value.grain.number
+        : undefined,
     validateSubmission: {
       output: 0,
       check(value, frame) {
-        if (frame.member(birth(value).number))
+        if (!("kind" in value)) return;
+        if (value.kind === "accelerate") {
+          if (!frame.get(value.id)) throw Error("inactive acceleration target");
+        } else if (frame.member(value.grain.number))
           throw Error("occupied grain number");
       },
     },
     receive(batch) {
       const births: Launch[] = [];
       let pulses: Array<Flow<GrainImpulse>> | undefined;
+      let forces: Array<GrainAcceleration<P>> | undefined;
       for (const input of batch) {
-        if ("number" in input) births.push(input);
-        else (pulses ??= []).push(input);
+        if (!("kind" in input)) (pulses ??= []).push(input);
+        else if (input.kind === "launch") births.push(input.grain);
+        else (forces ??= []).push(input);
       }
-      if (!pulses) return { births };
-      if (kg === undefined) throw Error("missing grain mass");
+      if (!pulses && !forces) return { births };
+      if (pulses && kg === undefined) throw Error("missing grain mass");
       const {
         positions: { members },
         speeds,
       } = store.current;
       return {
         births,
-        impelled: impelledVelocities(
-          pulses,
-          kg,
-          (id) => members.require(id),
-          (name) => speeds.get(name),
-        ),
+        accelerated:
+          forces && appliedAccelerations(forces, (id) => members.require(id)),
+        impelled:
+          pulses && kg !== undefined
+            ? impelledVelocities(
+                pulses,
+                kg,
+                (id) => members.require(id),
+                (name) => speeds.get(name),
+              )
+            : undefined,
       };
     },
   };
   const owner = d.receive(
     [whole(state, (a, b) => !a.needsFlight && !b.needsFlight)],
-    incoming,
+    throughViews(incoming),
     {
       initial: undefined,
       supports: (step) => step.value / 1000 > 0,
@@ -264,7 +382,7 @@ export function flight<W extends symbol, const P extends symbol>(
           law,
           interval.step.value / 1000,
           additions?.births ?? noBirths,
-          additions?.impelled,
+          additions,
         );
         return {
           next: prior,
@@ -276,7 +394,5 @@ export function flight<W extends symbol, const P extends symbol>(
       },
     },
   );
-  return mass === undefined
-    ? ([state, owner] as const)
-    : ([state, owner, owner] as const);
+  return [state, owner] as const;
 }

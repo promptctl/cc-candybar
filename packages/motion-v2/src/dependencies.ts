@@ -247,6 +247,12 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               target: request.to,
               role: "receiver",
             } as const;
+          if (!resolved.inbox.allows(request.to, false))
+            return {
+              cause: "incompatible endpoint",
+              target: request.to,
+              role: "receiver",
+            } as const;
           request.prepare = (check) => {
             const accepted = resolved.inbox.accept(request.capture, () => {
               check();
@@ -254,7 +260,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               // A receiver declared in this edit is still provisional.
               return (
                 baseline === plan.steps ||
-                plan.steps.get(request.to) === resolved.step ||
+                plan.steps.get(resolved.step.owner) === resolved.step ||
                 added.includes(resolved.step)
               );
             });
@@ -372,7 +378,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         const { step: receiver, inbox } = target;
         calculated ??= new Map();
         const batch = calculated.get(receiver) ?? [];
-        batch.push(inbox.input(value, direction));
+        batch.push(inbox.input(owner, value, direction));
         calculated.set(receiver, batch);
         pending.add(receiver);
       }

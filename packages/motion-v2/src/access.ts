@@ -117,6 +117,68 @@ export class Local<Ref> {
   declare readonly [binding]: Ref;
 }
 
+type InputRoute =
+  | { readonly kind: "paired" }
+  | { readonly kind: "external"; readonly select: (value: unknown) => unknown };
+const localInputs = new WeakMap<
+  object,
+  {
+    readonly target: Local<Lifetime<symbol>>;
+    readonly route: InputRoute;
+  }
+>();
+const liveInputs = new WeakMap<
+  object,
+  {
+    readonly target: Lifetime<symbol>;
+    readonly route: InputRoute;
+  }
+>();
+
+export function pairedInput<W extends symbol, Q>(target: Local<Lifetime<W>>) {
+  const name = new Local<InputEnd<W, Q>>();
+  localInputs.set(name, { target, route: { kind: "paired" } });
+  return name;
+}
+
+export function externalInput<W extends symbol, Q, T>(
+  target: Local<Receiving<W, T>>,
+  select: (value: Q) => NoInfer<T>,
+) {
+  const name = new Local<Receiving<W, Q>>();
+  localInputs.set(name, {
+    target,
+    route: { kind: "external", select: (value) => select(value as Q) },
+  });
+  return name;
+}
+
+// A receiving view shares its owner's lifetime and inbox. It carries its
+// own authority and appears in the receipt, with no additional world work.
+export function bindInput<W extends symbol>(
+  name: object,
+  names: Map<object, Lifetime<W>>,
+) {
+  const input = localInputs.get(name);
+  if (!input) return undefined;
+  const target = names.get(input.target);
+  if (!target) return undefined;
+  const ref = inactive<W>();
+  liveInputs.set(ref, { target, route: input.route });
+  names.set(name, ref);
+  return ref;
+}
+
+export function receivingOwner<W extends symbol>(
+  ref: Lifetime<W>,
+): Lifetime<W> {
+  return (liveInputs.get(ref)?.target as Lifetime<W> | undefined) ?? ref;
+}
+
+export function inputRoute<W extends symbol>(ref: Lifetime<W>) {
+  return liveInputs.get(ref)?.route;
+}
+
 export interface Association<W extends symbol> {
   readonly role: PropertyKey;
   readonly reading: Reading<W, unknown>;

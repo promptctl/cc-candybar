@@ -34,6 +34,8 @@ import {
 
 import {
   Local,
+  bindInput,
+  receivingOwner,
   registry,
   type Inlet,
   type Emits,
@@ -167,7 +169,9 @@ export function additions<W extends symbol>(
   const requests = new Map<Reading<W, unknown>, () => void>();
 
   function resolve<R extends Identity<W>>(input: R | Local<R>) {
-    return input instanceof Local ? (names.get(input) as R | undefined) : input;
+    return input instanceof Local
+      ? ((names.get(input) ?? bindInput(input, names)) as R | undefined)
+      : input;
   }
   function reading(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
     const ref = resolve(input);
@@ -393,8 +397,9 @@ export function additions<W extends symbol>(
       return scheduleRequest(tick, cause, (when) => {
         const ref = destination(target);
         if (!ref) return undefined;
-        if (!seed && !(target instanceof Local)) releases.push(ref);
-        return { ...when, kind: "release", target: ref };
+        const owner = receivingOwner(ref);
+        if (!seed && !(target instanceof Local)) releases.push(owner);
+        return { ...when, kind: "release", target: owner };
       });
     },
     derive(target, operation, roles, provider, project) {
@@ -625,7 +630,8 @@ export function additions<W extends symbol>(
     calculations,
     incoming,
     contributions,
-    binding: (name: Local<Lifetime<W>>) => names.get(name),
+    binding: (name: Local<Lifetime<W>>) =>
+      names.get(name) ?? bindInput(name, names),
     closeNames() {
       seed?.bind(names, calculations);
       names.clear();

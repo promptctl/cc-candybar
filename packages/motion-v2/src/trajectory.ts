@@ -18,21 +18,68 @@ export interface FlightLaw {
     readonly vy: number;
   };
 }
-export function ballistic(acceleration: Acceleration): FlightLaw {
+
+export interface AcceleratedFlightLaw extends FlightLaw {
+  readonly acceleratedSample: (
+    seconds: number,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    ax: number,
+    ay: number,
+  ) => ReturnType<FlightLaw["sample"]>;
+}
+
+export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
   const [ax, ay] = worldComponents("m/s²", acceleration);
   const row = { x: 0, y: 0, vx: 0, vy: 0 };
+  function increment(t: number, base: number, supplied: number) {
+    const sum = base + supplied;
+    return Number.isFinite(sum) ? t * sum : t * base + t * supplied;
+  }
+  function advance(
+    t: number,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    dx: number,
+    dy: number,
+  ) {
+    row.x = x + t * (vx + dx / 2);
+    row.y = y + t * (vy + dy / 2);
+    row.vx = vx + dx;
+    row.vy = vy + dy;
+    return row;
+  }
   return {
     accelerates: ax !== 0 || ay !== 0,
     sample(t, x, y, vx, vy) {
-      const dx = ax * t,
-        dy = ay * t;
-      row.x = x + t * (vx + dx / 2);
-      row.y = y + t * (vy + dy / 2);
-      row.vx = vx + dx;
-      row.vy = vy + dy;
-      return row;
+      return advance(t, x, y, vx, vy, ax * t, ay * t);
+    },
+    acceleratedSample(t, x, y, vx, vy, fx, fy) {
+      return advance(
+        t,
+        x,
+        y,
+        vx,
+        vy,
+        increment(t, ax, fx),
+        increment(t, ay, fy),
+      );
     },
   };
+}
+
+export function acceleratedTrajectory(
+  policy: AcceleratedFlightLaw,
+): AcceleratedFlightLaw {
+  const own = trajectory(policy);
+  const sample = policy.acceleratedSample;
+  if (typeof sample !== "function")
+    throw Error("expected an acceleration-aware trajectory");
+  return { ...own, acceleratedSample: sample.bind(policy) };
 }
 export function trajectory(policy: FlightLaw): FlightLaw {
   const { accelerates, sample } = policy;

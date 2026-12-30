@@ -685,8 +685,8 @@ coincident distinct points and excludes the exact radius. See
 
 Give `flight(d, scope, law, rows, {unit: "kg", value: 2})` a mass per
 grain. Use `undefined` for the default rows. Its three results are the
-reading, the launch input and the transfer endpoint. The last two address
-the **same** owner. Withdrawing it ends both uses. Only a two-ended
+reading, the launch input and the transfer endpoint. The two input handles
+address the **same** owner. Withdrawing it ends both uses. Only a two-ended
 transfer can use the impulse endpoint. Each received
 `GrainImpulse` supplies world X and Y in N s and the two live IDs.
 The `from` grain loses that vector and the `to` grain gains it.
@@ -892,6 +892,17 @@ The result lists the sources that contributed, including sources that
 cancel to a present zero. If no source contributes, the reading is absent.
 `example/field-sum.ts` compares vector addition with a separate
 resistance-weighted wind law.
+
+Use `acceleratedFlight` to bind a field to the same population that accepts
+launches and paired impulses. It returns the reading, the launch input
+and the acceleration input, plus a paired endpoint when given a mass.
+Submit a world acceleration in m/s² to the acceleration input with the
+selected live grain ID and `captureGrainAcceleration`. The trajectory
+integrates it over that interval, after paired impulses and before new
+grains arrive. `ballistic` supports this input directly.
+`example/field-flight.ts` follows a cancelling field through removal,
+refusal and retry on two storage layouts, then combines a launch, a
+paired impulse and a field in one interval.
 
 ## Report a solved exchange
 
