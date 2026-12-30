@@ -125,9 +125,11 @@ export type { Provider } from "./requirements.js";
 export {
   cone,
   directionalSource,
+  sampleField,
   unitBearing,
   type Bearing,
   type DirectionalSource,
+  type Field,
 } from "./source.js";
 export {
   materialFrame,
