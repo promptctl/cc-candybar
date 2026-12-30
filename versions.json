@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "68f98547c4e8168ce7878f99d5c274f6b7687274",
-      "timestamp": "2026-12-30T20:37:08.655Z",
+      "sha": "af073118424bf6444696961024eda4e449248647",
+      "timestamp": "2026-12-30T20:45:55.782Z",
       "commits": [
         {
-          "sha": "68f98547c4e8168ce7878f99d5c274f6b7687274",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:33:50-07:00",
-          "message": "feat(motion): place independent marks at authored pitch (#1408)\n\n* feat(motion): place independent marks at authored pitch\n\n* refactor(motion): keep pitch on the path station bounds\n\n* refactor(motion): carry the closed lap policy into pitches\n\n* fix(motion): keep structural path readers compatible"
+          "sha": "af073118424bf6444696961024eda4e449248647",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T20:42:40Z",
+          "message": "chore(release): set `package.json` to 1.421.0\n\n## [1.421.0](https://github.com/promptctl/cc-candybar/compare/v1.420.0...v1.421.0) (2026-12-30)\n\n### Features\n\n* **motion:** place independent marks at authored pitch ([#1408](https://github.com/promptctl/cc-candybar/issues/1408)) ([68f9854](https://github.com/promptctl/cc-candybar/commit/68f98547c4e8168ce7878f99d5c274f6b7687274))\n"
         }
       ]
     },
