@@ -11,6 +11,7 @@ import {
 import { ms, step } from "./drive.js";
 import {
   assignment,
+  chooseVacancies,
   currentAssignments,
   seatDescription,
   type Preference,
@@ -223,10 +224,18 @@ for (const [unrelated, preference, watch] of [
     ],
     [2, 0, [31], [2]],
   );
+  const [chosen] = chooseVacancies(
+    pieces,
+    seats,
+    (slot) => !result(world.claimAt(slot)),
+    "lowest",
+  );
+  if (chosen?.piece.endpoint !== free || chosen.seat.endpoint !== vacant)
+    throw Error("a booking policy used the read-only role of an opaque claim");
   result(
     world.connect([claim("piece"), claim("seat")], {
-      piece: free,
-      seat: vacant,
+      piece: chosen.piece.endpoint,
+      seat: chosen.seat.endpoint,
     }),
   );
   same(

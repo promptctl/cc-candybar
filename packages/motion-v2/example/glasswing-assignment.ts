@@ -86,6 +86,25 @@ interface Choice<W extends symbol> {
 const byKey = (a: { readonly key: number }, b: { readonly key: number }) =>
   a.key - b.key;
 
+export function chooseVacancies<W extends symbol>(
+  pieces: Roster<W>,
+  seats: Roster<W>,
+  free: (endpoint: Slot<W, number>) => boolean,
+  preference: Preference,
+) {
+  function available(roster: Roster<W>) {
+    const rows: Row<W>[] = [];
+    for (const { key, endpoint } of roster.visit())
+      if (free(endpoint)) rows.push({ key, endpoint });
+    return rows.sort(byKey);
+  }
+  const candidates = available(pieces);
+  if (preference === "highest") candidates.reverse();
+  return available(seats)
+    .slice(0, candidates.length)
+    .map((seat, i) => ({ seat, piece: candidates[i]! }));
+}
+
 export function currentAssignments<W extends symbol>(
   pieces: Roster<W>,
   seats: Roster<W>,
@@ -222,17 +241,20 @@ export function assignment(unrelated = 0) {
   }
 
   function fill(preference: Preference) {
-    const { vacancies, surplus } = census();
-    const candidates = preference === "lowest" ? surplus : surplus.reverse();
-    const chosen = vacancies.slice(0, candidates.length);
+    const chosen = chooseVacancies(
+      pieces,
+      seats,
+      (member) => !lookup(member),
+      preference,
+    );
     const attempt = world.edit((draft) =>
-      chosen.map((seat, i) =>
-        reserve(draft, candidates[i]!.endpoint, seat.endpoint),
+      chosen.map(({ seat, piece }) =>
+        reserve(draft, piece.endpoint, seat.endpoint),
       ),
     );
     if (attempt.accepted) {
       for (const [i, owner] of attempt.result.entries())
-        owned.set(chosen[i]!.key, owner);
+        owned.set(chosen[i]!.seat.key, owner);
       newClaims += attempt.result.length;
     }
     return attempt;
