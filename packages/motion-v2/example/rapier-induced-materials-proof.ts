@@ -156,6 +156,35 @@ same(
 );
 result(unrelated.dispose());
 
+const range = magneticMaterialsStudy(fork);
+const steady = range.read();
+check(
+  !range.setBias(Number.MAX_VALUE).accepted,
+  "unrepresentable bias was published",
+);
+same(
+  range.read(),
+  steady,
+  "an invalid drive changed the accepted field reader",
+);
+result(range.setBias(0.2));
+near(
+  range.read().inducedForce,
+  3,
+  "the valid edit did not reach the field reader",
+);
+result(range.turnOff());
+result(range.setBias(Number.MAX_VALUE));
+const uniform = range.read();
+same(
+  [uniform.flux, uniform.inducedForce],
+  [Number.MAX_VALUE, 0],
+  "the zero gradient incorrectly limited the uniform reading",
+);
+check(!range.reverse().accepted, "unrepresentable force on restart accepted");
+same(range.read(), uniform, "a refused restart changed the accepted field");
+result(range.dispose());
+
 const moving = magneticMaterialsStudy(fork);
 result(moving.advance());
 const first = moving.read();

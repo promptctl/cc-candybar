@@ -108,6 +108,7 @@ export function contributeInduced<W extends symbol, Flux, Gradient>(
 
 const tesla = (value: number): Quantity<"T"> => ({ unit: "T", value });
 type Current = -2 | 0 | 2;
+const coilDerivative = (current: Current) => gradientAt(current * 0.2);
 function winding(current: Current) {
   return coilField(
     { at: probePoint(0, 0), angle: 0 },
@@ -130,7 +131,8 @@ function captureFluxSettings({
   bias,
   coil,
 }: FluxSettings): FluxSettings {
-  if (!Number.isFinite(bias)) throw RangeError("expected a finite tesla bias");
+  // Check the held contribution's range before observers see the source.
+  induced(tesla(bias), coilDerivative(current));
   return Object.freeze({ current, bias, coil });
 }
 
@@ -194,7 +196,7 @@ export function magneticMaterialsStudy(
         draft.install(
           {
             id: Symbol("Coil derivative"),
-            initial: gradientAt(initialCurrent * 0.2),
+            initial: coilDerivative(initialCurrent),
           },
           captureGradient,
         ),
@@ -350,7 +352,7 @@ export function magneticMaterialsStudy(
           ? field
           : { ...field, current: value, coil: winding(value) };
       draft.set(fluxSettings, next);
-      draft.set(derivative, gradientAt(value * 0.2));
+      draft.set(derivative, coilDerivative(value));
     });
   }
   function setBias(value: number) {
