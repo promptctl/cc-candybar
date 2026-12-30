@@ -131,6 +131,12 @@ export {
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
 export {
+  additiveField,
+  type AdditiveSource,
+  type Superposed,
+  type WorldVector,
+} from "./additive-field.js";
+export {
   inverseSquare,
   radialField,
   type DistanceLaw,
