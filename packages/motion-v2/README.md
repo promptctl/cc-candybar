@@ -1014,6 +1014,26 @@ retirement. Retiring the receiving assembly cancels its pending host timer,
 and the independent field meter continues to publish readings.
 Run the installed proof with `npm --prefix packages/motion-v2 test`.
 
+## Measure reflection from a coated spot
+
+`reflectAt` takes beam-normal irradiance, the signed sourceward cosine,
+and the ratio of transmitted to incident refractive index. It measures
+the incident irradiance and reflected power per unit spot area in W/m²,
+along with the unpolarized reflectance. The reflected result integrates
+the outgoing directions.
+
+```ts
+import { reflectAt } from "@promptctl/candymotion";
+
+const reflected = reflectAt({ unit: "W/m²", value: 8 }, 0.5, 1.5);
+```
+
+`example/printed-reflection.ts` rotates an authored normal with its
+accepted carrier pose. `example/printed-reflection-proof.ts` compares
+two live print spots and a direct coupon. The optical meter selects the
+beam and the coating at its own spot. The camera has its own observer.
+Run the installed proof with `npm --prefix packages/motion-v2 test`.
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and

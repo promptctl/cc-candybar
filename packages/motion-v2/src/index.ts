@@ -185,13 +185,16 @@ export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";
 export {
+  bearingCosine,
   cone,
   directionalSource,
+  sameBearingDirection,
   unitBearing,
   type Bearing,
   type DirectionalSource,
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
+export { reflectAt } from "./reflection.js";
 export {
   placedVectorField,
   type LocalVector,
