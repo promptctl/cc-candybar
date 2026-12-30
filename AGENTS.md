@@ -14,6 +14,8 @@ Start new motion work with the [approved v2 direction](design-docs/motion-v2/REA
 
 Use the repository’s `lit-workflow` skill for each CandyMotion phase. Follow the [evidence checks](design-docs/motion-v2/EVOLUTION.md#lit-evidence) before advancing. Keep the previous implementation out of specification and foundation decisions. During migration it can answer a named question about observable behavior only.
 
+**Public GitHub Pages delivery is mandatory for every CandyMotion tranche and every study or demo.** Follow [Public delivery](design-docs/motion-v2/EVOLUTION.md#public-delivery). Keep the work open until the live experience is discoverable and verified on the production site.
+
 **No imports in either direction between `packages/motion` and `packages/motion-v2`.** Even a temporary type import or test helper would make one codebase depend on the other. Use the [new Lit epics](design-docs/motion-v2/README.md#order-of-work) for scope and order. The previous CandyMotion backlog is historical.
 
 ## GitHub

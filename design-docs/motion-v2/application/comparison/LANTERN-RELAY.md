@@ -35,3 +35,18 @@ The source matrix covers the nine planned outcomes. "Native" marks a documented 
 **Blender curve graph.** Sample Curve in Length mode on a 3 m polyline (0,0)→(2,0)→(2,1), reading Position and Tangent directly from the evaluated object, with no camera. At .5, 1.5 and 2.5 m the positions are (.5,0), (1.5,0), (2,.5). The tangents are approximately (.98229,.18737), (.82707,.56210), (.38268,.92388). At 3.5 m the measured node clamps to the end. In a separate Curve To Points graph the 1.2 m input generated positions (0,0), (1.5,0), (2,1) at distances 0, 1.5 and 3 m. Exact pitched stamps at 0, 1.2 and 2.4 would end at (2,.4). Both Blender comparisons show why matching only positions or count can miss which law the author chose.
 
 The scripts and exact probe output are supplied with the local review page. The unimplemented controls and supported domain limits are in the [contract](../../LANTERN-RELAY.md).
+
+## Distinguishing trials for the revised candidate
+
+Run with the shipped package and pinned fork on the same world axes as the [contract](../../LANTERN-RELAY.md). The following results establish the comparisons for implementation review.
+
+| Single input changed | Observation | Implication |
+| --- | --- | --- |
+| Drain a fresh-event queue after each private step or only at the end | A separate 1 kg box at x=−.2, vx=1 touching a fixed box at x=0 (half-widths .1, zero friction, restitution 1, four iterations) rebounds at −.639741 m/s either way. Only the first step reports the 1.639741 N·s impact. | Capture historical exchanges before the next solve replaces them. Publish once at acceptance. |
+| Change the falling-body reference from four to sixteen solver iterations | The 40+60 ms and next 100 ms samples change from 4.943500 and 4.781000 to 4.948375 and 4.795250 m. | Hold solver settings and the subdivision schedule fixed between clean and retry trials. |
+| Move a sensor donor's starting x from −.3 to −.3002 m | At 2 m/s the closed 100 ms cast returns its native float32 endpoint, .10000000149011612 s, then a genuine miss. | Classify the endpoint in the query's precision. Do not extend the physical window. |
+| Start instead at −.2 m and integrate the last 50 ms after collection | The old origin at capture moves at (.961905,−.019048) m/s, while the new centre moves at (1,0). A +2 N·s horizontal impulse at the original mark immediately after capture leaves spin ≈0. After rotation it leaves +.00355881 rad/s. | The same material location has a changing world lever. |
+| Use a 2 kg flight receiver in place of a 1 kg receiver | The right grain's first position after 100 ms is (.9454972,.1290994) m for either mass. A real paired +1 N·s pulse then gives 3.5 vs 4 m/s and the 1 kg peer reaches −1 m/s in both. | Checking the ledger and drawing alone cannot establish the inertia in use. |
+| Apply −5 N·s at the start of the press's 150–160 ms interval | With half-width .01 m and initial centres −.06/0 the two raw solves give 154 and 158 ms. At 160 ms positions are (.030,.050) or (.005,.025) m and speeds 7 or 4.5 m/s. | The crossing remains interior even on the grid used for the front appointments. |
+
+The native tests prescribe the topology and inertial changes. The grain experiment supplies ordinary public births and a subsequent paired pulse. The live transfer, authoritative latch or miss, evidence through veto and retry, and the complete public press still need their respective tickets.

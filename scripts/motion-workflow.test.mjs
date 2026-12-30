@@ -1,9 +1,30 @@
+import { Buffer } from 'node:buffer'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { checkCycle, checkDesign, checkPhase, checkSignoff, records } from './motion-evidence.mjs'
 import { checkCandidate, implementationPlan } from './motion-tranche.mjs'
+import { checkRevision, destinations } from './check-motion-pages.mjs'
+
+test('a main manifest cannot certify a stale catalogue or mixed study assets', () => {
+  const deployed = 'f'.repeat(40)
+  const url = 'https://promptctl.github.io/cc-candybar/main/studies.html'
+  const current = '<link rel="stylesheet" href="./style.css?v=ffffffffffff">'
+  checkRevision(current, url, deployed)
+  assert.throws(() => checkRevision('<a href="./view.html">Study</a>', url, deployed), /Missing production/)
+  assert.throws(() => checkRevision(current.replace('ffffffffffff', 'bbbbbbbbbbbb'), url, deployed), /Outdated/)
+  const mixed = current + '<script src="../../live.js?lang=en&amp;v=bbbbbbbbbbbb"></script>'
+  assert.throws(() => checkRevision(mixed, 'view.html', deployed), /Outdated/)
+})
+
+test('a new missing public study fails even when the other views share a working page', () => {
+  const gallery = '<a href="./?inspect#demo">Bar</a><a href="./view.html?study&amp;ink=red">Red ink</a>'
+  const shipped = ['?inspect#demo', 'view.html?study&ink=red']
+  assert.equal(destinations(gallery, shipped).size, 2)
+  assert.throws(() => destinations(gallery, [...shipped, 'view.html?part']), /Missing production/)
+  assert.throws(() => destinations('<a href="../pr-1/view.html">Preview</a>', ['../pr-1/view.html']), /Missing production/)
+})
 
 test('the current plan needs its own independent decision before the first build', () => {
   const digest = 'a'.repeat(64)
@@ -192,7 +213,14 @@ test('a consumer keeps independent review while a tranche child cannot lose its 
     ['candybar-motion-glasswing-u3mg.szl', 'candybar-motion-glasswing-u3mg'],
     ['candybar-lantern-relay-kbdj.dpx', 'candybar-lantern-relay-kbdj'],
     ['candybar-motion-assemblies-gdu0.i0w', 'candybar-lantern-relay-kbdj'],
-    ['candybar-motion-assemblies-gdu0.plc', 'candybar-lantern-relay-kbdj']
+    ['candybar-motion-assemblies-gdu0.plc', 'candybar-lantern-relay-kbdj'],
+    ['candybar-signal-foundry-qrnd.0yb', 'candybar-signal-foundry-qrnd'],
+    ['candybar-night-shift-6qg2.o1o', 'candybar-night-shift-6qg2'],
+    ['candybar-break-room-4tjb.8ux', 'candybar-break-room-4tjb'],
+    ['candybar-motion-assemblies-gdu0.gbz', 'candybar-break-room-4tjb'],
+    ['candybar-motion-assemblies-gdu0.ni0', 'candybar-break-room-4tjb'],
+    ['candybar-motion-assemblies-gdu0.h15', 'candybar-break-room-4tjb'],
+    ['candybar-whole-bar-g58j.0pe', 'candybar-whole-bar-g58j']
   ]) {
     const managed = { ...first, id: key, parent: id }
     assert.throws(() => start(managed, { id, plan: 'Lost the contract' }), /Missing contract/)
@@ -218,6 +246,15 @@ test('both gates detect a changed promise, even with an independently approved c
   }
 })
 
+test('the shared visible performance floor cannot change between review and implementation', () => {
+  const { epic, first, tranche, state } = proposal()
+  const planned = { ...tranche, performance: Buffer.from('60 new presentations') }
+  epic.plan = checkCandidate(planned, 'index', state)
+  const changed = { ...planned, performance: Buffer.from('60 callbacks') }
+  assert.throws(() => checkCandidate(changed, 'candidate', state, design(epic.plan, 3)), /contents changed/)
+  assert.throws(() => implementationPlan(changed, design(epic.plan), first.id, reviewed(first.plan), 'A'), /contents changed/)
+})
+
 test('appended implementation notes require current child signoff and cannot change the behavior list', () => {
   const { tranche, epic, first, state } = proposal()
   const prior = first.plan
@@ -238,7 +275,7 @@ function preview(labels, phase) {
   const text = execFileSync('lit', ['workflows', 'dry-run', '--issue', 'example',
     '--event', phase === 'plan' ? 'work_started' : 'phase_set', '--enter', phase,
     ...labels.flatMap(label => ['--label', label])], { encoding: 'utf8' })
-  const fired = [...text.matchAll(/^  (motion-[\w-]+) "/gm)].map(m => m[1])
+  const fired = [...text.matchAll(/^ {2}(motion-[\w-]+) "/gm)].map(m => m[1])
   return { fired, text }
 }
 
@@ -281,4 +318,13 @@ test('the independent reviewer judges both passes before a motion merge', () => 
   for (const phase of ['review', 'merge']) {
     assert.match(preview(labels, phase).text, /check-motion\.mjs merge example.*gh pr merge --match-head-commit/)
   }
+})
+
+test('the public delivery obligation survives the whole build workflow', () => {
+  const labels = ['motion-v2', 'motion-build']
+  assert.match(preview(labels, 'plan').text, /public delivery for every tranche, study and demo in .example./)
+  assert.match(preview(labels, 'review').text, /GitHub Pages preview of the proposed commit/)
+  const { text } = preview(labels, 'merge')
+  assert.match(text, /check-motion-pages\.mjs/)
+  assert.match(text, /record the deployed SHA, public links and results in Lit/)
 })

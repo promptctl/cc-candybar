@@ -51,3 +51,7 @@ Use the repository’s [tranche checker](../../../scripts/check-tranche.mjs) fro
 3. After simplification regenerate the index and update the epic plan if it changed. Record `Motion simplify | resulting digest | removals and repeated checks` and check `candidate`. [Verify the original handoff](../../../design-docs/motion-v2/README.md#verify-the-original-handoff) against the archived design and check the current examples separately. Reconcile Lit sync and verify the actual record. Changes requested during review begin another design cycle. Record approval only from Brandon’s explicit decision on the final revision.
 
 Keep the later implementation gates visible. Require an independent reviewer’s own current-plan verdict before coding, one build and **two fresh whole-application consistency passes per behavior**, independent candidate review covering both comparisons, CI, exact reviewed merge and delivered-package verification for each ticket. The tranche decision cannot substitute for these reviews.
+
+## Public delivery
+
+Every tranche and every study or demo must ship on public GitHub Pages. Apply [Public delivery](../../../design-docs/motion-v2/EVOLUTION.md#public-delivery) in selection, planning, review and delivery. Name a live, discoverable outcome for the tranche and each study or demo, including independent comparisons, with an observable browser check. Include the publication proof in the owning ticket. Close only after verifying the production links.

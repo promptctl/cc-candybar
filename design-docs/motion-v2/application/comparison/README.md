@@ -1,5 +1,7 @@
 # How Blender, Unreal Engine and Houdini solve twelve problems
 
+The [MVP](../../MVP.md) adds comparisons for [surfaces and input](MVP-SURFACES.md), [lighting](MVP-LIGHTING.md), [fracture and reassembly](MVP-FRACTURE.md) and [operating Candybar](MVP-CANDYBAR.md). The [Lantern Relay controls](LANTERN-RELAY.md) and [Glasswing measurements](SIGN.md) cover the preceding two tranches.
+
 **Research for review** · [The twelve choices](../discovery/PRIORITIES.md) · [Application study](../README.md) · [First-pass catalogue](../discovery/README.md)
 
 The strongest lesson from this pass is that **several very different mechanisms pass the same easy test**. Fixed and hinged plates can start with identical centre velocities. A failed fastener can leave a whole plate hanging. A nearest-neighbour force can look plausible while omitting a partner. Opposing winds can give a zero target velocity while they still exert drag.
