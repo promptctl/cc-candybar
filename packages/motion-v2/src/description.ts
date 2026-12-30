@@ -100,14 +100,34 @@ export interface WorldVector<Unit extends string> {
   readonly y: Quantity<Unit>;
 }
 
+export type VectorReading<Frame, Unit extends string> = Components<
+  Quantity<Unit>
+> & { readonly frame: Frame };
+
+export function vectorComponents<
+  const Frame extends "world" | symbol,
+  const Unit extends string,
+>(
+  frame: Frame,
+  unit: Unit,
+  vector: VectorReading<NoInfer<Frame>, NoInfer<Unit>>,
+) {
+  if (vector?.frame !== frame)
+    throw RangeError(
+      frame === "world"
+        ? "expected a world vector"
+        : "expected a vector in this field frame",
+    );
+  const x = inUnit(unit, vector.x);
+  const y = inUnit(unit, vector.y);
+  return [x, y] as const;
+}
+
 export function worldComponents<const Unit extends string>(
   unit: Unit,
   vector: WorldVector<NoInfer<Unit>>,
 ) {
-  if (vector.frame !== "world") throw RangeError("expected a world vector");
-  const x = inUnit(unit, vector.x);
-  const y = inUnit(unit, vector.y);
-  return [x, y] as const;
+  return vectorComponents("world", unit, vector);
 }
 
 // [LAW:types-are-the-program] Take each provider separately, then pick one

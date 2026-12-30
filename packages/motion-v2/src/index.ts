@@ -174,6 +174,11 @@ export {
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
 export {
+  placedVectorField,
+  type LocalVector,
+  type VectorFieldPlacement,
+} from "./vector-field.js";
+export {
   additiveField,
   type AdditiveSource,
   type Superposed,

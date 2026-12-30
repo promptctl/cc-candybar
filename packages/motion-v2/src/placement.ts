@@ -11,12 +11,30 @@ import {
 } from "./source.js";
 import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
 
-function rotation(angle: number) {
+export function rotation(angle: number) {
   if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
-  return { cos: Math.cos(angle), sin: Math.sin(angle) };
+  const quarter = Math.PI / 2;
+  // These authored angles name perpendicular or parallel axes exactly.
+  switch (angle) {
+    case 0:
+    case 4 * quarter:
+    case -4 * quarter:
+      return { cos: 1, sin: 0 };
+    case quarter:
+    case -3 * quarter:
+      return { cos: 0, sin: 1 };
+    case 2 * quarter:
+    case -2 * quarter:
+      return { cos: -1, sin: 0 };
+    case 3 * quarter:
+    case -quarter:
+      return { cos: 0, sin: -1 };
+    default:
+      return { cos: Math.cos(angle), sin: Math.sin(angle) };
+  }
 }
 
-function rotated(at: Centre, { cos, sin }: ReturnType<typeof rotation>) {
+export function rotated(at: Centre, { cos, sin }: ReturnType<typeof rotation>) {
   const { x, y } = at;
   return {
     x: x * cos - y * sin,
