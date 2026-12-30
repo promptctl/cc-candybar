@@ -5,6 +5,8 @@ import {
   pitchSites,
   polyline,
   whole,
+  type ClosedPolyline,
+  type Polyline,
   type Quantity,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
@@ -19,6 +21,12 @@ const rail = polyline(frame, [
   { id: B, at: { frame, x: 2, y: 0 } },
   { id: C, at: { frame, x: 2, y: 1 } },
 ]);
+const openReading: Polyline<typeof frame> = {
+  length: rail.length,
+  sample: rail.sample,
+};
+if (openReading.sample(metres(2.5)).at.y !== 0.5)
+  throw Error("the measurement-only path reader lost its position");
 const run = (origin: number, pitch: number) =>
   Object.freeze([
     ...pitchSites(rail, {
@@ -66,6 +74,12 @@ const loop = closedPolyline(frame, [
   { id: C, at: { frame, x: 4, y: 3 } },
   { id: Symbol("last corner"), at: { frame, x: 0, y: 3 } },
 ]);
+const closedReading: ClosedPolyline<typeof frame> = {
+  length: loop.length,
+  sample: loop.sample,
+};
+if (closedReading.sample(metres(-1)).left[0] !== 1)
+  throw Error("the measurement-only rail reader lost its left normal");
 const lap = (pitch: number) => [
   ...pitchSites(loop, {
     origin: metres(0),

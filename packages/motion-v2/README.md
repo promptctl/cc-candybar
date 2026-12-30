@@ -1563,8 +1563,8 @@ both ends of the lap and the actual turn in the
 
 ## Place marks at a chosen pitch
 
-Supply `pitchSites(path, { origin, pitch, end })` with the measured path
-and origin and spacing in metres. Set the end policy to `include` or
+Supply `pitchSites(path, { origin, pitch, end })` with a path returned by
+`polyline` or `closedPolyline` and origin and spacing in metres. Set the end policy to `include` or
 `exclude`. A closed rail uses an excluded lap endpoint, so the next lap
 does not repeat the seam. The iterable returns each site's displayed
 distance and positioned sample. The exact station selects its span

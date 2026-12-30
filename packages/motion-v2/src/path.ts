@@ -40,10 +40,8 @@ export interface StationPath<S, K extends PathKind = PathKind> {
   };
 }
 
-export interface Polyline<
-  F extends Plane,
-  I extends symbol = symbol,
-> extends StationPath<PathSample<F, I>> {
+export interface Polyline<F extends Plane, I extends symbol = symbol> {
+  readonly length: Quantity<"m">;
   readonly sample: (distance: Quantity<"m">) => PathSample<F, I>;
 }
 
@@ -66,10 +64,6 @@ export interface ClosedPolyline<
   I extends symbol = symbol,
 > extends Polyline<F, I> {
   readonly sample: (distance: Quantity<"m">) => ClosedPathSample<F, I>;
-  readonly [sampleStation]: StationPath<
-    ClosedPathSample<F, I>,
-    "closed"
-  >[typeof sampleStation];
 }
 
 interface Span<F extends Plane, I extends symbol> {
@@ -242,7 +236,8 @@ export function polyline<const F extends Plane, const K extends KnotsIn<F>>(
   frame: F,
   knots: K,
   metresPerUnit?: Scale<F>,
-): Polyline<F, K[number]["id"]> {
+): Polyline<F, K[number]["id"]> &
+  StationPath<PathSample<F, K[number]["id"]>, "open"> {
   const path = pathLayout(frame, knots, metresPerUnit, false);
   const at = (distance: Ratio) => Object.freeze(path.at(distance));
   return Object.freeze({
@@ -275,7 +270,8 @@ export function closedPolyline<
   frame: F,
   knots: K,
   metresPerUnit?: Scale<F>,
-): ClosedPolyline<F, K[number]["id"]> {
+): ClosedPolyline<F, K[number]["id"]> &
+  StationPath<ClosedPathSample<F, K[number]["id"]>, "closed"> {
   const path = pathLayout(frame, knots, metresPerUnit, true);
   const at = (phase: Ratio) => {
     const point = path.at(phase);
