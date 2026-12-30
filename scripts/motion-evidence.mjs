@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 export function records(ticket) {
   const comments = ticket.split(/^comments:\s*$/m)[1] ?? ''
   const entries = []
-  for (const [, actor, kind, text] of comments.matchAll(/^- cmt-\S+ \[([^\]\n]+)\][ \t]+(Motion|Architecture)[ \t]+(.*)$/gm)) {
+  for (const [, id, actor, kind, text] of comments.matchAll(/^- (cmt-\S+) \[([^\]\n]+)\][ \t]+(Motion|Architecture)[ \t]+(.*)$/gm)) {
     const fields = text.split('|').map(field => field.trim())
     if (kind === 'Motion' && fields[0] === 'restart' && fields[1]) entries.length = 0
-    else entries.push({ actor, kind, fields })
+    else entries.push({ id, actor, kind, fields })
   }
   const digest = ticket.match(/^plan \(v\d+, digest ([a-f0-9]{64})\):$/m)?.[1]
   const steps = entries.filter(entry => entry.kind === 'Motion').map(entry => entry.fields)
@@ -20,7 +20,7 @@ export function checkPhase(step, phase) {
 }
 
 // [LAW:verifiable-goals] The plan decision must precede work. The candidate decision must follow it.
-export function checkSignoff({ entries, digest }, assignee, head) {
+export function checkSignoff({ entries, digest, workPlans = new Map() }, assignee, head) {
   const stage = head ? 'review' : 'plan'
   const target = head ?? digest
   assert(target, 'Record the implementation plan in Lit before asking for review')
@@ -28,13 +28,13 @@ export function checkSignoff({ entries, digest }, assignee, head) {
   const authors = new Set([assignee, 'unknown', '-'])
   let reviewer
   let verdict
-  for (const { actor, kind, fields } of entries) {
+  for (const { id, actor, kind, fields } of entries) {
     const [action, revision, decision, evidence] = fields
     if (kind === 'Motion' && (action === 'build' || action === 'pass')) {
       assert(actor !== 'unknown' && actor !== '-', 'Record implementation evidence under the implementing session')
       authors.add(actor)
       if (head) verdict = undefined
-      else assert(verdict?.decision === 'approved' && verdict.revision === target && verdict.evidence,
+      else assert(verdict?.decision === 'approved' && verdict.revision === (workPlans.get(id) ?? target) && verdict.evidence,
         'Get the current plan approved before implementation')
     }
     if (kind !== 'Architecture' || action !== stage) continue
@@ -69,9 +69,13 @@ export function checkDesign(entries, step, revision, subject = 'the specificatio
   if (revision !== undefined) assert.equal(model, revision, 'The proposal changed. Check the revision on ' + subject)
 }
 
+export function behaviorNames(plan) {
+  return [...plan.matchAll(/^Behavior: (.+)$/gm)].map(([, name]) => name.trim())
+}
+
 // [LAW:one-source-of-truth] The plan supplies the behaviors. Each pass starts at the preceding result.
 export function checkCycle(plan, entries, step) {
-  const behaviors = [...plan.matchAll(/^Behavior: (.+)$/gm)].map(([, name]) => name.trim())
+  const behaviors = behaviorNames(plan)
   assert(behaviors.length && behaviors.every(Boolean) && new Set(behaviors).size === behaviors.length,
     'Plan needs distinct Behavior: lines in execution order')
   const sequence = behaviors.flatMap(name => ['build', 'pass', 'pass'].map(action => [action, name]))

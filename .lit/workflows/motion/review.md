@@ -14,4 +14,4 @@ Require the reviewer to record their own verdict for `<id>` directly with `lit c
 
 Fix accepted findings for `<id>` and return changed candidates to the same reviewer for verification. Obtain all applicable approvals, including Brandon's approval of requested tuning or a change to an approved feel. Require `node scripts/check-motion.mjs merge <id>` to pass. For merge or auto-merge use `gh pr merge --match-head-commit <verified-sha>` with the full SHA printed by that check. Stop on a mismatch and return the new candidate to the reviewer.
 
-Before approving a tranche, study or demo in `<id>`, follow the guide to each experience on the GitHub Pages preview of the proposed commit. Exercise the declared behavior, including live controls and companion comparisons. A missing, stale or unusable entry blocks approval.
+When `<id>` ships or changes the tranche study, follow the guide to that study on the GitHub Pages preview of the proposed commit before approving. Exercise the declared behavior, including the live controls and comparisons within the study. A missing, stale or unusable entry blocks approval.

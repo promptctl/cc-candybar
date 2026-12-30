@@ -15,7 +15,7 @@
 | 7 · [Break Room](MVP-FRACTURE.md) | Dent a printed panel, break it and assemble it under changing obstructions | Flexible stock, spatial fracture, conserved release, arrival and interruptible timing |
 | 8 · [Candybar](MVP-CANDYBAR.md) | Use the entire bar and the independent fracture playground | Full packaged integration, action parity, recovery and measured sustained performance |
 
-The first two packages supply the baseline. Every later row is a dependency until delivered. Start one tranche at a time. Recheck the installed public operations and measured cost against its actual predecessor before implementing each plan. Surface a changed assumption for review. Preserve the [independent ticket decisions and public delivery checks](EVOLUTION.md#public-delivery). Each row has a named entry in the [public gallery](https://promptctl.github.io/cc-candybar/main/studies.html). Register every additional study, comparison and demo at delivery. An observer can run the live work there, inspect headless results and follow native measurements back to the measured build.
+The first two packages supply the baseline. Every later row is a dependency until delivered. Start one tranche at a time. Recheck the installed public operations and measured cost against its actual predecessor before implementing each plan. Surface a changed assumption for review. Keep independent decisions and installed verification for each ticket. Each tranche has one integrated study in the [public gallery](https://promptctl.github.io/cc-candybar/main/studies.html). An observer can run the live work, inspect comparisons and follow native measurements back to the measured build. Apply the [public delivery checks](EVOLUTION.md#public-delivery) to that study.
 
 ## Boundary of the engine
 

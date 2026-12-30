@@ -54,4 +54,4 @@ Keep the later implementation gates visible. Require an independent reviewer’s
 
 ## Public delivery
 
-Every tranche and every study or demo must ship on public GitHub Pages. Apply [Public delivery](../../../design-docs/motion-v2/EVOLUTION.md#public-delivery) in selection, planning, review and delivery. Name a live, discoverable outcome for the tranche and each study or demo, including independent comparisons, with an observable browser check. Include the publication proof in the owning ticket. Close only after verifying the production links.
+Plan one integrated public study for the tranche and name its owning ticket. Describe its visible outcome and browser checks. Include comparisons in that study and verify each capability with reproducible installed examples and tests. Apply [Public delivery](../../../design-docs/motion-v2/EVOLUTION.md#public-delivery) to the study and record the production proof on both the owning ticket and the epic before closing them.
