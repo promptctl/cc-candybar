@@ -138,25 +138,37 @@ const coefficients = result(
 const camera = result(
   world.install({ id: Symbol("Camera exposure"), initial: 0 }),
 );
+function sameQuantity<Unit extends string>(
+  left: Quantity<Unit>,
+  right: Quantity<Unit>,
+) {
+  return left.unit === right.unit && left.value === right.value;
+}
+
+const beamEntry = accepted(interior, (entry) => entry, sameQuantity);
+const insideDistance = accepted(distance, (length) => length, sameQuantity);
 const readings = new Map<Band, Sample<BandReading>>();
 const work = new Map<Band, number>();
 const watches = bands.map((band) =>
   result(
     world.watch(
       [
-        accepted(distance, (length) => length.value),
-        accepted(interior, (entry) => entry.value),
-        accepted(coefficients, (rows) => {
-          const { unit, value } = rows.absorption(band);
-          if (unit !== "1/m") throw TypeError("expected 1/m in the band row");
-          return value;
-        }),
+        insideDistance,
+        beamEntry,
+        accepted(
+          coefficients,
+          (rows) => {
+            const { unit, value } = rows.absorption(band);
+            return Object.freeze({ unit, value });
+          },
+          sameQuantity,
+        ),
       ],
       (length, entry, coefficient) => {
         work.set(band, (work.get(band) ?? 0) + 1);
         return Object.freeze({
           band,
-          emerging: transmit(light(entry), path(length), rate(coefficient)),
+          emerging: transmit(entry, length, coefficient),
         });
       },
       (sample) => readings.set(band, sample),
@@ -196,6 +208,14 @@ result(
   world.set(coefficients, packedRows([blue, amber, clear], originalRates)),
 );
 result(world.set(camera, 0.75));
+const sameEntry = {
+  ...beam,
+  get viewGain(): never {
+    throw Error("the physical entry reader selected view gain");
+  },
+};
+result(world.set(interior, sameEntry));
+result(world.set(distance, path(0.01)));
 same(views, [0, 0.75]);
 meters([8, 4, 2], [1, 1, 1]);
 check(meter(amber) === saved, "repacking or a view edit replaced the reading");
