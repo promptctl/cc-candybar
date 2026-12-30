@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1408",
+      "ref": "refs/pull/1408/merge",
+      "sha": "ce3b8094334436bffdc6fa6d98b64fe8f2d81b1c",
+      "timestamp": "2026-12-30T20:21:58.961Z",
+      "commits": [
+        {
+          "sha": "ce3b8094334436bffdc6fa6d98b64fe8f2d81b1c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:16:32-07:00",
+          "message": "Merge 19195ab3214717dc2c09bf551884787dd2614714 into 06b2074880e591e97037db939d720acd676cc2c6\n"
+        },
+        {
+          "sha": "19195ab3214717dc2c09bf551884787dd2614714",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:13:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-pitch\n"
+        },
+        {
+          "sha": "3a1d95c5be9a78995a6bea959262bcc8d4ed6f12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:13:12-07:00",
+          "message": "refactor(motion): carry the closed lap policy into pitches\n"
+        },
+        {
+          "sha": "8b3561c97a41b3cb8f5ca0514e0e8c43a4d6321c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:10:59-07:00",
+          "message": "refactor(motion): keep pitch on the path station bounds\n"
+        },
+        {
+          "sha": "0fa128f108fcc9a0049e110b8e9afc0a63edf313",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:09:01-07:00",
+          "message": "feat(motion): place independent marks at authored pitch\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "06b2074880e591e97037db939d720acd676cc2c6",
