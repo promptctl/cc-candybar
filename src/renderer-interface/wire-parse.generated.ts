@@ -1670,7 +1670,6 @@ const C373 = new Set([
 ]);
 const C374 = new Set([
   "style",
-  "palette",
   "preset",
   "endcaps",
   "effect",
@@ -1694,6 +1693,7 @@ const C374 = new Set([
   "default_empty_value",
   "default_separator",
   "menuGlyph",
+  "palette",
   "variation",
   "shade",
   "autoWrap",
@@ -5378,7 +5378,6 @@ function read_Omit_GlobalsOf_readonly_colorCompatibili(v: unknown) {
   const o = w.closedFields(v, C374);
   return {
     ...w.optional(o, "style", w.string),
-    ...w.optional(o, "palette", w.string),
     ...w.optional(o, "preset", w.string),
     ...w.optional(o, "endcaps", C304),
     ...w.optional(o, "effect", w.string),
@@ -5402,6 +5401,7 @@ function read_Omit_GlobalsOf_readonly_colorCompatibili(v: unknown) {
     ...w.optional(o, "default_empty_value", w.string),
     ...w.optional(o, "default_separator", w.string),
     ...w.optional(o, "menuGlyph", w.string),
+    ...w.optional(o, "palette", w.string),
     ...w.optional(o, "variation", C305),
     ...w.optional(o, "shade", C306),
     ...w.optional(o, "autoWrap", w.boolean),
