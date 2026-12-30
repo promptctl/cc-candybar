@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f099436dd05c52fc6e3a398a39cb2ddefbfdc407",
-      "timestamp": "2026-12-30T23:39:57.170Z",
+      "sha": "b45df44e1c4d98f8003a77f42aecaaf3bdd0e3ef",
+      "timestamp": "2026-12-30T23:47:55.476Z",
       "commits": [
         {
-          "sha": "f099436dd05c52fc6e3a398a39cb2ddefbfdc407",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T16:36:43-07:00",
-          "message": "feat(motion): measure reflection at a printed spot (#1416)\n\n* feat(motion): measure reflection from a coated print\n\n* Select print orientation independently from placement\n\n* Compare the captured beam by direction and irradiance\n\n* Preserve signed incidence at grazing angles"
+          "sha": "b45df44e1c4d98f8003a77f42aecaaf3bdd0e3ef",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T23:44:36Z",
+          "message": "chore(release): set `package.json` to 1.428.0\n\n## [1.428.0](https://github.com/promptctl/cc-candybar/compare/v1.427.0...v1.428.0) (2026-12-30)\n\n### Features\n\n* **motion:** measure reflection at a printed spot ([#1416](https://github.com/promptctl/cc-candybar/issues/1416)) ([f099436](https://github.com/promptctl/cc-candybar/commit/f099436dd05c52fc6e3a398a39cb2ddefbfdc407))\n"
         }
       ]
     },
