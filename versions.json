@@ -2,102 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1385",
-      "ref": "refs/pull/1385/merge",
-      "sha": "32875a4a96cab0a6bb8c1758652424384f545b82",
-      "timestamp": "2026-12-30T09:34:16.255Z",
-      "commits": [
-        {
-          "sha": "32875a4a96cab0a6bb8c1758652424384f545b82",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:28:47Z",
-          "message": "Merge db72870ee63d8ec381b77b84e234af09f68b9a51 into dba6a480834fd85367e1c9e89cad5e04a88859fb\n"
-        },
-        {
-          "sha": "db72870ee63d8ec381b77b84e234af09f68b9a51",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:28:35-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/grain-pairs\n"
-        },
-        {
-          "sha": "229d056c7f1b1e0490758eb32d712368358fbcdd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:26:16-07:00",
-          "message": "test(motion): retry refused validation using owed host time\n"
-        },
-        {
-          "sha": "2440dfb5a5cd2e74ffc273107861c2d9d7b6e48d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:25:18-07:00",
-          "message": "fix(motion): preserve momentum residuals and synchronous input validation\n"
-        },
-        {
-          "sha": "90d1af68c931e4d9b13de4be2904025ec9f4424f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:19:46-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/grain-pairs\n"
-        },
-        {
-          "sha": "4c06bb56230492b12e5f1f456c51d1d0b84a65be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:19:46-07:00",
-          "message": "refactor(motion): resolve signed inputs before integrating flight\n"
-        },
-        {
-          "sha": "1cda5ba7cdfff9cfac1dc349b8bfff7f8fa3503c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:40:48-07:00",
-          "message": "refactor(motion): separate paired authority from external submissions\n"
-        },
-        {
-          "sha": "bb9b7f9335c77d59c24f75e4f057879eb1b8ce34",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:38:22-07:00",
-          "message": "feat(motion): resolve each reciprocal impulse before independent flight\n"
-        },
-        {
-          "sha": "5d6006c14cdeb0d0a24669c48ca6d3e6d22bd89f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:29:20-07:00",
-          "message": "refactor(motion): centralize exact length comparisons and projections\n"
-        },
-        {
-          "sha": "236db0d6a4849c5fe2116e91a94f528c96929cd9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:27:19-07:00",
-          "message": "refactor(motion): share position traversal across storage, flight and search\n"
-        },
-        {
-          "sha": "24373b870c67d2243a414ad06846b746c7e0c2c3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:25:01-07:00",
-          "message": "feat(motion): select distinct nearby pairs in a fixed reading\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "dba6a480834fd85367e1c9e89cad5e04a88859fb",
-      "timestamp": "2026-12-30T09:29:53.769Z",
+      "sha": "c0b2bedd92ca86d0850fecb29b9602fd30ebc33c",
+      "timestamp": "2026-12-30T09:39:20.703Z",
       "commits": [
         {
-          "sha": "dba6a480834fd85367e1c9e89cad5e04a88859fb",
+          "sha": "c0b2bedd92ca86d0850fecb29b9602fd30ebc33c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:26:56-07:00",
-          "message": "fix(settings): show appearance changes on the live bar without duplicate previews (#1384)\n\n* fix(settings): show appearance changes on the live bar without duplicate previews\n\n* chore(settings): regenerate the renderer parser after removing preview metadata"
+          "timestamp": "2026-12-30T02:36:52-07:00",
+          "message": "feat(motion): exchange signed impulses between live grain pairs (#1385)\n\n* feat(motion): select distinct nearby pairs in a fixed reading\n\n* refactor(motion): share position traversal across storage, flight and search\n\n* refactor(motion): centralize exact length comparisons and projections\n\n* feat(motion): resolve each reciprocal impulse before independent flight\n\n* refactor(motion): separate paired authority from external submissions\n\n* refactor(motion): resolve signed inputs before integrating flight\n\n* fix(motion): preserve momentum residuals and synchronous input validation\n\n* test(motion): retry refused validation using owed host time"
         }
       ]
     },
