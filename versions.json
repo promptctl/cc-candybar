@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b7b6f75a15dbe6c60b0ad3ce3a321aa90cfedc9d",
-      "timestamp": "2026-12-30T23:28:00.209Z",
-      "commits": [
-        {
-          "sha": "b7b6f75a15dbe6c60b0ad3ce3a321aa90cfedc9d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T23:23:32Z",
-          "message": "chore(release): set `package.json` to 1.427.0\n\n## [1.427.0](https://github.com/promptctl/cc-candybar/compare/v1.426.0...v1.427.0) (2026-12-30)\n\n### Features\n\n* **motion:** Run the integrated Lantern Relay press ([#1415](https://github.com/promptctl/cc-candybar/issues/1415)) ([8ca0eac](https://github.com/promptctl/cc-candybar/commit/8ca0eacc891928b7a3750a4511bf26978a485c84))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1416",
       "ref": "refs/pull/1416/merge",
-      "sha": "a51de678facbd5e226b972f7ae6e3f806c7613bc",
-      "timestamp": "2026-12-30T23:17:11.130Z",
+      "sha": "f663af175e62bbfeebc59401581f545b6d060ae0",
+      "timestamp": "2026-12-30T23:30:11.977Z",
       "commits": [
         {
-          "sha": "a51de678facbd5e226b972f7ae6e3f806c7613bc",
+          "sha": "f663af175e62bbfeebc59401581f545b6d060ae0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T16:14:45-07:00",
-          "message": "Merge d058873ed2d33e92a722a3826edbcfe977bd4e78 into 1815853e143f017735d38e1305c76b6f37e2849f\n"
+          "timestamp": "2026-12-30T23:23:47Z",
+          "message": "Merge 2d33e5165c42ec6429134385b7ea8b36d786a4c9 into b7b6f75a15dbe6c60b0ad3ce3a321aa90cfedc9d\n"
+        },
+        {
+          "sha": "2d33e5165c42ec6429134385b7ea8b36d786a4c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:21:14-07:00",
+          "message": "Preserve signed incidence at grazing angles\n"
+        },
+        {
+          "sha": "0d31d10773ca6455da315c0cb03ef4322c16331e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:17:38-07:00",
+          "message": "Merge commit '8ca0eacc891928b7a3750a4511bf26978a485c84' into motion/glasswing-reflection\n"
         },
         {
           "sha": "d058873ed2d33e92a722a3826edbcfe977bd4e78",
@@ -56,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T16:06:29-07:00",
           "message": "feat(motion): measure reflection from a coated print\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b7b6f75a15dbe6c60b0ad3ce3a321aa90cfedc9d",
+      "timestamp": "2026-12-30T23:28:00.209Z",
+      "commits": [
+        {
+          "sha": "b7b6f75a15dbe6c60b0ad3ce3a321aa90cfedc9d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T23:23:32Z",
+          "message": "chore(release): set `package.json` to 1.427.0\n\n## [1.427.0](https://github.com/promptctl/cc-candybar/compare/v1.426.0...v1.427.0) (2026-12-30)\n\n### Features\n\n* **motion:** Run the integrated Lantern Relay press ([#1415](https://github.com/promptctl/cc-candybar/issues/1415)) ([8ca0eac](https://github.com/promptctl/cc-candybar/commit/8ca0eacc891928b7a3750a4511bf26978a485c84))\n"
         }
       ]
     },
