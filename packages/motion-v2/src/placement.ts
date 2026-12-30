@@ -3,6 +3,11 @@ import { capturePoint } from "./geometry.js";
 import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
 import { capture, scalePoint, translate } from "./planar.js";
+import {
+  directionalSource,
+  unitBearing,
+  type DirectionalSource,
+} from "./source.js";
 
 function rotated(
   at: { readonly x: number; readonly y: number },
@@ -124,6 +129,21 @@ export function worldPoint<const P extends Centre & Orientation<symbol>>(
 ): Point<"world"> {
   requireLocal(pose, point.frame);
   return placed(pose, point);
+}
+
+export function mountedSource<const P extends Centre & Orientation<symbol>>(
+  { id, x, y, angle }: P,
+  { at, forward }: DirectionalSource<Local<NoInfer<P["id"]>>>,
+): DirectionalSource<"world"> {
+  if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
+  const origin = worldPoint({ id, x, y, angle }, at);
+  const scale = Math.max(Math.abs(forward[0]), Math.abs(forward[1]));
+  const [dx, dy] =
+    scale < 2 ** -1022 || scale > Number.MAX_VALUE / 4
+      ? unitBearing(forward)
+      : forward;
+  const bearing = rotated({ x: dx, y: dy }, angle);
+  return directionalSource(origin, [bearing.x, bearing.y]);
 }
 
 // Keep a carried offset relative, even when adding it to a distant

@@ -77,6 +77,32 @@ export function squaredLength(x: bigint, y: bigint) {
   return x * x + y * y;
 }
 
+// Compare the signed cosine without rounding a normalized vector or
+// subtracting the original coordinates in floating point.
+export function insideCone(
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  minimum: number,
+) {
+  const [a, b] = components(dx, dy);
+  const [cutoff, scale] = fraction(minimum);
+  const bearing = squaredLength(a, b);
+  return (u: number, v: number) => {
+    if (u === x && v === y) return false;
+    const shift = Math.max(bits(x), bits(y), bits(u), bits(v));
+    const p = integer(u, shift) - integer(x, shift);
+    const q = integer(v, shift) - integer(y, shift);
+    const dot = p * a + q * b;
+    if (dot === 0n) return cutoff < 0n;
+    if (dot > 0n !== cutoff >= 0n) return dot > 0n;
+    const projected = (dot * scale) ** 2n;
+    const required = cutoff ** 2n * bearing * squaredLength(p, q);
+    return dot > 0n ? projected > required : projected < required;
+  };
+}
+
 // The axis has nonzero length. Its coordinate scale cancels exactly.
 // Round the magnitude only once, including when components oppose.
 export function projection(x: number, y: number, dx: number, dy: number) {
