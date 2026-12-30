@@ -130,7 +130,7 @@ export type BodyEdit<S extends symbol = symbol> =
     }
   | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
   | { readonly kind: "remove"; readonly id: BodyId<S> }
-  | { readonly kind: "add"; readonly body: MechanicalBody }
+  | { readonly kind: "add"; readonly body: Body }
   | { readonly kind: "replace"; readonly id: BodyId<S>; readonly body: Body };
 export interface Assembly<S extends symbol = symbol> {
   readonly solver?: S;
@@ -367,17 +367,11 @@ function populate(
               .setLinvel(finite(motion.vx ?? 0), finite(motion.vy ?? 0))
               .setAngvel(finite(motion.spin ?? 0));
       desc.setTranslation(finite(x), finite(y)).setRotation(finite(angle));
-      if (motion.kind === "dynamic with mass") {
-        const { mass, inertia } = motion.massProperties;
-        desc.setAdditionalMassProperties(
-          inertial(mass),
-          { x: 0, y: 0 },
-          inertial(inertia),
-        );
-      }
-      const body = changes.local(
-        addBody(desc, shape, motion.kind === "dynamic with mass"),
-      );
+      const authored =
+        motion.kind === "dynamic with mass"
+          ? nativeMass(motion.massProperties, { x: 0, y: 0 })
+          : undefined;
+      const body = changes.local(addBody(desc, shape, authored));
       const dynamic = motion.kind !== "fixed";
       const live = bodies.add({ key, handle: body.handle, dynamic, profile });
       const poses = dynamic ? current.moving : current.still;
@@ -391,15 +385,37 @@ function populate(
 
 type AssemblyState = ReturnType<typeof frame>;
 type Initialization = (changes: Mutations) => Configuration;
+function nativeMass(
+  { mass, inertia }: MassProperties,
+  centre: { readonly x: number; readonly y: number },
+) {
+  return {
+    mass: inertial(mass),
+    inertia: inertial(inertia),
+    centre: { x: finite(centre.x), y: finite(centre.y) },
+  };
+}
+
+// [LAW:single-enforcer] The zero-density collider remains the shape
+// witness. Both authored and reassigned inertia are ready to read after
+// this same native operation.
+function installMass(
+  body: R.RigidBody,
+  mass: ReturnType<typeof nativeMass>,
+  wakes: boolean,
+) {
+  body.setAdditionalMassProperties(mass.mass, mass.centre, mass.inertia, wakes);
+  body.recomputeMassPropertiesFromColliders();
+}
 function addBody(
   desc: R.RigidBodyDesc,
   shape: R.ColliderDesc,
-  prescribedMass: boolean,
+  authored?: ReturnType<typeof nativeMass>,
 ) {
   return (world: R.World) => {
     const body = world.createRigidBody(desc);
     world.createCollider(shape, body);
-    if (prescribedMass) body.recomputeMassPropertiesFromColliders();
+    if (authored) installMass(body, authored, false);
     return body;
   };
 }
@@ -598,7 +614,7 @@ function amend(
       return draft.current;
     };
   }
-  function place(body: MechanicalBody, removed?: BodyId) {
+  function place(body: Body, removed?: BodyId) {
     const key = body.id;
     const occupant = bodies.member(key);
     if (typeof key !== "symbol" || (occupant && occupant !== removed))
@@ -788,9 +804,7 @@ function forecastReception(
 }
 
 function reweight(handle: number, change: ReturnType<typeof collected>) {
-  const mass = inertial(change.mass);
-  const inertia = inertial(change.inertia);
-  const centre = { x: finite(change.centre.x), y: finite(change.centre.y) };
+  const mass = nativeMass(change, change.centre);
   const velocity = {
     x: finite(change.velocity.x),
     y: finite(change.velocity.y),
@@ -800,8 +814,7 @@ function reweight(handle: number, change: ReturnType<typeof collected>) {
   return (world: R.World) => {
     const receiver = world.getRigidBody(handle);
     receiver.collider(0).setDensity(0);
-    receiver.setAdditionalMassProperties(mass, centre, inertia, true);
-    receiver.recomputeMassPropertiesFromColliders();
+    installMass(receiver, mass, true);
     receiver.setLinvel(velocity, true);
     receiver.setAngvel(spin, true);
     return receiver;

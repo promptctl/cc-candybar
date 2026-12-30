@@ -336,3 +336,55 @@ if (
 )
   throw Error("an unrepresentable mass sum entered the inbox");
 result(enormous.dispose());
+
+// The same receiver can collect again. Its previously accepted mass and
+// central inertia must participate once in the next combined result.
+const relay = createTimedWorld(Symbol("two parcels"), {
+  unit: "simulation ms",
+  value: 100,
+});
+const laterName = Symbol("later parcel");
+const [route, , inbox] = result(
+  relay.edit((d) =>
+    assemblyWithReception(d, R, {
+      gravity: { x: 0, y: 0 },
+      bodies: [
+        box(donorName, -0.3, 0, 2),
+        box(receiverName, 0, 0),
+        box(laterName, -0.5, 0, 3),
+      ],
+    }),
+  ),
+);
+const initial = result(relay.read(route));
+const retained = initial.member(receiverName)!;
+for (const name of [donorName, laterName]) {
+  const parcel = initial.member(name)!;
+  const receive = reception({
+    parcel,
+    pickup: retained,
+    action: { kind: "collect" },
+  });
+  result(
+    relay.edit((d) =>
+      d.submit(inbox, "arriving parcel", receive, captureReception),
+    ),
+  );
+  result(relay.time.advance(1));
+  const reading = result(relay.read(route));
+  if (
+    reading.reception(receive)?.kind !== "collected" ||
+    reading.member(receiverName) !== retained ||
+    reading.get(parcel)
+  )
+    throw Error(
+      "the receiver did not keep its lifetime across both collections",
+    );
+}
+const combined = result(relay.read(route)).get(retained)!;
+near(combined.mass!.mass, 3);
+near(combined.mass!.inertia, 0.756666667);
+near(combined.mass!.centre.x, -0.066666667);
+near(combined.vx, 5 / 3);
+near(combined.spin, 0);
+result(relay.dispose());
