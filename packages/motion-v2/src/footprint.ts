@@ -1,9 +1,4 @@
-import {
-  arrangeRims,
-  fragments,
-  occupiedSides,
-  type Span,
-} from "./arrangement.js";
+import { arrangeRims, fragments, readSides, type Span } from "./arrangement.js";
 import { common, coordinates } from "./planar.js";
 import { measuredArea, type Region, type RimEdge } from "./region.js";
 
@@ -17,6 +12,12 @@ export interface FootprintCoverage<Id extends symbol> {
   readonly touching: readonly Id[];
   readonly blockedArea: () => number;
 }
+
+const clear: FootprintCoverage<never> = Object.freeze({
+  overlapping: Object.freeze([]),
+  touching: Object.freeze([]),
+  blockedArea: () => 0,
+});
 
 interface Bounds {
   readonly left: number;
@@ -86,23 +87,21 @@ export function footprintCoverage<R extends symbol, Id extends symbol>(
     selected.push({ id, region });
   }
 
-  const work = arrangeRims<R>();
+  if (!selected.length) return clear;
   const footprintBounds = bounds(footprint);
+  const candidates = selected.flatMap(({ id, region }) => {
+    const limits = bounds(region);
+    return apart(footprintBounds, limits) ? [] : [{ id, region, limits }];
+  });
+  if (!candidates.length) return clear;
+
+  const work = arrangeRims<R>();
   const stock = Symbol("footprint");
   const wall = work.capture<symbol>(footprint, () => stock);
-  const nearby = selected.flatMap(({ id, region }) => {
-    const limits = bounds(region);
-    return apart(footprintBounds, limits)
-      ? []
-      : [
-          {
-            id,
-            region,
-            limits,
-            walls: work.capture<symbol>(region, () => id),
-          },
-        ];
-  });
+  const nearby = candidates.map((entry) => ({
+    ...entry,
+    walls: work.capture<symbol>(entry.region, () => entry.id),
+  }));
 
   const contact = new Set<Id>();
   for (const [index, object] of nearby.entries()) {
@@ -131,12 +130,13 @@ export function footprintCoverage<R extends symbol, Id extends symbol>(
   const overlaps = new Set<Id>();
   const rim: Array<RimEdge<R>> = [];
   for (const run of runs.values()) {
-    const [left, right] = occupiedSides(footprint, run, run.sources.get(stock));
+    const sides = readSides(run);
+    const [left, right] = sides(footprint, run.sources.get(stock));
     if (!left && !right) continue;
     let coveredLeft = false,
       coveredRight = false;
     for (const { id, region } of nearby) {
-      const [a, b] = occupiedSides(region, run, run.sources.get(id));
+      const [a, b] = sides(region, run.sources.get(id));
       if ((left && a) || (right && b)) overlaps.add(id);
       coveredLeft ||= left && a;
       coveredRight ||= right && b;

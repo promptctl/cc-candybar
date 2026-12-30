@@ -94,21 +94,21 @@ export function* fragments<R extends symbol, O>(
   }
 }
 
-// A selected source wall fixes one occupied side. Once split at every
-// meeting, an open span without that wall has one occupancy on both sides.
-export function occupiedSides<R extends symbol>(
-  region: Region<R>,
-  span: Span<R>,
-  forward: boolean | undefined,
-) {
-  if (forward !== undefined) return [forward, !forward] as const;
-  const mid = linearCombination(
-    region.representation,
-    span.start.point,
-    [1n, 2n],
-    span.end.point,
-    [1n, 2n],
-  );
-  const covered = locate(region, mid) === "material";
-  return [covered, covered] as const;
+// A source wall fixes one occupied side. Any other source can sample
+// the same exact open-span point, since every meeting is already split.
+export function readSides<R extends symbol>(span: Span<R>) {
+  const { start, end } = span;
+  let midpoint: Point<R> | undefined;
+  return (region: Region<R>, forward: boolean | undefined) => {
+    if (forward !== undefined) return [forward, !forward] as const;
+    midpoint ??= linearCombination(
+      start.point.frame,
+      start.point,
+      [1n, 2n],
+      end.point,
+      [1n, 2n],
+    );
+    const covered = locate(region, midpoint) === "material";
+    return [covered, covered] as const;
+  };
 }

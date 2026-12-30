@@ -5,7 +5,7 @@ import { Region, type RimEdge } from "./region.js";
 import {
   arrangeRims,
   fragments,
-  occupiedSides,
+  readSides,
   type OrientedOrigin,
   type Span,
   type Wall,
@@ -107,8 +107,9 @@ function combinedRim<R extends symbol>(
   run: Run<R>,
   rule: MaterialRule,
 ): DirectedRun<R> | undefined {
-  const [aLeft, aRight] = occupiedSides(a, run, run.left?.forward);
-  const [bLeft, bRight] = occupiedSides(b, run, run.right?.forward);
+  const sides = readSides(run);
+  const [aLeft, aRight] = sides(a, run.left?.forward);
+  const [bLeft, bRight] = sides(b, run.right?.forward);
   const forward = rule.keeps(aLeft, bLeft);
   if (forward === rule.keeps(aRight, bRight)) return undefined;
   const origins: RimOrigins<R> = run.left
