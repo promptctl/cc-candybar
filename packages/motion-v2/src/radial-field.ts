@@ -1,6 +1,7 @@
 import { inUnit, type Point, type Quantity, type Tick } from "./description.js";
 import type { Field } from "./field.js";
 import { captureWorldPoint } from "./physical-point.js";
+import { divideBySquare } from "./binary.js";
 
 export type DistanceLaw<Sample> = (
   distance: Quantity<"m">,
@@ -33,8 +34,7 @@ export function inverseSquare(
   return (distance) => {
     const r = inUnit("m", distance);
     if (r <= 0) throw RangeError("inverse square requires positive distance");
-    // Division in two steps keeps a representable reading when r² underflows.
-    const value = watts / r / r;
+    const value = divideBySquare(watts, r);
     if (!Number.isFinite(value)) throw RangeError("unrepresentable irradiance");
     return { unit: "W/m²", value };
   };

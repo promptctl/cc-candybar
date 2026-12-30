@@ -1,7 +1,9 @@
 import {
   createTimedWorld,
+  directionalSource,
   inverseSquare,
   materialFrame,
+  mountedSource,
   radialField,
   sampleField,
   type DistanceLaw,
@@ -97,5 +99,18 @@ check(
   physical.world(mark(8), pose),
 );
 
+const arm = Symbol("lamp arm");
+const head = mountedSource(
+  { id: arm, x: -1, y: 2, angle: Math.PI / 2 },
+  directionalSource({ frame: { local: arm } as const, x: 1, y: 0 }, [1, 0]),
+);
+check(head.at, point(-1, 4), point(-1, 5));
+
 const tiny = radialField(point(0, 0), inverseSquare(watts(1e-300)));
 equal(sampleField(tiny, point(1e-200, 0), tick(0)).value, 1e100);
+const exactOrigin = point(0, 0);
+const minimum = Number.MIN_VALUE;
+const dim = radialField(exactOrigin, inverseSquare(watts(minimum)));
+const stronger = radialField(exactOrigin, inverseSquare(watts(3 * minimum)));
+equal(sampleField(dim, point(1.5, 0), tick(0)).value, 0);
+equal(sampleField(stronger, point(2.125, 0), tick(0)).value, minimum);
