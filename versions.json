@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1394",
+      "ref": "refs/pull/1394/merge",
+      "sha": "250c011f24fd919560cd5ac81ae395282cf11e93",
+      "timestamp": "2026-12-30T14:01:19.345Z",
+      "commits": [
+        {
+          "sha": "250c011f24fd919560cd5ac81ae395282cf11e93",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:58:20-07:00",
+          "message": "Merge 058fc6c665f796da1901d2b450a5edbcc35d7d7b into 4e09cc6cd7cb76f6d10233308208f59be9173e66\n"
+        },
+        {
+          "sha": "058fc6c665f796da1901d2b450a5edbcc35d7d7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:57:54-07:00",
+          "message": "refactor(motion): publish the shared Glasswing pane study\n"
+        },
+        {
+          "sha": "b7387dd3bc099fbe79709767433ebb8c90bdf7b6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:52:39-07:00",
+          "message": "refactor(motion): carry one oriented contour span across consumers\n"
+        },
+        {
+          "sha": "f06613f3cb21c64dc7286fcb47e46d6759010511",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:49:43-07:00",
+          "message": "feat(motion): retain every exactly nearest rim witness\n"
+        },
+        {
+          "sha": "477ad16bdc85a0743d770dfce123469777690e86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:45:03-07:00",
+          "message": "refactor(motion): round selected material coordinates once\n"
+        },
+        {
+          "sha": "9e5cd019e53775c913ba76df2c704fec818391d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:43:13-07:00",
+          "message": "refactor(motion): share traversal of actual material walls\n"
+        },
+        {
+          "sha": "4486943444de9243de0406099f72c7090878e572",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:40:49-07:00",
+          "message": "feat(motion): measure signed distance to the material rim\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1393",
       "ref": "refs/pull/1393/merge",
       "sha": "242e054908df98366f1632dbb1bbf476d5adb7d1",
