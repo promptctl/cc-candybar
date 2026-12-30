@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589",
+      "timestamp": "2026-12-30T19:59:31.616Z",
+      "commits": [
+        {
+          "sha": "5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:55:59-07:00",
+          "message": "feat(motion): sample a planar frame along a closed rail (#1407)\n\n* feat(motion): sample a planar frame along a closed rail\n\n* refactor(motion): measure authored path sections in one traversal\n\n* refactor(motion): bound exact sample placement in the span"
+        }
+      ]
+    },
+    {
       "version": "pr-1406",
       "ref": "refs/pull/1406/merge",
       "sha": "b877b60ccda1e3194c76896ec7ec4c57a2d97e73",
@@ -55,64 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T12:28:46-07:00",
           "message": "feat(motion): sample Glasswing magnetic vectors in world axes\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1407",
-      "ref": "refs/pull/1407/merge",
-      "sha": "e6ac9bee00d57a84be8c966b01cb71efdec73fcf",
-      "timestamp": "2026-12-30T19:48:37.253Z",
-      "commits": [
-        {
-          "sha": "e6ac9bee00d57a84be8c966b01cb71efdec73fcf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:45:22-07:00",
-          "message": "Merge e5547649d241d85302d8647380132977d54caed0 into bfad5369aeae0fa495dbdc923d92e71b41d566e8\n"
-        },
-        {
-          "sha": "e5547649d241d85302d8647380132977d54caed0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:42:42-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-rail\n"
-        },
-        {
-          "sha": "a63d92def2ce992959dfa3e78d3eb2d55b3a0c12",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:42:42-07:00",
-          "message": "refactor(motion): bound exact sample placement in the span\n"
-        },
-        {
-          "sha": "882beca9812958ebc26c3ef518ae7426d17edf35",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:41:52-07:00",
-          "message": "refactor(motion): measure authored path sections in one traversal\n"
-        },
-        {
-          "sha": "e867267bad7b97c7b25cb7bd3dedea5f99fb41e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:39:03-07:00",
-          "message": "feat(motion): sample a planar frame along a closed rail\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "bfad5369aeae0fa495dbdc923d92e71b41d566e8",
-      "timestamp": "2026-12-30T19:42:08.264Z",
-      "commits": [
-        {
-          "sha": "bfad5369aeae0fa495dbdc923d92e71b41d566e8",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T19:38:28Z",
-          "message": "chore(release): set `package.json` to 1.418.0\n\n## [1.418.0](https://github.com/promptctl/cc-candybar/compare/v1.417.0...v1.418.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample an authored path by travelled distance ([#1405](https://github.com/promptctl/cc-candybar/issues/1405)) ([bf67583](https://github.com/promptctl/cc-candybar/commit/bf67583cdb06d143e67536728a38568337c1ec90))\n"
         }
       ]
     },
