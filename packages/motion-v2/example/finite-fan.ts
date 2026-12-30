@@ -16,8 +16,8 @@ import { guidedBody, copyLoad, drag, type Load } from "./solar-mechanics.js";
 import { point, tick } from "./source-field.js";
 
 const reach = { unit: "m", value: 1.5 } as const;
-export const speed = (value: number) => ({ unit: "m/s", value }) as const;
-export function wind(x: number, v = 3.5) {
+const speed = (value: number) => ({ unit: "m/s", value }) as const;
+function wind(x: number, v = 3.5) {
   return parallelFan(
     directionalSource(point(x, 0), [1, 0]),
     0.9,
@@ -97,6 +97,7 @@ function flight(branch: "clean" | "refused" | "cross") {
     ),
   );
   let neighbourReads = 0;
+  let proposedMotion: Motion | undefined;
   const reading = result(
     w.install<Reading | undefined>(
       {
@@ -121,6 +122,7 @@ function flight(branch: "clean" | "refused" | "cross") {
               x: prior.x + dt * (prior.v + dv / 2),
               v: prior.v + dv,
             });
+            proposedMotion = next;
             return {
               next,
               output: [next],
@@ -254,6 +256,8 @@ function flight(branch: "clean" | "refused" | "cross") {
       missed.transfers.length ||
       !proposed ||
       proposed.wind ||
+      proposedMotion?.x !== 1.671875 ||
+      proposedMotion.v !== 1.75 ||
       result(w.read(neighbour)) !== neighbourBefore ||
       sample() !== before ||
       pose() !== at ||

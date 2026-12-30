@@ -869,6 +869,21 @@ and solved end of an interval. A refused solve leaves the previous
 reading available for observation. The same `Field` contract serves
 irradiance in `example/sunshine.ts` and speed in `example/drag.ts`.
 
+## Set falloff and reach independently
+
+`radialField` measures distance from a world point and hands metres and
+the requested tick to an authored law. `inverseSquare` takes radiant
+intensity in W/sr and returns normal-incidence irradiance in W/m².
+`example/distance-light.ts` compares the ideal lamp with a separate
+law defined at the origin and uses the existing pressure receiver.
+
+`parallelFan` has a strict radial reach and a strict cone cutoff.
+It returns a parallel velocity inside its domain and an absent sample
+outside. `example/finite-fan.ts` selects the sample at the start of an
+interval, ahead of the receiving body's motion. `example/gust-clock.ts`
+shows an authored deadline for a co-moving fan and the difference between
+withdrawn wind and present air at zero speed.
+
 ## Report a solved exchange
 
 A joint solver that has already integrated an impulse returns its outputs
