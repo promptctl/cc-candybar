@@ -33,6 +33,19 @@ run("npm", "--prefix", "packages/motion-v2", "run", "study");
 for (const [suite, directory] of [["demo", "studies/examples/app"], ["study", "studies/interactions/build"]])
   run("npm", "--prefix", "packages/motion-v2", "run", suite + ":bundle", "--",
     "--minify", "--outdir=" + output(directory));
+// Bundle catalogue-owned clients alongside their pages. Clients sharing a
+// destination directory can also share content-addressed dependencies.
+const clients = new Map();
+for (const entry of entries) {
+  if (!("entryPoint" in entry)) continue;
+  const folder = path.posix.dirname(entry.href.split(/[?#]/)[0]);
+  const outdir = output(path.posix.join(folder, "app"));
+  if (!clients.has(outdir)) clients.set(outdir, new Set());
+  clients.get(outdir).add(entry.entryPoint);
+}
+for (const [outdir, entryPoints] of clients)
+  await build({ entryPoints: [...entryPoints], outdir, bundle: true, splitting: true, format: "esm", minify: true });
+
 run(process.execPath, "docs/design/probes/split-star/build.mjs", output("split-star.html"));
 run("npm", "--prefix", "docs/design/probes/salva", "run", "build");
 run(process.execPath, "--require", "./scripts/lib/version-stamp.cjs", "--import", "tsx", "proto-looks/render.ts");

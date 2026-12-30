@@ -1,3 +1,13 @@
+## [1.409.0](https://github.com/promptctl/cc-candybar/compare/v1.408.0...v1.409.0) (2026-12-30)
+
+### Features
+
+* **site:** publish every CandyMotion study and renderer demo from the guide ([#1391](https://github.com/promptctl/cc-candybar/issues/1391)) ([e7ff0d7](https://github.com/promptctl/cc-candybar/commit/e7ff0d76febb087f292c2ba4e6d044d3abdf3226))
+
+### Bug Fixes
+
+* **webkit:** release bar memory during sustained use ([426753c](https://github.com/promptctl/cc-candybar/commit/426753c6340e71a1fd5a3b437b24f627f6d2468f))
+
 ## [1.408.0](https://github.com/promptctl/cc-candybar/compare/v1.407.0...v1.408.0) (2026-12-30)
 
 ### Features

@@ -1,15 +1,13 @@
 import type { Point } from "./description.js";
-import { edges, type Region } from "./region.js";
+import { rimEdges, type Region, type RimEdge } from "./region.js";
 import { order, vertical, turn } from "./planar.js";
 
 type Column<S extends symbol> = Array<Point<S>>;
 const horizontal = (a: Point<symbol>, b: Point<symbol>) => order("x", a, b);
 const height = (a: Point<symbol>, b: Point<symbol>) => order("y", a, b);
-function stations<S extends symbol>(region: Region<S>) {
+function stations<S extends symbol>(corners: Column<S>) {
   const result: Array<Column<S>> = [];
-  for (const v of region.contours
-    .flat()
-    .sort((a, b) => horizontal(a, b) || height(a, b))) {
+  for (const v of corners.sort((a, b) => horizontal(a, b) || height(a, b))) {
     const last = result.at(-1);
     if (!last || horizontal(last[0]!, v)) result.push([v]);
     else last.push(v);
@@ -32,42 +30,43 @@ function section<S extends symbol>(
   ];
 }
 
-type Wall<S extends symbol> = readonly [Point<S>, Point<S>];
 interface Strip<S extends symbol> {
-  low: Wall<S>;
-  high: Wall<S>;
+  low: RimEdge<S>;
+  high: RimEdge<S>;
   left: Column<S>;
   right: Column<S>;
 }
 
 // Both walls run towards +x and overlap in x. At the later start
 // their order is fixed, even if they share the earlier endpoint.
-function below(a: Wall<symbol>, b: Wall<symbol>): number {
-  if (horizontal(a[0], b[0]) > 0) return -below(b, a);
-  return -turn(...a, b[0]) || -turn(...a, b[1]);
+function below(a: RimEdge<symbol>, b: RimEdge<symbol>): number {
+  if (horizontal(a.start, b.start) > 0) return -below(b, a);
+  return -turn(a.start, a.end, b.start) || -turn(a.start, a.end, b.end);
 }
 
 // [LAW:one-source-of-truth] Only an actual change in a bounding edge
 // creates a vertical split. A faraway tooth need not split its neighbours.
 export function partition<S extends symbol>(region: Region<S>) {
-  const walls: Array<Wall<S>> = [];
+  const walls: Array<RimEdge<S>> = [];
+  const corners: Column<S> = [];
   let orthogonal = true;
-  for (const loop of region.contours)
-    for (const [a, b] of edges(loop)) {
-      const sign = horizontal(a, b);
-      if (!sign) continue;
-      if (height(a, b)) orthogonal = false;
-      walls.push(sign < 0 ? [a, b] : [b, a]);
-    }
-  const columns = stations(region),
+  for (const wall of rimEdges(region)) {
+    const { start: a, end: b } = wall;
+    corners.push(a);
+    const sign = horizontal(a, b);
+    if (!sign) continue;
+    if (height(a, b)) orthogonal = false;
+    walls.push(sign < 0 ? wall : { start: b, end: a });
+  }
+  const columns = stations(corners),
     strips: Array<Strip<S>> = [];
-  const latest = new Map<Wall<S>, Strip<S>>();
+  const latest = new Map<RimEdge<S>, Strip<S>>();
   for (let i = 1; i < columns.length; i++) {
     const left = columns[i - 1]!,
       right = columns[i]!;
     const hits = walls
       .filter(
-        ([start, end]) =>
+        ({ start, end }) =>
           horizontal(start, left[0]!) <= 0 && horizontal(end, right[0]!) >= 0,
       )
       .sort(below);
@@ -95,20 +94,23 @@ export function partition<S extends symbol>(region: Region<S>) {
 // can run past the end of this strip, e.g. above or below an opening.
 function* rectangles<S extends symbol>(strips: Iterable<Strip<S>>) {
   for (const { left, right, low, high } of strips)
-    yield [vertical(...low, left[0]!), vertical(...high, right[0]!)] as const;
+    yield [
+      vertical(low.start, low.end, left[0]!),
+      vertical(high.start, high.end, right[0]!),
+    ] as const;
 }
 
 function* sides<S extends symbol>(strips: Iterable<Strip<S>>) {
   for (const { left, right, low, high } of strips) {
     const west = section(
       left,
-      vertical(...low, left[0]!),
-      vertical(...high, left[0]!),
+      vertical(low.start, low.end, left[0]!),
+      vertical(high.start, high.end, left[0]!),
     );
     const east = section(
       right,
-      vertical(...low, right[0]!),
-      vertical(...high, right[0]!),
+      vertical(low.start, low.end, right[0]!),
+      vertical(high.start, high.end, right[0]!),
     );
     yield [west, east] as const;
   }

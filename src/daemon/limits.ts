@@ -4,11 +4,14 @@ import v8 from "node:v8";
 import type { Kernel } from "../proc/kernel.js";
 import { type DaemonLogger } from "../utils/logger";
 import {
+  captureMemoryReport,
   chargeProbe,
   type ReadProcess,
-  memoryReport,
-  platformProbes,
   type ChargeProbe,
+  type SampledCharge,
+  totalCharge,
+  webkitMembers,
+  webkitServiceName,
 } from "./memory-report";
 import {
   type BreachedProcess,
@@ -214,7 +217,7 @@ export interface LimitsDeps {
   // The platform's own attribution of a process's resident memory, as text.
   // Total by contract (src/daemon/memory-report.ts): it reports which probe
   // could not answer rather than throwing, because the breach is under way.
-  captureMemoryReport: (pid: number) => Promise<string>;
+  captureMemoryReport: (pid: number, sample: SampledCharge) => Promise<string>;
   writeMemoryReport: (filePath: string, text: string) => void;
   writeHeapSnapshot: (filePath: string) => string;
   // What the log holds, written before the loop blocks (log.ts).
@@ -360,11 +363,12 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
     const chargeOf = await deps.memoryCharge(judged);
     const read = judged.map((process) => {
       const before = latest.get(process.key)?.gap ?? 0;
+      const sample = chargeOf(process);
       const reading: Checked = {
-        charge: readCharge(chargeOf(process), before),
+        charge: readCharge(totalCharge(sample), before),
         usage: process.usage,
       };
-      return { process, reading, gap: gapOf(reading, before) };
+      return { process, reading, sample, gap: gapOf(reading, before) };
     });
     const at = deps.clock.monotonic();
     latest = new Map(
@@ -378,11 +382,11 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
     deps.log("info", eventLine("memory", readingFields(read, limit)));
     // An unread charge has nothing to judge, and its line says why. Each
     // breach awaits seconds of writes, so the disarm is read before each.
-    for (const { process, reading } of read) {
+    for (const { process, reading, sample } of read) {
       if (disarmed) return false;
       const { charge } = reading;
       if (charge.kind === "unread" || judgedBytes(charge) <= limit) continue;
-      const ended = await breach(process, charge, reading.usage);
+      const ended = await breach(process, charge, reading.usage, sample);
       if (ended === "daemon") {
         triggered = true;
         return true;
@@ -397,6 +401,7 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
     judged: Judged,
     charge: JudgedCharge,
     usage: OwnUsage,
+    sample: SampledCharge,
   ): Promise<Ended | null> {
     const who = processWords(judged.process);
     const why = breachWords(charge, limit);
@@ -415,7 +420,7 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
     // where the post-mortem will look for it.
     await attempt(deps.log, `${who} memory report`, async () => {
       const file = artifactFile(deps.snapshotDir, "memoryReport", identity);
-      const report = await deps.captureMemoryReport(judged.pid);
+      const report = await deps.captureMemoryReport(judged.pid, sample);
       if (disarmed) return;
       deps.writeMemoryReport(file, report);
       deps.log("info", `memory report written: ${file}`);
@@ -525,33 +530,55 @@ function processWords(process: BreachedProcess): string {
 
 // The per-reading log line's fields: the limit, then each process's.
 function readingFields(
-  read: ReadonlyArray<{ readonly process: Judged; readonly reading: Checked }>,
+  read: ReadonlyArray<{
+    readonly process: Judged;
+    readonly reading: Checked;
+    readonly sample: SampledCharge;
+  }>,
   limit: number,
 ): Field[] {
   return [
     ["limit", `${mb(limit)}MB`],
-    ...read.flatMap(({ process, reading: { charge, usage } }): Field[] => {
-      const at = nameOf(process.process).join(".");
-      return [
-        [`${at}.pid`, String(process.pid)],
-        [`${at}.measure`, measureOf(charge)],
-        ...(charge.kind === "unread"
-          ? []
-          : ([[`${at}.charge`, `${mb(judgedBytes(charge))}MB`]] as const)),
-        ...(usage.kind === "read"
-          ? ([
-              [`${at}.rss`, `${mb(usage.sizes.rss)}MB`],
-              [`${at}.heap`, `${mb(usage.sizes.heapTotal)}MB`],
-            ] as const)
-          : []),
-        ...(charge.kind === "charged"
-          ? []
-          : ([
-              [`${at}.gap`, `${mb(charge.gap)}MB`],
-              [`${at}.unread`, charge.unread],
-            ] as const)),
-      ];
-    }),
+    ...read.flatMap(
+      ({ process, reading: { charge, usage }, sample }): Field[] => {
+        const at = nameOf(process.process).join(".");
+        return [
+          [`${at}.pid`, String(process.pid)],
+          [`${at}.measure`, measureOf(charge)],
+          ...(charge.kind === "unread"
+            ? []
+            : ([[`${at}.charge`, `${mb(judgedBytes(charge))}MB`]] as const)),
+          ...(sample.kind === "webkit"
+            ? ([
+                [
+                  `${at}.members`,
+                  sample.members
+                    .map((member) => {
+                      const name =
+                        "instance" in member
+                          ? webkitServiceName(member.instance)
+                          : "helper";
+                      return `${name}[${member.pid}]=${mb(member.bytes)}MB`;
+                    })
+                    .join(","),
+                ],
+              ] as const)
+            : []),
+          ...(usage.kind === "read"
+            ? ([
+                [`${at}.rss`, `${mb(usage.sizes.rss)}MB`],
+                [`${at}.heap`, `${mb(usage.sizes.heapTotal)}MB`],
+              ] as const)
+            : []),
+          ...(charge.kind === "charged"
+            ? []
+            : ([
+                [`${at}.gap`, `${mb(charge.gap)}MB`],
+                [`${at}.unread`, charge.unread],
+              ] as const)),
+        ];
+      },
+    ),
   ];
 }
 
@@ -696,6 +723,7 @@ export function realLimitsDeps(
   // [LAW:one-source-of-truth] One dir backs both the new-snapshot path and the
   // listing used for rotation, so they can never read different dirs.
   const dir = owner.snapshotDir;
+  const members = webkitMembers(owner.launcher, owner.services, owner.log);
   return {
     clock: owner.clock,
     pid: process.pid,
@@ -710,11 +738,16 @@ export function realLimitsDeps(
       owner.launcher,
       process.platform,
       owner.footprint,
-      owner.services,
-      owner.log,
+      members,
     ),
-    captureMemoryReport: (pid) =>
-      memoryReport(platformProbes(owner.launcher, process.platform, pid)),
+    captureMemoryReport: (pid, charge) =>
+      captureMemoryReport(
+        owner.launcher,
+        process.platform,
+        pid,
+        charge,
+        members,
+      ),
     // 0600 like the heap snapshot v8 writes beside it: the pair shares an
     // identity, so it shares a permission — a post-mortem pair where one half is
     // world-readable and the other is not invites exactly the "is this

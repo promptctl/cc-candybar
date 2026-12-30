@@ -12,6 +12,7 @@
 import { processLauncher } from "../helpers/host";
 
 import {
+  captureMemoryReport,
   chargeProbe,
   footprintCharge,
   domainServices,
@@ -22,9 +23,14 @@ import {
   type ChargeProbe,
   type MemoryProbe,
   type ReadProcess,
+  totalCharge,
+  webkitMembers,
 } from "../../src/daemon/memory-report";
 import type { LaunchResult } from "../../src/proc/launcher";
-import type { OwnUsage } from "../../src/daemon/foundations/memory-limit";
+import type {
+  OwnUsage,
+  ProcessCharge,
+} from "../../src/daemon/foundations/memory-limit";
 
 const answering = (name: string, text: string): MemoryProbe => ({
   name,
@@ -260,12 +266,22 @@ describe("the memory charge", () => {
     ]);
   });
 
-  test("the first host charge reads physical memory directly and records unavailable probes", async()=>{
-    const launch=jest.fn();
-    const host={pid:process.pid,usage:rssOf(42)};
-    const measure=(footprint:()=>number)=>chargesOf(chargeProbe({...processLauncher,launch},"darwin",footprint),[host]);
-    expect(await measure(()=>57)).toEqual([{kind:"charged",measure:"phys_footprint",bytes:57}]);
-    expect(await measure(()=>{throw Error("no reading")})).toEqual([{kind:"stand-in",rss:42,unread:"Error: no reading"}]);
+  test("the first host charge reads physical memory directly and records unavailable probes", async () => {
+    const launch = jest.fn();
+    const host = { pid: process.pid, usage: rssOf(42) };
+    const measure = (footprint: () => number) =>
+      chargesOf(
+        chargeProbe({ ...processLauncher, launch }, "darwin", footprint),
+        [host],
+      );
+    expect(await measure(() => 57)).toEqual([
+      { kind: "charged", measure: "phys_footprint", bytes: 57 },
+    ]);
+    expect(
+      await measure(() => {
+        throw Error("no reading");
+      }),
+    ).toEqual([{ kind: "stand-in", rss: 42, unread: "Error: no reading" }]);
     expect(launch).not.toHaveBeenCalled();
   });
 
@@ -354,7 +370,7 @@ describe("WebKit memory ownership", () => {
         "}",
       ].join("\n"),
     );
-  const charge: ChargeProbe = async (processes) => (process) => {
+  const charge: ChargeProbe<ProcessCharge> = async (processes) => (process) => {
     if (!processes.some((p) => p.pid === process.pid))
       throw new Error("unknown pid");
     return {
@@ -363,14 +379,28 @@ describe("WebKit memory ownership", () => {
       bytes: process.pid * 100,
     };
   };
+  const expectedCharge = {
+    kind: "webkit",
+    members: [
+      { pid: 25, bytes: 2500 },
+      { instance: "com.apple.WebKit.Networking.A1", pid: 51, bytes: 5100 },
+      { instance: "com.apple.WebKit.GPU.A2", pid: 52, bytes: 5200 },
+      { instance: "com.apple.WebKit.WebContent.A3", pid: 53, bytes: 5300 },
+    ],
+  } as const;
   test("the native group probe charges each PID once and verifies the same services after sampling", async () => {
     const launch = jest.fn();
     const footprint = jest.fn((pid: number) => pid * 100);
     const services = jest.fn(async () => Object.fromEntries(table(53)));
-    const sample = chargeProbe({ ...processLauncher, launch }, "darwin", footprint, services);
+    const sample = chargeProbe(
+      { ...processLauncher, launch },
+      "darwin",
+      footprint,
+      webkitMembers({ ...processLauncher, launch }, services),
+    );
     const measured = await sample([helper, node]);
     expect([measured(helper), measured(node)]).toEqual([
-      { kind: "charged", measure: "webkit_phys_footprint", bytes: 18100 },
+      expectedCharge,
       { kind: "charged", measure: "phys_footprint", bytes: 2000 },
     ]);
     expect(footprint.mock.calls.flat().sort()).toEqual([20, 25, 51, 52, 53]);
@@ -383,7 +413,9 @@ describe("WebKit memory ownership", () => {
       helper,
       node,
     ]);
-    expect(measured(helper)).toEqual({
+    const group = measured(helper);
+    expect(group).toEqual(expectedCharge);
+    expect(totalCharge(group)).toEqual({
       kind: "charged",
       measure: "webkit_phys_footprint",
       bytes: 18100,
@@ -393,6 +425,47 @@ describe("WebKit memory ownership", () => {
       measure: "phys_footprint",
       bytes: 2000,
     });
+  });
+
+  test("the report preserves the breached sample if a service exits before its detailed probe", async () => {
+    const launch = jest.fn(async ({ args }): Promise<LaunchResult> => {
+      const pid = args[1];
+      return pid === "53"
+        ? {
+            ok: false,
+            reason: "non-zero",
+            exitCode: 1,
+            signal: null,
+            stdout: "",
+            stderr: "process exited",
+          }
+        : {
+            ok: true,
+            exitCode: 0,
+            stdout: `allocation categories for ${pid}`,
+            stderr: "",
+          };
+    });
+    const report = await captureMemoryReport(
+      { ...processLauncher, launch },
+      "darwin",
+      helper.pid,
+      expectedCharge,
+      async () =>
+        new Map([
+          ["com.apple.WebKit.Networking.B1", 51],
+          ["com.apple.WebKit.GPU.A2", 52],
+          ["com.apple.WebKit.WebContent.A3", 53],
+        ]),
+    );
+    expect(report).toContain("helper [25]: 2500 bytes at the limit check");
+    expect(report).toContain("Networking [51]: 5100 bytes at the limit check");
+    expect(report).toContain("GPU [52]: 5200 bytes at the limit check");
+    expect(report).toContain("allocation categories for 52");
+    expect(report).toContain("WebContent [53]: 5300 bytes at the limit check");
+    expect(report).toContain("process exited");
+    expect(report).toContain("sampled service instance no longer verified");
+    expect(launch.mock.calls.map(([{ args }]) => args[1])).not.toContain("51");
   });
   test("a replaced service, a missing charge and an unidentifiable owner cannot yield partial totals", async () => {
     const domains = [table(53), table(54)];

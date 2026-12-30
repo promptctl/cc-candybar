@@ -1347,6 +1347,24 @@ the Rapier fork.
   steps with 648 solved pair records. The refusal adds 60 native steps
   including replay. An intervening 360000 idle ticks add none.
 
+## Inspect the nearest material rim
+
+`signedDistance(region, point)` measures the nearest actual contour in its
+frame units. Material gives a negative distance. An opening or the exterior
+gives a positive distance, and the rim gives zero. The guide needs only a
+region and compatible point.
+
+Use `nearest(region, point)` when choosing an anchor needs all the witnesses.
+Its `points` contains every exactly nearest position, each with the oriented
+rim spans in `edges`. A corner can be one point with two incident spans. The
+same point also has its exact material coordinates, which a `materialFrame`
+can recover even when distinct positions round to the same displayed values.
+Choose a tie in the application according to the intended approach.
+
+The installed examples `example/rim-distance.ts` and `example/rim-nearest.ts`
+exercise the two queries. [Glasswing · Nearest rim](https://promptctl.github.io/cc-candybar/main/studies/glasswing/nearest.html)
+lets you select probes and reverse the source rows of the pane.
+
 ## Locate material in a flat part
 
 In `example/region.ts`, construct `new Region(frame, contours)` directly

@@ -492,6 +492,11 @@ export function stage(canvas: HTMLCanvasElement) {
     old?.dispose();
     live?.dispose();
     old = live = undefined;
+    globals.lightMap.value = null;
+    // [LAW:decomposition] The idle stage keeps its programs, while only
+    // an active pass owns backing buffers sized to the panel.
+    target.setSize(1, 1);
+    gpu.setSize(1, 1, false);
   }
   return {
     canvas,
@@ -518,6 +523,9 @@ export function stage(canvas: HTMLCanvasElement) {
       quad.dispose();
       target.dispose();
       gpu.dispose();
+      // Three releases its own objects. WebKit owns the drawing context
+      // and must release its backing allocations when this panel is gone.
+      gpu.forceContextLoss();
     },
     resize({ width, height, scale, top, left, background }: Viewport) {
       globals.view.value.set(left, top, width / scale, height / scale);
