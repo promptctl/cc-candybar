@@ -338,7 +338,7 @@ function comparisons(doc: Document) {
   new ResizeObserver(paint).observe(canvas);
 
   let loading = false;
-  panel.ontoggle = async () => {
+  async function showRecording() {
     if (!panel.open || loading) return;
     if (recordings) {
       paint();
@@ -370,7 +370,10 @@ function comparisons(doc: Document) {
     } finally {
       loading = false;
     }
-  };
+  }
+
+  panel.ontoggle = () => void showRecording();
+  void showRecording();
 }
 
 async function mount(doc: Document) {
