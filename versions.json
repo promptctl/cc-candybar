@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "bf67583cdb06d143e67536728a38568337c1ec90",
-      "timestamp": "2026-12-30T19:31:58.896Z",
+      "sha": "bfad5369aeae0fa495dbdc923d92e71b41d566e8",
+      "timestamp": "2026-12-30T19:42:08.264Z",
       "commits": [
         {
-          "sha": "bf67583cdb06d143e67536728a38568337c1ec90",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:28:34-07:00",
-          "message": "feat(motion): sample an authored path by travelled distance (#1405)\n\n* feat(motion): sample an authored path by travelled distance\n\n* refactor(motion): share exact placement along a span\n\n* refactor(motion): capture each measured path knot once\n\n* fix(motion): refuse explicit nonnumeric path scale"
+          "sha": "bfad5369aeae0fa495dbdc923d92e71b41d566e8",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T19:38:28Z",
+          "message": "chore(release): set `package.json` to 1.418.0\n\n## [1.418.0](https://github.com/promptctl/cc-candybar/compare/v1.417.0...v1.418.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample an authored path by travelled distance ([#1405](https://github.com/promptctl/cc-candybar/issues/1405)) ([bf67583](https://github.com/promptctl/cc-candybar/commit/bf67583cdb06d143e67536728a38568337c1ec90))\n"
         }
       ]
     },
