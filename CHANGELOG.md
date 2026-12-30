@@ -1,3 +1,9 @@
+## [1.416.0](https://github.com/promptctl/cc-candybar/compare/v1.415.0...v1.416.0) (2026-12-30)
+
+### Features
+
+* **motion:** receive and collect a moving parcel ([#1403](https://github.com/promptctl/cc-candybar/issues/1403)) ([d97ec93](https://github.com/promptctl/cc-candybar/commit/d97ec939e9e751fac6c55dca20f0c9ccc762584b))
+
 ## [1.415.0](https://github.com/promptctl/cc-candybar/compare/v1.414.0...v1.415.0) (2026-12-30)
 
 ### Features
