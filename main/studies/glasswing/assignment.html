@@ -1,447 +1,398 @@
-<!-- cc-candybar:page 422d4495b1521f5e4c6d7e2bfed16a5db8f4aca9 studies/examples/index.html -->
+<!-- cc-candybar:page 3c24fbb2c7823b351d82b11ebcf0692e24f0c5a8 studies/glasswing/assignment.html -->
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Supported box · CandyMotion</title>
-  <link rel="icon" href="data:," />
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #101316;
-      color: #f5f5ed;
-      font:
-        16px system-ui,
-        sans-serif;
-      --accent: #cbf570;
-      --muted: #a5afb5;
-      --line: #343c40;
-      color-scheme: dark;
-    }
-    main {
-      max-width: 1060px;
-      width: 92%;
-      margin: clamp(22px, 5vh, 70px) auto;
-    }
-    header,
-    nav,
-    .name,
-    .hud,
-    .actions,
-    footer {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    header,
-    nav,
-    footer,
-    .hud {
-      justify-content: space-between;
-    }
-    .name {
-      font-weight: 700;
-      letter-spacing: -0.04em;
-      font-size: 19px;
-    }
-    .name svg {
-      color: var(--accent);
-    }
-    .mono,
-    output,
-    footer {
-      font:
-        500 13px ui-monospace,
-        Menlo,
-        monospace;
-      color: var(--muted);
-    }
-    header {
-      border-bottom: 1px solid var(--line);
-      padding: 0 0 18px;
-    }
-    h1 {
-      font-size: clamp(25px, 3.4vw, 41px);
-      font-weight: 590;
-      letter-spacing: -0.055em;
-      margin: 0;
-    }
-    nav {
-      margin: 26px 0 20px;
-    }
-    button,
-    select {
-      height: 44px;
-      padding: 0 16px;
-      cursor: pointer;
-      font: 560 15px system-ui;
-      background: #22292d;
-      color: #f7f8f5;
-      border: 1px solid #3b4448;
-      border-radius: 9px;
-    }
-    button:hover,
-    select:hover {
-      background: #343b40;
-    }
-    button:focus-visible,
-    select:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 4px;
-    }
-    button:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
-    #strike {
-      color: #172219;
-      background: var(--accent);
-      padding: 0 24px;
-      border: 0;
-    }
-    #strike:hover {
-      background: #dcff92;
-    }
-    #strike span {
-      margin-left: 8px;
-      font-size: 18px;
-    }
-    a {
-      color: var(--accent);
-      text-decoration: none;
-      font-size: 14px;
-    }
-    a:hover {
-      text-decoration: underline;
-    }
-    #rate {
-      padding-right: 8px;
-      margin-left: 8px;
-    }
-    section {
-      position: relative;
-      isolation: isolate;
-      border-radius: 16px;
-      background: #182126;
-      border: 1px solid #354044;
-      overflow: hidden;
-    }
-    #stage {
-      width: 100%;
-      height: clamp(340px, 50vh, 530px);
-      display: block;
-    }
-    .hud {
-      position: absolute;
-      inset: 18px 22px auto;
-      pointer-events: none;
-    }
-    #status {
-      display: flex;
-      gap: 9px;
-      align-items: center;
-      color: #f6f8f4;
-      font-size: 14px;
-      font-weight: 560;
-    }
-    #status:empty:before {
-      display: none;
-    }
-    #status:before {
-      content: "";
-      border-radius: 50%;
-      width: 8px;
-      height: 8px;
-      background: var(--accent);
-    }
-    #status[data-state="At rest"]:before {
-      background: #a1c9ff;
-    }
-    #detached {
-      position: absolute;
-      inset: 44% 0 auto;
-      color: #bcc9ce;
-      text-align: center;
-    }
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      border-top: 1px solid #343f42;
-      background: #1c2428;
-      gap: 1px;
-    }
-    .metrics div {
-      padding: 16px 23px;
-      border-right: 1px solid #343f42;
-    }
-    .metrics div:last-child {
-      border: 0;
-    }
-    output {
-      display: block;
-      color: white;
-      font-size: clamp(16px, 2vw, 22px);
-      margin-top: 7px;
-      font-variant-numeric: tabular-nums;
-    }
-    small {
-      font-size: 13px;
-      color: #acb8bc;
-    }
-    footer {
-      margin-top: 17px;
-      line-height: 1.55;
-    }
-    #error {
-      color: #ff9b88;
-    }
-    @media (max-width: 710px) {
-      nav,
-      header {
-        gap: 16px;
+  <head><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/studies/glasswing/assignment.html">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <title>Glasswing · Seat assignments</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #11171c;
+        color: #eef4f3;
+        --surface: #171f25;
+        --rule: #33434b;
+        --muted: #afc0c5;
+        --mint: #8ee6cf;
+        --amber: #ffd098;
+        --open: #a4b9c5;
+        --ring: #e4eef1;
       }
-      .metrics {
-        grid-template-columns: 1fr 1fr;
+      * {
+        box-sizing: border-box;
       }
-      .metrics div {
-        padding: 12px 16px;
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(
+          ellipse at 28% 0%,
+          #203039,
+          transparent 60%
+        );
+      }
+      main {
+        width: min(100% - 32px, 1080px);
+        margin: auto;
+        padding: clamp(1.125rem, 4vw, 2.75rem) 0 2rem;
+      }
+      a {
+        color: var(--mint);
+        text-underline-offset: 0.22em;
+      }
+      h1,
+      h2,
+      p,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1 {
+        margin: 0.65rem 0 0.45rem;
+        font-size: clamp(2rem, 5vw, 3.8rem);
+        line-height: 1.04;
+        letter-spacing: -0.045em;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: 1.0625rem;
+        line-height: 1.3;
+        font-weight: 650;
+      }
+      header p,
+      dt,
+      .total,
+      .hint,
+      figcaption,
+      #loading {
+        color: var(--muted);
+      }
+      .study {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+        align-items: start;
+        gap: clamp(0.875rem, 2.5vw, 1.5rem);
+        margin-top: clamp(1rem, 3vw, 1.875rem);
+      }
+      .stage,
+      .panel {
+        min-width: 0;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 1rem;
+      }
+      .stage {
+        overflow: hidden;
+      }
+      .readouts {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .totals {
+        grid-template-columns: 1.45fr 1fr 1fr;
+      }
+      .readouts > div {
+        min-width: 0;
+        padding: 0.65rem clamp(0.55rem, 1.5vw, 1rem);
+      }
+      .readouts > div + div {
+        border-left: 1px solid var(--rule);
+      }
+      .details {
+        border-top: 1px solid var(--rule);
+      }
+      dt,
+      .hint,
+      .feedback {
+        font-size: 0.8125rem;
+      }
+      output {
+        font-weight: 620;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      #assigned {
+        font-size: clamp(1.25rem, 3vw, 1.65rem);
+        line-height: 1.1;
+        color: var(--mint);
+      }
+      .total {
+        font-size: 0.875rem;
+      }
+      #seats {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #0e181e;
+        border-block: 1px solid var(--rule);
+      }
+      .saved {
+        --dot: var(--mint);
+      }
+      .vacant {
+        --dot: var(--open);
+      }
+      .filled {
+        --dot: var(--amber);
+      }
+      #seats circle {
+        fill: var(--dot);
+      }
+      #seats .vacant circle:not(.ring) {
+        fill: none;
+        stroke: var(--open);
+        stroke-width: 1.55;
+        stroke-dasharray: 1.2 2.4;
+        stroke-linecap: round;
+      }
+      #seats .watched .ring {
+        fill: none;
+        stroke: var(--ring);
+        stroke-width: 1.5;
+      }
+      figcaption {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        padding: 0.55rem clamp(0.55rem, 1.5vw, 1rem);
+        font-size: 0.8125rem;
+      }
+      .key {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+      }
+      .key::before {
+        content: "";
+        width: 0.6rem;
+        height: 0.6rem;
+        border: 1px solid var(--dot);
+        border-radius: 50%;
+        background: var(--dot);
+      }
+      .key.vacant::before,
+      .key.watched::before {
+        background: transparent;
+      }
+      .key.vacant::before {
+        border-style: dotted;
+      }
+      .key.watched {
+        --dot: var(--ring);
+      }
+      .panel {
+        padding: clamp(0.875rem, 2vw, 1.125rem);
+      }
+      .feedback {
+        min-height: 2.4375rem;
+        margin: 0.35rem 0 0.45rem;
+      }
+      #status {
+        color: var(--amber);
+      }
+      label {
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      .hint {
+        margin-top: 0.35rem;
       }
       .actions {
-        gap: 8px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+        margin-top: 0.75rem;
       }
       button,
-      select,
-      #strike {
-        padding: 0 12px;
+      select {
+        min-height: 44px;
+        padding: 0.5rem 0.625rem;
+        border: 1px solid #566a76;
+        border-radius: 0.55rem;
+        background: #232e37;
+        color: inherit;
+        font: inherit;
+        font-size: 0.875rem;
       }
-      #rate {
-        margin-left: 0;
+      select {
+        width: 100%;
       }
-      .hud {
-        inset: 14px 14px auto;
+      button {
+        font-weight: 600;
+        text-align: left;
       }
-    }
-  </style>
-  <main>
-    <header><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
-      <div class="name">
-        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M0 12 12 0h10L10 12zm0 10L22 0h10L10 22zm0 10L32 0v10L10 32zm10 0 22-22v10L20 32z"
-          /></svg
-        >CandyMotion
-      </div>
-      <div class="actions">
-        <a href="./">Box</a><a href="?part">Cut piece</a
-        ><a href="?study">Marked plate</a><a href="duet.html">Sun &amp; Tide</a
-        ><a href="comets.html">Twin Comets</a>
-      </div>
-      <span class="mono">Rapier 2D &nbsp; / &nbsp; 10 ms step</span>
-    </header>
-    <nav aria-label="Simulation controls">
-      <h1>Supported box</h1>
-      <div class="actions">
-        <label
-          ><small>Speed</small>
-          <select id="rate">
-            <option value="1">1×</option>
-            <option value="0.5">0.5×</option>
-            <option value="0.25">0.25×</option>
-            <option value="0.045">0.045×</option>
-          </select></label
+      button:enabled,
+      select:enabled {
+        cursor: pointer;
+      }
+      #fill:enabled {
+        border-color: #62baa5;
+        background: #1c3938;
+        color: #d8fff2;
+      }
+      button:enabled:hover,
+      select:enabled:hover {
+        border-color: var(--mint);
+        background: #2b4248;
+      }
+      button:disabled,
+      select:disabled {
+        border-color: #3b4a53;
+        background: #1e252c;
+        color: #a7b5bc;
+        opacity: 1;
+      }
+      :focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 3px;
+      }
+      .surplus {
+        margin-top: clamp(0.875rem, 2.5vw, 1.5rem);
+      }
+      .surplus header {
+        display: flex;
+        align-items: baseline;
+        gap: 0.625rem;
+      }
+      #surplus-count {
+        color: var(--amber);
+      }
+      #surplus {
+        margin-top: 0.4rem;
+        color: var(--muted);
+        font:
+          0.875rem/1.65 ui-monospace,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 740px) {
+        .study {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="../../studies.html"
+          ><span aria-hidden="true">←</span> All studies</a
         >
-        <button id="glow" hidden>Highlight</button>
-        <button id="toggle">Detach view</button>
-        <button id="reset">Reset</button>
-        <button id="withdraw" hidden>Withdraw</button>
-        <button id="strike" disabled>
-          Strike<span aria-hidden="true">↗</span>
-        </button>
-      </div>
-    </nav>
-    <section>
-      <div id="stage"></div>
-      <div id="detached" hidden>View detached</div>
-      <div class="hud">
-        <span id="status">Loading solver</span>
-        <span class="mono" id="stamp"></span>
-      </div>
-      <div class="metrics">
-        <div><small>Centre height</small><output id="height">—</output></div>
-        <div><small>Vertical speed</small><output id="v">—</output></div>
-        <div><small>Angle</small><output id="angle">—</output></div>
-        <div><small>Floor response</small><output id="impact">—</output></div>
-      </div>
-    </section>
-    <footer><span></span><span></span></footer>
-    <p role="alert" id="error"></p>
-  </main>
-  <script type="module">
-    import { onDemand } from "./app/host.js?v=422d4495b152";
-    import {
-      installation,
-      stage,
-      flight,
-      loadRapier,
-    } from "./app/rapier-stage.js?v=422d4495b152";
-    import { presenter, repaint } from "./app/rapier-view.js?v=422d4495b152";
-    const find = (id) => document.getElementById(id);
-    async function example() {
-      const options = new URLSearchParams(location.search);
-      if (options.has("study")) {
-        const { study, impacts } = await import("./app/rapier-study.js?v=422d4495b152");
-        const ink = options.get("ink") === "red" ? "#b92542" : "#005b80";
-        return {
-          title: "Marked plate",
-          caption:
-            "The plate starts with a downward push. Strike pushes up at the same mark.",
-          load: "6 kg  /  12 ↓ then 24 ↑ N s",
-          start: (fork, at) => study(fork, at, ink),
-          landing: impacts,
-        };
-      }
-      if (options.has("part")) {
-        const { drop, impacts } = await import("./app/rapier-part.js?v=422d4495b152");
-        return {
-          title: "Cut piece",
-          caption:
-            "Strike pushes up at the dark mark. The cross marks the centre of mass.",
-          load: "6 kg  /  24 N s",
-          start: drop,
-          landing: impacts,
-        };
-      }
-      return {
-        title: "Supported box",
-        caption: "Strike applies an upward impulse 0.5 m right of centre.",
-        load: "2 kg  /  8 N s",
-        start: (fork, at) => stage(installation(fork), at),
-        landing: flight,
-      };
-    }
-    const scene = await example();
-    document.title = scene.title + " · CandyMotion";
-    document.querySelector("h1").textContent = scene.title;
-    document.querySelector("footer span").textContent = scene.caption;
-    document.querySelector("footer span:last-child").textContent = scene.load;
-    const fork = await loadRapier();
-    let run,
-      view,
-      paint,
-      log,
-      clock,
-      attached = true;
-    const now = () => performance.now();
-    function mount() {
-      view = presenter(find("stage"), run.shapes);
-      find("glow").hidden = !view.canHighlight;
-      paint = repaint(run.observe, (shot, light) => {
-        view.draw(shot, light);
-        const glow = light ? "Stop highlight" : "Highlight";
-        if (find("glow").textContent !== glow) find("glow").textContent = glow;
-        const { box, revision, tick } = shot;
-        find("glow").disabled = !box;
-        if (!box) {
-          find("status").dataset.state = "Withdrawn";
-          find("status").textContent = "Withdrawn";
-          find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
-          for (const output of document.querySelectorAll("output"))
-            output.value = "—";
-          return;
-        }
-        const speed = Number(box.vy.toFixed(2));
-        const label = box.sleeping
-          ? "At rest"
-          : speed > 0
-            ? "Rising"
-            : speed < 0
-              ? "Falling"
-              : "Settling";
-        find("status").textContent = label;
-        find("status").dataset.state = label;
-        find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
-        find("height").value = box.y.toFixed(3) + " m";
-        find("angle").value =
-          Number(((180 * box.angle) / Math.PI).toFixed(1)).toFixed(1) + "°";
-        find("v").value = speed.toFixed(2) + " m/s";
+        <h1>Glasswing · Seat assignments</h1>
+        <p>Fill vacancies and watch seats 27 and 31.</p>
+      </header>
 
-        find("impact").value =
-          log.response === undefined ? "—" : "Tick " + log.response;
-      });
-    }
-    function detach() {
-      paint?.dispose();
-      view?.dispose();
-      view = paint = undefined;
-      find("status").textContent = "";
-      find("stamp").textContent = "";
-      find("glow").textContent = "Highlight";
-      find("glow").disabled = true;
-      for (const output of document.querySelectorAll("output"))
-        output.value = "—";
-    }
-    new ResizeObserver(() => paint?.resize()).observe(find("stage"));
-    find("toggle").onclick = () => {
-      attached = !attached;
-      find("toggle").disabled = clock.stopped;
-      find("toggle").textContent = attached ? "Detach view" : "Attach view";
-      find("detached").hidden = attached;
-      if (attached) mount();
-      else detach();
-    };
-    function controls() {
-      find("error").textContent = "";
-      const present = !!run.read().box;
-      const ready = !run.time.wake && present;
-      find("toggle").disabled = false;
-      find("rate").disabled = false;
-      find("strike").disabled = !ready;
-      find("withdraw").disabled = !ready;
-    }
-    function start() {
-      if (run) {
-        clock?.stop();
-        detach();
-        run.dispose();
-      }
-      const at = now();
-      run = scene.start(fork, at);
-      run.speed(at, Number(find("rate").value));
-      find("error").textContent = "";
-      log = scene.landing();
-      run.observe(log.record);
-      find("withdraw").hidden = !run.withdraw;
+      <div class="study">
+        <section class="stage" aria-label="Accepted seat assignments">
+          <dl class="readouts totals">
+            <div>
+              <dt>Seats assigned</dt>
+              <dd>
+                <output id="assigned" aria-live="off">—</output>
+                <span class="total"
+                  >/ <output id="seat-count" aria-live="off">—</output></span
+                >
+              </dd>
+            </div>
+            <div>
+              <dt>Vacancies</dt>
+              <dd><output id="vacancies" aria-live="off">—</output></dd>
+            </div>
+            <div>
+              <dt>Pieces</dt>
+              <dd><output id="piece-count" aria-live="off">—</output></dd>
+            </div>
+          </dl>
 
-      if (attached) mount();
-      clock = onDemand(run, at, window, controls, (reason) => {
-        find("rate").value = String(run.time.rate);
-        find("error").textContent = reason;
-        if (clock.stopped) {
-          find("toggle").disabled = !attached;
-          find("strike").disabled = true;
-          find("withdraw").disabled = true;
-          find("rate").disabled = true;
-        }
-      });
-      find("strike").onclick = clock.input(run.strike);
-      find("withdraw").onclick = run.withdraw
-        ? clock.input(run.withdraw)
-        : null;
-      find("rate").onchange = clock.input((now) =>
-        run.speed(now, Number(find("rate").value)),
-      );
-    }
-    find("glow").onclick = () =>
-      paint.glowing ? paint.cancelHighlight() : paint.highlight();
-    find("reset").onclick = start;
-    start();
-  </script>
-<script><!-- gh-pages-multiplexer:nav-widget -->
+          <figure>
+            <!-- [LAW:one-source-of-truth] The client draws seats from the accepted roster. -->
+            <svg
+              id="seats"
+              viewBox="0 0 500 140"
+              width="100%"
+              role="img"
+              aria-label="Seats in ascending key order, left to right and top to bottom"
+            ></svg>
+            <figcaption>
+              <span class="key saved">Saved</span>
+              <span class="key vacant">Vacant</span>
+              <span class="key filled">Newly assigned</span>
+              <span class="key watched">Watched</span>
+            </figcaption>
+          </figure>
+
+          <dl class="readouts details">
+            <div>
+              <dt>Seat 27</dt>
+              <dd><output id="seat-27" aria-live="off">—</output></dd>
+            </div>
+            <div>
+              <dt>Seat 31</dt>
+              <dd><output id="seat-31" aria-live="off">—</output></dd>
+            </div>
+            <div>
+              <dt>Rows moved</dt>
+              <dd><output id="moves" aria-live="off">—</output></dd>
+            </div>
+            <div>
+              <dt>Revision</dt>
+              <dd><output id="revision" aria-live="off">—</output></dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="controls-title">
+          <h2 id="controls-title">Run the trial</h2>
+          <div class="feedback">
+            <p id="loading" role="status">Loading the assignment study…</p>
+            <p
+              id="status"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            ></p>
+          </div>
+
+          <label for="preference">Fill order</label>
+          <select id="preference" aria-describedby="policy-hint" disabled>
+            <option value="lowest" selected>Lowest keys first</option>
+            <option value="highest">Highest keys first</option>
+          </select>
+          <p id="policy-hint" class="hint">
+            Restart to try a different fill order.
+          </p>
+
+          <div class="actions">
+            <button id="fill" type="button" disabled>Fill vacancies</button>
+            <button id="repack" type="button" disabled>Repack rows</button>
+            <button id="swap" type="button" disabled>Swap 27 and 31</button>
+            <button id="conflict" type="button" disabled>
+              Try double booking
+            </button>
+            <button id="restore" type="button" disabled>
+              Restore in reverse
+            </button>
+            <button id="restart" type="button" disabled>Restart</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel surplus" aria-labelledby="surplus-title">
+        <header>
+          <h2 id="surplus-title">Surplus pieces</h2>
+          <output id="surplus-count" aria-live="off">—</output>
+        </header>
+        <p id="surplus">—</p>
+      </section>
+    </main>
+    <script type="module" src="./app/assignment-view.js?v=3c24fbb2c782"></script>
+  <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.
   var SITE_ROOT = "/cc-candybar/";
@@ -450,7 +401,7 @@
   var SITE = SITE_ROOT.slice(0, -1);
   var MANIFEST_URL = "/cc-candybar/versions.json";
   var INDEX_URL = "/cc-candybar/_versions/";
-  var CURRENT = "pr-1402";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
@@ -610,4 +561,5 @@
     });
   }
 })();
-</script></html>
+</script></body>
+</html>
