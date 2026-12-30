@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1404",
+      "ref": "refs/pull/1404/merge",
+      "sha": "bad1ce20ea851c80fa8e06911115f7d74981ad19",
+      "timestamp": "2026-12-30T18:53:32.533Z",
+      "commits": [
+        {
+          "sha": "bad1ce20ea851c80fa8e06911115f7d74981ad19",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:50:01-07:00",
+          "message": "Merge 3d2588968dd176ae38ecdb79509d20828199656a into 0dea1e4bb0af5fe432177513b8aa6f0040b36b0e\n"
+        },
+        {
+          "sha": "3d2588968dd176ae38ecdb79509d20828199656a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:48:56-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-steering\n"
+        },
+        {
+          "sha": "fbfaf6fd5661c6af936df8076801d6e7883ad511",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:44:21-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-steering\n"
+        },
+        {
+          "sha": "22f13a82cf825a02d98fedd9ee0c007cd42e3330",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:43:59-07:00",
+          "message": "refactor(motion): show the accepted steering prefix after a fault\n"
+        },
+        {
+          "sha": "821d42dd8d1ba2aa0c4b10ad31920ee1e44eeb44",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:38:38-07:00",
+          "message": "refactor(motion): give both steering authors the same selected force rule\n"
+        },
+        {
+          "sha": "641f8d767ecf141de92f8fa96b3fb08aff2e9936",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:35:26-07:00",
+          "message": "feat(motion): redirect live steering from accepted destinations\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "0dea1e4bb0af5fe432177513b8aa6f0040b36b0e",

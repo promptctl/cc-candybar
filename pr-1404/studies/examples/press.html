@@ -1,0 +1,891 @@
+<!-- cc-candybar:page bad1ce20ea851c80fa8e06911115f7d74981ad19 studies/examples/press.html -->
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Split Press · CandyMotion</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23048278' d='M4 0H0V10H4V7H3V3H4Z'/%3E%3Cpath fill='%23d35b2e' d='M6 0H10V10H6V7H7V3H6Z'/%3E%3C/svg%3E"
+  />
+  <style>
+    :root {
+      color: #142d2d;
+      background: #f3efe4;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      --teal: #006963;
+      --rust: #ac4425;
+      --hairline: #16312f3d;
+      --label: 600 12px/1.3 "SFMono-Regular", Menlo, monospace;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body,
+    h1,
+    p {
+      margin: 0;
+    }
+    body {
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+    }
+    main {
+      width: min(100%, 1320px, max(920px, 157svh));
+      padding: clamp(16px, min(2.5vw, 3svh), 40px);
+    }
+    nav,
+    a,
+    button,
+    .options,
+    .status,
+    figcaption {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    nav,
+    .status,
+    figcaption {
+      justify-content: space-between;
+    }
+    nav {
+      border-bottom: 1px solid var(--hairline);
+      padding-bottom: 18px;
+      margin-bottom: clamp(18px, 4vh, 48px);
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+      font-weight: 650;
+    }
+    button,
+    select {
+      font:
+        600 14px system-ui,
+        sans-serif;
+      color: inherit;
+      background: none;
+      cursor: pointer;
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      height: 40px;
+      padding-inline: 14px;
+    }
+    button:hover:enabled,
+    select:hover:enabled {
+      background: #fffaf0;
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+    button:disabled,
+    select:disabled {
+      cursor: default;
+      color: #646a62;
+    }
+    .press {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(310px, 28%, 380px);
+      align-items: center;
+      gap: clamp(32px, 5%, 84px);
+    }
+    #view {
+      align-self: center;
+      min-width: 0;
+      margin: 0;
+      border-radius: 14px;
+      padding: 2.2%;
+      background: #102528;
+      box-shadow:
+        inset 0 0 0 1px #0c1a1c,
+        0 5px 4px #1522270e,
+        0 14px 36px #3729131c;
+      color: #e7e2cb;
+    }
+    #view:empty {
+      aspect-ratio: 4/3.24;
+      display: grid;
+      place-items: center;
+    }
+    #view:empty::before {
+      content: "View detached · Playback continues";
+      font-size: 14px;
+      text-align: center;
+    }
+    #view svg {
+      display: block;
+      width: 100%;
+      border-radius: 4px;
+      box-shadow:
+        0 0 0 2px #887861,
+        0 0 0 4px #030d10;
+    }
+    figcaption {
+      padding-top: clamp(12px, 2.3%, 18px);
+      font: var(--label);
+      font-weight: 400;
+      color: #bbcbc8;
+      letter-spacing: 0.035em;
+    }
+    #mark-speed {
+      color: #65f7de;
+    }
+    aside {
+      display: grid;
+      gap: clamp(22px, 4vh, 42px);
+    }
+    .status {
+      border-block: 1px solid var(--hairline);
+      padding-block: 14px;
+      font: var(--label);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    #stage {
+      color: var(--teal);
+    }
+    h1 {
+      font:
+        500 clamp(52px, min(5.4vw, 9svh), 74px)/1 Georgia,
+        serif;
+      letter-spacing: -0.06em;
+      word-spacing: 0.09em;
+      margin-bottom: 16px;
+    }
+    h1 i {
+      color: var(--rust);
+      font-weight: 400;
+    }
+    header p {
+      font-size: clamp(15px, 1.25vw, 18px);
+      text-wrap: pretty;
+      max-width: 33ch;
+    }
+    .actions {
+      display: grid;
+      gap: 10px;
+    }
+    .actions button {
+      height: 60px;
+      font-size: 16px;
+      padding: 0 18px;
+      gap: 15px;
+    }
+    .actions b {
+      display: grid;
+      place-items: center;
+      font:
+        700 17px Arial,
+        sans-serif;
+      width: 28px;
+      height: 28px;
+      color: #142d2d;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      background: #ffd674;
+    }
+    .actions small {
+      margin-left: auto;
+      font: var(--label);
+    }
+    .actions button:disabled b {
+      background: transparent;
+      color: inherit;
+    }
+    .actions button:disabled {
+      border-style: dashed;
+    }
+    #strike:enabled {
+      color: white;
+      background: var(--teal);
+      border: 1px solid var(--teal);
+    }
+    #strike:enabled:hover {
+      background: #094f48;
+    }
+    .note {
+      color: #4b615d;
+      font-size: 14px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      max-width: 36ch;
+    }
+    .note svg {
+      width: 28px;
+      color: var(--teal);
+      flex: none;
+    }
+    #error {
+      margin-top: 12px;
+      color: var(--rust);
+    }
+    #error:empty {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      main {
+        padding: 16px;
+        max-width: 610px;
+      }
+      body {
+        place-items: start center;
+      }
+      .press {
+        grid-template-columns: 100%;
+        gap: 20px;
+      }
+      aside {
+        display: contents;
+      }
+      header {
+        grid-row: 1;
+      }
+      h1 {
+        font-size: 48px;
+        margin-bottom: 8px;
+      }
+      header p {
+        max-width: none;
+      }
+      nav {
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+      }
+      .options {
+        gap: 4px;
+      }
+      nav,
+      nav button,
+      select {
+        font-size: 13px;
+      }
+      nav button,
+      select {
+        padding-inline: 8px;
+      }
+      .actions {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .actions button {
+        height: 46px;
+        font-size: 15px;
+        padding-inline: 10px;
+        gap: 8px;
+      }
+      #strike {
+        grid-column: 1/-1;
+      }
+      .status {
+        padding: 0;
+        border: none;
+      }
+      .note {
+        max-width: none;
+      }
+      figcaption {
+        font-size: 11px;
+      }
+      #view {
+        padding: 3.2%;
+      }
+    }
+    @media (max-width: 450px) {
+      nav a {
+        font-size: 0;
+        gap: 0;
+      }
+      nav a span {
+        font-size: 23px;
+      }
+      .press {
+        gap: 14px;
+      }
+      .actions button {
+        font-size: 14px;
+      }
+      .actions b {
+        width: 24px;
+        height: 24px;
+        font-size: 15px;
+      }
+    }
+  </style>
+  <main>
+    <nav>
+      <a href="./" aria-label="Back to CandyMotion"
+        ><span>←</span> CandyMotion</a
+      >
+      <div class="options">
+        <select id="speed" disabled aria-label="Playback speed">
+          <option value="1">1×</option>
+          <option value="0.045">0.045×</option>
+        </select>
+        <button id="detach" disabled>Detach view</button>
+        <button id="restart" disabled>Reset</button>
+      </div>
+    </nav>
+    <div class="press">
+      <figure id="view"></figure>
+      <aside>
+        <header><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
+          <h1>Split <i>Press</i></h1>
+          <p>
+            An outward pull above 10 N breaks the selected bridge. Break both to
+            free the halves.
+          </p>
+        </header>
+        <div class="status" role="status">
+          <span id="stage">Loading press</span><span id="remaining"></span>
+        </div>
+        <div class="actions">
+          <button id="upper" disabled><b>A</b> Pull <small>12 N</small></button>
+          <button id="lower" disabled><b>B</b> Pull <small>12 N</small></button>
+          <button id="strike" disabled>
+            <svg
+              width="28"
+              height="24"
+              viewBox="0 0 28 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M3 12H24M16 4L24 12L16 20" />
+            </svg>
+            Strike copper <small>9 N·s</small>
+          </button>
+        </div>
+        <p class="note">
+          <svg
+            viewBox="-16 -16 32 32"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle r="10" />
+            <path d="M-16 0H16M0-16V16" />
+          </svg>
+          Follow the turquoise mark. A strike pushes through the centre of the
+          copper half.
+        </p>
+      </aside>
+    </div>
+    <p id="error" role="alert"></p>
+  </main>
+  <template id="screen">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      role="img"
+      aria-label="Two halves of a square printing plate with a cut-out centre and turquoise registration mark"
+    >
+      <defs>
+        <filter id="shadow">
+          <feDropShadow
+            dx="0.035"
+            dy="-0.075"
+            stdDeviation="0.045"
+            flood-color="#030d10"
+            flood-opacity=".65"
+          />
+        </filter>
+        <pattern
+          id="grid"
+          width=".5"
+          height=".5"
+          patternUnits="userSpaceOnUse"
+          x="-.25"
+          y="-.25"
+        >
+          <path
+            d="M0 .25H.5M.25 0V.5"
+            stroke="#7bcbb4"
+            stroke-opacity=".13"
+            stroke-width=".007"
+            fill="none"
+          />
+          <circle cx=".25" cy=".25" r=".012" fill="#8cb3a9" />
+        </pattern>
+        <radialGradient id="felt">
+          <stop stop-color="#1f4744" />
+          <stop offset="1" stop-color="#102828" />
+        </radialGradient>
+        <linearGradient id="teal" x2=".8" y2="1">
+          <stop stop-color="#02746e" />
+          <stop offset=".25" stop-color="#16af9f" />
+          <stop offset=".38" stop-color="#8ad3b7" />
+          <stop offset=".43" stop-color="#36b59c" />
+          <stop offset=".8" stop-color="#05766d" />
+          <stop offset="1" stop-color="#14b9ab" />
+        </linearGradient>
+        <linearGradient id="copper" x2=".8" y2="1">
+          <stop stop-color="#99421b" />
+          <stop offset=".26" stop-color="#ed8444" />
+          <stop offset=".53" stop-color="#b45426" />
+          <stop offset=".72" stop-color="#f09152" />
+          <stop offset=".79" stop-color="#ffcc8d" />
+          <stop offset="1" stop-color="#d15628" />
+        </linearGradient>
+        <linearGradient id="brass" x2="0" y2="1">
+          <stop stop-color="#d88920" />
+          <stop offset=".5" stop-color="#ffe092" />
+          <stop offset="1" stop-color="#fff7c0" />
+        </linearGradient>
+        <g id="socket" stroke-width=".018">
+          <circle r=".106" stroke="#ffffc1" fill="#40332b" />
+          <circle r=".074" fill="#091f20" stroke="#74654a" />
+        </g>
+        <g id="bridge" stroke="#201e18" stroke-width=".025">
+          <path
+            d="M-.65-.08L-.55-.18H.55L.65-.08V.08L.55.18H-.55L-.65.08Z"
+            fill="url(#brass)"
+          />
+          <path
+            d="M-.54 0H.54"
+            stroke="#9f6513"
+            stroke-dasharray=".025 .035"
+            stroke-width=".11"
+          />
+          <circle cx="-.48" r=".066" fill="#fff3ae" />
+          <circle cx=".48" r=".066" fill="#fff3ae" />
+          <circle r=".255" fill="#182828" />
+          <circle r=".222" fill="#ffdc79" stroke="#ffeebe" />
+        </g>
+        <g id="printing" fill="none" stroke="#fff7d8">
+          <g stroke-width=".011" opacity=".7" id="engraving"></g>
+          <path
+            d="M.09.09H3.91V3.91H.09ZM.9.9H3.1V3.1H.9Z"
+            stroke-width=".018"
+          />
+          <g stroke-width=".014" opacity=".95" stroke-dasharray=".025 .04">
+            <path d="M.15.15H3.85V3.85H.15Z" />
+          </g>
+          <g id="sockets"></g>
+        </g>
+        <clipPath id="blue-clip"><use href="#blue-outline" /></clipPath>
+        <clipPath id="red-clip"><use href="#red-outline" /></clipPath>
+      </defs>
+      <g transform="scale(1,-1)">
+        <g id="board">
+          <rect width="100%" height="100%" fill="url(#felt)" />
+          <rect width="100%" height="100%" fill="url(#grid)" />
+        </g>
+        <g fill="none" stroke="#e1d7ab" stroke-width=".01">
+          <circle r="3.1" opacity=".24" />
+          <circle
+            r="3.22"
+            opacity=".56"
+            stroke-width=".09"
+            stroke-dasharray=".009 .042"
+          />
+          <path
+            d="M-3.37 0H-2.98 M3.37 0H2.98 M0-3.37V-2.98 M0 3.37V2.98 M-.13 0H.13M0-.13V.13"
+            opacity=".65"
+          />
+          <circle r=".36" opacity=".48" />
+        </g>
+        <g id="plates" filter="url(#shadow)">
+          <g id="blue">
+            <path
+              id="blue-outline"
+              fill="url(#teal)"
+              stroke="#073d40"
+              stroke-width=".055"
+            />
+            <use href="#printing" clip-path="url(#blue-clip)" />
+          </g>
+          <g id="red">
+            <path
+              id="red-outline"
+              fill="url(#copper)"
+              stroke="#491d0e"
+              stroke-width=".055"
+            />
+            <use href="#printing" clip-path="url(#red-clip)" />
+          </g>
+        </g>
+        <g id="a">
+          <use href="#bridge" />
+          <text>A</text>
+        </g>
+        <g id="b">
+          <use href="#bridge" />
+          <text>B</text>
+        </g>
+        <g id="mark" stroke="#143333" stroke-width=".03">
+          <circle r=".36" fill="#122525" stroke="#ffe5bd" />
+          <circle
+            r=".259"
+            fill="#55ffed"
+            stroke="#fbf7ce"
+            stroke-width=".018"
+          />
+          <path d="M-.35 0H.35 M0-.35V.35" />
+          <circle r=".097" fill="none" />
+        </g>
+      </g>
+    </svg>
+    <figcaption>
+      <span id="tick"></span><span id="mark-speed"></span>
+    </figcaption>
+  </template>
+  <script type="module">
+    import { onDemand } from "./app/host.js?v=bad1ce20ea85";
+    import { bed, press } from "./app/rapier-press.js?v=bad1ce20ea85";
+    import { repaint } from "./app/rapier-view.js?v=bad1ce20ea85";
+
+    const find = (id) => document.getElementById(id);
+    function mount({ observe, shapes }) {
+      const view = find("view");
+      view.replaceChildren(find("screen").content.cloneNode(true));
+      const svg = view.querySelector("svg");
+      const { halfWidth: w, halfHeight: h } = bed;
+      svg.setAttribute("viewBox", [-w, -h, 2 * w, 2 * h].join(" "));
+      find("board").setAttribute("transform", "translate(" + [-w, -h] + ")");
+
+      function add(id, tag, attributes) {
+        const item = document.createElementNS(svg.namespaceURI, tag);
+        for (const [name, v] of Object.entries(attributes))
+          item.setAttribute(name, v);
+        find(id).append(item);
+      }
+      for (let i = 0; i < 36; i++) {
+        add("engraving", "ellipse", {
+          cx: 2,
+          cy: 2,
+          rx: 1.66,
+          ry: 2.72,
+          transform: "rotate(" + i * 5 + " 2 2)",
+        });
+      }
+      for (const x of [1.52, 2.48])
+        for (const y of [0.5, 3.5])
+          add("sockets", "use", { href: "#socket", x, y });
+
+      function plate(id, { contours, origin }) {
+        const outline = contours
+          .map((loop) => "M" + loop.map((p) => [p.x, p.y]).join("L") + "Z")
+          .join("");
+        find(id + "-outline").setAttribute("d", outline);
+        const surface = find(id);
+        return (p) => {
+          const transform =
+            placed(p) + " translate(" + [-origin.x, -origin.y] + ")";
+          surface.setAttribute("transform", transform);
+          return transform;
+        };
+      }
+      const placed = (p) =>
+        "translate(" +
+        [p.x, p.y] +
+        ") rotate(" +
+        (p.angle * 180) / Math.PI +
+        ")";
+      const left = plate("blue", shapes.left),
+        right = plate("red", shapes.right);
+      function bridge(id, y) {
+        const rivet = find(id);
+        const label = rivet.querySelector("text");
+        label.setAttribute("transform", "scale(1 -1)");
+        label.style =
+          "text-anchor:middle;dominant-baseline:central;font:bold .26px Arial;fill:#112527";
+        return (live, transform) => {
+          rivet.style.display = live ? "" : "none";
+          if (live)
+            rivet.setAttribute(
+              "transform",
+              transform + " translate(2 " + y + ")",
+            );
+        };
+      }
+      const a = bridge("a", 3.5),
+        b = bridge("b", 0.5);
+      const paint = repaint(observe, (frame) => {
+        const transform = left(frame.left);
+        right(frame.right);
+        a(frame.upper, transform);
+        b(frame.lower, transform);
+        find("mark").setAttribute("transform", placed(frame.mark));
+        svg.dataset.tick = frame.tick;
+        svg.dataset.revision = frame.revision;
+        find("tick").textContent = "Tick " + frame.tick;
+        find("mark-speed").textContent =
+          "Mark " +
+          Math.hypot(frame.mark.vx, frame.mark.vy).toFixed(2) +
+          " m/s";
+      });
+      return () => {
+        paint.dispose();
+        view.replaceChildren();
+      };
+    }
+
+    const speed = find("speed"),
+      restart = find("restart"),
+      detach = find("detach");
+    const upper = find("upper"),
+      lower = find("lower"),
+      strike = find("strike");
+    const error = find("error");
+    function play(run, start, mounted) {
+      let requested;
+      function controls() {
+        const { upper: a, lower: b } = run.bridges();
+        const pending = run.time.tick.value === requested;
+        upper.disabled = !a || pending;
+        lower.disabled = !b || pending;
+        strike.disabled = a || b;
+        find("stage").textContent = a || b ? "One plate" : "Two pieces";
+        find("remaining").textContent =
+          a && b ? "2 bridges" : a || b ? "1 bridge" : "0 bridges";
+        error.textContent = "";
+      }
+      const clock = onDemand(
+        {
+          time: run.time,
+          advance(now) {
+            const outcome = run.advance(now);
+            if (
+              outcome.accepted &&
+              outcome.occurrences.some((e) => e.payload === "failure")
+            )
+              controls();
+            return outcome;
+          },
+        },
+        start,
+        window,
+        controls,
+        (reason) => {
+          error.textContent = "Refused · " + reason;
+          speed.value = String(run.time.rate);
+          if (clock.stopped) {
+            upper.disabled =
+              lower.disabled =
+              strike.disabled =
+              speed.disabled =
+                true;
+            detach.disabled = !close;
+          }
+        },
+      );
+      let close;
+      function attach() {
+        close = mount(run);
+        detach.textContent = "Detach view";
+      }
+      detach.onclick = () => {
+        if (close) {
+          close();
+          close = undefined;
+          detach.textContent = "Attach view";
+          detach.disabled = clock.stopped;
+        } else attach();
+      };
+      if (mounted) attach();
+      speed.disabled = detach.disabled = false;
+      speed.onchange = clock.input((now) =>
+        run.speed(now, Number(speed.value)),
+      );
+      if (Number(speed.value) !== run.time.rate) speed.onchange();
+      function request(action) {
+        return clock.input((now) => {
+          const outcome = action(now);
+          if (outcome.accepted) requested = run.time.tick.value;
+          return outcome;
+        });
+      }
+      upper.onclick = request(run.pullUpper);
+      lower.onclick = request(run.pullLower);
+      strike.onclick = clock.input(run.strike);
+      return () => {
+        clock.stop();
+        close?.();
+        run.dispose();
+        return Boolean(close);
+      };
+    }
+    let stop;
+    restart.onclick = () => {
+      const mounted = stop?.() ?? true;
+      const start = performance.now();
+      stop = play(press(start), start, mounted);
+      restart.disabled = false;
+    };
+    restart.onclick();
+  </script>
+<script><!-- gh-pages-multiplexer:nav-widget -->
+(function(){
+  // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.
+  var SITE_ROOT = "/cc-candybar/";
+  // The key frames compare to find a parent running the same site's widget. Its format ("/repo",
+  // "" at a domain root) is shared with widgets every earlier release left in deployed pages.
+  var SITE = SITE_ROOT.slice(0, -1);
+  var MANIFEST_URL = "/cc-candybar/versions.json";
+  var INDEX_URL = "/cc-candybar/_versions/";
+  var CURRENT = "pr-1404";
+  var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
+  var LABEL_TEMPLATE = "{version}";
+  var POSITION = "right 80%";
+  var COLOR = "#f97316";
+  var SHADOW_CSS = "\n:host { all: initial; }\n*, *::before, *::after { box-sizing: border-box; }\n.root {\n  --widget-bg: #ffffff;\n  --widget-bg-hover: #f6f8fa;\n  --widget-fg: #1f2328;\n  --widget-fg-muted: #656d76;\n  --widget-border: #d0d7de;\n  --widget-accent: #0969da;\n  --widget-accent-hover: #0550ae;\n  --widget-current-bg: #ddf4ff;\n  /* Handle colors — intentionally bright and theme-independent so the tab is obvious on any host page.\n     --handle-bg is overridden at runtime by the user's --widget-color when set. The hover state\n     uses CSS filter rather than a separate color variable, so it works for any base color. */\n  --handle-bg: #f97316;\n  --handle-fg: #ffffff;\n  /* Drawer geometry (single source of truth for the slide math). */\n  --panel-width: 240px;\n  --handle-width: 44px;\n  --peek: 10px;\n  /* Position and edge are runtime-configurable. The drawer's center sits on this y-line. */\n  --position-y: 80%;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 13px;\n  line-height: 1.4;\n  color: var(--widget-fg);\n}\n@media (prefers-color-scheme: dark) {\n  .root {\n    --widget-bg: #161b22;\n    --widget-bg-hover: #21262d;\n    --widget-fg: #e6edf3;\n    --widget-fg-muted: #8d96a0;\n    --widget-border: #30363d;\n    --widget-accent: #2f81f7;\n    --widget-accent-hover: #539bf5;\n    --widget-current-bg: #0c2d6b;\n  }\n}\n.drawer {\n  position: fixed;\n  /* The drawer's vertical center sits on --position-y (configurable; default 80%). */\n  top: var(--position-y);\n  display: flex;\n  flex-direction: row;\n  align-items: center;\n  z-index: 2147483647;\n  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);\n  will-change: transform;\n}\n@media (prefers-reduced-motion: reduce) {\n  .drawer { transition: none; }\n}\n/* [LAW:dataflow-not-control-flow] Edge variant is data: a class on the drawer picks\n   the right anchor + transform direction. No JS state-toggling for layout — only the\n   class assignment at construction time, then CSS does the rest. */\n.drawer.edge-right {\n  right: 0;\n  transform: translate(var(--panel-width), -50%);\n}\n.drawer.edge-right:hover:not(.open) {\n  transform: translate(calc(var(--panel-width) - var(--peek)), -50%);\n}\n.drawer.edge-right.open {\n  transform: translate(0, -50%);\n}\n.drawer.edge-left {\n  left: 0;\n  flex-direction: row-reverse;\n  transform: translate(calc(-1 * var(--panel-width)), -50%);\n}\n.drawer.edge-left:hover:not(.open) {\n  transform: translate(calc(-1 * (var(--panel-width) - var(--peek))), -50%);\n}\n.drawer.edge-left.open {\n  transform: translate(0, -50%);\n}\n.handle {\n  width: var(--handle-width);\n  background: var(--handle-bg);\n  color: var(--handle-fg);\n  border: none;\n  cursor: pointer;\n  /* Padding is content-driven; the icon and label have their own transitions and the\n     handle shrink-wraps to match (no min-height). */\n  padding: 8px 6px;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 0;\n  font-family: inherit;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n  flex: 0 0 auto;\n  transition: padding 180ms ease-out, filter 180ms ease-out;\n}\n/* [LAW:single-enforcer] Hover darkening uses CSS filter rather than a separate\n   --handle-bg-hover variable so it works for any user-provided color without forcing\n   the user to specify two shades. */\n.handle:hover { filter: brightness(0.92); }\n.handle:focus-visible {\n  outline: 2px solid #ffffff;\n  outline-offset: -4px;\n}\n/* Right-edge handle: rounded LEFT side (the side facing the viewport). */\n.drawer.edge-right .handle {\n  border-top-left-radius: 14px;\n  border-bottom-left-radius: 14px;\n  box-shadow: -4px 0 16px rgba(0,0,0,0.22), inset 1px 0 0 rgba(255,255,255,0.15);\n}\n/* Left-edge handle: rounded RIGHT side (the side facing the viewport). */\n.drawer.edge-left .handle {\n  border-top-right-radius: 14px;\n  border-bottom-right-radius: 14px;\n  box-shadow: 4px 0 16px rgba(0,0,0,0.22), inset -1px 0 0 rgba(255,255,255,0.15);\n}\n/* [LAW:dataflow-not-control-flow] Closed state shows a small icon only. Hover or open\n   state expands the icon and reveals the label. The CSS always applies, the difference\n   is data — the .open class and the :hover pseudo. No JS state-toggling for these. */\n.handle svg {\n  width: 12px;\n  height: 12px;\n  flex-shrink: 0;\n  display: block;\n  transition: width 180ms ease-out, height 180ms ease-out;\n}\n.drawer:hover .handle svg,\n.drawer.open .handle svg {\n  width: 22px;\n  height: 22px;\n}\n.handle .ver {\n  font-size: 11px;\n  line-height: 1.15;\n  max-width: 40px;\n  max-height: 0;\n  margin-top: 0;\n  opacity: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n  text-align: center;\n  transition: max-height 180ms ease-out, opacity 180ms ease-out, margin-top 180ms ease-out;\n}\n.drawer:hover .handle .ver,\n.drawer.open .handle .ver {\n  max-height: 16px;\n  margin-top: 6px;\n  opacity: 1;\n}\n.panel {\n  width: var(--panel-width);\n  max-height: 60vh;\n  overflow-y: auto;\n  background: var(--widget-bg);\n  color: var(--widget-fg);\n  border: 1px solid var(--widget-border);\n  padding: 12px;\n  flex: 0 0 auto;\n}\n.drawer.edge-right .panel {\n  border-right: none;\n  box-shadow: -8px 0 24px rgba(0,0,0,0.18);\n}\n.drawer.edge-left .panel {\n  border-left: none;\n  box-shadow: 8px 0 24px rgba(0,0,0,0.18);\n}\n.panel h2 { font-size: 13px; margin: 0 0 8px 0; font-weight: 600; }\n.index-link {\n  display: block;\n  padding: 8px 12px;\n  color: var(--widget-accent);\n  text-decoration: none;\n  border-radius: 6px;\n  margin-bottom: 4px;\n}\n.index-link:hover { background: var(--widget-bg-hover); }\n.index-link:focus-visible { outline: 2px solid var(--widget-accent); outline-offset: 2px; }\n.rows { display: flex; flex-direction: column; gap: 2px; }\n.row {\n  display: block;\n  padding: 8px 12px;\n  border-radius: 6px;\n  text-decoration: none;\n  color: var(--widget-fg);\n}\n.row:hover { background: var(--widget-bg-hover); }\n.row:focus-visible { outline: 2px solid var(--widget-accent); outline-offset: 2px; }\n.row .ver { font-weight: 600; }\n.row.current { background: var(--widget-current-bg); cursor: default; }\n.row .ref { font-family: ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; font-size: 12px; color: var(--widget-fg-muted); }\n.badge {\n  display: inline-block;\n  font-size: 10px;\n  padding: 1px 6px;\n  border-radius: 10px;\n  background: var(--widget-accent);\n  color: #fff;\n  margin-left: 6px;\n  vertical-align: middle;\n}\n.state { padding: 8px 12px; color: var(--widget-fg-muted); }\n@media (max-width: 600px) {\n  .root { --panel-width: calc(100vw - 72px); }\n}\n";
+  var SHADOW_HTML = "\n<div class=\"root\">\n  <div class=\"drawer\" role=\"region\" aria-label=\"Version switcher\">\n    <button class=\"handle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"gh-pm-nav-panel\" aria-label=\"Switch version\">\n      <span class=\"icon-slot\"><\/span>\n      <span class=\"ver\"><\/span>\n    <\/button>\n    <div class=\"panel\" id=\"gh-pm-nav-panel\" role=\"dialog\" aria-label=\"Versions\">\n      <h2>Versions<\/h2>\n      <a class=\"index-link\" href=\"\">← Index<\/a>\n      <div class=\"rows\"><div class=\"state\">Loading versions…<\/div><\/div>\n    <\/div>\n  <\/div>\n<\/div>\n";
+  if (customElements.get('gh-pm-nav')) return;
+  function defineEl(){
+    class GhPmNav extends HTMLElement {
+      constructor(){
+        super();
+        var root = this.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>' + SHADOW_CSS + '</style>' + SHADOW_HTML;
+        this._root = root;
+        this._open = false;
+        this._loaded = false;
+        this._versions = null;
+        this._error = null;
+        this._drawer = root.querySelector('.drawer');
+        this._handle = root.querySelector('.handle');
+        this._panel = root.querySelector('.panel');
+        this._rows = root.querySelector('.rows');
+        this._indexLink = root.querySelector('.index-link');
+        this._indexLink.setAttribute('href', INDEX_URL);
+        // Inject custom icon SVG into the icon-slot. innerHTML in Shadow DOM does NOT
+        // execute scripts, so even malformed SVG is safe to render.
+        var iconSlot = root.querySelector('.handle .icon-slot');
+        if (iconSlot) { iconSlot.innerHTML = ICON_SVG; }
+        // Substitute {version} in the label template, then assign via textContent
+        // (no HTML interpretation).
+        var verSpan = root.querySelector('.handle .ver');
+        var labelText = LABEL_TEMPLATE.split('{version}').join(CURRENT);
+        if (verSpan) { verSpan.textContent = labelText; }
+        this._handle.setAttribute('aria-label', 'Switch version (current: ' + CURRENT + ')');
+        // Apply position: parse "<edge> <vertical%>" and set drawer class + CSS var.
+        var posParts = POSITION.trim().split(/\s+/);
+        var edge = (posParts[0] === 'left') ? 'left' : 'right';
+        var verticalY = posParts[1] || '80%';
+        this._drawer.classList.add('edge-' + edge);
+        var rootEl = root.querySelector('.root');
+        if (rootEl) {
+          rootEl.style.setProperty('--position-y', verticalY);
+          if (COLOR) { rootEl.style.setProperty('--handle-bg', COLOR); }
+        }
+        this._onDocClick = this._onDocClick.bind(this);
+        this._onKey = this._onKey.bind(this);
+        this._handle.addEventListener('click', this._toggle.bind(this));
+      }
+      _toggle(){
+        this._open ? this._close() : this._open_();
+      }
+      _open_(){
+        this._open = true;
+        this._drawer.classList.add('open');
+        this._handle.setAttribute('aria-expanded', 'true');
+        document.addEventListener('click', this._onDocClick, true);
+        document.addEventListener('keydown', this._onKey, true);
+        if (!this._loaded) { this._fetch(); }
+        var first = this._panel.querySelector('a, button, [tabindex]');
+        if (first) first.focus();
+      }
+      _close(){
+        this._open = false;
+        this._drawer.classList.remove('open');
+        this._handle.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('click', this._onDocClick, true);
+        document.removeEventListener('keydown', this._onKey, true);
+        this._handle.focus();
+      }
+      _onDocClick(e){
+        var path = e.composedPath ? e.composedPath() : [];
+        if (path.indexOf(this) === -1) { this._close(); }
+      }
+      _onKey(e){
+        if (e.key === 'Escape') { this._close(); }
+      }
+      _fetch(){
+        var self = this;
+        fetch(MANIFEST_URL).then(function(r){
+          if (!r.ok) throw new Error('manifest http ' + r.status);
+          return r.json();
+        }).then(function(data){
+          self._loaded = true;
+          self._versions = (data && data.versions) || [];
+          self._render();
+        }).catch(function(err){
+          self._loaded = true;
+          self._error = err;
+          self._render();
+        });
+      }
+      _render(){
+        if (this._error) {
+          this._rows.innerHTML = '<div class="state">Could not load versions</div>';
+          return;
+        }
+        var versions = this._versions || [];
+        var html = '';
+        for (var i = 0; i < versions.length; i++) {
+          var v = versions[i];
+          var name = String(v.version || '');
+          var ref = String(v.ref || '');
+          var isCurrent = (name === CURRENT);
+          var safeName = name.replace(/[&<>"']/g, function(c){
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+          });
+          var safeRef = ref.replace(/[&<>"']/g, function(c){
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+          });
+          if (isCurrent) {
+            html += '<div class="row current"><span class="ver">' + safeName + '</span><span class="badge">current</span><div class="ref">' + safeRef + '</div></div>';
+          } else {
+            html += '<a class="row" href="' + SITE_ROOT + encodeURIComponent(name) + '/"><span class="ver">' + safeName + '</span><div class="ref">' + safeRef + '</div></a>';
+          }
+        }
+        if (!html) { html = '<div class="state">No versions</div>'; }
+        this._rows.innerHTML = html;
+      }
+    }
+    GhPmNav.site = SITE;
+    customElements.define('gh-pm-nav', GhPmNav);
+  }
+  defineEl();
+  // One drawer per site per visible stack of pages. A deployed page framed by a same-origin page
+  // already running this site's switcher (a live demo in an iframe) leaves the drawer to it.
+  // Framed by anything else (an embedding portal, an editor preview, another project on the
+  // shared <user>.github.io origin), it is the visitor's only switcher for this site and mounts.
+  var ancestors = sameOriginAncestorDocs();
+  // [LAW:no-ambient-temporal-coupling] An ancestor registers gh-pm-nav while it parses, so its
+  // registry is read only after its DOMContentLoaded; before that, absence would be a race.
+  Promise.all(ancestors.map(function(doc){
+    return parsed(doc).then(function(){
+      var def = doc.defaultView.customElements.get('gh-pm-nav');
+      return def !== undefined && def.site === SITE;
+    });
+  })).then(function(runsSite){
+    var owner = ancestors[runsSite.indexOf(true)];
+    console.debug('gh-pm-nav', {
+      site: SITE,
+      sameOriginAncestors: ancestors.length,
+      mounted: !owner,
+      yieldedTo: owner ? owner.URL : null
+    });
+    if (owner) return;
+    (document.body || document.documentElement).appendChild(document.createElement('gh-pm-nav'));
+  });
+  // frameElement is the containing element only when its document is same-origin (null at the
+  // top and across an origin boundary), and unlike window.parent no host script can replace it.
+  function sameOriginAncestorDocs(){
+    var docs = [];
+    for (var f = window.frameElement; f; f = f.ownerDocument.defaultView.frameElement) docs.push(f.ownerDocument);
+    return docs;
+  }
+  function parsed(doc){
+    return doc.readyState !== 'loading' ? Promise.resolve() : new Promise(function(resolve){
+      doc.addEventListener('DOMContentLoaded', resolve, { once: true });
+    });
+  }
+})();
+</script></html>
