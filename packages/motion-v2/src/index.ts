@@ -70,6 +70,14 @@ export {
 } from "./region.js";
 export { signedDistance, nearest, type Nearest } from "./rim.js";
 export { firstExit, type MaterialExit } from "./ray-exit.js";
+export {
+  intersectRegions,
+  type RegionIntersection,
+  type CombinedRegion,
+  type CombinedRim,
+  type RimOrigin,
+  type RimSample,
+} from "./combine.js";
 export type * from "./loads.js";
 export * from "./membership.js";
 export type { Additions } from "./declaration.js";

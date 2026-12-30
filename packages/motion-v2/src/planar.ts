@@ -41,18 +41,22 @@ export function capture<S>(frame: S, point: Place): Point<S> {
   const result = record ? { frame, x, y, [precise]: record } : { frame, x, y };
   return result;
 }
+function reduced(x: bigint, y: bigint, z: bigint): Coordinates {
+  const factor = gcd(gcd(x, y), z) * (z < 0n ? -1n : 1n);
+  return [x / factor, y / factor, z / factor];
+}
+
+export function pointKey(point: Place) {
+  return reduced(...coordinates(point)).join("/");
+}
+
 export function constructed<S>(
   frame: S,
   x: bigint,
   y: bigint,
   z: bigint,
 ): Point<S> {
-  const factor = gcd(gcd(x, y), z) * (z < 0n ? -1n : 1n);
-  const value: Coordinates = Object.freeze([
-    x / factor,
-    y / factor,
-    z / factor,
-  ]);
+  const value = Object.freeze(reduced(x, y, z));
   const point = {
     frame,
     x: ratio(value[0], value[2]),

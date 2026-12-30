@@ -38,6 +38,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/glasswing/ray.html", "studies/glasswing/ray.html",
           "Glasswing · First exit", "Switch to the solid pane or shorten the ray. Compare a grazing touch with a departure."),
         entryPoint: "packages/motion-v2/example/ray-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/combine.html", "studies/glasswing/combine.html",
+          "Glasswing · Combine panes", "Change the selected material and follow the highlighted rim back to either original pane."),
+        entryPoint: "packages/motion-v2/example/combine-view.ts",
       }],
     },
     {

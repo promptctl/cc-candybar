@@ -1418,6 +1418,29 @@ parts within a single coordinate buffer. A triangle replaces the plate in
 its old slot and responds only to its own edits. The old reading survives the move,
 a new opening and disposal.
 
+## Find the glass common to two panes
+
+Pass two immutable regions in a common frame to `intersectRegions(a, b)`.
+The reply distinguishes an empty gap, touching boundaries, and positive
+overlap. For overlap, `material.region` is a Region that a gauge can pass
+to `area`. The printer can use the same result to trace its rim.
+
+`material.originsAt(point)` gives the original oriented edges at the
+exact point. Each reading identifies the declared operand and the
+original region. Coincident surviving walls may supply both origins.
+The operand distinguishes authors even if both supplied the same
+immutable Region. `material.survivors(operand, source, point)` follows a
+selected source to the surviving rim spans. An output point at an edge
+intersection retains its exact coordinate. Keep that point or capture
+it with `capturePoint` to use it in a later query.
+
+The geometry uses the preserved material contours. If the selected
+result would require touching or self-intersecting contours, it cannot
+form a Region and raises a RangeError. Run `example/combine-panes.ts`
+in a clean installation, or open
+[Glasswing · Combine panes](https://promptctl.github.io/cc-candybar/main/studies/glasswing/combine.html)
+to compare the material and the printed source at the mark.
+
 ## Cut along a line
 
 Use `cut(region, from, to)` with two distinct points in the region's frame.

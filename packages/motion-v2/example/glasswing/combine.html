@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <title>Glasswing · Combine panes</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      color: #f5f4f0;
+      background: #12151a;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      width: min(100% - 32px, 980px);
+      margin: 2rem auto;
+    }
+    a {
+      color: #60e2cd;
+    }
+    h1 {
+      margin: 12px 0 24px;
+      line-height: 1.1;
+      font-size: clamp(2rem, 6vw, 4rem);
+    }
+    .study {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
+      gap: 24px;
+    }
+    .scene {
+      width: 100%;
+      aspect-ratio: 1;
+      background: #171d24;
+      border-radius: 12px;
+    }
+    .outline {
+      fill: none;
+      stroke-width: 0.042;
+      stroke-linejoin: round;
+    }
+    .left {
+      stroke: #60e2cd;
+    }
+    .right {
+      stroke: #df9fe4;
+    }
+    #sheet {
+      fill: #1f8174;
+      fill-rule: evenodd;
+      stroke: #b2f3d9;
+      stroke-width: 0.04;
+    }
+    .source {
+      stroke-width: 0.1;
+      stroke-linecap: round;
+    }
+    .printer {
+      fill: #ffcf84;
+      stroke: #141c23;
+      stroke-width: 0.024;
+    }
+    .controls {
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      min-width: 0;
+    }
+    button,
+    select {
+      min-height: 44px;
+      padding: 10px 12px;
+      font: inherit;
+      border: 1px solid #536470;
+      border-radius: 7px;
+      color: inherit;
+      background: #202832;
+    }
+    button[aria-pressed="true"] {
+      border-color: #60e2cd;
+      color: #60e2cd;
+    }
+    output {
+      font-size: 1.8rem;
+      color: #ffcf84;
+      font-variant-numeric: tabular-nums;
+    }
+    p {
+      margin: 0;
+    }
+    .reading {
+      border-top: 1px solid #495761;
+      margin-top: 8px;
+      padding-top: 10px;
+    }
+    .legend {
+      display: flex;
+      gap: 1em;
+      padding-top: 0.5em;
+    }
+    .legend-a {
+      color: #60e2cd;
+    }
+    .legend-b {
+      color: #df9fe4;
+    }
+    @media (max-width: 630px) {
+      main {
+        margin: 1rem auto;
+      }
+      .study {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+    }
+  </style>
+  <main>
+    <a href="../../studies.html">All studies</a>
+    <h1>Glasswing · Combine panes</h1>
+    <div class="study">
+      <div>
+        <svg
+          class="scene"
+          viewBox="-.55 -1.55 7.1 7.1"
+          role="img"
+          aria-label="Two glass designs and the material selected between them"
+        >
+          <g transform="translate(0 4) scale(1 -1)">
+            <path id="sheet"></path>
+            <path id="left" class="outline left"></path>
+            <path id="right" class="outline right"></path>
+            <g id="samples"></g>
+          </g>
+        </svg>
+        <p class="legend">
+          <span class="legend-a">Pane A</span
+          ><span class="legend-b">Pane B</span>
+        </p>
+      </div>
+      <div class="controls">
+        <p id="loading" role="status">Loading the pane study…</p>
+        <label for="design">Pane designs</label>
+        <select id="design" disabled></select>
+        <button id="reverse" type="button" aria-pressed="false" disabled>
+          Reverse contour rows
+        </button>
+        <div class="reading">
+          <p>Area in square frame units</p>
+          <output id="area" for="design"></output>
+          <p id="status"></p>
+        </div>
+        <div class="reading">
+          <p>Rim origins at the gold mark</p>
+          <p id="origins" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./app/combine-view.js"></script>
+</html>
