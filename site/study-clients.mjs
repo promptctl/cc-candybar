@@ -4,6 +4,7 @@ import { studyFile } from "./studies.mjs";
 
 // Bundle catalogue-owned clients alongside their pages. Clients sharing a
 // destination directory can also share content-addressed dependencies.
+// The adjacent entry URLs use each client's name, independent of its source folder.
 export async function buildStudyClients(root, entries) {
   const clients = new Map();
   for (const entry of entries) {
@@ -14,5 +15,5 @@ export async function buildStudyClients(root, entries) {
     clients.get(outdir).add(entry.entryPoint);
   }
   for (const [outdir, entryPoints] of clients)
-    await build({ entryPoints: [...entryPoints], outdir, bundle: true, splitting: true, format: "esm", minify: true });
+    await build({ entryPoints: [...entryPoints], outdir, entryNames: "[name]", bundle: true, splitting: true, format: "esm", minify: true });
 }

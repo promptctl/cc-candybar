@@ -1,6 +1,8 @@
 // Assemble the browser experiments *after* the portable guide and the
 // statusline explorer have been built into the version directory.
 import { execFileSync } from "node:child_process";
+import console from "node:console";
+import process from "node:process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
@@ -8,7 +10,7 @@ import { deployment, pageStamp, versionAssets, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { buildStudyClients } from "./study-clients.mjs";
 import { studyPage } from "./documents.mjs";
-import { studies, studyFile, checkStudies, comparisonFiles } from "./studies.mjs";
+import { studies, retainedStudies, studyFile, checkStudies, comparisonFiles } from "./studies.mjs";
 
 const destination = process.argv[2];
 if (!destination || process.argv.length !== 3) throw new Error("Usage: node site/publish-studies.mjs <version>");
@@ -17,7 +19,9 @@ const output = name => path.join(root, name);
 const read = name => readFileSync(output(name), "utf8");
 const run = (program, ...args) => execFileSync(program, args, { stdio: "inherit" });
 const groups = studies(landscapeDir());
-const entries = groups.flatMap(section => section.entries);
+const listed = groups.flatMap(section => section.entries);
+const retained = retainedStudies(groups);
+const entries = [...listed, ...retained];
 
 // The guide and explorer already occupy their version-relative destinations.
 // Place each additional artifact once even if it has multiple deep links.
@@ -29,6 +33,10 @@ for (const file of comparisonFiles)
 
 // Generate each comparison and take only its published inputs.
 run("npm", "--prefix", "packages/motion-v2", "run", "study");
+run("npm", "--prefix", "packages/motion-v2", "run", "lantern");
+const lantern = "packages/motion-v2/example/installed-lantern/";
+copies.set("studies/lantern/app/study.css", lantern + "view/study.css");
+copies.set("studies/lantern/app/press-comparisons.json", lantern + "evidence/press-comparisons.json");
 // Use the same entry points as the two local development servers,
 // including the browser-only comparisons documented in the package.
 for (const [suite, directory] of [["demo", "studies/examples/app"], ["study", "studies/interactions/build"]])
@@ -69,5 +77,5 @@ if (deployment) {
     if (file.endsWith(".html")) writeFileSync(output(file), pageStamp(file, deployment) + read(file));
 }
 const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.html"], { encoding: "utf8" });
-checkStudies(entries, tracked.split("\0"), read, deployment);
+checkStudies(listed, tracked.split("\0"), read, deployment, retained);
 console.log(`Checked ${entries.length} public studies and demos in ${root}`);

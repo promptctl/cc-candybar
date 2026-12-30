@@ -31,6 +31,11 @@ export function studies(landscape) {
     {
       id: "tranche-4", topic: "CandyMotion · Tranche 4", title: "Lantern Relay",
       entries: [{
+        ...page("packages/motion-v2/example/installed-lantern/view/index.html", "studies/lantern/press.html",
+          "Lantern Relay · Live press", "Run the press from opening through pickup and collection, then compare the recorded run."),
+        entryPoint: "packages/motion-v2/example/installed-lantern/src/live-display.ts",
+      }],
+      retained: [{
         ...page("packages/motion-v2/example/lantern/crossing.html", "studies/lantern/crossing.html",
           "Lantern Relay · First meeting", "Change how two shapes move and find when they first touch, even when they start and finish apart."),
         entryPoint: "packages/motion-v2/example/lantern-crossing-view.ts",
@@ -139,6 +144,8 @@ export function studies(landscape) {
   ];
 }
 
+export const retainedStudies = groups => groups.flatMap(section => section.retained ?? []);
+
 export const comparisonFiles = ["view/study.css", "evidence/display.json", "evidence/rigid-controls.json"];
 
 // Every checked-in browser page must be registered or have another purpose.
@@ -149,8 +156,9 @@ const otherPages = new Set([
 ]);
 
 /** @param {string} [deployment] */
-export function checkStudies(entries, tracked, read, deployment) {
-  const sources = new Set(entries.map(entry => entry.source));
+export function checkStudies(entries, tracked, read, deployment, retained = []) {
+  const inventory = [...entries, ...retained];
+  const sources = new Set(inventory.map(entry => entry.source));
   for (const file of tracked) {
     if (file.endsWith(".html") && !otherPages.has(file) && !sources.has(file)
         && !/^design-docs\/[^/]+-one-pager\.html$/.test(file))
@@ -159,6 +167,7 @@ export function checkStudies(entries, tracked, read, deployment) {
   const index = read("studies.html");
   const files = new Set([
     "studies.html",
+    ...inventory.map(({ href }) => studyFile(href)),
     ...comparisonFiles.map(name => "studies/interactions/" + name),
     // Browser console probes are entry points with no importing HTML.
     ...["screen", "windows", "print"].map(name => `studies/examples/app/rapier-${name}.js`),
@@ -166,7 +175,6 @@ export function checkStudies(entries, tracked, read, deployment) {
   for (const { href } of entries) {
     const link = "./" + href.replaceAll("&", "&amp;");
     if (!index.includes(`<a href="${link}"`)) throw new Error(`Missing study link: ${href}`);
-    files.add(studyFile(href));
   }
   for (const target of files) {
     const contents = target === "studies.html" ? index : read(target);

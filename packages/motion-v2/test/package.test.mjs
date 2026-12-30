@@ -415,29 +415,48 @@ try {
 }
 `,
   });
-  const study = join(cwd, "example/installed-study");
-  const evidence = join(study, "evidence");
-  assert.equal(
-    existsSync(evidence),
-    false,
-    "the archive includes generated study evidence",
-  );
-  execFileSync("tsc", ["--project", "tsconfig.json"], {
-    cwd: study,
-    stdio: "inherit",
-  });
   const env = { ...process.env };
-  // The installed suite is a new runner. An inherited marker skips its tests.
+  // Each installed study is a new runner with executable source and evidence.
   delete env.NODE_TEST_CONTEXT;
-  execFileSync(process.execPath, ["--test", "headless.test.mjs"], {
-    cwd: study,
-    env,
-    stdio: "inherit",
-  });
-  assert.ok(
-    existsSync(join(evidence, "summary.json")),
-    "the installed study did not run",
-  );
+  const installed = [
+    {
+      folder: "installed-study",
+      files: ["headless.test.mjs"],
+      evidenceFile: "summary.json",
+    },
+    {
+      folder: "installed-lantern",
+      files: ["mechanical.test.mjs", "headless.test.mjs"],
+      evidenceFile: "press-comparisons.json",
+    },
+  ];
+  for (const { folder, files, evidenceFile } of installed) {
+    const study = join(cwd, "example", folder);
+    const evidence = join(study, "evidence");
+    for (const generated of [
+      evidence,
+      join(study, "build"),
+      join(study, "view/app"),
+    ])
+      assert.equal(
+        existsSync(generated),
+        false,
+        "the archive contains generated study files",
+      );
+    execFileSync("tsc", ["--project", "tsconfig.json"], {
+      cwd: study,
+      stdio: "inherit",
+    });
+    execFileSync(process.execPath, ["--test", ...files], {
+      cwd: study,
+      env,
+      stdio: "inherit",
+    });
+    assert.ok(
+      existsSync(join(evidence, evidenceFile)),
+      `the installed ${folder} did not run`,
+    );
+  }
 });
 
 function run(cwd, files, lib) {

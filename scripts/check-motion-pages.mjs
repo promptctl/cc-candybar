@@ -6,7 +6,7 @@ import { parse } from 'parse5'
 import process from 'node:process'
 import console from 'node:console'
 import { landscapeDir } from '../site/landscape-dir.mjs'
-import { publicGuide, studies, studyFile } from '../site/studies.mjs'
+import { publicGuide, studies, retainedStudies, studyFile } from '../site/studies.mjs'
 import { checkPage } from '../site/asset-version.mjs'
 
 const { fetch, AbortSignal } = globalThis
@@ -25,12 +25,13 @@ async function read(url) {
   return response.text()
 }
 
-export function destinations(html, routes) {
+export function destinations(html, routes, retained = []) {
   const entries = new Set(links(parse(html)))
+  const bookmarks = new Set(retained.map(route => new URL(route, publicGuide).href))
   const urls = new Set()
-  for (const route of routes) {
+  for (const route of [...routes, ...retained]) {
     const url = new URL(route, publicGuide)
-    assert.ok(url.href.startsWith(publicGuide) && entries.has(url.href),
+    assert.ok(url.href.startsWith(publicGuide) && (entries.has(url.href) || bookmarks.has(url.href)),
       'Missing production catalogue entry for ' + route)
     urls.add(url.href)
   }
@@ -57,10 +58,12 @@ async function check() {
   assert.match(deployed, /^[a-f0-9]{40}$/)
   execFileSync('git', ['merge-base', '--is-ancestor', merge, deployed])
   console.log('Deployed', deployed)
-  const registered = studies(landscapeDir()).flatMap(section => section.entries.map(entry => entry.href))
+  const groups = studies(landscapeDir())
+  const registered = groups.flatMap(section => section.entries.map(entry => entry.href))
+  const retained = retainedStudies(groups).map(entry => entry.href)
   const html = await read(catalog)
   checkRevision(html, catalog.href, deployed)
-  for (const url of destinations(html, [...registered, ...routes])) {
+  for (const url of destinations(html, [...registered, ...routes], retained)) {
     checkRevision(await read(url), url, deployed)
     console.log(url)
   }
