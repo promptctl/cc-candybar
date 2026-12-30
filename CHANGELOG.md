@@ -1,3 +1,9 @@
+## [1.413.0](https://github.com/promptctl/cc-candybar/compare/v1.412.1...v1.413.0) (2026-12-30)
+
+### Features
+
+* **motion:** measure blocked footprints and wake cleared approaches ([#1400](https://github.com/promptctl/cc-candybar/issues/1400)) ([baa6cd3](https://github.com/promptctl/cc-candybar/commit/baa6cd355752ff42fe218f4eec60eef1be80f8b9))
+
 ## [1.412.1](https://github.com/promptctl/cc-candybar/compare/v1.412.0...v1.412.1) (2026-12-30)
 
 ### Bug Fixes
