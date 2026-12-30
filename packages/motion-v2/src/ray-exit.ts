@@ -4,7 +4,7 @@ import { capturePoint } from "./geometry.js";
 import { constructed, coordinates, halfOpenCrossing } from "./planar.js";
 import {
   locate,
-  rimEdges,
+  mappedRim,
   rimLength,
   rimPoint,
   type Region,
@@ -53,7 +53,12 @@ function ray<S extends symbol>(
       const [x, y, z] = coordinates(point);
       const u = x * oz - ox * z;
       const v = y * oz - oy * z;
-      return { along: u * dx + v * dy, across: dx * v - dy * u, scale: z * oz };
+      return {
+        point,
+        along: u * dx + v * dy,
+        across: dx * v - dy * u,
+        scale: z * oz,
+      };
     },
     reaches([n, d]: Parameter) {
       return n > 0n && (n * units) ** 2n <= d * d * limit;
@@ -83,10 +88,9 @@ function* encounters<S extends symbol>(
   region: Region<S>,
   project: ReturnType<typeof ray<S>>["project"],
 ): IterableIterator<Event<S>> {
-  for (const edge of rimEdges(region)) {
-    const a = project(edge.start),
-      b = project(edge.end);
+  for (const { start: a, end: b } of mappedRim(region, project)) {
     if (a.across * b.across > 0n) continue;
+    const edge = { start: a.point, end: b.point };
     if (!a.across && !b.across) {
       const p = parameter(a.along, a.scale),
         q = parameter(b.along, b.scale);
@@ -101,7 +105,7 @@ function* encounters<S extends symbol>(
     );
     // Count only the positive transverse side. A tangent vertex then
     // contributes even parity, with all incident spans still available.
-    const kind = a.across > 0n !== b.across > 0n ? "crossing" : "touch";
+    const kind = halfOpenCrossing(a.across, b.across) ? "crossing" : "touch";
     yield { kind, at, edge };
   }
 }

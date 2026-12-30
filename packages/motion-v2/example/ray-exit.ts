@@ -69,7 +69,7 @@ for (const offset of [0, 2 ** 56]) {
         observation(p, toHole),
       );
 
-    const step = shoulder(frame, p, reverse);
+    const step = shoulder(frame, p.at, reverse);
     const from = at(0.5, 2);
     const exit = firstExit(step, from, east, 2.5);
     same(point(p, exit), [2.5, [3, 2]]);

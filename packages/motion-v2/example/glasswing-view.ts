@@ -20,3 +20,14 @@ export function mark<T extends keyof SVGElementTagNameMap>(
     element.setAttribute(field, String(value));
   return element;
 }
+
+// A page can own its controls only after it can render their selected data.
+export function showControls(
+  loading: HTMLElement,
+  controls: ReadonlyArray<HTMLButtonElement | HTMLSelectElement>,
+  render: () => void,
+) {
+  render();
+  for (const control of controls) control.disabled = false;
+  loading.hidden = true;
+}

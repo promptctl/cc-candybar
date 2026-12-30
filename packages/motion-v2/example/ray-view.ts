@@ -1,6 +1,6 @@
 import { firstExit } from "@promptctl/candymotion";
 import { pane, shoulder } from "./glasswing-pane.js";
-import { mark, outline } from "./glasswing-svg.js";
+import { mark, outline, showControls } from "./glasswing-view.js";
 
 const paths = [
   { label: "Through the aperture", x: 0.25, y: 2, direction: [1, 0] },
@@ -19,16 +19,27 @@ function mount(doc: Document) {
   const glass = doc.querySelector<SVGPathElement>(".glass")!;
   const overlays = doc.querySelector<SVGGElement>("#ray")!;
   const distance = doc.querySelector<HTMLOutputElement>("#distance")!;
+  function prepare(reverse: boolean) {
+    const panel = pane(frame, { reverse });
+    return {
+      at: panel.at,
+      shapes: new Map([
+        ["ring", panel.shape],
+        ["solid", panel.solid()],
+        ["step", shoulder(frame, panel.at, reverse)],
+      ]),
+    };
+  }
+
   let reverse = false;
-  let panel = pane(frame);
-  let shapes = [panel.shape, panel.solid(), shoulder(frame, panel, reverse)];
+  let scene = prepare(reverse);
 
   function render() {
-    const region = shapes[material.selectedIndex]!;
+    const region = scene.shapes.get(material.value)!;
     const { x, y, direction } = paths[path.selectedIndex]!;
     const units = Number(reach.value);
     const length = Math.hypot(...direction);
-    const hit = firstExit(region, panel.at(x, y), direction, units);
+    const hit = firstExit(region, scene.at(x, y), direction, units);
     const end = hit?.point ?? {
       x: x + (units * direction[0]) / length,
       y: y + (units * direction[1]) / length,
@@ -70,14 +81,10 @@ function mount(doc: Document) {
   reorder.addEventListener("click", () => {
     reverse = !reverse;
     reorder.setAttribute("aria-pressed", String(reverse));
-    panel = pane(frame, { reverse });
-    shapes = [panel.shape, panel.solid(), shoulder(frame, panel, reverse)];
+    scene = prepare(reverse);
     render();
   });
-  render();
-  for (const control of [material, path, reach, reorder])
-    control.disabled = false;
-  loading.hidden = true;
+  showControls(loading, [material, path, reach, reorder], render);
 }
 
 if (typeof document !== "undefined") mount(document);

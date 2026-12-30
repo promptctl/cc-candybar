@@ -1,6 +1,6 @@
 import { nearest } from "@promptctl/candymotion";
 import { pane, probes } from "./glasswing-pane.js";
-import { mark, outline } from "./glasswing-svg.js";
+import { mark, outline, showControls } from "./glasswing-view.js";
 
 function drawStudy(doc: Document) {
   const frame = Symbol("glasswing pane");
@@ -70,11 +70,10 @@ function drawStudy(doc: Document) {
     redrawOutline();
     render();
   });
-  redrawOutline();
-  render();
-  choices.disabled = false;
-  reverse.disabled = false;
-  loading.hidden = true;
+  showControls(loading, [choices, reverse], () => {
+    redrawOutline();
+    render();
+  });
 }
 
 if (typeof document !== "undefined") drawStudy(document);

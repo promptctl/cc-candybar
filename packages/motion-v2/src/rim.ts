@@ -4,7 +4,7 @@ import { capturePoint } from "./geometry.js";
 import { common, compare, coordinates, linearCombination } from "./planar.js";
 import {
   locate,
-  rimEdges,
+  mappedRim,
   rimLength,
   rimPoint,
   type Region,
@@ -55,14 +55,16 @@ function minimum<R extends symbol>(
 ): Square {
   const p = coordinates(point);
   let best: Square | undefined;
-  for (const edge of rimEdges(region)) {
-    const { start: a, end: b } = edge;
-    const hit = projected(p, coordinates(a), coordinates(b));
+  for (const { start, end } of mappedRim(region, (at) => ({
+    at,
+    local: coordinates(at),
+  }))) {
+    const hit = projected(p, start.local, end.local);
     const [n, d] = hit.square;
     const change = best ? n * best[1] - best[0] * d : -1n;
     if (change > 0n) continue;
     best = hit.square;
-    take?.(edge, hit, change < 0n);
+    take?.({ start: start.at, end: end.at }, hit, change < 0n);
   }
   return best!;
 }
