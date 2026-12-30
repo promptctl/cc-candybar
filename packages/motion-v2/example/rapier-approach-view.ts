@@ -34,11 +34,11 @@ async function mount(doc: Document) {
 
   const rapier = await loadRapier();
   let trial = approach(rapier);
-  let refused = false;
+  let state = trial.read();
+  let mode: "ready" | "retry" | "stopped" = "ready";
 
   // The drawing and every counter come from the same accepted reading.
   function paint() {
-    const state = trial.read();
     place("wing", state.wing);
     place("peer", state.peer);
     shutter("left-shutter", state.left);
@@ -50,26 +50,32 @@ async function mount(doc: Document) {
     output("drive", state.driveEvaluations);
     output("steps", state.nativeSteps);
     output("deliveries", state.deliveries);
-    left.disabled = !state.left;
-    right.disabled = state.left || !state.right || refused;
-    retry.disabled = !refused;
-    other.disabled = !state.otherArea;
+    left.disabled = mode === "stopped" || !state.left;
+    right.disabled = mode !== "ready" || state.left || !state.right;
+    retry.disabled = mode !== "retry";
+    other.disabled = mode === "stopped" || !state.otherArea;
+    peer.disabled = mode === "stopped";
   }
 
   function act(edit: Outcome<unknown>, message: string) {
+    // An accepted edit survives loss of the solver during the next interval.
+    if (edit.accepted) state = trial.read();
     const result = edit.accepted ? trial.advance() : edit;
+    if (result.accepted) state = trial.read();
+    else if (result.cause === "numerical fault") mode = "stopped";
     status.textContent = result.accepted ? message : result.cause;
     paint();
   }
 
   function openLast(edit: Outcome<unknown>) {
-    refused = !edit.accepted && edit.cause === "incompatible endpoint";
-    if (refused) {
+    if (!edit.accepted && edit.cause === "incompatible endpoint") {
+      mode = "retry";
       status.textContent =
         "Opening refused. The right shutter is still required. Retry to release it.";
       paint();
       return;
     }
+    mode = "ready";
     act(edit, "The wing is clear.");
   }
 
@@ -85,8 +91,9 @@ async function mount(doc: Document) {
   restart.onclick = () => {
     const previous = trial;
     trial = approach(rapier);
+    state = trial.read();
     previous.dispose();
-    refused = false;
+    mode = "ready";
     status.textContent = start;
     paint();
   };
@@ -96,7 +103,7 @@ async function mount(doc: Document) {
   paint();
   status.textContent = start;
   loading.hidden = true;
-  for (const control of [peer, repaint, restart]) control.disabled = false;
+  repaint.disabled = restart.disabled = false;
 }
 
 if (typeof document !== "undefined")

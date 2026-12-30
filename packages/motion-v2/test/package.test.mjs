@@ -260,6 +260,86 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  // Exercise the shipped controls with a deterministic failure of the native step.
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd,
+    input: `
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadRapier } from "@promptctl/candymotion/rapier";
+
+const page = readFileSync(new URL("./example/glasswing/approach.html", import.meta.url), "utf8");
+const controls = new Map();
+for (const [, id] of page.matchAll(/id="([^"]+)"/g)) {
+  controls.set(id, {
+    disabled: true,
+    hidden: false,
+    attributes: new Map(),
+    setAttribute(name, value) { this.attributes.set(name, value); },
+  });
+}
+let closeView;
+globalThis.document = {
+  querySelector(selector) { return controls.get(selector.slice(1)); },
+  defaultView: { addEventListener(name, handler) { if (name === "pagehide") closeView = handler; } },
+};
+const element = (id) => controls.get(id);
+function click(id) {
+  const control = element(id);
+  assert.equal(control.disabled, false, id);
+  control.onclick();
+}
+function picture() {
+  return {
+    tick: element("tick").value,
+    revision: Number(element("revision").value),
+    area: element("area").value,
+    deliveries: element("deliveries").value,
+    pose: element("wing").attributes.get("transform"),
+    right: element("right-shutter").attributes.get("visibility"),
+  };
+}
+
+const { World } = await loadRapier();
+const nativeStep = World.prototype.step;
+let failStep = false;
+World.prototype.step = function (...args) {
+  if (failStep) throw new WebAssembly.RuntimeError("controlled numerical fault");
+  return nativeStep.apply(this, args);
+};
+try {
+  await import("./example/rapier-approach-view.js");
+  await new Promise(setImmediate);
+  assert.equal(element("loading").hidden, true);
+  const initial = picture();
+  click("open-left");
+  click("open-right");
+  assert.match(element("status").textContent, /Opening refused/);
+  const held = picture();
+  assert.deepEqual([held.area, held.right, held.deliveries], ["0.5", "visible", "0"]);
+
+  failStep = true;
+  click("retry");
+  assert.match(element("status").textContent, /numerical fault/);
+  const after = picture();
+  assert.ok(after.revision > held.revision);
+  assert.deepEqual(after, { ...held, revision: after.revision, right: "hidden" });
+  for (const id of ["open-left", "open-right", "open-other", "kick-peer", "retry"])
+    assert.equal(element(id).disabled, true, id);
+  click("repaint");
+  assert.deepEqual(picture(), after);
+  assert.match(element("status").textContent, /numerical fault/);
+
+  failStep = false;
+  click("restart");
+  assert.deepEqual(picture(), initial);
+  assert.equal(element("open-left").disabled, false);
+} finally {
+  World.prototype.step = nativeStep;
+  closeView?.({ persisted: false });
+}
+`,
+  });
   const study = join(cwd, "example/installed-study");
   const evidence = join(study, "evidence");
   assert.equal(
