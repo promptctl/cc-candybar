@@ -1,7 +1,7 @@
-import { compareRatios, squaredLength, type Ratio } from "./binary.js";
+import { common, compareRatios, squaredLength, type Ratio } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { common, compare, coordinates, pointAlong } from "./planar.js";
+import { compare, coordinates, pointAlong } from "./planar.js";
 import {
   locate,
   mappedRim,

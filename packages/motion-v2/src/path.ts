@@ -1,4 +1,6 @@
 import {
+  addRatios,
+  common,
   compareRatios,
   fraction,
   ratio,
@@ -8,7 +10,7 @@ import {
 } from "./binary.js";
 import { inUnit, type Point, type Quantity } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { common, coordinates, pointAlong } from "./planar.js";
+import { coordinates, pointAlong } from "./planar.js";
 
 type Plane = symbol | "world";
 type Tangent = readonly [x: number, y: number];
@@ -77,11 +79,6 @@ interface Span<F extends Plane, I extends symbol> {
 }
 
 const zero = [0n, 1n] as const;
-function sum([a, b]: Ratio, [c, d]: Ratio): Ratio {
-  const scale = common(b, d);
-  return [a * (scale / b) + c * (scale / d), scale];
-}
-
 function samePlace([x, y, z]: Coordinates, [a, b, c]: Coordinates) {
   return x * c === a * z && y * c === b * z;
 }
@@ -192,7 +189,7 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
     if (!Number.isFinite(measured.length) || measured.length <= 0)
       throw RangeError("unrepresentable path span");
     const length = fraction(measured.length);
-    const next = sum(prefix, length);
+    const next = addRatios(prefix, length);
     const end = ratio(...next);
     if (!Number.isFinite(end) || end <= metres)
       throw RangeError("unrepresentable path station");

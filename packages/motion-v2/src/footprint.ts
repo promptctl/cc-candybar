@@ -1,5 +1,6 @@
+import { common } from "./binary.js";
 import { arrangeRims, fragments, readSides, type Span } from "./arrangement.js";
-import { common, coordinates } from "./planar.js";
+import { coordinates } from "./planar.js";
 import { measuredArea, type Region, type RimEdge } from "./region.js";
 
 export interface Obstacle<R extends symbol, Id extends symbol = symbol> {
