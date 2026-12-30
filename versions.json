@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1405",
+      "ref": "refs/pull/1405/merge",
+      "sha": "b95eb87088823ac21cec53236c315c3cf1c8fb52",
+      "timestamp": "2026-12-30T19:03:42.886Z",
+      "commits": [
+        {
+          "sha": "b95eb87088823ac21cec53236c315c3cf1c8fb52",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:00:20-07:00",
+          "message": "Merge 15aa8438297099bd8a68fc96c92acc542cc0c075 into 0dea1e4bb0af5fe432177513b8aa6f0040b36b0e\n"
+        },
+        {
+          "sha": "15aa8438297099bd8a68fc96c92acc542cc0c075",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:58:03-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-path\n"
+        },
+        {
+          "sha": "5276062e6991368e6672651738094f088285bae2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:58:02-07:00",
+          "message": "refactor(motion): capture each measured path knot once\n"
+        },
+        {
+          "sha": "430b0fd2adc6a15d8e0e834bebbbbe563fe336c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:54:29-07:00",
+          "message": "refactor(motion): share exact placement along a span\n"
+        },
+        {
+          "sha": "e03629479ca20299b21a83530a1e9264c9bf8ec4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T11:48:59-07:00",
+          "message": "feat(motion): sample an authored path by travelled distance\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1404",
       "ref": "refs/pull/1404/merge",
       "sha": "bad1ce20ea851c80fa8e06911115f7d74981ad19",
