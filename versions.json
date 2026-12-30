@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1c805db340bea95cd58fce6998d5c8b114a6cf1e",
-      "timestamp": "2026-12-30T19:13:02.140Z",
-      "commits": [
-        {
-          "sha": "1c805db340bea95cd58fce6998d5c8b114a6cf1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:09:21-07:00",
-          "message": "feat(motion): steer live Glasswing pieces toward accepted goals (#1404)\n\n* feat(motion): redirect live steering from accepted destinations\n\n* refactor(motion): give both steering authors the same selected force rule\n\n* refactor(motion): show the accepted steering prefix after a fault\n\n* fix(motion): retain scheduled steering goals across a fault"
-        }
-      ]
-    },
-    {
       "version": "pr-1405",
       "ref": "refs/pull/1405/merge",
-      "sha": "c175b10e7445846faaed6e156c78eea5f2edee91",
-      "timestamp": "2026-12-30T19:10:12.408Z",
+      "sha": "a56557ab278631d16bf373f4060dbb077fcd59bd",
+      "timestamp": "2026-12-30T19:20:57.723Z",
       "commits": [
         {
-          "sha": "c175b10e7445846faaed6e156c78eea5f2edee91",
+          "sha": "a56557ab278631d16bf373f4060dbb077fcd59bd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T19:07:19Z",
-          "message": "Merge f51f867464cc62aa72102f49f31c2f6a33ce6263 into 0dea1e4bb0af5fe432177513b8aa6f0040b36b0e\n"
+          "timestamp": "2026-12-30T19:16:20Z",
+          "message": "Merge b04471005e4d9a5f841a08983eb5047449bd1a50 into 1c805db340bea95cd58fce6998d5c8b114a6cf1e\n"
+        },
+        {
+          "sha": "b04471005e4d9a5f841a08983eb5047449bd1a50",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:11:24-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-path\n"
         },
         {
           "sha": "f51f867464cc62aa72102f49f31c2f6a33ce6263",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T11:48:59-07:00",
           "message": "feat(motion): sample an authored path by travelled distance\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1c805db340bea95cd58fce6998d5c8b114a6cf1e",
+      "timestamp": "2026-12-30T19:13:02.140Z",
+      "commits": [
+        {
+          "sha": "1c805db340bea95cd58fce6998d5c8b114a6cf1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:09:21-07:00",
+          "message": "feat(motion): steer live Glasswing pieces toward accepted goals (#1404)\n\n* feat(motion): redirect live steering from accepted destinations\n\n* refactor(motion): give both steering authors the same selected force rule\n\n* refactor(motion): show the accepted steering prefix after a fault\n\n* fix(motion): retain scheduled steering goals across a fault"
         }
       ]
     },
