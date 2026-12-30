@@ -388,3 +388,46 @@ near(combined.mass!.centre.x, -0.066666667);
 near(combined.vx, 5 / 3);
 near(combined.spin, 0);
 result(relay.dispose());
+
+// An accepted pending request survives an unrelated edit while its named
+// receiver cannot be replaced underneath it.
+const queued = fixture(-0.3, 0.2);
+result(queued.send());
+const heldFrame = queued.read();
+const swap = queued.w.set(queued.state, {
+  kind: "replace",
+  id: queued.receiver,
+  body: {
+    id: receiverName,
+    x: 9,
+    y: 0,
+    shape,
+    sensor: true,
+    motion: { kind: "dynamic", density: 20 },
+  },
+});
+if (swap.accepted || queued.read() !== heldFrame)
+  throw Error("a later edit redirected the pending collection");
+result(
+  queued.w.set(queued.state, {
+    kind: "add",
+    body: {
+      id: Symbol("independent addition"),
+      x: 50,
+      y: 0,
+      shape,
+      motion: { kind: "fixed" },
+    },
+  }),
+);
+const paid = queued.w.time.advance(1);
+result(paid);
+const paidFrame = queued.read();
+if (
+  paidFrame.member(receiverName) !== queued.receiver ||
+  paidFrame.reception(queued.selected)?.kind !== "collected" ||
+  paidFrame.get(queued.receiver)?.mass?.mass !== 2 ||
+  paid.transfers.filter((t) => t.source === "parcel route").length !== 1
+)
+  throw Error("the original queued request was lost after the topology edit");
+result(queued.w.dispose());

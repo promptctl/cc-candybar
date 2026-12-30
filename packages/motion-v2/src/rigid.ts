@@ -251,8 +251,8 @@ function frame(
     [plateOf]: bodies.plate,
     [receptionBody]: (id: BodyId) => {
       const body = bodies.get(id);
-      if (body?.dynamic && body.profile?.kind === "box")
-        return { handle: body.handle, shape: body.profile };
+      if (!body?.dynamic || body.profile?.kind !== "box") return undefined;
+      return { handle: body.handle, shape: body.profile };
     },
     [requireUnattached]: (id: BodyId) => links.requireFree(id),
     [received]: reception,
@@ -731,9 +731,11 @@ function readPoses(
 }
 
 type AssemblyCommand = AssemblyInput | Reception;
-type Batch = ReturnType<typeof combine> & { readonly request?: Reception };
+type Batch = ReturnType<typeof combine> & {
+  readonly reception?: ReturnType<typeof prepareReception>;
+};
 
-function receptionEnds(request: Reception, current: AssemblyFrame) {
+function prepareReception(request: Reception, current: AssemblyFrame) {
   const { action } = request;
   if (action.kind === "latch") {
     if (current.connection(action.key))
@@ -752,10 +754,10 @@ function receptionEnds(request: Reception, current: AssemblyFrame) {
     inertial(a.mass.mass + b.mass.mass);
     inertial(a.mass.inertia + b.mass.inertia);
   }
-  return { a, b };
+  return { request, a, b };
 }
 
-type End = ReturnType<typeof receptionEnds>["a"];
+type End = ReturnType<typeof prepareReception>["a"];
 type Approach = NonNullable<ReturnType<typeof approach>>;
 type ActualMeeting = Extract<
   ReturnType<Approach["check"]>,
@@ -795,12 +797,12 @@ function forecastReception(
     whole,
     true,
   );
-  if (hit?.time_of_impact === whole)
-    return {
-      time: step,
-      check: (left: Pose<BodyId>, right: Pose<BodyId>) =>
-        later.check(left, right, step),
-    };
+  if (hit?.time_of_impact !== whole) return undefined;
+  return {
+    time: step,
+    check: (left: Pose<BodyId>, right: Pose<BodyId>) =>
+      later.check(left, right, step),
+  };
 }
 
 function reweight(handle: number, change: ReturnType<typeof collected>) {
@@ -897,8 +899,7 @@ function played(
   program: Program<Forces>,
 ) {
   const pushes = input?.pushes ?? empty;
-  const request = input?.request;
-  const ends = request && receptionEnds(request, active.value);
+  const planned = input?.reception;
   startMotion(program, pushes.impulses);
   let contacts = quiet;
   let evolving: Configuration = active;
@@ -921,19 +922,20 @@ function played(
         contacts = contacts.length ? [...contacts, ...hits] : hits;
     }
   }
-  if (!rapier || !request || !ends) run(interval.step);
+  if (!rapier || !planned) run(interval.step);
   else {
-    const first = program.world.getRigidBody(ends.a.handle);
-    const second = program.world.getRigidBody(ends.b.handle);
-    const massA = ends.a.mass;
-    const massB = ends.b.mass;
-    const left = sample(ends.a.id, first, massA);
-    const right = sample(ends.b.id, second, massB);
+    const { request, a: parcel, b: pickup } = planned;
+    const first = program.world.getRigidBody(parcel.handle);
+    const second = program.world.getRigidBody(pickup.handle);
+    const massA = parcel.mass;
+    const massB = pickup.mass;
+    const left = sample(parcel.id, first, massA);
+    const right = sample(pickup.id, second, massB);
     const forecast = forecastReception(
       first,
       second,
-      { pose: left, shape: ends.a.shape },
-      { pose: right, shape: ends.b.shape },
+      { pose: left, shape: parcel.shape },
+      { pose: right, shape: pickup.shape },
       interval.step,
     );
     const accepted = (result: ReceptionResult): Received =>
@@ -956,14 +958,14 @@ function played(
         [forecast.time, rest].filter((step) => step.value > 0),
       );
       if (forecast.time.value > 0) run(forecast.time);
-      const a = sample(ends.a.id, first, massA);
-      const b = sample(ends.b.id, second, massB);
+      const a = sample(parcel.id, first, massA);
+      const b = sample(pickup.id, second, massB);
       const measured = forecast.check(a, b);
       if (measured.kind === "meeting") {
         const change = receptionChange(
           rapier,
           request,
-          ends.b,
+          pickup,
           a,
           b,
           measured,
@@ -978,7 +980,7 @@ function played(
         if (rest.value > 0) {
           evolving = receiveAtMeeting(program, evolving);
           if (request.action.kind !== "latch")
-            forces = forces.filter(({ handle }) => handle !== ends.a.handle);
+            forces = forces.filter(({ handle }) => handle !== parcel.handle);
         } else finishReception = receiveAtMeeting;
       } else
         reception = accepted({
@@ -1130,7 +1132,7 @@ function participant<Kick extends AssemblyCommand>(
         if (Reception.is(kick)) {
           if (!acceptsReception)
             throw RangeError("expected a load on this inlet");
-          receptionEnds(kick, current);
+          prepareReception(kick, current);
           return;
         }
         const { split } = command(kick, current, rapier && current.connection);
@@ -1140,13 +1142,12 @@ function participant<Kick extends AssemblyCommand>(
     receive(batch) {
       const current = engine.current.value;
       const loads: AssemblyInput[] = [];
-      let request: Reception | undefined;
+      let reception: Batch["reception"];
       for (const kick of batch) {
         if (Reception.is(kick)) {
-          if (request || !acceptsReception)
+          if (reception || !acceptsReception)
             throw RangeError("conflicting reception");
-          receptionEnds(kick, current);
-          request = kick;
+          reception = prepareReception(kick, current);
         } else loads.push(kick);
       }
       return {
@@ -1156,7 +1157,7 @@ function participant<Kick extends AssemblyCommand>(
           rapier && current.connection,
           engine.current.bodies,
         ),
-        request,
+        reception,
       };
     },
   };
