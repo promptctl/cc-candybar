@@ -2,32 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "44ec393e686417dcc63e3dd661a107632c25397c",
-      "timestamp": "2026-12-30T22:04:49.080Z",
-      "commits": [
-        {
-          "sha": "44ec393e686417dcc63e3dd661a107632c25397c",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T22:01:09Z",
-          "message": "chore(release): set `package.json` to 1.423.0\n\n## [1.423.0](https://github.com/promptctl/cc-candybar/compare/v1.422.0...v1.423.0) (2026-12-30)\n\n### Features\n\n* **motion:** Accumulate confirmed wear on a named bond ([#1411](https://github.com/promptctl/cc-candybar/issues/1411)) ([a43a64e](https://github.com/promptctl/cc-candybar/commit/a43a64ed8b98073bfa2b0d392b82c41b8003b2f3))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1412",
       "ref": "refs/pull/1412/merge",
-      "sha": "5f8994567c79f9b452089d55a7aeded2b239af9b",
-      "timestamp": "2026-12-30T21:47:08.822Z",
+      "sha": "8618ac50999852e855b7087416aaf6ad6dff6762",
+      "timestamp": "2026-12-30T22:06:30.070Z",
       "commits": [
         {
-          "sha": "5f8994567c79f9b452089d55a7aeded2b239af9b",
+          "sha": "8618ac50999852e855b7087416aaf6ad6dff6762",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:43:15-07:00",
-          "message": "Merge c46a1156d2623dcfe8b34635d70633c23f2481f3 into 633638bd4a0add86e54f54707b3e8765e30bdf91\n"
+          "timestamp": "2026-12-30T22:03:40Z",
+          "message": "Merge 827fea6198edfd767a06cb64b4baf91b0e760252 into 44ec393e686417dcc63e3dd661a107632c25397c\n"
+        },
+        {
+          "sha": "827fea6198edfd767a06cb64b4baf91b0e760252",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:02:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-materials\n"
+        },
+        {
+          "sha": "cda227cdb53c8660f4a206cdc5d450ba1b205be9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:54:13-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-materials\n"
+        },
+        {
+          "sha": "b94292555a81c894d7d6da02d4640ba044808743",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:53:47-07:00",
+          "message": "fix(motion): preserve magnetic range and equal zero gradient\n"
         },
         {
           "sha": "c46a1156d2623dcfe8b34635d70633c23f2481f3",
@@ -105,6 +111,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T13:31:16-07:00",
           "message": "feat(motion): apply a fixed moment from its axial derivative\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "44ec393e686417dcc63e3dd661a107632c25397c",
+      "timestamp": "2026-12-30T22:04:49.080Z",
+      "commits": [
+        {
+          "sha": "44ec393e686417dcc63e3dd661a107632c25397c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T22:01:09Z",
+          "message": "chore(release): set `package.json` to 1.423.0\n\n## [1.423.0](https://github.com/promptctl/cc-candybar/compare/v1.422.0...v1.423.0) (2026-12-30)\n\n### Features\n\n* **motion:** Accumulate confirmed wear on a named bond ([#1411](https://github.com/promptctl/cc-candybar/issues/1411)) ([a43a64e](https://github.com/promptctl/cc-candybar/commit/a43a64ed8b98073bfa2b0d392b82c41b8003b2f3))\n"
         }
       ]
     },
