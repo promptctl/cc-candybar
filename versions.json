@@ -4,15 +4,22 @@
     {
       "version": "pr-1388",
       "ref": "refs/pull/1388/merge",
-      "sha": "7f56314ef43c17dbf3577769c1f5008309ea9b2f",
-      "timestamp": "2026-12-30T11:13:56.900Z",
+      "sha": "436cf684b74b5cf669625a94423a004b17c1e3a7",
+      "timestamp": "2026-12-30T11:24:04.356Z",
       "commits": [
         {
-          "sha": "7f56314ef43c17dbf3577769c1f5008309ea9b2f",
+          "sha": "436cf684b74b5cf669625a94423a004b17c1e3a7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:11:12Z",
-          "message": "Merge c3d7ded81ad7b7c7cb588d6a68fbce6b0cf544d5 into 8419def9c93e331864f14e504a82e0d1fc92db44\n"
+          "timestamp": "2026-12-30T11:20:02Z",
+          "message": "Merge 039c0c5e0d95d56637ba524a2b0476e8f9545ebe into 8419def9c93e331864f14e504a82e0d1fc92db44\n"
+        },
+        {
+          "sha": "039c0c5e0d95d56637ba524a2b0476e8f9545ebe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:19:36-07:00",
+          "message": "fix(motion): preserve flight input lifetime and finite results\n"
         },
         {
           "sha": "c3d7ded81ad7b7c7cb588d6a68fbce6b0cf544d5",
