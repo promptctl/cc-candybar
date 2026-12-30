@@ -1,10 +1,10 @@
-<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow"></head><!-- cc-candybar:page acddbd8574f6ec3accfcc046f5e555d4e60ba4b7 studies/glasswing/nearest.html -->
+<head><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/studies/glasswing/ray.html"></head><!-- cc-candybar:page bbf5e46c71a6ee7cc47f37369a1556c982ec837a studies/glasswing/ray.html -->
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
-  <title>Glasswing · Nearest rim</title>
+  <title>Glasswing · First exit</title>
   <style>
     :root {
       color-scheme: dark;
@@ -13,8 +13,6 @@
         sans-serif;
       color: #f5f4f0;
       background: #12151a;
-      --rim: #60e2cd;
-      --spot: #ffcf84;
     }
     * {
       box-sizing: border-box;
@@ -27,7 +25,7 @@
       margin: 2rem auto;
     }
     a {
-      color: var(--rim);
+      color: #60e2cd;
     }
     h1 {
       margin: 12px 0 24px;
@@ -51,35 +49,32 @@
       stroke: #70caba;
       stroke-width: 0.025;
     }
-    .segment {
-      stroke: var(--rim);
-      stroke-width: 0.06;
+    .beam {
+      stroke: #ffcf84;
+      stroke-width: 0.04;
       stroke-linecap: round;
     }
-    .guide {
-      stroke: #f5f4f0;
-      stroke-opacity: 0.7;
-      stroke-width: 0.022;
-      stroke-dasharray: 0.05 0.045;
+    .rim {
+      stroke: #60e2cd;
+      stroke-width: 0.065;
+      stroke-linecap: round;
     }
-    .witness {
-      fill: var(--rim);
+    .probe,
+    .exit {
       stroke: #11181d;
-      stroke-width: 0.026;
+      stroke-width: 0.025;
     }
     .probe {
-      fill: var(--spot);
-      stroke: #151820;
-      stroke-width: 0.037;
+      fill: #ffcf84;
+    }
+    .exit {
+      fill: #60e2cd;
     }
     .controls {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+      display: grid;
+      align-content: start;
+      gap: 10px;
       min-width: 0;
-    }
-    label {
-      margin-bottom: -6px;
     }
     button,
     select {
@@ -92,32 +87,21 @@
       background: #202832;
     }
     button[aria-pressed="true"] {
-      border-color: var(--rim);
-      color: var(--rim);
+      border-color: #60e2cd;
+      color: #60e2cd;
     }
     output {
-      font-size: 2rem;
+      font-size: 1.65rem;
       font-variant-numeric: tabular-nums;
-      color: var(--spot);
+      color: #ffcf84;
     }
-    p,
-    dl {
+    p {
       margin: 0;
     }
-    dl {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 2px 12px;
-      padding-top: 12px;
+    .output {
       border-top: 1px solid #495761;
-    }
-    dd {
-      margin: 0;
-      text-align: right;
-    }
-    .legend {
-      color: #bac6c9;
-      font-size: 0.9rem;
+      margin-top: 8px;
+      padding-top: 10px;
     }
     @media (max-width: 630px) {
       main {
@@ -131,50 +115,47 @@
   </style>
   <main>
     <a href="../../studies.html">All studies</a>
-    <h1>Glasswing · Nearest rim</h1>
+    <h1>Glasswing · First exit</h1>
     <div class="study">
       <svg
         class="scene"
         viewBox="-.55 -.55 5.1 5.1"
         role="img"
-        aria-label="A glass pane with a square opening"
+        aria-label="A beam through the selected glass shape"
       >
         <g transform="translate(0 4) scale(1 -1)">
           <path class="glass"></path>
-          <g id="rims"></g>
-          <g id="distances"></g>
-          <g id="marks"></g>
-          <circle class="probe" r=".09"></circle>
+          <g id="ray"></g>
         </g>
       </svg>
       <div class="controls">
-        <p id="loading" role="status">Loading the rim study…</p>
-        <label for="probe">Probe location</label>
-        <select id="probe" disabled></select>
+        <p id="loading" role="status">Loading the ray study…</p>
+        <label for="material">Glass shape</label>
+        <select id="material" disabled>
+          <option value="ring">Pane with an opening</option>
+          <option value="solid">Solid pane</option>
+          <option value="step">Stepped pane</option>
+        </select>
+        <label for="path">Ray path</label>
+        <select id="path" disabled></select>
+        <label for="reach">Reach in frame units</label>
+        <select id="reach" disabled>
+          <option value="8">8</option>
+          <option value="0.5">0.5</option>
+          <option value="0.75">0.75</option>
+          <option value="2.5">2.5</option>
+        </select>
         <button id="reverse" type="button" aria-pressed="false" disabled>
           Reverse contour rows
         </button>
-        <div>
-          <p>Signed distance</p>
-          <output id="distance" for="probe"></output>
-          <p class="legend">
-            Frame units. Negative values are inside the glass.
-          </p>
+        <div class="output">
+          <p>First exit in frame units</p>
+          <output id="distance" for="material path reach"></output>
         </div>
-        <dl>
-          <dt>Nearest positions</dt>
-          <dd id="positions"></dd>
-          <dt>Incident edges</dt>
-          <dd id="edges"></dd>
-        </dl>
-        <p class="legend">
-          The amber probe highlights every equally near position and its rim in
-          mint.
-        </p>
       </div>
     </div>
   </main>
-  <script type="module" src="./app/nearest-view.js?v=acddbd8574f6"></script>
+  <script type="module" src="./app/ray-view.js?v=bbf5e46c71a6"></script>
 <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.
@@ -184,7 +165,7 @@
   var SITE = SITE_ROOT.slice(0, -1);
   var MANIFEST_URL = "/cc-candybar/versions.json";
   var INDEX_URL = "/cc-candybar/_versions/";
-  var CURRENT = "pr-1396";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";

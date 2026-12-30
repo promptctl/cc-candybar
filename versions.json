@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1396",
-      "ref": "refs/pull/1396/merge",
-      "sha": "acddbd8574f6ec3accfcc046f5e555d4e60ba4b7",
-      "timestamp": "2026-12-30T14:59:59.816Z",
-      "commits": [
-        {
-          "sha": "acddbd8574f6ec3accfcc046f5e555d4e60ba4b7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:56:23-07:00",
-          "message": "Merge 8be25e08fec86e2906e581e06d36bf136e944fb2 into f62ca525456f54e3bac72cec36c2148f143f7785\n"
-        },
-        {
-          "sha": "8be25e08fec86e2906e581e06d36bf136e944fb2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:54:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-ray-exit\n"
-        },
-        {
-          "sha": "80968c092ecb188127ec497c8af35e1a36386280",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:54:50-07:00",
-          "message": "refactor(motion): read each material corner and start each view once\n"
-        },
-        {
-          "sha": "c32933801938716b8a82c1a59abc21b294548879",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:50:16-07:00",
-          "message": "refactor(motion): share actual rim crossings and readings\n"
-        },
-        {
-          "sha": "5b99ce4c639bca145b12981142503ecb97c7c82b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:47:26-07:00",
-          "message": "feat(motion): find the first true exit from the glass pane\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f62ca525456f54e3bac72cec36c2148f143f7785",
-      "timestamp": "2026-12-30T14:57:15.906Z",
+      "sha": "bbf5e46c71a6ee7cc47f37369a1556c982ec837a",
+      "timestamp": "2026-12-30T15:08:37.860Z",
       "commits": [
         {
-          "sha": "f62ca525456f54e3bac72cec36c2148f143f7785",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T14:53:22Z",
-          "message": "chore(release): set `package.json` to 1.410.1\n\n## [1.410.1](https://github.com/promptctl/cc-candybar/compare/v1.410.0...v1.410.1) (2026-12-30)\n\n### Bug Fixes\n\n* **site:** verify the deployment and filename of each public study ([#1395](https://github.com/promptctl/cc-candybar/issues/1395)) ([64bc582](https://github.com/promptctl/cc-candybar/commit/64bc582a33918c004f641fa1bbe8ce547a132968))\n"
+          "sha": "bbf5e46c71a6ee7cc47f37369a1556c982ec837a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:05:50-07:00",
+          "message": "feat(motion): follow a ray to its first material exit (#1396)\n\n* feat(motion): find the first true exit from the glass pane\n\n* refactor(motion): share actual rim crossings and readings\n\n* refactor(motion): read each material corner and start each view once"
         }
       ]
     },
