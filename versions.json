@@ -4,15 +4,22 @@
     {
       "version": "pr-1384",
       "ref": "refs/pull/1384/merge",
-      "sha": "398b3411dfc780bf016ef35ee3e3e11a09bf075c",
-      "timestamp": "2026-12-30T09:20:29.417Z",
+      "sha": "4e9fc084818c378227497d4db02a9dfffb7ba092",
+      "timestamp": "2026-12-30T09:24:16.675Z",
       "commits": [
         {
-          "sha": "398b3411dfc780bf016ef35ee3e3e11a09bf075c",
+          "sha": "4e9fc084818c378227497d4db02a9dfffb7ba092",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:16:52-07:00",
-          "message": "Merge 5fbd0f29b8411d094e08855280274460f7526849 into 48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708\n"
+          "timestamp": "2026-12-30T09:21:01Z",
+          "message": "Merge ebf999e2676a42f1e0e48ab6a8fd1d2e248ba90c into 48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708\n"
+        },
+        {
+          "sha": "ebf999e2676a42f1e0e48ab6a8fd1d2e248ba90c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:20:49-07:00",
+          "message": "chore(settings): regenerate the renderer parser after removing preview metadata\n"
         },
         {
           "sha": "5fbd0f29b8411d094e08855280274460f7526849",
