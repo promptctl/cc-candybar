@@ -268,10 +268,14 @@ export function inbox<
   outputs: ReadonlyArray<Destination<W>>,
   get: ReturnType<typeof checkedAccess>,
 ) {
-  const select = get(receiver, "externalInput");
+  const external = get(receiver, "validateExternal");
+  function validateExternal(amount: unknown) {
+    external?.call(receiver, amount as Q);
+  }
   function input(amount: unknown, direction?: Flow<unknown>["direction"]) {
     if (direction) return { direction, amount };
-    return select ? select.call(receiver, amount as Q) : amount;
+    validateExternal(amount);
+    return amount;
   }
   const identify = get(receiver, "submissionKey");
   let pending: Map<Key, Submission<W>> | undefined;
@@ -303,9 +307,13 @@ export function inbox<
       if (!live()) return;
       const item = capture();
       if (!live()) return;
-      if (!rule && !identify) return { item };
+      if (!rule && !identify && !external) return { item };
       const value = item.read();
       if (!live()) return;
+      if (external) {
+        validateExternal(value);
+        if (!live()) return;
+      }
       const key = identifyInput(value);
       if (!live()) return;
       if (typeof rule === "function") {
@@ -357,7 +365,7 @@ export function inbox<
           distribute(
             offer,
             origin,
-            (_owner, value) => values.push(input(value)),
+            (_owner, value) => values.push(value),
             check,
           ),
         );

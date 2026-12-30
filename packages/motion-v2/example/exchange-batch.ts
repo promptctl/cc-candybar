@@ -29,6 +29,9 @@ function* dispense({ open, tick }: { open: boolean; tick: number }) {
 
 let calls = 0;
 const meter: Receiver<Flow<Dose>, number[]> = {
+  validateExternal(flow) {
+    if (flow.direction !== "credit") throw Error("external supply adds volume");
+  },
   receive(batch) {
     calls++;
     return batch.map(
@@ -56,6 +59,21 @@ function tank(initial: number) {
 const supply = tank(10),
   flask = tank(0);
 const route = { from: supply.port, to: flask.port };
+const captureFlow = ({ direction, amount }: Flow<Dose>): Flow<Dose> => ({
+  direction,
+  amount: capture(amount),
+});
+const initialRevision = w.revision;
+const rejected = w.edit((d) =>
+  d.submit(
+    flask.port,
+    "drain",
+    { direction: "debit", amount: [2, 0] },
+    captureFlow,
+  ),
+);
+if (rejected.accepted || w.revision !== initialRevision || flask.read() !== 0)
+  throw Error("an invalid external input entered the queue");
 result(
   w.edit((d) => {
     d.transferEach(
@@ -119,6 +137,20 @@ const mixed = w.time.advance(1);
 result(mixed);
 if (mixed.transfers.length !== 1 || supply.read() !== 0 || flask.read() !== 10)
   throw Error("split the premixed dose");
+result(
+  w.edit((d) =>
+    d.submit(
+      flask.port,
+      "refill",
+      { direction: "credit", amount: [2, 0] },
+      captureFlow,
+    ),
+  ),
+);
+const refill = w.time.advance(1);
+result(refill);
+if (refill.transfers.length !== 1 || flask.read() !== 12)
+  throw Error("a valid external input did not arrive");
 result(w.dispose());
 
 const signed = (port: typeof supply.port) =>

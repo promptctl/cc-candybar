@@ -838,8 +838,8 @@ its duration. A prescribed wind needs only the one-way form.
 
 A `TransferEnd<W, Q>` accepts its side of the pair. An ordinary
 `Receiving<W, Flow<Q>>` also permits single submissions. A mixed
-receiver can supply `externalInput` to select its one-sided data
-before reduction. The declared route supplies the direction for
+receiver can supply `validateExternal` to check its one-sided data
+before accepting a submission or delivering a contribution. The declared route supplies the direction for
 paired amounts. See `example/grain-reaction.ts` for a one-sided
 credit refused by the grain owner.
 

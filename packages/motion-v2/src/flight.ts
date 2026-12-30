@@ -1,8 +1,11 @@
 import type { Local, Reference, Receiving } from "./access.js";
 import { inUnit, type Quantity, type Receiver } from "./description.js";
 import type { Flow, TransferEnd } from "./contribution.js";
-import { collect, type GrainImpulse, type Kicks } from "./grain-impulse.js";
-import { total } from "./total.js";
+import {
+  impelledVelocities,
+  type GrainImpulse,
+  type ImpelledVelocities,
+} from "./grain-impulse.js";
 import type { TimedEdit } from "./edit.js";
 import type { Velocity } from "./placement.js";
 import { trajectory, type FlightLaw } from "./trajectory.js";
@@ -100,32 +103,26 @@ function integrate<P extends symbol>(
   law: FlightLaw,
   seconds: number,
   births: Iterable<Launch>,
-  impulses?: { kicks: Kicks; kg: number },
+  impelled?: ImpelledVelocities,
 ) {
   const next = changes(prior.positions);
   let speeds: PackedGrains | undefined;
   const writable = () => (speeds ??= prior.speeds.copy());
-  if (seconds && (prior.frame.needsFlight || impulses)) {
+  if (seconds && (prior.frame.needsFlight || impelled?.size)) {
     const target = writable();
     visitFlight(
       prior.positions,
       prior.speeds,
       law.accelerates,
-      impulses?.kicks,
+      impelled,
       (name, x, y, vx, vy) => {
-        const terms = impulses?.kicks.get(name);
-        if (terms && impulses) {
-          vx += total(terms.x) / impulses.kg;
-          vy += total(terms.y) / impulses.kg;
-          if (!Number.isFinite(vx) || !Number.isFinite(vy))
-            throw Error("invalid velocity after impulse");
-        }
+        const updated = impelled?.get(name);
         const {
           x: px,
           y: py,
           vx: ux,
           vy: uy,
-        } = law.sample(seconds, x, y, vx, vy);
+        } = law.sample(seconds, x, y, updated?.x ?? vx, updated?.y ?? vy);
         next.put(name, px, py);
         velocity(target, name, ux, uy);
       },
@@ -146,7 +143,7 @@ function visitFlight<P extends symbol>(
   { rows, visit }: Population<P>,
   speeds: PackedGrains,
   accelerates: boolean,
-  kicks: Kicks | undefined,
+  impelled: ImpelledVelocities | undefined,
   apply: (name: number, x: number, y: number, vx: number, vy: number) => void,
 ) {
   const pair = { x: 0, y: 0 };
@@ -158,8 +155,8 @@ function visitFlight<P extends symbol>(
       apply(name, position.x, position.y, vx, vy);
     }
     speeds.visit(moving);
-    if (kicks)
-      for (const name of kicks.keys())
+    if (impelled)
+      for (const name of impelled.keys())
         if (!speeds.get(name, pair)) moving(name, 0, 0);
     return;
   }
@@ -172,7 +169,7 @@ function visitFlight<P extends symbol>(
 type FlightInput = Launch | Flow<GrainImpulse>;
 interface Arrivals {
   births: readonly Launch[];
-  impulses?: { kicks: Kicks; kg: number };
+  impelled?: ImpelledVelocities;
 }
 type Flying<W extends symbol, P extends symbol> = readonly [
   Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
@@ -220,28 +217,39 @@ export function flight<W extends symbol, const P extends symbol>(
     return value;
   }
   const incoming: Receiver<FlightInput, Arrivals, readonly [Flight<P>]> = {
-    externalInput: (value) => captureLaunch(birth(value)),
+    validateExternal(value) {
+      captureLaunch(birth(value));
+    },
     submissionKey: (value) => birth(value).number,
     validateSubmission: {
       output: 0,
       check(value, frame) {
-        if (frame.member(captureLaunch(birth(value)).number))
+        if (frame.member(birth(value).number))
           throw Error("occupied grain number");
       },
     },
     receive(batch) {
       const births: Launch[] = [];
-      let impulses: Arrivals["impulses"];
-      const names = store.current.positions.members;
+      let pulses: Array<Flow<GrainImpulse>> | undefined;
       for (const input of batch) {
         if ("number" in input) births.push(input);
-        else {
-          if (kg === undefined) throw Error("missing grain mass");
-          impulses ??= { kicks: new Map(), kg };
-          collect(impulses.kicks, input, (id) => names.require(id));
-        }
+        else (pulses ??= []).push(input);
       }
-      return { births, impulses };
+      if (!pulses) return { births };
+      if (kg === undefined) throw Error("missing grain mass");
+      const {
+        positions: { members },
+        speeds,
+      } = store.current;
+      return {
+        births,
+        impelled: impelledVelocities(
+          pulses,
+          kg,
+          (id) => members.require(id),
+          (name) => speeds.get(name),
+        ),
+      };
     },
   };
   const owner = d.receive(
@@ -256,7 +264,7 @@ export function flight<W extends symbol, const P extends symbol>(
           law,
           interval.step.value / 1000,
           additions?.births ?? noBirths,
-          additions?.impulses,
+          additions?.impelled,
         );
         return {
           next: prior,

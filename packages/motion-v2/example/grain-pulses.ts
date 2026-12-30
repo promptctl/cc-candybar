@@ -32,18 +32,18 @@ function check(f: Flight, n: number, x: number, vx: number) {
   close(f.get(id)!.x, x);
   close(f.velocity(id)!.xPerSecond, vx);
 }
-type Trial = "one" | "two" | "relative";
+type Trial = "one" | "two" | "relative" | "large" | "reverse velocity";
 interface Reading {
   a: Flight;
   b: Flight;
 }
-function pulse({ a, b }: Reading, relative: boolean) {
+function pulse({ a, b }: Reading, relative: boolean, impulse: number) {
   const pairs: GrainImpulse[] = [];
   neighbors(b).between(a, radius, (to, from) => {
     // The sign depends on the velocities before any pair acts.
     const x = relative
       ? 0.5 * (b.velocity(from)!.xPerSecond - a.velocity(to)!.xPerSecond)
-      : 0.6;
+      : impulse;
     pairs.push({ from, to, unit: "N s", frame: "world", x, y: 0 });
   });
   return pairs;
@@ -51,6 +51,9 @@ function pulse({ a, b }: Reading, relative: boolean) {
 function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
   const w = createTimedWorld(Symbol(), step);
   const relative = mode === "relative";
+  const reverseVelocity = mode === "reverse velocity";
+  const large = mode === "large" || reverseVelocity;
+  const impulse = large ? Number.MAX_VALUE : 0.6;
   const calls: string[] = [];
   const law = constant(0);
   function owner(side: string, kg: number) {
@@ -74,8 +77,8 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
       ),
     );
   }
-  const [a, , to] = owner("a", relative ? 3 : 1),
-    [b, birth, from] = owner("b", 2);
+  const [a, , to] = owner("a", mode === "large" ? impulse : relative ? 3 : 1),
+    [b, birth, from] = owner("b", large ? impulse : 2);
   const read = () => ({ a: result(w.read(a)), b: result(w.read(b)) });
   const due = result(w.install({ id: Symbol(), initial: 1 }));
   const right = relative ? 15 / 16 : 0.5;
@@ -85,7 +88,12 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
     seed(10, 3, 0.25),
   ];
   if (mode !== "one") partners.push(seed(8, -right, relative ? -1 : 0));
-  result(w.set(a, { kind: "emit", grains: [seed(7, 0)] }));
+  result(
+    w.set(a, {
+      kind: "emit",
+      grains: [seed(7, 0, reverseVelocity ? -impulse : 0)],
+    }),
+  );
   result(
     w.set(b, { kind: "emit", grains: reverse ? partners.reverse() : partners }),
   );
@@ -96,7 +104,7 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
           d.transferEach(
             { from, to },
             supply,
-            (pair: Reading) => pulse(pair, relative),
+            (pair: Reading) => pulse(pair, relative, impulse),
             ["a", "b", "due"],
             {
               a: accepted(a, (f) => f, Object.is),
@@ -153,7 +161,7 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
       read().a !== before.a ||
       read().b !== before.b ||
       samples.length !== 1 ||
-      !calls.includes("a") ||
+      calls.includes("a") === relative ||
       (fail !== "a" && !calls.includes("b"))
     )
       throw Error("lost an interval " + calls);
@@ -200,6 +208,7 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
   }
   if (first.transfers.length !== 2) throw Error("receipt count");
   if (relative) {
+    if (calls.includes("a")) throw Error("cancelling impulses started flight");
     receipts(
       first.transfers,
       new Map([
@@ -211,6 +220,22 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
     check(after.b, 7, 1.0125, 0.75);
     check(after.b, 8, -1.0125, -0.75);
     check(after.b, 9, 0.9, -1);
+  } else if (large) {
+    receipts(
+      first.transfers,
+      new Map([
+        [7, impulse],
+        [8, impulse],
+      ]),
+    );
+    check(
+      after.a,
+      7,
+      reverseVelocity ? impulse * 0.1 : 0.2,
+      reverseVelocity ? impulse : 2,
+    );
+    check(after.b, 7, 0.4, -1);
+    check(after.b, 8, -0.6, -1);
   } else {
     const single = mode === "one";
     receipts(
@@ -259,9 +284,17 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
   result(w.dispose());
   return JSON.stringify(samples);
 }
-for (const mode of ["one", "two", "relative"] as const) {
+for (const mode of [
+  "one",
+  "two",
+  "relative",
+  "large",
+  "reverse velocity",
+] as const) {
   const expected = trial(mode, false);
-  for (const reason of ["a", "b", "late"] as const)
+  for (const reason of ["a", "b", "late"] as const) {
+    if (mode === "relative" && reason === "a") continue;
     if (trial(mode, true, reason) !== expected)
       throw Error("diverged after retry");
+  }
 }

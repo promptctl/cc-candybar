@@ -1,6 +1,8 @@
+import { scaledSum } from "./binary.js";
+
 // Reduce each component in a reproducible order before touching velocity.
 // Retain small residuals even when two large terms cancel.
-export function total(terms: number[]) {
+export function total(terms: number[], divisor = 1, initial = 0) {
   let sum = 0,
     correction = 0;
   for (const term of terms.sort((a, b) => Math.abs(b) - Math.abs(a) || a - b)) {
@@ -9,5 +11,7 @@ export function total(terms: number[]) {
       Math.abs(sum) >= Math.abs(term) ? sum - next + term : term - next + sum;
     sum = next;
   }
-  return sum + correction;
+  const combined = sum + correction;
+  const result = initial + combined / divisor;
+  return Number.isFinite(result) ? result : scaledSum(terms, divisor, initial);
 }
