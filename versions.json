@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ac434d68e3e30fcdb6af1aefeb3ded4eec8dbee2",
-      "timestamp": "2026-12-30T17:44:54.479Z",
+      "sha": "ef1ad5bd2e152b74fb854b18f2b7fd2f28095dcb",
+      "timestamp": "2026-12-30T17:52:20.019Z",
       "commits": [
         {
-          "sha": "ac434d68e3e30fcdb6af1aefeb3ded4eec8dbee2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T10:41:09-07:00",
-          "message": "feat(motion): find the first meeting of two translating boxes (#1401)\n\n* feat(motion): find the first meeting of translating boxes\n\n* refactor(motion): share exact measurement ordering\n\n* refactor(motion): use one box geometry description"
+          "sha": "ef1ad5bd2e152b74fb854b18f2b7fd2f28095dcb",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T17:48:53Z",
+          "message": "chore(release): set `package.json` to 1.414.0\n\n## [1.414.0](https://github.com/promptctl/cc-candybar/compare/v1.413.0...v1.414.0) (2026-12-30)\n\n### Features\n\n* **motion:** find the first meeting of two translating boxes ([#1401](https://github.com/promptctl/cc-candybar/issues/1401)) ([ac434d6](https://github.com/promptctl/cc-candybar/commit/ac434d68e3e30fcdb6af1aefeb3ded4eec8dbee2))\n"
         }
       ]
     },
