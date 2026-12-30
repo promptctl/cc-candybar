@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1387",
+      "ref": "refs/pull/1387/merge",
+      "sha": "29739def558fbc43eaf6b77e6159cee51fbc581c",
+      "timestamp": "2026-12-30T10:36:59.296Z",
+      "commits": [
+        {
+          "sha": "29739def558fbc43eaf6b77e6159cee51fbc581c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:34:08-07:00",
+          "message": "Merge 8e6c9704ae4d3e9dc6fb1b868c0411b5f7b3a9cd into 35c949b1053e2204dad35abbbb899cb5e29a6387\n"
+        },
+        {
+          "sha": "8e6c9704ae4d3e9dc6fb1b868c0411b5f7b3a9cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:33:29-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/field-range\n"
+        },
+        {
+          "sha": "d7387af9f8c7a41f83bbbc0df64c3b703ba59300",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:28:10-07:00",
+          "message": "refactor(motion): share drag across timed and prescribed wind\n"
+        },
+        {
+          "sha": "0ef8828bf920e87275ebe0955f0a68875dbf07e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:26:26-07:00",
+          "message": "refactor(motion): share the prepared directional field domain\n"
+        },
+        {
+          "sha": "a0a8d81c3a5c30562c61edf14813c53d817e8deb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:24:59-07:00",
+          "message": "feat(motion): sample the strict finite domain of a parallel fan\n"
+        },
+        {
+          "sha": "74ff70829ef9ab7762d67609b64b35c9d39f0838",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:19:03-07:00",
+          "message": "refactor(motion): reuse scale-safe arithmetic in the ideal lamp\n"
+        },
+        {
+          "sha": "7278be9fa13d23d55f97ce210a0fddcfc8c5b408",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:17:46-07:00",
+          "message": "refactor(motion): share retained world coordinates across field consumers\n"
+        },
+        {
+          "sha": "f3260804f425c2fc35a272b073728a9f1e9b16a2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:16:17-07:00",
+          "message": "feat(motion): sample authored radial falloff in physical units\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "35c949b1053e2204dad35abbbb899cb5e29a6387",
