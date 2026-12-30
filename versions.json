@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c281babfa66d26cda3f5140ac96a1a092045bf84",
-      "timestamp": "2026-12-30T14:31:04.475Z",
-      "commits": [
-        {
-          "sha": "c281babfa66d26cda3f5140ac96a1a092045bf84",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:27:31-07:00",
-          "message": "feat(motion): measure Glasswing’s nearest material rim (#1394)\n\n* feat(motion): measure signed distance to the material rim\n\n* refactor(motion): share traversal of actual material walls\n\n* refactor(motion): round selected material coordinates once\n\n* feat(motion): retain every exactly nearest rim witness\n\n* refactor(motion): carry one oriented contour span across consumers\n\n* refactor(motion): publish the shared Glasswing pane study\n\n* fix(motion): wait for the first rim reading before enabling controls"
-        }
-      ]
-    },
-    {
       "version": "pr-1395",
       "ref": "refs/pull/1395/merge",
-      "sha": "7f7e74d4d77829cbccd9a4535e4b85cf653a95f6",
-      "timestamp": "2026-12-30T14:06:10.923Z",
+      "sha": "55f7b3d7e25c26396c600439db3365d6a14f1ae9",
+      "timestamp": "2026-12-30T14:33:13.497Z",
       "commits": [
         {
-          "sha": "7f7e74d4d77829cbccd9a4535e4b85cf653a95f6",
+          "sha": "55f7b3d7e25c26396c600439db3365d6a14f1ae9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:03:11-07:00",
-          "message": "Merge e681434ad124f7f575995f553feda391438691ee into 4e09cc6cd7cb76f6d10233308208f59be9173e66\n"
+          "timestamp": "2026-12-30T14:29:24Z",
+          "message": "Merge a62e5c509f0274962873647098ddc1fb8b0b156e into c281babfa66d26cda3f5140ac96a1a092045bf84\n"
+        },
+        {
+          "sha": "a62e5c509f0274962873647098ddc1fb8b0b156e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:29:12-07:00",
+          "message": "fix(site): keep page identity after metadata and bundle beside directory indexes\n"
+        },
+        {
+          "sha": "a3292b39514e219eea8287eb601f2ae5c5e111bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:27:58-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into site/check-page-identity\n"
         },
         {
           "sha": "e681434ad124f7f575995f553feda391438691ee",
@@ -49,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T06:58:45-07:00",
           "message": "fix(site): verify each deployed HTML page by revision and filename\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c281babfa66d26cda3f5140ac96a1a092045bf84",
+      "timestamp": "2026-12-30T14:31:04.475Z",
+      "commits": [
+        {
+          "sha": "c281babfa66d26cda3f5140ac96a1a092045bf84",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:27:31-07:00",
+          "message": "feat(motion): measure Glasswing’s nearest material rim (#1394)\n\n* feat(motion): measure signed distance to the material rim\n\n* refactor(motion): share traversal of actual material walls\n\n* refactor(motion): round selected material coordinates once\n\n* feat(motion): retain every exactly nearest rim witness\n\n* refactor(motion): carry one oriented contour span across consumers\n\n* refactor(motion): publish the shared Glasswing pane study\n\n* fix(motion): wait for the first rim reading before enabling controls"
         }
       ]
     },
