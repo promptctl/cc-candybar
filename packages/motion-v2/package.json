@@ -22,6 +22,8 @@
     "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "prepack": "npm run build",
     "demo": "npm run build && esbuild example/host.ts example/rapier-stage.ts example/rapier-duet.ts example/rapier-comets.ts example/rapier-press.ts example/rapier-study.ts example/rapier-part.ts example/rapier-view.ts example/rapier-screen.ts example/rapier-windows.ts example/rapier-print.ts --bundle --splitting --format=esm --outdir=example/app --servedir=example --serve=127.0.0.1:4173",
+    "study": "npm run build && sh example/installed-study/run-study.sh",
+    "study:live": "npm run study && esbuild example/installed-study/src/live-display.ts example/installed-study/src/display.ts --bundle --format=esm --outdir=example/installed-study/build --servedir=example/installed-study --serve=127.0.0.1:4174",
     "test": "node --test test/package.test.mjs"
   },
   "devDependencies": {

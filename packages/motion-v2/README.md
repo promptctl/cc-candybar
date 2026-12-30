@@ -1273,6 +1273,20 @@ display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 1× after rest. Strike affects interval 199 to 200. The floor responds at
 281 and the box settles at 346. Both rests retain the original installation.
 
+### Run the installed interaction study
+
+Run `npm --prefix packages/motion-v2 run study:live` from the repository
+root and open [Suspended plate](http://127.0.0.1:4174/view/live.html).
+Play the clock, detach either view, and attach again to see the current
+accepted scene. The two Retry controls let you continue after the plate split
+and particle exchange are deliberately refused. At rest, Strike wakes the
+marked piece again. The rate selector changes the physical clock.
+
+`npm --prefix packages/motion-v2 run study` runs the same controller headless
+and writes its accepted comparisons under `example/installed-study/evidence/`.
+The installed package test runs this study with only the packed public API
+and the pinned Rapier fork available to the author.
+
 ### Watch a cut piece
 
 With the same server running, open [the cut piece](http://127.0.0.1:4173/?part).

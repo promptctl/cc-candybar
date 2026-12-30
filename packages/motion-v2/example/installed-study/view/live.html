@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Suspended Plate · CandyMotion</title>
+    <link rel="stylesheet" href="./study.css" />
+    <script type="module" src="../build/live-display.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Suspended plate</h1>
+        </div>
+        <nav aria-label="Study">
+          <a href="./index.html">Recorded comparisons</a>
+          <button type="button" id="reset">Reset</button>
+          <label class="rate"
+            >Stock
+            <select id="stock">
+              <option value="ring">Centred cut</option>
+              <option value="offset">Offset cut</option>
+            </select></label
+          >
+        </nav>
+      </header>
+      <div class="workspace">
+        <section aria-label="Moving plate">
+          <div id="screens" class="screens"></div>
+          <p id="detached-note" hidden>
+            The display is detached. The simulation clock and any pending input
+            remain available.
+          </p>
+          <div class="transport">
+            <button type="button" id="play">Play</button>
+            <button type="button" id="step">Step</button>
+            <label class="rate"
+              >Rate
+              <select id="rate">
+                <option value="1">1×</option>
+                <option value=".045">0.045×</option>
+              </select></label
+            >
+            <button type="button" id="retry" hidden>Adjust and retry</button>
+            <button type="button" id="strike" disabled>Strike</button>
+          </div>
+        </section>
+        <aside aria-labelledby="status-heading">
+          <h2 id="status-heading">Simulation</h2>
+          <p id="sample-status" role="status">Loading Rapier.</p>
+          <dl>
+            <div>
+              <dt>Accepted tick</dt>
+              <dd id="tick">0</dd>
+            </div>
+            <div>
+              <dt>Revision</dt>
+              <dd id="revision">0</dd>
+            </div>
+            <div>
+              <dt>Native steps</dt>
+              <dd id="native-steps">0</dd>
+            </div>
+            <div>
+              <dt>Owed intervals</dt>
+              <dd id="owed">0</dd>
+            </div>
+            <div>
+              <dt>Draws</dt>
+              <dd id="draws">0</dd>
+            </div>
+          </dl>
+          <fieldset>
+            <legend>Display</legend>
+            <button type="button" id="detach" aria-pressed="false">
+              Detach views
+            </button>
+            <label><input type="checkbox" id="second" /> Second view</label>
+            <button type="button" id="highlight">Highlight the mark</button>
+          </fieldset>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

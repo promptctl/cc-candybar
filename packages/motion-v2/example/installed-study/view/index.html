@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>CandyMotion · Installed study</title>
+    <link rel="stylesheet" href="./study.css" />
+    <script type="module" src="../build/display.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="series">CANDYMOTION / INSTALLED STUDY</p>
+          <h1 id="scene-title">Suspended plate</h1>
+        </div>
+        <nav aria-label="Study scenes">
+          <a href="./live.html">Live plate</a>
+          <button type="button" data-scene="plate" aria-pressed="true">
+            Plate
+          </button>
+          <button type="button" data-scene="joint" aria-pressed="false">
+            Moving sign
+          </button>
+          <button type="button" data-scene="star" aria-pressed="false">
+            Neon star
+          </button>
+        </nav>
+      </header>
+      <div class="workspace">
+        <section aria-labelledby="scene-title">
+          <div id="screens" class="screens">
+            <div class="screen" id="primary">
+              <canvas
+                id="main-sample"
+                role="img"
+                aria-labelledby="scene-title"
+                aria-describedby="sample-status"
+              ></canvas>
+              <p class="stamp" id="frame-stamp">Waiting for evidence</p>
+            </div>
+            <div class="screen" id="secondary" hidden>
+              <canvas
+                id="second-sample"
+                role="img"
+                aria-label="Second view of the same accepted reading"
+              ></canvas>
+              <p class="stamp">Second view</p>
+            </div>
+          </div>
+          <p id="detached-note" hidden>
+            Both views are detached. The reading index is available below.
+          </p>
+          <div class="transport">
+            <button type="button" id="play" aria-label="Play accepted readings">
+              Play
+            </button>
+            <button type="button" id="step" aria-label="Next accepted reading">
+              Step
+            </button>
+            <label class="rate"
+              >Rate
+              <select id="rate">
+                <option value="1">1×</option>
+                <option value=".045">0.045×</option>
+              </select>
+            </label>
+            <label class="timeline"
+              >Reading
+              <input id="position" type="range" min="0" max="0" value="0" />
+            </label>
+          </div>
+        </section>
+        <aside aria-labelledby="checkpoint-heading">
+          <h2 id="checkpoint-heading">Accepted reading</h2>
+          <p id="sample-status">Loading installed run evidence.</p>
+          <dl id="facts"></dl>
+          <fieldset id="variants">
+            <legend>Stock</legend>
+            <button type="button" data-variant="ring" aria-pressed="true">
+              Centred cut
+            </button>
+            <button type="button" data-variant="offset" aria-pressed="false">
+              Offset cut
+            </button>
+          </fieldset>
+          <fieldset id="joints" hidden>
+            <legend>Connection</legend>
+            <button type="button" data-joint="pin" aria-pressed="true">
+              Pin
+            </button>
+            <button type="button" data-joint="fixed" aria-pressed="false">
+              Fixed
+            </button>
+          </fieldset>
+          <h2>Checkpoints</h2>
+          <div id="landmarks" class="landmarks"></div>
+          <fieldset>
+            <legend>Display</legend>
+            <button type="button" id="detach" aria-pressed="false">
+              Detach views
+            </button>
+            <label><input type="checkbox" id="second" /> Second view</label>
+            <div id="trails" hidden>
+              <label
+                ><input type="checkbox" id="trails-main" checked /> Primary
+                trails</label
+              >
+              <label
+                ><input type="checkbox" id="trails-second" /> Second view
+                trails</label
+              >
+            </div>
+          </fieldset>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

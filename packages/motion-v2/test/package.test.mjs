@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -251,6 +252,29 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  const study = join(cwd, "example/installed-study");
+  const evidence = join(study, "evidence");
+  assert.equal(
+    existsSync(evidence),
+    false,
+    "the archive includes generated study evidence",
+  );
+  execFileSync("tsc", ["--project", "tsconfig.json"], {
+    cwd: study,
+    stdio: "inherit",
+  });
+  const env = { ...process.env };
+  // The installed suite is a new runner. An inherited marker skips its tests.
+  delete env.NODE_TEST_CONTEXT;
+  execFileSync(process.execPath, ["--test", "headless.test.mjs"], {
+    cwd: study,
+    env,
+    stdio: "inherit",
+  });
+  assert.ok(
+    existsSync(join(evidence, "summary.json")),
+    "the installed study did not run",
+  );
 });
 
 function run(cwd, files, lib) {
