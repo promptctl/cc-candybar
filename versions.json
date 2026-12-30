@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589",
-      "timestamp": "2026-12-30T19:59:31.616Z",
+      "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
+      "timestamp": "2026-12-30T20:05:52.119Z",
       "commits": [
         {
-          "sha": "5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:55:59-07:00",
-          "message": "feat(motion): sample a planar frame along a closed rail (#1407)\n\n* feat(motion): sample a planar frame along a closed rail\n\n* refactor(motion): measure authored path sections in one traversal\n\n* refactor(motion): bound exact sample placement in the span"
+          "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T20:02:23Z",
+          "message": "chore(release): set `package.json` to 1.419.0\n\n## [1.419.0](https://github.com/promptctl/cc-candybar/compare/v1.418.0...v1.419.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample a planar frame along a closed rail ([#1407](https://github.com/promptctl/cc-candybar/issues/1407)) ([5b843cb](https://github.com/promptctl/cc-candybar/commit/5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589))\n"
         }
       ]
     },
