@@ -4,15 +4,22 @@
     {
       "version": "pr-1399",
       "ref": "refs/pull/1399/merge",
-      "sha": "c5a57ed66c89e8ca501192f0b162071c3bf3bce5",
-      "timestamp": "2026-12-30T16:46:09.401Z",
+      "sha": "42e39a385ee48c265daed75c750d9a836adb5b7b",
+      "timestamp": "2026-12-30T16:49:36.733Z",
       "commits": [
         {
-          "sha": "c5a57ed66c89e8ca501192f0b162071c3bf3bce5",
+          "sha": "42e39a385ee48c265daed75c750d9a836adb5b7b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T16:42:21Z",
-          "message": "Merge 227f58cc083b78427ac08dd68cca45055765e278 into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+          "timestamp": "2026-12-30T09:43:37-07:00",
+          "message": "Merge 2ad89635ba172b02d4f650726c67231834fe56eb into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+        },
+        {
+          "sha": "2ad89635ba172b02d4f650726c67231834fe56eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:43:28-07:00",
+          "message": "test(menu): invoke the close style function through its template signature\n"
         },
         {
           "sha": "227f58cc083b78427ac08dd68cca45055765e278",
@@ -27,42 +34,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T09:22:18-07:00",
           "message": "fix(menu): keep the close mark red and use the Nerd Font About icon\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1398",
-      "ref": "refs/pull/1398/merge",
-      "sha": "74eb4e62e632bafdc0c85a9fe1ddd5c5b227f86b",
-      "timestamp": "2026-12-30T16:44:40.622Z",
-      "commits": [
-        {
-          "sha": "74eb4e62e632bafdc0c85a9fe1ddd5c5b227f86b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T16:39:37Z",
-          "message": "Merge f99e84628427b2e7df05c12114ae73c8d6fbbe65 into 8563231d96ce845ed6a655959a862cc6a2241194\n"
-        },
-        {
-          "sha": "f99e84628427b2e7df05c12114ae73c8d6fbbe65",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:36:34-07:00",
-          "message": "fix(webkit): bypass canvas font-retaining display lists\n"
-        },
-        {
-          "sha": "e3abad68bef513e6ba3c66b29d2665db998528ff",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:26:20-07:00",
-          "message": "fix(webkit): bound shatter raster work and replace previews\n"
-        },
-        {
-          "sha": "b36c9e29131129e28ac8a1da00b0b384ab532fdb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:14:26-07:00",
-          "message": "fix(webkit): suspend painting for fully covered bars\n"
         }
       ]
     },
