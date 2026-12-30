@@ -30,9 +30,8 @@ function gcd(a: bigint, b: bigint) {
 }
 
 export function coordinates(p: Place): Coordinates {
-  const record = retained(p);
-  if (record) return record.value;
-  return components(p.x, p.y);
+  const { x, y } = p;
+  return retained(p, x, y)?.value ?? components(x, y);
 }
 export function capture<S>(frame: S, point: Place): Point<S> {
   const { x, y } = point;
@@ -139,11 +138,27 @@ export function crossing<S extends symbol>(
   return constructed(a.frame, ...cross(line(a, b), line(p, q)));
 }
 
-export function scalePoint<F>(frame: F, p: Place, top: bigint, bottom: bigint) {
+type Weight = readonly [numerator: bigint, denominator: bigint];
+
+// Only the requested point has to fit the destination coordinates.
+// An affine term may exceed that range before adding the other term.
+export function linearCombination<F>(
+  frame: F,
+  p: Place,
+  [a, b]: Weight,
+  q: Place,
+  [c, d]: Weight,
+): Point<F> {
   const [x, y, z] = coordinates(p);
-  const result = constructed(frame, x * top, y * top, z * bottom);
+  const [u, v, w] = coordinates(q);
+  const left = b * z;
+  const right = d * w;
+  const scale = common(left, right);
+  const m = a * (scale / left);
+  const n = c * (scale / right);
+  const result = constructed(frame, x * m + u * n, y * m + v * n, scale);
   if (!Number.isFinite(result.x) || !Number.isFinite(result.y))
-    throw RangeError("unrepresentable coordinates");
+    throw new RangeError("unrepresentable coordinate transform");
   return result;
 }
 
@@ -154,13 +169,7 @@ export function translate<F extends symbol>(
   direction: 1 | -1,
 ): Point<F> {
   if (!offset.x && !offset.y && !retained(offset)) return capture(frame, p);
-  const [x, y, z] = coordinates(p),
-    [u, v, w] = coordinates(offset);
-  const d = BigInt(direction) * z;
-  const result = constructed(frame, x * w + d * u, y * w + d * v, z * w);
-  if (!Number.isFinite(result.x) || !Number.isFinite(result.y))
-    throw RangeError("unrepresentable translation");
-  return result;
+  return linearCombination(frame, p, [1n, 1n], offset, [BigInt(direction), 1n]);
 }
 
 export function vertical<S extends symbol>(

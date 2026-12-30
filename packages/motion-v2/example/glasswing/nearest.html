@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <title>Glasswing · Nearest rim</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      color: #f5f4f0;
+      background: #12151a;
+      --rim: #60e2cd;
+      --spot: #ffcf84;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      width: min(100% - 32px, 980px);
+      margin: 2rem auto;
+    }
+    a {
+      color: var(--rim);
+    }
+    h1 {
+      margin: 12px 0 24px;
+      line-height: 1.1;
+      font-size: clamp(2rem, 6vw, 4rem);
+    }
+    .study {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
+      gap: 24px;
+    }
+    .scene {
+      width: 100%;
+      aspect-ratio: 1;
+      background: #171d24;
+      border-radius: 12px;
+    }
+    .glass {
+      fill: #24786d;
+      fill-rule: evenodd;
+      stroke: #70caba;
+      stroke-width: 0.025;
+    }
+    .segment {
+      stroke: var(--rim);
+      stroke-width: 0.06;
+      stroke-linecap: round;
+    }
+    .guide {
+      stroke: #f5f4f0;
+      stroke-opacity: 0.7;
+      stroke-width: 0.022;
+      stroke-dasharray: 0.05 0.045;
+    }
+    .witness {
+      fill: var(--rim);
+      stroke: #11181d;
+      stroke-width: 0.026;
+    }
+    .probe {
+      fill: var(--spot);
+      stroke: #151820;
+      stroke-width: 0.037;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+    label {
+      margin-bottom: -6px;
+    }
+    button,
+    select {
+      padding: 10px 12px;
+      min-height: 44px;
+      font: inherit;
+      border: 1px solid #536470;
+      border-radius: 7px;
+      color: inherit;
+      background: #202832;
+    }
+    button[aria-pressed="true"] {
+      border-color: var(--rim);
+      color: var(--rim);
+    }
+    output {
+      font-size: 2rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--spot);
+    }
+    p,
+    dl {
+      margin: 0;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 2px 12px;
+      padding-top: 12px;
+      border-top: 1px solid #495761;
+    }
+    dd {
+      margin: 0;
+      text-align: right;
+    }
+    .legend {
+      color: #bac6c9;
+      font-size: 0.9rem;
+    }
+    @media (max-width: 630px) {
+      main {
+        margin: 1rem auto;
+      }
+      .study {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+    }
+  </style>
+  <main>
+    <a href="../../studies.html">All studies</a>
+    <h1>Glasswing · Nearest rim</h1>
+    <div class="study">
+      <svg
+        class="scene"
+        viewBox="-.55 -.55 5.1 5.1"
+        role="img"
+        aria-label="A glass pane with a square opening"
+      >
+        <g transform="translate(0 4) scale(1 -1)">
+          <path class="glass"></path>
+          <g id="rims"></g>
+          <g id="distances"></g>
+          <g id="marks"></g>
+          <circle class="probe" r=".09"></circle>
+        </g>
+      </svg>
+      <div class="controls">
+        <p id="loading" role="status">Loading the rim study…</p>
+        <label for="probe">Probe location</label>
+        <select id="probe" disabled></select>
+        <button id="reverse" type="button" aria-pressed="false" disabled>
+          Reverse contour rows
+        </button>
+        <div>
+          <p>Signed distance</p>
+          <output id="distance" for="probe"></output>
+          <p class="legend">
+            Frame units. Negative values are inside the glass.
+          </p>
+        </div>
+        <dl>
+          <dt>Nearest positions</dt>
+          <dd id="positions"></dd>
+          <dt>Incident edges</dt>
+          <dd id="edges"></dd>
+        </dl>
+        <p class="legend">
+          The amber probe highlights every equally near position and its rim in
+          mint.
+        </p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./app/nearest-view.js"></script>
+</html>

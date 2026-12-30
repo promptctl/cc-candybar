@@ -54,6 +54,10 @@ export function ratio(n: bigint, d: bigint) {
   return n < 0n ? -rounded(-n, d, 1) : rounded(n, d, 1);
 }
 
+export function rootRatio(n: bigint, d: bigint) {
+  return rounded(n, d, 2);
+}
+
 export function divideBySquare(value: number, divisor: number) {
   if (value === 0) return 0;
   const squared = divisor * divisor;
@@ -129,7 +133,7 @@ export function projection(x: number, y: number, dx: number, dy: number) {
   const [a, b] = components(dx, dy);
   const [u, v, scale] = components(x, y);
   const dot = u * a + v * b;
-  const length = rounded(dot * dot, squaredLength(a, b) * scale * scale, 2);
+  const length = rootRatio(dot * dot, squaredLength(a, b) * scale * scale);
   return dot < 0n ? -length : length;
 }
 
