@@ -4,15 +4,22 @@
     {
       "version": "pr-1389",
       "ref": "refs/pull/1389/merge",
-      "sha": "b1e5711152a61a224aa37e5d014e6ff89ff73223",
-      "timestamp": "2026-12-30T12:07:42.070Z",
+      "sha": "bf19a0ffec5e971ad994ec07588fed57dfb94ab8",
+      "timestamp": "2026-12-30T12:10:43.511Z",
       "commits": [
         {
-          "sha": "b1e5711152a61a224aa37e5d014e6ff89ff73223",
+          "sha": "bf19a0ffec5e971ad994ec07588fed57dfb94ab8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T05:05:18-07:00",
-          "message": "Merge a059145aaa6993978b77659899369e37752e0953 into 6673a3d38e69acd32331531b4ff87eb739d6924b\n"
+          "timestamp": "2026-12-30T05:06:19-07:00",
+          "message": "Merge 6e5399e0c1a6dd35e3e35ba7f41b8f942b0849cc into 6673a3d38e69acd32331531b4ff87eb739d6924b\n"
+        },
+        {
+          "sha": "6e5399e0c1a6dd35e3e35ba7f41b8f942b0849cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:05:59-07:00",
+          "message": "fix(motion): run the archived study in a fresh test context\n"
         },
         {
           "sha": "a059145aaa6993978b77659899369e37752e0953",
