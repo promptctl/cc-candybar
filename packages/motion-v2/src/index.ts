@@ -61,6 +61,7 @@ export {
 export * from "./grain-rows.js";
 export { dividePlate, type Division } from "./division.js";
 export * from "./tension.js";
+export { fixedMoment, inducedMoment } from "./magnetic-response.js";
 export { mapCut } from "./correspondence.js";
 export { cut, type CutPart, type CutEdge } from "./cut.js";
 export {
