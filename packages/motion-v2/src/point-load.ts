@@ -6,6 +6,7 @@ import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 import { captureQuantity, inUnit, type Point } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
+import { capturePhysicalPoint } from "./physical-point.js";
 
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
 export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
@@ -78,17 +79,11 @@ export function captureLoad(load: AssemblyInput): AssemblyInput {
   const { id, accepts } = load.target;
   const x = captureQuantity(load.x),
     y = captureQuantity(load.y);
-  const at = load.at;
-  const frame = at.frame;
   return {
     target: { id, accepts },
     x,
     y,
-    at: {
-      frame: frame === "world" ? frame : { local: frame.local },
-      x: at.x,
-      y: at.y,
-    },
+    at: capturePhysicalPoint(load.at),
   } as BodyLoad;
 }
 

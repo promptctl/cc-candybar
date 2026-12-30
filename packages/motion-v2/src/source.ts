@@ -1,5 +1,10 @@
 import type { Point } from "./description.js";
 import { insideCone } from "./binary.js";
+import {
+  capturePhysicalPoint,
+  type LocalFrame,
+  type PhysicalPointFrame,
+} from "./physical-point.js";
 
 export type Bearing = readonly [x: number, y: number];
 
@@ -22,35 +27,23 @@ export function unitBearing([x, y]: Bearing): Bearing {
   return Object.freeze([u / length, v / length]);
 }
 
-interface Local<Id extends symbol> {
-  readonly local: Id;
-}
-type SourceFrame = "world" | Local<symbol>;
-
 export function directionalSource(
   at: Point<"world">,
   forward: Bearing,
 ): DirectionalSource<"world">;
 export function directionalSource<const Id extends symbol>(
-  at: Point<Local<Id>>,
+  at: Point<LocalFrame<Id>>,
   forward: Bearing,
-): DirectionalSource<Local<Id>>;
+): DirectionalSource<LocalFrame<Id>>;
 export function directionalSource(
-  { frame, x, y }: Point<SourceFrame>,
+  point: Point<PhysicalPointFrame>,
   [dx, dy]: Bearing,
-): DirectionalSource<SourceFrame> {
-  if (!Number.isFinite(x) || !Number.isFinite(y))
-    throw RangeError("expected a finite source point");
+): DirectionalSource<PhysicalPointFrame> {
+  const at = capturePhysicalPoint(point);
   checkBearing(dx, dy);
-  let coordinates: SourceFrame = "world";
-  if (frame !== "world") {
-    const local = frame?.local;
-    if (typeof local !== "symbol")
-      throw RangeError("expected a body frame or world coordinates");
-    coordinates = Object.freeze({ local });
-  }
+  if (at.frame !== "world") Object.freeze(at.frame);
   return Object.freeze({
-    at: Object.freeze({ frame: coordinates, x, y }),
+    at: Object.freeze(at),
     forward: Object.freeze([dx, dy] as const),
   });
 }

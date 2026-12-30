@@ -5,12 +5,13 @@ import type {
   Quantity,
   Subject,
 } from "./description.js";
+import type { LocalFrame } from "./physical-point.js";
 
 // [LAW:one-way-deps] Only mechanics constrains which spaces and units can
 // describe a load. A point in an artwork or screen frame is still a point.
 export type PhysicalFrame<Id extends symbol> =
   | "world"
-  | (symbol extends Id ? never : { readonly local: Id });
+  | (symbol extends Id ? never : LocalFrame<Id>);
 type LoadUnit = "N" | "N s";
 export type LoadReceiver<
   Id extends symbol = symbol,

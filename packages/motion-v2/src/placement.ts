@@ -8,6 +8,7 @@ import {
   unitBearing,
   type DirectionalSource,
 } from "./source.js";
+import type { LocalFrame } from "./physical-point.js";
 
 function rotated(
   at: { readonly x: number; readonly y: number },
@@ -103,10 +104,6 @@ interface Motion {
   readonly vy: number;
   readonly spin: number;
 }
-interface Local<Id extends symbol> {
-  readonly local: Id;
-}
-
 function placed(
   origin: Centre & { readonly angle: number },
   point: Centre,
@@ -117,7 +114,7 @@ function placed(
 
 function requireLocal(
   pose: Pick<Orientation<symbol>, "id">,
-  { local }: Local<symbol>,
+  { local }: LocalFrame<symbol>,
 ) {
   if (typeof local !== "symbol" || local !== pose.id)
     throw RangeError("expected a point on this body");
@@ -125,7 +122,7 @@ function requireLocal(
 
 export function worldPoint<const P extends Centre & Orientation<symbol>>(
   pose: P,
-  point: Point<Local<NoInfer<P["id"]>>>,
+  point: Point<LocalFrame<NoInfer<P["id"]>>>,
 ): Point<"world"> {
   requireLocal(pose, point.frame);
   return placed(pose, point);
@@ -133,7 +130,7 @@ export function worldPoint<const P extends Centre & Orientation<symbol>>(
 
 export function mountedSource<const P extends Centre & Orientation<symbol>>(
   { id, x, y, angle }: P,
-  { at, forward }: DirectionalSource<Local<NoInfer<P["id"]>>>,
+  { at, forward }: DirectionalSource<LocalFrame<NoInfer<P["id"]>>>,
 ): DirectionalSource<"world"> {
   if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
   const origin = worldPoint({ id, x, y, angle }, at);
@@ -150,7 +147,7 @@ export function mountedSource<const P extends Centre & Orientation<symbol>>(
 // world position would erase the displacement.
 export function lever(
   pose: Centre | Orientation<symbol>,
-  point: Point<"world" | Local<symbol>>,
+  point: Point<"world" | LocalFrame<symbol>>,
 ) {
   const { frame } = point;
   if (frame === "world" && "x" in pose)
@@ -173,14 +170,14 @@ export function pointVelocity<M extends Motion & Centre>(
 ): Velocity;
 export function pointVelocity<const M extends Motion & Orientation<symbol>>(
   motion: M,
-  at: Point<Local<NoInfer<M["id"]>>>,
+  at: Point<LocalFrame<NoInfer<M["id"]>>>,
 ): Velocity;
 export function pointVelocity<
   const M extends Motion & Centre & Orientation<symbol>,
->(motion: M, at: Point<"world" | Local<NoInfer<M["id"]>>>): Velocity;
+>(motion: M, at: Point<"world" | LocalFrame<NoInfer<M["id"]>>>): Velocity;
 export function pointVelocity(
   motion: Motion & (Centre | Orientation<symbol>),
-  at: Point<"world" | Local<symbol>>,
+  at: Point<"world" | LocalFrame<symbol>>,
 ): Velocity {
   return carried(motion, lever(motion, at));
 }
