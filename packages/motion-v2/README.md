@@ -916,6 +916,26 @@ bench, translate the coil and traveller together, turn the apparatus,
 or compare the bound probes before and after repacking.
 [Glasswing · Magnetic field](https://promptctl.github.io/cc-candybar/main/studies/glasswing/magnetic-field.html)
 
+## Choose a fixed magnetic moment
+
+`fixedMoment` takes a signed moment in A·m² and returns a force law for
+an axial field derivative in T/m. A derivative provider supplies the
+point and simulation-time measurement. The law returns signed newtons.
+
+```ts
+import { fixedMoment } from "@promptctl/candymotion";
+
+const pull = fixedMoment({ unit: "A·m²", value: 5 });
+const force = pull({ unit: "T/m", value: -0.4 });
+```
+
+`example/magnetic-moment.ts` binds the same force meter to a standalone
+derivative provider. `example/rapier-magnetic-materials-proof.ts`
+compares actual ±2 N centre forces with equal start impulses on a 2 kg
+body. The continuous force reaches the same speed with a different
+displacement. A bias edit beside a settled fixed moment leaves its
+selected derivative and physical work alone.
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and
