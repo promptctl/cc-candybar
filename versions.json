@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ff4b5af299058bd8209cdb65e0e4831d64a63abd",
+      "timestamp": "2026-12-30T17:36:15.894Z",
+      "commits": [
+        {
+          "sha": "ff4b5af299058bd8209cdb65e0e4831d64a63abd",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T17:30:10Z",
+          "message": "chore(release): set `package.json` to 1.413.0\n\n## [1.413.0](https://github.com/promptctl/cc-candybar/compare/v1.412.1...v1.413.0) (2026-12-30)\n\n### Features\n\n* **motion:** measure blocked footprints and wake cleared approaches ([#1400](https://github.com/promptctl/cc-candybar/issues/1400)) ([baa6cd3](https://github.com/promptctl/cc-candybar/commit/baa6cd355752ff42fe218f4eec60eef1be80f8b9))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1401",
       "ref": "refs/pull/1401/merge",
       "sha": "174962bd28326ff69c1127d8cdb32460d70fd8e5",
@@ -48,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T10:04:15-07:00",
           "message": "feat(motion): find the first meeting of translating boxes\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "baa6cd355752ff42fe218f4eec60eef1be80f8b9",
-      "timestamp": "2026-12-30T17:25:01.315Z",
-      "commits": [
-        {
-          "sha": "baa6cd355752ff42fe218f4eec60eef1be80f8b9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T10:22:23-07:00",
-          "message": "feat(motion): measure blocked footprints and wake cleared approaches (#1400)\n\n* feat(motion): measure covered footprints and name each shutter\n\n* refactor(motion): share an exact probe across each material span\n\n* refactor(motion): limit each shutter to relevant footprint spans\n\n* feat(motion): wake a parked wing when its aperture clears\n\n* refactor(motion): share aperture measurement and contact policy\n\n* refactor(motion): retain unchanged named shutter selections\n\n* fix(motion): keep the approach view readable after a solver fault"
         }
       ]
     },
