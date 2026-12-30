@@ -1,3 +1,9 @@
+## [1.428.0](https://github.com/promptctl/cc-candybar/compare/v1.427.0...v1.428.0) (2026-12-30)
+
+### Features
+
+* **motion:** measure reflection at a printed spot ([#1416](https://github.com/promptctl/cc-candybar/issues/1416)) ([f099436](https://github.com/promptctl/cc-candybar/commit/f099436dd05c52fc6e3a398a39cb2ddefbfdc407))
+
 ## [1.427.0](https://github.com/promptctl/cc-candybar/compare/v1.426.0...v1.427.0) (2026-12-30)
 
 ### Features
