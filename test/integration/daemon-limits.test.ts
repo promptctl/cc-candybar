@@ -10,10 +10,12 @@ import {
 } from "../../src/daemon/limits";
 import {
   BYTES_PER_MB as MB,
-  type MemoryCharge,
   type OwnUsage,
 } from "../../src/daemon/foundations/memory-limit";
-import type { ReadProcess } from "../../src/daemon/memory-report";
+import type {
+  ReadProcess,
+  SampledCharge,
+} from "../../src/daemon/memory-report";
 import {
   DEFAULT_RENDERER_NAME,
   rendererNameOf,
@@ -33,7 +35,7 @@ interface RendererFake {
   pid: number;
   usage: OwnUsage;
   // What the platform charges it; absent, its RSS as Linux charges it.
-  charge?: MemoryCharge;
+  charge?: SampledCharge;
 }
 
 interface Recorder {
@@ -50,7 +52,7 @@ interface Recorder {
   logs: Array<{ level: string; msg: string }>;
   fakeRss: number;
   // What the platform charges the host; absent, RSS is the charge (Linux).
-  fakeCharge?: MemoryCharge;
+  fakeCharge?: SampledCharge;
   fakeHeapTotal: number;
   fakeNow: number;
   // The reading's monotonic clock, which a test moves to age a reading.
@@ -66,7 +68,7 @@ interface Recorder {
   capturedPids: number[];
 }
 
-function chargeOf(rec: Recorder, { pid, usage }: ReadProcess): MemoryCharge {
+function chargeOf(rec: Recorder, { pid, usage }: ReadProcess): SampledCharge {
   const charge =
     pid === rec.pid
       ? rec.fakeCharge
@@ -323,7 +325,10 @@ describe("limits.check", () => {
       }),
     );
     const checking = limits.check();
-    const answer = await testAnswer(entered.promise, "the attribution to start");
+    const answer = await testAnswer(
+      entered.promise,
+      "the attribution to start",
+    );
     expect(rec.snapshotsWritten).toEqual([]);
     answer("report");
     expect(await checking).toBe(true);
@@ -344,7 +349,10 @@ describe("limits.check", () => {
       }),
     );
     const checking = limits.check();
-    const answer = await testAnswer(entered.promise, "the attribution to start");
+    const answer = await testAnswer(
+      entered.promise,
+      "the attribution to start",
+    );
     limits.disarm();
     answer("report");
     expect(await checking).toBe(false);
@@ -768,6 +776,36 @@ describe("the charge is the verdict", () => {
     });
   });
 
+  test("a WebKit breach records the sample that supplied its group charge", async () => {
+    const rec = newRec();
+    const charge = {
+      kind: "webkit",
+      members: [
+        { pid: 4343, bytes: 80 * MB },
+        {
+          instance: "com.apple.WebKit.WebContent.A3",
+          pid: 4344,
+          bytes: 100 * MB,
+        },
+        { instance: "com.apple.WebKit.GPU.A2", pid: 4345, bytes: 400 * MB },
+      ],
+    } as const;
+    rec.renderers = [{ ...rendererAt(DEFAULT_RENDERER_NAME, 4343, 0), charge }];
+    const captureMemoryReport = jest.fn(async () => "WebKit post-mortem");
+    const limits = makeLimits(makeDeps(rec, { captureMemoryReport }));
+    expect(await limits.check()).toBe(false);
+    expect(captureMemoryReport).toHaveBeenCalledWith(4343, charge);
+    expect(rec.ended).toEqual([
+      {
+        name: DEFAULT_RENDERER_NAME,
+        why: "passed its memory limit: webkit_phys_footprint 580 MB > limit 512 MB",
+      },
+    ]);
+    expect(rec.logs[0]?.msg).toContain(
+      'main.charge=580MB renderer.main.members="helper[4343]=80MB,WebContent[4344]=100MB,GPU[4345]=400MB"',
+    );
+  });
+
   // brandon-unfiled-3248.ptv0: one unread footprint killed daemons whose
   // footprint never passed 435 MB, judged on the raw RSS standing in for it.
   // The probe's stand-in is RSS itself, as `footprintCharge` answers it.
@@ -825,7 +863,7 @@ describe("the charge is the verdict", () => {
   test("a reading that measured no gap carries the one before it", async () => {
     const rec = newRec();
     const limits = makeLimits(makeDeps(rec));
-    const renderer = (usage: OwnUsage, charge: MemoryCharge): void => {
+    const renderer = (usage: OwnUsage, charge: SampledCharge): void => {
       rec.renderers = [
         { ...rendererAt(DEFAULT_RENDERER_NAME, 4343, 0), usage, charge },
       ];
@@ -834,7 +872,7 @@ describe("the charge is the verdict", () => {
       kind: "read",
       sizes: { rss: n, heapTotal: 60 * MB },
     });
-    const footprint = (bytes: number): MemoryCharge => ({
+    const footprint = (bytes: number): SampledCharge => ({
       kind: "charged",
       measure: "phys_footprint",
       bytes,

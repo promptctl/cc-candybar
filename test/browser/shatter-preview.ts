@@ -215,6 +215,10 @@ async function exercise() {
   const effect = { id: "shatter", seed: 9, barRows: [1] };
   panel.show(original, original, undefined, effect);
   clock.turn(50);
+  const stage = bar.querySelector<HTMLCanvasElement>("canvas[data-shatter]")!;
+  const context = stage.getContext("webgl2")!;
+  if (stage.width <= 1 || stage.height <= 1 || context.isContextLost())
+    throw Error("The running preview has no drawing buffer");
   const moved = !panel.idle() && !at(50, 33);
   const split = row("menu", label, "shatter", true);
   const replay = row("menu", "Replay", "replay");
@@ -245,6 +249,10 @@ async function exercise() {
       throw Error("The second glyph kept stale paint on frame " + frame);
   }
   const idle = panel.idle() && at(50, 55)?.action === "piece";
+  if (stage.width !== 1 || stage.height !== 1 || context.isContextLost())
+    throw Error(
+      "The idle preview held a panel-sized buffer or lost its context",
+    );
   // Two menus hung from the same placement can be opened in either order.
   const drop = (name: string): PanelRow => ({
     role: "menu",
@@ -271,7 +279,11 @@ async function exercise() {
         "Inserting or closing a sibling menu replaced the retained control",
       );
   }
+  const released = new Promise<void>((resolve) =>
+    stage.addEventListener("webglcontextlost", () => resolve(), { once: true }),
+  );
   panel.dispose();
+  await released;
   return JSON.stringify({
     before,
     after,

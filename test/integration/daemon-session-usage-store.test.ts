@@ -41,6 +41,7 @@ import { References } from "../../src/utils/references";
 import { instantOf } from "../../src/utils/instant";
 import { ABSENT, PENDING, failed, ok } from "../../src/utils/outcome";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
+import { laneOutcome } from "../helpers/answered";
 import { eventually } from "../helpers/test-end";
 import { todayInfo, todayNow } from "../helpers/today";
 import { usageFold } from "../helpers/usage-fold";
@@ -797,6 +798,51 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
+  });
+
+  test("an evicted directory scan releases its cached aggregate", async () => {
+    const store = new SessionUsageStore({
+      windows: transcriptWindows(),
+      ledger: new RefreshLedger(),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+    });
+    const empty = claudeTodayTarget([]);
+    const target = (key: string) => ({ ...empty, key, label: key });
+    try {
+      const owner = new References();
+      const first = await laneOutcome(
+        store.declareToday(owner, target("first")),
+        "the first directory scan",
+      );
+      owner.close();
+      if (first.kind !== "ok") throw new Error("the first directory scan failed");
+
+      // Move one reader through other roots until the unused first scan leaves.
+      const capacity = 8;
+      for (let i = 0; i < capacity; i++) {
+        const lane = references.declare(() =>
+          store.declareToday(references, target(`other-${i}`)),
+        ).result;
+        expect((await laneOutcome(lane, "another directory scan")).kind).toBe(
+          "ok",
+        );
+      }
+      expect(store.scanStats().entries).toBe(capacity);
+
+      const reopened = references.declare(() =>
+        store.declareToday(references, target("first")),
+      ).result;
+      expect(reopened.current()).toBe(PENDING);
+      const next = await laneOutcome(reopened, "the reopened directory scan");
+      if (next.kind !== "ok") throw new Error("the reopened directory scan failed");
+      expect(next.value.sums).toEqual(first.value.sums);
+      expect(next.value.sums).not.toBe(first.value.sums);
+    } finally {
+      store.close();
+    }
   });
 
   // brandon-client-hints-7ua: the seed scans the directory each session's

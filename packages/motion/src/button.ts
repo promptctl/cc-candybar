@@ -1,5 +1,5 @@
 import { cellLen, graphemes } from "@promptctl/rich-js";
-import { copyCanvas, type Ink, type GlyphSlot } from "./ink.js";
+import { copyCanvas, inkContext, type Ink, type GlyphSlot } from "./ink.js";
 import { MotionError, type Vec } from "./contract.js";
 import type { box } from "./measure.js";
 
@@ -118,7 +118,7 @@ export function inscribeButton(
   const ink = doc.createElement("canvas");
   ink.width = Math.ceil(w * 2);
   ink.height = Math.ceil(h * 2);
-  const ctx = ink.getContext("2d");
+  const ctx = inkContext(ink);
   if (!ctx) throw new MotionError("Cannot draw button text");
   ctx.scale(ink.width / w, ink.height / h);
   ctx.fillStyle = background;

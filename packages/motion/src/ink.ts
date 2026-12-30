@@ -74,13 +74,20 @@ export interface GlyphSlot {
   readonly foreground: string;
 }
 
+// [LAW:single-enforcer] Ink is a source for canvas copies and WebGL
+// uploads. Keep these short-lived rasters on the CPU so WebKit does not
+// allocate a second GPU backing surface for each changed label.
+export function inkContext(canvas: HTMLCanvasElement, alpha = true) {
+  return canvas.getContext("2d", { alpha, willReadFrequently: true });
+}
+
 // A glyph can paint beyond its advance. Start from the bare background,
 // including joins and focus, so no stroke from an old glyph survives.
 export function copyCanvas(base: HTMLCanvasElement) {
   const image = base.ownerDocument.createElement("canvas");
   image.width = base.width;
   image.height = base.height;
-  const ctx = image.getContext("2d");
+  const ctx = inkContext(image);
   if (!ctx) throw new MotionError("Cannot draw glyphs");
   ctx.drawImage(base, 0, 0);
   return ctx;

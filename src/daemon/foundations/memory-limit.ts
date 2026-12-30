@@ -125,18 +125,16 @@ export function measureOf(charge: MemoryCharge): string {
 // on the live daemon 2026-10-21 (brandon-unfiled-3248.2j3m): RSS 335 MB against
 // a 218 MB footprint, and two backstop breaches at a 342 and a 386 MB
 // footprint, under a 512 MB limit.
-export type ChargeMeasure = "phys_footprint" | "webkit_phys_footprint" | "rss";
-
 // [LAW:types-are-the-program] `charged` is the platform's own measure;
 // `stand-in` is RSS judged in its place, carrying why the platform's measure
 // could not be read — so a footprint reading never carries a reason, and an
 // RSS reading on Linux never claims a probe failed. `unread` is neither: no
 // measure answered and the process has said no RSS of its own (a renderer
 // before its first ping), so nothing judges it and the reading says why.
-export type MemoryCharge =
+export type ProcessCharge =
   | {
       readonly kind: "charged";
-      readonly measure: ChargeMeasure;
+      readonly measure: "phys_footprint" | "rss";
       readonly bytes: number;
     }
   | {
@@ -145,6 +143,14 @@ export type MemoryCharge =
       readonly unread: string;
     }
   | { readonly kind: "unread"; readonly unread: string };
+
+export type MemoryCharge =
+  | ProcessCharge
+  | {
+      readonly kind: "charged";
+      readonly measure: "webkit_phys_footprint";
+      readonly bytes: number;
+    };
 
 // [LAW:one-source-of-truth] The artifacts a breach leaves, spelled ONCE. The
 // writer names them from this table, the real lister filters by it, and rotation
