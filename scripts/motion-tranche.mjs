@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
+import { constants } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { parseAllDocuments } from 'yaml'
-import { checkCycle, checkDesign, checkSignoff, records } from './motion-evidence.mjs'
+import { behaviorNames, checkCycle, checkDesign, checkSignoff, records } from './motion-evidence.mjs'
 
 const heading = '## Candidate contents'
 const notes = '\n\n## Implementation notes\n'
@@ -113,7 +114,35 @@ function checkApproval(tranche, history) {
   verify(tranche.epic, history, 'approved', index({ ...tranche, children: plans }))
 }
 
-export function implementationPlan(tranche, history, id, ticket, author) {
+// Use the exact plan in effect at each retained work record when the current plan changed.
+export function historicalWorkPlans(id, current, entries, archive) {
+  const moment = ({ created_at }) => created_at.replace(/Z$/, '')
+  const timeline = []
+  for (const event of archive.events) {
+    if (event.issue_id !== id) continue
+    const change = event.changes.find(change => change.field === 'plan')
+    if (change) timeline.push({ time: moment(event), from: change.from, to: change.to })
+  }
+  timeline.sort((a, b) => a.time.localeCompare(b.time))
+  const initial = timeline[0]
+  assert(initial && timeline.at(-1)?.to === current, 'Expected current plan in the Lit history for ' + id)
+  const times = new Map(archive.comments.filter(comment => comment.issue_id === id)
+    .map(comment => [comment.id, moment(comment)]))
+  const expected = behaviorNames(current)
+  const workPlans = new Map()
+  for (const entry of entries) {
+    if (entry.kind !== 'Motion' || !['build', 'pass'].includes(entry.fields[0])) continue
+    const time = times.get(entry.id)
+    assert(time, 'Missing Lit work record ' + entry.id)
+    assert(!timeline.some(version => version.time === time), 'Ambiguous plan revision for work record ' + entry.id)
+    const plan = timeline.findLast(version => version.time < time)?.to ?? initial.from
+    assert.deepEqual(behaviorNames(plan), expected, 'Work record predates the current behavior sequence')
+    workPlans.set(entry.id, digest(plan))
+  }
+  return workPlans
+}
+
+export function implementationPlan(tranche, history, id, ticket, author, archive = undefined) {
   const { epic, children } = tranche
   const current = children.find(child => child.id === id)
   assert(current, 'Expected ' + id + ' in the current tranche')
@@ -122,7 +151,8 @@ export function implementationPlan(tranche, history, id, ticket, author) {
   if (tranche.path || tranches.includes(epic?.id)) checkApproval(tranche, history)
   else checkBuild(current)
   assert.equal(ticket.digest, digest(current.plan), 'Expected the current implementation plan for ' + id)
-  checkSignoff(ticket, author)
+  const workPlans = archive && historicalWorkPlans(id, current.plan, ticket.entries, archive)
+  checkSignoff({ ...ticket, workPlans }, author)
   return current.plan
 }
 
@@ -131,5 +161,11 @@ export function activePlan(id, ticket, author) {
   const epic = parent === '-' ? undefined : readEpic(parent)
   const path = epic?.plan.match(/^## Candidate contents\n\nContract (.+) {2}[a-f0-9]{64}$/m)?.[1]
   const work = path ? readTranche(epic, path) : { epic, children: tickets('--ids', id) }
-  return implementationPlan(work, path && records(lit('show', parent)), id, ticket, author)
+  const hasEarlierWork = ticket.steps.length && ticket.entries.some(entry =>
+    entry.kind === 'Architecture' && entry.fields[0] === 'plan' &&
+    entry.fields[2] === 'approved' && entry.fields[1] !== ticket.digest)
+  const archive = hasEarlierWork ? JSON.parse(execFileSync('lit', ['export'], {
+    encoding: 'utf8', maxBuffer: constants.MAX_STRING_LENGTH,
+  })) : undefined
+  return implementationPlan(work, path && records(lit('show', parent)), id, ticket, author, archive)
 }

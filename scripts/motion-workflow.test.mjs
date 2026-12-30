@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { checkCycle, checkDesign, checkPhase, checkSignoff, records } from './motion-evidence.mjs'
-import { checkCandidate, implementationPlan } from './motion-tranche.mjs'
+import { checkCandidate, historicalWorkPlans, implementationPlan } from './motion-tranche.mjs'
 import { pageStamp } from '../site/asset-version.mjs'
 import { checkRevision, destinations } from './check-motion-pages.mjs'
 
@@ -80,6 +80,35 @@ test('the current plan needs its own independent decision before the first build
   check(approval)
   check(approval, build)
   check(approval, build, '- cmt-c [A] Motion restart | discarded', approval.replace('[R]', '[S]'))
+})
+
+test('a delivery amendment retains work approved under the plan active at each record', () => {
+  const from = 'Behavior: load\n\nVerify the component with a public page.'
+  const current = 'Behavior: load\n\nVerify the component in a clean installation.'
+  const first = '- cmt-a [R] Architecture plan | ' + hash(from) + ' | approved | check both ends'
+  const next = '- cmt-c [R] Architecture plan | ' + hash(current) + ' | approved | keep the same behavior'
+  const build = '- cmt-b [A] Motion build | load | first | checks'
+  const pass = '- cmt-d [A] Motion pass | load | first | second | checks'
+  const history = (updateTime = '2026-12-30T12:00:00.2Z', previous = from) => ({
+    events: [{ issue_id: 'work', created_at: updateTime, changes: [{ field: 'plan', from: previous, to: current }] }],
+    comments: [
+      { id: 'cmt-b', issue_id: 'work', created_at: '2026-12-30T12:00:00.1Z' },
+      { id: 'cmt-d', issue_id: 'work', created_at: '2026-12-30T12:00:00.3Z' },
+    ],
+  })
+  function check(archive, ...lines) {
+    const ticket = records('plan (v2, digest ' + hash(current) + '):\ncomments:\n' + lines.join('\n'))
+    const workPlans = historicalWorkPlans('work', current, ticket.entries, archive)
+    checkSignoff({ ...ticket, workPlans }, 'A')
+  }
+
+  check(history(), first, build, next, pass)
+  assert.throws(() => check(history(), first, build, pass, next), /approved before implementation/)
+  assert.throws(() => check(history(), build, next, pass), /approved before implementation/)
+  assert.throws(() => check(history(), first, build, next.replace('[R]', '[S]'), pass), /independent reviewer/)
+  assert.throws(() => check(history(), first, build), /verify the current plan/)
+  assert.throws(() => check(history('2026-12-30T12:00:00.09Z'), first, build, next), /approved before implementation/)
+  assert.throws(() => check(history(undefined, 'Behavior: altered'), first, build, next), /behavior sequence/)
 })
 
 test('only the independent reviewer can approve the candidate after both passes', () => {
@@ -358,11 +387,14 @@ test('the independent reviewer judges both passes before a motion merge', () => 
   }
 })
 
-test('the public delivery obligation survives the whole build workflow', () => {
+test('capability tickets verify the installed result and each tranche delivers one public study', () => {
   const labels = ['motion-v2', 'motion-build']
-  assert.match(preview(labels, 'plan').text, /public delivery for every tranche, study and demo in .example./)
-  assert.match(preview(labels, 'review').text, /GitHub Pages preview of the proposed commit/)
+  const plan = preview(labels, 'plan').text
+  assert.match(plan, /one integrated public study for the tranche/)
+  assert.match(plan, /On a capability ticket, specify the reproducible installed examples and tests/)
+  assert.match(preview(labels, 'review').text, /When .example. ships or changes the tranche study,.*GitHub Pages preview/)
   const { text } = preview(labels, 'merge')
-  assert.match(text, /check-motion-pages\.mjs/)
-  assert.match(text, /record the deployed SHA, public links and results in Lit/)
+  assert.match(text, /Verify the delivered result for .example. through its documented entry point after merge/)
+  assert.match(text, /When .example. ships or changes the tranche study, run .node scripts\/check-motion-pages\.mjs/)
+  assert.match(text, /The tranche stays open until its integrated study passes those checks in production/)
 })
