@@ -884,6 +884,15 @@ interval, ahead of the receiving body's motion. `example/gust-clock.ts`
 shows an authored deadline for a co-moving fan and the difference between
 withdrawn wind and present air at zero speed.
 
+## Add compatible field samples
+
+`additiveField` samples its selected members at one world point and
+simulation tick. The author declares one vector unit for the sum.
+The result lists the sources that contributed, including sources that
+cancel to a present zero. If no source contributes, the reading is absent.
+`example/field-sum.ts` compares vector addition with a separate
+resistance-weighted wind law.
+
 ## Report a solved exchange
 
 A joint solver that has already integrated an impulse returns its outputs

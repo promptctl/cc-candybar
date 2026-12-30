@@ -1,12 +1,10 @@
 import {
-  captureTick,
   worldComponents,
   type Point,
   type Tick,
   type WorldVector,
 } from "./description.js";
-import type { Field } from "./field.js";
-import { captureWorldPoint } from "./physical-point.js";
+import { fieldContext, type Field } from "./field.js";
 import { total } from "./total.js";
 
 export interface AdditiveSource<Unit extends string> {
@@ -25,17 +23,26 @@ export function additiveField<const Unit extends string>(
   unit: Unit,
   members: ReadonlyArray<AdditiveSource<NoInfer<Unit>>>,
 ): Field<Superposed<Unit> | undefined> {
+  if (typeof unit !== "string" || unit.trim() === "")
+    throw RangeError("expected a declared vector unit");
   const names = new Set<symbol>();
-  const sources = members.map(({ id, field }) => {
+  const sources: Array<{
+    id: symbol;
+    sample: Field<WorldVector<Unit> | undefined>["sample"];
+  }> = [];
+  const count = members.length;
+  for (let index = 0; index < count; index++) {
+    const member = members[index];
+    if (!member) throw RangeError("missing field source");
+    const { id, field } = member;
     if (typeof id !== "symbol" || names.has(id))
       throw RangeError("expected distinct source identities");
     names.add(id);
-    return { id, sample: field.sample.bind(field) };
-  });
+    sources.push({ id, sample: field.sample.bind(field) });
+  }
   return {
     sample(point, time) {
-      const at = Object.freeze(captureWorldPoint(point));
-      const when = captureTick(time);
+      const { at, when } = fieldContext(point, time);
       const active: symbol[] = [];
       const x: number[] = [];
       const y: number[] = [];

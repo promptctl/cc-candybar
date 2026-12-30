@@ -178,3 +178,18 @@ refuses(() =>
   sampleField(additiveField(unit, [a, b]), at, { unit: "host ms", value: 17 }),
 );
 refuses(() => additiveField(unit, [a, a]));
+const supplied = Object.assign([a, b], { map: () => [] });
+Object.defineProperty(supplied, Symbol.iterator, {
+  value: () => {
+    throw Error("declarations used a custom iterator");
+  },
+});
+expect(supplied, 0);
+expect([a, source(Symbol("east"), -2)], 0);
+const sparse = new Array<AdditiveSource<typeof unit>>(2);
+sparse[0] = a;
+refuses(() => additiveField(unit, sparse));
+refuses(() =>
+  // @ts-expect-error A unit must be declared before assembling sources.
+  additiveField(undefined, [a, b]),
+);
