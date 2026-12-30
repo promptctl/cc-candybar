@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1388",
+      "ref": "refs/pull/1388/merge",
+      "sha": "45da5a6637de7ef1472e4856da4d679aeaf632eb",
+      "timestamp": "2026-12-30T11:11:05.758Z",
+      "commits": [
+        {
+          "sha": "45da5a6637de7ef1472e4856da4d679aeaf632eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:08:23-07:00",
+          "message": "Merge 9b63f7661aab7382e1698f3ce783749030c4f03e into 8419def9c93e331864f14e504a82e0d1fc92db44\n"
+        },
+        {
+          "sha": "9b63f7661aab7382e1698f3ce783749030c4f03e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:06:57-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/combine-fields\n"
+        },
+        {
+          "sha": "d21e6396612ca3c032642cf1211ac614e1841c6f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:06:56-07:00",
+          "message": "refactor(motion): let the trajectory own field integration\n"
+        },
+        {
+          "sha": "8031074c4ae37bfc5d51f28f515585222080a9dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:04:15-07:00",
+          "message": "refactor(motion): let the admitting draft issue flight input views\n"
+        },
+        {
+          "sha": "ba2307cda58cb720f9acf526f08414d5da874fad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:01:14-07:00",
+          "message": "feat(motion): integrate selected acceleration during grain flight\n"
+        },
+        {
+          "sha": "0ffc7348d71a5a3724431b0e9dcc63e44081adee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:48:10-07:00",
+          "message": "refactor(motion): capture one field sample context and declared source list\n"
+        },
+        {
+          "sha": "87ce61b80a15dadebe0370575b75918dfd98bb5d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:46:45-07:00",
+          "message": "refactor(motion): share framed quantities between fields and trajectories\n"
+        },
+        {
+          "sha": "d326432d3a5c082fff2f2712383a0bcb4e95032a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:44:49-07:00",
+          "message": "feat(motion): add compatible field samples with source identity\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8419def9c93e331864f14e504a82e0d1fc92db44",
