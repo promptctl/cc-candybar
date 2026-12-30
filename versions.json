@@ -4,15 +4,22 @@
     {
       "version": "pr-1391",
       "ref": "refs/pull/1391/merge",
-      "sha": "af2208f1c65606a6345c82ec65a2de2bf414db1e",
-      "timestamp": "2026-12-30T13:28:56.299Z",
+      "sha": "b1dcf5ec6b140de320636ec5628e4ae9a5f325ea",
+      "timestamp": "2026-12-30T13:32:22.094Z",
       "commits": [
         {
-          "sha": "af2208f1c65606a6345c82ec65a2de2bf414db1e",
+          "sha": "b1dcf5ec6b140de320636ec5628e4ae9a5f325ea",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:25:25-07:00",
-          "message": "Merge 231d49b7684472dafbabfecd8fa8a04abdd2e377 into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
+          "timestamp": "2026-12-30T06:29:17-07:00",
+          "message": "Merge 7d00a95f57cc517f9c4cbfd063bcb71ab8a10133 into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
+        },
+        {
+          "sha": "7d00a95f57cc517f9c4cbfd063bcb71ab8a10133",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:28:58-07:00",
+          "message": "fix(site): keep mobile comparison controls reachable and check all browser probes\n"
         },
         {
           "sha": "231d49b7684472dafbabfecd8fa8a04abdd2e377",
