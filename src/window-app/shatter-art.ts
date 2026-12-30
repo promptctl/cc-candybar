@@ -1,3 +1,4 @@
+import { fillRasterText } from "@promptctl/motion";
 import { partKey } from "../render/part.js";
 import { describeFailure } from "../render/paint-failure.js";
 import {
@@ -261,7 +262,7 @@ export function contour(doc: Document): Grid {
     canvas.width / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
     canvas.height / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent),
   );
-  ctx.fillText(mark, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+  fillRasterText(ctx, mark, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
   const { width: w, data: rgba } = pixels(ctx);
   canvas.width = canvas.height = 1;
   return Array.from({ length: rowHeight }, (_, y) => {
@@ -341,7 +342,7 @@ export function atlas(
       }
       const [, , , , , , text, face] = glyph;
       ctx.font = face;
-      ctx.fillText(text, left + w / 2, y + rowHeight / 2 + 1, w);
+      fillRasterText(ctx, text, left + w / 2, y + rowHeight / 2 + 1, w);
       if (!scramble || kind !== "body") continue;
       const [, , , , , , , , line, from, to] = glyph;
       const order = ++count;
@@ -439,7 +440,8 @@ function alphabetPixels(
   faces.forEach((face, index) => {
     letters.font = face;
     for (let n = 0; n < alphabet.length; n++)
-      letters.fillText(
+      fillRasterText(
+        letters,
         alphabet[n]!,
         (n + 0.5) * stride,
         (index + 0.5) * rowHeight + 1,

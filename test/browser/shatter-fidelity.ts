@@ -1,3 +1,4 @@
+import { fillRasterText } from "@promptctl/motion";
 import { grid, surface } from "../../site/ui/shatter/art";
 import {
   entryEffects,
@@ -22,6 +23,43 @@ import {
 import { land } from "./runner";
 
 type SurfaceEffect = Exclude<AssembleEffect, "assemble">;
+
+function checkRasterText() {
+  function fittedText() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 144;
+    canvas.height = 44;
+    const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+    pen.scale(2, 2);
+    pen.font = "italic bold 16px monospace";
+    pen.fillStyle = "#81cfff";
+    pen.textBaseline = "middle";
+    return pen;
+  }
+  const plain = fittedText();
+  const guarded = fittedText();
+  const shadow = guarded.shadowColor;
+  const fill = guarded.fillText;
+  guarded.fillText = function (
+    this: CanvasRenderingContext2D,
+    ...args: Parameters<typeof fill>
+  ) {
+    if (this.shadowColor === shadow || this.shadowOffsetY === 0)
+      throw Error("Fitted text left the Canvas display list cache enabled");
+    fill.apply(this, args);
+  };
+  plain.fillText("Fitted →", 3, 11, 58);
+  fillRasterText(guarded, "Fitted →", 3, 11, 58);
+  plain.font = guarded.font = "128px monospace";
+  plain.fillText("g", 3, -45, 58);
+  fillRasterText(guarded, "g", 3, -45, 58);
+  if (guarded.shadowColor !== shadow || guarded.shadowOffsetY !== 0)
+    throw Error("Fitted text changed the next drawing's shadow");
+  const reference = plain.getImageData(0, 0, 144, 44).data;
+  const actual = guarded.getImageData(0, 0, 144, 44).data;
+  if (!reference.some(Boolean) || actual.some((n, i) => n !== reference[i]))
+    throw Error("Bypassing the Canvas text cache changed fitted pixels");
+}
 
 // [LAW:behavior-not-structure] Read the painted pixels and observe the
 // browser's actual raster extraction and texture transfer boundaries.
@@ -355,6 +393,7 @@ async function compare() {
   const surfaces = (Object.keys(entryEffects) as AssembleEffect[])
     .filter((style) => style !== "assemble")
     .map((style) => pass(12, 0, false, style));
+  checkRasterText();
   checkLiveArtwork(panel, profile);
   original.dispose();
   panel.dispose();

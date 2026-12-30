@@ -52,6 +52,7 @@ export {
   type ScrambleOptions,
 } from "./ink.js";
 export type { ColorRange } from "./button.js";
+export { fillRasterText } from "./canvas-text.js";
 export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
