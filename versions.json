@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1400",
+      "ref": "refs/pull/1400/merge",
+      "sha": "7461c142633821677d0f8a124fac51b9c6db42e4",
+      "timestamp": "2026-12-30T17:02:05.680Z",
+      "commits": [
+        {
+          "sha": "7461c142633821677d0f8a124fac51b9c6db42e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:57:46-07:00",
+          "message": "Merge d98c9677ffe906bbeb061c8b599f2bee2bbe0899 into acad8022bf0acf34c2a107047e9de54ceb5b468c\n"
+        },
+        {
+          "sha": "d98c9677ffe906bbeb061c8b599f2bee2bbe0899",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:56:35-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-footprint-clearance\n"
+        },
+        {
+          "sha": "e4fc0686549ea1d57cc722d9ed8c80a60554d116",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:56:14-07:00",
+          "message": "refactor(motion): retain unchanged named shutter selections\n"
+        },
+        {
+          "sha": "3883f3c00cdae0bf9b3667ba6729a31a50eeaec5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:53:01-07:00",
+          "message": "refactor(motion): share aperture measurement and contact policy\n"
+        },
+        {
+          "sha": "afd6fb1b4f4b04707d906353ade452861dfea312",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:49:29-07:00",
+          "message": "feat(motion): wake a parked wing when its aperture clears\n"
+        },
+        {
+          "sha": "3c42e67ec78b525046861f4ce1410daed87f90cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:41:03-07:00",
+          "message": "refactor(motion): limit each shutter to relevant footprint spans\n"
+        },
+        {
+          "sha": "3526bba466b3fa6a3695f22ac14bead4f0409582",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:37:04-07:00",
+          "message": "refactor(motion): share an exact probe across each material span\n"
+        },
+        {
+          "sha": "5f082fc18f26b697168b89eccec032845148279e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:34:50-07:00",
+          "message": "feat(motion): measure covered footprints and name each shutter\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "84b406af1d007d5e081918f7866217f878223362",
