@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1396",
+      "ref": "refs/pull/1396/merge",
+      "sha": "acddbd8574f6ec3accfcc046f5e555d4e60ba4b7",
+      "timestamp": "2026-12-30T14:59:59.816Z",
+      "commits": [
+        {
+          "sha": "acddbd8574f6ec3accfcc046f5e555d4e60ba4b7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:56:23-07:00",
+          "message": "Merge 8be25e08fec86e2906e581e06d36bf136e944fb2 into f62ca525456f54e3bac72cec36c2148f143f7785\n"
+        },
+        {
+          "sha": "8be25e08fec86e2906e581e06d36bf136e944fb2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:54:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-ray-exit\n"
+        },
+        {
+          "sha": "80968c092ecb188127ec497c8af35e1a36386280",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:54:50-07:00",
+          "message": "refactor(motion): read each material corner and start each view once\n"
+        },
+        {
+          "sha": "c32933801938716b8a82c1a59abc21b294548879",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:50:16-07:00",
+          "message": "refactor(motion): share actual rim crossings and readings\n"
+        },
+        {
+          "sha": "5b99ce4c639bca145b12981142503ecb97c7c82b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:47:26-07:00",
+          "message": "feat(motion): find the first true exit from the glass pane\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f62ca525456f54e3bac72cec36c2148f143f7785",
