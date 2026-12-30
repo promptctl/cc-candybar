@@ -1,3 +1,9 @@
+## [1.426.0](https://github.com/promptctl/cc-candybar/compare/v1.425.0...v1.426.0) (2026-12-30)
+
+### Features
+
+* **motion:** schedule coil drive through rest and reversal ([#1414](https://github.com/promptctl/cc-candybar/issues/1414)) ([7f88dc2](https://github.com/promptctl/cc-candybar/commit/7f88dc29b5301ccf65a2e2abef869f9db18ec3d6))
+
 ## [1.425.0](https://github.com/promptctl/cc-candybar/compare/v1.424.0...v1.425.0) (2026-12-30)
 
 ### Features
