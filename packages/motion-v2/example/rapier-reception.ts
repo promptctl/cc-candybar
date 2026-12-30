@@ -13,6 +13,7 @@ import {
   type BodyId,
   type BodyImpulse,
   type ConnectionId,
+  type InertialBox,
 } from "@promptctl/candymotion/rapier";
 import { ms } from "./drive.js";
 import { result } from "./result.js";
@@ -55,10 +56,10 @@ function impulse(id: BodyId, value: number, y = 0): BodyImpulse {
     y: { unit: "N s", value: 0 },
   };
 }
-function force(id: BodyId, value: number): BodyForce {
+function force(id: BodyId, value: number, y = 0): BodyForce {
   return {
     target: { id, accepts: "N" },
-    at: { frame: { local: id }, x: 0, y: 0 },
+    at: { frame: { local: id }, x: 0, y },
     x: { unit: "N", value },
     y: { unit: "N", value: 0 },
   };
@@ -450,3 +451,73 @@ result(
 near(free.read().get(free.parcel)!.vx, 12);
 near(free.read().get(free.pickup)!.vx, 2);
 result(free.w.dispose());
+
+for (const kind of ["latch", "collect"] as const) {
+  const w = createTimedWorld(Symbol("torque during reception"), {
+    unit: "simulation ms",
+    value: 100,
+  });
+  const sensor = (id: symbol, x: number, vx: number): InertialBox => ({
+    id,
+    x,
+    y: 0,
+    shape: { kind: "box", halfWidth: 0.0625, halfHeight: 0.125 },
+    motion: {
+      kind: "dynamic with mass",
+      massProperties: { mass: 1, inertia: 0.25 },
+      vx,
+    },
+    sensor: true,
+  });
+  const [state, port, requests] = result(
+    w.edit((d) =>
+      assemblyWithReception(d, R, {
+        gravity: { x: 0, y: 0 },
+        solverIterations: 4,
+        bodies: [sensor(parcelName, -0.375, 9), sensor(pickupName, 0, 1)],
+      }),
+    ),
+  );
+  const start = result(w.read(state));
+  const parcel = start.member(parcelName)!;
+  const pickup = start.member(pickupName)!;
+  const offer = reception({
+    parcel,
+    pickup,
+    action: kind === "collect" ? { kind } : { kind, key, contacts: false },
+  });
+  result(
+    w.edit((d) => {
+      d.submit(requests, "receive translating boxes", offer, captureReception);
+      for (const [id, sign] of [
+        [parcel, 1],
+        [pickup, -1],
+      ] as const) {
+        d.submit(port, "upper force", force(id, sign * 16, 0.125), captureLoad);
+        d.submit(
+          port,
+          "lower force",
+          force(id, -sign * 16, -0.125),
+          captureLoad,
+        );
+      }
+    }),
+  );
+  const accepted = w.time.advance(1);
+  result(accepted);
+  const end = result(w.read(state));
+  const measured = end.reception(offer);
+  if (
+    measured?.kind !== "miss" ||
+    measured.steps.map((step) => step.value).join() !== "31.25,68.75" ||
+    measured.witness.separation >= 2e-5 ||
+    end.connection(key) ||
+    end.get(parcel)?.mass?.mass !== 1 ||
+    end.get(pickup)?.mass?.mass !== 1 ||
+    accepted.transfers.some((e) => e.kind === "solved")
+  )
+    throw Error("a rotating encounter authorized reception");
+  near(end.get(parcel)!.spin, -1.6);
+  near(end.get(pickup)!.spin, 1.6);
+  result(w.dispose());
+}

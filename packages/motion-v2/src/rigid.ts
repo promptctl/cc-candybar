@@ -8,6 +8,7 @@ import {
 import {
   combine,
   command,
+  moveForceCentre,
   type Strike,
   type AssemblyInput,
   Actuation,
@@ -39,6 +40,7 @@ import {
   Reception,
   captureReception,
   approach,
+  axisAlignedTranslation,
   type ReceptionResult,
 } from "./reception.js";
 import { halfExtents, type BoxDimensions, type BoxShape } from "./box.js";
@@ -744,7 +746,7 @@ function prepareReception(request: Reception, current: AssemblyFrame) {
   function select(id: BodyId) {
     const body = current[receptionBody](id);
     const pose = current.get(id);
-    if (!body || !pose?.mass || pose.angle !== 0 || pose.spin !== 0)
+    if (!body || !pose?.mass || !axisAlignedTranslation(pose))
       throw RangeError("expected a live translating box");
     return { id, ...body, mass: pose.mass };
   }
@@ -759,6 +761,10 @@ function prepareReception(request: Reception, current: AssemblyFrame) {
 
 type End = ReturnType<typeof prepareReception>["a"];
 type Approach = NonNullable<ReturnType<typeof approach>>;
+type ReceivedChange = Extract<
+  ReceptionResult,
+  { kind: "latched" | "collected" | "exited" }
+>;
 type ActualMeeting = Extract<
   ReturnType<Approach["check"]>,
   { kind: "meeting" }
@@ -836,7 +842,7 @@ function receptionChange(
   type Change = (
     changes: Mutations,
     state: Configuration,
-  ) => { configuration: Configuration; result: ReceptionResult };
+  ) => { configuration: Configuration; result: ReceivedChange };
   if (action.kind === "latch") {
     const { key, contacts } = action;
     const latch: Change = (changes, state) => {
@@ -881,6 +887,26 @@ function receptionChange(
     };
   };
   return dispense;
+}
+
+function remainingForces(
+  forces: Forces,
+  parcel: End,
+  pickup: End,
+  result: ReceivedChange,
+): Forces {
+  if (result.kind === "latched") return forces;
+  const remaining = forces.filter(({ handle }) => handle !== parcel.handle);
+  if (result.kind === "exited") return remaining;
+  const start = pickup.mass.centre;
+  const end = result.received.centre;
+  // A verified reception is aligned, so the local centre displacement
+  // is also the displacement in the force's sampled world axes.
+  return remaining.map((force) =>
+    force.handle === pickup.handle
+      ? moveForceCentre(force, end.x - start.x, end.y - start.y)
+      : force,
+  );
 }
 
 interface ObservedAssembly {
@@ -974,14 +1000,13 @@ function played(
         function receiveAtMeeting(changes: Mutations, state: Configuration) {
           const { configuration, result } = change(changes, state);
           reception = accepted(result);
+          if (rest.value > 0)
+            forces = remainingForces(forces, parcel, pickup, result);
           return configuration;
         }
         // A native end edit is replayed after the solved snapshot.
-        if (rest.value > 0) {
-          evolving = receiveAtMeeting(program, evolving);
-          if (request.action.kind !== "latch")
-            forces = forces.filter(({ handle }) => handle !== parcel.handle);
-        } else finishReception = receiveAtMeeting;
+        if (rest.value > 0) evolving = receiveAtMeeting(program, evolving);
+        else finishReception = receiveAtMeeting;
       } else
         reception = accepted({
           kind: "miss",

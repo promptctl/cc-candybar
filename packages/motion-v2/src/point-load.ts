@@ -124,6 +124,15 @@ function product(terms: number[], a: number, b: number) {
   if (low) terms.push(low);
 }
 
+// The force stays in the sampled coordinates. Move only the point about
+// which its resultant moment was measured.
+export function moveForceCentre(force: Forces[number], dx: number, dy: number) {
+  const terms = [force.moment];
+  product(terms, -dx, force.y);
+  product(terms, dy, force.x);
+  return { ...force, moment: finite(total(terms)) };
+}
+
 function resultant(parts: Applied[] | undefined): Load | undefined {
   if (!parts) return;
   const moments: number[] = [];

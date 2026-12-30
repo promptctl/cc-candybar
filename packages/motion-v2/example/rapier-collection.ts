@@ -431,3 +431,77 @@ if (
 )
   throw Error("the original queued request was lost after the topology edit");
 result(queued.w.dispose());
+
+function continuingForce(refusal: boolean) {
+  const f = fixture(-0.2, 0.2);
+  const { w, state, read, donor, receiver, loads } = f;
+  result(f.send());
+  result(
+    w.edit((d) => {
+      for (const id of [donor, receiver])
+        d.submit(
+          loads,
+          "continuous material load",
+          {
+            target: { id, accepts: "N" },
+            at: { frame: { local: id }, x: 0, y: 0 },
+            x: { unit: "N", value: 20 },
+            y: { unit: "N", value: 0 },
+          },
+          captureLoad,
+        );
+    }),
+  );
+  const before = read();
+  if (refusal) {
+    const veto = result(
+      w.connect(
+        [
+          {
+            role: "donor",
+            accepts: (p: AssemblyFrame) => Boolean(p.get(donor)),
+          },
+        ],
+        {
+          donor: state,
+        },
+      ),
+    );
+    const stopped = w.time.elapse(ms(115));
+    if (
+      stopped.accepted ||
+      stopped.transfers.length ||
+      read() !== before ||
+      w.time.backlog !== 1
+    )
+      throw Error("a refused collection changed the active forces or bodies");
+    result(w.withdraw(veto));
+  }
+  const paid = w.time.elapse(ms(refusal ? 0 : 115));
+  result(paid);
+  const frame = read();
+  const collected = frame.reception(f.selected);
+  if (
+    collected?.kind !== "collected" ||
+    frame.get(donor) ||
+    paid.transfers.filter((r) => r.source === "continuous material load")
+      .length !== 2 ||
+    paid.transfers.filter((r) => r.source === "collection").length !== 1 ||
+    w.time.backlog ||
+    w.time.remainder.decimal !== "15"
+  )
+    throw Error("the continuous load or collection did not settle once");
+  near(collected.witness.time.value, 50, 0.001);
+  const pose = frame.get(receiver)!;
+  near(pose.vx, 2.5);
+  near(pose.spin, -0.1 / 0.525);
+  near(frame.get(f.peer)!.x, 10.05);
+  result(w.dispose());
+  return pose;
+}
+
+const continuous = continuingForce(false);
+const retriedContinuous = continuingForce(true);
+for (const prop of ["x", "y", "vx", "vy", "angle", "spin"] as const)
+  if (continuous[prop] !== retriedContinuous[prop])
+    throw Error("retry changed the force about the new mass centre");

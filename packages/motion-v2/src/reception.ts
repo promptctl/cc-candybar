@@ -177,6 +177,13 @@ function inward(hit: ReceptionWitness, left: BoxShape, right: BoxShape) {
   );
 }
 
+export function axisAlignedTranslation({
+  angle,
+  spin,
+}: Pick<RigidMotion, "angle" | "spin">) {
+  return angle === 0 && spin === 0;
+}
+
 interface TranslatingMotion {
   readonly shape: BoxShape;
   readonly pose: Motion;
@@ -199,7 +206,8 @@ export function approach(
   b: TranslatingMotion,
   horizon: Step,
 ) {
-  if (a.pose.spin || b.pose.spin || a.pose.angle || b.pose.angle) return;
+  if (!axisAlignedTranslation(a.pose) || !axisAlignedTranslation(b.pose))
+    return;
   const hit = firstEncounter(declared(a), declared(b), horizon);
   if (hit.kind !== "entry") return;
   const leftShape = a.shape;
@@ -208,7 +216,12 @@ export function approach(
     time: hit.time,
     check(left: Motion, right: Motion, time = hit.time) {
       const actual = witness({ time, a: hit.a, b: hit.b }, left, right);
-      if (actual.separation <= 2e-5 && inward(actual, leftShape, rightShape))
+      if (
+        axisAlignedTranslation(left) &&
+        axisAlignedTranslation(right) &&
+        actual.separation <= 2e-5 &&
+        inward(actual, leftShape, rightShape)
+      )
         return {
           kind: "meeting" as const,
           witness: actual,
