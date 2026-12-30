@@ -26,6 +26,7 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(deployed("llms.txt")).toContain("](./studies.html)");
   // The portable build precedes the experiment builders, even in CI.
   const catalogue = deployed("studies.html");
+  expect(catalogue).not.toContain("cc-candybar:page");
   expect(catalogue).toContain('href="./motion.html#scene=fracture"');
   expect(catalogue).toContain('href="./shatter.html"');
   expect(catalogue).toContain('href="./release.html"');
@@ -93,6 +94,16 @@ test("the public catalogue refuses unlisted browser pages, missing links and emp
     checkStudies(preview, tracked, live, "updated");
     assert.throws(() => checkStudies(preview, tracked, live, "old"), /Outdated/);
     assert.throws(() => checkStudies(preview, tracked, name => name === "studies/live.js" ? "" : live(name), "updated"), /Empty study asset/);
+    const nested = [{source:"site/index.html", href:"studies/night-shift/?sources"}];
+    const read = name => {
+      if (name === "studies.html") return '<a href="./studies/night-shift/?sources">Lights</a>';
+      if (name === "studies/night-shift/index.html") return '<script src="./lamps.js?v=updated"></script>';
+      if (name === "studies/night-shift/") throw Error("read a directory");
+      return "built";
+    };
+    checkStudies(nested, tracked, read, "updated");
+    for (const absent of ["studies/night-shift/index.html", "studies/night-shift/lamps.js"])
+      assert.throws(() => checkStudies(nested, tracked, name => name === absent ? "" : read(name), "updated"), /Empty study asset/);
     checkStudies(entries, tracked, contents);
     assert.throws(() => checkStudies(entries, [...tracked, "packages/motion-v2/example/new.html"], contents), /Unlisted browser page/);
     assert.throws(() => checkStudies(entries, tracked, () => "built"), /Missing study link/);

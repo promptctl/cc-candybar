@@ -1,10 +1,10 @@
 // Assemble the browser experiments *after* the portable guide and the
 // statusline explorer have been built into the version directory.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
-import { versionAssets, revision, tag } from "./asset-version.mjs";
+import { deployment, pageStamp, studyFile, versionAssets, revision, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { studyPage } from "./documents.mjs";
 import { studies, checkStudies, comparisonFiles } from "./studies.mjs";
@@ -22,7 +22,7 @@ const entries = groups.flatMap(section => section.entries);
 // Place each additional artifact once even if it has multiple deep links.
 const copies = new Map();
 for (const { artifact, href } of entries)
-  if (artifact) copies.set(href.split(/[?#]/)[0], artifact);
+  if (artifact) copies.set(studyFile(href), artifact);
 for (const file of comparisonFiles)
   copies.set("studies/interactions/" + file, "packages/motion-v2/example/installed-study/" + file);
 
@@ -61,4 +61,10 @@ const template = readFileSync("site/layout.html", "utf8");
 writeFileSync(output("studies.html"), studyPage(template, tag, groups, "./"));
 const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.html"], { encoding: "utf8" });
 checkStudies(entries, tracked.split("\0"), read, revision);
+// Only the assembled version contains every producer's HTML, including
+// the explorer and the self-contained probes. Leave the portable guide alone.
+if (deployment) {
+  for (const file of readdirSync(root, { recursive: true }))
+    if (file.endsWith(".html")) writeFileSync(output(file), pageStamp(file, deployment) + read(file));
+}
 console.log(`Checked ${entries.length} public studies and demos in ${root}`);

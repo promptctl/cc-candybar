@@ -5,12 +5,13 @@ import { pathToFileURL, URL } from 'node:url'
 import { parse } from 'parse5'
 import process from 'node:process'
 import console from 'node:console'
-import { localAssets } from '../site/asset-version.mjs'
+import { checkPage, localAssets, studyFile } from '../site/asset-version.mjs'
 
 const { fetch, AbortSignal } = globalThis
 
 const root = new URL('https://promptctl.github.io/cc-candybar/')
-const catalog = new URL('main/studies.html', root)
+const main = new URL('main/', root)
+const catalog = new URL('studies.html', main)
 
 function* links(node) {
   const href = node.tagName === 'a' && node.attrs.find(a => a.name === 'href')?.value
@@ -28,8 +29,8 @@ export function destinations(html, routes) {
   const entries = new Set(links(parse(html)))
   const urls = new Set()
   for (const route of routes) {
-    const url = new URL(route, new URL('./', catalog))
-    assert.ok(url.href.startsWith(new URL('main/', root).href) && entries.has(url.href),
+    const url = new URL(route, main)
+    assert.ok(url.href.startsWith(main.href) && entries.has(url.href),
       'Missing production catalogue entry for ' + route)
     urls.add(url.href)
   }
@@ -38,13 +39,15 @@ export function destinations(html, routes) {
 
 // A cached page can predate versions.json even at the right production URL.
 export function checkRevision(html, url, deployed) {
+  const page = new URL(url, main)
+  assert.ok(page.href.startsWith(main.href), 'Not a production URL: ' + url)
+  const file = studyFile(page.pathname.slice(main.pathname.length))
+  assert.ok(html.trim(), 'Empty study at ' + url)
+  if (file.endsWith('.cast')) return
+  checkPage(html, file, deployed)
   const stamp = deployed.slice(0, 12)
-  let stamped = false
-  for (const asset of localAssets(html)) {
+  for (const asset of localAssets(html))
     assert.equal(asset.version, stamp, 'Outdated ' + asset.path + ' at ' + url)
-    stamped = true
-  }
-  if (url === catalog.href) assert.ok(stamped, 'Missing production catalogue revision')
 }
 
 // [LAW:verifiable-goals] Production can lag both the reviewed preview and the Pages branch.
@@ -63,9 +66,7 @@ async function check() {
   const html = await read(catalog)
   checkRevision(html, catalog.href, deployed)
   for (const url of destinations(html, [...registered, ...routes])) {
-    const contents = await read(url)
-    assert.ok(contents.trim(), 'Empty study at ' + url)
-    if (!url.endsWith('.cast')) checkRevision(contents, url, deployed)
+    checkRevision(await read(url), url, deployed)
     console.log(url)
   }
 }

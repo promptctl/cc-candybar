@@ -1,6 +1,6 @@
 import path from "node:path";
 import benches from "./benches.json" with { type: "json" };
-import { localAssets } from "./asset-version.mjs";
+import { localAssets, studyFile } from "./asset-version.mjs";
 
 // Site-only experiments live beside the guide in a deployed version. A
 // standalone copy of the guide can still send readers to those experiments.
@@ -11,10 +11,10 @@ const guide = (source, href, title, task) => ({ source, href, title, task, porta
 const page = (source, href, title, task, artifact = source) =>
   ({ source, href, title, task, portable: false, artifact });
 const example = (file, title, task) => page(
-  "packages/motion-v2/example/" + file.split("?")[0], "studies/examples/" + file, title, task,
+  "packages/motion-v2/example/" + studyFile(file), "studies/examples/" + file, title, task,
 );
 const plate = (file, title, task) => page(
-  "packages/motion-v2/example/installed-study/view/" + file.split("?")[0],
+  "packages/motion-v2/example/installed-study/view/" + studyFile(file),
   "studies/interactions/view/" + file, title, task,
 );
 
@@ -93,8 +93,7 @@ export function checkStudies(entries, tracked, read, revision) {
   for (const { href } of entries) {
     const link = "./" + href.replaceAll("&", "&amp;");
     if (!index.includes(`<a href="${link}"`)) throw new Error(`Missing study link: ${href}`);
-    const target = href.split(/[?#]/)[0] || "index.html";
-    files.add(target);
+    files.add(studyFile(href));
   }
   for (const target of files) {
     const contents = read(target);
