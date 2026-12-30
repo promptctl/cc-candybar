@@ -1,11 +1,11 @@
 // [LAW:one-source-of-truth][LAW:locality-or-seam] THE declaration of every
 // `globals` field (candybar-theme-colours-6fq5.11l): one row each, saying what
 // differs about it — how the loader reads it, the values a control ranges, its
-// floor, and, for a setting the bar offers a control for, its label, the place
-// in the settings menu it sits and what its list previews. Everything that
-// carries a field derives from its row: the `Globals` type (dsl-types.ts), the
-// loader's schema (loader/globals.ts), the resolution and `EffectiveGlobals`
-// (effective-globals.ts), the settings table (setting-projections.ts) and the
+// floor, and, for a setting the bar offers a control for, its label and
+// place in the settings menu. Each row supplies the `Globals` type
+// (dsl-types.ts), the loader's schema (loader/globals.ts), the resolution
+// and `EffectiveGlobals` (effective-globals.ts), the settings table
+// (setting-projections.ts) and the
 // menu's places, the payload's `.effective` fields and the inputs that read
 // them, the named option domains, a persist write's JSON5 spelling and a
 // draft's session spelling. Adding a setting is a row here, the code that
@@ -93,21 +93,17 @@ import {
   STARTUP_CHOICES,
   SWITCH_CHOICES,
 } from "./animation-settings.js";
-import type { Place, PreviewName } from "./menu-places.js";
+import type { Place } from "./menu-places.js";
 
 // ─── What a row says ─────────────────────────────────────────────────────────
 
-// How a setting the bar controls is shown in the settings menu: what its
-// control is called, where it sits, and the rows hung under its list of
-// options while that list is open, each showing what the option in force does
-// to the bar.
+// How a setting is labelled and placed in the settings menu.
 export interface Control {
   readonly label: string;
   readonly place: Place;
   // Which of its place's lines the control sits on, from 0. A place laid
   // vertically draws each line as a row; one laid across runs them together.
   readonly line: number;
-  readonly previews: readonly PreviewName[];
   // The template variable saying why the session the menu draws for cannot
   // act on the control, rendering "" where it can; absent for a control every
   // session may turn. The menu declares it, and the control's actions name it. [LAW:dataflow-not-control-flow] A control is drawn either way:
@@ -204,14 +200,12 @@ const control = (
   place: Place,
   {
     line = 0,
-    previews = [],
     unavailable,
-  }: Partial<Pick<Control, "line" | "previews" | "unavailable">> = {},
+  }: Partial<Pick<Control, "line" | "unavailable">> = {},
 ): Control => ({
   label,
   place,
   line,
-  previews,
   ...(unavailable === undefined ? {} : { unavailable }),
 });
 
@@ -609,7 +603,7 @@ export const GLOBAL_FIELDS = {
     "preset",
     verbatimSelection(optionalStringSpec()),
     { kind: "from", from: "presets" },
-    control("▦ preset", "presets", { previews: ["layout", "presetDelete"] }),
+    control("▦ preset", "presets"),
   ),
   // The config default for the STYLE (a named theme adaptation from
   // `styles:`), or a rule choosing one by data (brandon-looks-pe6).
@@ -620,7 +614,7 @@ export const GLOBAL_FIELDS = {
       "style",
       verbatimSelection(optionalStringSpec()),
       { kind: "from", from: "styles" },
-      control("◐ style", "gear", { previews: ["palette"] }),
+      control("◐ style", "gear"),
       { themeDefault: true },
     ),
   ),
@@ -644,18 +638,11 @@ export const GLOBAL_FIELDS = {
   // `accent` by default (brandon-theme-picker-bgw.7g6).
   variation: grouped(
     "style",
-    enumSetting(
-      VARIATION_NAMES,
-      "accent",
-      control("🎼 variation", "gear", {
-        previews: ["layout"],
-      }),
-      {
-        optionDomain: "variations",
-        labelOf: markTrials(TRIAL_VARIATION_NAMES),
-        themeDefault: true,
-      },
-    ),
+    enumSetting(VARIATION_NAMES, "accent", control("🎼 variation", "gear"), {
+      optionDomain: "variations",
+      labelOf: markTrials(TRIAL_VARIATION_NAMES),
+      themeDefault: true,
+    }),
   ),
   harmonySpread: fanSetting("harmonySpread", "fan spread °"),
   harmonyCount: fanSetting("harmonyCount", "fan hues"),
@@ -667,18 +654,11 @@ export const GLOBAL_FIELDS = {
   // (standard role)" (candybar-theme-colours-6fq5.e5n).
   shade: grouped(
     "style",
-    enumSetting(
-      SHADE_NAMES,
-      "middle",
-      control("🔆 shade", "gear", {
-        previews: ["layout"],
-      }),
-      {
-        optionDomain: "shades",
-        labelOf: markTrials(TRIAL_SHADE_NAMES),
-        themeDefault: true,
-      },
-    ),
+    enumSetting(SHADE_NAMES, "middle", control("🔆 shade", "gear"), {
+      optionDomain: "shades",
+      labelOf: markTrials(TRIAL_SHADE_NAMES),
+      themeDefault: true,
+    }),
   ),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
@@ -732,7 +712,7 @@ export const GLOBAL_FIELDS = {
     ...enumSetting(
       keyedBy(STARTUP_CHOICES).names,
       "auto",
-      control("startup", "look", { line: 2, previews: ["startup"] }),
+      control("startup", "look", { line: 2 }),
       {
         optionDomain: "startupAnimations",
         labelOf: (key) => STARTUP_CHOICES[key].label,
@@ -744,7 +724,7 @@ export const GLOBAL_FIELDS = {
     ...enumSetting(
       keyedBy(SWITCH_CHOICES).names,
       DEFAULT_SWITCH,
-      control("switch", "look", { line: 2, previews: ["switch"] }),
+      control("switch", "look", { line: 2 }),
       {
         optionDomain: "switchAnimations",
         labelOf: (key) => SWITCH_CHOICES[key].label,

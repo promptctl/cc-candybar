@@ -18,7 +18,7 @@ The save cell follows arrange, last, so its coming and going moves nothing. It s
 | Tab | Controls in display order |
 |---|---|
 | 🎨 look | Theme picker, theme gear, endcaps and effect on the first row, which wraps when the bar is too narrow. 📺 renderer on the second row: its list names native statusline, juiced statusline, tmux pane and WebKit window, each with what it is, and a choice the session cannot use yet says what it needs instead of taking a click. The renderer has its own help and shows its lane's feed activity; its ◀ ▶ step over the choices the session can use. Window placement sits beside it, and while WebKit window is not chosen its arrows and list take no click and it says that is what it needs. The third row sets each renderer’s animation speed and the fourth switches its fades and reels on or off. The gear expands below the first row with style, variation and shade. |
-| 📚 saves & presets | Preset picker and `+ preset`. The picker previews the selected layout and offers delete for a user-created preset. |
+| 📚 saves & presets | Preset picker and `+ preset`. Picking a preset updates the live layout. User-created presets offer a delete action. |
 | ⚡ session | Session ID and resume links, project, log, repository and config links where available, followed by the commands typed into Claude Code (/compact, /model, /clear) and the auto-compact window's − + ↺, then a ▶ button per coding agent candybar can start, each opening a tmux window beside the session's pane, in the project, running that agent. Outside tmux those take no click and say they need a tmux pane; the agent buttons also need a client that names its install. |
 | ⚙ config | Wrap, padding and menu timeout. |
 
@@ -65,7 +65,7 @@ gitPr       The pull request open for this branch, as a link; `⚠ PR` when the 
 
 ## The look tab
 
-The theme label opens the swatch row with previous, random, next and page controls. The active theme is bracketed, and two preview rows show it in use. The gear opens a separate row for style, variation and shade. Arrows step each selector, and the label opens its list.
+The theme label opens the swatch row with previous, random, next and page controls. Brackets mark the active theme. Each selection updates the live bar while the picker stays open. The gear opens a separate row for style, variation and shade. Arrows step each selector, and the label opens its list.
 
 `✨ effect` opens a list of loop toggles. Each selected loop has a mark.
 Select `none` to switch them all off.

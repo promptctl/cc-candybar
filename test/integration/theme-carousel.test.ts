@@ -1,18 +1,5 @@
-// [LAW:verifiable-goals] brandon-theme-picker-bgw.ef6 — the theme carousel and
-// the preview beneath it, measured against the contract rather than bytes:
-//
-//   1. rotation: ◀ writes the option before the centre and ▶ the one after it,
-//      wrapping at both ends, and each write is the option the ring lands on —
-//      a rotation APPLIES, it never moves a highlight ahead of the value;
-//   2. the ring is centred on the value the key holds, so after a click the
-//      arrows step from what the click wrote;
-//   3. in the settings menu every option control is `◀ label ▶` — the bare
-//      carousel — whose label names the setting and opens a plain list of
-//      every option (brandon-menu-ia-q30.jl1); the theme and style lists
-//      carry the preview beneath them;
-//   4. every colour in the preview is a colour the bar draws under that theme
-//      (and under that style): the closed cells' tints, the open state and its
-//      plane, the alerts.
+// [LAW:verifiable-goals] A step or pick changes the live bar while the list
+// stays open. Custom templates can still sample that bar's layout and colours.
 
 import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -38,7 +25,6 @@ import type {
 } from "@promptctl/rich-js";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import {
-  PRESET_DELETE_GLYPH,
   CAROUSEL_NEXT,
   CAROUSEL_PREV,
   SWATCHES_RANDOM,
@@ -61,7 +47,8 @@ import {
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { decorEntryColour, windowAt } from "../../src/themes/decor";
 import { DEFAULT_DECOR } from "../helpers/decor";
-import { renderStripCells } from "../../src/render/strip";
+import { bindRender, renderLayout, renderLook } from "../../src/render/action";
+import { lastBinding } from "../helpers/render-binding";
 import {
   blockLabel,
   labelBudget,
@@ -200,6 +187,7 @@ function rig(
     )!;
   return {
     config,
+    runtime: compiled.menuRuntime.action,
     render,
     clickText,
     clickWriting,
@@ -420,9 +408,6 @@ describe("the carousel rotates by applying", () => {
   });
 });
 
-// The preset control's line, under which its list opens.
-const PRESET_CONTROL = `${CAROUSEL_PREV} ▦ preset ${CAROUSEL_NEXT}`;
-
 async function openPicker(
   rt: ReturnType<typeof rig>,
   control: SettingName,
@@ -448,7 +433,7 @@ function bodyRows(rt: ReturnType<typeof rig>, control: string): RichText[][] {
 // brandon-menu-ia-q30.jl1: "a regular menu, no carousel". A control is
 // `◀ label ▶`; the label opens a plain list of every option below it.
 // The theme's control is the theme picker (brandon-theme-swatch-8v9r):
-// `🎨 theme ▀▀▀ ⚙`, whose label opens a row of swatches over a two-row demo.
+// `🎨 theme ▀▀▀ ⚙`, whose label opens a row of swatches.
 describe("the settings menu's look controls are pickers whose label opens a list", () => {
   const THEMES = listResolvablePaletteNames();
   // The links of the swatch row: every link writing the theme whose text is
@@ -467,6 +452,24 @@ describe("the settings menu's look controls are pickers whose label opens a list
         writes: effectsOf(l.url).find((e) => e.args[1] === "theme")?.args[2],
       }))
       .filter((c) => c.writes !== undefined);
+
+  // [LAW:behavior-not-structure] The live bar shows the choice while the
+  // list stays open. The only content the picker adds is the options.
+  test.each(["theme", "style", "variation", "shade", "endcaps", "preset"] as const)(
+    "%s opens just its choices above the live bar",
+    async (control) => {
+      const rt = rig("{}");
+      try {
+        await openPicker(rt, control);
+        const frame = rt.render();
+        expect(bodyRows(rt, control)).toHaveLength(1);
+        expect(textOf(frame)).toContain("Opus 4.7");
+        expect(textOf(frame)).not.toMatch(/~\/code|▾ open/);
+      } finally {
+        rt.dispose();
+      }
+    },
+  );
 
   test("the theme label and swatch toggle the same picker", async () => {
     const rt = rig(`{ globals: { palette: 'nord' } }`);
@@ -500,7 +503,7 @@ describe("the settings menu's look controls are pickers whose label opens a list
     rt.dispose();
   });
 
-  test("open, it names the theme in force beside its swatch, over the swatch row and a two-row demo", async () => {
+  test("the open theme picker names the active swatch and brackets it in the list", async () => {
     const rt = rig(`{ globals: { palette: 'nord' } }`);
     await openPicker(rt, "theme");
     const rendered = rt.render();
@@ -529,10 +532,6 @@ describe("the settings menu's look controls are pickers whose label opens a list
           effectsOf(l.url).some((e) => e.args[1] === "theme"),
       ),
     ).toEqual([]);
-    // The demo is two rows: what the closed bar wears, then what opens.
-    const lines = text.split("\n");
-    const bar = lines.findIndex((l) => l.includes("~/code"));
-    expect(lines[bar + 1]).toContain("▾ open");
     rt.dispose();
   });
 
@@ -753,20 +752,7 @@ describe("the shade control", () => {
   });
 });
 
-// The preview's rows, as the labels each draws: the segment under the list of
-// presets draws one cell per row of the arrangement. Read from the cells a
-// fresh draw gives the preview, so the rows are the preview's own, wherever the
-// menu around it puts them.
-function previewLabels(rt: ReturnType<typeof rig>): string[][] {
-  rt.render();
-  const preview = rt.segments().get("candybar.list.preset.1");
-  if (preview === undefined) throw new Error("no preview drawn");
-  return preview.map((cell) =>
-    cell.plain.split(/\s+/).filter((word) => /\w/.test(word)),
-  );
-}
-
-describe("the preset control's list carries the layout beneath it", () => {
+describe("presets and the authored layoutPreview helper", () => {
   test("every bundled preset's rows, from its resolved root", () => {
     const config = parseAndValidate(
       "<user>",
@@ -893,8 +879,9 @@ describe("the preset control's list carries the layout beneath it", () => {
 
   test.each(presetNames(DEFAULT_DSL_CONFIG.presets))(
     "%s: the preview draws the segments the closed bar draws, row for row, in the colours they wear",
-    async (preset) => {
-      const rt = rig(`{}`);
+    (preset) => {
+      const rt = rig("{}");
+      const binding = lastBinding(rt.runtime);
       rt.sessionState.set(SID, "preset", preset);
       const closed = rt.render();
       const drawn = [...rt.segments().keys()];
@@ -921,19 +908,21 @@ describe("the preset control's list carries the layout beneath it", () => {
         col = barLines[line]!.indexOf(text, col) + text.length;
         barRows[line]!.push(blockLabel(name));
       }
-      await openPicker(rt, "preset");
-      const labels = previewLabels(rt);
+      // Read the same closed frame a custom {{ layoutPreview }} samples.
+      using _bound = bindRender(rt.runtime, binding());
+      const preview = renderLayoutPreview(
+        renderLayout(rt.runtime, "{{ layoutPreview }}"),
+        renderLook(rt.runtime, "{{ layoutPreview }}").decor,
+        ColorDepth.TRUECOLOR,
+        200,
+      );
+      const labels = preview.plain.split("\n").map((row) => row.trim().split(/\s+/));
       expect(labels).toEqual(barRows);
-      // Each block wears what its segment wears on the closed bar; every
-      // segment here authors no `bg:` under this payload's calm values.
-      const preview = rt.segments().get("candybar.list.preset.1")!;
       const blockBg = Object.fromEntries(
-        preview.flatMap((cell) =>
-          cell.spans.map((span) => [
-            cell.plain.slice(span.start, span.end).trim(),
-            bgHex(span.style),
-          ]),
-        ),
+        preview.spans.map((span) => [
+          preview.plain.slice(span.start, span.end).trim(),
+          bgHex(span.style),
+        ]),
       );
       for (const label of labels.flat()) {
         expect([label, blockBg[label]]).toEqual([label, tints[label]]);
@@ -942,23 +931,24 @@ describe("the preset control's list carries the layout beneath it", () => {
     },
   );
 
-  test("Arrange hides the preset picker and its preview in both views", async () => {
+  test("Arrange hides the preset picker in both views", async () => {
     const rt = rig(`{ root: { h: ['model', { seg: 'model', id: 'model-2' }] } }`);
     await openPicker(rt, "preset");
-    const before = previewLabels(rt);
-    expect(before.flat().filter((name) => name === "model")).toHaveLength(2);
+    expect(textOf(rt.render()).match(/Opus 4\.7/g)).toHaveLength(2);
+    expect(bodyRows(rt, "preset")).toHaveLength(1);
     rt.sessionState.set(SID, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     expect(textOf(rt.render())).toContain("model-2");
-    expect(rt.segments().has("candybar.list.preset.1")).toBe(false);
+    expect(bodyRows(rt, "preset")).toHaveLength(0);
     rt.sessionState.set(SID, EDIT_LIVE_KEY, "open");
     expect(textOf(rt.render())).toContain("Opus 4.7");
-    expect(rt.segments().has("candybar.list.preset.1")).toBe(false);
+    expect(bodyRows(rt, "preset")).toHaveLength(0);
     rt.sessionState.clear(SID, EDIT_MODE_KEY);
-    expect(previewLabels(rt)).toEqual(before);
+    rt.render();
+    expect(bodyRows(rt, "preset")).toHaveLength(1);
     rt.dispose();
   });
 
-  test("▶ rotates through every preset and wraps, the preview following the preset it applied", async () => {
+  test("▶ rotates through every preset and wraps, updating the live layout with the list open", async () => {
     const rt = rig(`{}`);
     await openPicker(rt, "preset");
     const seen: string[] = [];
@@ -967,7 +957,8 @@ describe("the preset control's list carries the layout beneath it", () => {
     for (let i = 0; i < names.length; i++) {
       await rt.click(rt.linkOn("preset", CAROUSEL_NEXT).url);
       seen.push(rt.sessionState.get(SID, "preset")!);
-      rowCounts.push(previewLabels(rt).length);
+      rowCounts.push(rt.render().rows.filter((row) => row.kind === "bar").length);
+      expect(bodyRows(rt, "preset")).toHaveLength(1);
     }
     // ▶ steps through the domain in order and wraps back to where it started.
     expect(seen).toEqual([...names.slice(1), names[0]]);
@@ -1031,7 +1022,15 @@ const bgUnder = (
   return undefined;
 };
 
-describe("the preview is the bar's own colours", () => {
+describe("an authored themePreview samples the bar's own colours", () => {
+  function withSample(globals: string) {
+    return rig(`{
+      globals: { ${globals} },
+      segments: { sample: { template: '{{ themePreview }}' } },
+      root: { rows: { identity: { h: ['directory', 'gitaculous', 'sample'] } } },
+    }`);
+  }
+
   const IDENTITY: ColorAdjustment = {
     hueShift: 0,
     chromaScale: 1,
@@ -1064,13 +1063,10 @@ describe("the preview is the bar's own colours", () => {
   ] as const)(
     "%s at %s: the preview shows every colour a closed cell can wear, and its open swatch is the open door's",
     async (theme, depth) => {
-      const rt = rig(
-        `{ globals: { palette: '${theme}', colorCompatibility: '${depth}' } }`,
-      );
+      const rt = withSample(`palette: '${theme}', colorCompatibility: '${depth}'`);
       await openPicker(rt, "theme");
       const palette = adjustPalette(getThemePalette(theme)!, IDENTITY);
-      // Row 0 is the swatch row; the demo is row 1.
-      const preview = rt.segments().get("candybar.list.theme.1")!;
+      const preview = rt.segments().get("sample")!;
       const drawn = backgrounds(preview);
       // Every decoration a closed cell can wear at the depth is a swatch.
       expect(
@@ -1099,9 +1095,7 @@ describe("the preview is the bar's own colours", () => {
   // tone of each hue's window, so where a depth widens a window back to the
   // dial's count the preview shows that count.
   test("dracula at 256: the accent's window, two of whose tones the depth draws alike, widens back to three, and the preview shows all three", async () => {
-    const rt = rig(
-      `{ globals: { palette: 'dracula', colorCompatibility: '256' } }`,
-    );
+    const rt = withSample(`palette: 'dracula', colorCompatibility: '256'`);
     await openPicker(rt, "theme");
     const palette = adjustPalette(getThemePalette("dracula")!, IDENTITY);
     const window = windowAt(
@@ -1115,7 +1109,7 @@ describe("the preview is the bar's own colours", () => {
       window.length,
       window.filter((tone) => !named.includes(tone)).length,
     ]).toEqual([named.length, 1]);
-    const drawn = backgrounds(rt.segments().get("candybar.list.theme.1")!);
+    const drawn = backgrounds(rt.segments().get("sample")!);
     expect(
       window
         .map((shade) => decorEntryColour(palette, { hue: "accent", shade }).hex)
@@ -1129,18 +1123,16 @@ describe("the preview is the bar's own colours", () => {
     // off a row of secondary alone, and no colour stands off the door's row,
     // which turns to the accent after three cells — so a preview standing on
     // anything but the door's own row shows an open colour the bar never draws.
-    const rt = rig(
-      `{ globals: { palette: 'textual-dark', variation: 'alt' } }`,
-    );
+    const rt = withSample(`palette: 'textual-dark', variation: 'alt'`);
     await openPicker(rt, "theme");
-    expect(bgUnder(rt.segments().get("candybar.list.theme.1")!, "▾ open")).toBe(
+    expect(bgUnder(rt.segments().get("sample")!, "▾ open")).toBe(
       bgHex(rt.segments().get("candybar.menu")![0]!.style),
     );
     rt.dispose();
   });
 
-  test("under a style the preview is the styled palette the bar wears — the style list previews it", async () => {
-    const rt = rig(`{ globals: { palette: 'gruvbox' } }`);
+  test("the sample follows the style applied to the live bar", async () => {
+    const rt = withSample(`palette: 'gruvbox'`);
     await openPicker(rt, "style");
     await rt.click(rt.linkOn("style", CAROUSEL_NEXT).url);
     const look = rt.sessionState.get(SID, "style")!;
@@ -1152,7 +1144,7 @@ describe("the preview is the bar's own colours", () => {
       getThemePalette("gruvbox")!,
       rt.config.styles[look]!,
     );
-    const preview = rt.segments().get("candybar.list.style.1")!;
+    const preview = rt.segments().get("sample")!;
     const drawn = backgrounds(preview);
     expect(
       closedColours(palette, ColorDepth.TRUECOLOR).filter(
@@ -1168,11 +1160,4 @@ describe("the preview is the bar's own colours", () => {
     rt.dispose();
   });
 
-  test("the endcaps list has no preview row: an endcaps shape is not a palette", async () => {
-    const rt = rig(`{}`);
-    await openPicker(rt, "endcaps");
-    expect(rt.segments().has("candybar.list.endcaps.0")).toBe(true);
-    expect(rt.segments().has("candybar.list.endcaps.1")).toBe(false);
-    rt.dispose();
-  });
 });

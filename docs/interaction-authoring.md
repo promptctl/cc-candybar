@@ -1829,24 +1829,19 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   control at all.
 - **`✎ arrange`** opens the Arrange toolbar. The settings tabs return when you finish. Back, Undo and Redo appear on the toolbar as editing makes them available.
 
-Preset, style, variation, shade and endcaps are each `◀ label ▶`: `◀` and `▶`
-apply the previous and next value, and clicking the label opens the list of
-every choice under the row, on the page holding the current one, paged to the
-width. A style in that list is its name beside its swatch. The theme is the
-theme picker: closed, it reads `🎨 theme ▀▀▀` — its label and the swatch of the
-theme in force — with a `⚙` beside it. Clicking the label opens it: the label
-names the theme in force beside its swatch, and under it a row
-`◀ ? ▶ ← ▀▀▀ [▀▀▀] ▀▀▀ →` applies the previous theme, a random one and the
-next, then pages through every theme's swatch, the one in force bracketed, so
-stepping through themes recolours the bar at each step; two rows beneath demo
-the selected theme as the bar would draw it. The `⚙` opens the theme's
-configuration — the style, variation and shade controls. The style list carries
-`{{ themePreview }}` in the row beneath; the preset, variation and shade lists
-carry `{{ layoutPreview }}`, the whole arrangement drawn small in the colours
-it would wear. Everything a tab opens shares one accordion key, so opening the
-theme's swatches closes the gear: the panel is narrow, and two open drop-downs
-would overflow it. A pick leaves its list open, so you can try several in a
-row; the `✕` leading it closes it.
+Preset, style, variation, shade and endcaps use `◀ label ▶`. The arrows step
+through the choices. Click the label to open the list on the page containing
+the current value. Styles show a swatch beside each name.
+
+Click `🎨 theme ▀▀▀` to see the active theme's name and open the swatches.
+In `◀ ? ▶ ← ▀▀▀ [▀▀▀] ▀▀▀ →`, the first three controls apply the previous,
+a random or the next theme. The other arrows page through the swatches.
+Brackets mark the active theme. The same picker sets a single placement's
+theme in Arrange. In Look, `⚙` opens style, variation and shade. Opening
+the swatches closes the gear panel.
+
+Each pick updates the live bar immediately. The list stays open so you can
+try several choices. Click `✕` to close it.
 
 You do not declare it and you cannot delete it. What you *can* do is choose
 where it goes, by placing the reserved segment name `candybar.menu` in your
@@ -2052,20 +2047,16 @@ option, an int cursor, a segment to insert), since the label binds none:
 A carousel owns no state of its own — it steps from the action's current value —
 so the call is the whole declaration.
 
-`{{ themePreview }}` is its companion: two rows sampling the palette the bar is
-drawn in right now — first each tint a closed cell can wear, then the colour an
-open disclosure's trigger wears beside its plane, and the `warning`/`error`
-alerts — each drawn by the same function the bar draws that cell with, so it
-cannot show a colour the bar under that theme would not. Under a carousel, that
-is the theme (or style) its arrows last applied.
-Named an option action, `{{ themePreview "applyAction" }}` samples instead the
-palette the action's domain draws the option its key holds in — what the
-settings menu's theme picker demos. Over `themes` that is the theme as it
-ships, with no style applied: the theme picker shows the theme, and the style
-control beside it shows the style, so under a style the demo is not the bar's
-own colours (`{{ themePreview }}` with no name is). An action over a domain
-that is not colour-valued is a render error, `themePreview references action
-"x", whose options are not colour-valued…`.
+Custom templates can add a sample with `{{ themePreview }}`. Its first row
+shows the tints of closed cells. Its second shows an open trigger and its
+plane, followed by the `warning` and `error` colours. It uses the bar's
+current palette, including the active style.
+
+`{{ themePreview "applyAction" }}` samples the selected option's own palette,
+just like its swatch. For an action over `themes` this shows the original
+theme before the style is applied. An action whose options have no palette
+produces the render error `themePreview references action "x", whose options
+are not colour-valued…`.
 
 `{{ swatch "applyAction" }}` is the swatch of the option the action's key holds;
 `{{ swatch "applyAction" "nord" }}` the swatch of the option named. It is what

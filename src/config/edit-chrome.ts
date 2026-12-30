@@ -420,15 +420,16 @@ function configureParts(
       template: control.template,
     };
     if (control.kind === "inline") return { kind: "segment", name: segName };
-    const rows = control.list.rows.map((template, row): LayoutNode => {
-      const listSeg = `${segName}.list.${row}`;
-      ctx.artifacts.segments[listSeg] = { template };
-      return { kind: "segment", name: listSeg };
-    });
+    const listSeg = `${segName}.list.0`;
+    ctx.artifacts.segments[listSeg] = { template: control.list.template };
     return disclosureNode(
       segName,
       control.list.ref,
-      { kind: "container", direction: "vertical", children: rows },
+      {
+        kind: "container",
+        direction: "vertical",
+        children: [{ kind: "segment", name: listSeg }],
+      },
       "drop",
     );
   });

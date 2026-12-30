@@ -43,7 +43,7 @@ export interface ConfigProjection {
 }
 
 // A projection a session can pick, so it has a control on the bar: its row's
-// label, place and previews beside the keys.
+// label and place beside the keys.
 export interface SettingProjection extends ConfigProjection, Control {
   readonly configKey: ControlledField;
   // The SessionState key a `set` writes — the setting's name.
