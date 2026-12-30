@@ -18,6 +18,7 @@
         --muted: #afc0c5;
         --mint: #60e2cd;
         --gold: #ffbf6d;
+        --lavender: #c3adff;
       }
       * {
         box-sizing: border-box;
@@ -103,7 +104,8 @@
         margin-bottom: 0.55rem;
         overflow-wrap: anywhere;
       }
-      #fixed-status {
+      #fixed-status,
+      #induced-status {
         color: var(--gold);
       }
       .feedback,
@@ -129,7 +131,8 @@
       .commands {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
-      button {
+      button,
+      select {
         min-width: 0;
         min-height: 44px;
         padding: 0.5rem 0.625rem;
@@ -141,19 +144,23 @@
         font-size: 0.875rem;
         font-weight: 600;
       }
-      button:enabled {
+      button:enabled,
+      select:enabled {
         cursor: pointer;
       }
-      #fixed-step:enabled {
+      #fixed-step:enabled,
+      #induced-step:enabled {
         border-color: #62baa5;
         background: #1c3938;
         color: #d8fff2;
       }
-      button:enabled:hover {
+      button:enabled:hover,
+      select:enabled:hover {
         border-color: var(--mint);
         background: #2b4248;
       }
-      button:disabled {
+      button:disabled,
+      select:disabled {
         border-color: #3b4a53;
         background: #1e252c;
         color: #a7b5bc;
@@ -170,13 +177,19 @@
       .stage {
         overflow: hidden;
       }
-      #fixed-plot {
+      #fixed-plot,
+      #induced-plot {
         display: block;
         width: 100%;
         height: auto;
-        aspect-ratio: 800 / 240;
         background: #0e181e;
+      }
+      #fixed-plot {
+        aspect-ratio: 800 / 240;
         color: var(--mint);
+      }
+      #induced-plot {
+        aspect-ratio: 800 / 385;
       }
       figcaption {
         padding: 0.65rem clamp(0.75rem, 2vw, 1rem);
@@ -211,6 +224,7 @@
         overflow-wrap: anywhere;
       }
       #fixed-receipts,
+      #induced-receipts,
       .archive code {
         overflow-wrap: anywhere;
       }
@@ -218,6 +232,96 @@
         display: block;
         margin-top: 0.2rem;
         color: #d7e6ea;
+      }
+      .trial-nav {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 1.125rem;
+        margin-top: 0.45rem;
+        font-size: 0.875rem;
+      }
+      .trial-nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      #induced {
+        margin-top: clamp(1.5rem, 4vw, 2.75rem);
+        padding-top: clamp(1rem, 3vw, 1.75rem);
+        border-top: 1px solid var(--rule);
+      }
+      .induced-commands {
+        align-items: end;
+      }
+      .bias-control label {
+        display: block;
+        margin-bottom: 0.2rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+      }
+      #induced-bias {
+        width: 100%;
+      }
+      .refusal {
+        margin-top: 0.8rem;
+        padding-top: 0.8rem;
+        border-top: 1px solid var(--rule);
+      }
+      .refusal .hint {
+        max-width: 74ch;
+      }
+      .refusal-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+        max-width: 32rem;
+        margin-top: 0.65rem;
+      }
+      #induced-proposal {
+        margin-top: 0.65rem;
+        padding-left: 0.65rem;
+        border-left: 2px solid var(--gold);
+        color: var(--gold);
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+      }
+      .lane-key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.9rem;
+        margin-bottom: 0.2rem;
+        font-weight: 600;
+      }
+      .material-fixed,
+      #induced-fixed-force {
+        color: var(--mint);
+      }
+      .material-induced,
+      #induced-induced-force {
+        color: var(--gold);
+      }
+      .material-brass {
+        color: var(--lavender);
+      }
+      .positions {
+        width: 100%;
+        margin-top: 0.75rem;
+        table-layout: fixed;
+        border-spacing: 0;
+        font-size: 0.8125rem;
+      }
+      .positions th,
+      .positions td {
+        padding: 0.4rem 0.25rem;
+        border-top: 1px solid var(--rule);
+        text-align: right;
+      }
+      .positions th:first-child {
+        width: 32%;
+        text-align: left;
+      }
+      .positions tbody th {
+        font-weight: 500;
       }
       @media (max-width: 820px) {
         .commands {
@@ -234,6 +338,9 @@
         .feedback {
           min-height: 2.625rem;
         }
+        .bias-control {
+          grid-column: 1 / -1;
+        }
       }
     </style>
   </head>
@@ -244,6 +351,10 @@
           ><span aria-hidden="true">←</span> All studies</a
         >
         <h1>Glasswing · Magnetic materials</h1>
+        <nav class="trial-nav" aria-label="Magnetic material trials">
+          <a href="#fixed">Fixed moment</a>
+          <a href="#induced">Induced response</a>
+        </nav>
       </header>
 
       <section id="fixed" aria-labelledby="fixed-title">
@@ -365,6 +476,217 @@
             <div class="receipts">
               <strong>Accepted load receipts</strong>
               <p id="fixed-receipts">—</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="induced" aria-labelledby="induced-title">
+        <h2 id="induced-title">Induced response</h2>
+        <p class="intro">
+          The fixed force follows the signed gradient. The induced force also
+          depends on the axial field, sampled at the induced piece’s accepted
+          centre at the start of each step. The inert brass piece can coast with
+          zero magnetic force.
+        </p>
+
+        <div
+          class="panel controls"
+          role="group"
+          aria-label="Induced response controls"
+        >
+          <p
+            id="induced-status"
+            class="feedback"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></p>
+          <div class="commands induced-commands">
+            <button id="induced-step" type="button" disabled>
+              Step 100 ms
+            </button>
+            <button id="induced-reverse" type="button" disabled>
+              Reverse coil
+            </button>
+            <button id="induced-off" type="button" disabled>
+              Turn off coil
+            </button>
+            <button id="induced-reset" type="button" disabled>Restart</button>
+            <div class="bias-control">
+              <label for="induced-bias">Uniform bias</label>
+              <select id="induced-bias" disabled>
+                <option value="0" selected>0 T</option>
+                <option value="0.2">+0.2 T</option>
+                <option value="-0.4">−0.4 T</option>
+                <option value="-0.5">−0.5 T</option>
+              </select>
+            </div>
+          </div>
+          <div
+            class="refusal"
+            role="group"
+            aria-labelledby="refusal-title"
+            aria-describedby="refusal-note"
+          >
+            <h3 id="refusal-title">Refusal and retry</h3>
+            <p class="hint" id="refusal-note">
+              Start a fresh run with <span class="unit">205 ms</span> elapsed.
+              The second step requires the induced centre to stay at
+              <span class="unit">x ≤ 0.52 m</span>. Retry changes only the bias
+              to <span class="unit">−0.5 T</span> and completes the owed
+              interval with zero new elapsed time.
+            </p>
+            <div class="refusal-actions">
+              <button id="induced-attempt" type="button" disabled>
+                Run refusal trial
+              </button>
+              <button id="induced-retry" type="button" disabled>
+                Correct bias and retry
+              </button>
+            </div>
+            <p id="induced-proposal" hidden></p>
+          </div>
+        </div>
+
+        <div class="study">
+          <figure class="stage">
+            <svg
+              id="induced-plot"
+              viewBox="0 0 800 385"
+              width="100%"
+              role="img"
+              aria-labelledby="induced-plot-title"
+            >
+              <title id="induced-plot-title">
+                Accepted centre positions of the fixed, induced, and brass
+                pieces in three lanes
+              </title>
+              <g id="induced-scene"></g>
+            </svg>
+            <figcaption>
+              <div class="lane-key">
+                <span class="material-fixed">Fixed</span>
+                <span class="material-induced">Induced</span>
+                <span class="material-brass">Brass</span>
+              </div>
+              <p>
+                Centre marks show accepted positions. Arrows show the current
+                force direction.
+              </p>
+            </figcaption>
+          </figure>
+
+          <section class="panel" aria-labelledby="induced-readings-title">
+            <h3 id="induced-readings-title">Induced trial readings</h3>
+            <dl class="readouts">
+              <div>
+                <dt>Coil current</dt>
+                <dd>
+                  <output id="induced-current" aria-live="off">—</output>
+                  <span class="unit">A</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Field Bₓ at induced centre</dt>
+                <dd>
+                  <output id="induced-flux" aria-live="off">—</output>
+                  <span class="unit">T</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Field gradient</dt>
+                <dd>
+                  <output id="induced-gradient" aria-live="off">—</output>
+                  <span class="unit">T/m</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Fixed force now</dt>
+                <dd>
+                  <output id="induced-fixed-force" aria-live="off">—</output>
+                  <span class="unit">N</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Induced force now</dt>
+                <dd>
+                  <output id="induced-induced-force" aria-live="off">—</output>
+                  <span class="unit">N</span>
+                </dd>
+              </div>
+            </dl>
+
+            <table
+              class="positions"
+              aria-label="Accepted position and velocity by material"
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Measurement</th>
+                  <th scope="col" class="material-fixed">Fixed</th>
+                  <th scope="col" class="material-induced">Induced</th>
+                  <th scope="col" class="material-brass">Brass</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Position <span class="unit">(m)</span></th>
+                  <td>
+                    <output id="induced-fixed-x" aria-live="off">—</output>
+                  </td>
+                  <td>
+                    <output id="induced-induced-x" aria-live="off">—</output>
+                  </td>
+                  <td>
+                    <output id="induced-inert-x" aria-live="off">—</output>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Velocity <span class="unit">(m/s)</span></th>
+                  <td>
+                    <output id="induced-fixed-vx" aria-live="off">—</output>
+                  </td>
+                  <td>
+                    <output id="induced-induced-vx" aria-live="off">—</output>
+                  </td>
+                  <td>
+                    <output id="induced-inert-vx" aria-live="off">—</output>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <dl class="readouts stamp">
+              <div>
+                <dt>Tick</dt>
+                <dd><output id="induced-tick" aria-live="off">—</output></dd>
+              </div>
+              <div>
+                <dt>Revision</dt>
+                <dd>
+                  <output id="induced-revision" aria-live="off">—</output>
+                </dd>
+              </div>
+              <div>
+                <dt>Solver steps</dt>
+                <dd><output id="induced-steps" aria-live="off">—</output></dd>
+              </div>
+              <div>
+                <dt>Owed intervals</dt>
+                <dd><output id="induced-owed" aria-live="off">—</output></dd>
+              </div>
+              <div>
+                <dt>Remainder</dt>
+                <dd>
+                  <output id="induced-remainder" aria-live="off">—</output>
+                  <span class="unit">ms</span>
+                </dd>
+              </div>
+            </dl>
+            <div class="receipts">
+              <strong>Loads in the last accepted step</strong>
+              <p id="induced-receipts">—</p>
             </div>
           </section>
         </div>

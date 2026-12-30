@@ -86,6 +86,14 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/glasswing/magnetic-field.html", "studies/glasswing/magnetic-field.html",
           "Glasswing · Magnetic field", "Move a coil and its travelling probe, turn their axes, and compare tesla readings from the same field."),
         entryPoint: "packages/motion-v2/example/magnetic-field-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/magnetic-materials.html", "studies/glasswing/magnetic-materials.html#fixed",
+          "Glasswing · Magnetic materials", "Reverse the field gradient and compare a fixed magnetic moment under continuous force and an equal impulse."),
+        entryPoint: "packages/motion-v2/example/rapier-magnetic-materials-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/magnetic-materials.html", "studies/glasswing/magnetic-materials.html#induced",
+          "Glasswing · Induced magnetic response", "Change the magnetic bias and retry a refused interval while the inert piece coasts."),
+        entryPoint: "packages/motion-v2/example/rapier-magnetic-materials-view.ts",
       }],
     },
     {

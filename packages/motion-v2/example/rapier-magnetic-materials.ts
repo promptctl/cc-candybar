@@ -24,15 +24,21 @@ const step = { unit: "simulation ms", value: 100 } as const;
 export const fixedSource = "Fixed moment";
 export const impulseSource = "Start impulse";
 
-const gradientAt = (value: number): Quantity<"T/m"> => ({ unit: "T/m", value });
+export const gradientAt = (value: number): Quantity<"T/m"> => ({
+  unit: "T/m",
+  value,
+});
 const moment = fixedMoment({ unit: "A·m²", value: 5 });
-function captureGradient({ unit, value }: Quantity<"T/m">): Quantity<"T/m"> {
+export function captureGradient({
+  unit,
+  value,
+}: Quantity<"T/m">): Quantity<"T/m"> {
   const reading = Object.freeze({ unit, value });
   moment(reading);
   return reading;
 }
 
-function centreLoad<Unit extends "N" | "N s">(
+export function centreLoad<Unit extends "N" | "N s">(
   id: BodyId,
   unit: Unit,
   value: number,
