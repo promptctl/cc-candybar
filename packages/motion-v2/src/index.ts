@@ -66,8 +66,9 @@ export {
   boundaryNormal,
   type Normal,
   type RimEdge,
+  type RimPoint,
 } from "./region.js";
-export { signedDistance, nearest, type Nearest, type RimPoint } from "./rim.js";
+export { signedDistance, nearest, type Nearest } from "./rim.js";
 export { firstExit, type MaterialExit } from "./ray-exit.js";
 export type * from "./loads.js";
 export * from "./membership.js";

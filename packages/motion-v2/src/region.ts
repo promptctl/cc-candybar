@@ -1,9 +1,10 @@
 import type { Point } from "./description.js";
-import { fraction, ratio, squaredLength } from "./binary.js";
+import { fraction, ratio, rootRatio, squaredLength } from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
   rightNormal,
+  halfOpenCrossing,
   constructed,
   turn,
   order,
@@ -59,6 +60,26 @@ export interface RimEdge<R extends symbol> {
   readonly end: Point<R>;
 }
 
+export interface RimPoint<R extends symbol> extends Point<R> {
+  readonly edges: readonly [RimEdge<R>, ...Array<RimEdge<R>>];
+}
+
+export function rimPoint<R extends symbol>(
+  at: Point<R>,
+  edges: [RimEdge<R>, ...Array<RimEdge<R>>],
+): RimPoint<R> {
+  for (const edge of edges) Object.freeze(edge);
+  return Object.freeze({ ...at, edges: Object.freeze(edges) });
+}
+
+export function rimLength(numerator: bigint, denominator: bigint) {
+  if (!numerator) return 0;
+  const distance = rootRatio(numerator, denominator);
+  if (!(distance > 0) || !Number.isFinite(distance))
+    throw new RangeError("unrepresentable rim distance");
+  return distance;
+}
+
 function* edges<P extends Place>(loop: readonly P[]) {
   let start = loop.at(-1)!;
   for (const end of loop) {
@@ -90,9 +111,8 @@ export function contains(loop: readonly Place[], p: Place) {
     if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
     const where = side(a, b, p);
     if (where === "wall") return "boundary";
-    const ascending = order("y", a, p) <= 0 && order("y", b, p) > 0;
-    const descending = order("y", a, p) > 0 && order("y", b, p) <= 0;
-    if ((ascending && where > 0) || (descending && where < 0)) inside = !inside;
+    const crossing = halfOpenCrossing(order("y", a, p), order("y", b, p));
+    if (crossing * where > 0) inside = !inside;
   }
   return inside;
 }

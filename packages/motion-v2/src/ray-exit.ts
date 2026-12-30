@@ -1,9 +1,16 @@
-import { components, fraction, rootRatio, squaredLength } from "./binary.js";
+import { components, fraction, squaredLength } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { constructed, coordinates } from "./planar.js";
-import { locate, rimEdges, type Region, type RimEdge } from "./region.js";
-import type { RimPoint } from "./rim.js";
+import { constructed, coordinates, halfOpenCrossing } from "./planar.js";
+import {
+  locate,
+  rimEdges,
+  rimLength,
+  rimPoint,
+  type Region,
+  type RimEdge,
+  type RimPoint,
+} from "./region.js";
 
 type Parameter = readonly [numerator: bigint, denominator: bigint];
 type Direction = readonly [x: number, y: number];
@@ -61,7 +68,7 @@ function ray<S extends symbol>(
       );
     },
     distance([n, d]: Parameter) {
-      return rootRatio(n * n, d * d * length);
+      return rimLength(n * n, d * d * length);
     },
   };
 }
@@ -137,19 +144,13 @@ export function firstExit<S extends symbol>(
     }
     if (material || onRim) continue;
     const [first, ...rest] = group;
-    const distance = query.distance(first.at);
-    if (!(distance > 0) || !Number.isFinite(distance))
-      throw new RangeError("unrepresentable rim distance");
     const edges: [RimEdge<S>, ...Array<RimEdge<S>>] = [
-      Object.freeze(first.edge),
-      ...rest.map(({ edge }) => Object.freeze(edge)),
+      first.edge,
+      ...rest.map(({ edge }) => edge),
     ];
     return Object.freeze({
-      distance,
-      point: Object.freeze({
-        ...query.at(first.at),
-        edges: Object.freeze(edges),
-      }),
+      distance: query.distance(first.at),
+      point: rimPoint(query.at(first.at), edges),
     });
   }
   return undefined;

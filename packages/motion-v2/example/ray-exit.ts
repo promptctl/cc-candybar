@@ -2,6 +2,7 @@ import {
   accepted,
   createTimedWorld,
   firstExit,
+  locate,
   Region,
   sameRegion,
 } from "@promptctl/candymotion";
@@ -168,7 +169,7 @@ for (const unrelated of [0, 32, 64]) {
       [
         {
           role: "glass",
-          accepts: (shape: Plate) => shape.contours.length === 2,
+          accepts: (shape: Plate) => locate(shape, p.at(2, 2)) === "void",
         },
       ],
       { glass: stock },

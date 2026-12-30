@@ -76,6 +76,12 @@ export function order(axis: "x" | "y", a: Place, b: Place) {
   return sign(u[i] * v[2] - v[i] * u[2]);
 }
 
+// Put vertices on the nonpositive side. A shared tangent vertex then
+// makes an even number of crossings, regardless of edge order.
+export function halfOpenCrossing(a: number | bigint, b: number | bigint) {
+  return Number(a <= 0) - Number(b <= 0);
+}
+
 export function compare(a: Place, b: Place) {
   return order("y", a, b) || order("x", a, b);
 }
