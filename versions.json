@@ -2,46 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1392",
-      "ref": "refs/pull/1392/merge",
-      "sha": "df159fb9ccbae8b2fd9e539a18ffa91f018acf3f",
-      "timestamp": "2026-12-30T13:35:54.801Z",
-      "commits": [
-        {
-          "sha": "df159fb9ccbae8b2fd9e539a18ffa91f018acf3f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:33:16-07:00",
-          "message": "Merge f42dc4f95213bf174d34eb0b7e25c227e64b6697 into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
-        },
-        {
-          "sha": "f42dc4f95213bf174d34eb0b7e25c227e64b6697",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:32:33-07:00",
-          "message": "docs(motion): require public studies and plan four tranches through the complete lit Candybar\n"
-        },
-        {
-          "sha": "7b54cdecd84fba5dd410deed633c51a92d0785d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:32:33-07:00",
-          "message": "docs(motion): distinguish missed crossings, elapsed work and changed retries in Lantern Relay\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1391",
       "ref": "refs/pull/1391/merge",
-      "sha": "b1dcf5ec6b140de320636ec5628e4ae9a5f325ea",
-      "timestamp": "2026-12-30T13:32:22.094Z",
+      "sha": "27cd5922db087885581a91d7bd804cc75241ba13",
+      "timestamp": "2026-12-30T13:42:10.760Z",
       "commits": [
         {
-          "sha": "b1dcf5ec6b140de320636ec5628e4ae9a5f325ea",
+          "sha": "27cd5922db087885581a91d7bd804cc75241ba13",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:29:17-07:00",
-          "message": "Merge 7d00a95f57cc517f9c4cbfd063bcb71ab8a10133 into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
+          "timestamp": "2026-12-30T13:39:14Z",
+          "message": "Merge ccca66d0c7ef8e25d1cd3c65a85b383250f6c02b into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
+        },
+        {
+          "sha": "ccca66d0c7ef8e25d1cd3c65a85b383250f6c02b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:39:02-07:00",
+          "message": "fix(site): resolve nested version links and activate study controls once ready\n"
         },
         {
           "sha": "7d00a95f57cc517f9c4cbfd063bcb71ab8a10133",
@@ -70,6 +48,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T06:18:32-07:00",
           "message": "feat(site): publish a version-local catalogue of live studies and comparisons\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1392",
+      "ref": "refs/pull/1392/merge",
+      "sha": "df159fb9ccbae8b2fd9e539a18ffa91f018acf3f",
+      "timestamp": "2026-12-30T13:35:54.801Z",
+      "commits": [
+        {
+          "sha": "df159fb9ccbae8b2fd9e539a18ffa91f018acf3f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:33:16-07:00",
+          "message": "Merge f42dc4f95213bf174d34eb0b7e25c227e64b6697 into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
+        },
+        {
+          "sha": "f42dc4f95213bf174d34eb0b7e25c227e64b6697",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:32:33-07:00",
+          "message": "docs(motion): require public studies and plan four tranches through the complete lit Candybar\n"
+        },
+        {
+          "sha": "7b54cdecd84fba5dd410deed633c51a92d0785d9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:32:33-07:00",
+          "message": "docs(motion): distinguish missed crossings, elapsed work and changed retries in Lantern Relay\n"
         }
       ]
     },
