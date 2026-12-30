@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1389",
+      "ref": "refs/pull/1389/merge",
+      "sha": "b1e5711152a61a224aa37e5d014e6ff89ff73223",
+      "timestamp": "2026-12-30T12:07:42.070Z",
+      "commits": [
+        {
+          "sha": "b1e5711152a61a224aa37e5d014e6ff89ff73223",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:05:18-07:00",
+          "message": "Merge a059145aaa6993978b77659899369e37752e0953 into 6673a3d38e69acd32331531b4ff87eb739d6924b\n"
+        },
+        {
+          "sha": "a059145aaa6993978b77659899369e37752e0953",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:04:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/installed-interactions\n"
+        },
+        {
+          "sha": "67ff66ff214ecd71c4b2c5d53615560920b7a4d6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:04:43-07:00",
+          "message": "refactor(motion): share the plate painter across live and recorded views\n"
+        },
+        {
+          "sha": "ee890da57f1e5a3bfb55f8b8a9cf49d627cc1724",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:01:18-07:00",
+          "message": "refactor(motion): bind study fields to selected grain motion\n"
+        },
+        {
+          "sha": "08a7ad9709635f311bfeb7631e4d9462b4334941",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T04:59:47-07:00",
+          "message": "feat(motion): exercise the installed interaction study\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6673a3d38e69acd32331531b4ff87eb739d6924b",
