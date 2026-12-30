@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
-import { deployment, pageStamp, versionAssets, revision, tag } from "./asset-version.mjs";
+import { deployment, pageStamp, versionAssets, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { studyPage } from "./documents.mjs";
 import { studies, studyFile, checkStudies, comparisonFiles } from "./studies.mjs";
@@ -59,12 +59,12 @@ for (const [name, source] of copies) {
 
 const template = readFileSync("site/layout.html", "utf8");
 writeFileSync(output("studies.html"), studyPage(template, tag, groups, "./"));
-const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.html"], { encoding: "utf8" });
-checkStudies(entries, tracked.split("\0"), read, revision);
 // Only the assembled version contains every producer's HTML, including
 // the explorer and the self-contained probes. Leave the portable guide alone.
 if (deployment) {
   for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }))
     if (file.endsWith(".html")) writeFileSync(output(file), pageStamp(file, deployment) + read(file));
 }
+const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.html"], { encoding: "utf8" });
+checkStudies(entries, tracked.split("\0"), read, deployment);
 console.log(`Checked ${entries.length} public studies and demos in ${root}`);

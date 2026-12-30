@@ -1,6 +1,6 @@
 import path from "node:path";
 import benches from "./benches.json" with { type: "json" };
-import { localAssets } from "./asset-version.mjs";
+import { checkPage } from "./asset-version.mjs";
 
 // Site-only experiments live beside the guide in a deployed version. A
 // standalone copy of the guide can still send readers to those experiments.
@@ -84,8 +84,8 @@ const otherPages = new Set([
   "scripts/bar-web/index.html", "src/window-app/index.html", // native hosts
 ]);
 
-/** @param {string} [revision] */
-export function checkStudies(entries, tracked, read, revision) {
+/** @param {string} [deployment] */
+export function checkStudies(entries, tracked, read, deployment) {
   const sources = new Set(entries.map(entry => entry.source));
   for (const file of tracked) {
     if (file.endsWith(".html") && !otherPages.has(file) && !sources.has(file)
@@ -94,6 +94,7 @@ export function checkStudies(entries, tracked, read, revision) {
   }
   const index = read("studies.html");
   const files = new Set([
+    "studies.html",
     ...comparisonFiles.map(name => "studies/interactions/" + name),
     // Browser console probes are entry points with no importing HTML.
     ...["screen", "windows", "print"].map(name => `studies/examples/app/rapier-${name}.js`),
@@ -104,11 +105,10 @@ export function checkStudies(entries, tracked, read, revision) {
     files.add(studyFile(href));
   }
   for (const target of files) {
-    const contents = read(target);
+    const contents = target === "studies.html" ? index : read(target);
     if (!contents.length) throw new Error(`Empty study asset: ${target}`);
     if (target.endsWith(".html")) {
-      for (const { path: asset, version } of localAssets(contents)) {
-        if (version !== revision) throw new Error(`Outdated ${asset} in ${target}`);
+      for (const asset of checkPage(contents, target, deployment)) {
         const file = path.posix.join(path.posix.dirname(target), asset);
         if (file.startsWith("../")) throw new Error(`Asset outside the published version: ${asset} in ${target}`);
         files.add(file);

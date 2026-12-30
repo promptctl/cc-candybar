@@ -7,7 +7,7 @@ import process from 'node:process'
 import console from 'node:console'
 import { landscapeDir } from '../site/landscape-dir.mjs'
 import { publicGuide, studies, studyFile } from '../site/studies.mjs'
-import { checkPage, localAssets } from '../site/asset-version.mjs'
+import { checkPage } from '../site/asset-version.mjs'
 
 const { fetch, AbortSignal } = globalThis
 
@@ -45,9 +45,6 @@ export function checkRevision(html, url, deployed) {
   assert.ok(html.trim(), 'Empty study at ' + url)
   if (file.endsWith('.cast')) return
   checkPage(html, file, deployed)
-  const stamp = deployed.slice(0, 12)
-  for (const asset of localAssets(html))
-    assert.equal(asset.version, stamp, 'Outdated ' + asset.path + ' at ' + url)
 }
 
 // [LAW:verifiable-goals] Production can lag both the reviewed preview and the Pages branch.
