@@ -6,7 +6,6 @@ import {
   type Additions,
   type FootprintCoverage,
   type Location,
-  type Obstacle,
   type Region,
 } from "@promptctl/candymotion";
 import {
@@ -19,17 +18,19 @@ import {
 import { step } from "./drive.js";
 import {
   aperture,
+  captureShutters,
   leftShutter,
   permitsPassage,
   rectangle,
   rightShutter,
+  sameShutters,
+  type ShutterSelection,
 } from "./glasswing-shutters.js";
 import { counted, nativeCost } from "./rapier-counters.js";
 import { result } from "./result.js";
 
-type Selection<R extends symbol> = ReadonlyArray<Obstacle<R>>;
 interface ApertureReading<R extends symbol> {
-  readonly shutters: Selection<R>;
+  readonly shutters: ShutterSelection<R>;
   readonly coverage: FootprintCoverage<symbol>;
 }
 interface ApertureWork {
@@ -37,23 +38,22 @@ interface ApertureWork {
   readings: number;
 }
 
-function apertureAt<W extends symbol, R extends symbol>(
+function measuredAperture<W extends symbol, R extends symbol>(
   draft: Pick<Additions<W>, "admit" | "install" | "derive">,
   footprint: Region<R>,
-  shutters: Selection<R>,
+  shutters: ShutterSelection<R>,
   work: ApertureWork,
 ) {
-  function sample(shutters: Selection<R>): ApertureReading<R> {
-    const captured = Object.freeze(shutters.slice());
+  function sample(shutters: ShutterSelection<R>): ApertureReading<R> {
     work.queries++;
     return Object.freeze({
-      shutters: captured,
-      coverage: footprintCoverage(footprint, captured),
+      shutters,
+      coverage: footprintCoverage(footprint, shutters),
     });
   }
   const opening = draft.admit(
-    (): Location<ApertureReading<R>, Selection<R>> => {
-      let current = sample(shutters);
+    (): Location<ApertureReading<R>, ShutterSelection<R>> => {
+      let current = sample(captureShutters(shutters));
       return {
         read: () => current,
         retain() {
@@ -61,7 +61,10 @@ function apertureAt<W extends symbol, R extends symbol>(
           return () => reading;
         },
         prepare(next) {
-          const reading = sample(next);
+          const captured = captureShutters(next);
+          const reading = sameShutters(current.shutters, captured)
+            ? current
+            : sample(captured);
           return {
             read: () => reading,
             publish() {
@@ -127,8 +130,8 @@ export function approach(
     world.edit(
       (draft) =>
         [
-          ...apertureAt(draft, geometry.footprint, selected, activeWork),
-          ...apertureAt(draft, geometry.footprint, initial, otherWork),
+          ...measuredAperture(draft, geometry.footprint, selected, activeWork),
+          ...measuredAperture(draft, geometry.footprint, initial, otherWork),
           ...assembly(
             draft,
             { ...fork, ...counted(fork, () => cost) },

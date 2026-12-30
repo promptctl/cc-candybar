@@ -1,5 +1,6 @@
 import {
   materialFrame,
+  sameRegion,
   type FootprintCoverage,
   type Obstacle,
 } from "@promptctl/candymotion";
@@ -9,15 +10,41 @@ export const leftShutter = Symbol("Left shutter");
 export const rightShutter = Symbol("Right shutter");
 export const duplicateShutter = Symbol("Duplicate left shutter");
 
+export type ShutterSelection<R extends symbol> = readonly Obstacle<R>[];
+
+export function captureShutters<R extends symbol>(
+  rows: ShutterSelection<R>,
+): ShutterSelection<R> {
+  const captured: Obstacle<R>[] = [];
+  const count = rows.length;
+  for (let index = 0; index < count; index++) {
+    const { id, region } = rows[index]!;
+    captured.push(Object.freeze({ id, region }));
+  }
+  return Object.freeze(captured);
+}
+
+export function sameShutters(
+  a: ShutterSelection<symbol>,
+  b: ShutterSelection<symbol>,
+) {
+  if (a.length !== b.length) return false;
+  const remaining = new Map(a.map(({ id, region }) => [id, region]));
+  for (const { id, region } of b) {
+    const earlier = remaining.get(id);
+    if (!earlier || !sameRegion(earlier, region)) return false;
+    remaining.delete(id);
+  }
+  return remaining.size === 0;
+}
+
 export function permitsPassage(
-  {
-    overlapping,
-    touching,
-  }: Pick<FootprintCoverage<symbol>, "overlapping" | "touching">,
+  coverage: Pick<FootprintCoverage<symbol>, "overlapping" | "touching">,
   contact: "allow" | "hold",
 ) {
   return (
-    overlapping.length === 0 && (contact === "allow" || touching.length === 0)
+    coverage.overlapping.length === 0 &&
+    (contact === "allow" || coverage.touching.length === 0)
   );
 }
 

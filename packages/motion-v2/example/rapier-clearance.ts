@@ -1,7 +1,7 @@
 import { loadRapier, type Pose } from "@promptctl/candymotion/rapier";
 import { approach, approachSource } from "./rapier-approach.js";
 import { ms } from "./drive.js";
-import { permitsPassage } from "./glasswing-shutters.js";
+import { aperture, permitsPassage } from "./glasswing-shutters.js";
 import { result } from "./result.js";
 
 const fork = await loadRapier();
@@ -229,3 +229,56 @@ for (const unrelated of [0, 32, 64]) {
     same(run(unrelated, true, movesPeer), run(unrelated, false, movesPeer));
 }
 same(run(0, true, true, true), run(0, false, true, true));
+
+const trial = approach(fork);
+const { world, active } = trial;
+const retained = result(world.read(active));
+const before = trial.read();
+const frame = retained.shutters[0]!.region.representation;
+const [repackedLeft, repackedRight] = aperture(frame, "ends", {
+  reverse: true,
+}).obstacles;
+if (
+  !repackedLeft ||
+  !repackedRight ||
+  repackedLeft.region === retained.shutters[0]!.region
+)
+  throw Error("expected separately placed shutter rows");
+result(world.set(active, [repackedRight, repackedLeft]));
+if (result(world.read(active)) !== retained || world.time.wake)
+  throw Error("an equivalent shutter repacking requested work");
+result(trial.advance(360_000));
+const repacked = trial.read();
+same(
+  [
+    repacked.activeQueries,
+    repacked.meterReads,
+    repacked.driveEvaluations,
+    repacked.nativeSteps,
+  ],
+  [before.activeQueries, before.meterReads, 0, 0],
+);
+
+const duplicate = world.set(active, [repackedLeft, repackedLeft]);
+if (duplicate.accepted || result(world.read(active)) !== retained)
+  throw Error("a repeated name appeared to be an equivalent selection");
+
+const replacement = Symbol(repackedLeft.id.description);
+const authored = { id: replacement, region: repackedLeft.region };
+result(world.set(active, [authored, repackedRight]));
+authored.id = repackedRight.id;
+authored.region = repackedRight.region;
+result(trial.advance());
+const substituted = result(world.read(active));
+if (
+  substituted.shutters[0]?.id !== replacement ||
+  substituted.shutters[0].region !== repackedLeft.region ||
+  !substituted.coverage.overlapping.includes(replacement) ||
+  substituted.coverage.overlapping.includes(repackedLeft.id)
+)
+  throw Error("an accepted obstruction aliases the caller's layout");
+same(
+  [trial.read().area, trial.read().driveEvaluations, trial.read().nativeSteps],
+  [1, 0, 0],
+);
+result(trial.dispose());

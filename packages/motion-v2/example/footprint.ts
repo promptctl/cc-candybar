@@ -4,17 +4,18 @@ import {
   footprintCoverage,
   intersectRegions,
   locate,
-  sameRegion,
   uniteRegions,
-  type Obstacle,
 } from "@promptctl/candymotion";
 import {
   aperture,
   apertureFrame,
+  captureShutters,
   duplicateShutter,
   leftShutter,
   rectangle,
   rightShutter,
+  sameShutters,
+  type ShutterSelection,
 } from "./glasswing-shutters.js";
 import { result } from "./result.js";
 
@@ -200,13 +201,13 @@ for (const unrelated of [0, 32, 64]) {
     unit: "simulation ms",
     value: 10,
   });
-  type Shutters = ReadonlyArray<Obstacle<typeof frame>>;
+  type Shutters = ShutterSelection<typeof frame>;
   const [left, right] = stock.obstacles;
   let measures = 0;
   const survey = result(
     world.install<Shutters>(
       { id: Symbol(), initial: [left!, right!] },
-      (items) => Object.freeze(items.slice()),
+      captureShutters,
     ),
   );
   const meter = result(world.install({ id: Symbol(), initial: 0 }));
@@ -222,17 +223,7 @@ for (const unrelated of [0, 32, 64]) {
         },
         ["shutters"],
         {
-          shutters: accepted(
-            survey,
-            (selected) => selected,
-            (a, b) =>
-              a.length === b.length &&
-              a.every(
-                (obstacle, index) =>
-                  obstacle.id === b[index]!.id &&
-                  sameRegion(obstacle.region, b[index]!.region),
-              ),
-          ),
+          shutters: accepted(survey, (selected) => selected, sameShutters),
         },
         (amount) => amount,
       );
@@ -241,7 +232,7 @@ for (const unrelated of [0, 32, 64]) {
   result(world.time.advance(1));
   same(result(world.read(meter)), 1);
   const moved = aperture(frame, "ends", { reverse: true }).obstacles;
-  result(world.set(survey, [moved[0]!, moved[1]!]));
+  result(world.set(survey, [moved[1]!, moved[0]!]));
   result(world.time.advance(360_000));
   same(measures, 1);
   result(world.set(survey, [right!]));
