@@ -1561,6 +1561,23 @@ changes both directions while retaining the declared seam. Run
 both ends of the lap and the actual turn in the
 [Closed rail study](https://promptctl.github.io/cc-candybar/main/studies/lantern/rail.html).
 
+## Place marks at a chosen pitch
+
+Supply `pitchSites(path, { origin, pitch, end })` with a path returned by
+`polyline` or `closedPolyline` and origin and spacing in metres. Set the end policy to `include` or
+`exclude`. A closed rail uses an excluded lap endpoint, so the next lap
+does not repeat the seam. The iterable returns each site's displayed
+distance and positioned sample. The exact station selects its span
+before that distance is formatted.
+
+A printer or sensor author chooses the identity and lifetime of each
+installed mark. Recomputing the spacing gives new placement suggestions.
+It does not change the identities assigned by the application. Run
+`example/lantern-pitch.ts` for a kept registration mark and
+`example/lantern-pitch-sensor.ts` for an independently placed detector.
+The [Spaced marks study](https://promptctl.github.io/cc-candybar/main/studies/lantern/pitch.html)
+compares a 3 m path, a closed lap and the alternative sensor placement.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.

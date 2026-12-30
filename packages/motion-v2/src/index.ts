@@ -79,6 +79,7 @@ export {
   type PathKnot,
   type PathSample,
 } from "./path.js";
+export { pitchSites, type PitchLayout, type PitchSite } from "./pitch.js";
 export type { BoxDimensions, BoxShape } from "./box.js";
 export {
   firstEncounter,

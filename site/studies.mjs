@@ -50,6 +50,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/lantern/rail.html", "studies/lantern/rail.html",
           "Lantern Relay · Closed rail", "Move the inspection head across the seam, then reverse direction and compare its bearing and left offset at the corner."),
         entryPoint: "packages/motion-v2/example/lantern-rail-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/lantern/pitch.html", "studies/lantern/pitch.html",
+          "Lantern Relay · Spaced marks", "Change the spacing of marks, keep a named mark, and compare how the pattern closes at the rail seam."),
+        entryPoint: "packages/motion-v2/example/lantern-pitch-view.ts",
       }],
     },
     {
