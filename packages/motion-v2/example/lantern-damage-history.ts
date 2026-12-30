@@ -206,5 +206,39 @@ if (
     0.6
 )
   throw Error("the reused label inherited another bond’s history");
+let selectedBond = seam.id;
+const borrowedHistory: DamageHistory = {
+  ...damageHistory(seam.id),
+  get bond() {
+    return selectedBond;
+  },
+};
+const afterBorrow = proposeDamage(borrowedHistory, first, (score, load) => {
+  selectedBond = replacement.id;
+  return law(score, load);
+});
+if (afterBorrow?.bond !== seam.id || afterBorrow.damage !== 0.6)
+  throw Error("the wear law changed the selected bond during evaluation");
+
+let selectedDamage = oldReading.damage;
+const borrowedDamage: DamageHistory = {
+  ...oldReading,
+  get damage() {
+    return selectedDamage;
+  },
+};
+let decreasingDamage = false;
+try {
+  proposeDamage(borrowedDamage, second, (score) => {
+    selectedDamage = 0;
+    return { damage: score - 0.1, opens: false };
+  });
+} catch (error) {
+  if (!(error instanceof RangeError)) throw error;
+  decreasingDamage = true;
+}
+if (!decreasingDamage || oldReading.damage !== 0.6)
+  throw Error("the wear law decreased the selected prior score");
+
 for (const world of [origin, same.world, edge.world, replay.world])
   result(world.dispose());

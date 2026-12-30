@@ -51,17 +51,20 @@ export function proposeDamage(
   tap: DamageTap,
   law: DamageLaw,
 ): DamageHistory | undefined {
-  if (tap.bond !== history.bond)
-    throw RangeError("tap belongs to a different bond");
+  const bond = history.bond;
+  if (tap.bond !== bond) throw RangeError("tap belongs to a different bond");
   if (history.opened) return undefined;
   const used = history[spent];
   const id = tap.id;
   if (used.includes(id)) return undefined;
-  const decided = law(history.damage, measuredLoad(tap.load));
+  const prior = history.damage;
+  if (!Number.isFinite(prior)) throw RangeError("invalid prior damage");
+  const nominated = Object.freeze([...used, id]);
+  const decided = law(prior, measuredLoad(tap.load));
   const { damage, opens } = decided ?? {};
   if (
     !Number.isFinite(damage) ||
-    damage < history.damage ||
+    damage < prior ||
     typeof opens !== "boolean"
   ) {
     observeRejectedPromise(decided);
@@ -70,9 +73,9 @@ export function proposeDamage(
     );
   }
   return Object.freeze({
-    bond: history.bond,
+    bond,
     damage,
     opened: opens,
-    [spent]: Object.freeze([...used, id]),
+    [spent]: nominated,
   });
 }
