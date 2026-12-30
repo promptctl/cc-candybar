@@ -1,20 +1,20 @@
 import type { StudyReading } from "./study.js";
 import type { Variant } from "./stock.js";
 
-type Shape = readonly (readonly (readonly [number, number])[])[];
+export type Shape = ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
 type Bodies = { carrier: Shape; hinge: Shape; marked: Shape; cut: number };
 type Role = { role: string; life: number };
 type Inventory = {
   rows: readonly { id: Role; x: number; y: number; vx: number; vy: number }[];
 };
-type Reading = Omit<StudyReading, "bonds" | "dust" | "peer"> & {
+export type PlateReading = Omit<StudyReading, "bonds" | "dust" | "peer"> & {
   bonds: readonly Role[];
   dust?: Inventory;
   peer?: Inventory;
 };
 
 import type { stockOf } from "./stock.js";
-const ink = "#a5f0dd",
+export const ink = "#a5f0dd",
   amber = "#ffbb76";
 type Rigid = Pick<NonNullable<StudyReading["right"]>, "x" | "y" | "angle">;
 export function outlines(stock: ReturnType<typeof stockOf>): Bodies {
@@ -32,7 +32,7 @@ export function outlines(stock: ReturnType<typeof stockOf>): Bodies {
     cut: stock.spec.cutX,
   };
 }
-function point(
+export function point(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -44,7 +44,7 @@ function point(
   ctx.fillStyle = fill;
   ctx.fill();
 }
-function line(
+export function line(
   ctx: CanvasRenderingContext2D,
   ax: number,
   ay: number,
@@ -60,7 +60,7 @@ function line(
   ctx.lineWidth = thickness;
   ctx.stroke();
 }
-function polygon(
+export function polygon(
   ctx: CanvasRenderingContext2D,
   shape: Shape,
   fill: string,
@@ -79,7 +79,7 @@ function polygon(
   ctx.lineWidth = 0.032;
   ctx.stroke();
 }
-function rectangle(hw: number, hh: number): Shape {
+export function rectangle(hw: number, hh: number): Shape {
   return [
     [
       [-hw, -hh],
@@ -89,7 +89,7 @@ function rectangle(hw: number, hh: number): Shape {
     ],
   ];
 }
-function rigid(
+export function rigid(
   ctx: CanvasRenderingContext2D,
   pose: Rigid | undefined,
   shape: Shape,
@@ -125,7 +125,7 @@ function sector(
   ctx.stroke();
   ctx.setLineDash([]);
 }
-function worldLabel(
+export function worldLabel(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -142,7 +142,7 @@ function worldLabel(
 }
 function paintPlate(
   ctx: CanvasRenderingContext2D,
-  frame: Reading,
+  frame: PlateReading,
   variant: Variant,
   shapes: Bodies,
   highlight: number,
@@ -235,12 +235,11 @@ function paintPlate(
   worldLabel(ctx, -3.44, 0.24, "SUPPORT", "#c3d6d4");
 }
 
-export function paint(
+export function grid(
   canvas: HTMLCanvasElement,
-  frame: Reading,
-  variant: Variant,
-  shapes: Bodies,
-  highlight: number,
+  worldWidth: number,
+  worldHeight: number,
+  floor: number,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx || canvas.clientWidth === 0) return;
@@ -251,13 +250,25 @@ export function paint(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = "#0d1c23";
   ctx.fillRect(0, 0, w, h);
-  const scale = Math.min(w / 10, h / 8.2);
-  ctx.translate(w * 0.49, h * 0.91);
+  const scale = Math.min(w / worldWidth, h / worldHeight);
+  ctx.translate(w * 0.49, h * floor);
   ctx.scale(scale, -scale);
   for (let x = -18; x <= 18; x++)
     line(ctx, x * 0.5, -10, x * 0.5, 10, "#243941", 0.01);
   for (let y = -18; y <= 18; y++)
     line(ctx, -10, y * 0.5, 10, y * 0.5, "#243941", 0.01);
+  return ctx;
+}
+
+export function paint(
+  canvas: HTMLCanvasElement,
+  frame: PlateReading,
+  variant: Variant,
+  shapes: Bodies,
+  highlight: number,
+) {
+  const ctx = grid(canvas, 10, 8.2, 0.91);
+  if (!ctx) return;
   paintPlate(ctx, frame, variant, shapes, highlight);
   canvas.dataset.tick = String(frame.tick);
   canvas.dataset.revision = String(frame.revision);

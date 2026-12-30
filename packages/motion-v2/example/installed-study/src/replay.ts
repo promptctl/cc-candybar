@@ -1,5 +1,4 @@
 import {
-  accepted,
   sampleField,
   type Advance,
   type Transfer,
@@ -26,18 +25,11 @@ import type { Rapier } from "./rigid-controls.js";
 import {
   createStudy,
   solvedCarrierControl,
-  stepMs,
   type StudyReading,
 } from "./study.js";
 import { variants, type Variant } from "./stock.js";
 
-export type ReplayMode =
-  | "headless"
-  | "one"
-  | "two"
-  | "irregular"
-  | "slow"
-  | "rate change";
+export type ViewMode = "headless" | "one" | "two" | "irregular";
 type Draw = {
   tick: number;
   revision: number;
@@ -54,13 +46,9 @@ export type Playback = "normal" | "slow" | "switch";
 export function replayStudy(
   rapier: Rapier,
   variant: Variant,
-  mode: ReplayMode,
+  mode: ViewMode,
   quietTicks = 360_000,
-  playback: Playback = mode === "slow"
-    ? "slow"
-    : mode === "rate change"
-      ? "switch"
-      : "normal",
+  playback: Playback = "normal",
   acceptImmediately = false,
 ) {
   const s = createStudy(rapier, variant, acceptImmediately);
@@ -82,8 +70,7 @@ export function replayStudy(
   );
   let width = 860,
     hue = "cerulean";
-  const layouts =
-    mode === "headless" || mode === "slow" ? 0 : mode === "two" ? 2 : 1;
+  const layouts = mode === "headless" ? 0 : mode === "two" ? 2 : 1;
   let views: ReturnType<typeof connectViews> = [];
   function connectViews() {
     return Array.from({ length: layouts }, (_, view) => {
@@ -95,20 +82,17 @@ export function replayStudy(
           width,
           hue,
         });
+      draw({ tick: world.time.tick.value, revision: world.revision });
       const watch = take(
-        world.watch(
-          [accepted(s.rigid, (frame) => frame, Object.is)],
-          (frame) => frame,
-          (sample) => {
-            if (
-              mode !== "irregular" ||
-              sample.tick.value % 7 === 0 ||
-              views.length === 0
-            ) {
-              draw({ tick: sample.tick.value, revision: sample.revision });
-            }
-          },
-        ),
+        world.trace([], (sample) => {
+          if (
+            mode !== "irregular" ||
+            sample.tick.value % 7 === 0 ||
+            views.length === 0
+          ) {
+            draw({ tick: sample.tick.value, revision: sample.revision });
+          }
+        }),
       );
       return { draw, watch };
     });

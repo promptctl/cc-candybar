@@ -11,7 +11,6 @@ import {
   pairControl,
 } from "./build/particle-controls.js";
 import { replayStudy } from "./build/replay.js";
-import { stockOf } from "./build/stock.js";
 import { createStudy } from "./build/study.js";
 
 const R = await loadRapier();
@@ -229,27 +228,13 @@ test("two physical variants replay with identical accepted history across rates 
   const display = {};
   for (const variant of ["ring", "offset"]) {
     const base = replayStudy(R, variant, "headless");
-    const presentation = [base.presentation];
-    for (const mode of ["one", "two", "irregular", "slow", "rate change"]) {
-      const replay = replayStudy(R, variant, mode);
-      assert.deepEqual(
-        replay.physical,
-        base.physical,
-        `${variant}/${mode} changed physical trace`,
-      );
-      presentation.push(replay.presentation);
-    }
     const matrix = [];
     for (const mode of ["headless", "one", "two", "irregular"]) {
       for (const playback of ["normal", "slow", "switch"]) {
-        const existing = presentation.find(
-          (p) => p.mode === mode && p.playback === playback,
-        );
-        if (existing) {
-          matrix.push(existing);
-          continue;
-        }
-        const replay = replayStudy(R, variant, mode, 360_000, playback);
+        const replay =
+          mode === "headless" && playback === "normal"
+            ? base
+            : replayStudy(R, variant, mode, 360_000, playback);
         assert.deepEqual(
           replay.physical,
           base.physical,
@@ -267,7 +252,12 @@ test("two physical variants replay with identical accepted history across rates 
       true,
     );
     const state = (run) =>
-      run.physical.accepted.map(({ revision, native, ...reading }) => reading);
+      run.physical.accepted.map((stamp) => {
+        const reading = { ...stamp };
+        delete reading.revision;
+        delete reading.native;
+        return reading;
+      });
     const amounts = (run) =>
       run.physical.receipts.map(
         ({ kind, source, interval, amount, from, to, receivers }) => ({
@@ -304,14 +294,17 @@ test("two physical variants replay with identical accepted history across rates 
     );
     assert.deepEqual(shortQuiet.quietCheck.woken, base.quietCheck.woken);
     assert.deepEqual(shortQuiet.physical.work, base.physical.work);
-    const count = presentation.map((m) => m.draws.length);
-    assert.equal(count[0], 0);
-    assert.equal(count[2], 2 * count[1]);
-    assert.ok(count[3] < count[1]);
-    assert.equal(count[4], 0);
+    const drawCount = (mode, playback) =>
+      matrix.find((m) => m.mode === mode && m.playback === playback).draws
+        .length;
+    for (const playback of ["normal", "slow", "switch"]) {
+      assert.equal(drawCount("headless", playback), 0);
+      assert.equal(drawCount("two", playback), 2 * drawCount("one", playback));
+      assert.ok(drawCount("irregular", playback) < drawCount("one", playback));
+    }
+    assert.equal(drawCount("one", "normal"), drawCount("one", "slow"));
     write(`plate-${variant}`, {
       ...base.physical,
-      presentation,
       matrix,
       recovery,
       quiet: {
@@ -321,7 +314,11 @@ test("two physical variants replay with identical accepted history across rates 
     });
     const cp = base.physical.checkpoints;
     summaries[variant] = {
-      draws: count,
+      draws: matrix.map(({ mode, playback, draws }) => ({
+        mode,
+        playback,
+        count: draws.length,
+      })),
       rest: base.quietCheck.restTick,
       advances: base.physical.work.native.advances,
       crossing: cp["field crossing"],
@@ -329,20 +326,7 @@ test("two physical variants replay with identical accepted history across rates 
       born: cp["birth independent calculation"].entry,
       unread: cp["quiet kept unread contacts"],
     };
-    const stock = stockOf(variant);
-    const contours = (region, centre) =>
-      region.contours.map((c) =>
-        c.map((p) => [p.x - centre.x, p.y - centre.y]),
-      );
-    const scenes = {
-      carrier: contours(stock.source, stock.parentMass.centroid),
-      hinge: contours(stock.left.region, stock.leftMass.centroid),
-      marked: contours(stock.right.region, stock.rightMass.centroid),
-      cut: stock.spec.cutX,
-      mark: { x: stock.ink.x, y: stock.ink.y },
-    };
     display[variant] = {
-      scenes,
       accepted: base.physical.accepted,
       checkpoints: cp,
       summary: summaries[variant],
@@ -358,5 +342,4 @@ test("two physical variants replay with identical accepted history across rates 
   near(summaries.offset.crossing.x, 0.72015, 1e-8, "channel crossing");
   write("display", display);
   write("summary", summaries, true);
-  console.log(JSON.stringify(summaries, null, 2));
 });
