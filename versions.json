@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1395",
+      "ref": "refs/pull/1395/merge",
+      "sha": "7f7e74d4d77829cbccd9a4535e4b85cf653a95f6",
+      "timestamp": "2026-12-30T14:06:10.923Z",
+      "commits": [
+        {
+          "sha": "7f7e74d4d77829cbccd9a4535e4b85cf653a95f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:03:11-07:00",
+          "message": "Merge e681434ad124f7f575995f553feda391438691ee into 4e09cc6cd7cb76f6d10233308208f59be9173e66\n"
+        },
+        {
+          "sha": "e681434ad124f7f575995f553feda391438691ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:03:01-07:00",
+          "message": "refactor(site): share the page and asset checks across assembly and deployment\n"
+        },
+        {
+          "sha": "f39753e56c0f0e56a30141a3a584d95ba987bf21",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T07:00:10-07:00",
+          "message": "refactor(site): use the catalogue to resolve guide links and files\n"
+        },
+        {
+          "sha": "bdb4f595b337aefbe615e224c47a2f3732f8ab3b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:58:45-07:00",
+          "message": "fix(site): verify each deployed HTML page by revision and filename\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1393",
       "ref": "refs/pull/1393/merge",
       "sha": "a30c7f3c79b58a169bdbd7858a188f9ac00354fe",
