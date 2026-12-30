@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1390",
+      "ref": "refs/pull/1390/merge",
+      "sha": "622a57036e3306f73566947724013719d836bc9f",
+      "timestamp": "2026-12-30T12:45:54.590Z",
+      "commits": [
+        {
+          "sha": "622a57036e3306f73566947724013719d836bc9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:42:47-07:00",
+          "message": "Merge fcc4e983403ae4ffbab9600df0b8f42caa520812 into 7e7ebfd9243924d6d9b0087798a1c8fc9aad23d7\n"
+        },
+        {
+          "sha": "fcc4e983403ae4ffbab9600df0b8f42caa520812",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:42:06-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/review-next-tranches\n"
+        },
+        {
+          "sha": "85d9bee3b2f68d0d2d7b7e3cdefac1b3839bed1c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:42:06-07:00",
+          "message": "docs(motion): pin the Lantern Relay proposal and native duration controls\n"
+        },
+        {
+          "sha": "53d3ce0631755f8162f2bf4b467f07dcf53f2e84",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:38:02-07:00",
+          "message": "docs(motion): revise Glasswing from the shipped interaction baseline\n"
+        },
+        {
+          "sha": "3fce787f847d2e3ac1db512d71cd97b7ceeb49fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:33:37-07:00",
+          "message": "fix(motion): require Lantern Relay approval for its full backlog\n"
+        },
+        {
+          "sha": "9d2fb90180335546efe3a2c7933bd59dd0f4e14e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:29:06-07:00",
+          "message": "docs(motion): record reuse for paired walls and placements\n"
+        },
+        {
+          "sha": "2b3d9f5117eabded0af9cf8ec8719df99c29c7a2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:22:19-07:00",
+          "message": "docs(motion): rank work against delivered interactions\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7e7ebfd9243924d6d9b0087798a1c8fc9aad23d7",
