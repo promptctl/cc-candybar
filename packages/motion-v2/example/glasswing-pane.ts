@@ -14,10 +14,10 @@ const outer = [0, 0, 4, 0, 4, 4, 0, 4];
 const inner = [1, 1, 3, 1, 3, 3, 1, 3];
 const ledge = [0, 0, 1, 0, 1, 2, 2, 2, 3, 2, 3, 4, 0, 4];
 
-function packedRegion<F extends symbol>(
+export function packedRegion<F extends symbol>(
   frame: F,
   at: (x: number, y: number) => Point<NoInfer<F>>,
-  contours: ReadonlyArray<ReadonlyArray<number>>,
+  contours: ReadonlyArray<readonly number[]>,
   reverse: boolean,
 ) {
   const lengths = contours.map((loop) => loop.length);
@@ -48,6 +48,14 @@ function packedRegion<F extends symbol>(
   return captured;
 }
 
+export function hollowPane<F extends symbol>(
+  frame: F,
+  at: (x: number, y: number) => Point<NoInfer<F>>,
+  reverse: boolean,
+) {
+  return packedRegion(frame, at, [outer, inner], reverse);
+}
+
 export function pane<F extends symbol>(
   frame: F,
   { reverse = false, offset = 0, scale = 1 } = {},
@@ -55,7 +63,7 @@ export function pane<F extends symbol>(
   const placement = materialFrame({ frame, x: offset, y: offset }, 1 / scale);
   const at = (x: number, y: number) =>
     placement.material(placement.local(x, y));
-  const shape = packedRegion(frame, at, [outer, inner], reverse);
+  const shape = hollowPane(frame, at, reverse);
   const local = (point: Point<F>) => {
     const { x, y } = placement.metres(point);
     return [x, y] as const;

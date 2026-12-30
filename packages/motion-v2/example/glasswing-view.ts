@@ -1,4 +1,4 @@
-import type { Region } from "@promptctl/candymotion";
+import type { Region, RimEdge } from "@promptctl/candymotion";
 
 export function outline(region: Region<symbol>) {
   return region.contours
@@ -19,6 +19,19 @@ export function mark<T extends keyof SVGElementTagNameMap>(
   for (const [field, value] of Object.entries(fields))
     element.setAttribute(field, String(value));
   return element;
+}
+
+export function drawRim(
+  doc: Document,
+  kind: string,
+  { start, end }: RimEdge<symbol>,
+) {
+  return mark(doc, "line", kind, {
+    x1: start.x,
+    y1: start.y,
+    x2: end.x,
+    y2: end.y,
+  });
 }
 
 // A page can own its controls only after it can render their selected data.
