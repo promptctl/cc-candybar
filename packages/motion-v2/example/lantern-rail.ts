@@ -1,5 +1,6 @@
 import {
   closedPolyline,
+  polyline,
   type PathKnot,
   type Quantity,
 } from "@promptctl/candymotion";
@@ -27,11 +28,16 @@ const knots = [
   at(low, 0, 0),
 ] as const;
 const rail = closedPolyline(frame, knots);
-const doubledSeam = closedPolyline(frame, [
+const closure = Symbol("explicit closure");
+const supplied = [
   ...knots,
-  at(Symbol("explicit closure"), 2, 0),
+  at(closure, 2, 0),
   at(Symbol("duplicate closing row"), 2, 0),
-]);
+] as const;
+const doubledSeam = closedPolyline(frame, supplied);
+const openAfterReturn = polyline(frame, supplied);
+if (openAfterReturn.sample(openAfterReturn.length).span.to !== closure)
+  throw Error("an open route silently reassigned its named terminal knot");
 
 if (rail.length.value !== 14 || doubledSeam.length.value !== 14)
   throw Error("the chosen rectangle must give a 14 m lap");

@@ -110,14 +110,13 @@ function place<F extends Plane, I extends symbol>(
   return pointAlong(span.from, span.to, [into, whole]);
 }
 
-function captureKnots<const F extends Plane, const K extends KnotsIn<F>>(
+function* captureKnots<const F extends Plane, const K extends KnotsIn<F>>(
   frame: F,
   knots: K,
-) {
-  type I = K[number]["id"];
-  const names = new Set<I>();
-  const selected: Array<CapturedKnot<F, I>> = [];
-  for (let i = 0; i < knots.length; i++) {
+): IterableIterator<CapturedKnot<F, K[number]["id"]>> {
+  const names = new Set<K[number]["id"]>();
+  let previous: Coordinates | undefined;
+  for (let i = 0, count = knots.length; i < count; i++) {
     const knot: K[number] | undefined = knots[i];
     if (!knot) throw RangeError("expected an ordered path knot");
     const { id, at } = knot;
@@ -126,11 +125,38 @@ function captureKnots<const F extends Plane, const K extends KnotsIn<F>>(
     names.add(id);
     const point = Object.freeze(capturePoint(frame, at));
     const local = coordinates(point);
-    const previous = selected.at(-1);
-    if (!previous || !samePlace(previous.local, local))
-      selected.push({ id, at: point, local });
+    if (previous && samePlace(previous, local)) continue;
+    previous = local;
+    yield { id, at: point, local };
   }
-  return selected;
+}
+
+// The authored traversal and the seam determine the spans. Distance
+// measurement can consume these in order without retaining the knot list.
+function* pathSections<const F extends Plane, const K extends KnotsIn<F>>(
+  frame: F,
+  knots: K,
+  closed: boolean,
+) {
+  const rows = captureKnots(frame, knots);
+  const opening = rows.next();
+  const following = rows.next();
+  if (opening.done || following.done)
+    throw RangeError("expected a nonempty path span");
+  const first = opening.value;
+  let from = first;
+  let to = following.value;
+  for (const after of rows) {
+    yield { from, to };
+    from = to;
+    to = after;
+  }
+  if (closed && samePlace(first.local, to.local)) {
+    yield { from, to: first };
+    return;
+  }
+  yield { from, to };
+  if (closed) yield { from: to, to: first };
 }
 
 function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
@@ -148,22 +174,11 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
   if (frame === "world" && scale !== 1)
     throw RangeError("world coordinates already use metres");
   const factor = fraction(scale);
-  const selected = captureKnots(frame, knots);
-  const first = selected[0];
-  if (!first || selected.length < 2)
-    throw RangeError("expected a nonempty path span");
-  if (closed) {
-    if (samePlace(first.local, selected.at(-1)!.local)) selected.pop();
-    selected.push(first);
-  }
-
   const spans: Array<Span<F, I>> = [];
-  let from = first;
   let prefix: Ratio = zero;
   let station: Ratio = zero;
   let metres = 0;
-  for (let i = 1; i < selected.length; i++) {
-    const to = selected[i]!;
+  for (const { from, to } of pathSections(frame, knots, closed)) {
     const measured = extent(from.local, to.local, factor);
     if (!Number.isFinite(measured.length) || measured.length <= 0)
       throw RangeError("unrepresentable path span");
@@ -185,7 +200,6 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
         span: Object.freeze({ from: from.id, to: to.id }),
       },
     });
-    from = to;
     prefix = next;
     station = boundary;
     metres = end;
