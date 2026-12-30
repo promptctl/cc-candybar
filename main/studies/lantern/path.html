@@ -1,23 +1,22 @@
-<!-- cc-candybar:page a97e8a1d269183a68b219ce7dcd579a6768a2e30 studies/lantern/crossing.html -->
+<!-- cc-candybar:page bf67583cdb06d143e67536728a38568337c1ec90 studies/lantern/path.html -->
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
-  <title>Lantern Relay · First meeting</title>
+  <title>Lantern Relay · Path sampler</title>
   <style>
     :root {
       color-scheme: dark;
       font:
         16px/1.5 system-ui,
         sans-serif;
-      color: #eaf2ed;
       background: #141917;
-      --brass: #ffc375;
+      color: #eaf2ed;
       --mint: #75e5ca;
-      --muted: #b9c7bc;
-      --seam: #374a42;
-      --surface: #1c2722;
+      --amber: #ffc375;
+      --quiet: #b9c7bc;
+      --line: #374a42;
     }
     * {
       box-sizing: border-box;
@@ -26,153 +25,112 @@
       margin: 0;
     }
     main {
-      max-width: 1050px;
+      max-width: 1010px;
+      padding: 25px clamp(16px, 4vw, 48px) 36px;
       margin: auto;
-      padding: 28px clamp(16px, 4vw, 52px) 40px;
     }
     a {
       color: var(--mint);
     }
     h1 {
-      margin: 18px 0 5px;
-      font-size: clamp(2rem, 5vw, 3.75rem);
+      margin: 18px 0 6px;
+      font-size: clamp(2rem, 5vw, 3.7rem);
       line-height: 1.08;
       letter-spacing: -0.04em;
     }
     p {
       margin: 0;
     }
+    header p,
+    #loading,
+    #status {
+      color: var(--quiet);
+    }
     header p {
-      color: var(--muted);
       margin-bottom: 22px;
-      max-width: 54ch;
+      max-width: 57ch;
     }
     .study {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(235px, 0.39fr);
+      grid-template-columns: minmax(0, 1fr) minmax(245px, 0.45fr);
       gap: 14px;
-      align-items: stretch;
     }
     .diagram,
     .controls {
-      background: var(--surface);
-      border: 1px solid var(--seam);
+      background: #1c2722;
+      border: 1px solid var(--line);
       border-radius: 12px;
+      min-width: 0;
     }
     .diagram {
-      min-width: 0;
       overflow: hidden;
     }
     canvas {
-      display: block;
       width: 100%;
-      height: clamp(195px, 37vw, 295px);
+      height: clamp(190px, 34vw, 300px);
+      display: block;
       background: #101b17;
     }
-    .labels,
-    .timeline {
-      padding: 12px 16px;
-      border-top: 1px solid var(--seam);
-    }
-    .labels {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 18px;
-      font-variant-numeric: tabular-nums;
-    }
-    .parcel {
-      color: var(--mint);
-    }
-    .pickup {
-      color: var(--brass);
-    }
-    .timeline label {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .timeline input {
-      display: block;
-      width: 100%;
-      min-height: 34px;
-      accent-color: var(--mint);
-      margin: 6px 0;
-    }
-    .buttons {
-      display: flex;
+    .marks {
+      padding: 12px 15px;
+      border-top: 1px solid var(--line);
+      display: grid;
       gap: 6px;
-    }
-    .buttons button {
-      flex: 1;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .controls {
-      padding: 15px;
       display: grid;
+      padding: 15px;
+      gap: 8px;
       align-content: start;
-      gap: 10px;
+    }
+    .value-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .value-row input {
+      flex: 1;
+      width: 100%;
       min-width: 0;
     }
-    button,
-    select {
+    input[type="checkbox"] {
+      accent-color: var(--mint);
+    }
+    input[type="number"],
+    select,
+    button {
       min-height: 44px;
       min-width: 0;
+      padding: 6px 9px;
       border: 1px solid #526d60;
       border-radius: 6px;
-      background: #23352d;
       color: inherit;
+      background: #23352d;
       font: inherit;
-      padding: 6px 9px;
-    }
-    button {
-      cursor: pointer;
     }
     button:disabled,
-    select:disabled {
+    select:disabled,
+    input:disabled {
       opacity: 0.55;
-      cursor: default;
     }
     :focus-visible {
       outline: 2px solid var(--mint);
       outline-offset: 2px;
     }
-    button[aria-pressed="true"] {
-      color: var(--mint);
-      border-color: var(--mint);
-    }
-    button[data-at="true"] {
-      border-color: var(--brass);
-    }
-    .reading {
-      padding-top: 10px;
-      border-top: 1px solid var(--seam);
-    }
-    #result {
-      color: var(--brass);
-      font-weight: 650;
-    }
-    #hit-time {
-      display: block;
-      font-size: clamp(1.65rem, 4vw, 2.5rem);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.035em;
-    }
     dl {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+      margin: 8px 0 0;
       display: grid;
       grid-template-columns: 1fr auto;
-      gap: 4px 10px;
-      margin: 7px 0 0;
-      font-size: 0.92rem;
+      gap: 5px 8px;
       font-variant-numeric: tabular-nums;
-    }
-    dl[hidden] {
-      display: none;
     }
     dd {
       margin: 0;
       text-align: right;
-    }
-    #loading {
-      color: var(--muted);
+      color: var(--amber);
     }
     @media (max-width: 650px) {
       main {
@@ -185,68 +143,60 @@
   </style>
   <main>
     <a href="../../studies.html">All studies</a>
-    <header><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
-      <h1>Lantern Relay · First meeting</h1>
+    <header><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/studies/lantern/path.html">
+      <h1>Lantern Relay · Path sampler</h1>
       <p>
-        Follow a parcel and its pickup through one short interval. Compare the
-        positions at the start, at the first meeting, and at the end.
+        Measure from the start of the rail to place an inspection mark and find
+        its bearing. Compare the two sides of the corner.
       </p>
     </header>
     <div class="study">
       <div class="diagram">
         <canvas
           role="img"
-          aria-label="Positions of the parcel and pickup on a metre grid"
+          aria-label="The rail, sampled point and outgoing bearing"
         ></canvas>
-        <div class="labels">
-          <span class="parcel"
-            >A · Parcel <output id="parcel-x">—</output></span
-          >
-          <span class="pickup"
-            >B · Pickup <output id="pickup-x">—</output></span
-          >
-        </div>
-        <div class="timeline">
-          <label for="time"
-            >Sample time <output id="sample-time" for="time">—</output></label
-          >
-          <input
-            id="time"
-            type="range"
-            min="0"
-            max="100"
-            value="0"
-            step="any"
-            disabled
-          />
-          <div class="buttons">
-            <button type="button" id="start" disabled>Start</button>
-            <button type="button" id="meeting" disabled>Meeting</button>
-            <button type="button" id="end" disabled>End</button>
-          </div>
+        <div class="marks">
+          <button data-distance="0" type="button" disabled>Start</button>
+          <button data-distance="0.5" type="button" disabled>0.5 m</button>
+          <button data-distance="1.5" type="button" disabled>1.5 m</button>
+          <button data-distance="corner" type="button" disabled>Corner</button>
+          <button data-distance="2.5" type="button" disabled>2.5 m</button>
+          <button data-distance="end" type="button" disabled>End</button>
         </div>
       </div>
       <div class="controls">
-        <p id="loading" role="status">Loading the crossing study…</p>
-        <label for="trial">Motion</label>
-        <select id="trial" disabled></select>
-        <button type="button" id="reverse" aria-pressed="false" disabled>
-          Reverse query order
-        </button>
-        <div class="reading" aria-live="polite">
-          <p id="result">—</p>
-          <output id="hit-time" for="trial">—</output>
-          <dl id="witnesses" hidden>
-            <dt class="parcel">Parcel local (x, y)</dt>
-            <dd id="parcel-witness">—</dd>
-            <dt class="pickup">Pickup local (x, y)</dt>
-            <dd id="pickup-witness">—</dd>
-          </dl>
+        <p id="loading" role="status">Loading the path sampler…</p>
+        <label for="distance">Distance along rail</label>
+        <div class="value-row">
+          <input id="distance" type="number" step="any" value="0.5" disabled />
+          m
         </div>
+        <label for="scale">Metres per frame unit</label>
+        <select id="scale" disabled>
+          <option value="0.5">0.5 m</option>
+          <option value="1" selected>1 m</option>
+          <option value="2">2 m</option>
+        </select>
+        <label
+          ><input type="checkbox" id="duplicate" disabled /> Duplicate the
+          corner knot</label
+        >
+        <dl>
+          <dt>Rail length</dt>
+          <dd id="length">—</dd>
+          <dt>Position (frame units)</dt>
+          <dd id="position">—</dd>
+          <dt>Bearing (x, y)</dt>
+          <dd id="tangent">—</dd>
+          <dt>Source span</dt>
+          <dd id="span">—</dd>
+        </dl>
+        <p id="status" role="status"></p>
       </div>
     </div>
   </main>
-  <script type="module" src="./app/lantern-crossing-view.js?v=a97e8a1d2691"></script>
+  <script type="module" src="./app/lantern-path-view.js?v=bf67583cdb06"></script>
 <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.
@@ -256,7 +206,7 @@
   var SITE = SITE_ROOT.slice(0, -1);
   var MANIFEST_URL = "/cc-candybar/versions.json";
   var INDEX_URL = "/cc-candybar/_versions/";
-  var CURRENT = "pr-1405";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";

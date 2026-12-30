@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1405",
-      "ref": "refs/pull/1405/merge",
-      "sha": "a97e8a1d269183a68b219ce7dcd579a6768a2e30",
-      "timestamp": "2026-12-30T19:25:04.021Z",
-      "commits": [
-        {
-          "sha": "a97e8a1d269183a68b219ce7dcd579a6768a2e30",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T19:21:04Z",
-          "message": "Merge 5fa09b28c60997dd9895411d0e5f64455f21ae56 into 92cfefd85e9fdfcf2a145a8b116a47478d349a8c\n"
-        },
-        {
-          "sha": "5fa09b28c60997dd9895411d0e5f64455f21ae56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:19:40-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-path\n"
-        },
-        {
-          "sha": "b04471005e4d9a5f841a08983eb5047449bd1a50",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:11:24-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-path\n"
-        },
-        {
-          "sha": "f51f867464cc62aa72102f49f31c2f6a33ce6263",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:05:02-07:00",
-          "message": "fix(motion): refuse explicit nonnumeric path scale\n"
-        },
-        {
-          "sha": "15aa8438297099bd8a68fc96c92acc542cc0c075",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:58:03-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-path\n"
-        },
-        {
-          "sha": "5276062e6991368e6672651738094f088285bae2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:58:02-07:00",
-          "message": "refactor(motion): capture each measured path knot once\n"
-        },
-        {
-          "sha": "430b0fd2adc6a15d8e0e834bebbbbe563fe336c8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:54:29-07:00",
-          "message": "refactor(motion): share exact placement along a span\n"
-        },
-        {
-          "sha": "e03629479ca20299b21a83530a1e9264c9bf8ec4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:48:59-07:00",
-          "message": "feat(motion): sample an authored path by travelled distance\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "92cfefd85e9fdfcf2a145a8b116a47478d349a8c",
-      "timestamp": "2026-12-30T19:23:08.782Z",
+      "sha": "bf67583cdb06d143e67536728a38568337c1ec90",
+      "timestamp": "2026-12-30T19:31:58.896Z",
       "commits": [
         {
-          "sha": "92cfefd85e9fdfcf2a145a8b116a47478d349a8c",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T19:19:15Z",
-          "message": "chore(release): set `package.json` to 1.417.0\n\n## [1.417.0](https://github.com/promptctl/cc-candybar/compare/v1.416.0...v1.417.0) (2026-12-30)\n\n### Features\n\n* **motion:** steer live Glasswing pieces toward accepted goals ([#1404](https://github.com/promptctl/cc-candybar/issues/1404)) ([1c805db](https://github.com/promptctl/cc-candybar/commit/1c805db340bea95cd58fce6998d5c8b114a6cf1e))\n"
+          "sha": "bf67583cdb06d143e67536728a38568337c1ec90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T12:28:34-07:00",
+          "message": "feat(motion): sample an authored path by travelled distance (#1405)\n\n* feat(motion): sample an authored path by travelled distance\n\n* refactor(motion): share exact placement along a span\n\n* refactor(motion): capture each measured path knot once\n\n* fix(motion): refuse explicit nonnumeric path scale"
         }
       ]
     },
