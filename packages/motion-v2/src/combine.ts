@@ -8,7 +8,7 @@ import {
   onWall,
   segmentMeeting,
 } from "./planar.js";
-import { locate, Region, rimEdges, type RimEdge } from "./region.js";
+import { locate, mappedRim, Region, type RimEdge } from "./region.js";
 
 type Operand = "left" | "right";
 
@@ -70,10 +70,17 @@ function walls<R extends symbol>(
   region: Region<R>,
   intern: Intern<R>,
 ): ReadonlyArray<Wall<R>> {
-  return Array.from(rimEdges(region), (edge) => ({
-    origin: Object.freeze({ operand, region, edge: Object.freeze(edge) }),
-    split: new Set([intern(edge.start), intern(edge.end)]),
-  }));
+  return Array.from(
+    mappedRim(region, (point) => ({ point, vertex: intern(point) })),
+    ({ start, end }) => ({
+      origin: Object.freeze({
+        operand,
+        region,
+        edge: Object.freeze({ start: start.point, end: end.point }),
+      }),
+      split: new Set([start.vertex, end.vertex]),
+    }),
+  );
 }
 
 function splitMeeting<R extends symbol>(
@@ -200,31 +207,36 @@ function correspondence<R extends symbol>(
       }),
     ),
   );
+  function* covering(
+    at: Point<R>,
+    accepts?: (span: CombinedRim<R>) => boolean,
+  ) {
+    for (const span of rim)
+      if ((!accepts || accepts(span)) && onWall(span.start, span.end, at))
+        yield span;
+  }
+
   return Object.freeze({
     region,
     rim,
     originsAt(point: Point<R>) {
       const at = Object.freeze(capturePoint(region.representation, point));
       const seen = new Set<RimOrigin<R>>();
-      for (const { start, end, origins } of rim)
-        if (onWall(start, end, at))
-          for (const origin of origins) seen.add(origin);
+      for (const { origins } of covering(at))
+        for (const origin of origins) seen.add(origin);
       return Object.freeze(
         Array.from(seen, (origin) => Object.freeze({ ...origin, at })),
       );
     },
     survivors(operand: Operand, source: Region<R>, point: Point<R>) {
       const at = capturePoint(region.representation, point);
-      return Object.freeze(
-        rim.filter(
-          ({ start, end, origins }) =>
-            onWall(start, end, at) &&
-            origins.some(
-              (origin) =>
-                origin.operand === operand && origin.region === source,
-            ),
+      return Object.freeze([
+        ...covering(at, ({ origins }) =>
+          origins.some(
+            (origin) => origin.operand === operand && origin.region === source,
+          ),
         ),
-      );
+      ]);
     },
   });
 }

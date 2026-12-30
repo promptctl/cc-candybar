@@ -1,6 +1,6 @@
 import { area, intersectRegions } from "@promptctl/candymotion";
 import { pairs, panePair } from "./glasswing-combine.js";
-import { mark, outline, showControls } from "./glasswing-view.js";
+import { drawRim, mark, outline, showControls } from "./glasswing-view.js";
 
 function mount(doc: Document) {
   const frame = Symbol("combined glass");
@@ -39,14 +39,7 @@ function mount(doc: Document) {
       : "No retained rim at the mark.";
     const notes: SVGElement[] = [];
     for (const { edge, operand } of origins)
-      notes.push(
-        mark(doc, "line", "source " + operand, {
-          x1: edge.start.x,
-          y1: edge.start.y,
-          x2: edge.end.x,
-          y2: edge.end.y,
-        }),
-      );
+      notes.push(drawRim(doc, "source " + operand, edge));
     notes.push(
       mark(doc, "circle", "printer", { cx: point.x, cy: point.y, r: 0.085 }),
     );

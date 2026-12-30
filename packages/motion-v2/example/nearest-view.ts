@@ -1,6 +1,6 @@
 import { nearest } from "@promptctl/candymotion";
 import { pane, probes } from "./glasswing-pane.js";
-import { mark, outline, showControls } from "./glasswing-view.js";
+import { drawRim, mark, outline, showControls } from "./glasswing-view.js";
 
 function drawStudy(doc: Document) {
   const frame = Symbol("glasswing pane");
@@ -28,16 +28,7 @@ function drawStudy(doc: Document) {
     const query = glass.at(p.x, p.y);
     const reading = nearest(glass.shape, query);
     const walls = reading.points.flatMap((hit) => hit.edges);
-    rims.replaceChildren(
-      ...walls.map(({ start, end }) =>
-        mark(doc, "line", "segment", {
-          x1: start.x,
-          y1: start.y,
-          x2: end.x,
-          y2: end.y,
-        }),
-      ),
-    );
+    rims.replaceChildren(...walls.map((wall) => drawRim(doc, "segment", wall)));
     distances.replaceChildren(
       ...reading.points.map(({ x, y }) =>
         mark(doc, "line", "guide", { x1: query.x, y1: query.y, x2: x, y2: y }),

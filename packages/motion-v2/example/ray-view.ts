@@ -1,6 +1,6 @@
 import { firstExit } from "@promptctl/candymotion";
 import { pane, shoulder } from "./glasswing-pane.js";
-import { mark, outline, showControls } from "./glasswing-view.js";
+import { drawRim, mark, outline, showControls } from "./glasswing-view.js";
 
 const paths = [
   { label: "Through the aperture", x: 0.25, y: 2, direction: [1, 0] },
@@ -49,15 +49,8 @@ function mount(doc: Document) {
       mark(doc, "circle", "probe", { cx: x, cy: y, r: 0.075 }),
     ];
     if (hit) {
-      for (const { start, end } of hit.point.edges)
-        elements.push(
-          mark(doc, "line", "rim", {
-            x1: start.x,
-            y1: start.y,
-            x2: end.x,
-            y2: end.y,
-          }),
-        );
+      for (const wall of hit.point.edges)
+        elements.push(drawRim(doc, "rim", wall));
       elements.push(
         mark(doc, "circle", "exit", { cx: end.x, cy: end.y, r: 0.085 }),
       );
