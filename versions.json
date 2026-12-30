@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1386",
+      "ref": "refs/pull/1386/merge",
+      "sha": "78b6e62ec56f97c92b93c3ef40554137862e4258",
+      "timestamp": "2026-12-30T09:59:31.105Z",
+      "commits": [
+        {
+          "sha": "78b6e62ec56f97c92b93c3ef40554137862e4258",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:57:14-07:00",
+          "message": "Merge d8a1a50c9b1ce4281d978eea9f33d0610891b435 into b9e01fcd96e987b419ee5ab77d2271c260bfe7a4\n"
+        },
+        {
+          "sha": "d8a1a50c9b1ce4281d978eea9f33d0610891b435",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:56:39-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/field-pose\n"
+        },
+        {
+          "sha": "62cb1dc63ca95b29a96e6eff8bdeaa82921aec92",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:56:38-07:00",
+          "message": "refactor(motion): share the simulation tick boundary with field readers\n"
+        },
+        {
+          "sha": "49a77429aeda5593c3ebb86ee3ed51fcc4c151aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:54:54-07:00",
+          "message": "refactor(motion): share timed field sampling across light and wind\n"
+        },
+        {
+          "sha": "4bf1e0b4c1d11f1e4dfc0ab90b46d265e9646e2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:52:51-07:00",
+          "message": "feat(motion): sample moving sources at an explicit simulation instant\n"
+        },
+        {
+          "sha": "2bc3fb28f7d718cd382555dc8c0e98460344ea58",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:48:54-07:00",
+          "message": "refactor(motion): rotate offsets and headings from one captured pose\n"
+        },
+        {
+          "sha": "8d5559ecd5633aa263c6a9c0a1e58137f0ddcf8c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:46:29-07:00",
+          "message": "refactor(motion): share physical point capture across authors\n"
+        },
+        {
+          "sha": "6fcbe206b1e888493fa859e1490f5a8ebd668a0d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:43:50-07:00",
+          "message": "feat(motion): place a directional source at a live frame offset\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "b9e01fcd96e987b419ee5ab77d2271c260bfe7a4",
