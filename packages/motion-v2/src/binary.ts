@@ -54,19 +54,22 @@ export function ratio(n: bigint, d: bigint) {
   return n < 0n ? -rounded(-n, d, 1) : rounded(n, d, 1);
 }
 
-// The numerator may exceed binary64 before division. All finite doubles
-// have an exact integer representation in units of the smallest subnormal.
+// Sum in a common integer grid so neither intermediate overflow nor
+// cancellation against the initial value can erase the result.
 export function scaledSum(
   terms: readonly number[],
   divisor: number,
   initial: number,
 ) {
+  let shift = Math.max(bits(initial), bits(divisor));
+  for (const term of terms) shift = Math.max(shift, bits(term));
   let sum = 0n;
-  for (const term of terms) sum += integer(term, 1074);
-  const factor = integer(divisor, 1074);
+  for (const term of terms) sum += integer(term, shift);
+  const factor = integer(divisor, shift);
+  const grid = BigInt(shift);
   return ratio(
-    (sum << 1074n) + integer(initial, 1074) * factor,
-    factor << 1074n,
+    (sum << grid) + integer(initial, shift) * factor,
+    factor << grid,
   );
 }
 

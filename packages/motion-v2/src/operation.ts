@@ -19,6 +19,14 @@ export type Projection<D extends Declarations, P, I> = (
   ...values: Inputs<D, P>
 ) => I;
 
+// Discard a proposal that cannot be completed in this call. Observe a
+// rejected async provider's error even though it cannot publish a result.
+export function completed(result: unknown) {
+  if (result === undefined) return;
+  void Promise.resolve(result).catch(() => undefined);
+  throw TypeError("expected synchronous completion");
+}
+
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs
 // each use with its reading. No provider object is needed during evaluation.
 export function readings<U, Args extends unknown[]>(uses: readonly U[]) {

@@ -13,5 +13,11 @@ export function total(terms: number[], divisor = 1, initial = 0) {
   }
   const combined = sum + correction;
   const result = initial + combined / divisor;
-  return Number.isFinite(result) ? result : scaledSum(terms, divisor, initial);
+  // Rounding the change separately can erase the remaining motion when
+  // the impulse opposes the accepted velocity.
+  const opposes =
+    combined !== 0 && initial !== 0 && combined < 0 !== initial < 0;
+  return Number.isFinite(result) && !opposes
+    ? result
+    : scaledSum(terms, divisor, initial);
 }

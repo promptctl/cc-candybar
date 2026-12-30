@@ -32,18 +32,27 @@ function check(f: Flight, n: number, x: number, vx: number) {
   close(f.get(id)!.x, x);
   close(f.velocity(id)!.xPerSecond, vx);
 }
-type Trial = "one" | "two" | "relative" | "large" | "reverse velocity";
+type Trial =
+  | "one"
+  | "two"
+  | "relative"
+  | "large"
+  | "reverse velocity"
+  | "residual";
 interface Reading {
   a: Flight;
   b: Flight;
 }
-function pulse({ a, b }: Reading, relative: boolean, impulse: number) {
+function pulse({ a, b }: Reading, mode: Trial, impulse: number) {
   const pairs: GrainImpulse[] = [];
   neighbors(b).between(a, radius, (to, from) => {
     // The sign depends on the velocities before any pair acts.
-    const x = relative
-      ? 0.5 * (b.velocity(from)!.xPerSecond - a.velocity(to)!.xPerSecond)
-      : impulse;
+    const x =
+      mode === "relative"
+        ? 0.5 * (b.velocity(from)!.xPerSecond - a.velocity(to)!.xPerSecond)
+        : mode === "residual" && from === b.member(8)
+          ? 1
+          : impulse;
     pairs.push({ from, to, unit: "N s", frame: "world", x, y: 0 });
   });
   return pairs;
@@ -52,8 +61,9 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
   const w = createTimedWorld(Symbol(), step);
   const relative = mode === "relative";
   const reverseVelocity = mode === "reverse velocity";
+  const residual = mode === "residual";
   const large = mode === "large" || reverseVelocity;
-  const impulse = large ? Number.MAX_VALUE : 0.6;
+  const impulse = large ? Number.MAX_VALUE : residual ? 1e20 : 0.6;
   const calls: string[] = [];
   const law = constant(0);
   function owner(side: string, kg: number) {
@@ -78,7 +88,7 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
     );
   }
   const [a, , to] = owner("a", mode === "large" ? impulse : relative ? 3 : 1),
-    [b, birth, from] = owner("b", large ? impulse : 2);
+    [b, birth, from] = owner("b", large || residual ? impulse : 2);
   const read = () => ({ a: result(w.read(a)), b: result(w.read(b)) });
   const due = result(w.install({ id: Symbol(), initial: 1 }));
   const right = relative ? 15 / 16 : 0.5;
@@ -91,7 +101,7 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
   result(
     w.set(a, {
       kind: "emit",
-      grains: [seed(7, 0, reverseVelocity ? -impulse : 0)],
+      grains: [seed(7, 0, reverseVelocity || residual ? -impulse : 0)],
     }),
   );
   result(
@@ -104,7 +114,7 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
           d.transferEach(
             { from, to },
             supply,
-            (pair: Reading) => pulse(pair, relative, impulse),
+            (pair: Reading) => pulse(pair, mode, impulse),
             ["a", "b", "due"],
             {
               a: accepted(a, (f) => f, Object.is),
@@ -220,6 +230,19 @@ function trial(mode: Trial, reverse: boolean, fail?: "a" | "b" | "late") {
     check(after.b, 7, 1.0125, 0.75);
     check(after.b, 8, -1.0125, -0.75);
     check(after.b, 9, 0.9, -1);
+  } else if (residual) {
+    receipts(
+      first.transfers,
+      new Map([
+        [7, impulse],
+        [8, 1],
+      ]),
+    );
+    check(after.a, 7, 0.1, 1);
+    check(after.b, 7, 0.4, -1);
+    check(after.b, 8, -0.5, -1e-20);
+    if (after.b.velocity(after.b.member(8)!)!.xPerSecond !== -1 / impulse)
+      throw Error("missing reciprocal residual");
   } else if (large) {
     receipts(
       first.transfers,
@@ -290,6 +313,7 @@ for (const mode of [
   "relative",
   "large",
   "reverse velocity",
+  "residual",
 ] as const) {
   const expected = trial(mode, false);
   for (const reason of ["a", "b", "late"] as const) {

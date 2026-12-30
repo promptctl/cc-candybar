@@ -1,10 +1,6 @@
 import { PackedGrains, type GrainRows } from "./grain-rows.js";
-import {
-  completed,
-  traverse,
-  type Positions,
-  type Visit,
-} from "./positions.js";
+import { traverse, type Positions, type Visit } from "./positions.js";
+import { completed } from "./operation.js";
 import { whole } from "./output.js";
 import type { TimedEdit } from "./edit.js";
 import { ownedOutput } from "./owned-output.js";

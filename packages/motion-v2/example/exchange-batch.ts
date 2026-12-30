@@ -29,8 +29,12 @@ function* dispense({ open, tick }: { open: boolean; tick: number }) {
 
 let calls = 0;
 const meter: Receiver<Flow<Dose>, number[]> = {
+  // @ts-expect-error A provider must complete validation in the proposal.
   validateExternal(flow) {
     if (flow.direction !== "credit") throw Error("external supply adds volume");
+    if (flow.amount[0] === 99)
+      return Promise.reject(Error("unavailable validator"));
+    return undefined;
   },
   receive(batch) {
     calls++;
@@ -74,6 +78,16 @@ const rejected = w.edit((d) =>
 );
 if (rejected.accepted || w.revision !== initialRevision || flask.read() !== 0)
   throw Error("an invalid external input entered the queue");
+const delayed = w.edit((d) =>
+  d.submit(
+    flask.port,
+    "delayed",
+    { direction: "credit", amount: [99, 0] },
+    captureFlow,
+  ),
+);
+if (delayed.accepted || w.revision !== initialRevision)
+  throw Error("asynchronous validation authorized a submission");
 result(
   w.edit((d) => {
     d.transferEach(
@@ -147,7 +161,33 @@ result(
     ),
   ),
 );
-const refill = w.time.advance(1);
+const [sender] = result(
+  w.edit(
+    (d) =>
+      [
+        d.contribute(
+          flask.port,
+          { source: "delayed", decide: () => "once" },
+          (): Flow<Dose> => ({ direction: "credit", amount: [99, 0] }),
+          [0],
+          [accepted(ready)],
+          (open) => open,
+          captureFlow,
+        ),
+      ] as const,
+  ),
+);
+const notYet = w.time.advance(1);
+if (
+  notYet.accepted ||
+  notYet.transfers.length ||
+  flask.read() !== 10 ||
+  w.time.backlog !== 1
+)
+  throw Error("asynchronous validation authorized a contribution");
+await Promise.resolve();
+result(w.withdraw(sender));
+const refill = w.time.elapse(ms(0));
 result(refill);
 if (refill.transfers.length !== 1 || flask.read() !== 12)
   throw Error("a valid external input did not arrive");

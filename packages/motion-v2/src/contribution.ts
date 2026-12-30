@@ -18,6 +18,7 @@ import type {
   SubmissionKey as Key,
 } from "./description.js";
 import { hold, isScalar, type Capture } from "./values.js";
+import { completed } from "./operation.js";
 
 export interface Flow<Q> {
   readonly direction: "debit" | "credit";
@@ -270,7 +271,7 @@ export function inbox<
 ) {
   const external = get(receiver, "validateExternal");
   function validateExternal(amount: unknown) {
-    external?.call(receiver, amount as Q);
+    if (external) completed(external.call(receiver, amount as Q));
   }
   function input(amount: unknown, direction?: Flow<unknown>["direction"]) {
     if (direction) return { direction, amount };

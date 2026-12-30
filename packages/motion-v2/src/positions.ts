@@ -1,3 +1,5 @@
+import { completed } from "./operation.js";
+
 // One visit per identity. Coordinates are world metres in a single reading.
 export type Visit<K> = (key: K, x: number, y: number) => void;
 // Exclude promises while admitting ordinary inferred void methods.
@@ -6,14 +8,6 @@ export interface Rows<K> {
   readonly visit: (read: Visit<K>) => Complete;
 }
 export type Positions<Id extends symbol> = Rows<Id>;
-
-// Observe a rejected async provider's error. Its caller receives the
-// synchronous refusal and discards the proposal.
-export function completed(result: unknown) {
-  if (result === undefined) return;
-  void Promise.resolve(result).catch(() => undefined);
-  throw TypeError("expected synchronous row operation");
-}
 
 export function traverse<K>(rows: Rows<K>, take: Visit<K>) {
   const seen = new Set<K>();
