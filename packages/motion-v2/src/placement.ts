@@ -85,7 +85,7 @@ export function materialFrame<S extends symbol>(
   function motion(at: Point<S>, pose: RigidMotion): RigidMotion {
     const { x, y, angle, vx, vy, spin } = pose;
     const arm = rotated(metres(at), rotation(angle));
-    const velocity = carried({ vx, vy, spin }, arm);
+    const velocity = velocityAtOffset({ vx, vy, spin }, arm);
     return {
       x: x + arm.x,
       y: y + arm.y,
@@ -203,10 +203,13 @@ export function pointVelocity(
   motion: Motion & (Centre | Orientation<symbol>),
   at: Point<"world" | LocalFrame<symbol>>,
 ): Velocity {
-  return carried(motion, lever(motion, at));
+  return velocityAtOffset(motion, lever(motion, at));
 }
 
-function carried({ spin, vx, vy }: Motion, arm: Centre): Velocity {
+export function velocityAtOffset(
+  { spin, vx, vy }: Motion,
+  arm: Centre,
+): Velocity {
   return {
     frame: "world",
     xPerSecond: vx - spin * arm.y,

@@ -1,7 +1,7 @@
 import { total } from "./total.js";
 import { uses, type Connection, type ConnectionId } from "./connection.js";
 import { Separation } from "./separation.js";
-import { lever } from "./placement.js";
+import { bodyArm, type MassReading } from "./body-mass.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 import { captureQuantity, inUnit, type Point } from "./description.js";
@@ -98,12 +98,15 @@ interface Applied {
   readonly arm: { readonly x: number; readonly y: number };
 }
 type Batch = Partial<Record<"N" | "N s", Applied[]>>;
-interface MotionInput {
+interface BoundLoad<U extends "N" | "N s"> extends Load {
   readonly handle: number;
-  readonly impulse?: Load;
-  readonly force?: Load;
+  readonly unit: U;
 }
-export type Loads = readonly MotionInput[];
+export type Forces = ReadonlyArray<BoundLoad<"N">>;
+export interface Loads {
+  readonly impulses: ReadonlyArray<BoundLoad<"N s">>;
+  readonly forces: Forces;
+}
 
 // Dekker's product split. The operands are bounded by the native
 // range, so splitting a double into two halves cannot overflow. Keep
@@ -119,6 +122,15 @@ function product(terms: number[], a: number, b: number) {
   const low = ah * bh - value + al * bh + ah * bl + al * bl;
   terms.push(value);
   if (low) terms.push(low);
+}
+
+// The force stays in the sampled coordinates. Move only the point about
+// which its resultant moment was measured.
+export function moveForceCentre(force: Forces[number], dx: number, dy: number) {
+  const terms = [force.moment];
+  product(terms, -dx, force.y);
+  product(terms, dy, force.x);
+  return { ...force, moment: finite(total(terms)) };
 }
 
 function resultant(parts: Applied[] | undefined): Load | undefined {
@@ -140,6 +152,7 @@ interface Pose {
   readonly x: number;
   readonly y: number;
   readonly angle: number;
+  readonly mass?: MassReading;
 }
 interface Destinations extends Pick<Roster, "canReceive" | "member"> {
   readonly get: (id: symbol) => Pose | undefined;
@@ -182,7 +195,7 @@ export function command(
       throw RangeError("expected a force on a live connection endpoint");
     release = live.id;
   }
-  const arm = lever(pose, at);
+  const arm = bodyArm(pose, at);
   // Range-check the authored terms, but round just the final result.
   finite(dx);
   finite(dy);
@@ -232,10 +245,13 @@ export function combine(
     if (!perBody) grouped.set(handle, (perBody = {}));
     (perBody[unit] ??= []).push(load);
   }
-  const pushes: Loads = Array.from(grouped, ([handle, parts]) => ({
-    handle,
-    impulse: resultant(parts["N s"]),
-    force: resultant(parts.N),
-  }));
-  return { pushes, releases, applied, splits };
+  const impulses: Array<BoundLoad<"N s">> = [];
+  const forces: Array<BoundLoad<"N">> = [];
+  for (const [handle, parts] of grouped) {
+    const impulse = resultant(parts["N s"]);
+    const force = resultant(parts.N);
+    if (impulse) impulses.push({ handle, unit: "N s", ...impulse });
+    if (force) forces.push({ handle, unit: "N", ...force });
+  }
+  return { pushes: { impulses, forces }, releases, applied, splits };
 }
