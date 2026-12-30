@@ -1999,6 +1999,14 @@ and returns four individual transfers. See `example/rapier-couple.ts`.
 If a later requirement refuses the interval, the next attempt retains
 submitted data and evaluates computed loads from the new starting state.
 
+In `example/rapier-steering-proof.ts`, a reserved seat and a separate
+beacon drive their own moving bodies from the accepted start position.
+Exchanging the goals changes the next steering forces while preserving
+the current momentum. A second trial combines a steering force with a
+pending coil force. Changing the goal after a refused solve gives both
+named receipts on the next accepted interval. Try these controls in
+[Glasswing · Redirect in flight](https://promptctl.github.io/cc-candybar/main/studies/glasswing/steering.html).
+
 ### Contact readings
 
 The editable `assembly` produces an `AssemblyFrame`. Its `contacts` list
