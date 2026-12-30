@@ -851,6 +851,22 @@ An exception partway through refuses the whole interval. In
 `example/exchange-batch.ts` a dispenser reuses a row for separate
 cyan and yellow doses. Ordinary `transfer` sends one premixed tuple.
 
+## Sample a source on a moving support
+
+`directionalSource` captures a point and bearing in world metres or in
+the named body's local frame. `mountedSource` places the point and turns
+the bearing using one supplied pose. It consumes only the pose's
+identity, position and angle. `cone` tests a world probe against a strict
+cosine cutoff. A downstream law can use `unitBearing` when it needs a
+unit vector from the source.
+
+`sampleField` takes a world point and an explicit simulation tick.
+`example/timed-source.ts` schedules a source change with the simulation
+clock. `example/rapier-source.ts` reads a moving arm at the accepted start
+and solved end of an interval. A refused solve leaves the previous
+reading available for observation. The same `Field` contract serves
+irradiance in `example/sunshine.ts` and speed in `example/drag.ts`.
+
 ## Report a solved exchange
 
 A joint solver that has already integrated an impulse returns its outputs

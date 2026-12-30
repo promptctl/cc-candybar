@@ -1,20 +1,27 @@
-import type { Operation, Point, Quantity, Tick } from "@promptctl/candymotion";
+import {
+  sampleField,
+  type Field,
+  type Operation,
+  type Point,
+  type Quantity,
+  type Tick,
+} from "@promptctl/candymotion";
 
 export type { Tick };
 export type Speed = Quantity<"m/s">;
-export type Sample = (at: Point<"world">, time: Tick) => Speed;
-export type Air = { readonly sample: Sample };
-export type Motion = {
+export type Air = Field<Speed>;
+export type Sample = Air["sample"];
+export interface Motion {
   readonly position: Point<"world">;
   readonly velocity: Speed;
-};
+}
 export type Impulse = Quantity<"N s">;
-type Inputs = {
+interface Inputs {
   readonly motion: Motion;
   readonly wind: Air;
   readonly time: Tick;
   readonly duration: Quantity<"simulation s">;
-};
+}
 
 // Horizontal drag with coefficient 1 kg/s.
 export const drag: Operation<Inputs, Impulse> = ({
@@ -25,6 +32,6 @@ export const drag: Operation<Inputs, Impulse> = ({
 }) => ({
   unit: "N s",
   value:
-    (wind.sample(motion.position, time).value - motion.velocity.value) *
+    (sampleField(wind, motion.position, time).value - motion.velocity.value) *
     duration.value,
 });
