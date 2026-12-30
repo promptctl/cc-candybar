@@ -123,6 +123,7 @@ result(grains.dispose());
   files.push("consumer.ts");
   const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
   const browser = [
+    "example/assignment-view.ts",
     "example/combine-view.ts",
     "example/footprint-view.ts",
     "example/glasswing-view.ts",
