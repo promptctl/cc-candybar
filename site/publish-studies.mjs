@@ -1,13 +1,14 @@
 // Assemble the browser experiments *after* the portable guide and the
 // statusline explorer have been built into the version directory.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
-import { versionAssets, revision, tag } from "./asset-version.mjs";
+import { deployment, pageStamp, versionAssets, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
+import { buildStudyClients } from "./study-clients.mjs";
 import { studyPage } from "./documents.mjs";
-import { studies, checkStudies, comparisonFiles } from "./studies.mjs";
+import { studies, studyFile, checkStudies, comparisonFiles } from "./studies.mjs";
 
 const destination = process.argv[2];
 if (!destination || process.argv.length !== 3) throw new Error("Usage: node site/publish-studies.mjs <version>");
@@ -22,7 +23,7 @@ const entries = groups.flatMap(section => section.entries);
 // Place each additional artifact once even if it has multiple deep links.
 const copies = new Map();
 for (const { artifact, href } of entries)
-  if (artifact) copies.set(href.split(/[?#]/)[0], artifact);
+  if (artifact) copies.set(studyFile(href), artifact);
 for (const file of comparisonFiles)
   copies.set("studies/interactions/" + file, "packages/motion-v2/example/installed-study/" + file);
 
@@ -33,18 +34,7 @@ run("npm", "--prefix", "packages/motion-v2", "run", "study");
 for (const [suite, directory] of [["demo", "studies/examples/app"], ["study", "studies/interactions/build"]])
   run("npm", "--prefix", "packages/motion-v2", "run", suite + ":bundle", "--",
     "--minify", "--outdir=" + output(directory));
-// Bundle catalogue-owned clients alongside their pages. Clients sharing a
-// destination directory can also share content-addressed dependencies.
-const clients = new Map();
-for (const entry of entries) {
-  if (!("entryPoint" in entry)) continue;
-  const folder = path.posix.dirname(entry.href.split(/[?#]/)[0]);
-  const outdir = output(path.posix.join(folder, "app"));
-  if (!clients.has(outdir)) clients.set(outdir, new Set());
-  clients.get(outdir).add(entry.entryPoint);
-}
-for (const [outdir, entryPoints] of clients)
-  await build({ entryPoints: [...entryPoints], outdir, bundle: true, splitting: true, format: "esm", minify: true });
+await buildStudyClients(root, entries);
 
 run(process.execPath, "docs/design/probes/split-star/build.mjs", output("split-star.html"));
 run("npm", "--prefix", "docs/design/probes/salva", "run", "build");
@@ -72,6 +62,12 @@ for (const [name, source] of copies) {
 
 const template = readFileSync("site/layout.html", "utf8");
 writeFileSync(output("studies.html"), studyPage(template, tag, groups, "./"));
+// Only the assembled version contains every producer's HTML, including
+// the explorer and the self-contained probes. Leave the portable guide alone.
+if (deployment) {
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }))
+    if (file.endsWith(".html")) writeFileSync(output(file), pageStamp(file, deployment) + read(file));
+}
 const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.html"], { encoding: "utf8" });
-checkStudies(entries, tracked.split("\0"), read, revision);
+checkStudies(entries, tracked.split("\0"), read, deployment);
 console.log(`Checked ${entries.length} public studies and demos in ${root}`);

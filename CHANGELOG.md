@@ -1,3 +1,9 @@
+## [1.410.1](https://github.com/promptctl/cc-candybar/compare/v1.410.0...v1.410.1) (2026-12-30)
+
+### Bug Fixes
+
+* **site:** verify the deployment and filename of each public study ([#1395](https://github.com/promptctl/cc-candybar/issues/1395)) ([64bc582](https://github.com/promptctl/cc-candybar/commit/64bc582a33918c004f641fa1bbe8ce547a132968))
+
 ## [1.410.0](https://github.com/promptctl/cc-candybar/compare/v1.409.0...v1.410.0) (2026-12-30)
 
 ### Features
