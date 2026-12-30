@@ -6,6 +6,7 @@ import {
   proposeDamage,
   regionId,
   whole,
+  type DamageHistory,
   type DamageLaw,
 } from "@promptctl/candymotion";
 import { actuation, captureLoad } from "@promptctl/candymotion/rapier";
@@ -31,7 +32,6 @@ function checkReceipt(early: boolean) {
   const centre = { frame: { local: id }, x: 0, y: 0 };
   const issued = actuation(force(id, centre, tap.load.value));
   const proposed = proposeDamage(initial, tap, law)!;
-  let sawReceipt = false;
   function attach() {
     return result(
       w.edit((draft) => {
@@ -39,29 +39,29 @@ function checkReceipt(early: boolean) {
           { id: Symbol("receipt-scoped wear"), initial },
           { exact: (value) => value },
         );
+        const receipt = draft.install({
+          id: Symbol("observed receipt"),
+          initial: false,
+        });
         draft.evolve(
-          [whole(history, Object.is)],
+          [whole(history, Object.is), whole(receipt, Object.is)],
           {
-            initial: undefined,
+            initial,
+            capture: (value: DamageHistory) => value,
             continuation: "exact",
-            evolve(_previous, applied: boolean, interval) {
-              sawReceipt ||= applied;
-              return {
-                next: undefined,
-                output: [
-                  applied && interval.end.value === end ? proposed : initial,
-                ],
-                needs: [],
-              };
+            evolve(previous, applied: boolean, interval) {
+              const next =
+                applied && interval.end.value === end ? proposed : previous;
+              return { next, output: [next, applied], needs: [] };
             },
           },
           ["issued tap"],
           { "issued tap": current(state, (frame) => frame.applied(issued)) },
-          (applied) => applied,
+          (applied: boolean) => applied,
         );
-        return [history] as const;
+        return [history, receipt] as const;
       }),
-    )[0];
+    );
   }
 
   const earlyHistory = early ? attach() : undefined;
@@ -86,17 +86,42 @@ function checkReceipt(early: boolean) {
   )
     throw Error("the balanced tap did not reach the real sleeping body");
 
-  const history = earlyHistory ?? attach();
+  const [history, receipt] = earlyHistory ?? attach();
   if (!early) {
     const quiet = w.time.advance(1);
     result(quiet);
     if (quiet.transfers.length !== 0 || !read().applied(issued))
       throw Error("the stale receipt control lost its retained frame");
   }
-  if (!sawReceipt || result(w.read(history)).damage !== (early ? 0.6 : 0))
+  if (
+    !result(w.read(receipt)) ||
+    result(w.read(history)).damage !== (early ? 0.6 : 0)
+  )
     throw Error(
       "the history did not require this interval’s exact applied tap",
     );
+  if (early) {
+    const retained = result(w.read(history));
+    result(
+      w.edit((draft) => {
+        draft.submit(
+          port,
+          "Later independent force",
+          force(id, centre, 1),
+          captureLoad,
+        );
+        draft.submit(port, "Later balance", force(id, centre, -1), captureLoad);
+      }),
+    );
+    const later = w.time.advance(1);
+    result(later);
+    if (
+      later.transfers.length !== 2 ||
+      result(w.read(receipt)) ||
+      result(w.read(history)) !== retained
+    )
+      throw Error("a later independent delivery erased accepted wear");
+  }
   const unavailable = w.checkpoint({
     version: "native tap",
     guarantee: "exact",
