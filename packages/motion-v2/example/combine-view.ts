@@ -17,9 +17,22 @@ function mount(doc: Document) {
   const printer = doc.querySelector<HTMLElement>("#origins")!;
   let reverse = false;
 
-  function prepare() {
+  design.replaceChildren(
+    ...pairs.map(({ key, label }) => {
+      const option = doc.createElement("option");
+      option.textContent = label;
+      option.value = key;
+      return option;
+    }),
+  );
+
+  function capturePanes() {
     const key = pairs.find((choice) => choice.key === design.value)!.key;
-    const input = panePair(frame, key, { reverse });
+    return panePair(frame, key, { reverse });
+  }
+  let input = capturePanes();
+
+  function prepare() {
     const joining = operation.value === "union";
     const reading = joining
       ? undefined
@@ -75,20 +88,17 @@ function mount(doc: Document) {
     samples.replaceChildren(...notes);
   }
 
-  design.replaceChildren(
-    ...pairs.map(({ key, label }) => {
-      const option = doc.createElement("option");
-      option.textContent = label;
-      option.value = key;
-      return option;
-    }),
-  );
-  design.addEventListener("change", render);
+  function replacePanes() {
+    input = capturePanes();
+    render();
+  }
+
+  design.addEventListener("change", replacePanes);
   operation.addEventListener("change", render);
   reorder.addEventListener("click", () => {
     reverse = !reverse;
     reorder.setAttribute("aria-pressed", String(reverse));
-    render();
+    replacePanes();
   });
   showControls(loading, [design, operation, reorder], render);
 }
