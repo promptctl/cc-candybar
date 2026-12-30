@@ -195,6 +195,7 @@ export {
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
 export { reflectAt } from "./reflection.js";
+export { transmit } from "./transmission.js";
 export {
   placedVectorField,
   type LocalVector,
