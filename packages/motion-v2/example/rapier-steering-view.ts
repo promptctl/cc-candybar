@@ -9,10 +9,12 @@ type Lens = "overview" | "closeup";
 function draw(ctx: CanvasRenderingContext2D, lens: Lens, state: Reading) {
   const { sign, beacon } = state;
   const wide = lens === "overview";
-  const centre = wide ? 0 : (sign.x + beacon.x) / 2;
+  const signX = sign?.x ?? beacon?.x ?? 0;
+  const beaconX = beacon?.x ?? signX;
+  const centre = wide ? 0 : (signX + beaconX) / 2;
   const half = wide
-    ? Math.max(2.5, Math.abs(sign.x) * 1.15, Math.abs(beacon.x) * 1.15)
-    : Math.max(0.055, Math.abs(sign.x - beacon.x) * 0.9);
+    ? Math.max(2.5, Math.abs(signX) * 1.15, Math.abs(beaconX) * 1.15)
+    : Math.max(0.055, Math.abs(signX - beaconX) * 0.9);
   const pixel = (x: number) => 625 + 420 * ((x - centre) / half);
 
   ctx.fillStyle = "#0d1920";
@@ -35,8 +37,7 @@ function draw(ctx: CanvasRenderingContext2D, lens: Lens, state: Reading) {
     label: string,
     y: number,
     ink: string,
-    x: number,
-    vx: number,
+    body: Reading["sign"],
     goal?: number,
   ) {
     ctx.fillStyle = "#263942";
@@ -49,6 +50,8 @@ function draw(ctx: CanvasRenderingContext2D, lens: Lens, state: Reading) {
       ctx.fillRect(target - 2, y - 48, 4, 90);
       ctx.fillRect(target, y - 48, 27, 16);
     }
+    if (!body) return;
+    const { x, vx } = body;
     const marker = pixel(x);
     ctx.beginPath();
     ctx.roundRect(marker - 34, y - 24, 68, 48, 9);
@@ -65,8 +68,8 @@ function draw(ctx: CanvasRenderingContext2D, lens: Lens, state: Reading) {
     }
   }
 
-  lane("Sign", 117, "#60e2cd", sign.x, sign.vx, state.signGoal);
-  lane("Beacon", 242, "#ffbf6d", beacon.x, beacon.vx, state.beaconGoal);
+  lane("Sign", 117, "#60e2cd", sign, state.signGoal);
+  lane("Beacon", 242, "#ffbf6d", beacon, state.beaconGoal);
 }
 
 async function mount(doc: Document) {
@@ -137,9 +140,9 @@ async function mount(doc: Document) {
       element(name + "-goal").textContent = String(
         state[`${name}Goal`] ?? "Free",
       );
-      element(name + "-x").textContent = state[name].x.toFixed(5);
+      element(name + "-x").textContent = state[name]?.x.toFixed(5) ?? "—";
       element(name + "-momentum").textContent =
-        state[`${name}Momentum`].toFixed(3);
+        state[`${name}Momentum`]?.toFixed(3) ?? "—";
     }
     element("receipts").textContent = receipts.length
       ? receipts
@@ -202,13 +205,17 @@ async function mount(doc: Document) {
     }
   }
 
+  function pausePlayback() {
+    const active = playing;
+    if (!active) return;
+    pause();
+    status.textContent = "Paused.";
+    finish(active.run.advance(performance.now()));
+  }
+
   play.onclick = () => {
-    if (playing) {
-      const active = playing;
-      pause();
-      status.textContent = "Paused.";
-      finish(active.run.advance(performance.now()));
-    } else {
+    if (playing) pausePlayback();
+    else {
       playing = start();
       status.textContent = "Playing.";
       controls();
@@ -260,9 +267,11 @@ async function mount(doc: Document) {
     finish(result);
   };
   window.addEventListener("pagehide", (event) => {
-    pause();
-    controls();
-    if (!event.persisted) trial.dispose();
+    if (event.persisted) pausePlayback();
+    else {
+      pause();
+      trial.dispose();
+    }
   });
   publish();
   restart.disabled = false;

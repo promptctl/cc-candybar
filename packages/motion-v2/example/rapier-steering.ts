@@ -200,13 +200,20 @@ export function steering(
     booking,
     motor,
   };
+  let publishedSeat: typeof firstSeat | undefined = firstSeat;
   function chosenSeat() {
     const reservation = world.claimAt(piece);
-    if (!reservation.accepted) return undefined;
+    if (!reservation.accepted) {
+      if (reservation.cause === "inactive reference") publishedSeat = undefined;
+      return undefined;
+    }
     const seat = reservation.result?.endpoints.find(
       (end) => end.role === "seat" && end.exclusive,
     )?.endpoint;
-    return [firstSeat, secondSeat].find((candidate) => candidate === seat);
+    publishedSeat = [firstSeat, secondSeat].find(
+      (candidate) => candidate === seat,
+    );
+    return publishedSeat;
   }
   const inactive = (target: object) =>
     ({
@@ -251,17 +258,28 @@ export function steering(
       },
     ),
   );
-  let publishedGoals = { signGoal: goals[0], beaconGoal: goals[1] };
+  // A goal may publish at a deadline between two native intervals.
+  const publishedGoals = new Map<Target, Goal>();
+  const goalWatches = [firstSeat, secondSeat, beaconTarget].map((target) =>
+    result(
+      world.watch(
+        [accepted(target, (reading) => reading.value)],
+        (goal) => goal,
+        ({ result: goal }) => {
+          publishedGoals.set(target, goal);
+        },
+      ),
+    ),
+  );
   function readGoals() {
+    chosenSeat();
     const beacon = world.read(beaconTarget);
-    if (beacon.accepted) {
-      const seat = chosenSeat();
-      publishedGoals = {
-        signGoal: seat && result(world.read(seat)).value,
-        beaconGoal: beacon.result.value,
-      };
-    }
-    return publishedGoals;
+    if (!beacon.accepted && beacon.cause === "inactive reference")
+      publishedGoals.delete(beaconTarget);
+    return {
+      signGoal: publishedSeat && publishedGoals.get(publishedSeat),
+      beaconGoal: publishedGoals.get(beaconTarget),
+    };
   }
 
   let receipts: readonly { source: string; newtons: number }[] = [];
@@ -317,17 +335,16 @@ export function steering(
       return attemptedX;
     },
     read() {
-      const current = publishedFrame;
-      const sign = current.get(signId)!;
-      const beacon = current.get(beaconId)!;
+      const sign = publishedFrame.get(signId);
+      const beacon = publishedFrame.get(beaconId);
       return {
         tick: world.time.tick.value,
         revision: world.revision,
         sign,
         beacon,
         ...readGoals(),
-        signMomentum: mass * sign.vx,
-        beaconMomentum: mass * beacon.vx,
+        signMomentum: sign && mass * sign.vx,
+        beaconMomentum: beacon && mass * beacon.vx,
         steps: cost.steps,
         evaluations: [signEvaluations, beaconEvaluations] as const,
         owed: world.time.backlog,
@@ -364,8 +381,10 @@ export function steering(
         draft.withdraw(old.motor);
         return declareSign(draft, after);
       });
-      if (edited.accepted)
+      if (edited.accepted) {
         signUse = { booking: edited.result[0], motor: edited.result[1] };
+        chosenSeat();
+      }
       return edited;
     },
     retireSignGoal() {
@@ -377,7 +396,10 @@ export function steering(
         draft.withdraw(old.booking);
         draft.withdraw(seat);
       });
-      if (edited.accepted) signUse = undefined;
+      if (edited.accepted) {
+        signUse = undefined;
+        chosenSeat();
+      }
       return edited;
     },
     attemptCoil() {
@@ -393,6 +415,7 @@ export function steering(
     releaseFence,
     dispose() {
       motion.unsubscribe();
+      for (const watch of goalWatches) watch.unsubscribe();
       return world.dispose();
     },
   };

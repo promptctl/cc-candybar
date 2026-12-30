@@ -36,12 +36,26 @@ function near(actual: number, expected: number) {
 function pose({ x, y, angle, vx, vy, spin, sleeping }: Pose<symbol>) {
   return [x, y, angle, vx, vy, spin, sleeping];
 }
+function livePair(trial: ReturnType<typeof steering>) {
+  const reading = trial.read();
+  const { sign, beacon, signMomentum, beaconMomentum } = reading;
+  if (
+    !sign ||
+    !beacon ||
+    signMomentum === undefined ||
+    beaconMomentum === undefined
+  )
+    throw Error("expected two live steering pieces");
+  return { ...reading, sign, beacon, signMomentum, beaconMomentum };
+}
 function snapshot(trial: ReturnType<typeof steering>) {
-  const current = trial.read();
+  const current = livePair(trial);
   return [
     pose(current.sign),
     pose(current.beacon),
     current.tick,
+    current.signGoal,
+    current.beaconGoal,
     current.receipts,
   ];
 }
@@ -107,7 +121,7 @@ function signedForce(
   const first = trial.advance();
   result(first);
   signedForce(first, "Stencil mark", trial.beaconId, 4);
-  near(trial.read().beacon.x, 0.1125);
+  near(livePair(trial).beacon.x, 0.1125);
   result(trial.world.set(mark, outline(-2)));
   const second = trial.advance();
   result(second);
@@ -154,7 +168,7 @@ for (const swap of [false, true]) {
   result(step);
   signedForce(step, signSteering, trial.signId, swap ? -4 : 4);
   signedForce(step, beaconSteering, trial.beaconId, swap ? 4 : -4);
-  const next = trial.read();
+  const next = livePair(trial);
   near(next.sign.x, swap ? 0.0875 : 0.1125);
   near(next.beacon.x, swap ? 0.1125 : 0.0875);
   near(next.signMomentum, swap ? 1.6 : 2.4);
@@ -168,7 +182,7 @@ for (const swap of [false, true]) {
   result(coast);
   if (coast.transfers.some(({ source }) => source === signSteering))
     throw Error("the retired goal still applies a force");
-  const after = trial.read();
+  const after = livePair(trial);
   same(after.sign.vx, next.sign.vx);
   near(after.sign.x, next.sign.x + next.sign.vx / 10);
   result(trial.dispose());
@@ -188,7 +202,7 @@ for (const swap of [false, true]) {
   });
   result(queued);
   result(trial.advance());
-  const after = trial.read();
+  const after = livePair(trial);
   near(after.sign.x, 0.12);
   near(after.beacon.x, 0.08);
   near(after.signMomentum, 2.4);
@@ -204,8 +218,8 @@ for (const swap of [false, true]) {
   result(alternate.world.set(alternate.beaconTarget, { unit: "m", value: 2 }));
   signedForce(trial.advance(), signSteering, trial.signId, 4);
   result(alternate.advance());
-  same(pose(trial.read().sign), pose(alternate.read().sign));
-  if (trial.read().beacon.x === alternate.read().beacon.x)
+  same(pose(livePair(trial).sign), pose(livePair(alternate).sign));
+  if (livePair(trial).beacon.x === livePair(alternate).beacon.x)
     throw Error("the separate beacon did not decide its own force");
   signedForce(trial.advance(), signSteering, trial.signId, -4);
   same(trial.read().signGoal, 0.05);
@@ -264,6 +278,21 @@ for (const swap of [false, true]) {
   if (stale.accepted) throw Error("a command followed the former body name");
   result(trial.advance());
   same(trial.frame().get(fresh)?.vx, 0);
+  const afterReuse = trial.read();
+  same(
+    [afterReuse.sign, afterReuse.signGoal, afterReuse.signMomentum],
+    [undefined, undefined, undefined],
+  );
+  if (!afterReuse.beacon) throw Error("the other piece disappeared");
+  result(trial.world.set(trial.state, { kind: "remove", id: trial.beaconId }));
+  const afterRetirement = trial.read();
+  same(
+    [afterRetirement.beacon, afterRetirement.beaconMomentum],
+    [undefined, undefined],
+  );
+  const continued = trial.advance();
+  result(continued);
+  same(continued.transfers, []);
   result(trial.dispose());
 }
 
@@ -303,7 +332,7 @@ for (const unrelated of [0, 32, 64]) {
   );
   const peer = quiet.advance();
   result(peer);
-  const moved = quiet.read();
+  const moved = livePair(quiet);
   same(
     [
       moved.sign.x,
@@ -347,7 +376,7 @@ for (const unrelated of [0, 32, 64]) {
   result(retry);
   result(clean.attemptCoil());
   result(clean.releaseFence());
-  const accepted = tried.read();
+  const accepted = livePair(tried);
   same(
     [
       accepted.steps - beforeRetry,
@@ -454,8 +483,26 @@ for (const publishFirst of [false, true]) {
   }
   const trial = steering({ ...fork, World: FailingWorld });
   const reference = steering(fork);
-  result(reference.advance());
-  if (publishFirst) result(trial.advance());
+  const boundary = { unit: "simulation tick", value: 1 } as const;
+  for (const branch of [trial, reference]) {
+    if (publishFirst) result(branch.moveBooking());
+    const seat = publishFirst ? branch.secondSeat : branch.firstSeat;
+    result(
+      branch.world.edit((draft) => {
+        draft.at(boundary, "Move reserved seat", seat, () => ({
+          unit: "m" as const,
+          value: -1,
+        }));
+        draft.at(boundary, "Move free beacon", branch.beaconTarget, () => ({
+          unit: "m" as const,
+          value: 3,
+        }));
+      }),
+    );
+  }
+  result(reference.elapse(ms(105)));
+  same([reference.read().signGoal, reference.read().beaconGoal], [-1, 3]);
+  if (publishFirst) result(trial.elapse(ms(100)));
   const declined = trial.elapse(ms(publishFirst ? 105 : 205));
   if (
     declined.accepted ||
