@@ -85,7 +85,11 @@ export function checkStudies(entries, tracked, read, revision) {
       throw new Error(`Unlisted browser page: ${file}. Register it in site/studies.mjs.`);
   }
   const index = read("studies.html");
-  const files = new Set(comparisonFiles.map(name => "studies/interactions/" + name));
+  const files = new Set([
+    ...comparisonFiles.map(name => "studies/interactions/" + name),
+    // Browser console probes are entry points with no importing HTML.
+    ...["screen", "windows", "print"].map(name => `studies/examples/app/rapier-${name}.js`),
+  ]);
   for (const { href } of entries) {
     const link = "./" + href.replaceAll("&", "&amp;");
     if (!index.includes(`<a href="${link}"`)) throw new Error(`Missing study link: ${href}`);

@@ -20,9 +20,8 @@
   const DISTANCE: Record<GraphEdge['kind'], number> = { related: 180, has: 60, clone: 90 };
   const STRENGTH: Record<GraphEdge['kind'], number> = { related: 0.2, has: 0.6, clone: 0.3 };
 
-  // The px the sidebar takes from the right; the graph fills the rest and resizes when this changes.
   // textScale multiplies every label size; 1 is the size the lens was tuned at.
-  let { explorer, right = 470, textScale = 1 }: { explorer: Explorer; right?: number; textScale?: number } = $props();
+  let { explorer, textScale = 1 }: { explorer: Explorer; textScale?: number } = $props();
   let el: HTMLDivElement;
   // Set once mounted; the effects below read it, so they re-run when it appears.
   let graphCore = $state.raw<Core>();
@@ -288,15 +287,13 @@
       updateLabels();
     });
     graphCore = core;
+    const resize = new ResizeObserver(() => core.resize());
+    resize.observe(el);
     return () => {
+      resize.disconnect();
       sim.stop();
       core.destroy();
     };
-  });
-
-  $effect(() => {
-    right;
-    graphCore?.resize();
   });
 
   $effect(() => {
@@ -333,8 +330,8 @@
   });
 </script>
 
-<div class="graph" bind:this={el} style:right="{right}px"></div>
+<div class="graph" bind:this={el}></div>
 
 <style>
-  .graph { position: absolute; top: 0; bottom: 0; left: 0; }
+  .graph { position: absolute; inset: 0; }
 </style>

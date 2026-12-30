@@ -96,7 +96,10 @@ test("the public catalogue refuses unlisted browser pages, missing links and emp
     checkStudies(entries, tracked, contents);
     assert.throws(() => checkStudies(entries, [...tracked, "packages/motion-v2/example/new.html"], contents), /Unlisted browser page/);
     assert.throws(() => checkStudies(entries, tracked, () => "built"), /Missing study link/);
-    for (const file of ["index.html", "studies/interactions/evidence/rigid-controls.json", "studies/interactions/evidence/display.json"])
+    for (const file of [
+      "index.html", "studies/interactions/evidence/rigid-controls.json", "studies/interactions/evidence/display.json",
+      "studies/examples/app/rapier-screen.js", "studies/examples/app/rapier-print.js", "studies/examples/app/rapier-windows.js",
+    ])
       assert.throws(() => checkStudies(entries, tracked, name => name === file ? "" : contents(name)), /Empty study asset/);
   `);
 });

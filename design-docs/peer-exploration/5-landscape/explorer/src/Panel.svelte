@@ -24,5 +24,5 @@
 </aside>
 
 <style>
-  aside { position: absolute; top: 0; right: 0; bottom: 0; width: 470px; overflow: auto; padding: 18px 22px; background: var(--panel); border-left: 1px solid var(--line); }
+  aside { min-width: 0; min-height: 0; overflow: auto; padding: 18px 22px; background: var(--panel); border-left: 1px solid var(--line); }
 </style>

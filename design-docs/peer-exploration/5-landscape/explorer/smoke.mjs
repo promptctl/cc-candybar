@@ -40,6 +40,16 @@ await page.locator('input[type=range]').fill('10');
 await page.mouse.move(520, 470, { steps: 5 });
 await page.waitForTimeout(600);
 await page.screenshot({ path: '/tmp/ccland/shot-7-scale10.png' });
+// A narrow screen keeps the graph controls and the detail panel reachable.
+await page.setViewportSize({ width: 390, height: 844 });
+await page.getByTitle('show the panel').click();
+await page.getByTitle('hide the panel').click();
+await page.getByTitle('show the panel').click();
+await page.getByRole('button', { name: '2×' }).click();
+await page.locator('.bar > input').fill('pyccsl');
+await page.locator('.hits button').first().click();
+const panel = await page.locator('aside').boundingBox();
+if (!panel || panel.x < 0 || panel.x + panel.width > 390 || panel.y <= 0) errors.push('detail panel does not fit below the graph');
 await browser.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('ok');
