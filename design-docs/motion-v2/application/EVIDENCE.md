@@ -12,6 +12,8 @@ The design starts from the [approved model](../MODEL.md), [participation contrac
 
 The packed [neighbourhood examples](../../../packages/motion-v2/example/grain-neighbors.ts) keep the exhaustive pair identities through real compaction. In an installed probe at 108 and 216 distant rows, a tied two-neighbour result needed 22 and 31 candidate visits after compaction. A full scan of those same indexes needed 110 and 218. Both admission orders agreed. Index construction still reads each row once for the selected instant. See the [instrumented search](../../../packages/motion-v2/example/grain-search.ts).
 
+Two independent compositions also work on this baseline. The public [cut mapping](../../../packages/motion-v2/README.md#locate-material-in-a-flat-part) and [bond graph](../../../packages/motion-v2/README.md#find-connected-material) preserved four distinct wall faces and their owning halves while removing two bridges changed the connected group count from one to one to two. The author declares when a wall is exposed. In a separate placement probe, two live records shared one prototype and placed its mark at world x = 1 and 4. Editing the first record moved its mark to 6, while the second stayed at 4. Retiring and reusing the first description placed its new mark at 3 and invalidated the old reference. Both use the existing [live-value and lifetime contract](../../../packages/motion-v2/README.md#edit-a-live-value).
+
 ## From two rounds of building
 
 | Earlier result | Mistake it helps us detect | Use in this review |

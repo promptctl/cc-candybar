@@ -55,6 +55,8 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | M10 | Vector sources sum at one point and time. Cancellation retains the contributing identities. [Example](../../../../packages/motion-v2/example/field-sum.ts). | BL095 |
 | F10b | A fixed-radius query includes all tied neighbours and excludes self using supplied position rows. [Example](../../../../packages/motion-v2/example/grain-neighbors.ts). | BE004 UE002 UE134 HO077 HO177 HO257 |
 | F08 | A fixed-radius query retains the exhaustive pair set after compaction and prunes distant candidates. [Example](../../../../packages/motion-v2/example/grain-search.ts). | HO095 |
+| M2 | One cut mapping provides stable, opposed wall faces before and after the last connecting bridge opens. [Installed probe](../EVIDENCE.md#what-the-installed-interaction-study-establishes). | HO068 HO069 |
+| G04a | Independent site records can use one prototype and replace a single placement while preserving its peers. [Installed probe](../EVIDENCE.md#what-the-installed-interaction-study-establishes). | BL011 BL026 BL040 BL057 BL059 BL115 UE001 UE007 HO038 HO039 HO040 HO041 HO042 HO043 HO123 HO152 HO160 HO217 |
 
 ## Level 1
 
@@ -68,7 +70,6 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | G07 ? | Geometry | — | Partition a region around supplied sites. Move one site and inspect the new shared wall. | UE033 HO063 HO097 HO212 |
 | G05 | Geometry | — | Change tessellation while retaining a small island, a hinge location and a real opening. | BL030 BL114 BL205 BL206 HO213 HO214 HO215 |
 | G03a | Curves and patterns | — | Sample a path by travelled distance across unequal knot spacing. Check the tangent at the join. | BL041 BL042 BL043 BL044 BL046 BL147 UE056 HO030 HO193 |
-| G04a | Curves and patterns | — | Repeat a shape at supplied sites. Replace one placement without changing its peers. | BL011 BL026 BL040 BL057 BL059 BL115 UE001 UE007 HO038 HO039 HO040 HO041 HO042 HO043 HO123 HO152 HO160 HO217 |
 | G11 | Curves and patterns | — | Weight a selection by distance on a connected surface. Spare the near fold across a gap. | BL001 BL109 BL111 BL113 BL118 UE004 HO011 HO016 HO055 HO073 HO098 HO154 |
 | F01 | Sampling | — | Sample a supplied scalar, vector and signed distance in a named frame. Change the frame and repeat. | BL067 HO139 |
 | F03 | Sampling | — | Read a lattice between samples. Separate a boundary value, extrapolation and missing data. | BL105 BL173 HO109 HO175 |
@@ -131,7 +132,6 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | P01d | Connections | P01b | Limit a pivot's travel. Change the stop while unloaded and again while bearing weight. | UE024 HO197 |
 | P01e | Connections | P01b | Drive a joint under a declared effort limit. Measure stall separately from reaching the target. | BL073 HO196 |
 | P04b | Fracture | P04a | Accumulate damage on a surviving bond. Resume between two individually harmless taps. | UE034 HO200 |
-| M2 | Fracture | G10 | Keep both new walls identifiable while a second path holds. Expose the matching faces on opening. | HO068 HO069 |
 | X01 | Fracture | G10 | Propagate a prescribed front by path length. A gap across a U offers no shortcut. | BL052 BL112 HO019 HO025 HO026 HO104 HO121 HO201 HC011 |
 | L01b | Sources | L01a F10a | Compare a point, a finite emitter and a parallel beam at two distances. | BL154 UE074 |
 | L11 | Sources | L01a | Drive a moving source from one accepted hit. Refuse the hit and count pulses with no view. | UE077 HO228 |
