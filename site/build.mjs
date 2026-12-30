@@ -1,6 +1,7 @@
 // Build the static guide and the in-page daemon into site/dist (or the supplied directory).
 import { build, context } from "esbuild";
 import catalog from "./catalog.json" with { type: "json" };
+import { tag, versionAssets } from "./asset-version.mjs";
 import { documentation } from "./documents.mjs";
 import { defaultProject, starter } from "../examples/plugins/service/projects.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
@@ -73,10 +74,6 @@ const rehearsal = path.join(here, "..", "packages", "motion", "example");
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
-// [LAW:one-source-of-truth] Pages reuses the URL of a PR. Give its HTML,
-// lazy imports, worker and example data the same deployment revision.
-const revision = process.env.GITHUB_SHA?.slice(0, 12);
-const tag = revision ? "?v=" + revision : "";
 const pages = documentation(here, tag, explorer);
 const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
 // [LAW:one-source-of-truth] The same manifest drives the downloads, the
@@ -166,9 +163,8 @@ const ctx = await context({
       // Add the Pages revision to local assets only in the published copy.
       build.onLoad({ filter: /release\.html$/ }, ({ path: file }) => ({
         loader: "copy",
-        contents: readFileSync(file, "utf8")
-          .replace("</head>", '<link rel="stylesheet" href="./fonts.css">\n</head>')
-          .replaceAll(/(?:href|src)="\.\/[^"]+\.(?:css|js)(?=")/g, "$&" + tag),
+        contents: versionAssets(readFileSync(file, "utf8")
+          .replace("</head>", '<link rel="stylesheet" href="./fonts.css">\n</head>')),
       }));
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
       // Injecting the daemon's process shim selects its Node WASM loader.

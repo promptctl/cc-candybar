@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
+import { versionAssets, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { studies, publicGuide, checkStudies, comparisonFiles } from "./studies.mjs";
 
@@ -25,22 +26,17 @@ const study = example + "/installed-study";
 run("npm", "--prefix", "packages/motion-v2", "run", "study");
 for (const file of comparisonFiles)
   copy(study + "/" + file, "studies/interactions/" + file);
-await build({
-  entryPoints: ["display", "live-display"].map(name => study + "/src/" + name + ".ts"),
-  outdir: output("studies/interactions/build"), bundle: true, minify: true, format: "esm",
-});
-const app = new Set();
+// Use the same entry points as the two local development servers,
+// including the browser-only comparisons documented in the package.
+for (const [suite, directory] of [["demo", "studies/examples/app"], ["study", "studies/interactions/build"]])
+  run("npm", "--prefix", "packages/motion-v2", "run", suite + ":bundle", "--",
+    "--minify", "--outdir=" + output(directory));
 for (const [source, href] of destinations) {
   if (source.startsWith(example + "/")) {
-    copy(source, href);
-    for (const [, name] of read(href).matchAll(/"\.\/app\/([\w-]+)\.js"/g))
-      app.add(example + "/" + name + ".ts");
+    mkdirSync(path.dirname(output(href)), { recursive: true });
+    writeFileSync(output(href), versionAssets(readFileSync(source, "utf8")));
   }
 }
-await build({
-  entryPoints: [...app], outdir: output("studies/examples/app"),
-  bundle: true, splitting: true, minify: true, format: "esm",
-});
 
 run(process.execPath, "docs/design/probes/split-star/build.mjs", output("split-star.html"));
 run("npm", "--prefix", "docs/design/probes/salva", "run", "build");
@@ -52,6 +48,7 @@ for (const [source, href] of destinations) {
   if (source.startsWith("design-docs/") && !source.startsWith("design-docs/peer-exploration/"))
     copy(source, href);
 }
+writeFileSync(output("studies/colour-demo.html"), versionAssets(read("studies/colour-demo.html")));
 await build({
   stdin: {
     contents: 'export { listThemePalettes, getThemePalette } from "@promptctl/rich-js"',
@@ -63,5 +60,5 @@ await build({
 
 writeFileSync(output("studies.html"), read("studies.html").replaceAll(`href="${publicGuide}`, 'href="./'));
 const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.html"], { encoding: "utf8" });
-checkStudies(entries, tracked.split("\0"), read);
+checkStudies(entries, tracked.split("\0"), read, tag);
 console.log(`Checked ${entries.length} public studies and demos in ${root}`);

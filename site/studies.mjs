@@ -1,3 +1,6 @@
+import path from "node:path";
+import { localAssets } from "./asset-version.mjs";
+
 // Site-only experiments live beside the guide in a deployed version. A
 // standalone copy of the guide can still send readers to those experiments.
 export const publicGuide = "https://promptctl.github.io/cc-candybar/main/";
@@ -73,7 +76,7 @@ const otherPages = new Set([
   "scripts/bar-web/index.html", "src/window-app/index.html", // native hosts
 ]);
 
-export function checkStudies(entries, tracked, read) {
+export function checkStudies(entries, tracked, read, tag = "") {
   const sources = new Set(entries.map(entry => entry.source));
   for (const file of tracked) {
     if (file.endsWith(".html") && !otherPages.has(file) && !sources.has(file)
@@ -83,7 +86,6 @@ export function checkStudies(entries, tracked, read) {
   const index = read("studies.html");
   const files = new Set([
     ...comparisonFiles.map(name => "studies/interactions/" + name),
-    "studies/interactions/build/live-display.js", "studies/interactions/build/display.js", "studies/colour-demo-richjs.js",
   ]);
   for (const { href } of entries) {
     const link = "./" + href.replaceAll("&", "&amp;");
@@ -94,9 +96,11 @@ export function checkStudies(entries, tracked, read) {
   for (const target of files) {
     const contents = read(target);
     if (!contents.length) throw new Error(`Empty study asset: ${target}`);
-    if (target.endsWith(".html") && target.startsWith("studies/examples/")) {
-      for (const [, name] of contents.matchAll(/"(\.\/app\/[\w-]+\.js)"/g))
-        files.add("studies/examples/" + name.slice(2));
+    if (target.endsWith(".html") && target.startsWith("studies/")) {
+      for (const [, asset, version = ""] of contents.matchAll(localAssets)) {
+        if (version !== tag) throw new Error(`Outdated ${asset} in ${target}`);
+        files.add(path.posix.join(path.posix.dirname(target), asset));
+      }
     }
   }
 }
