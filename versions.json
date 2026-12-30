@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1397",
+      "ref": "refs/pull/1397/merge",
+      "sha": "e0f89cf77e8f0fc9d702184c7ae36f2b5c710718",
+      "timestamp": "2026-12-30T15:58:02.248Z",
+      "commits": [
+        {
+          "sha": "e0f89cf77e8f0fc9d702184c7ae36f2b5c710718",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:53:53-07:00",
+          "message": "Merge cd266aa03a87e4d0273da436fb6ab29513293edc into 2b448ecee5f5ec834855646750f09651e93fe57a\n"
+        },
+        {
+          "sha": "cd266aa03a87e4d0273da436fb6ab29513293edc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:53:15-07:00",
+          "message": "refactor(motion): sample accepted rims without a material edit\n"
+        },
+        {
+          "sha": "700a9fce84b35b1db5c2aeea34bea8f2f59107a9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:50:42-07:00",
+          "message": "refactor(motion): carry shared closed rims and preserve source changes\n"
+        },
+        {
+          "sha": "4917722cae1f2cc232d1463682dbbaf4143765d0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:48:10-07:00",
+          "message": "feat(motion): subtract panes and publish the exposed rim\n"
+        },
+        {
+          "sha": "7714cd80200105ce87c0f2905165a9ac391dfcde",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:41:49-07:00",
+          "message": "refactor(motion): keep authored panes across operation changes\n"
+        },
+        {
+          "sha": "1ba8dd26837b59bbf192afb5ade522143f909025",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:38:52-07:00",
+          "message": "refactor(motion): pair coincident sources as one classified run\n"
+        },
+        {
+          "sha": "b01a3e584a0b3e2d8df4f191b08639586f599171",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:34:39-07:00",
+          "message": "feat(motion): unite panes without duplicating material\n"
+        },
+        {
+          "sha": "777a35e336c156618e7e6a1284300a005d0f585e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:29:46-07:00",
+          "message": "refactor(motion): share captured rim traversal and drawing\n"
+        },
+        {
+          "sha": "c7e5bd3f7113b1599338885488786222c18ed582",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:27:21-07:00",
+          "message": "refactor(motion): share exact segment meetings across region owners\n"
+        },
+        {
+          "sha": "7719e75a301782b9f9129e2a9ccada4156f3bf07",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T08:24:33-07:00",
+          "message": "feat(motion): intersect panes and trace their retained rims\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "2b448ecee5f5ec834855646750f09651e93fe57a",
