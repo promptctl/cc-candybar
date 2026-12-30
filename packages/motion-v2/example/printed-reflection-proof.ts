@@ -114,6 +114,33 @@ function inheritedSpot(y: number) {
 const spots = [inheritedSpot(0.5), inheritedSpot(1.5)] as const;
 const mountAt = (angle: number, x = 10) =>
   ({ id: carrier, x, y: 20, angle }) as const;
+// These binary64 components give an exact dot product of 2^-54.
+// Normalizing each vector first rounds the positive dot product away.
+const almostTangentNormal = [63245986 / 2 ** 27, 102334155 / 2 ** 27] as const;
+const almostTangentSpot = directionalSource(spots[0].at, almostTangentNormal);
+const almostTangentBand = Symbol("Grazing beam");
+const grazing = (towardSource: ReflectionBeam["towardSource"]) =>
+  captureReflectionBeam({
+    band: almostTangentBand,
+    irradiance: irradiance(1e18),
+    towardSource,
+  });
+const front = [165580141 / 2 ** 27, -102334155 / 2 ** 27] as const;
+const mountGrazing = (direction: ReflectionBeam["towardSource"]) =>
+  reflectSpot(mountAt(0), almostTangentSpot, grazing(direction), 1.5).optical;
+const frontReading = mountGrazing(front);
+check(frontReading && frontReading.cosine > 0, "lost a front-facing bearing");
+near(frontReading.incident.value, 42.704513846633775);
+const atTangent = mountGrazing([
+  almostTangentNormal[1],
+  -almostTangentNormal[0],
+]);
+check(atTangent?.cosine === 0, "expected a tangent bearing");
+power(atTangent, [0, 0, 0]);
+const rear = mountGrazing([-front[0], -front[1]]);
+check(rear?.cosine === -frontReading.cosine, "lost the rear bearing sign");
+power(rear, [0, 0, 0]);
+
 type Mount = ReturnType<typeof mountAt>;
 type Coatings = {
   readonly first: number;
@@ -402,6 +429,7 @@ const obliqueSample = latest(1);
 power(obliqueSample.result, [4.8, 0.06452497133057472, 0.30971986238675664]);
 work(9, 8);
 result(world.set(beam, { ...obliqueBeam, towardSource: [12, 16] }));
+result(world.set(beam, { ...obliqueBeam, towardSource: [9, 12] }));
 check(latest(1) === obliqueSample, "rescaling the bearing replaced the sample");
 work(9, 8);
 const secondBand = Symbol(band.description);
@@ -413,7 +441,44 @@ check(latest(1).result?.cosine === -0.6, "lost the changed direction");
 power(latest(1).result, [0, 0, 0]);
 work(11, 10);
 
-for (const subscription of [...subscriptions, ...placements])
+const shallowNormal = [433494437 / 2 ** 30, 701408733 / 2 ** 30] as const;
+const shallowSpot = directionalSource(spots[0].at, shallowNormal);
+const shallowBeam = { band, irradiance: irradiance(1e19) };
+result(
+  world.set(beam, {
+    ...shallowBeam,
+    towardSource: [shallowNormal[1], -shallowNormal[0]],
+  }),
+);
+const grazingSamples: Sample<Reading>[] = [];
+const grazingReader = result(
+  world.watch(
+    [illumination],
+    (light) => reflectSpot(mountAt(0), shallowSpot, light, 1.5).optical,
+    (sample) => grazingSamples.push(sample),
+  ),
+);
+check(grazingSamples[0]?.result?.cosine === 0, "expected exact tangency");
+const shallowFront = [1134903170 / 2 ** 30, -701408733 / 2 ** 30] as const;
+result(world.set(beam, { ...shallowBeam, towardSource: shallowFront }));
+const frontSample = grazingSamples[1];
+check(
+  frontSample?.result && frontSample.revision === world.revision,
+  "different grazing directions were treated as the same accepted beam",
+);
+near(frontSample.result.incident.value, 9.090183707751423);
+result(
+  world.set(beam, {
+    ...shallowBeam,
+    towardSource: [3 * shallowFront[0], 3 * shallowFront[1]],
+  }),
+);
+check(
+  grazingSamples.length === 2,
+  "an exact positive rescale changed the beam",
+);
+
+for (const subscription of [...subscriptions, ...placements, grazingReader])
   check(!subscription.failure, "lost a spot reader");
 result(world.dispose());
 power(original.result, nominal);

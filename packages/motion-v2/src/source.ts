@@ -1,5 +1,11 @@
 import type { Point } from "./description.js";
-import { insideCone, insideRadius } from "./binary.js";
+import {
+  components,
+  insideCone,
+  insideRadius,
+  rootRatio,
+  squaredLength,
+} from "./binary.js";
 import {
   capturePhysicalPoint,
   captureWorldPoint,
@@ -17,6 +23,31 @@ export interface DirectionalSource<F> {
 export function checkBearing(x: number, y: number) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
     throw RangeError("expected a finite, nonzero bearing");
+}
+
+function exactBearing([x, y]: Bearing) {
+  checkBearing(x, y);
+  return components(x, y);
+}
+
+// Each bearing's grid scale cancels in the quotient. Normalizing the
+// bearings first can round a small positive projection to zero.
+export function bearingCosine(left: Bearing, right: Bearing): number {
+  const [a, b] = exactBearing(left);
+  const [x, y] = exactBearing(right);
+  const dot = a * x + b * y;
+  const cosine = rootRatio(
+    dot * dot,
+    squaredLength(a, b) * squaredLength(x, y),
+  );
+  return dot < 0n ? -cosine : cosine;
+}
+
+/** Positive rescaling preserves a bearing. A rounded cosine of 1 can hide a turn. */
+export function sameBearingDirection(left: Bearing, right: Bearing): boolean {
+  const [a, b] = exactBearing(left);
+  const [x, y] = exactBearing(right);
+  return a * y === b * x && a * x + b * y > 0n;
 }
 
 export function unitBearing([x, y]: Bearing): Bearing {
