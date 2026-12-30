@@ -194,7 +194,7 @@ function move(trial: Trial, veto = false) {
         : 0;
   if (boundary) {
     result(w.time.advance(boundary));
-    const now = time(w.time.tick.value * step.value);
+    const now = { tick: w.time.tick, step: w.time.step };
     const wasPrepared = result(w.read(armed)) === choice.id;
     expect(front.progress(now).value, boundary);
     if (

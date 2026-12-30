@@ -54,10 +54,6 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/lantern/pitch.html", "studies/lantern/pitch.html",
           "Lantern Relay · Spaced marks", "Change the spacing of marks, keep a named mark, and compare how the pattern closes at the rail seam."),
         entryPoint: "packages/motion-v2/example/lantern-pitch-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/lantern/front.html", "studies/lantern/front.html",
-          "Lantern Relay · Release front", "Change the front speed, compare when the stencil opens, and retry an opening after a refusal."),
-        entryPoint: "packages/motion-v2/example/rapier-lantern-front-view.ts",
       }],
     },
     {

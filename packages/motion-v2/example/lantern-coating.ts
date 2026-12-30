@@ -259,3 +259,32 @@ if (
   beginFront(shortcut, time(0), speed(2 ** 50)).due(time(1))?.value !== 8000
 )
   throw Error("the displayed route length decided the opening tick");
+
+const clock = createTimedWorld(Symbol("accepted clock boundary"), time(0.3));
+const measured = connectedRoute(tinyStart, tinyEnd, [
+  { a: tinyStart, b: tinyEnd, length: mm(1.5) },
+]);
+const pending = beginFront(measured, clock.time, speed(1000));
+result(clock.time.elapse({ unit: "host ms", value: 0.9 }));
+const atBoundary = { tick: clock.time.tick, step: clock.time.step };
+const shifted = pending.retime(atBoundary, speed(500));
+const due = shifted.due(clock.time.step);
+if (
+  atBoundary.tick.value !== 3 ||
+  shifted.progress(atBoundary).value !== 0.9 ||
+  due?.value !== 7
+)
+  throw Error("the exact accepted clock boundary moved the arrival");
+result(
+  clock.edit((d) => {
+    d.emitAt(due, "Adjusted coating", "ready");
+  }),
+);
+const arrived = clock.time.advance(4);
+result(arrived);
+if (
+  arrived.occurrences.length !== 1 ||
+  arrived.occurrences[0]?.tick.value !== 7
+)
+  throw Error("the actual coating appointment missed tick 7");
+result(clock.dispose());

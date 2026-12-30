@@ -76,7 +76,7 @@ For each independent variant retain a stable accepted trace of explicit commands
 
 Record real index and row work, candidate count, native steps and restores, next wake and resource release separately. Expand the neutral part of the stage by 0/32/64 sleepers and use 108/216 packed measures for the grain transfer. Distinguish increasing local density from increasing distant input. No paint counts imply a solver budget. One deliberate scan across irrelevant rows and one integer tick rounding variant give meaningful failing controls. Exercise early rejection, failure after both substeps, failure after individual distribution endpoints, recovery against the accepted prefix, rest, wake and supported continuation or an attributable exception.
 
-Publish this live press, the study comparisons and every demonstration on the public GitHub Pages site under the fourth tranche. Follow the [public delivery check](EVOLUTION.md#public-delivery) before closure. From the public guide, exercise the actual catch and miss, slow playback, detachment, retry and reattachment. Record the stable links, deployed commit and accepted results.
+Publish one interactive Lantern Relay study on public GitHub Pages at `studies/lantern/press.html`. The same study presents its recorded comparisons. The individual capabilities have reproducible headless checks in a clean installation of the public package. Follow the [public delivery check](EVOLUTION.md#public-delivery) before closing the tranche. From the public guide, exercise the actual catch and miss, slow playback, detachment, retry and reattachment. Record the stable study link, deployed commit and accepted results.
 
 ### Boundaries the author can check
 

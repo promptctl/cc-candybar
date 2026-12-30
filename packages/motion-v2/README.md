@@ -1585,10 +1585,10 @@ surviving bridges measured in millimetres. The shortest connected route
 retains its length for timing. Across an opening the target is unreachable
 unless another bridge connects it.
 
-`beginFront(route, start, rate)` takes an absolute simulation time in ms
-and a front speed in mm/s. The front can report `progress(at)` or produce a
-new front with `retime(at, rate)`, which carries forward the distance
-already travelled. `due(step)` gives the first simulation tick reaching the
+`beginFront(route, start, rate)` takes an absolute simulation time and a
+front speed in mm/s. Supply milliseconds or the world's accepted `{tick,
+step}` to keep its exact clock boundary. The front reports `progress(at)`
+and `retime(at, rate)` carries forward the distance already travelled. `due(step)` gives the first simulation tick reaching the
 target. An equal rate keeps the same front. A completed front retains its
 arrival time, and a disconnected route has no target appointment.
 
@@ -1596,10 +1596,11 @@ The support author schedules an arm for the selected live connection just
 before that deadline. The activated appointment opens the connection at
 the accepted end of its interval. The independent coating author uses the
 same calculation to schedule an observation. Run
-`example/lantern-coating.ts` and `example/rapier-lantern-release-proof.ts`.
-The [Release front study](https://promptctl.github.io/cc-candybar/main/studies/lantern/front.html)
-compares the two initial rates, an edited appointment, interrupted stock and
-a refused release paid with zero new host time.
+`example/lantern-coating.ts` and `example/rapier-lantern-release-proof.ts`
+from a clean package installation. They compare the two initial rates, an
+edited appointment, interrupted stock and a refused release paid with zero
+new host time. The Lantern Relay press uses the release to determine which
+moving stencil the pickup can catch.
 
 ## Find the glass common to two panes
 

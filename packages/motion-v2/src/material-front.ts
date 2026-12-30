@@ -7,7 +7,13 @@ import {
   type Ratio,
 } from "./binary.js";
 import type { RegionId } from "./bonds.js";
-import { inUnit, type Quantity, type Step, type Tick } from "./description.js";
+import {
+  inUnit,
+  tickValue,
+  type Quantity,
+  type Step,
+  type Tick,
+} from "./description.js";
 import { duration } from "./duration.js";
 export interface MeasuredBridge {
   readonly a: RegionId;
@@ -23,9 +29,16 @@ export type MaterialRoute =
     }
   | { readonly length: undefined; readonly [routeExtent]: undefined };
 
+export type FrontTime =
+  | Step
+  | {
+      readonly tick: Tick;
+      readonly step: Step;
+    };
+
 export interface MaterialFront {
-  readonly progress: (at: Step) => Quantity<"mm">;
-  readonly retime: (at: Step, rate: Quantity<"mm/s">) => MaterialFront;
+  readonly progress: (at: FrontTime) => Quantity<"mm">;
+  readonly retime: (at: FrontTime, rate: Quantity<"mm/s">) => MaterialFront;
   readonly due: (grid: Step) => Tick | undefined;
 }
 
@@ -102,6 +115,19 @@ function simulationTime(time: Step): Ratio {
   return [units, 10n ** BigInt(places)];
 }
 
+function intervalTime(step: Step) {
+  const grid = simulationTime(step);
+  if (!grid[0]) throw RangeError("expected a positive simulation step");
+  return grid;
+}
+
+function absoluteTime(at: FrontTime): Ratio {
+  if ("unit" in at) return simulationTime(at);
+  const tick = tickValue(at.tick);
+  const [ms, unit] = intervalTime(at.step);
+  return [BigInt(tick) * ms, unit];
+}
+
 function speed(rate: Quantity<"mm/s">) {
   const value = inUnit("mm/s", rate);
   if (value <= 0) throw RangeError("expected a positive front rate");
@@ -123,8 +149,8 @@ function front(
       remaining[0] * rateUnit * 1000n,
       remaining[1] * perSecond,
     ]);
-  function currentTime(at: Step) {
-    const time = simulationTime(at);
+  function currentTime(at: FrontTime) {
+    const time = absoluteTime(at);
     if (compareRatios(time, start) < 0)
       throw RangeError("time before the current front rate");
     return time;
@@ -137,10 +163,10 @@ function front(
   }
 
   const result: MaterialFront = Object.freeze({
-    progress(at: Step) {
+    progress(at: FrontTime) {
       return millimetres(progress(currentTime(at)));
     },
-    retime(at: Step, requested: Quantity<"mm/s">) {
+    retime(at: FrontTime, requested: Quantity<"mm/s">) {
       const time = currentTime(at);
       const nextRate = speed(requested);
       if (
@@ -151,8 +177,7 @@ function front(
       return front(route, time, progress(time), nextRate);
     },
     due(grid: Step) {
-      const [ms, unit] = simulationTime(grid);
-      if (!ms) throw RangeError("expected a positive simulation step");
+      const [ms, unit] = intervalTime(grid);
       if (!arrival) return undefined;
       const numerator = arrival[0] * unit;
       const denominator = arrival[1] * ms;
@@ -168,9 +193,9 @@ function front(
 /** Begin a prescribed front at an absolute simulation time. */
 export function beginFront(
   route: MaterialRoute,
-  start: Step,
+  start: FrontTime,
   rate: Quantity<"mm/s">,
 ): MaterialFront {
   if (!(routeExtent in route)) throw TypeError("expected a measured route");
-  return front(route, simulationTime(start), zero, speed(rate));
+  return front(route, absoluteTime(start), zero, speed(rate));
 }

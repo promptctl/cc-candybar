@@ -83,6 +83,7 @@ export { pitchSites, type PitchLayout, type PitchSite } from "./pitch.js";
 export {
   beginFront,
   connectedRoute,
+  type FrontTime,
   type MaterialFront,
   type MaterialRoute,
   type MeasuredBridge,
