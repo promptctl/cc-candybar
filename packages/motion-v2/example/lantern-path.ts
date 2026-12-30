@@ -58,6 +58,11 @@ refuses(
 );
 refuses(() => polyline(frame, [start, knot(corner, 0, 0)]), /nonempty/);
 refuses(() => polyline(frame, [start, join, start]), /distinct/);
+refuses(() => {
+  // @ts-expect-error An explicit null is not an authored numeric scale.
+  polyline(frame, [start, end], null);
+}, /positive metres per unit/);
+
 const sparse: PathKnot<typeof frame>[] = [start];
 sparse[2] = end;
 refuses(() => polyline(frame, sparse), /ordered path knot/);

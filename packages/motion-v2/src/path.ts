@@ -98,7 +98,7 @@ export function polyline<
   type I = Knots[number]["id"];
   if (typeof frame !== "symbol" && frame !== "world")
     throw RangeError("expected a planar frame");
-  const scale = metresPerUnit ?? 1;
+  const scale = metresPerUnit === undefined ? 1 : metresPerUnit;
   if (!Number.isFinite(scale) || scale <= 0)
     throw RangeError("expected positive metres per unit");
   if (frame === "world" && scale !== 1)
