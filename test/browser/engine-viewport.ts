@@ -12,7 +12,7 @@ import type {
   PanelView,
   WindowEngine,
 } from "../../src/bar-window/page-engine.js";
-import { land, nextFrame, until } from "./runner";
+import { handClock, land, nextFrame, until } from "./runner";
 
 // The production renderer and Motion run in a related document. The fixture
 // supplies native transport, viewport dimensions and resolution changes.
@@ -239,10 +239,34 @@ async function measure(): Promise<string> {
   );
   const receive = serveViews(engine, changes.watch);
   const { changed } = changes;
+  let heldView: ((answer: string) => Promise<string>) | undefined;
+  let releasedView: number | undefined;
+  function holdView() {
+    const asked = Promise.withResolvers<number>();
+    const reply = Promise.withResolvers<void>();
+    heldView = async (answer) => {
+      asked.resolve((JSON.parse(answer) as { id: number }).id);
+      await reply.promise;
+      return answer;
+    };
+    return { asked: asked.promise, deliver: reply.resolve };
+  }
   Object.defineProperty(window, "webkit", {
     value: {
       messageHandlers: {
-        toRenderer: { postMessage: async (text: string) => receive(text) },
+        toRenderer: {
+          async postMessage(text: string) {
+            const query = JSON.parse(text) as { kind: string; id?: number };
+            const answer = receive(text);
+            if (query.kind === "release") releasedView = query.id;
+            if (query.kind === "view" && heldView) {
+              const hold = heldView;
+              heldView = undefined;
+              return hold(answer);
+            }
+            return answer;
+          },
+        },
       },
     },
   });
@@ -283,6 +307,12 @@ async function measure(): Promise<string> {
   const proto = (child as Window & typeof globalThis).CanvasRenderingContext2D
     .prototype;
   const draw = proto.drawImage;
+  const ink = proto.fillText;
+  let inkPaints = 0;
+  proto.fillText = function (...args: Parameters<typeof ink>) {
+    inkPaints++;
+    ink.apply(this, args);
+  };
   proto.drawImage = function (
     this: CanvasRenderingContext2D,
     ...args: Parameters<typeof draw>
@@ -552,6 +582,134 @@ async function measure(): Promise<string> {
   };
   // Scrolled, the bar's top lies above the viewport's origin.
   const scrolledPlacement = placed();
+
+  // [LAW:behavior-not-structure] Native can fully cover an ordered-in bar.
+  // Hold one already-drawn reply across the cover, then hold the current
+  // reply across uncovering to test what the old pixels can still activate.
+  // Chrome's scroll anchoring can move to the next row as the hover cue
+  // disappears. This check isolates the panel's own scroll lifetime.
+  body.style.setProperty("overflow-anchor", "none");
+  const mounted = surface();
+  const offset = body.scrollTop;
+  const originalRows = rows;
+  const existing = rowRun(SCROLLED_ROW).textContent;
+  const exposedControl = pointAt(rowRun(SCROLLED_ROW));
+  const exposure = (exposed: boolean) =>
+    panel.update({ ...source, kind: "panelExposure", exposed });
+  const fitWidth = (width: number) =>
+    panel.update({
+      ...source,
+      kind: "panelMetrics",
+      metrics: { height: CELL, width },
+    });
+  const paintControl = (action: string, bg: string) => {
+    rows = rows.map((row, i) =>
+      i === SCROLLED_ROW
+        ? { ...row, runs: row.runs.map((run) => ({ ...run, action, bg })) }
+        : row,
+    );
+    changed(SESSION);
+  };
+  const obsolete = holdView();
+  paintControl("obsolete", "#fe0010");
+  const obsoleteId = await obsolete.asked;
+  await exposure(false);
+  const coveredReads = observed.length;
+  const coveredPaints = requests.length;
+  const coveredInk = inkPaints;
+  paintControl("returning", "#fe0010");
+  await fitWidth(CELL_WIDTH + 1);
+  obsolete.deliver();
+  await until(
+    "the covered reply to be released",
+    () => releasedView === obsoleteId,
+  );
+  await nextFrame();
+  if (
+    observed.length !== coveredReads ||
+    requests.length !== coveredPaints ||
+    inkPaints !== coveredInk ||
+    rowRun(SCROLLED_ROW).textContent !== existing
+  )
+    throw Error("The covered panel drew or resampled a view");
+  // Compare scroll at the same cell dimensions on return. The covered
+  // metrics change above ensures the suspended panel cannot rasterize it.
+  await fitWidth(CELL_WIDTH);
+
+  const current = holdView();
+  const revealing = exposure(true);
+  await current.asked;
+  const duringReveal = told.length;
+  pointer("pointerdown", exposedControl);
+  pointer("pointerup", exposedControl);
+  await nextFrame();
+  if (
+    requests.length !== coveredPaints ||
+    told.slice(duringReveal).some((event) => event.kind === "panelActivate")
+  )
+    throw Error("An uncovered panel redrew or activated the old picture");
+
+  // Let the renderer revise the returning picture after its layout is
+  // received, while its paint still waits for the child's next frame.
+  const paintClock = handClock(child.performance.now());
+  const requestFrame = child.requestAnimationFrame;
+  const cancelFrame = child.cancelAnimationFrame;
+  child.requestAnimationFrame = (paint) =>
+    paintClock.clock.requestAnimationFrame(() => paint(paintClock.now()));
+  child.cancelAnimationFrame = paintClock.clock.cancelAnimationFrame;
+  current.deliver();
+  await until(
+    "the returning fit to queue a paint",
+    () =>
+      rowRun(SCROLLED_ROW).getAttribute("data-action") === "returning" &&
+      paintClock.pending() > 0,
+  );
+  const newest = holdView();
+  paintControl("exposed", "#00c040");
+  await newest.asked;
+  paintClock.turn(16);
+  if (!paintArea(surface()).red)
+    throw Error("The intermediate picture never reached the presentation");
+  pointer("pointerdown", exposedControl);
+  pointer("pointerup", exposedControl);
+  await nextFrame();
+  if (told.slice(duringReveal).some((event) => event.kind === "panelActivate"))
+    throw Error("The intermediate paint enabled an action during reveal");
+  newest.deliver();
+  await until(
+    "the newest fit to queue a paint",
+    () =>
+      rowRun(SCROLLED_ROW).getAttribute("data-action") === "exposed" &&
+      paintClock.pending() > 0,
+  );
+  paintClock.turn(16);
+  child.requestAnimationFrame = requestFrame;
+  child.cancelAnimationFrame = cancelFrame;
+  await revealing;
+  await until(
+    "the uncovered panel's newest paint",
+    () => paintArea(surface()).green > 0,
+  );
+  if (surface() !== mounted || child.document !== doc)
+    throw Error("Covering the panel replaced its canvas or document");
+  if (body.scrollTop !== offset)
+    throw Error(
+      `Covering the panel moved its scroll from ${offset} to ${body.scrollTop}`,
+    );
+  pointer("pointerdown", exposedControl);
+  await until("the uncovered panel's newest action", () =>
+    told
+      .slice(duringReveal)
+      .some(
+        (event) => event.kind === "panelActivate" && event.target === "exposed",
+      ),
+  );
+  pointer("pointerup", exposedControl);
+  rows = originalRows;
+  changed(SESSION);
+  await drawn("second");
+  await nextFrame();
+  body.style.removeProperty("overflow-anchor");
 
   // A viewport resize over an unchanged bar asks for no canvas.
   const requestsBeforeResize = requests.length;

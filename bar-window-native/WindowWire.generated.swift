@@ -632,6 +632,25 @@ extension WindowPanelState {
         reason = try fields.decode(String.self, forKey: .reason)
     }
 }
+struct WindowPanelExposure: Codable, Equatable {
+    let generation: String
+    let attachment: String
+    let session: String
+    let exposed: Bool
+    enum CodingKeys: String, CodingKey { case generation, attachment, session, exposed }
+    var webFields: [String: Any] {
+        ["generation": generation, "attachment": attachment, "session": session, "exposed": exposed]
+    }
+}
+extension WindowPanelExposure {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        attachment = try fields.decode(String.self, forKey: .attachment)
+        session = try fields.decode(String.self, forKey: .session)
+        exposed = try fields.decode(Bool.self, forKey: .exposed)
+    }
+}
 struct WindowPanelMetrics: Codable, Equatable {
     let generation: String
     let attachment: String
@@ -780,12 +799,13 @@ enum WindowWire: Codable {
     case handoffEnded(WindowHandoffEnded)
     case displayAvailability(WindowDisplayAvailability)
     case panelState(WindowPanelState)
+    case panelExposure(WindowPanelExposure)
     case panelMetrics(WindowPanelMetrics)
     case panelActivate(WindowPanelActivate)
     case engineReady(WindowEngineReady)
     case watchKeyboard(WindowWatchKeyboard)
     case keyboardAt(WindowKeyboardAt)
-    private enum Tag: String, Codable { case layout, frame, metrics, owned, ready, hidden, unavailable, availability, readRows, printedMarks, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, displayClients, panelLayout, displayReadRows, displayPrinted, panelHandoff, handoffEnded, displayAvailability, panelState, panelMetrics, panelActivate, engineReady, watchKeyboard, keyboardAt }
+    private enum Tag: String, Codable { case layout, frame, metrics, owned, ready, hidden, unavailable, availability, readRows, printedMarks, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, displayClients, panelLayout, displayReadRows, displayPrinted, panelHandoff, handoffEnded, displayAvailability, panelState, panelExposure, panelMetrics, panelActivate, engineReady, watchKeyboard, keyboardAt }
     private enum Keys: String, CodingKey { case kind }
     var webObject: [String: Any] {
         let kind: Tag
@@ -820,6 +840,7 @@ enum WindowWire: Codable {
         case .handoffEnded(let value): kind = .handoffEnded; fields = value.webFields
         case .displayAvailability(let value): kind = .displayAvailability; fields = value.webFields
         case .panelState(let value): kind = .panelState; fields = value.webFields
+        case .panelExposure(let value): kind = .panelExposure; fields = value.webFields
         case .panelMetrics(let value): kind = .panelMetrics; fields = value.webFields
         case .panelActivate(let value): kind = .panelActivate; fields = value.webFields
         case .engineReady(let value): kind = .engineReady; fields = value.webFields
@@ -861,6 +882,7 @@ enum WindowWire: Codable {
         case .handoffEnded: self = .handoffEnded(try WindowHandoffEnded(from: decoder))
         case .displayAvailability: self = .displayAvailability(try WindowDisplayAvailability(from: decoder))
         case .panelState: self = .panelState(try WindowPanelState(from: decoder))
+        case .panelExposure: self = .panelExposure(try WindowPanelExposure(from: decoder))
         case .panelMetrics: self = .panelMetrics(try WindowPanelMetrics(from: decoder))
         case .panelActivate: self = .panelActivate(try WindowPanelActivate(from: decoder))
         case .engineReady: self = .engineReady(try WindowEngineReady(from: decoder))
@@ -900,6 +922,7 @@ enum WindowWire: Codable {
         case .handoffEnded(let value): try fields.encode(Tag.handoffEnded, forKey: .kind); try value.encode(to: encoder)
         case .displayAvailability(let value): try fields.encode(Tag.displayAvailability, forKey: .kind); try value.encode(to: encoder)
         case .panelState(let value): try fields.encode(Tag.panelState, forKey: .kind); try value.encode(to: encoder)
+        case .panelExposure(let value): try fields.encode(Tag.panelExposure, forKey: .kind); try value.encode(to: encoder)
         case .panelMetrics(let value): try fields.encode(Tag.panelMetrics, forKey: .kind); try value.encode(to: encoder)
         case .panelActivate(let value): try fields.encode(Tag.panelActivate, forKey: .kind); try value.encode(to: encoder)
         case .engineReady(let value): try fields.encode(Tag.engineReady, forKey: .kind); try value.encode(to: encoder)

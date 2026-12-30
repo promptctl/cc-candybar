@@ -71,7 +71,7 @@ final class MetalCanvas: NSView {
 #endif
 
     init?(view: WKWebView, width: Int, height: Int) {
-        guard let window = view.window, window.isVisible,
+        guard let window = view.window, window.occlusionState.contains(.visible),
               let screen = window.screen, screen.maximumFramesPerSecond > 60,
               width > 0, height > 0, let copy = CanvasCopy.shared else { return nil }
         self.copy = copy
