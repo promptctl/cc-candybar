@@ -30,8 +30,9 @@ export type MaterialRoute =
   | { readonly length: undefined; readonly [routeExtent]: undefined };
 
 export type FrontTime =
-  | Step
+  | { readonly kind: "time"; readonly at: Step }
   | {
+      readonly kind: "tick";
       readonly tick: Tick;
       readonly step: Step;
     };
@@ -122,10 +123,17 @@ function intervalTime(step: Step) {
 }
 
 function absoluteTime(at: FrontTime): Ratio {
-  if ("unit" in at) return simulationTime(at);
-  const tick = tickValue(at.tick);
-  const [ms, unit] = intervalTime(at.step);
-  return [BigInt(tick) * ms, unit];
+  switch (at.kind) {
+    case "time":
+      return simulationTime(at.at);
+    case "tick": {
+      const tick = tickValue(at.tick);
+      const [ms, unit] = intervalTime(at.step);
+      return [BigInt(tick) * ms, unit];
+    }
+    default:
+      throw TypeError("expected a declared front time");
+  }
 }
 
 function speed(rate: Quantity<"mm/s">) {
@@ -135,14 +143,13 @@ function speed(rate: Quantity<"mm/s">) {
 }
 
 function front(
-  route: MaterialRoute,
+  extent: Ratio | undefined,
   start: Ratio,
   travelled: Ratio,
   rate: Ratio,
 ): MaterialFront {
   const [perSecond, rateUnit] = rate;
-  const selected = route[routeExtent];
-  const remaining = selected && subtractRatios(selected, travelled);
+  const remaining = extent && subtractRatios(extent, travelled);
   const arrival =
     remaining &&
     addRatios(start, [
@@ -156,8 +163,8 @@ function front(
     return time;
   }
   function progress(time: Ratio) {
-    if (!selected || !arrival) return zero;
-    if (compareRatios(time, arrival) >= 0) return selected;
+    if (!extent || !arrival) return zero;
+    if (compareRatios(time, arrival) >= 0) return extent;
     const [ms, units] = subtractRatios(time, start);
     return addRatios(travelled, [ms * perSecond, units * rateUnit * 1000n]);
   }
@@ -174,7 +181,7 @@ function front(
         (arrival && compareRatios(time, arrival) >= 0)
       )
         return result;
-      return front(route, time, progress(time), nextRate);
+      return front(extent, time, progress(time), nextRate);
     },
     due(grid: Step) {
       const [ms, unit] = intervalTime(grid);
@@ -197,5 +204,5 @@ export function beginFront(
   rate: Quantity<"mm/s">,
 ): MaterialFront {
   if (!(routeExtent in route)) throw TypeError("expected a measured route");
-  return front(route, absoluteTime(start), zero, speed(rate));
+  return front(route[routeExtent], absoluteTime(start), zero, speed(rate));
 }

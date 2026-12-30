@@ -1586,8 +1586,8 @@ retains its length for timing. Across an opening the target is unreachable
 unless another bridge connects it.
 
 `beginFront(route, start, rate)` takes an absolute simulation time and a
-front speed in mm/s. Supply milliseconds or the world's accepted `{tick,
-step}` to keep its exact clock boundary. The front reports `progress(at)`
+front speed in mm/s. Supply `{kind: "time", at}` with absolute milliseconds
+or `{kind: "tick", tick, step}` with the world's accepted clock boundary. The front reports `progress(at)`
 and `retime(at, rate)` carries forward the distance already travelled. `due(step)` gives the first simulation tick reaching the
 target. An equal rate keeps the same front. A completed front retains its
 arrival time, and a disconnected route has no target appointment.

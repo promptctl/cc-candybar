@@ -119,12 +119,12 @@ function move(trial: Trial, veto = false) {
 
   let front = beginFront(
     connectedRoute(near, far, liveBridges(stock)),
-    time(0),
+    { kind: "time", at: time(0) },
     speed(trial === "slow" ? 50 : 100),
   );
   const independent = beginFront(
     connectedRoute(coatingStart, coatingEnd, liveBridges(stock)),
-    time(0),
+    { kind: "time", at: time(0) },
     speed(50),
   );
   const choice: Appointment = Object.freeze({
@@ -194,7 +194,7 @@ function move(trial: Trial, veto = false) {
         : 0;
   if (boundary) {
     result(w.time.advance(boundary));
-    const now = { tick: w.time.tick, step: w.time.step };
+    const now = { kind: "tick" as const, tick: w.time.tick, step: w.time.step };
     const wasPrepared = result(w.read(armed)) === choice.id;
     expect(front.progress(now).value, boundary);
     if (

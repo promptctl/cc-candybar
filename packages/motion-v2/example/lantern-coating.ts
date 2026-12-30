@@ -11,6 +11,7 @@ import {
   sameSurfacePoint,
   type Bonded,
   type Face,
+  type FrontTime,
   type MeasuredBridge,
   type Point,
   type Quantity,
@@ -20,6 +21,10 @@ import { step } from "./drive.js";
 import { result } from "./result.js";
 
 const time = (value: number): Step => ({ unit: "simulation ms", value });
+const atTime = (value: number): FrontTime => ({
+  kind: "time",
+  at: time(value),
+});
 const mm = (value: number): Quantity<"mm"> => ({ unit: "mm", value });
 const speed = (value: number): Quantity<"mm/s"> => ({ unit: "mm/s", value });
 const sheet = Symbol("U-shaped stock");
@@ -146,15 +151,15 @@ function inspectCoating(reversed: boolean, playback: number) {
     alternate.length?.value !== 10 ||
     blocked.length ||
     coatingPath.length?.value !== 6 ||
-    beginFront(blocked, time(0), speed(100)).due(step)
+    beginFront(blocked, atTime(0), speed(100)).due(step)
   )
     throw Error(
       "a shorter opening appeared through air or lost the coating route",
     );
 
-  const fast = beginFront(path, time(0), speed(100));
-  const slow = beginFront(path, time(0), speed(50));
-  const cured = beginFront(coatingPath, time(0), speed(40));
+  const fast = beginFront(path, atTime(0), speed(100));
+  const slow = beginFront(path, atTime(0), speed(50));
+  const cured = beginFront(coatingPath, atTime(0), speed(40));
   if (
     fast.due(step)?.value !== 10 ||
     slow.due(step)?.value !== 20 ||
@@ -176,7 +181,11 @@ function inspectCoating(reversed: boolean, playback: number) {
     result(world.inspect()).scheduled.find((entry) => entry.owner === peer);
   const previous = scheduled();
   result(world.time.advance(4));
-  const at = time(world.time.tick.value * step.value);
+  const at: FrontTime = {
+    kind: "tick",
+    tick: world.time.tick,
+    step: world.time.step,
+  };
   if (
     fast.retime(at, speed(100)) !== fast ||
     !result(world.inspect()).scheduled.some(
@@ -227,17 +236,24 @@ const tinyEnd = regionId();
 const short = connectedRoute(tinyStart, tinyEnd, [
   { a: tinyStart, b: tinyEnd, length: mm(3) },
 ]);
-const fractional = beginFront(short, time(0), speed(5000));
+const fractional = beginFront(short, atTime(0), speed(5000));
+const withTick = {
+  kind: "time" as const,
+  at: time(0.6),
+  tick: { unit: "simulation tick", value: 0 },
+  step: time(0.3),
+};
+const timeReading: Extract<FrontTime, { kind: "time" }> = withTick;
 if (
   fractional.due(time(0.3))?.value !== 2 ||
-  fractional.progress(time(0.6)).value !== 3
+  fractional.progress(timeReading).value !== 3
 )
   throw Error("front did not share the simulation clock's decimal grid");
-const fractionalEdit = fractional.retime(time(0.3), speed(2500));
+const fractionalEdit = fractional.retime(atTime(0.3), speed(2500));
 if (
-  fractionalEdit.progress(time(0.3)).value !== 1.5 ||
+  fractionalEdit.progress(atTime(0.3)).value !== 1.5 ||
   fractionalEdit.due(time(0.3))?.value !== 3 ||
-  fractionalEdit.retime(time(0.9), speed(5000)) !== fractionalEdit
+  fractionalEdit.retime(atTime(0.9), speed(5000)) !== fractionalEdit
 )
   throw Error("a rate edit lost prior distance or moved a completed arrival");
 
@@ -255,36 +271,65 @@ const shortcut = connectedRoute(tinyStart, tinyEnd, [
 ]);
 if (
   long.length?.value !== shortcut.length?.value ||
-  beginFront(long, time(0), speed(2 ** 50)).due(time(1))?.value !== 8001 ||
-  beginFront(shortcut, time(0), speed(2 ** 50)).due(time(1))?.value !== 8000
+  beginFront(long, atTime(0), speed(2 ** 50)).due(time(1))?.value !== 8001 ||
+  beginFront(shortcut, atTime(0), speed(2 ** 50)).due(time(1))?.value !== 8000
 )
   throw Error("the displayed route length decided the opening tick");
 
-const clock = createTimedWorld(Symbol("accepted clock boundary"), time(0.3));
-const measured = connectedRoute(tinyStart, tinyEnd, [
-  { a: tinyStart, b: tinyEnd, length: mm(1.5) },
-]);
-const pending = beginFront(measured, clock.time, speed(1000));
-result(clock.time.elapse({ unit: "host ms", value: 0.9 }));
-const atBoundary = { tick: clock.time.tick, step: clock.time.step };
-const shifted = pending.retime(atBoundary, speed(500));
-const due = shifted.due(clock.time.step);
-if (
-  atBoundary.tick.value !== 3 ||
-  shifted.progress(atBoundary).value !== 0.9 ||
-  due?.value !== 7
-)
-  throw Error("the exact accepted clock boundary moved the arrival");
-result(
-  clock.edit((d) => {
-    d.emitAt(due, "Adjusted coating", "ready");
-  }),
-);
-const arrived = clock.time.advance(4);
-result(arrived);
-if (
-  arrived.occurrences.length !== 1 ||
-  arrived.occurrences[0]?.tick.value !== 7
-)
-  throw Error("the actual coating appointment missed tick 7");
-result(clock.dispose());
+const clocks = [
+  { grid: 0.3, length: 1.5, before: 1000, after: 500, hostPrefix: 0.9 },
+  {
+    grid: 0.10000000000000002,
+    length: 5000000000000001 / 32768,
+    before: 305175781250000,
+    after: 152587890625000,
+  },
+];
+for (const { grid, length, before, after, hostPrefix } of clocks) {
+  const clock = createTimedWorld(Symbol("accepted clock boundary"), time(grid));
+  const measured = connectedRoute(tinyStart, tinyEnd, [
+    { a: tinyStart, b: tinyEnd, length: mm(length) },
+  ]);
+  const pending = beginFront(
+    measured,
+    {
+      kind: "tick",
+      tick: clock.time.tick,
+      step: clock.time.step,
+    },
+    speed(before),
+  );
+  result(
+    hostPrefix === undefined
+      ? clock.time.advance(3)
+      : clock.time.elapse({ unit: "host ms", value: hostPrefix }),
+  );
+  const wider = {
+    ...time(0),
+    kind: "tick" as const,
+    tick: clock.time.tick,
+    step: clock.time.step,
+  };
+  const atBoundary: Extract<FrontTime, { kind: "tick" }> = wider;
+  const shifted = pending.retime(atBoundary, speed(after));
+  const due = shifted.due(clock.time.step);
+  if (
+    atBoundary.tick.value !== 3 ||
+    shifted.progress(atBoundary).value !== pending.progress(atBoundary).value ||
+    due?.value !== 7
+  )
+    throw Error("the exact accepted clock boundary moved the arrival");
+  result(
+    clock.edit((d) => {
+      d.emitAt(due, "Adjusted coating", "ready");
+    }),
+  );
+  const arrived = clock.time.advance(4);
+  result(arrived);
+  if (
+    arrived.occurrences.length !== 1 ||
+    arrived.occurrences[0]?.tick.value !== 7
+  )
+    throw Error("the actual coating appointment missed tick 7");
+  result(clock.dispose());
+}
