@@ -4,15 +4,22 @@
     {
       "version": "pr-1408",
       "ref": "refs/pull/1408/merge",
-      "sha": "ce3b8094334436bffdc6fa6d98b64fe8f2d81b1c",
-      "timestamp": "2026-12-30T20:21:58.961Z",
+      "sha": "164b31b3c06624e499ca0961f167e5aa43528a40",
+      "timestamp": "2026-12-30T20:26:35.236Z",
       "commits": [
         {
-          "sha": "ce3b8094334436bffdc6fa6d98b64fe8f2d81b1c",
+          "sha": "164b31b3c06624e499ca0961f167e5aa43528a40",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:16:32-07:00",
-          "message": "Merge 19195ab3214717dc2c09bf551884787dd2614714 into 06b2074880e591e97037db939d720acd676cc2c6\n"
+          "timestamp": "2026-12-30T20:19:47Z",
+          "message": "Merge 041c7cd21095706e7028f44210d8b6e2a8015339 into 06b2074880e591e97037db939d720acd676cc2c6\n"
+        },
+        {
+          "sha": "041c7cd21095706e7028f44210d8b6e2a8015339",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:17:50-07:00",
+          "message": "fix(motion): keep structural path readers compatible\n"
         },
         {
           "sha": "19195ab3214717dc2c09bf551884787dd2614714",
