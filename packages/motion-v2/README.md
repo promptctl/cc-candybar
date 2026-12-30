@@ -1578,6 +1578,28 @@ It does not change the identities assigned by the application. Run
 The [Spaced marks study](https://promptctl.github.io/cc-candybar/main/studies/lantern/pitch.html)
 compares a 3 m path, a closed lap and the alternative sensor placement.
 
+## Appoint a front along connected material
+
+Supply `connectedRoute(from, to, bridges)` with named regions and their
+surviving bridges measured in millimetres. The shortest connected route
+retains its length for timing. Across an opening the target is unreachable
+unless another bridge connects it.
+
+`beginFront(route, start, rate)` takes an absolute simulation time in ms
+and a front speed in mm/s. The front can report `progress(at)` or produce a
+new front with `retime(at, rate)`, which carries forward the distance
+already travelled. `due(step)` gives the first simulation tick reaching the
+target. A disconnected route has no target appointment.
+
+The support author schedules an arm for the selected live connection just
+before that deadline. The activated appointment opens the connection at
+the accepted end of its interval. The independent coating author uses the
+same calculation to schedule an observation. Run
+`example/lantern-coating.ts` and `example/rapier-lantern-release-proof.ts`.
+The [Release front study](https://promptctl.github.io/cc-candybar/main/studies/lantern/front.html)
+compares the two initial rates, an edited appointment, interrupted stock and
+a refused release paid with zero new host time.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.

@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <title>Lantern Relay · Release front</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      background: #141917;
+      color: #eaf2ed;
+      --mint: #75e5ca;
+      --brass: #ffc375;
+      --muted: #b9c7bc;
+      --panel: #1c2722;
+      --line: #374a42;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      max-width: 1050px;
+      margin: auto;
+      padding: 25px clamp(16px, 4vw, 52px) 38px;
+    }
+    h1 {
+      margin: 18px 0 6px;
+      font-size: clamp(2rem, 5vw, 3.7rem);
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+    }
+    a {
+      color: var(--mint);
+    }
+    p {
+      margin: 0;
+    }
+    header p {
+      color: var(--muted);
+      margin-bottom: 22px;
+      max-width: 59ch;
+    }
+    .study {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(270px, 0.58fr);
+      gap: 14px;
+    }
+    .diagram,
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-width: 0;
+    }
+    .diagram {
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: clamp(198px, 36vw, 310px);
+      background: #101b17;
+    }
+    .legend {
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 17px;
+      padding: 10px 15px;
+      font-size: 0.91rem;
+    }
+    .legend span {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .legend i {
+      display: block;
+      width: 8px;
+      height: 8px;
+      border: 1px solid currentColor;
+    }
+    .parcel {
+      color: var(--mint);
+    }
+    .support {
+      color: var(--mint);
+    }
+    .neighbour {
+      color: #9bb6f6;
+    }
+    .centre {
+      color: var(--brass);
+    }
+    .centre i {
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .movement {
+      padding: 0 15px 13px;
+    }
+    dl {
+      margin: 4px 0 0;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    dd {
+      margin: 0;
+      text-align: right;
+    }
+    .controls,
+    .buttons {
+      display: grid;
+      gap: 8px;
+      align-content: start;
+    }
+    .controls {
+      padding: 14px;
+    }
+    .buttons {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    button,
+    select {
+      background: #23352d;
+      border: 1px solid #526d60;
+      border-radius: 6px;
+      min-height: 44px;
+      padding: 6px 9px;
+      min-width: 0;
+      color: inherit;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled,
+    select:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    :focus-visible {
+      outline: 2px solid var(--mint);
+      outline-offset: 2px;
+    }
+    #loading,
+    #status {
+      color: var(--muted);
+    }
+    #result {
+      color: var(--brass);
+      font-weight: 650;
+    }
+    .account {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+    }
+    @media (max-width: 700px) {
+      main {
+        padding-top: 16px;
+      }
+      .study {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  </style>
+  <main>
+    <a href="../../studies.html">All studies</a>
+    <header>
+      <h1>Lantern Relay · Release front</h1>
+      <p>
+        Follow a cut around a 10 mm route. Change its speed or break the route
+        and see when the moving stencil can leave its support.
+      </p>
+    </header>
+    <div class="study">
+      <div class="diagram">
+        <canvas
+          role="img"
+          aria-label="Material route and accepted positions of the moving support, stencil and neighbour"
+        ></canvas>
+        <div class="legend">
+          <span class="centre"><i></i> Stencil</span>
+          <span class="support"><i></i> Support</span>
+          <span class="neighbour"><i></i> Neighbour</span>
+          <span><i></i> Retained material mark</span>
+        </div>
+        <dl class="movement">
+          <dt>Stencil</dt>
+          <dd id="mount">—</dd>
+          <dt>Neighbour</dt>
+          <dd id="other">—</dd>
+          <dt>Retained mark along x</dt>
+          <dd id="retained-mark">—</dd>
+          <dt>Mark velocity</dt>
+          <dd id="stencil-velocity">—</dd>
+          <dt>Support velocity</dt>
+          <dd id="support-velocity">—</dd>
+          <dt>Release receipts</dt>
+          <dd id="releases">—</dd>
+        </dl>
+      </div>
+      <div class="controls">
+        <p id="loading" role="status">Loading the release front…</p>
+        <label for="trial">Front trial</label>
+        <select id="trial" disabled></select>
+        <label
+          ><input id="veto" type="checkbox" disabled /> Refuse the first
+          opening</label
+        >
+        <div class="buttons">
+          <button id="advance" type="button" disabled>Advance 10 ms</button>
+          <button id="next" type="button" disabled>Next event</button>
+          <button id="retry" type="button" disabled>Retry opening</button>
+          <button id="reset" type="button" disabled>Reset trial</button>
+        </div>
+        <button id="strike" type="button" disabled>Strike support</button>
+        <p id="status" role="status"></p>
+        <div class="account">
+          <p id="result" aria-live="polite">—</p>
+          <dl>
+            <dt>Accepted time</dt>
+            <dd id="time">—</dd>
+            <dt>Rate</dt>
+            <dd id="rate">—</dd>
+            <dt>Travelled</dt>
+            <dd id="progress">—</dd>
+            <dt>Appointed opening</dt>
+            <dd id="deadline">—</dd>
+            <dt>Actual opening</dt>
+            <dd id="opened">—</dd>
+            <dt>Coating arrival</dt>
+            <dd id="coated">—</dd>
+            <dt>Pickup pass</dt>
+            <dd id="pickup">—</dd>
+            <dt>Revision</dt>
+            <dd id="revision">—</dd>
+            <dt>Owed intervals</dt>
+            <dd id="owed">—</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./app/rapier-lantern-front-view.js"></script>
+</html>

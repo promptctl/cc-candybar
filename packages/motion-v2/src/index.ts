@@ -80,6 +80,13 @@ export {
   type PathSample,
 } from "./path.js";
 export { pitchSites, type PitchLayout, type PitchSite } from "./pitch.js";
+export {
+  beginFront,
+  connectedRoute,
+  type MaterialFront,
+  type MaterialRoute,
+  type MeasuredBridge,
+} from "./material-front.js";
 export type { BoxDimensions, BoxShape } from "./box.js";
 export {
   firstEncounter,
