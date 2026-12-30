@@ -8,6 +8,19 @@ func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
 }
 
 do {
+    var output = RendererOutputBuffer()
+    try output.append(Data([0, 1, 2, 3, 4, 5, 6, 7]))
+    output.discardWritten(3)
+    try output.append(Data([8, 9, 10]))
+    output.discardWritten(3)
+    expect(Array(output.bytes) == [6, 7, 8, 9, 10], "A partial write leaves unsent bytes in order")
+    expect(output.bytes.startIndex == 0, "A continuously backlogged socket releases the written prefix")
+    output.discardWritten(1)
+    output.discardWritten(4)
+    expect(output.bytes.isEmpty && output.bytes.startIndex == 0, "A drained socket releases its entire queue")
+}
+
+do {
     var upload = URLRequest(url: URL(string: "candybar-frame://panel/new/2/2/3.5/-8/1/1")!)
     upload.httpMethod = "POST"
     upload.httpBody = Data([255,0,0,255, 0,255,0,255, 0,0,255,255, 80,60,40,90])

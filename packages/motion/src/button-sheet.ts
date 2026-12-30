@@ -1,7 +1,7 @@
 import { cellLen } from "@promptctl/rich-js";
 import { MotionError, type Vec } from "./contract.js";
 import { rectangle } from "./geometry.js";
-import { lettering, type GlyphSlot, type Sheet } from "./ink.js";
+import { inkContext, lettering, type GlyphSlot, type Sheet } from "./ink.js";
 import type { ButtonInk } from "./button.js";
 
 export interface Patch {
@@ -48,7 +48,7 @@ export function composeButtons(patches: readonly Patch[]) {
     const canvas = first.node.ownerDocument.createElement("canvas");
     canvas.width = Math.ceil(w * 2);
     canvas.height = Math.ceil(h * 2);
-    const ctx = canvas.getContext("2d");
+    const ctx = inkContext(canvas);
     if (!ctx) throw new MotionError("Cannot draw a button sheet");
     // Round shared edges once in device pixels. Fractional adjacent
     // drawImage rectangles can otherwise leave transparent seams.

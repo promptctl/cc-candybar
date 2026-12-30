@@ -1,6 +1,31 @@
 import Foundation
 import JavaScriptCore
 
+struct RendererOutputBuffer {
+    private(set) var bytes = Data()
+
+    mutating func append(_ line: Data) throws {
+        guard bytes.count + line.count <= 2 * (windowLineLimit + 1) else {
+            throw LocationFailure("Renderer socket output backlog exceeded 32 MiB")
+        }
+        if bytes.isEmpty { bytes = line }
+        else { bytes.append(line) }
+    }
+
+    mutating func discardWritten(_ count: Int) {
+        if count == bytes.count {
+            bytes = Data()
+            return
+        }
+        bytes.removeFirst(count)
+        // [LAW:locality-or-seam] Data slices retain the written prefix.
+        // Copy only the unsent bytes once the written prefix can pay for it.
+        if bytes.startIndex >= bytes.count {
+            bytes = bytes.withUnsafeBytes { Data($0) }
+        }
+    }
+}
+
 // [LAW:single-enforcer] The renderer owns both the statusline and the panels'
 // fitted views. Only its run loop touches JavaScriptCore, including callbacks.
 // Keep the run loop alive between requests for the VM's deferred work.
@@ -11,7 +36,7 @@ final class TerminalRenderer {
     private let socket: FileHandle
     private let reader = WindowLineReader()
     private var descriptor: CFFileDescriptor!
-    private var pending = Data()
+    private var pending = RendererOutputBuffer()
     private let fail: (String) -> Void
     private var engine: JSValue!
 
@@ -152,28 +177,24 @@ final class TerminalRenderer {
         var data = Data(bytes)
         data.append(10)
         // A peer that stops reading cannot retain unlimited output.
-        guard pending.count + data.count <= 2 * (windowLineLimit + 1) else {
-            return fail("Renderer socket output backlog exceeded 32 MiB")
-        }
-        if !pending.isEmpty {
-            pending.append(data)
-            return
-        }
-        pending = data
-        do { try flush() } catch { fail(error.localizedDescription) }
+        let needsFlush = pending.bytes.isEmpty
+        do {
+            try pending.append(data)
+            if needsFlush { try flush() }
+        } catch { fail(error.localizedDescription) }
     }
 
     private func flush() throws {
         let fd = socket.fileDescriptor
-        let count = pending.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+        let count = pending.bytes.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
         if count > 0 {
-            pending.removeFirst(count)
+            pending.discardWritten(count)
         } else if count < 0 && errno != EAGAIN && errno != EINTR {
             throw LocationFailure("Cannot write renderer socket: " + String(cString: strerror(errno)))
         }
         // A slow host must not stall the VM or let a later line overtake
         // this one. Writable callbacks are one-shot, just like reads.
-        if !pending.isEmpty {
+        if !pending.bytes.isEmpty {
             CFFileDescriptorEnableCallBacks(descriptor, kCFFileDescriptorWriteCallBack)
         }
     }
