@@ -12,6 +12,7 @@ import {
   type AssemblyInput,
   Actuation,
   type Loads,
+  type Forces,
 } from "./point-load.js";
 import {
   type Connection,
@@ -224,42 +225,46 @@ function speedRange(x: number, y: number, spin: number) {
   finite(spin * spin);
 }
 
-const empty: Loads = [];
-function push(
-  body: R.RigidBody,
-  impulse: NonNullable<Loads[number]["impulse"]>,
-) {
-  body.applyImpulse(impulse, true);
-  body.applyTorqueImpulse(impulse.moment, true);
+const empty: Loads = { impulses: [], forces: [] };
+
+// [LAW:one-type-per-behavior] Start impulses have one application per
+// accepted interval. Only forces can enter a private native step.
+function startMotion(program: Program<Forces>, impulses: Loads["impulses"]) {
+  if (!impulses.length) return;
+  program.local((world) => {
+    for (const impulse of impulses) {
+      const body = world.getRigidBody(impulse.handle);
+      body.applyImpulse(impulse, true);
+      body.applyTorqueImpulse(impulse.moment, true);
+      const { vx, vy, spin } = velocity(body);
+      speedRange(vx, vy, spin);
+    }
+  });
 }
-function integrate(world: R.World, loads: Loads, events?: R.EventQueue) {
-  for (const { handle, impulse, force } of loads) {
-    const body = world.getRigidBody(handle);
-    if (impulse) push(body, impulse);
-    // The next native step can reset an infinite velocity to zero.
+
+function integrate(world: R.World, forces: Forces, events?: R.EventQueue) {
+  for (const force of forces) {
+    const body = world.getRigidBody(force.handle);
     const { vx, vy, spin } = velocity(body);
     speedRange(vx, vy, spin);
-    if (force) {
-      const dt = world.timestep;
-      const inverse = body.invMass();
-      const dx = finite(force.x * inverse) * dt;
-      const dy = finite(force.y * inverse) * dt;
-      const turn = finite(force.moment * body.invPrincipalInertia()) * dt;
-      speedRange(dx, dy, turn);
-      speedRange(vx + dx, vy + dy, spin + turn);
-      body.addForce(force, true);
-      body.addTorque(force.moment, true);
-    }
+    const dt = world.timestep;
+    const inverse = body.invMass();
+    const dx = finite(force.x * inverse) * dt;
+    const dy = finite(force.y * inverse) * dt;
+    const turn = finite(force.moment * body.invPrincipalInertia()) * dt;
+    speedRange(dx, dy, turn);
+    speedRange(vx + dx, vy + dy, spin + turn);
+    body.addForce(force, true);
+    body.addTorque(force.moment, true);
   }
   world.step(events);
   // Rapier retains applied forces and torques until they are cleared.
   // Replay must see the same one-interval lifetime as the live step.
-  for (const { handle, force } of loads)
-    if (force) {
-      const body = world.getRigidBody(handle);
-      body.resetForces(false);
-      body.resetTorques(false);
-    }
+  for (const { handle } of forces) {
+    const body = world.getRigidBody(handle);
+    body.resetForces(false);
+    body.resetTorques(false);
+  }
 }
 
 function cuboid(rapier: Native, box: BoxDimensions, motion: Box["motion"]) {
@@ -600,7 +605,8 @@ function observe(current: Configuration, world: R.World, pushes: Loads) {
   const { bodies } = current;
   const changed = new Set<BodyId>();
   for (const { id } of current.moving.values()) changed.add(id);
-  for (const { handle } of pushes) changed.add(bodies.identity(handle));
+  for (const loads of [pushes.impulses, pushes.forces])
+    for (const { handle } of loads) changed.add(bodies.identity(handle));
   world.forEachActiveRigidBody((body) =>
     changed.add(bodies.identity(body.handle)),
   );
@@ -671,18 +677,20 @@ function played(
   interval: Interval,
   events: R.EventQueue | undefined,
   prepare: Parameters<typeof consequence>[3],
-  program: Program<Loads>,
+  program: Program<Forces>,
 ) {
   const pushes = input?.pushes ?? empty;
   const request = input?.request;
+  const ends = request && receptionEnds(request, active.value);
+  startMotion(program, pushes.impulses);
   let contacts = quiet;
   let links = active.links;
   let reception: Received | undefined;
   let finishReception:
     | ((changes: Mutations, state: Configuration) => Configuration)
     | undefined;
-  function run(step: Step, loads: Loads, offset = step) {
-    program.advance(seconds(step), loads, events);
+  function run(step: Step, offset = step) {
+    program.advance(seconds(step), pushes.forces, events);
     if (events) {
       const hits = records(
         program.world,
@@ -695,25 +703,10 @@ function played(
         contacts = contacts.length ? [...contacts, ...hits] : hits;
     }
   }
-  if (!rapier || !request) run(interval.step, pushes);
+  if (!rapier || !request || !ends) run(interval.step);
   else {
-    const ends = receptionEnds(request, active.value);
     const first = program.world.getRigidBody(ends.a.handle);
     const second = program.world.getRigidBody(ends.b.handle);
-    // The forecast sees the impulses this attempt actually admitted.
-    const forces: Loads = pushes.flatMap(({ handle, force }) =>
-      force ? [{ handle, force }] : [],
-    );
-    if (pushes.length)
-      program.local((world) => {
-        for (const { handle, impulse } of pushes)
-          if (impulse) {
-            const body = world.getRigidBody(handle);
-            push(body, impulse);
-            const { vx, vy, spin } = velocity(body);
-            speedRange(vx, vy, spin);
-          }
-      });
     const left = sample(ends.a.id, first);
     const right = sample(ends.b.id, second);
     const hit =
@@ -731,7 +724,7 @@ function played(
       });
     }
     if (hit?.kind !== "entry") {
-      run(interval.step, forces);
+      run(interval.step);
       reception = accepted({
         kind: "none",
         steps: Object.freeze([interval.step]),
@@ -744,7 +737,7 @@ function played(
       const steps = Object.freeze(
         [hit.time, rest].filter((step) => step.value > 0),
       );
-      if (hit.time.value > 0) run(hit.time, forces);
+      if (hit.time.value > 0) run(hit.time);
       const a = sample(ends.a.id, first);
       const b = sample(ends.b.id, second);
       const actual = witness({ time: hit.time, a: hit.a, b: hit.b }, a, b);
@@ -785,7 +778,7 @@ function played(
         if (rest.value > 0) links = latch(program, active).links;
         else finishReception = latch;
       } else reception = accepted({ kind: "miss", witness: actual, steps });
-      if (rest.value > 0) run(rest, forces, interval.step);
+      if (rest.value > 0) run(rest, interval.step);
     }
   }
   const configuration = observe({ ...active, links }, program.world, pushes);

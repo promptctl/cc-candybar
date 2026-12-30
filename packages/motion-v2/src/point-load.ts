@@ -98,12 +98,15 @@ interface Applied {
   readonly arm: { readonly x: number; readonly y: number };
 }
 type Batch = Partial<Record<"N" | "N s", Applied[]>>;
-interface MotionInput {
+interface BoundLoad<U extends "N" | "N s"> extends Load {
   readonly handle: number;
-  readonly impulse?: Load;
-  readonly force?: Load;
+  readonly unit: U;
 }
-export type Loads = readonly MotionInput[];
+export type Forces = ReadonlyArray<BoundLoad<"N">>;
+export interface Loads {
+  readonly impulses: ReadonlyArray<BoundLoad<"N s">>;
+  readonly forces: Forces;
+}
 
 // Dekker's product split. The operands are bounded by the native
 // range, so splitting a double into two halves cannot overflow. Keep
@@ -232,10 +235,13 @@ export function combine(
     if (!perBody) grouped.set(handle, (perBody = {}));
     (perBody[unit] ??= []).push(load);
   }
-  const pushes: Loads = Array.from(grouped, ([handle, parts]) => ({
-    handle,
-    impulse: resultant(parts["N s"]),
-    force: resultant(parts.N),
-  }));
-  return { pushes, releases, applied, splits };
+  const impulses: Array<BoundLoad<"N s">> = [];
+  const forces: Array<BoundLoad<"N">> = [];
+  for (const [handle, parts] of grouped) {
+    const impulse = resultant(parts["N s"]);
+    const force = resultant(parts.N);
+    if (impulse) impulses.push({ handle, unit: "N s", ...impulse });
+    if (force) forces.push({ handle, unit: "N", ...force });
+  }
+  return { pushes: { impulses, forces }, releases, applied, splits };
 }
