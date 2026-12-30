@@ -4,19 +4,20 @@ import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
 import { capture, scalePoint, translate } from "./planar.js";
 import {
+  checkBearing,
   directionalSource,
   unitBearing,
   type DirectionalSource,
 } from "./source.js";
 import type { LocalFrame } from "./physical-point.js";
 
-function rotated(
-  at: { readonly x: number; readonly y: number },
-  angle: number,
-) {
+function rotation(angle: number) {
+  if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
+  return { cos: Math.cos(angle), sin: Math.sin(angle) };
+}
+
+function rotated(at: Centre, { cos, sin }: ReturnType<typeof rotation>) {
   const { x, y } = at;
-  const cos = Math.cos(angle),
-    sin = Math.sin(angle);
   return {
     x: x * cos - y * sin,
     y: x * sin + y * cos,
@@ -74,7 +75,7 @@ export function materialFrame<S extends symbol>(
   // relative arm before adding the position of the carrier in the world.
   function motion(at: Point<S>, pose: RigidMotion): RigidMotion {
     const { x, y, angle, vx, vy, spin } = pose;
-    const arm = rotated(metres(at), angle);
+    const arm = rotated(metres(at), rotation(angle));
     const velocity = carried({ vx, vy, spin }, arm);
     return {
       x: x + arm.x,
@@ -108,7 +109,10 @@ function placed(
   origin: Centre & { readonly angle: number },
   point: Centre,
 ): Point<"world"> {
-  const arm = rotated(point, origin.angle);
+  return translated(origin, rotated(point, rotation(origin.angle)));
+}
+
+function translated(origin: Centre, arm: Centre): Point<"world"> {
   return { frame: "world", x: origin.x + arm.x, y: origin.y + arm.y };
 }
 
@@ -132,15 +136,23 @@ export function mountedSource<const P extends Centre & Orientation<symbol>>(
   { id, x, y, angle }: P,
   { at, forward }: DirectionalSource<LocalFrame<NoInfer<P["id"]>>>,
 ): DirectionalSource<"world"> {
-  if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
-  const origin = worldPoint({ id, x, y, angle }, at);
-  const scale = Math.max(Math.abs(forward[0]), Math.abs(forward[1]));
-  const [dx, dy] =
-    scale < 2 ** -1022 || scale > Number.MAX_VALUE / 4
-      ? unitBearing(forward)
-      : forward;
-  const bearing = rotated({ x: dx, y: dy }, angle);
-  return directionalSource(origin, [bearing.x, bearing.y]);
+  requireLocal({ id }, at.frame);
+  const axes = rotation(angle);
+  const origin = translated({ x, y }, rotated(at, axes));
+  const [dx, dy] = forward;
+  checkBearing(dx, dy);
+  const bearing = rotated({ x: dx, y: dy }, axes);
+  const scale = Math.max(Math.abs(dx), Math.abs(dy));
+  if (
+    Number.isFinite(bearing.x) &&
+    Number.isFinite(bearing.y) &&
+    (axes.sin === 0 || scale >= 2 ** -1022)
+  )
+    return directionalSource(origin, [bearing.x, bearing.y]);
+  // Only rescale if rotation would overflow or round a subnormal direction.
+  const [u, v] = unitBearing([dx, dy]);
+  const stable = rotated({ x: u, y: v }, axes);
+  return directionalSource(origin, [stable.x, stable.y]);
 }
 
 // Keep a carried offset relative, even when adding it to a distant
@@ -154,7 +166,7 @@ export function lever(
     return { x: point.x - pose.x, y: point.y - pose.y };
   if (frame !== "world" && "id" in pose) {
     requireLocal(pose, frame);
-    return rotated(point, pose.angle);
+    return rotated(point, rotation(pose.angle));
   }
   throw RangeError("expected a point on this body or in world metres");
 }

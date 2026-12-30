@@ -13,7 +13,7 @@ export interface DirectionalSource<F> {
   readonly forward: Bearing;
 }
 
-function checkBearing(x: number, y: number) {
+export function checkBearing(x: number, y: number) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
     throw RangeError("expected a finite, nonzero bearing");
 }

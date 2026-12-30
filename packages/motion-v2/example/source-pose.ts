@@ -129,8 +129,39 @@ const far = mountedSource(
   { id: arm, x: 2 ** 54, y: 1, angle: 0 },
   directionalSource(tip.at, [Number.MIN_VALUE, 0]),
 );
-if (far.at.x !== 2 ** 54 || far.forward[0] !== 1 || far.forward[1] !== 0)
+if (far.at.x !== 2 ** 54 || unitBearing(far.forward)[0] !== 1)
   throw Error("world position erased the relative bearing");
+
+const wide = directionalSource({ frame: local, x: 0, y: 0 }, [
+  Number.MAX_VALUE,
+  Number.MIN_VALUE,
+]);
+const still = mountedSource({ id: arm, x: 0, y: 0, angle: 0 }, wide);
+if (!cone(still, -1)({ frame: "world", x: -1, y: 0 }))
+  throw Error("identity rotation lost a component of the bearing");
+const direction = [Number.MAX_VALUE, Number.MAX_VALUE] as const;
+let reads = 0;
+Object.defineProperty(direction, 0, {
+  get() {
+    if (++reads !== 1) throw Error("borrowed bearing read twice");
+    return Number.MAX_VALUE;
+  },
+});
+let angles = 0;
+const large = mountedSource(
+  {
+    id: arm,
+    x: 0,
+    y: 0,
+    get angle() {
+      if (++angles !== 1) throw Error("borrowed angle read twice");
+      return Math.PI / 4;
+    },
+  },
+  { at: wide.at, forward: direction },
+);
+if (!cone(large, 0.9)({ frame: "world", x: 0, y: 1 }))
+  throw Error("a finite direction was lost during rotation");
 
 const boundary = cone(
   directionalSource({ frame: "world", x: 0, y: 0 }, [1, 0]),
