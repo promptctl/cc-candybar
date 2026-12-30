@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8ca0eacc891928b7a3750a4511bf26978a485c84",
+      "timestamp": "2026-12-30T23:19:50.899Z",
+      "commits": [
+        {
+          "sha": "8ca0eacc891928b7a3750a4511bf26978a485c84",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T16:16:04-07:00",
+          "message": "feat(motion): Run the integrated Lantern Relay press (#1415)\n\n* feat(motion): author the integrated Lantern press view\n\n* fix(motion): load the open press comparison on startup\n\n* fix(motion): highlight the press strike target by lifetime\n\n* Run the integrated Lantern Relay press through the installed package\n\n* Reuse accepted Lantern pictures across passive scene reads\n\n* Declare each Lantern press cue and its timing together\n\n* Publish each study client beside its page"
+        }
+      ]
+    },
+    {
       "version": "pr-1416",
       "ref": "refs/pull/1416/merge",
       "sha": "a51de678facbd5e226b972f7ae6e3f806c7613bc",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T16:06:29-07:00",
           "message": "feat(motion): measure reflection from a coated print\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1815853e143f017735d38e1305c76b6f37e2849f",
-      "timestamp": "2026-12-30T23:09:47.082Z",
-      "commits": [
-        {
-          "sha": "1815853e143f017735d38e1305c76b6f37e2849f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T23:05:52Z",
-          "message": "chore(release): set `package.json` to 1.426.0\n\n## [1.426.0](https://github.com/promptctl/cc-candybar/compare/v1.425.0...v1.426.0) (2026-12-30)\n\n### Features\n\n* **motion:** schedule coil drive through rest and reversal ([#1414](https://github.com/promptctl/cc-candybar/issues/1414)) ([7f88dc2](https://github.com/promptctl/cc-candybar/commit/7f88dc29b5301ccf65a2e2abef869f9db18ec3d6))\n"
         }
       ]
     },
