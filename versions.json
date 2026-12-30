@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c0b2bedd92ca86d0850fecb29b9602fd30ebc33c",
-      "timestamp": "2026-12-30T09:39:20.703Z",
+      "sha": "b9e01fcd96e987b419ee5ab77d2271c260bfe7a4",
+      "timestamp": "2026-12-30T09:48:19.747Z",
       "commits": [
         {
-          "sha": "c0b2bedd92ca86d0850fecb29b9602fd30ebc33c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:36:52-07:00",
-          "message": "feat(motion): exchange signed impulses between live grain pairs (#1385)\n\n* feat(motion): select distinct nearby pairs in a fixed reading\n\n* refactor(motion): share position traversal across storage, flight and search\n\n* refactor(motion): centralize exact length comparisons and projections\n\n* feat(motion): resolve each reciprocal impulse before independent flight\n\n* refactor(motion): separate paired authority from external submissions\n\n* refactor(motion): resolve signed inputs before integrating flight\n\n* fix(motion): preserve momentum residuals and synchronous input validation\n\n* test(motion): retry refused validation using owed host time"
+          "sha": "b9e01fcd96e987b419ee5ab77d2271c260bfe7a4",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T09:44:46Z",
+          "message": "chore(release): set `package.json` to 1.404.0\n\n## [1.404.0](https://github.com/promptctl/cc-candybar/compare/v1.403.0...v1.404.0) (2026-12-30)\n\n### Features\n\n* **motion:** exchange signed impulses between live grain pairs ([#1385](https://github.com/promptctl/cc-candybar/issues/1385)) ([c0b2bed](https://github.com/promptctl/cc-candybar/commit/c0b2bedd92ca86d0850fecb29b9602fd30ebc33c))\n\n### Bug Fixes\n\n* **settings:** show appearance changes on the live bar without duplicate previews ([#1384](https://github.com/promptctl/cc-candybar/issues/1384)) ([dba6a48](https://github.com/promptctl/cc-candybar/commit/dba6a480834fd85367e1c9e89cad5e04a88859fb))\n"
         }
       ]
     },
