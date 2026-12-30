@@ -22,8 +22,12 @@ export interface RimSample<R extends symbol> extends RimOrigin<R> {
   readonly at: Point<R>;
 }
 
+type RimOrigins<R extends symbol> =
+  | readonly [RimOrigin<R>]
+  | readonly [RimOrigin<R>, RimOrigin<R>];
+
 export interface CombinedRim<R extends symbol> extends RimEdge<R> {
-  readonly origins: ReadonlyArray<RimOrigin<R>>;
+  readonly origins: RimOrigins<R>;
 }
 
 export interface CombinedRegion<R extends symbol> {
@@ -106,71 +110,96 @@ interface OrientedOrigin<R extends symbol> {
   // True when the source's material is to the left of this run.
   readonly forward: boolean;
 }
-interface Run<R extends symbol> {
+interface Span<R extends symbol> {
   readonly start: Vertex<R>;
   readonly end: Vertex<R>;
-  readonly origins: Map<Operand, OrientedOrigin<R>>;
 }
 
-function runs<R extends symbol>(walls: Iterable<Wall<R>>) {
-  const bySpan = new Map<string, Run<R>>();
+type Run<R extends symbol> = Span<R> &
+  (
+    | { readonly left: OrientedOrigin<R>; readonly right?: OrientedOrigin<R> }
+    | { readonly left?: undefined; readonly right: OrientedOrigin<R> }
+  );
+
+function* fragments<R extends symbol>(walls: ReadonlyArray<Wall<R>>) {
   for (const { origin, split } of walls) {
     const forward = compare(origin.edge.start, origin.edge.end) < 0;
     const sorted = [...split].sort((a, b) => compare(a.point, b.point));
     for (let i = 1; i < sorted.length; i++) {
       const start = sorted[i - 1]!,
         end = sorted[i]!;
-      const key = `${start.key}/${end.key}`;
-      let run = bySpan.get(key);
-      if (!run) {
-        run = { start, end, origins: new Map() };
-        bySpan.set(key, run);
-      }
-      run.origins.set(origin.operand, { origin, forward });
+      yield {
+        key: `${start.key}/${end.key}`,
+        start,
+        end,
+        source: { origin, forward },
+      };
     }
   }
-  return bySpan.values();
 }
 
-interface DirectedRun<R extends symbol> {
-  readonly start: Vertex<R>;
-  readonly end: Vertex<R>;
-  readonly origins: ReadonlyArray<RimOrigin<R>>;
+// The captured contours in each operand are disjoint. Each atomic span
+// therefore has one source, or one from each operand when they coincide.
+function* runs<R extends symbol>(
+  left: ReadonlyArray<Wall<R>>,
+  right: ReadonlyArray<Wall<R>>,
+): Generator<Run<R>> {
+  const bySpan = new Map(
+    Array.from(fragments(left), (span) => [span.key, span]),
+  );
+  for (const { key, start, end, source } of fragments(right)) {
+    const shared = bySpan.get(key);
+    if (shared) {
+      bySpan.delete(key);
+      yield { start, end, left: shared.source, right: source };
+    } else yield { start, end, right: source };
+  }
+  for (const { start, end, source } of bySpan.values())
+    yield { start, end, left: source };
+}
+
+interface DirectedRun<R extends symbol> extends Span<R> {
+  readonly origins: RimOrigins<R>;
 }
 
 // [LAW:one-source-of-truth] A crossing splits the walls before coverage is
-// read. Apart from coincident walls, the occupancy is constant in each open run.
+// read. Apart from coincident walls, occupancy is constant in each open run.
+function occupiedSides<R extends symbol>(
+  source: OrientedOrigin<R> | undefined,
+  region: Region<R>,
+  span: Span<R>,
+) {
+  if (source) return [source.forward, !source.forward] as const;
+  const mid = linearCombination(
+    region.representation,
+    span.start.point,
+    [1n, 2n],
+    span.end.point,
+    [1n, 2n],
+  );
+  const covered = locate(region, mid) === "material";
+  return [covered, covered] as const;
+}
+
 function combinedRim<R extends symbol>(
   a: Region<R>,
   b: Region<R>,
   run: Run<R>,
   includes: (a: boolean, b: boolean) => boolean,
 ): DirectedRun<R> | undefined {
-  const left = run.origins.get("left"),
-    right = run.origins.get("right");
-  const mid =
-    !left || !right
-      ? linearCombination(
-          a.representation,
-          run.start.point,
-          [1n, 2n],
-          run.end.point,
-          [1n, 2n],
-        )
-      : undefined;
-  const inA = !left && locate(a, mid!) === "material";
-  const inB = !right && locate(b, mid!) === "material";
-  const inside = (forward: boolean) =>
-    includes(
-      left ? left.forward === forward : inA,
-      right ? right.forward === forward : inB,
-    );
-  const forward = inside(true);
-  if (forward === inside(false)) return undefined;
+  const [aLeft, aRight] = occupiedSides(run.left, a, run);
+  const [bLeft, bRight] = occupiedSides(run.right, b, run);
+  const forward = includes(aLeft, bLeft);
+  if (forward === includes(aRight, bRight)) return undefined;
+  const origins: RimOrigins<R> = run.left
+    ? run.right
+      ? [run.left.origin, run.right.origin]
+      : [run.left.origin]
+    : [run.right.origin];
   return {
     start: forward ? run.start : run.end,
     end: forward ? run.end : run.start,
-    origins: Array.from(run.origins.values(), ({ origin }) => origin),
+    origins,
   };
 }
 
@@ -261,7 +290,7 @@ function combine<R extends symbol>(
     for (const r of right) if (splitMeeting(l, r, intern)) touching = true;
 
   const rim: Array<DirectedRun<R>> = [];
-  for (const run of runs([...left, ...right])) {
+  for (const run of runs(left, right)) {
     const selected = combinedRim(a, b, run, includes);
     if (selected) rim.push(selected);
   }

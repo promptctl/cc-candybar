@@ -60,11 +60,12 @@ function mount(doc: Document) {
     status.textContent = next.status;
     const point = input.mark;
     const origins = selected?.originsAt(point) ?? [];
-    printer.textContent = origins.length
-      ? Array.from(new Set(origins.map(({ operand }) => operand)), (operand) =>
-          operand === "left" ? "Pane A" : "Pane B",
-        ).join(" and ")
-      : "No retained rim at the mark.";
+    const selectedSources = new Set(origins.map(({ operand }) => operand));
+    const names = [
+      ...(selectedSources.has("left") ? ["Pane A"] : []),
+      ...(selectedSources.has("right") ? ["Pane B"] : []),
+    ];
+    printer.textContent = names.join(" and ") || "No retained rim at the mark.";
     const notes: SVGElement[] = [];
     for (const { edge, operand } of origins)
       notes.push(drawRim(doc, "source " + operand, edge));
