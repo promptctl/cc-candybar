@@ -35,6 +35,8 @@ import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { POWERLINE } from "../helpers/powerline";
 import { LADDER } from "../helpers/decor-vocabulary";
 import { sessionBar, type SessionBar } from "../../scripts/lib/draw-fixtures/session-bar";
+import { SessionEffects } from "../../src/render/effect";
+import type { RenderedLine } from "../../src/dsl/node-registry";
 
 const THEMES = listThemePalettes();
 // Every shade of a role a cell can wear: the ladder and the muted form.
@@ -127,6 +129,25 @@ const DARKER = ["error-darken-1", "error-darken-2", "error-darken-3"];
 const LIGHTER = ["error-lighten-1", "error-lighten-2", "error-lighten-3"];
 
 describe("the open door's ✖ is red as each depth draws it, the theme's own wherever one reads", () => {
+  test("the settings close mark stays red when Shimmer and Sparkle repaint its background", () => {
+    const bar = sessionBar(
+      "{ globals: { effect: 'shimmer+sparkle' } }",
+      105,
+      { effects: new SessionEffects<RenderedLine>("close-preview"), drawingRenderer: "web" },
+    );
+    bar.pick(SETTINGS_ANCHOR, SETTINGS_OPEN);
+    try {
+      const startsAt = 1_800_000_000;
+      const first = doorClose(bar.render(instantOf(new Date(startsAt * 1000))).frame);
+      const lit = doorClose(bar.render(instantOf(new Date((startsAt + 2.5) * 1000))).frame);
+      expect(lit.ground.hex).not.toBe(first.ground.hex);
+      expect(readsRed(first.ink)).toBe(true);
+      expect(readsRed(lit.ink)).toBe(true);
+    } finally {
+      bar.dispose();
+    }
+  });
+
   test.each([
     ["truecolor", "truecolor", ColorDepth.TRUECOLOR],
     ["256 colours", "256", ColorDepth.EIGHT_BIT],

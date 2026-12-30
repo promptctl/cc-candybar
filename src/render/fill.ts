@@ -41,6 +41,7 @@ import {
   type Placed,
 } from "./strip.js";
 import { linkFromStyle } from "./link-style.js";
+import { errorRedPalette } from "./segment-color.js";
 import { plainOf } from "./frame.js";
 import { ROW_MARK, blank } from "./row-marks.js";
 import { type CellPlacement, type RowItem } from "./effect.js";
@@ -326,11 +327,14 @@ function sameStyle(a: TextStyle, b: TextStyle): boolean {
     );
   // A link marker encodes its target. Only a marker with a matching proof
   // can become an action; an authored string with the same bytes cannot.
+  // [LAW:one-source-of-truth] The close palette also affects the fitted
+  // style. Identical resting red can draw differently after an effect.
   return (
     a.equals(b) &&
     (a.meta === b.meta ||
       (typeof linkFromStyle(a) === "object" &&
-        typeof linkFromStyle(b) === "object"))
+        typeof linkFromStyle(b) === "object" &&
+        errorRedPalette(a) === errorRedPalette(b)))
   );
 }
 

@@ -25,6 +25,7 @@ import { VariableStore } from "../../../src/var-system/store";
 import { parseAndValidate } from "./parse-and-validate";
 import { systemTimekeeper } from "../system-clock";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
+import type { RenderSelection } from "./selection";
 
 const SID = sessionIdOf("bar00a1b-2c3d-4e5f-8a7b-8c9d0e1f2a3b");
 
@@ -52,7 +53,11 @@ export interface SessionBar {
 }
 
 /** The bundled default under `configSource` (JSON5 over it), drawn `cols` wide. */
-export function sessionBar(configSource: string, cols: number): SessionBar {
+export function sessionBar(
+  configSource: string,
+  cols: number,
+  drawing: Pick<RenderSelection, "effects" | "drawingRenderer"> = {},
+): SessionBar {
   const config = parseAndValidate(
     "<user>",
     configSource,
@@ -93,7 +98,7 @@ export function sessionBar(configSource: string, cols: number): SessionBar {
         payload,
         at,
         renderOptionsOf(effective, cols),
-        effective,
+        { ...effective, ...drawing },
       );
       // [LAW:no-silent-failure] A ⚠ cell would be read as the bar it replaced.
       for (const w of warnings)
