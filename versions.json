@@ -4,15 +4,22 @@
     {
       "version": "pr-1386",
       "ref": "refs/pull/1386/merge",
-      "sha": "78b6e62ec56f97c92b93c3ef40554137862e4258",
-      "timestamp": "2026-12-30T09:59:31.105Z",
+      "sha": "19a69d0ac094fc9c1de7a64a52c3c4a5b10d0e2b",
+      "timestamp": "2026-12-30T10:06:47.810Z",
       "commits": [
         {
-          "sha": "78b6e62ec56f97c92b93c3ef40554137862e4258",
+          "sha": "19a69d0ac094fc9c1de7a64a52c3c4a5b10d0e2b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T02:57:14-07:00",
-          "message": "Merge d8a1a50c9b1ce4281d978eea9f33d0610891b435 into b9e01fcd96e987b419ee5ab77d2271c260bfe7a4\n"
+          "timestamp": "2026-12-30T10:04:40Z",
+          "message": "Merge 3cac3f9513df16c12f348cc71fe2bc85686db554 into b9e01fcd96e987b419ee5ab77d2271c260bfe7a4\n"
+        },
+        {
+          "sha": "3cac3f9513df16c12f348cc71fe2bc85686db554",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T03:04:26-07:00",
+          "message": "fix(motion): capture source coordinates and exposure time before use\n"
         },
         {
           "sha": "d8a1a50c9b1ce4281d978eea9f33d0610891b435",
