@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1413",
-      "ref": "refs/pull/1413/merge",
-      "sha": "4e7549cd7a836b85b3a35bd7ed82481a2b4e2a54",
-      "timestamp": "2026-12-30T22:30:46.193Z",
-      "commits": [
-        {
-          "sha": "4e7549cd7a836b85b3a35bd7ed82481a2b4e2a54",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:27:42Z",
-          "message": "Merge abd77970f1a639abe59160e77beafdb9e69f2c99 into 6c7e4e678dafb56af56731a7357c90cccc5d067c\n"
-        },
-        {
-          "sha": "abd77970f1a639abe59160e77beafdb9e69f2c99",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:26:13-07:00",
-          "message": "Use the project array declaration for grouped senders\n"
-        },
-        {
-          "sha": "669ab79623ac36845aa6d5e6ebe866c982aecf52",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:24:47-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-grain-handoff\n"
-        },
-        {
-          "sha": "060a272a1461382e29cc7224e7983df3bc0d4d06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:24:45-07:00",
-          "message": "Retire a stock handoff together and preserve its point velocities\n"
-        },
-        {
-          "sha": "86ff1737736de79b945c4c070ca7cc72af955c33",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:14:44-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-grain-handoff\n"
-        },
-        {
-          "sha": "87e3ebd1bb0e5f61d6ef5e308fb4047033fc0a37",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:14:43-07:00",
-          "message": "Keep the measured moment through positioned grain births\n"
-        },
-        {
-          "sha": "ad51af22d20facd50b20891777a7c2b007b25bbf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:11:51-07:00",
-          "message": "Keep the computed inlet and its solved reading together\n"
-        },
-        {
-          "sha": "aa1ccf53e92df555a0432b2359533b9a69852346",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:08:51-07:00",
-          "message": "Hand off solved rigid stock to measured grains\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "6c7e4e678dafb56af56731a7357c90cccc5d067c",
-      "timestamp": "2026-12-30T22:21:54.712Z",
+      "sha": "dbb2fd351ce742cd62e193e794642b06e7bb9d64",
+      "timestamp": "2026-12-30T22:37:26.649Z",
       "commits": [
         {
-          "sha": "6c7e4e678dafb56af56731a7357c90cccc5d067c",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T22:18:24Z",
-          "message": "chore(release): set `package.json` to 1.424.0\n\n## [1.424.0](https://github.com/promptctl/cc-candybar/compare/v1.423.0...v1.424.0) (2026-12-30)\n\n### Features\n\n* **motion:** apply fixed and induced magnetic forces ([#1412](https://github.com/promptctl/cc-candybar/issues/1412)) ([052ede5](https://github.com/promptctl/cc-candybar/commit/052ede582bc1fc39d2cfa59f9b168fa77700fab4))\n"
+          "sha": "dbb2fd351ce742cd62e193e794642b06e7bb9d64",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:33:47-07:00",
+          "message": "feat(motion): Hand off solved rigid stock to measured grains (#1413)\n\n* Hand off solved rigid stock to measured grains\n\n* Keep the computed inlet and its solved reading together\n\n* Keep the measured moment through positioned grain births\n\n* Retire a stock handoff together and preserve its point velocities\n\n* Use the project array declaration for grouped senders"
         }
       ]
     },
