@@ -134,8 +134,8 @@ export {
   additiveField,
   type AdditiveSource,
   type Superposed,
-  type WorldVector,
 } from "./additive-field.js";
+export type { WorldVector } from "./description.js";
 export {
   inverseSquare,
   radialField,

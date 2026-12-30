@@ -1,19 +1,13 @@
 import {
   captureTick,
-  inUnit,
+  worldComponents,
   type Point,
-  type Quantity,
   type Tick,
+  type WorldVector,
 } from "./description.js";
 import type { Field } from "./field.js";
 import { captureWorldPoint } from "./physical-point.js";
 import { total } from "./total.js";
-
-export interface WorldVector<Unit extends string> {
-  readonly frame: "world";
-  readonly x: Quantity<Unit>;
-  readonly y: Quantity<Unit>;
-}
 
 export interface AdditiveSource<Unit extends string> {
   readonly id: symbol;
@@ -48,10 +42,9 @@ export function additiveField<const Unit extends string>(
       for (const { id, sample } of sources) {
         const result = sample(at, when);
         if (result === undefined) continue;
-        if (result.frame !== "world")
-          throw RangeError("expected a world vector");
-        x.push(inUnit(unit, result.x));
-        y.push(inUnit(unit, result.y));
+        const [dx, dy] = worldComponents(unit, result);
+        x.push(dx);
+        y.push(dy);
         active.push(id);
       }
       if (!active.length) return;

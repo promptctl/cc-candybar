@@ -94,6 +94,22 @@ export function captureQuantity<U extends string>({
 export type Components<Value> = Readonly<Record<"x" | "y", Value>>;
 export type Point<Frame> = Components<number> & { readonly frame: Frame };
 
+export interface WorldVector<Unit extends string> {
+  readonly frame: "world";
+  readonly x: Quantity<Unit>;
+  readonly y: Quantity<Unit>;
+}
+
+export function worldComponents<const Unit extends string>(
+  unit: Unit,
+  vector: WorldVector<NoInfer<Unit>>,
+) {
+  if (vector.frame !== "world") throw RangeError("expected a world vector");
+  const x = inUnit(unit, vector.x);
+  const y = inUnit(unit, vector.y);
+  return [x, y] as const;
+}
+
 // [LAW:types-are-the-program] Take each provider separately, then pick one
 // of its alternatives. A choice on one provider cannot migrate to another.
 export type Bind<T, K extends keyof T> =

@@ -1,10 +1,6 @@
-import { inUnit, type Quantity } from "./description.js";
+import { worldComponents, type WorldVector } from "./description.js";
 
-export interface Acceleration {
-  readonly frame: "world";
-  readonly x: Quantity<"m/s²">;
-  readonly y: Quantity<"m/s²">;
-}
+export type Acceleration = WorldVector<"m/s²">;
 
 // World metres and seconds. A sampled row is borrowed until the next call.
 export interface FlightLaw {
@@ -23,10 +19,7 @@ export interface FlightLaw {
   };
 }
 export function ballistic(acceleration: Acceleration): FlightLaw {
-  if (acceleration.frame !== "world")
-    throw Error("expected a world acceleration");
-  const ax = inUnit("m/s²", acceleration.x),
-    ay = inUnit("m/s²", acceleration.y);
+  const [ax, ay] = worldComponents("m/s²", acceleration);
   const row = { x: 0, y: 0, vx: 0, vy: 0 };
   return {
     accelerates: ax !== 0 || ay !== 0,

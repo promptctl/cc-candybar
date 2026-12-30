@@ -65,6 +65,29 @@ expect([a, almost], 1 / 1024);
 expect([almost, a], 1 / 1024);
 expect([a, source(west, 0, 2)], 2, 2);
 expect([source(east, 0, 2), source(west, -2)], -2, 2);
+const borrowed: { unit: typeof unit; value: number } = { unit, value: 0 };
+expect(
+  [
+    {
+      id: east,
+      field: {
+        sample: () => ({
+          frame: "world",
+          get x() {
+            borrowed.value = 2;
+            return borrowed;
+          },
+          get y() {
+            borrowed.value = 3;
+            return borrowed;
+          },
+        }),
+      },
+    },
+  ],
+  2,
+  3,
+);
 if (held.sources.length !== 2 || held.value.x.value !== 0)
   throw Error("earlier cancellation changed with the selection");
 
