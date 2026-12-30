@@ -201,8 +201,9 @@ export function steering(
     motor,
   };
   function chosenSeat() {
-    const reservation = result(world.claimAt(piece));
-    const seat = reservation?.endpoints.find(
+    const reservation = world.claimAt(piece);
+    if (!reservation.accepted) return undefined;
+    const seat = reservation.result?.endpoints.find(
       (end) => end.role === "seat" && end.exclusive,
     )?.endpoint;
     return [firstSeat, secondSeat].find((candidate) => candidate === seat);
@@ -239,28 +240,50 @@ export function steering(
     );
   }
 
+  // A late fault can stop reads after an earlier interval already committed.
+  let publishedFrame = frame();
+  const motion = result(
+    world.watch(
+      [accepted(state, (current) => current, Object.is)],
+      (current) => current,
+      ({ result: acceptedFrame }) => {
+        publishedFrame = acceptedFrame;
+      },
+    ),
+  );
+  let publishedGoals = { signGoal: goals[0], beaconGoal: goals[1] };
+  function readGoals() {
+    const beacon = world.read(beaconTarget);
+    if (beacon.accepted) {
+      const seat = chosenSeat();
+      publishedGoals = {
+        signGoal: seat && result(world.read(seat)).value,
+        beaconGoal: beacon.result.value,
+      };
+    }
+    return publishedGoals;
+  }
+
   let receipts: readonly { source: string; newtons: number }[] = [];
-  function retain(outcome: Advance) {
+  function account(advance: () => Advance) {
+    readGoals();
+    const outcome = advance();
+    if (!outcome.completed) return outcome;
     receipts = outcome.transfers.flatMap((transfer) => {
+      if (transfer.kind !== "contribution" || transfer.to !== port) return [];
+      const applied = transfer.amount as AssemblyInput;
       if (
-        transfer.kind !== "contribution" ||
-        transfer.to !== port ||
-        (transfer.source !== signSteering &&
-          transfer.source !== beaconSteering &&
-          transfer.source !== coil)
+        !("target" in applied) ||
+        applied.target.accepts !== "N" ||
+        applied.x.unit !== "N"
       )
         return [];
-      return [
-        {
-          source: transfer.source,
-          newtons: (transfer.amount as BodyForce).x.value,
-        },
-      ];
+      return [{ source: transfer.source, newtons: applied.x.value }];
     });
     return outcome;
   }
   function elapse(elapsed: Elapsed = ms(0)) {
-    return retain(world.time.elapse(elapsed));
+    return account(() => world.time.elapse(elapsed));
   }
   function setSignGoal(goal: Goal) {
     const seat = chosenSeat();
@@ -294,17 +317,15 @@ export function steering(
       return attemptedX;
     },
     read() {
-      const current = frame();
+      const current = publishedFrame;
       const sign = current.get(signId)!;
       const beacon = current.get(beaconId)!;
-      const seat = chosenSeat();
       return {
         tick: world.time.tick.value,
         revision: world.revision,
         sign,
         beacon,
-        signGoal: seat && result(world.read(seat)).value,
-        beaconGoal: result(world.read(beaconTarget)).value,
+        ...readGoals(),
         signMomentum: mass * sign.vx,
         beaconMomentum: mass * beacon.vx,
         steps: cost.steps,
@@ -317,10 +338,10 @@ export function steering(
     },
     elapse,
     advance(ticks = 1) {
-      return retain(world.time.advance(ticks));
+      return account(() => world.time.advance(ticks));
     },
     setRate(rate: number, elapsed: Elapsed = ms(0)) {
-      return retain(world.time.setRate(rate, elapsed));
+      return account(() => world.time.setRate(rate, elapsed));
     },
     swapGoals() {
       const seat = chosenSeat();
@@ -370,6 +391,9 @@ export function steering(
       return accepted;
     },
     releaseFence,
-    dispose: () => world.dispose(),
+    dispose() {
+      motion.unsubscribe();
+      return world.dispose();
+    },
   };
 }

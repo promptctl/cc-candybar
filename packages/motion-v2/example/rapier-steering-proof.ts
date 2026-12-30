@@ -178,12 +178,7 @@ for (const swap of [false, true]) {
   const trial = steering(fork, "goals", { goals: [undefined, undefined] });
   const before = trial.read();
   const queued = trial.world.edit((draft) => {
-    draft.submit(
-      trial.port,
-      "Forward impulse",
-      impulse(trial.signId, 0.4),
-      captureLoad,
-    );
+    draft.submit(trial.port, coil, impulse(trial.signId, 0.4), captureLoad);
     draft.submit(
       trial.port,
       "Reverse impulse",
@@ -199,6 +194,7 @@ for (const swap of [false, true]) {
   near(after.signMomentum, 2.4);
   near(after.beaconMomentum, 1.6);
   same([before.steps, after.steps], [0, 1]);
+  same(after.receipts, []);
   result(trial.dispose());
 }
 
@@ -443,6 +439,37 @@ for (const stage of ["early", "late"] as const) {
   if (stage === "late") result(trial.world.withdraw(refusal));
   result(trial.dispose());
   result(clean.dispose());
+}
+
+for (const publishFirst of [false, true]) {
+  class FailingWorld extends fork.World {
+    private steps = 0;
+    override step(
+      ...args: Parameters<InstanceType<typeof fork.World>["step"]>
+    ) {
+      if (++this.steps === 2)
+        throw new WebAssembly.RuntimeError("lost second native step");
+      return super.step(...args);
+    }
+  }
+  const trial = steering({ ...fork, World: FailingWorld });
+  const reference = steering(fork);
+  result(reference.advance());
+  if (publishFirst) result(trial.advance());
+  const declined = trial.elapse(ms(publishFirst ? 105 : 205));
+  if (
+    declined.accepted ||
+    declined.cause !== "numerical fault" ||
+    declined.completed !== (publishFirst ? 0 : 1)
+  )
+    throw Error("expected a terminal fault after one accepted tick");
+  same(snapshot(trial), snapshot(reference));
+  same(
+    [trial.read().owed, trial.read().remainder, trial.read().steps],
+    [1, "5", 2],
+  );
+  result(trial.dispose());
+  result(reference.dispose());
 }
 
 const rates = ["normal", "slow", "switch"] as const;

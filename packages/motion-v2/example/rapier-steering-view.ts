@@ -162,6 +162,7 @@ async function mount(doc: Document) {
     pause();
     if (reason === "numerical fault" || reason === "disposed world")
       mode = "stopped";
+    if (reason === "numerical fault") publish();
     controls();
     status.textContent =
       mode === "retry"
