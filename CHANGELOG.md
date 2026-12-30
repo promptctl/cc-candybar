@@ -1,3 +1,9 @@
+## [1.411.0](https://github.com/promptctl/cc-candybar/compare/v1.410.1...v1.411.0) (2026-12-30)
+
+### Features
+
+* **motion:** follow a ray to its first material exit ([#1396](https://github.com/promptctl/cc-candybar/issues/1396)) ([bbf5e46](https://github.com/promptctl/cc-candybar/commit/bbf5e46c71a6ee7cc47f37369a1556c982ec837a))
+
 ## [1.410.1](https://github.com/promptctl/cc-candybar/compare/v1.410.0...v1.410.1) (2026-12-30)
 
 ### Bug Fixes
