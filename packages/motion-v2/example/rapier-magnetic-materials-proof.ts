@@ -120,8 +120,18 @@ for (const sign of [1, -1]) {
       afterBias.force === 0,
     "bias affected the unrelated fixed contribution",
   );
-  result(waiting.setGradient(0));
-  check(!waiting.wake, "an equal copy requested work");
+  for (const zero of [0, -0]) {
+    result(waiting.setGradient(zero));
+    check(!waiting.wake, "an equal zero derivative requested work");
+    const idle = waiting.advance();
+    result(idle);
+    check(
+      waiting.read().evaluations === settled.evaluations &&
+        waiting.read().steps === settled.steps &&
+        idle.transfers.length === 0,
+      "an equal zero derivative did physical work",
+    );
+  }
   const validRevision = waiting.read().revision;
   for (const unavailable of [Infinity, Number.MAX_VALUE])
     check(

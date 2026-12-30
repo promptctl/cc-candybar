@@ -34,7 +34,7 @@ export function captureGradient({
   unit,
   value,
 }: Quantity<"T/m">): Quantity<"T/m"> {
-  const reading = Object.freeze({ unit, value });
+  const reading = Object.freeze({ unit, value: value === 0 ? 0 : value });
   moment(reading);
   return reading;
 }

@@ -22,13 +22,15 @@ export function inducedMoment(susceptibility: Quantity<"A·m²/T">) {
     const moment = response * induction;
     let value = moment * derivative;
     const normal = 2 ** -1022;
+    const forceMagnitude = Math.abs(value);
     if (
       !Number.isFinite(moment) ||
       Math.abs(moment) < normal ||
-      !Number.isFinite(value) ||
-      Math.abs(value) < normal
+      forceMagnitude < normal ||
+      forceMagnitude >= Number.MAX_VALUE
     ) {
-      // A rounded moment can be too large or small even when the force fits.
+      // Rounding the intermediate moment can hide or create overflow
+      // and can erase a force when either product is subnormal.
       const [r, rScale] = fraction(response);
       const [b, bScale] = fraction(induction);
       const [g, gScale] = fraction(derivative);
