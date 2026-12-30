@@ -311,6 +311,39 @@ test("quiet scene reads and clock changes reuse the accepted pictures", () => {
   }
 });
 
+test("the edited front and pickup use the same accepted start of the shared interval", () => {
+  const study = createPress(fork, { stock: "original", front: "edited" });
+  try {
+    assert.equal(study.read().front.dueMs, 100);
+    must(study.elapse(elapsed(40)));
+    assert.equal(study.read().front.travelledMm, 4);
+    assert.equal(study.read().front.dueMs, 160);
+
+    must(study.elapse(elapsed(110)));
+    const stillMounted = study.read();
+    assert.equal(stillMounted.tick, 15);
+    assert.equal(stillMounted.front.travelledMm, 9.5);
+    assert.equal(stillMounted.front.openedMs, undefined);
+    assert.equal(stillMounted.witnessMs, undefined);
+    near(body(stillMounted, "Stencil").x, -0.06);
+    near(body(stillMounted, "Stencil").vx, 12);
+    assert.equal(study.work().sensorQueries, 1);
+
+    must(study.elapse(elapsed(10)));
+    const opened = study.read();
+    assert.equal(opened.tick, 16);
+    assert.equal(opened.front.openedMs, 160);
+    assert.equal(opened.pickup, "missed");
+    near(opened.witnessMs, 154, 0.003);
+    near(body(opened, "Stencil").vx, 12);
+    assert.deepEqual(study.receipts().find(({ tick }) => tick === 16).sources, [
+      "The front opens the travelling mount",
+    ]);
+  } finally {
+    study.dispose();
+  }
+});
+
 test("rounding the front deadline down opens an interval early", () => {
   const a = regionId(),
     b = regionId();

@@ -143,6 +143,10 @@ interface TapOrder {
   readonly act: Actuation;
   readonly history: DamageHistory;
 }
+interface PressCue {
+  readonly when: () => number | undefined;
+  readonly perform: (at: number) => void;
+}
 interface RawScene {
   readonly rigid: AssemblyFrame;
   readonly population: Flight;
@@ -151,6 +155,8 @@ interface RawScene {
   readonly allocation: StockAllocation<symbol> | null;
 }
 const yes = { accepted: true } as const;
+const pickupTick = 15;
+const pickupStartMs = pickupTick * grid.value;
 const small = { kind: "box", halfWidth: 0.01, halfHeight: 0.01 } as const;
 const cup = { kind: "box", halfWidth: 0.05, halfHeight: 0.25 } as const;
 const shoe = { kind: "box", halfWidth: 0.025, halfHeight: 0.018 } as const;
@@ -448,6 +454,8 @@ export function createPress(
   const transfers = new Map<number, IntervalReading & { sources: string[] }>();
   let pending: { tick: number; revision: number; advances: number } | undefined;
 
+  const strikeId = (f: AssemblyFrame) =>
+    f.canReceive(stencil) ? stencil : collector;
   const pictureRigid = acceptedProjection((f: AssemblyFrame) => {
     const bodies = roster.flatMap(({ key, name, contours }) => {
       const id = f.member(key);
@@ -479,14 +487,13 @@ export function createPress(
       );
       marks.push(Object.freeze({ x, y, name: "Retained registration" }));
     }
-    const target = f.canReceive(stencil) ? stencil : collector;
+    const target = generations.get(strikeId(f));
     return {
       bodies: Object.freeze(bodies),
       marks: Object.freeze(marks),
       caught: f.connection(handoff) !== undefined,
       collectorMassKg: f.get(collector)?.mass?.mass ?? 0,
-      strikeTarget: bodies.find(({ life }) => life === generations.get(target))
-        ?.life,
+      strikeTarget: bodies.find(({ life }) => life === target)?.life,
     };
   });
   const pictureGrains = acceptedProjection((f: Flight) =>
@@ -518,6 +525,7 @@ export function createPress(
   ): PressScene {
     const { bodies, marks, caught, collectorMassKg, strikeTarget } =
       pictureRigid(raw.rigid);
+    const pickupAccepted = at > pickupTick;
     return Object.freeze({
       tick: at,
       revision,
@@ -532,8 +540,8 @@ export function createPress(
         openedMs: opening,
         routeMm,
       }),
-      pickup: at < 16 ? "waiting" : caught ? "caught" : "missed",
-      witnessMs: catchTime ?? (at >= 16 ? geometricTime : undefined),
+      pickup: pickupAccepted ? (caught ? "caught" : "missed") : "waiting",
+      witnessMs: pickupAccepted ? (catchTime ?? geometricTime) : undefined,
       collectorMassKg,
       damage: raw.wear.damage,
       strikeTarget,
@@ -541,7 +549,8 @@ export function createPress(
   }
   function retainSignals(at: number) {
     const latch = raw.rigid.reception(request);
-    if (latch?.kind === "latched") catchTime = 150 + latch.witness.time.value;
+    if (latch?.kind === "latched")
+      catchTime = pickupStartMs + latch.witness.time.value;
     if (opening === undefined && !raw.rigid.connection(mounting))
       opening = at * grid.value;
   }
@@ -647,7 +656,8 @@ export function createPress(
     };
     sensorQueries++;
     const encounter = firstEncounter(moving(stencil), moving(pickup), grid);
-    if (encounter?.kind === "entry") geometricTime = 150 + encounter.time.value;
+    if (encounter?.kind === "entry")
+      geometricTime = pickupStartMs + encounter.time.value;
     if (f.connection(mounting) || encounter?.kind !== "entry") return;
     if (options.refuseFirstPickup) {
       const veto = take(
@@ -827,38 +837,64 @@ export function createPress(
     );
   }
 
-  function nextCue() {
-    const at = w.time.tick.value;
-    const due = raw.front.due(grid)?.value;
-    const release =
-      opening === undefined && due !== undefined ? due - 1 : Infinity;
-    return Math.min(
-      ...[1, 3, 4, 15, 21, 22, 23, 24, release, braking ?? Infinity].filter(
-        (cue) => cue > at,
-      ),
-    );
-  }
-  function deliverCue(at: number) {
-    if (at === 1 || at === 3) pressTap(at);
-    if (at === 4 && options.front === "edited")
-      take(w.set(front, raw.front.retime(frontTime(at), q("mm/s", 50))));
-    if (opening === undefined && raw.front.due(grid)?.value === at + 1)
-      releaseSupport();
-    if (at === 15) pickupPass();
-    if (at === 21) missedStock();
-    if (at === 22) strikeCollectorMark();
-    if (at === 23) cutRemainingSheet();
-    if (at === 24) awardGrains();
-    if (at === braking) {
-      braking = undefined;
-      brakeRigid();
+  const at = (tick: number, perform: PressCue["perform"]): PressCue => ({
+    when: () => tick,
+    perform,
+  });
+  const cues: readonly PressCue[] = [
+    at(1, pressTap),
+    at(3, pressTap),
+    ...(options.front === "edited"
+      ? [
+          at(4, (tick) => {
+            take(
+              w.set(front, raw.front.retime(frontTime(tick), q("mm/s", 50))),
+            );
+          }),
+        ]
+      : []),
+    {
+      when: () => {
+        const due = raw.front.due(grid);
+        return opening === undefined && due ? due.value - 1 : undefined;
+      },
+      perform: releaseSupport,
+    },
+    at(pickupTick, pickupPass),
+    at(21, missedStock),
+    at(22, strikeCollectorMark),
+    at(23, cutRemainingSheet),
+    at(24, awardGrains),
+    {
+      when: () => braking,
+      perform() {
+        braking = undefined;
+        brakeRigid();
+      },
+    },
+  ];
+  function nextCue(after: number) {
+    let next = Infinity;
+    for (const { when } of cues) {
+      const tick = when();
+      if (tick !== undefined && tick > after) next = Math.min(next, tick);
     }
+    return next;
+  }
+  function nextWake() {
+    const at = w.time.tick.value;
+    const next = Math.min(w.time.wake?.tick.value ?? Infinity, nextCue(at));
+    if (!Number.isFinite(next)) return undefined;
+    const when = tick(next);
+    const delay = w.time.delayUntil(when);
+    return delay ? { tick: when, delay } : undefined;
   }
   function pay(time: Elapsed, once = false): PressOperation {
     let available = time;
     do {
-      const cue = nextCue();
-      const distance = cue - w.time.tick.value;
+      const before = w.time.tick.value;
+      const cue = nextCue(before);
+      const distance = cue - before;
       const result = w.time.elapse(
         available,
         once ? 1 : Number.isFinite(distance) ? distance : undefined,
@@ -870,7 +906,8 @@ export function createPress(
         refusal = failure(result);
         return stopped(refusal);
       }
-      if (w.time.tick.value === cue) deliverCue(cue);
+      if (w.time.tick.value === cue)
+        for (const { when, perform } of cues) if (when() === cue) perform(cue);
       if (once) break;
       available = elapsed(0);
     } while (w.time.backlog);
@@ -922,10 +959,10 @@ export function createPress(
       return pay(elapsed(0), true);
     },
     strike() {
-      if (refusal || this.wake)
+      if (refusal || nextWake())
         return stopped("Let the press settle before striking.");
       const f = nativeFrame();
-      const id = f.canReceive(stencil) ? stencil : collector;
+      const id = strikeId(f);
       const pose = present(f.get(id), "missing strike target");
       take(
         w.edit((d) =>
@@ -959,12 +996,7 @@ export function createPress(
       return w.time.rate;
     },
     get wake() {
-      const next = w.time.wake?.tick.value ?? Infinity;
-      const at = Math.min(next, nextCue());
-      if (!Number.isFinite(at)) return undefined;
-      const when = tick(at);
-      const delay = w.time.delayUntil(when);
-      return delay ? { tick: when, delay } : undefined;
+      return nextWake();
     },
   };
 }
