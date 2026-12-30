@@ -188,13 +188,12 @@ element("highlight", HTMLButtonElement).onclick = () => {
   glowUntil = performance.now() + 760;
   for (const view of views) view.refresh();
 };
-window.addEventListener(
-  "pagehide",
-  () => {
-    closeViews();
-    app.stop();
-  },
-  { once: true },
-);
+window.addEventListener("pagehide", () => {
+  closeViews();
+  app.stop();
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) reset();
+});
 configure();
 controls(app.status());
