@@ -468,7 +468,10 @@ for (const id of ["trails-main", "trails-second"])
   element(id, HTMLInputElement).addEventListener("change", render);
 new ResizeObserver(render).observe(display);
 buildPlateFrames();
-reset();
+const initialScene = new URLSearchParams(location.search).get("scene");
+if (initialScene === "joint" || initialScene === "star")
+  document.querySelector<HTMLButtonElement>(`button[data-scene="${initialScene}"]`)!.click();
+else reset();
 function animate(now: number) {
   if (playing) {
     if (last) overrun += (now - last) * Number(rate.value);

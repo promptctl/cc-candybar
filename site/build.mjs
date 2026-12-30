@@ -77,7 +77,7 @@ const landscape = explorer === null ? null : explorer + "/";
 // lazy imports, worker and example data the same deployment revision.
 const revision = process.env.GITHUB_SHA?.slice(0, 12);
 const tag = revision ? "?v=" + revision : "";
-const pages = documentation(here, tag);
+const pages = documentation(here, tag, explorer);
 const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
 // [LAW:one-source-of-truth] The same manifest drives the downloads, the
 // simulated filesystem and each ZIP. Bundle the HTML parser for the portable kit.

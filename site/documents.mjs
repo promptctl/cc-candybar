@@ -1,6 +1,7 @@
 // Render the same checked Markdown for readers and keep its original files
 // available for tools. All page addresses are relative to the published version.
 import path from "node:path";
+import { studies, publicGuide } from "./studies.mjs";
 import { readFileSync } from "node:fs";
 import GithubSlugger from "github-slugger";
 import { Marked, Renderer } from "marked";
@@ -34,8 +35,7 @@ const html = (text) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 function destination(file, href) {
-  const published = "https://promptctl.github.io/cc-candybar/main/";
-  if (href.startsWith(published)) return "../" + href.slice(published.length);
+  if (href.startsWith(publicGuide)) return "../" + href.slice(publicGuide.length);
   if (/^(?:#|[a-z]+:)/i.test(href)) return href;
   const [name, fragment] = href.split("#");
   const target = path.posix.join(path.posix.dirname(file), name);
@@ -117,12 +117,30 @@ function article(file, markdown) {
   };
 }
 
-export function documentation(here, tag) {
+function catalogue(landscape) {
+  const sections = studies(landscape).map(({ id, topic, title, entries }) => {
+    const links = entries.map(({ href, portable, title, task }) =>
+      `<li><a href="${portable ? "./" : publicGuide}${html(href)}"${href.endsWith(".cast") ? " download" : ""}>
+        <strong>${html(title)} <span aria-hidden="true">→</span></strong><p>${html(task)}</p>
+      </a></li>`);
+    return `<section id="${id}"><div><span class="eyebrow">${html(topic)}</span><h2>${html(title)}</h2></div>
+      <ul>${links.join("")}</ul></section>`;
+  });
+  return {
+    head: "<title>Studies &amp; demos · cc-candybar</title>",
+    body: `<main class="wrap studies" id="studies"><h1>Studies <em>&amp; demos</em></h1>
+      <p>Run a simulation or step through a recorded comparison. Each replay uses readings from the original run.</p>
+      ${sections.join("")}</main>`,
+  };
+}
+
+export function documentation(here, tag, landscape) {
   const layout = path.join(here, "layout.html");
   const pages = new Map(sources.map((file) => [route(file), file]));
   const entries = Object.fromEntries([...pages.keys()].map((id) => ["docs/" + id, layout + "?doc=" + id]));
   entries.index = layout;
   entries.motion = layout + "?motion";
+  entries.studies = layout + "?studies";
   return {
     entries,
     plugin: {
@@ -137,7 +155,8 @@ export function documentation(here, tag) {
             return readFileSync(filename, "utf8");
           }
           const motion = suffix === "?motion";
-          const page = motion
+          const index = suffix === "?studies";
+          const page = index ? catalogue(landscape) : motion
             ? { body: read("motion.html").replaceAll("{{tag}}", tag),
                 head: `<title>Motion playground · cc-candybar</title><link rel="stylesheet" href="./motion-style.css${tag}">` }
             : file ? article(file, read("../" + file))
@@ -145,9 +164,9 @@ export function documentation(here, tag) {
           const slots = {
             ...page,
             tag,
-            home: file ? "../" : motion ? "./" : "",
+            home: file ? "../" : motion || index ? "./" : "",
             base: file ? "../" : "./",
-            skip: file ? "article" : "demo",
+            skip: file ? "article" : index ? "studies" : "demo",
           };
           const contents = read("layout.html").replace(/\{\{(\w+)\}\}/g, (_, name) => slots[name]);
           return { contents, watchFiles, loader: "copy" };
