@@ -4,15 +4,22 @@
     {
       "version": "pr-1389",
       "ref": "refs/pull/1389/merge",
-      "sha": "bf19a0ffec5e971ad994ec07588fed57dfb94ab8",
-      "timestamp": "2026-12-30T12:10:43.511Z",
+      "sha": "e325c1705462f5214694ea94b631bb722546b29f",
+      "timestamp": "2026-12-30T12:13:49.190Z",
       "commits": [
         {
-          "sha": "bf19a0ffec5e971ad994ec07588fed57dfb94ab8",
+          "sha": "e325c1705462f5214694ea94b631bb722546b29f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T05:06:19-07:00",
-          "message": "Merge 6e5399e0c1a6dd35e3e35ba7f41b8f942b0849cc into 6673a3d38e69acd32331531b4ff87eb739d6924b\n"
+          "timestamp": "2026-12-30T12:11:20Z",
+          "message": "Merge 89394aecca2aa01ff0427910f9599df2e039f446 into 6673a3d38e69acd32331531b4ff87eb739d6924b\n"
+        },
+        {
+          "sha": "89394aecca2aa01ff0427910f9599df2e039f446",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T05:11:06-07:00",
+          "message": "fix(motion): restore a live study after cached navigation\n"
         },
         {
           "sha": "6e5399e0c1a6dd35e3e35ba7f41b8f942b0849cc",
