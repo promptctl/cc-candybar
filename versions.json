@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a96cfe9ea863c701cbcdcbbecda8ebb1205cb6a9",
+      "timestamp": "2026-12-30T14:39:19.122Z",
+      "commits": [
+        {
+          "sha": "a96cfe9ea863c701cbcdcbbecda8ebb1205cb6a9",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T14:35:11Z",
+          "message": "chore(release): set `package.json` to 1.410.0\n\n## [1.410.0](https://github.com/promptctl/cc-candybar/compare/v1.409.0...v1.410.0) (2026-12-30)\n\n### Features\n\n* **motion:** measure Glasswing’s nearest material rim ([#1394](https://github.com/promptctl/cc-candybar/issues/1394)) ([c281bab](https://github.com/promptctl/cc-candybar/commit/c281babfa66d26cda3f5140ac96a1a092045bf84))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1395",
       "ref": "refs/pull/1395/merge",
       "sha": "55f7b3d7e25c26396c600439db3365d6a14f1ae9",
@@ -48,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T06:58:45-07:00",
           "message": "fix(site): verify each deployed HTML page by revision and filename\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c281babfa66d26cda3f5140ac96a1a092045bf84",
-      "timestamp": "2026-12-30T14:31:04.475Z",
-      "commits": [
-        {
-          "sha": "c281babfa66d26cda3f5140ac96a1a092045bf84",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T07:27:31-07:00",
-          "message": "feat(motion): measure Glasswing’s nearest material rim (#1394)\n\n* feat(motion): measure signed distance to the material rim\n\n* refactor(motion): share traversal of actual material walls\n\n* refactor(motion): round selected material coordinates once\n\n* feat(motion): retain every exactly nearest rim witness\n\n* refactor(motion): carry one oriented contour span across consumers\n\n* refactor(motion): publish the shared Glasswing pane study\n\n* fix(motion): wait for the first rim reading before enabling controls"
         }
       ]
     },
