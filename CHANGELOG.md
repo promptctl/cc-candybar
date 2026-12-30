@@ -1,3 +1,9 @@
+## [1.427.0](https://github.com/promptctl/cc-candybar/compare/v1.426.0...v1.427.0) (2026-12-30)
+
+### Features
+
+* **motion:** Run the integrated Lantern Relay press ([#1415](https://github.com/promptctl/cc-candybar/issues/1415)) ([8ca0eac](https://github.com/promptctl/cc-candybar/commit/8ca0eacc891928b7a3750a4511bf26978a485c84))
+
 ## [1.426.0](https://github.com/promptctl/cc-candybar/compare/v1.425.0...v1.426.0) (2026-12-30)
 
 ### Features
