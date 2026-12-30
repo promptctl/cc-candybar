@@ -1,4 +1,5 @@
 import {
+  common,
   compareRatios,
   components,
   fraction,
@@ -8,7 +9,7 @@ import {
 import { halfExtents, type BoxShape } from "./box.js";
 import { inUnit, type Point, type Step } from "./description.js";
 import { captureWorldPoint, type LocalFrame } from "./physical-point.js";
-import { common, constructed, coordinates } from "./planar.js";
+import { constructed, coordinates } from "./planar.js";
 import type { Velocity } from "./placement.js";
 
 export interface TranslatingBox<Id extends symbol = symbol> {
