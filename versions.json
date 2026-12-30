@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1385",
+      "ref": "refs/pull/1385/merge",
+      "sha": "279ef2ad07377ba5c35cc4d08979c6ce03335bc1",
+      "timestamp": "2026-12-30T09:24:30.692Z",
+      "commits": [
+        {
+          "sha": "279ef2ad07377ba5c35cc4d08979c6ce03335bc1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:21:12-07:00",
+          "message": "Merge 90d1af68c931e4d9b13de4be2904025ec9f4424f into 48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708\n"
+        },
+        {
+          "sha": "90d1af68c931e4d9b13de4be2904025ec9f4424f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:19:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/grain-pairs\n"
+        },
+        {
+          "sha": "4c06bb56230492b12e5f1f456c51d1d0b84a65be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:19:46-07:00",
+          "message": "refactor(motion): resolve signed inputs before integrating flight\n"
+        },
+        {
+          "sha": "1cda5ba7cdfff9cfac1dc349b8bfff7f8fa3503c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T14:40:48-07:00",
+          "message": "refactor(motion): separate paired authority from external submissions\n"
+        },
+        {
+          "sha": "bb9b7f9335c77d59c24f75e4f057879eb1b8ce34",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T14:38:22-07:00",
+          "message": "feat(motion): resolve each reciprocal impulse before independent flight\n"
+        },
+        {
+          "sha": "5d6006c14cdeb0d0a24669c48ca6d3e6d22bd89f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T14:29:20-07:00",
+          "message": "refactor(motion): centralize exact length comparisons and projections\n"
+        },
+        {
+          "sha": "236db0d6a4849c5fe2116e91a94f528c96929cd9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T14:27:19-07:00",
+          "message": "refactor(motion): share position traversal across storage, flight and search\n"
+        },
+        {
+          "sha": "24373b870c67d2243a414ad06846b746c7e0c2c3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T14:25:01-07:00",
+          "message": "feat(motion): select distinct nearby pairs in a fixed reading\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1384",
       "ref": "refs/pull/1384/merge",
       "sha": "4e9fc084818c378227497d4db02a9dfffb7ba092",
