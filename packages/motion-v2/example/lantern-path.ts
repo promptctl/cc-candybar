@@ -78,7 +78,7 @@ refuses(
         },
       },
     ]),
-  /another frame/,
+  /another representation/,
 );
 
 const long = 2 ** 53;
@@ -118,3 +118,22 @@ if (tiny.sample(metres(Number.MIN_VALUE)).at.x !== Number.MIN_VALUE)
   throw Error(
     "the representable displacement was lost by rounding the fraction",
   );
+
+const worldKnot = { frame: "world" as const, x: 2, y: 0 };
+const worldKnots = [
+  { id: entry, at: { frame: "world", x: 0, y: 0 } },
+  { id: exit, at: worldKnot },
+] as const;
+const measuredWorld = polyline("world", worldKnots);
+refuses(() => {
+  // @ts-expect-error World coordinates already express physical metres.
+  polyline("world", worldKnots, 0.5);
+}, /world coordinates already use metres/);
+worldKnot.x = 5;
+const worldPoint = measuredWorld.sample(metres(1)).at;
+if (
+  worldPoint.frame !== "world" ||
+  worldPoint.x !== 1 ||
+  measuredWorld.sample(measuredWorld.length).at.x !== 2
+)
+  throw Error("world point capture changed after a later edit to the source");

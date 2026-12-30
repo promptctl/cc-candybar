@@ -1492,8 +1492,9 @@ lever.
 ## Measure along a supplied path
 
 Use `polyline(frame, knots, metresPerUnit)` with ordered named knots in one
-planar frame. The length and query distances use metres. A sample contains
-the point in the supplied frame, the forward unit tangent and the selected
+planar frame. Use the scale for authored material coordinates. World
+coordinates already use metres. The length and query distances use metres.
+A sample contains the point in the supplied frame, the forward unit tangent and the selected
 span's two knot names. A co-located repeat adds no span. An exact interior
 join selects the outgoing span. Both ends can be sampled, and the last one
 uses the last incoming span. A distance outside those ends is refused.

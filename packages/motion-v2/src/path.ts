@@ -6,10 +6,12 @@ import {
   type Ratio,
 } from "./binary.js";
 import { inUnit, type Point, type Quantity } from "./description.js";
-import { capture, common, coordinates, pointAlong } from "./planar.js";
+import { capturePoint } from "./geometry.js";
+import { common, coordinates, pointAlong } from "./planar.js";
 
 type Plane = symbol | "world";
 type Tangent = readonly [x: number, y: number];
+type Coordinates = ReturnType<typeof coordinates>;
 
 export interface PathKnot<F extends Plane, I extends symbol = symbol> {
   readonly id: I;
@@ -25,6 +27,13 @@ export interface PathSample<F extends Plane, I extends symbol = symbol> {
 export interface Polyline<F extends Plane, I extends symbol = symbol> {
   readonly length: Quantity<"m">;
   readonly sample: (distance: Quantity<"m">) => PathSample<F, I>;
+}
+
+interface CapturedKnot<F extends Plane, I extends symbol> extends PathKnot<
+  F,
+  I
+> {
+  readonly local: Coordinates;
 }
 
 interface Span<F extends Plane, I extends symbol> {
@@ -43,9 +52,11 @@ function sum([a, b]: Ratio, [c, d]: Ratio): Ratio {
   return [a * (scale / b) + c * (scale / d), scale];
 }
 
-function extent(a: Point<Plane>, b: Point<Plane>, [m, n]: Ratio) {
-  const [ax, ay, az] = coordinates(a);
-  const [bx, by, bz] = coordinates(b);
+function extent(
+  [ax, ay, az]: Coordinates,
+  [bx, by, bz]: Coordinates,
+  [m, n]: Ratio,
+) {
   const scale = common(az, bz);
   const x = bx * (scale / bz) - ax * (scale / az);
   const y = by * (scale / bz) - ay * (scale / az);
@@ -79,16 +90,23 @@ function place<F extends Plane, I extends symbol>(
 export function polyline<
   const F extends Plane,
   const Knots extends ReadonlyArray<PathKnot<NoInfer<F>>>,
->(frame: F, knots: Knots, metresPerUnit = 1): Polyline<F, Knots[number]["id"]> {
+>(
+  frame: F,
+  knots: Knots,
+  metresPerUnit?: NoInfer<F extends "world" ? 1 : number>,
+): Polyline<F, Knots[number]["id"]> {
   type I = Knots[number]["id"];
   if (typeof frame !== "symbol" && frame !== "world")
     throw RangeError("expected a planar frame");
-  if (!Number.isFinite(metresPerUnit) || metresPerUnit <= 0)
+  const scale = metresPerUnit ?? 1;
+  if (!Number.isFinite(scale) || scale <= 0)
     throw RangeError("expected positive metres per unit");
-  const factor = fraction(metresPerUnit);
+  if (frame === "world" && scale !== 1)
+    throw RangeError("world coordinates already use metres");
+  const factor = fraction(scale);
   const names = new Set<I>();
   const spans: Array<Span<F, I>> = [];
-  let from: PathKnot<F, I> | undefined;
+  let from: CapturedKnot<F, I> | undefined;
   let prefix: Ratio = zero;
   let start = 0;
 
@@ -99,10 +117,10 @@ export function polyline<
     if (typeof id !== "symbol" || names.has(id))
       throw RangeError("expected a distinct path knot name");
     names.add(id);
-    if (at.frame !== frame) throw RangeError("point belongs to another frame");
-    const to = { id, at: Object.freeze(capture(frame, at)) };
+    const point = Object.freeze(capturePoint(frame, at));
+    const to = { id, at: point, local: coordinates(point) };
     if (from) {
-      const span = extent(from.at, to.at, factor);
+      const span = extent(from.local, to.local, factor);
       if (!span) continue;
       if (!Number.isFinite(span.length) || span.length <= 0)
         throw RangeError("unrepresentable path span");
