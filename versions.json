@@ -2,88 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1406",
-      "ref": "refs/pull/1406/merge",
-      "sha": "887afdb60306bb99bba895cf544a98ad5f99df63",
-      "timestamp": "2026-12-30T20:08:54.094Z",
-      "commits": [
-        {
-          "sha": "887afdb60306bb99bba895cf544a98ad5f99df63",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:04:51Z",
-          "message": "Merge c7b3ebf9cd1caf61d1baee905acf88c303f2c51e into 2655af2c6316d0599ac420d90ee901198b143daf\n"
-        },
-        {
-          "sha": "c7b3ebf9cd1caf61d1baee905acf88c303f2c51e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:03:36-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-field\n"
-        },
-        {
-          "sha": "b9003e462e55b1b1c170b6b9df9f7be977ed3be9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:57:10-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-field\n\n# Conflicts:\n#\tpackages/motion-v2/test/package.test.mjs\n"
-        },
-        {
-          "sha": "20f525915e263bd4a2ece55b12b3443e0843316c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:50:27-07:00",
-          "message": "fix(motion): preserve path coordinates in framed field samples\n"
-        },
-        {
-          "sha": "f4e578b224c0ca2206b6f6965bba5577c1730a4b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:39:54-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-field\n"
-        },
-        {
-          "sha": "c92a64fc8890e12e7c622a9686fc621e03be748c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:36:29-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-magnetic-field\n\n# Conflicts:\n#\tpackages/motion-v2/test/package.test.mjs\n"
-        },
-        {
-          "sha": "a593f9028829a421c533bcf88cfe693ed207c8a3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:36:01-07:00",
-          "message": "refactor(motion): make bound magnetic probes independent of the coil\n"
-        },
-        {
-          "sha": "1e8ef54f1fd4cf79d77c94f74baeb16f64bfacc6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:32:47-07:00",
-          "message": "refactor(motion): share finite field sample capture\n"
-        },
-        {
-          "sha": "911de19a3973efc7347d49290da2e56e1ee03e2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T12:28:46-07:00",
-          "message": "feat(motion): sample Glasswing magnetic vectors in world axes\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
-      "timestamp": "2026-12-30T20:05:52.119Z",
+      "sha": "06b2074880e591e97037db939d720acd676cc2c6",
+      "timestamp": "2026-12-30T20:16:20.079Z",
       "commits": [
         {
-          "sha": "2655af2c6316d0599ac420d90ee901198b143daf",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T20:02:23Z",
-          "message": "chore(release): set `package.json` to 1.419.0\n\n## [1.419.0](https://github.com/promptctl/cc-candybar/compare/v1.418.0...v1.419.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample a planar frame along a closed rail ([#1407](https://github.com/promptctl/cc-candybar/issues/1407)) ([5b843cb](https://github.com/promptctl/cc-candybar/commit/5b843cb52754ea7d56b1fcaf6b7ef42fb8d4d589))\n"
+          "sha": "06b2074880e591e97037db939d720acd676cc2c6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T13:13:11-07:00",
+          "message": "feat(motion): sample placed magnetic fields in world axes (#1406)\n\n* feat(motion): sample Glasswing magnetic vectors in world axes\n\n* refactor(motion): share finite field sample capture\n\n* refactor(motion): make bound magnetic probes independent of the coil\n\n* fix(motion): preserve path coordinates in framed field samples"
         }
       ]
     },

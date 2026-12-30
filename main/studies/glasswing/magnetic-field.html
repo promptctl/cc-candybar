@@ -1,16 +1,456 @@
-<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow"></head><!-- cc-candybar:page 887afdb60306bb99bba895cf544a98ad5f99df63 examples/plugins/service/index.html -->
+<!-- cc-candybar:page 06b2074880e591e97037db939d720acd676cc2c6 studies/glasswing/magnetic-field.html -->
 <!doctype html>
-<title>Afterglow · Live</title>
-<link rel="stylesheet" href="poster.css">
-<style>
-  :root { --sky: #ff8869; --ink: #251735; }
-</style>
-<body lang="en">
-  <small>Open air concert</small>
-  <h1>Afterglow</h1>
-  <p>Jun 21 · Red Canyon · 7 PM</p>
-  <a id="box-office" href="/book">Get tickets ↗</a>
-<script><!-- gh-pages-multiplexer:nav-widget -->
+<html lang="en">
+  <head><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/studies/glasswing/magnetic-field.html">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <title>Glasswing · Magnetic field</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #11171c;
+        color: #eef4f3;
+        --surface: #171f25;
+        --rule: #33434b;
+        --muted: #afc0c5;
+        --mint: #60e2cd;
+        --gold: #ffbf6d;
+        --lavender: #c3adff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(
+          ellipse at 28% 0%,
+          #203039,
+          transparent 60%
+        );
+      }
+      main {
+        width: min(100% - 32px, 1120px);
+        margin: auto;
+        padding: clamp(1.125rem, 4vw, 2.75rem) 0 2rem;
+      }
+      a {
+        color: var(--mint);
+        text-underline-offset: 0.22em;
+      }
+      h1,
+      h2,
+      p,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1 {
+        margin: 0.65rem 0 0.45rem;
+        font-size: clamp(2rem, 5vw, 3.8rem);
+        line-height: 1.04;
+        letter-spacing: -0.045em;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: 1.0625rem;
+        line-height: 1.3;
+        font-weight: 650;
+      }
+      header p,
+      dt,
+      .unit,
+      .axis-note,
+      .archive,
+      #loading {
+        color: var(--muted);
+      }
+      .panel,
+      .stage {
+        min-width: 0;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 0.875rem;
+      }
+      .panel {
+        padding: clamp(0.75rem, 1.75vw, 1.125rem);
+      }
+      .controls,
+      .study,
+      #comparison {
+        margin-top: clamp(0.875rem, 2.5vw, 1.5rem);
+      }
+      .feedback {
+        min-height: 1.35rem;
+        margin-bottom: 0.65rem;
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+      }
+      #status {
+        color: var(--gold);
+      }
+      .commands,
+      .study,
+      .readouts {
+        display: grid;
+        gap: 0.5rem;
+      }
+      .commands {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      button {
+        min-width: 0;
+        min-height: 44px;
+        padding: 0.5rem 0.625rem;
+        border: 1px solid #566a76;
+        border-radius: 0.55rem;
+        background: #232e37;
+        color: inherit;
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      button:enabled {
+        cursor: pointer;
+      }
+      #move:enabled,
+      #turn:enabled {
+        border-color: #8c7bb1;
+        background: #342c47;
+        color: #f0e8ff;
+      }
+      button:enabled:hover {
+        border-color: var(--lavender);
+        background: #303a47;
+      }
+      button:disabled {
+        border-color: #3b4a53;
+        background: #1e252c;
+        color: #a7b5bc;
+      }
+      :focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 3px;
+      }
+      .study {
+        grid-template-columns: minmax(0, 5fr) minmax(320px, 3fr);
+        align-items: start;
+        gap: 0.875rem;
+      }
+      .stage {
+        overflow: hidden;
+      }
+      .readouts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .apparatus {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        gap: 0;
+      }
+      .apparatus > div {
+        padding: 0.6rem clamp(0.75rem, 2vw, 1rem);
+      }
+      .apparatus > div + div {
+        border-left: 1px solid var(--rule);
+      }
+      .stamp {
+        margin: 0.7rem 0 0.8rem;
+      }
+      dt,
+      .unit {
+        font-size: 0.8125rem;
+      }
+      output {
+        font-weight: 620;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      #current {
+        color: var(--lavender);
+      }
+      #plot {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 800 / 480;
+        background: #0e181e;
+        border-block: 1px solid var(--rule);
+      }
+      #scene .grid {
+        stroke: #32424b;
+        stroke-width: 1.5;
+      }
+      #scene .axis {
+        stroke: #58717f;
+        stroke-width: 2;
+      }
+      #scene text {
+        fill: #bbccd5;
+        font: 22px system-ui;
+      }
+      #scene .fixed,
+      .fixed-label {
+        color: var(--mint);
+      }
+      #scene .traveller,
+      .traveller-label {
+        color: var(--gold);
+      }
+      #scene .source,
+      .coil-label {
+        color: var(--lavender);
+      }
+      #scene .probe {
+        stroke: currentColor;
+        stroke-width: 4;
+        fill: #112029;
+      }
+      #scene .vector {
+        stroke: currentColor;
+        stroke-width: 7;
+        stroke-linecap: round;
+      }
+      #scene .head {
+        fill: currentColor;
+      }
+      #scene .winding {
+        stroke: currentColor;
+        stroke-width: 3;
+        fill: none;
+      }
+      figcaption {
+        padding: 0.55rem clamp(0.75rem, 2vw, 1rem) 0.7rem;
+        font-size: 0.8125rem;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 1rem;
+        font-weight: 600;
+      }
+      .axis-note {
+        margin-top: 0.2rem;
+      }
+      table {
+        width: 100%;
+        table-layout: fixed;
+        border-spacing: 0;
+        font-size: 0.875rem;
+      }
+      th,
+      td {
+        padding: 0.48rem 0.45rem;
+        border-top: 1px solid var(--rule);
+        text-align: right;
+      }
+      th:first-child {
+        width: 42%;
+        text-align: left;
+      }
+      tbody th {
+        font-weight: 500;
+      }
+      .archive {
+        margin-top: 0.75rem;
+        font-size: 0.875rem;
+      }
+      #matched {
+        margin: 0.35rem 0 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      #reproduce {
+        display: block;
+        margin-top: 0.25rem;
+        color: #d7e6ea;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 820px) {
+        .commands {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .study {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 480px) {
+        .commands {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .feedback {
+          min-height: 2.625rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="../../studies.html"
+          ><span aria-hidden="true">←</span> All studies</a
+        >
+        <h1>Glasswing · Magnetic field</h1>
+        <p>Move or turn the coil and compare the two probes.</p>
+      </header>
+
+      <section class="panel controls" aria-label="Magnetic field controls">
+        <div class="feedback">
+          <p id="loading" role="status">Loading the magnetic field study…</p>
+          <p
+            id="status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></p>
+        </div>
+        <div class="commands">
+          <button id="move" type="button" disabled>Move coil +0.5 m</button>
+          <button id="turn" type="button" disabled>Turn 90°</button>
+          <button id="power" type="button" disabled>Power off</button>
+          <button id="uniform" type="button" disabled>Use uniform field</button>
+          <button id="repack" type="button" disabled>Repack 200 probes</button>
+          <button id="reset" type="button" disabled>Restart</button>
+        </div>
+      </section>
+
+      <div class="study">
+        <div class="stage">
+          <dl class="readouts apparatus">
+            <div>
+              <dt>Field drive</dt>
+              <dd><output id="current" aria-live="off">—</output></dd>
+            </div>
+            <div>
+              <dt>Coil pose</dt>
+              <dd><output id="source" aria-live="off">—</output></dd>
+            </div>
+          </dl>
+          <figure>
+            <svg
+              id="plot"
+              role="img"
+              aria-labelledby="plot-title"
+              viewBox="0 0 800 480"
+              width="100%"
+            >
+              <title id="plot-title">
+                Coil and probe field arrows. World x points right and y points
+                up.
+              </title>
+              <g id="scene"></g>
+            </svg>
+            <figcaption>
+              <div class="legend">
+                <span class="fixed-label">Fixed</span>
+                <span class="traveller-label">Traveller</span>
+                <span class="coil-label">Coil</span>
+              </div>
+              <p class="axis-note">Arrows show field vectors in world axes.</p>
+            </figcaption>
+          </figure>
+        </div>
+
+        <section class="panel" aria-labelledby="readings-title">
+          <h2 id="readings-title">Probe readings</h2>
+          <dl class="readouts stamp">
+            <div>
+              <dt>Tick</dt>
+              <dd><output id="tick" aria-live="off">—</output></dd>
+            </div>
+            <div>
+              <dt>Revision</dt>
+              <dd><output id="revision" aria-live="off">—</output></dd>
+            </div>
+          </dl>
+
+          <table aria-label="Accepted magnetic field readings">
+            <thead>
+              <tr>
+                <th scope="col">Measurement</th>
+                <th scope="col" class="fixed-label">Fixed</th>
+                <th scope="col" class="traveller-label">Traveller</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  World position <span class="unit">(m)</span>
+                </th>
+                <td><output id="fixed-at" aria-live="off">—</output></td>
+                <td><output id="traveller-at" aria-live="off">—</output></td>
+              </tr>
+              <tr>
+                <th scope="row">Field vector <span class="unit">(T)</span></th>
+                <td><output id="fixed-vector" aria-live="off">—</output></td>
+                <td>
+                  <output id="traveller-vector" aria-live="off">—</output>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Magnitude <span class="unit">(T)</span></th>
+                <td><output id="fixed-magnitude" aria-live="off">—</output></td>
+                <td>
+                  <output id="traveller-magnitude" aria-live="off">—</output>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">World bearing</th>
+                <td><output id="fixed-bearing" aria-live="off">—</output></td>
+                <td>
+                  <output id="traveller-bearing" aria-live="off">—</output>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <section
+        class="panel"
+        id="comparison"
+        aria-labelledby="comparison-title"
+        hidden
+      >
+        <h2 id="comparison-title">Packed probe comparison</h2>
+        <p id="matched"></p>
+        <table aria-label="Work to compare direct and bound probe readings">
+          <thead>
+            <tr>
+              <th scope="col">Work</th>
+              <th scope="col">Before repack</th>
+              <th scope="col">After repack</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Selected position reads</th>
+              <td><output id="before-selected" aria-live="off">—</output></td>
+              <td><output id="after-selected" aria-live="off">—</output></td>
+            </tr>
+            <tr>
+              <th scope="row">Bulk row visits</th>
+              <td><output id="before-visits" aria-live="off">—</output></td>
+              <td><output id="after-visits" aria-live="off">—</output></td>
+            </tr>
+            <tr>
+              <th scope="row">Field samples</th>
+              <td><output id="before-calls" aria-live="off">—</output></td>
+              <td><output id="after-calls" aria-live="off">—</output></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="archive">
+          <p>Run the installed-package test from the repository root.</p>
+          <code id="reproduce">npm --prefix packages/motion-v2 test</code>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./app/magnetic-field-view.js?v=06b2074880e5"></script>
+  <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.
   var SITE_ROOT = "/cc-candybar/";
@@ -19,7 +459,7 @@
   var SITE = SITE_ROOT.slice(0, -1);
   var MANIFEST_URL = "/cc-candybar/versions.json";
   var INDEX_URL = "/cc-candybar/_versions/";
-  var CURRENT = "pr-1406";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
@@ -180,3 +620,4 @@
   }
 })();
 </script></body>
+</html>
