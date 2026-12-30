@@ -74,6 +74,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/glasswing/assignment.html", "studies/glasswing/assignment.html",
           "Glasswing · Assign pieces", "Fill 25 vacant seats, then reorder the rows, exchange two assigned pieces, and restore the accepted layout."),
         entryPoint: "packages/motion-v2/example/assignment-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/steering.html", "studies/glasswing/steering.html",
+          "Glasswing · Redirect in flight", "Exchange two live goals, then retry a refused step while a separate push remains pending."),
+        entryPoint: "packages/motion-v2/example/rapier-steering-view.ts",
       }],
     },
     {
