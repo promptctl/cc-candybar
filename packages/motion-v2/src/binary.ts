@@ -54,6 +54,24 @@ export function ratio(n: bigint, d: bigint) {
   return n < 0n ? -rounded(-n, d, 1) : rounded(n, d, 1);
 }
 
+export function divideBySquare(value: number, divisor: number) {
+  if (value === 0) return 0;
+  const squared = divisor * divisor;
+  const quotient = value / squared;
+  if (
+    Number.isFinite(squared) &&
+    squared >= 2 ** -1022 &&
+    Number.isFinite(quotient) &&
+    Math.abs(quotient) >= 2 ** -1022
+  )
+    return quotient;
+  // Neither an underflowed square nor a rounded subnormal quotient is
+  // suitable as an intermediate. Round the scaled rational once.
+  const [n, d] = fraction(value);
+  const [r, scale] = fraction(divisor);
+  return ratio(n * scale ** 2n, d * r ** 2n);
+}
+
 // Sum in a common integer grid so neither intermediate overflow nor
 // cancellation against the initial value can erase the result.
 export function scaledSum(

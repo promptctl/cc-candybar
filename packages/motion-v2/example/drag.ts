@@ -16,6 +16,10 @@ export interface Motion {
   readonly velocity: Speed;
 }
 export type Impulse = Quantity<"N s">;
+// This authored law uses a linear resistance of 1 kg/s.
+export function dragNewtons(air: Speed, speed: Speed) {
+  return air.value - speed.value;
+}
 interface Inputs {
   readonly motion: Motion;
   readonly wind: Air;
@@ -32,6 +36,6 @@ export const drag: Operation<Inputs, Impulse> = ({
 }) => ({
   unit: "N s",
   value:
-    (sampleField(wind, motion.position, time).value - motion.velocity.value) *
+    dragNewtons(sampleField(wind, motion.position, time), motion.velocity) *
     duration.value,
 });

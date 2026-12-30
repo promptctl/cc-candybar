@@ -1,0 +1,41 @@
+import { inUnit, type Point, type Quantity, type Tick } from "./description.js";
+import type { Field } from "./field.js";
+import { captureWorldPoint } from "./physical-point.js";
+import { divideBySquare } from "./binary.js";
+
+export type DistanceLaw<Sample> = (
+  distance: Quantity<"m">,
+  when: Tick,
+) => Sample;
+
+export function radialField<Sample>(
+  origin: Point<"world">,
+  law: DistanceLaw<Sample>,
+): Field<Sample> {
+  const centre = captureWorldPoint(origin);
+  return {
+    sample({ frame, x, y }, when) {
+      if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
+        throw RangeError("expected a finite world probe");
+      const value = Math.hypot(x - centre.x, y - centre.y);
+      if (!Number.isFinite(value))
+        throw RangeError("expected a representable distance");
+      return law({ unit: "m", value }, when);
+    },
+  };
+}
+
+// Irradiance on a receiving plane normal to the ray from an ideal point lamp.
+export function inverseSquare(
+  intensity: Quantity<"W/sr">,
+): DistanceLaw<Quantity<"W/m²">> {
+  const watts = inUnit("W/sr", intensity);
+  if (watts < 0) throw RangeError("expected non-negative radiant intensity");
+  return (distance) => {
+    const r = inUnit("m", distance);
+    if (r <= 0) throw RangeError("inverse square requires positive distance");
+    const value = divideBySquare(watts, r);
+    if (!Number.isFinite(value)) throw RangeError("unrepresentable irradiance");
+    return { unit: "W/m²", value };
+  };
+}

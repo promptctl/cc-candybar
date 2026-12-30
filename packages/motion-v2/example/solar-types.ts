@@ -1,9 +1,7 @@
 import type { Point, Quantity } from "@promptctl/candymotion";
+export { captureWorldPoint as point } from "@promptctl/candymotion";
 
 // Storage may carry drawing data alongside a physical reading.
-export function point({ frame, x, y }: Point<"world">): Point<"world"> {
-  return { frame, x, y };
-}
 export function quantity<U extends string>({
   unit,
   value,

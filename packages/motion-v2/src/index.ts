@@ -130,7 +130,14 @@ export {
   type DirectionalSource,
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
+export {
+  inverseSquare,
+  radialField,
+  type DistanceLaw,
+} from "./radial-field.js";
+export { parallelFan } from "./fan.js";
 export { captureTick } from "./description.js";
+export { captureWorldPoint } from "./physical-point.js";
 export {
   materialFrame,
   mountedSource,

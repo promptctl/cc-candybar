@@ -14,6 +14,7 @@ import {
 } from "@promptctl/candymotion";
 
 import { point, quantity } from "./solar-types.js";
+import { dragNewtons } from "./drag.js";
 
 // The receiving port supplies the target. These 1 kg bodies are guided along world x.
 export type Load = Pick<
@@ -55,7 +56,7 @@ export function drag({
   air: Quantity<"m/s">;
   speed: Quantity<"m/s">;
 }): Load {
-  return horizontal(at, air.value - speed.value); // linear coefficient 1 kg/s
+  return horizontal(at, dragNewtons(air, speed));
 }
 
 // A transient load may cancel drag for one interval. The body decides

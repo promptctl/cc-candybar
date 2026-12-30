@@ -9,6 +9,11 @@ export type PhysicalPointFrame<Id extends symbol = symbol> =
   | "world"
   | LocalFrame<Id>;
 
+export function captureWorldPoint(point: Point<"world">): Point<"world"> {
+  if (point.frame !== "world") throw RangeError("expected a world point");
+  return capture("world", point);
+}
+
 // Retain the frame identity and any exact point supplied by a material
 // conversion. Lifetime checks belong to the operation using the point.
 export function capturePhysicalPoint(point: Point<"world">): Point<"world">;
