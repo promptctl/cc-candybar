@@ -30,7 +30,14 @@ private final class RelatedPanel {
     private var refresh: FrameRequests?
     // The last image can outlive the clock while the controls repaint.
     var canvas: MetalCanvas? {
-        didSet { oldValue?.removeFromSuperview() }
+        didSet {
+            guard oldValue !== canvas else { return }
+            // [LAW:no-ambient-temporal-coupling] A display link owns its Metal
+            // layer even after the canvas is removed. Retire it before the
+            // next canvas (or WebKit itself) starts serving frame requests.
+            endFrames()
+            oldValue?.removeFromSuperview()
+        }
     }
     var returning: UUID?
     init(_ source: WindowAttachPanel, placement: WindowPanel, display: PanelDisplay) {

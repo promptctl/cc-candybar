@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 
-import { observable, runInAction, type IObservableValue } from "mobx";
+import { computed, observable, runInAction, type IObservableValue } from "mobx";
 
 import {
   type TranscriptUsage,
@@ -57,7 +57,6 @@ import {
 } from "../../utils/refresh-ledger";
 import type { Every } from "../../utils/period";
 import { elapsedMs, type Timekeeper } from "../../time";
-import { Kept } from "../../var-system/store";
 import { calendarIn, type ZonedCalendar } from "../../utils/calendar.js";
 import {
   dayTotals,
@@ -107,9 +106,8 @@ export const TRANSCRIPT_LISTING: TranscriptListing = {
 // scan (measured: ~75 ms over 6k transcripts).
 //
 // [LAW:one-source-of-truth] `today` is derived, never summed by its reader:
-// records live in an observable map, and each directory's day sums are a kept
-// computed over it, so a frame's `today` is one lookup that changes in the
-// turn a record does (brandon-unfiled-3248.8ro6, step 3).
+// records live in an observable map, and each directory's day sums are a
+// computed over it, shared by the collectors observing that scan's answer.
 
 // How many recent samples the burn-rate ring retains per session. A
 // write-cadence trend, not an archive: enough to fill a wide sparkline cell,
@@ -220,14 +218,6 @@ export interface SessionLanes {
 interface IngestTally {
   hits: number;
   misses: number;
-}
-
-// What one scan of a directory set did: the sessions recent enough to hold a
-// `today` entry, and how many of them it had to read — over warm records, the
-// ones that changed since the last scan.
-interface Scanned {
-  readonly sessions: number;
-  readonly read: number;
 }
 
 const DEFAULT_STALE_AGE_MS = 24 * 60 * 60 * 1000;
@@ -503,13 +493,6 @@ function daySumsOver(
   return dayTotals(sets);
 }
 
-// A directory set's `today` state beside its scan: its roots, and its day
-// sums derived from the records.
-interface DaySet {
-  readonly roots: readonly string[];
-  readonly sums: Kept<Readonly<Record<string, DayUsage>>>;
-}
-
 // What `today`'s lane answers: the set's roots and its day sums as they
 // stand. Read through the lane, so whatever tracks the lane moves when a
 // record lands, as it does for every other lane.
@@ -563,11 +546,7 @@ export class SessionUsageStore {
   // holds the set, is the rescan. Keyed by the directories themselves, so a
   // default that resolves to one directory shares a scan with that directory
   // named outright. Its answer is `today`'s, a failed scan included.
-  private readonly scans: KeyedSource<TodayTarget, Scanned>;
-  // Each directory set's day sums, derived from the records, kept for the
-  // store's life: there are as few as the Claude Code directories rendered
-  // from, and each reads only this store's own map.
-  private readonly daySets = new Map<string, DaySet>();
+  private readonly scans: KeyedSource<TodayTarget, () => DaySums>;
   // [LAW:no-ambient-temporal-coupling] Explicit owner of observe/commit ordering
   // for the speed sample. Concurrent renders observing the SAME transcript state
   // (key = `${sessionId}:${mtime}`) share ONE observation and commit the baseline
@@ -765,17 +744,12 @@ export class SessionUsageStore {
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
   declareToday(references: References, target: TodayTarget): Lane<DaySums> {
-    // [LAW:single-enforcer] A closed store builds no day set: a set built
-    // after close is one close never releases.
     if (this.closed) return settledLane(failed("usage store closed", "read"));
     const scans = this.scans.declare(references, target);
-    const set = this.daySet(target);
     return {
       current: () => {
         const scan = scans.current();
-        return scan.kind === "ok"
-          ? ok({ roots: set.roots, sums: set.sums.read() })
-          : scan;
+        return scan.kind === "ok" ? ok(scan.value()) : scan;
       },
     };
   }
@@ -985,22 +959,6 @@ export class SessionUsageStore {
     return slot;
   }
 
-  // A directory set's day sums, derived on first ask and kept with the store.
-  private daySet(target: TodayTarget): DaySet {
-    const key = target.key;
-    const known = this.daySets.get(key);
-    if (known !== undefined) return known;
-    const roots = target.roots;
-    const set: DaySet = {
-      roots,
-      sums: new Kept(`today over ${target.label}`, () =>
-        daySumsOver(this.sessions.values(), roots),
-      ),
-    };
-    this.daySets.set(key, set);
-    return set;
-  }
-
   // [LAW:dataflow-not-control-flow] Re-fold ONLY the bytes appended since the
   // prior record — the transcript (and each agent sidechain) is append-only, so
   // per-render work is O(new bytes), not O(file). The whole-file case (cold
@@ -1101,7 +1059,7 @@ export class SessionUsageStore {
   // scan lands — never a sum silently missing the sessions it did not reach.
   // Only a file or directory gone between the listing and its read (ENOENT) is
   // absence.
-  private async scan(target: TodayTarget): Promise<Outcome<Scanned>> {
+  private async scan(target: TodayTarget): Promise<Outcome<() => DaySums>> {
     try {
       const cutoff = this.calendar.previousMidnight(this.clock.now());
       const candidates: Array<{
@@ -1164,7 +1122,15 @@ export class SessionUsageStore {
           "read",
         );
       }
-      return ok({ sessions: candidates.length, read: tally.misses });
+      // [LAW:single-enforcer] The scan owns its aggregate. When the last
+      // collector stops observing it, MobX drops its session-map observation
+      // and cached sum. When the scan is evicted, its aggregate goes with it.
+      const { roots } = target;
+      const daySums = computed(() => ({
+        roots,
+        sums: daySumsOver(this.sessions.values(), roots),
+      }));
+      return ok(() => daySums.get());
     } catch (error) {
       return failed(
         `usage scan: ${error instanceof Error ? error.message : String(error)}`,
@@ -1216,10 +1182,6 @@ export class SessionUsageStore {
     this.closed = true;
     this.stopSweep();
     this.scans.close();
-    runInAction(() => {
-      for (const { sums } of this.daySets.values()) sums.release();
-      this.sessions.clear();
-    });
-    this.daySets.clear();
+    runInAction(() => this.sessions.clear());
   }
 }
