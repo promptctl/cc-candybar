@@ -147,9 +147,10 @@
         </g>
       </svg>
       <div class="controls">
+        <p id="loading" role="status">Loading the rim study…</p>
         <label for="probe">Probe location</label>
-        <select id="probe"></select>
-        <button id="reverse" type="button" aria-pressed="false">
+        <select id="probe" disabled></select>
+        <button id="reverse" type="button" aria-pressed="false" disabled>
           Reverse contour rows
         </button>
         <div>
@@ -172,7 +173,7 @@
       </div>
     </div>
   </main>
-  <script type="module" src="./app/nearest-view.js?v=250c011f24fd"></script>
+  <script type="module" src="./app/nearest-view.js?v=43a117bb4baa"></script>
 <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.

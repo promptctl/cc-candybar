@@ -281,19 +281,19 @@
     <p role="alert" id="error"></p>
   </main>
   <script type="module">
-    import { onDemand } from "./app/host.js?v=250c011f24fd";
+    import { onDemand } from "./app/host.js?v=43a117bb4baa";
     import {
       installation,
       stage,
       flight,
       loadRapier,
-    } from "./app/rapier-stage.js?v=250c011f24fd";
-    import { presenter, repaint } from "./app/rapier-view.js?v=250c011f24fd";
+    } from "./app/rapier-stage.js?v=43a117bb4baa";
+    import { presenter, repaint } from "./app/rapier-view.js?v=43a117bb4baa";
     const find = (id) => document.getElementById(id);
     async function example() {
       const options = new URLSearchParams(location.search);
       if (options.has("study")) {
-        const { study, impacts } = await import("./app/rapier-study.js?v=250c011f24fd");
+        const { study, impacts } = await import("./app/rapier-study.js?v=43a117bb4baa");
         const ink = options.get("ink") === "red" ? "#b92542" : "#005b80";
         return {
           title: "Marked plate",
@@ -305,7 +305,7 @@
         };
       }
       if (options.has("part")) {
-        const { drop, impacts } = await import("./app/rapier-part.js?v=250c011f24fd");
+        const { drop, impacts } = await import("./app/rapier-part.js?v=43a117bb4baa");
         return {
           title: "Cut piece",
           caption:
