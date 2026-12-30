@@ -122,11 +122,13 @@ result(grains.dispose());
   );
   files.push("consumer.ts");
   const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
+  const browser = ["example/nearest-view.ts"];
   run(
     cwd,
-    files.filter((file) => !solvers.includes(file)),
-    "ES2022,DOM",
+    files.filter((file) => !solvers.includes(file) && !browser.includes(file)),
+    "ES2022",
   );
+  run(cwd, browser, "ES2022,DOM");
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));

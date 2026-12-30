@@ -54,23 +54,28 @@ function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
   return cdA === "wall" || cdB === "wall" || (abC * abD < 0 && cdA * cdB < 0);
 }
 
+export interface RimEdge<R extends symbol> {
+  readonly start: Point<R>;
+  readonly end: Point<R>;
+}
+
 function* edges<P extends Place>(loop: readonly P[]) {
-  let a = loop.at(-1)!;
-  for (const b of loop) {
-    yield [a, b] as const;
-    a = b;
+  let start = loop.at(-1)!;
+  for (const end of loop) {
+    yield { start, end };
+    start = end;
   }
 }
 
 function check(loops: ReadonlyArray<readonly Place[]>) {
   if (!loops.length) throw new RangeError("empty region");
-  const seen: Array<readonly [Place, Place]> = [];
+  const seen: Array<RimEdge<symbol>> = [];
   for (const loop of loops) {
     if (loop.length < 3) throw new RangeError("incomplete contour");
     for (const edge of edges(loop)) {
-      const [a, b] = edge;
+      const { start: a, end: b } = edge;
       if (!compare(a, b)) throw new RangeError("empty edge");
-      for (const [c, d] of seen)
+      for (const { start: c, end: d } of seen)
         if (overlaps(a, b, c, d)) throw new RangeError("intersecting contours");
       seen.push(edge);
     }
@@ -81,7 +86,7 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
 // a vertex crossing to one edge, and a tangent contributes even parity.
 export function contains(loop: readonly Place[], p: Place) {
   let inside = false;
-  for (const [a, b] of edges(loop)) {
+  for (const { start: a, end: b } of edges(loop)) {
     if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
     const where = side(a, b, p);
     if (where === "wall") return "boundary";
@@ -180,19 +185,19 @@ export function boundaryNormal<R extends symbol>(
 ): Matches<Normal<R>> {
   const frame = region.representation;
   const p = capturePoint(frame, at);
-  let first: readonly [Place, Place] | undefined;
+  let first: RimEdge<R> | undefined;
   for (const edge of rimEdges(region)) {
-    const [a, b] = edge;
+    const { start: a, end: b } = edge;
     if (!onWall(a, b, p)) continue;
     if (!first) first = edge;
-    else if (turn(...first, a) || turn(...first, b))
+    else if (turn(first.start, first.end, a) || turn(first.start, first.end, b))
       return {
         kind: "shared",
-        choices: [outward(frame, ...first), outward(frame, a, b)],
+        choices: [outward(frame, first.start, first.end), outward(frame, a, b)],
       };
   }
   return first
-    ? { kind: "unique", value: outward(frame, ...first) }
+    ? { kind: "unique", value: outward(frame, first.start, first.end) }
     : { kind: "missing" };
 }
 

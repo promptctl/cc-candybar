@@ -2,11 +2,10 @@ import { rootRatio, squaredLength } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { common, compare, coordinates, linearCombination } from "./planar.js";
-import { locate, rimEdges, type Region } from "./region.js";
+import { locate, rimEdges, type Region, type RimEdge } from "./region.js";
 
 type Coordinates = ReturnType<typeof coordinates>;
 type Square = readonly [numerator: bigint, denominator: bigint];
-type Segment<R extends symbol> = readonly [start: Point<R>, end: Point<R>];
 
 interface Projection {
   readonly square: Square;
@@ -44,12 +43,12 @@ function projected(
 function minimum<R extends symbol>(
   region: Region<R>,
   point: Point<R>,
-  take?: (edge: Segment<R>, hit: Projection, nearer: boolean) => void,
+  take?: (edge: RimEdge<R>, hit: Projection, nearer: boolean) => void,
 ): Square {
   const p = coordinates(point);
   let best: Square | undefined;
   for (const edge of rimEdges(region)) {
-    const [a, b] = edge;
+    const { start: a, end: b } = edge;
     const hit = projected(p, coordinates(a), coordinates(b));
     const [n, d] = hit.square;
     const change = best ? n * best[1] - best[0] * d : -1n;
@@ -80,11 +79,6 @@ export function signedDistance<R extends symbol>(
     : signedLength(where === "material", minimum(region, point));
 }
 
-export interface RimEdge<R extends symbol> {
-  readonly start: Point<R>;
-  readonly end: Point<R>;
-}
-
 export interface RimPoint<R extends symbol> extends Point<R> {
   readonly edges: readonly [RimEdge<R>, ...RimEdge<R>[]];
 }
@@ -101,14 +95,15 @@ export function nearest<R extends symbol>(
 ): Nearest<R> {
   const frame = region.representation;
   const point = capturePoint(frame, at);
-  const hits: Array<{ edge: Segment<R>; hit: Projection }> = [];
+  const hits: Array<{ edge: RimEdge<R>; hit: Projection }> = [];
   const squared = minimum(region, point, (edge, hit, nearer) => {
     if (nearer) hits.length = 0;
     hits.push({ edge, hit });
   });
   const signed = signedLength(locate(region, point) === "material", squared);
   const located = hits
-    .map(({ edge: [start, end], hit: { along, length } }) => {
+    .map(({ edge, hit: { along, length } }) => {
+      const { start, end } = edge;
       const at =
         along === 0n
           ? start
@@ -118,7 +113,7 @@ export function nearest<R extends symbol>(
                 along,
                 length,
               ]);
-      return { at, edge: Object.freeze({ start, end }) };
+      return { at, edge: Object.freeze(edge) };
     })
     .sort((a, b) => compare(a.at, b.at));
 

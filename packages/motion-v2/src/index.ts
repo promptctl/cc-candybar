@@ -65,14 +65,9 @@ export {
   locate,
   boundaryNormal,
   type Normal,
-} from "./region.js";
-export {
-  signedDistance,
-  nearest,
-  type Nearest,
   type RimEdge,
-  type RimPoint,
-} from "./rim.js";
+} from "./region.js";
+export { signedDistance, nearest, type Nearest, type RimPoint } from "./rim.js";
 export type * from "./loads.js";
 export * from "./membership.js";
 export type { Additions } from "./declaration.js";

@@ -1,12 +1,9 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { Region, contains, rimEdges, winding } from "./region.js";
+import { Region, contains, rimEdges, winding, type RimEdge } from "./region.js";
 import { turn, crossing, order } from "./planar.js";
 
-export interface CutEdge<S extends symbol> {
-  readonly start: Point<S>;
-  readonly end: Point<S>;
-}
+export type CutEdge<S extends symbol> = RimEdge<S>;
 
 // [LAW:one-source-of-truth] The cutter knows which edges came from solid
 // material. A wall merely lying on the line remains an inherited boundary.
@@ -108,7 +105,7 @@ export function cut<S extends symbol>(
     if (!s) changes.set(start, (changes.get(start) ?? 0) - Number(positive));
     if (!t) changes.set(end, (changes.get(end) ?? 0) + Number(positive));
   }
-  for (const [p, q] of rimEdges(region)) {
+  for (const { start: p, end: q } of rimEdges(region)) {
     const s = turn(a, b, p),
       t = turn(a, b, q);
     if (s * t < 0) {
