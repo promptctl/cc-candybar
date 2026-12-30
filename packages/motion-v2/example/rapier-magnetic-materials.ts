@@ -3,7 +3,11 @@ import {
   createTimedWorld,
   fixedMoment,
   skipContribution,
+  type InputAt,
   type Quantity,
+  type Receiving,
+  type Tick,
+  type TimedEdit,
 } from "@promptctl/candymotion";
 import {
   assembly,
@@ -39,6 +43,29 @@ function centreLoad<Unit extends "N" | "N s">(
     x: { unit, value },
     y: { unit, value: 0 },
   };
+}
+
+export function contributeFixed<W extends symbol, Selected>(
+  draft: Pick<TimedEdit<W>, "contribute">,
+  port: Receiving<W, AssemblyInput>,
+  body: BodyId,
+  source: string,
+  selected: InputAt<W, Selected, "accepted">,
+  derivativeAt: (value: Selected, when: Tick) => Quantity<"T/m">,
+  law: ReturnType<typeof fixedMoment>,
+) {
+  return draft.contribute(
+    port,
+    { source, decide: () => "repeat" },
+    (amount: number) => centreLoad(body, "N", amount),
+    [0],
+    [selected],
+    (value, interval) => {
+      const force = law(derivativeAt(value, interval.start)).value;
+      return force === 0 ? skipContribution : force;
+    },
+    captureLoad,
+  );
 }
 
 export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
@@ -101,23 +128,20 @@ export function fixedMaterialStudy(fork: Parameters<typeof counted>[0]) {
     world.edit(
       (draft) =>
         [
-          draft.contribute(
+          contributeFixed(
+            draft,
             port,
-            { source: fixedSource, decide: () => "repeat" },
-            (amount: number) => centreLoad(id, "N", amount),
-            ["derivative"],
-            {
-              derivative: accepted(gradient, (reading) => {
-                selections++;
-                return reading.value;
-              }),
-            },
+            id,
+            fixedSource,
+            accepted(gradient, (reading) => {
+              selections++;
+              return reading.value;
+            }),
             (value) => {
               evaluations++;
-              const amount = moment(gradientAt(value)).value;
-              return amount === 0 ? skipContribution : amount;
+              return gradientAt(value);
             },
-            captureLoad,
+            moment,
           ),
         ] as const,
     ),

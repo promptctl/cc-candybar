@@ -1,5 +1,20 @@
-import { loadRapier, type AssemblyInput } from "@promptctl/candymotion/rapier";
 import {
+  accepted,
+  createTimedWorld,
+  fixedMoment,
+  sampleField,
+  type Field,
+  type Point,
+  type Quantity,
+} from "@promptctl/candymotion";
+import {
+  assembly,
+  loadRapier,
+  type AssemblyInput,
+  type Body,
+} from "@promptctl/candymotion/rapier";
+import {
+  contributeFixed,
   fixedMaterialStudy,
   fixedSource,
   impulseSource,
@@ -125,4 +140,85 @@ for (const sign of [1, -1]) {
   );
   near(waiting.read().vx, 0.2);
   result(waiting.dispose());
+}
+
+// Another author supplies a derivative that follows the actual accepted
+// point and time. It owns neither the fixed study nor a flux provider.
+{
+  const actor: Body = {
+    id: Symbol("Independently mounted moment"),
+    x: 0.5,
+    y: 2,
+    shape: { kind: "box", halfWidth: 1, halfHeight: 0.5 },
+    motion: { kind: "dynamic", density: 1 },
+  };
+  const world = createTimedWorld(Symbol("Sampled derivative"), {
+    unit: "simulation ms",
+    value: 100,
+  });
+  const [state, port] = result(
+    world.edit((draft) =>
+      assembly(draft, fork, { gravity: { x: 0, y: 0 }, bodies: [actor] }),
+    ),
+  );
+  const id = result(world.read(state)).member(actor.id)!;
+  const samples: Array<{ at: Point<"world">; tick: number }> = [];
+  const field = {
+    sample(at, when) {
+      samples.push({ at, tick: when.value });
+      return { unit: "T/m", value: when.value === 0 ? 0.4 : at.x - 0.7 };
+    },
+    get flux(): never {
+      throw Error("the load asked the derivative author for a flux");
+    },
+  } satisfies Field<Quantity<"T/m">> & { readonly flux: never };
+
+  result(
+    world.edit(
+      (draft) =>
+        [
+          contributeFixed(
+            draft,
+            port,
+            id,
+            "Sampled derivative",
+            accepted(
+              state,
+              (frame) => {
+                const pose = frame.get(id)!;
+                return { frame: "world", x: pose.x, y: pose.y } as const;
+              },
+              (before, after) => before.x === after.x && before.y === after.y,
+            ),
+            (at, when) => sampleField(field, at, when),
+            fixedMoment({ unit: "A·m²", value: 5 }),
+          ),
+        ] as const,
+    ),
+  );
+
+  const first = world.time.advance(1);
+  result(first);
+  const acceptedX = result(world.read(state)).get(id)!.x;
+  near(acceptedX, 0.50625);
+  const next = world.time.advance(1);
+  result(next);
+  check(
+    samples.length === 2 && samples[0]?.tick === 0 && samples[1]?.tick === 1,
+    "the independent derivative did not sample both physical starts",
+  );
+  near(samples[0].at.x, 0.5);
+  near(samples[1].at.x, acceptedX);
+  const receipt = next.transfers[0];
+  check(
+    next.transfers.length === 1 && receipt?.source === "Sampled derivative",
+    "the installed derivative lost its receipt",
+  );
+  const applied = receipt.amount as AssemblyInput;
+  check(
+    "target" in applied && applied.target.id === id,
+    "the derivative changed bodies",
+  );
+  near(applied.x.value, 5 * (acceptedX - 0.7));
+  result(world.dispose());
 }
