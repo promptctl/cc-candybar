@@ -43,7 +43,9 @@ interface Ends<End> {
 export type Path<W extends symbol> = Ends<Lifetime<W>>;
 export type Recipients<W extends symbol> = Ends<Identity<W>>;
 const viewOnly = Symbol.for("@promptctl/candymotion/receiving-views");
-type ViewOnly = { readonly [viewOnly]?: true };
+interface ViewOnly {
+  readonly [viewOnly]?: true;
+}
 
 export function throughViews<R extends object>(receiver: R): R {
   return Object.assign(receiver, { [viewOnly]: true });
