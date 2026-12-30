@@ -90,8 +90,9 @@ export function changes<P extends symbol>(prior: Population<P>) {
     },
     emit(number: number, { frame, x, y }: Point<"world">) {
       checkEmission(number, frame, x, y);
-      (members ??= prior.members.copy()).add(number);
+      const id = (members ??= prior.members.copy()).add(number);
       completed(writable().put(number, x, y));
+      return id;
     },
     retire(id: GrainId<P>) {
       if (!(members ?? prior.members).has(id)) throw Error("inactive grain");

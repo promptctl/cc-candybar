@@ -247,7 +247,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               target: request.to,
               role: "receiver",
             } as const;
-          if (!resolved.inbox.allows(request.to, false))
+          if (!resolved.inbox.allows(request.to, "submission"))
             return {
               cause: "incompatible endpoint",
               target: request.to,
