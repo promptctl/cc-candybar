@@ -4,15 +4,36 @@
     {
       "version": "pr-1413",
       "ref": "refs/pull/1413/merge",
-      "sha": "c8996a1c6bbdbfa0133676e859c6e4f247604071",
-      "timestamp": "2026-12-30T22:25:03.111Z",
+      "sha": "4e7549cd7a836b85b3a35bd7ed82481a2b4e2a54",
+      "timestamp": "2026-12-30T22:30:46.193Z",
       "commits": [
         {
-          "sha": "c8996a1c6bbdbfa0133676e859c6e4f247604071",
+          "sha": "4e7549cd7a836b85b3a35bd7ed82481a2b4e2a54",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:21:43-07:00",
-          "message": "Merge 86ff1737736de79b945c4c070ca7cc72af955c33 into 6c7e4e678dafb56af56731a7357c90cccc5d067c\n"
+          "timestamp": "2026-12-30T22:27:42Z",
+          "message": "Merge abd77970f1a639abe59160e77beafdb9e69f2c99 into 6c7e4e678dafb56af56731a7357c90cccc5d067c\n"
+        },
+        {
+          "sha": "abd77970f1a639abe59160e77beafdb9e69f2c99",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:26:13-07:00",
+          "message": "Use the project array declaration for grouped senders\n"
+        },
+        {
+          "sha": "669ab79623ac36845aa6d5e6ebe866c982aecf52",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:24:47-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-grain-handoff\n"
+        },
+        {
+          "sha": "060a272a1461382e29cc7224e7983df3bc0d4d06",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:24:45-07:00",
+          "message": "Retire a stock handoff together and preserve its point velocities\n"
         },
         {
           "sha": "86ff1737736de79b945c4c070ca7cc72af955c33",
