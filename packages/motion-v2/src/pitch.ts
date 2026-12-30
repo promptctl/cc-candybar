@@ -1,4 +1,4 @@
-import { fraction, ratio } from "./binary.js";
+import { compareRatios, fraction, ratio } from "./binary.js";
 import { inUnit, type Quantity } from "./description.js";
 import { sampleStation, type StationPath } from "./path.js";
 import { common } from "./planar.js";
@@ -17,23 +17,24 @@ export interface PitchSite<S> {
 /** Project the authored, equally spaced stations within the selected path. */
 export function pitchSites<S>(
   path: StationPath<S>,
-  { origin, pitch, end }: PitchLayout,
+  layout: PitchLayout,
 ): Iterable<PitchSite<S>> {
-  const start = inUnit("m", origin);
-  const spacing = inUnit("m", pitch);
-  const limit = inUnit("m", path.length);
+  const origin = fraction(inUnit("m", layout.origin));
+  const spacing = inUnit("m", layout.pitch);
+  const end = layout.end;
   const sampler = path[sampleStation];
   if (!sampler) throw TypeError("expected a measured path");
-  if (start < 0 || start > limit) throw RangeError("origin outside the path");
+  if (origin[0] < 0n || compareRatios(origin, sampler.extent) > 0)
+    throw RangeError("origin outside the path");
   if (spacing <= 0) throw RangeError("expected a positive pitch");
   if (end !== "include" && end !== "exclude")
     throw RangeError("expected a pitch endpoint policy");
   if (sampler.kind === "closed" && end === "include")
     throw RangeError("a closed rail excludes the lap endpoint");
 
-  const [a, b] = fraction(start);
+  const [a, b] = origin;
   const [c, d] = fraction(spacing);
-  const [e, f] = fraction(limit);
+  const [e, f] = sampler.extent;
   const scale = common(common(b, d), f);
   const first = a * (scale / b);
   const increment = c * (scale / d);

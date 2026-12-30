@@ -34,6 +34,20 @@ function equals(sites: ReturnType<typeof run>, expected: string) {
 }
 equals(run(0.25, 1), "0.25,1.25,2.25");
 equals(run(0.25, 0.75), "0.25,1,1.75,2.5");
+const borrowed = { unit: "m" as const, value: 0 };
+const supplied = pitchSites(rail, {
+  get origin() {
+    borrowed.value = 0.25;
+    return borrowed;
+  },
+  get pitch() {
+    borrowed.value = 0.75;
+    return borrowed;
+  },
+  end: "include",
+});
+borrowed.value = 3;
+equals([...supplied], "0.25,1,1.75,2.5");
 equals(run(0, 1.2), "0,1.2,2.4");
 equals(run(0, 1.5), "0,1.5,3");
 const roundedCorner = run(0, 2 / 3)[3]!;

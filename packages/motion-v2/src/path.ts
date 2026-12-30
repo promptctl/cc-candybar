@@ -34,6 +34,7 @@ export interface StationPath<S> {
   readonly length: Quantity<"m">;
   readonly [sampleStation]: {
     readonly kind: "open" | "closed";
+    readonly extent: Ratio;
     readonly at: (distance: Ratio) => S;
   };
 }
@@ -218,7 +219,7 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
   }
   return {
     length: Object.freeze({ unit: "m" as const, value: metres }),
-    period: station,
+    period: Object.freeze(station),
     at(distance: Ratio) {
       let left = 0;
       let right = spans.length - 1;
@@ -244,7 +245,11 @@ export function polyline<const F extends Plane, const K extends KnotsIn<F>>(
   const at = (distance: Ratio) => Object.freeze(path.at(distance));
   return Object.freeze({
     length: path.length,
-    [sampleStation]: Object.freeze({ kind: "open" as const, at }),
+    [sampleStation]: Object.freeze({
+      kind: "open" as const,
+      extent: path.period,
+      at,
+    }),
     sample(distance: Quantity<"m">) {
       const metres = inUnit("m", distance);
       if (metres < 0 || metres > path.length.value)
@@ -280,7 +285,11 @@ export function closedPolyline<
   };
   return Object.freeze({
     length: path.length,
-    [sampleStation]: Object.freeze({ kind: "closed" as const, at }),
+    [sampleStation]: Object.freeze({
+      kind: "closed" as const,
+      extent: path.period,
+      at,
+    }),
     sample(distance: Quantity<"m">) {
       return at(wrap(fraction(inUnit("m", distance)), path.period));
     },
