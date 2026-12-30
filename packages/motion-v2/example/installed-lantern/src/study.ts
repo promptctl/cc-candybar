@@ -163,6 +163,16 @@ const geometryOf = (box: typeof small | typeof cup | typeof shoe) => [
   ),
 ];
 const keep = <T>(value: T) => value;
+function acceptedProjection<S, R>(project: (sample: S) => R) {
+  let retained: { sample: S; reading: R } | undefined;
+  return (sample: S) => {
+    if (!retained || !Object.is(retained.sample, sample))
+      retained = { sample, reading: project(sample) };
+    return retained.reading;
+  };
+}
+const freezePoints = <T extends XY>(points: readonly T[]) =>
+  Object.freeze(points.map((point) => Object.freeze(point)));
 const stopped = (reason: string): PressOperation => ({
   accepted: false,
   reason,
@@ -176,11 +186,19 @@ export function createPress(
   const w = createTimedWorld<symbol>(Symbol("lantern press"), grid);
   const { fork, work: nativeWork } = measuredFork(native);
   const { rows, work: rowWork } = monitoredRows(options.stock);
-  const { route, routeMm, railMarks } = pressRoute();
+  const { route, routeMm: authoredRoute, railMarks } = pressRoute();
+  const routeMm = freezePoints(authoredRoute);
   const { region, cut, left, right, metresPerUnit, density, mark, outlines } =
     stock(options.stock);
   const offset =
     options.stock === "offset" ? { x: 3.5, y: -2 } : { x: 0, y: 0 };
+  const printedRail = freezePoints(
+    railMarks.map(({ name, x, y }) => ({
+      name,
+      x: x + offset.x,
+      y: y + offset.y,
+    })),
+  );
   const scope: symbol = Symbol("luminous grains");
   const stencilKey = Symbol("stencil"),
     pickupKey = Symbol("pickup"),
@@ -345,7 +363,10 @@ export function createPress(
     { key: braceKey, name: "Brace", contours: geometryOf(shoe) },
     { key: leftKey, name: "Kept sheet", contours: outlines(left.region) },
     { key: rightKey, name: "Awarded stock", contours: outlines(right.region) },
-  ];
+  ].map(({ contours, ...part }) => ({
+    ...part,
+    contours: Object.freeze(contours.map(freezePoints)),
+  }));
   take(
     w.set(rigid, {
       kind: "fasten",
@@ -427,89 +448,95 @@ export function createPress(
   const transfers = new Map<number, IntervalReading & { sources: string[] }>();
   let pending: { tick: number; revision: number; advances: number } | undefined;
 
+  const pictureRigid = acceptedProjection((f: AssemblyFrame) => {
+    const bodies = roster.flatMap(({ key, name, contours }) => {
+      const id = f.member(key);
+      const pose = id && f.get(id);
+      if (!pose) return [];
+      return [
+        Object.freeze({
+          name,
+          life: lifetime(pose.id, name),
+          x: pose.x,
+          y: pose.y,
+          angle: pose.angle,
+          vx: pose.vx,
+          vy: pose.vy,
+          spin: pose.spin,
+          sleeping: pose.sleeping,
+          massKg: pose.mass?.mass,
+          contours,
+        }),
+      ];
+    });
+    const marks = printedRail.slice();
+    const markBody = f.get(sheetId) ?? f.get(f.member(leftKey) ?? sheetId);
+    if (markBody) {
+      const authored = f.canReceive(sheetId) ? region : left.region;
+      const { x, y } = worldPoint(
+        markBody,
+        plateFrame(authored, metresPerUnit).on(markBody.id, mark),
+      );
+      marks.push(Object.freeze({ x, y, name: "Retained registration" }));
+    }
+    const target = f.canReceive(stencil) ? stencil : collector;
+    return {
+      bodies: Object.freeze(bodies),
+      marks: Object.freeze(marks),
+      caught: f.connection(handoff) !== undefined,
+      collectorMassKg: f.get(collector)?.mass?.mass ?? 0,
+      strikeTarget: bodies.find(({ life }) => life === generations.get(target))
+        ?.life,
+    };
+  });
+  const pictureGrains = acceptedProjection((f: Flight) =>
+    Object.freeze(
+      [90, 101, 102].flatMap((num) => {
+        const id = f.member(num);
+        const position = id && f.get(id);
+        const speed = id && f.velocity(id);
+        if (!id || !position || !speed) return [];
+        const name = num === 90 ? "Loose grain" : `Awarded grain ${num - 100}`;
+        return [
+          Object.freeze({
+            name,
+            life: lifetime(id, name),
+            x: position.x,
+            y: position.y,
+            vx: speed.xPerSecond,
+            vy: speed.yPerSecond,
+          }),
+        ];
+      }),
+    ),
+  );
   function reading(
     at: number,
     revision: number,
     backlog: number,
     nativeSteps: number,
   ): PressScene {
-    const f = raw.rigid;
-    const parts = roster.flatMap(({ key, name, contours }) => {
-      const id = f.member(key);
-      const pose = id && f.get(id);
-      return pose
-        ? [
-            {
-              name,
-              life: lifetime(pose.id, name),
-              x: pose.x,
-              y: pose.y,
-              angle: pose.angle,
-              vx: pose.vx,
-              vy: pose.vy,
-              spin: pose.spin,
-              sleeping: pose.sleeping,
-              massKg: pose.mass?.mass,
-              contours,
-            },
-          ]
-        : [];
-    });
-    const motes = [90, 101, 102].flatMap((num) => {
-      const id = raw.population.member(num);
-      const position = id && raw.population.get(id);
-      const speed = id && raw.population.velocity(id);
-      const name = num === 90 ? "Loose grain" : `Awarded grain ${num - 100}`;
-      return id && position && speed
-        ? [
-            {
-              name,
-              life: lifetime(id, name),
-              x: position.x,
-              y: position.y,
-              vx: speed.xPerSecond,
-              vy: speed.yPerSecond,
-            },
-          ]
-        : [];
-    });
-    const marks = railMarks.map(({ name, x, y }) => ({
-      name,
-      x: x + offset.x,
-      y: y + offset.y,
-    }));
-    const markBody = f.get(sheetId) ?? f.get(f.member(leftKey) ?? sheetId);
-    if (markBody) {
-      const authored = f.canReceive(sheetId) ? region : left.region;
-      const position = worldPoint(
-        markBody,
-        plateFrame(authored, metresPerUnit).on(markBody.id, mark),
-      );
-      marks.push({ ...position, name: "Retained registration" });
-    }
-    const target = f.canReceive(stencil) ? stencil : collector;
-    const namedTarget = parts.find(
-      ({ life }) => life === generations.get(target),
-    );
+    const { bodies, marks, caught, collectorMassKg, strikeTarget } =
+      pictureRigid(raw.rigid);
     return Object.freeze({
       tick: at,
       revision,
       backlog,
       nativeSteps,
-      bodies: parts,
-      grains: motes,
+      bodies,
+      grains: pictureGrains(raw.population),
       marks,
-      front: {
+      front: Object.freeze({
         travelledMm: raw.front.progress(frontTime(at)).value,
         dueMs: (raw.front.due(grid)?.value ?? 0) * grid.value,
         openedMs: opening,
         routeMm,
-      },
-      pickup: at < 16 ? "waiting" : f.connection(handoff) ? "caught" : "missed",
+      }),
+      pickup: at < 16 ? "waiting" : caught ? "caught" : "missed",
       witnessMs: catchTime ?? (at >= 16 ? geometricTime : undefined),
-      collectorMassKg: f.get(collector)?.mass?.mass ?? 0,
+      collectorMassKg,
       damage: raw.wear.damage,
-      strikeTarget: namedTarget?.life,
+      strikeTarget,
     });
   }
   function retainSignals(at: number) {

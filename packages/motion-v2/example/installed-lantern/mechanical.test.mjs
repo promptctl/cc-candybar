@@ -270,6 +270,47 @@ test("distant observers and rows do not add press work", () => {
   console.log(JSON.stringify({ pressCost: readings }));
 });
 
+test("quiet scene reads and clock changes reuse the accepted pictures", () => {
+  const study = createPress(fork, { stock: "original", front: "fast" });
+  try {
+    complete(study);
+    const atRest = study.read();
+    const work = study.work();
+    const target = body(atRest, "Stencil");
+    assert.throws(() => atRest.grains.push(atRest.grains[0]), TypeError);
+    assert.throws(() => {
+      target.contours[0][0].x = 10;
+    }, TypeError);
+    assert.throws(() => {
+      atRest.front.routeMm[0].x = 10;
+    }, TypeError);
+    assert.throws(() => {
+      atRest.marks[0].x = 10;
+    }, TypeError);
+
+    must(study.setRate(0.045));
+    must(study.elapse(elapsed(1000)));
+    const later = study.read();
+    assert.ok(later.tick > atRest.tick);
+    assert.equal(later.bodies, atRest.bodies);
+    assert.equal(later.marks, atRest.marks);
+    assert.equal(later.grains, atRest.grains);
+    assert.deepEqual(study.work(), work);
+
+    must(study.strike());
+    must(study.elapse(elapsed(10 / 0.045 + 1)));
+    const moved = study.read();
+    assert.notEqual(moved.bodies, atRest.bodies);
+    assert.equal(moved.grains, atRest.grains);
+    const sameTarget = body(moved, "Stencil");
+    assert.equal(sameTarget.life, target.life);
+    assert.ok(sameTarget.x > target.x);
+    assert.equal(target.vx, 0);
+  } finally {
+    study.dispose();
+  }
+});
+
 test("rounding the front deadline down opens an interval early", () => {
   const a = regionId(),
     b = regionId();
