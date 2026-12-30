@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "052ede582bc1fc39d2cfa59f9b168fa77700fab4",
-      "timestamp": "2026-12-30T22:13:31.882Z",
+      "sha": "6c7e4e678dafb56af56731a7357c90cccc5d067c",
+      "timestamp": "2026-12-30T22:21:54.712Z",
       "commits": [
         {
-          "sha": "052ede582bc1fc39d2cfa59f9b168fa77700fab4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:10:32-07:00",
-          "message": "feat(motion): apply fixed and induced magnetic forces (#1412)\n\n* feat(motion): apply a fixed moment from its axial derivative\n\n* refactor(motion): publish the fixed force meter from the accepted derivative\n\n* refactor(motion): bind fixed material to the selected derivative operation\n\n* feat(motion): apply an induced moment from sampled flux and gradient\n\n* refactor(motion): share an accepted coil between selected magnetic readers\n\n* refactor(motion): read magnetic loads at the accepted interval\n\n* refactor(motion): deliver magnetic proofs through the installed package\n\n* fix(motion): preserve the accepted meter on an unsupported bias\n\n* fix(motion): preserve magnetic range and equal zero gradient"
+          "sha": "6c7e4e678dafb56af56731a7357c90cccc5d067c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T22:18:24Z",
+          "message": "chore(release): set `package.json` to 1.424.0\n\n## [1.424.0](https://github.com/promptctl/cc-candybar/compare/v1.423.0...v1.424.0) (2026-12-30)\n\n### Features\n\n* **motion:** apply fixed and induced magnetic forces ([#1412](https://github.com/promptctl/cc-candybar/issues/1412)) ([052ede5](https://github.com/promptctl/cc-candybar/commit/052ede582bc1fc39d2cfa59f9b168fa77700fab4))\n"
         }
       ]
     },
