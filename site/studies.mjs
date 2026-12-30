@@ -46,6 +46,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/lantern/path.html", "studies/lantern/path.html",
           "Lantern Relay · Path sampler", "Move the marker by distance and compare its position and bearing at the turn."),
         entryPoint: "packages/motion-v2/example/lantern-path-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/lantern/rail.html", "studies/lantern/rail.html",
+          "Lantern Relay · Closed rail", "Move the inspection head across the seam, then reverse direction and compare its bearing and left offset at the corner."),
+        entryPoint: "packages/motion-v2/example/lantern-rail-view.ts",
       }],
     },
     {

@@ -1546,6 +1546,21 @@ label. In the [Path sampler](https://promptctl.github.io/cc-candybar/main/studie
 move a mark along the 3 m route and compare its bearing at and around the
 2 m corner.
 
+## Follow a closed rail
+
+Use `closedPolyline(frame, knots, metresPerUnit)` to close an authored
+route at its first knot. Its length describes one lap. It samples signed
+distances and wraps them within that lap. At the seam and other exact
+joins, the outgoing span gives the bearing. A frame includes its forward
+tangent and the matching planar left normal for an offset mark.
+
+A near-seam request keeps its selected side even when the result's
+displayed coordinates coincide with the seam. Reversing the traversal
+changes both directions while retaining the declared seam. Run
+`example/lantern-rail.ts` and `example/lantern-offset-head.ts`, or inspect
+both ends of the lap and the actual turn in the
+[Closed rail study](https://promptctl.github.io/cc-candybar/main/studies/lantern/rail.html).
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.
