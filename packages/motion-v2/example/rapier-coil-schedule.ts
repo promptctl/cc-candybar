@@ -8,7 +8,11 @@ import {
   type Tick,
   type TimedEdit,
 } from "@promptctl/candymotion";
-import { assembly, type Body } from "@promptctl/candymotion/rapier";
+import {
+  assembly,
+  type AssemblyFrame,
+  type Body,
+} from "@promptctl/candymotion/rapier";
 import { appointCoil, type CoilCurrent } from "./coil-schedule.js";
 import { step } from "./drive.js";
 import { coilField } from "./magnetic-field.js";
@@ -63,7 +67,7 @@ function receiver<T>(
   let pose = initial.get(id);
   let selections = 0;
   let evaluations = 0;
-  const [motor] = result(
+  const [motor, member] = result(
     world.edit(
       (draft) =>
         [
@@ -81,6 +85,15 @@ function receiver<T>(
               return gradientAt(value);
             },
             magnet,
+          ),
+          draft.connect(
+            [
+              {
+                role: "magnet",
+                accepts: (frame: AssemblyFrame) => frame.get(id) !== undefined,
+              },
+            ] as const,
+            { magnet: state },
           ),
         ] as const,
     ),
@@ -103,6 +116,7 @@ function receiver<T>(
     retire() {
       const removal = world.edit((draft) => {
         draft.withdraw(motor);
+        draft.withdraw(member);
         draft.withdraw(port);
         draft.withdraw(state);
       });

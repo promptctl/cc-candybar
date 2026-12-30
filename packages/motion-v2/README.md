@@ -995,7 +995,8 @@ passive probes with independent reversal lifetimes.
 
 The native proof also holds a uniform .4 T field with zero gradient
 across an hour of idle time. Changing the gradient starts a sustained
-force. Retiring the receiving assembly cancels its pending host timer,
+force. The sender requires its selected body to stay live until the grouped
+retirement. Retiring the receiving assembly cancels its pending host timer,
 and the independent field meter continues to publish readings.
 Run the installed proof with `npm --prefix packages/motion-v2 test`.
 

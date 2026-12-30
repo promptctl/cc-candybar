@@ -294,6 +294,33 @@ same(
 );
 run("cancel");
 
+{
+  const trial = coilSchedule(fork);
+  const { time } = trial.world;
+  result(time.advance(200));
+  result(trial.schedule(tick(201)));
+  const pose = trial.read().pose;
+  const removal = trial.world.set(trial.state, {
+    kind: "remove",
+    id: trial.id,
+  });
+  check(
+    !removal.accepted &&
+      removal.cause === "incompatible endpoint" &&
+      trial.read().pose === pose,
+    "a scheduled sender lost its live member",
+  );
+  result(time.advance(1));
+  const loaded = time.advance(1);
+  result(loaded);
+  same(
+    loads(trial, loaded),
+    [[201, 202, 1]],
+    "refused removal changed the next scheduled receipt",
+  );
+  result(trial.dispose());
+}
+
 function failSecondSolve() {
   let attempted: number | undefined;
   class FaultOnSecond extends fork.World {
@@ -443,6 +470,16 @@ function failSecondSolve() {
   const stale = timers.values().next().value;
   check(stale, "the live writer did not have a next appointment");
   const retained = trial.read().pose;
+  const partial = trial.world.set(trial.state, {
+    kind: "remove",
+    id: trial.id,
+  });
+  check(
+    !partial.accepted &&
+      partial.cause === "incompatible endpoint" &&
+      trial.read().pose === retained,
+    "a partial retirement removed the active uniform receiver",
+  );
   const dependency = result(
     trial.world.connect(
       [
