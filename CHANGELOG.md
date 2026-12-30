@@ -1,3 +1,9 @@
+## [1.414.0](https://github.com/promptctl/cc-candybar/compare/v1.413.0...v1.414.0) (2026-12-30)
+
+### Features
+
+* **motion:** find the first meeting of two translating boxes ([#1401](https://github.com/promptctl/cc-candybar/issues/1401)) ([ac434d6](https://github.com/promptctl/cc-candybar/commit/ac434d68e3e30fcdb6af1aefeb3ded4eec8dbee2))
+
 ## [1.413.0](https://github.com/promptctl/cc-candybar/compare/v1.412.1...v1.413.0) (2026-12-30)
 
 ### Features
