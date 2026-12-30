@@ -32,6 +32,7 @@ import {
   type GlyphSlot,
 } from "./ink.js";
 import { rectangle } from "./geometry.js";
+import { fillRasterText } from "./canvas-text.js";
 
 export interface Geometry {
   readonly cellPx: Vec;
@@ -116,7 +117,8 @@ function inscribe(
       // [LAW:one-source-of-truth] RichJS supplies advances. One glyph can
       // cover two cells and survive a physical cut through its middle.
       const advance = cellLen(glyph);
-      ctx.fillText(
+      fillRasterText(
+        ctx,
         glyph,
         (column + advance / 2) * cw,
         y + ch / 2,

@@ -131,6 +131,7 @@ function drawButton(
 export function elements<K extends string>(
   root: HTMLElement,
   clock?: Clock,
+  canFit: () => boolean = () => true,
 ): Elements<K> {
   const view = root.ownerDocument.defaultView;
   if (!view) throw new MotionError("The motion root needs a browser window");
@@ -219,7 +220,8 @@ export function elements<K extends string>(
 
   function refresh() {
     queued = false;
-    if (mount.state === "disposed" || selection === undefined) return;
+    if (mount.state === "disposed" || selection === undefined || !canFit())
+      return;
     const turn = ++attempt;
     if (selection === null) {
       previous = undefined;

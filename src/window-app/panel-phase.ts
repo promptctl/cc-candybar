@@ -33,8 +33,9 @@ export function panelPhase(
   presence: PanelPresence,
   freeze: PanelFreeze | undefined,
   height: number,
+  occluded = false,
 ) {
-  return freeze
-    ? frozen
-    : byPresence[presence][height === 0 ? "empty" : "filled"];
+  if (occluded) return idle;
+  if (freeze) return frozen;
+  return byPresence[presence][height === 0 ? "empty" : "filled"];
 }

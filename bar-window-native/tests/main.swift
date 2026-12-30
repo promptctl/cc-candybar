@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import Metal
 import WebKit
@@ -18,6 +18,47 @@ do {
     output.discardWritten(1)
     output.discardWritten(4)
     expect(output.bytes.isEmpty && output.bytes.startIndex == 0, "A drained socket releases its entire queue")
+}
+
+do {
+    _ = NSApplication.shared
+    let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+    let center = NotificationCenter()
+    let notification = NSWindow.didChangeOcclusionStateNotification
+    for initial in [true, false] {
+        var exposed = initial
+        var reports = [Bool]()
+        var replies = [() -> Void]()
+        var watch: PanelExposureWatch? = PanelExposureWatch(window: window, center: center, read: { exposed }) {
+            reports.append($0)
+            replies.append($1)
+        }
+        watch?.update()
+        expect(reports == [initial], "A ready document hears its initial exposure")
+
+        for value in [!initial, initial, !initial] {
+            exposed = value
+            center.post(name: notification, object: window)
+        }
+        expect(reports == [initial], "A pending exposure reply admits no other report")
+        let first = replies.removeFirst()
+        first()
+        expect(reports == [initial, !initial], "The next report holds the latest exposure")
+        let second = replies.removeFirst()
+        second()
+        center.post(name: notification, object: window)
+        expect(reports == [initial, !initial], "An unchanged exposure does not send again")
+
+        exposed = initial
+        center.post(name: notification, object: window)
+        exposed = !initial
+        center.post(name: notification, object: window)
+        let last = replies.removeFirst()
+        watch = nil
+        last()
+        center.post(name: notification, object: window)
+        expect(reports == [initial, !initial, initial], "An exposure reply cannot reach a departed document")
+    }
 }
 
 do {

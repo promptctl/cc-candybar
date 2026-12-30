@@ -145,6 +145,9 @@ export const windowRecords = {
       reason: text,
     },
   },
+  // [LAW:locality-or-seam] Only the paired page needs to know whether an
+  // ordered-in panel can paint. The host still owns its ready placement.
+  PanelExposure: { properties: { ...source, exposed: bool } },
   PanelMetrics: { properties: { ...source, metrics: ref("Metrics") } },
   PanelActivate: {
     properties: {
@@ -196,6 +199,7 @@ export const windowMessages = {
   handoffEnded: "HandoffEnded",
   displayAvailability: "DisplayAvailability",
   panelState: "PanelState",
+  panelExposure: "PanelExposure",
   panelMetrics: "PanelMetrics",
   panelActivate: "PanelActivate",
   engineReady: "EngineReady",

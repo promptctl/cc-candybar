@@ -38,6 +38,13 @@ type Sample = {
   | { readonly view: undefined; readonly height: 0 | 1; readonly error: string }
 );
 
+// [LAW:types-are-the-program] A covered panel holds its painters. When it
+// returns, the newest view releases those painters before input comes back.
+type Exposure =
+  | { kind: "exposed" }
+  | { kind: "occluded" | "refreshing"; resume: () => void }
+  | { kind: "painting" };
+
 // [LAW:single-enforcer] The page's menu is suppressed once for each document the
 // page owns. A press on the spare rows above the bar is a press on the document,
 // so the bar cannot be the scope of the listener.
@@ -158,12 +165,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         error: "",
       };
       let presence: PanelPresence = "hidden";
+      let exposure: Exposure = { kind: "exposed" };
       let freezing: PanelFreeze | undefined;
       const phase = () =>
         panelPhase(
           presence,
           current.revision ? freezing : undefined,
           current.height,
+          exposure.kind === "occluded",
         );
       let panel: ReturnType<typeof controls> | undefined;
       let paint: PanelPaint | undefined;
@@ -172,7 +181,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let playing: Effect | undefined;
       let erasing = false;
       let finished: number | undefined;
-      let preview: Effect | undefined;
+      let handledPreview: number | undefined;
       let previewing: Effect | undefined;
       let menu: DisplayView["menu"] | undefined;
       let menuChanges = 0;
@@ -191,6 +200,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           .catch((error) => warn(String(error)));
       }
       function accepted() {
+        // [LAW:no-ambient-temporal-coupling] A newer invalidation can arrive
+        // after a reveal sample and before its pixels reach the display.
+        if (exposure.kind === "painting" && (!refresh.owed() || freezing))
+          exposure = { kind: "exposed" };
         completion.resolve();
         if (erasing) {
           if (panel?.idle()) {
@@ -255,8 +268,31 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         }
         pointer.recheck();
       }
+      function endOccludedHandoff() {
+        const pending = command;
+        if (
+          !pending?.frame ||
+          (pending.direction !== "web" && pending.direction !== "juiced")
+        )
+          return;
+        finished = pending.seed;
+        command = undefined;
+        playing = undefined;
+        terminal = undefined;
+        erasing = false;
+        heldByHost = false;
+        freezing = undefined;
+        tell({
+          ...source,
+          kind: "handoffEnded",
+          seed: pending.seed,
+          reason: "panel is occluded",
+        });
+      }
       let reportedRows: number | undefined;
       function show() {
+        if (exposure.kind === "occluded" || exposure.kind === "refreshing")
+          return;
         displayPanel();
         if (!current.revision) return;
         // Revealing the controls or interrupting a menu can return rows
@@ -271,9 +307,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (!panel || !current.revision) return;
         const view = current.view;
         const next = command;
-        if (erasing && previewing && view?.preview && view.preview !== preview)
-          erasing = false;
-        if (erasing) return;
+        const preview =
+          !next && phase().clock && view?.preview?.sequence !== handledPreview
+            ? view?.preview
+            : undefined;
+        if (erasing && (!preview || !previewing)) return;
         let effect = playing;
         if (next?.frame && next.direction !== "hold" && playing === undefined) {
           const id = switchName(
@@ -310,16 +348,16 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             playing = effect = { id, seed: next.seed };
           } else if (next.direction === "web") terminal = next.frame;
         }
-        if (
-          !next &&
-          view?.preview &&
-          phase().clock &&
-          !reduced.matches &&
-          preview !== view.preview
-        ) {
-          preview = view.preview;
-          previewing = effect = view.preview;
-          if (effect.id === "backspaceOut") erasing = true;
+        if (preview) {
+          handledPreview = preview.sequence;
+          if (preview.kind === "impact" && !reduced.matches) {
+            previewing = preview;
+          } else if (!previewing?.layout) {
+            // Glyph rows carry their own animation even when the click
+            // came from a different surface.
+            previewing = undefined;
+          }
+          erasing = previewing?.id === "backspaceOut";
         }
         // The native host asks for a first picture before ordering the
         // window in. Prepare the startup material under that cover.
@@ -338,7 +376,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           } else if (
             !next &&
             !terminal &&
-            !view.preview &&
+            view.preview?.kind !== "impact" &&
             (entering || navigated)
           ) {
             previewing = entering
@@ -375,7 +413,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           erasing && effect ? { ...effect, id: "erase" } : effect,
           effect?.layout === "startup" && !phase().clock ? "prepare" : "play",
         );
-        if (!rows.length) completion.resolve();
+        if (!rows.length) {
+          if (exposure.kind === "painting") exposure = { kind: "exposed" };
+          completion.resolve();
+        }
       }
       // WebKit suspends animation frames in a hidden document. A posted
       // change still needs to reach a returning panel before its first press.
@@ -392,12 +433,21 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           live = undefined;
           current = next;
           paint = current.view;
+          resumeControls();
           bar.dataset.phase = phase().kind;
           show();
           previous.view?.release();
         },
         post: () => tasks.port2.postMessage(null),
       });
+      function resumeControls() {
+        if (exposure.kind !== "refreshing") return false;
+        const { resume } = exposure;
+        exposure = { kind: "painting" };
+        sizeBar(bar, metrics);
+        resume();
+        return true;
+      }
       function settle() {
         bar.dataset.phase = phase().kind;
         if (!phase().clock) {
@@ -406,6 +456,30 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           live = undefined;
         }
         refresh.settle();
+      }
+      function expose(exposed: boolean) {
+        if (!panel) return;
+        if (!exposed) {
+          if (exposure.kind === "occluded") return;
+          const resume =
+            exposure.kind === "refreshing" ? exposure.resume : panel.suspend();
+          exposure = { kind: "occluded", resume };
+          // [LAW:no-ambient-temporal-coupling] A reply already in flight
+          // belongs to the covered visit even if it lands after uncover.
+          refresh.changed();
+          completion.resolve();
+          endOccludedHandoff();
+          settle();
+          return;
+        }
+        if (exposure.kind !== "occluded") return;
+        exposure = { kind: "refreshing", resume: exposure.resume };
+        settle();
+        if (!phase().samples) {
+          // A renderer handoff already owns an explicit frozen picture.
+          resumeControls();
+          show();
+        }
       }
       const redraw = () => {
         refresh.changed();
@@ -418,6 +492,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       function freeze(leaving?: SwitchAnimation) {
         freezing = { departure: freezing?.departure ?? leaving };
         settle();
+        if (resumeControls()) show();
       }
       // [LAW:no-ambient-temporal-coupling] Only a live view owns a clock.
       // Its visibility listener and its one outstanding tick end together.
@@ -442,7 +517,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const on = { signal: events.signal };
       const pointer = panelPointer(
         bar,
-        (x, y) => (phase().clock && !terminal ? panel?.hit(x, y) : undefined),
+        (x, y) =>
+          exposure.kind === "exposed" && phase().clock && !terminal
+            ? panel?.hit(x, y)
+            : undefined,
         () => refresh.owe(),
         on,
       );
@@ -459,7 +537,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         },
         on,
       );
-      const remeasure = () => panel?.refit();
+      const remeasure = () => {
+        if (exposure.kind === "exposed" || exposure.kind === "painting")
+          panel?.refit();
+      };
       // [LAW:one-source-of-truth] The canvases are drawn at the display's
       // scale. A move to a display of another scale changes that and nothing
       // in the bar's box, so the scale has its own query, re-armed for the
@@ -494,7 +575,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       doc.addEventListener(
         "pointerdown",
         (event) => {
-          if (presence !== "ready") return;
+          if (presence !== "ready" || exposure.kind !== "exposed") return;
           const gesture = {
             button: event.button,
             ctrl: event.ctrlKey,
@@ -589,6 +670,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             )
               return;
             if (
+              exposure.kind !== "occluded" &&
               playing?.seed === next.seed &&
               next.direction === "juiced" &&
               next.frame
@@ -610,9 +692,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               freezing = undefined;
               settle();
             }
+            if (exposure.kind === "occluded") endOccludedHandoff();
             show();
+          } else if (event.kind === "panelExposure") {
+            expose(event.exposed);
           } else if (event.kind === "panelMetrics") {
             metrics = event.metrics;
+            if (exposure.kind === "occluded" || exposure.kind === "refreshing")
+              return;
             // [LAW:one-source-of-truth] The terminal's cell sizes every row,
             // once per change of it. The viewport may still hold the rows of
             // an earlier frame and never sizes the type.
@@ -626,6 +713,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               settle();
               if (presence === "ready") show();
             };
+            if (event.state === "ready" && exposure.kind === "occluded") {
+              showState();
+              return;
+            }
             if (event.state === "ready")
               return Promise.resolve(refresh.ready(showState)).then(
                 () => completion.promise,

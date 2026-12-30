@@ -98,12 +98,17 @@ export const PREVIEW_RATES = [
   { id: "quarter", label: "¼×", rate: 0.25 },
 ] as const;
 
-export interface WindowPreview {
+export interface WindowImpactPreview {
   readonly barRows: readonly number[];
   readonly seed: number;
   readonly rate: number;
   readonly id: string;
 }
+
+export type WindowPreview = { readonly sequence: number } & (
+  | ({ readonly kind: "impact" } & WindowImpactPreview)
+  | { readonly kind: "glyph" }
+);
 
 export function previewMotion(id: string): Composition {
   for (const group of ANIMATION_GROUPS)

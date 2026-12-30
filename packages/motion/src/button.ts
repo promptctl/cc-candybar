@@ -1,5 +1,6 @@
 import { cellLen, graphemes } from "@promptctl/rich-js";
 import { copyCanvas, inkContext, type Ink, type GlyphSlot } from "./ink.js";
+import { fillRasterText } from "./canvas-text.js";
 import { MotionError, type Vec } from "./contract.js";
 import type { box } from "./measure.js";
 
@@ -219,16 +220,16 @@ export function inscribeButton(
           "Canvas and the button disagree about the line width",
         );
       const middle = y - originPx[1] + height / 2;
-      if (!ranges) ctx.fillText(line, x - originPx[0], middle);
+      if (!ranges) fillRasterText(ctx, line, x - originPx[0], middle);
       for (const [i, { left, color, text }] of spans.entries()) {
         ctx.fillStyle = color.foreground;
-        if (text !== undefined) ctx.fillText(text, left, middle);
+        if (text !== undefined) fillRasterText(ctx, text, left, middle);
         else {
           ctx.save();
           ctx.beginPath();
           ctx.rect(left, 0, (spans[i + 1]?.left ?? w) - left, h);
           ctx.clip();
-          ctx.fillText(line, x - originPx[0], middle);
+          fillRasterText(ctx, line, x - originPx[0], middle);
           ctx.restore();
         }
       }

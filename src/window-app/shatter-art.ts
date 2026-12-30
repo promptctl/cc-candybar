@@ -1,9 +1,11 @@
+import { fillRasterText } from "@promptctl/motion";
 import { partKey } from "../render/part.js";
 import { describeFailure } from "../render/paint-failure.js";
 import {
   inPixels,
   panelPart,
   pictureOf,
+  type Glyph,
   type PanelRow,
   type Picture,
 } from "../render/picture.js";
@@ -83,7 +85,6 @@ export function measureArt(
     : (active.lastIndexOf(true) + 1) * rowHeight;
   return (previous?: Surface, anchor?: Origin) => {
     const { surface, origin } = panelSurface(
-      doc,
       { units: "pixels", lines: visible },
       grid,
       seed,
@@ -111,7 +112,6 @@ interface Origin {
 }
 
 export function panelSurface(
-  doc: Document,
   picture: Picture<"pixels">,
   grid: Grid,
   seed: number,
@@ -162,12 +162,76 @@ export function panelSurface(
     seed,
     segments,
     labels,
-    atlas: (scramble: boolean) =>
-      atlas(doc, segments, labels, seed, paint, grid, scramble),
+    ink: {
+      font: paint.font,
+      grid,
+      rows: labels.map(({ glyphs, segment }) =>
+        glyphs.map((glyph) => mark(glyph, segment.group, paint)),
+      ),
+    },
   };
   return { surface, origin };
 }
 export type Surface = NonNullable<ReturnType<typeof panelSurface>["surface"]>;
+
+// [LAW:one-source-of-truth] Equality and drawing use the same resolved
+// paint operands. Logical run identities and actions belong to the layout.
+type Letter = [color: string, text: string, face: string];
+type Mark = readonly [
+  x: number,
+  width: number,
+  paper: string,
+  palette: string,
+  ...(
+    | [kind: "blank"]
+    | [kind: "divider", color: string, dir: "left" | "right"]
+    | [kind: "letter", ...Letter]
+    | [kind: "body", ...Letter, row: number, from: number, to: number]
+  ),
+];
+
+function mark(
+  g: Glyph,
+  group: string,
+  { background, font }: { background: string; font: string },
+): Mark {
+  const { x, w } = g.box;
+  const paper = g.paper ?? background;
+  if (!g.ink) return [x, w, paper, paper, "blank"];
+  const color = g.foreground;
+  if (g.text === "\ue0b0" || g.text === "\ue0b2") {
+    const side = g.text === "\ue0b0" ? "left" : "right";
+    // Both sides of a join share a cell and emit their own pigment.
+    const palette =
+      g.part?.kind === "join" && g.part[side] === group ? color : paper;
+    return [x, w, paper, palette, "divider", color, side];
+  }
+  const face =
+    (g.run.attrs?.includes("italic") ? "italic " : "") +
+    (g.run.attrs?.includes("bold") ? "bold " : "") +
+    font;
+  return g.part?.kind === "body"
+    ? [x, w, paper, paper, "body", color, g.text, face, g.row, g.from, g.to]
+    : [x, w, paper, paper, "letter", color, g.text, face];
+}
+
+function equal<T>(a: readonly T[], b: readonly T[]) {
+  return a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
+}
+
+export function sameInk(a: Surface["ink"], b: Surface["ink"]) {
+  return (
+    a === b ||
+    (a.font === b.font &&
+      equal(a.grid, b.grid) &&
+      a.rows.length === b.rows.length &&
+      a.rows.every(
+        (row, i) =>
+          row.length === b.rows[i]!.length &&
+          row.every((mark, j) => equal(mark, b.rows[i]![j]!)),
+      ))
+  );
+}
 
 const alphabet =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+<=>?@";
@@ -198,24 +262,27 @@ export function contour(doc: Document): Grid {
     canvas.width / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
     canvas.height / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent),
   );
-  ctx.fillText(mark, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
-  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  fillRasterText(ctx, mark, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+  const { width: w, data: rgba } = pixels(ctx);
+  canvas.width = canvas.height = 1;
   return Array.from({ length: rowHeight }, (_, y) => {
-    let x = canvas.width;
-    while (x > 0 && rgba[(2 * y * canvas.width + x) * 4 - 1]! < 128) x--;
-    return x / canvas.width;
+    let x = w;
+    while (x > 0 && rgba[(2 * y * w + x) * 4 - 1]! < 128) x--;
+    return x / w;
   });
 }
 
-type Material = ReturnType<typeof fitMaterial>;
-function atlas(
-  doc: Document,
-  segments: Material["segments"],
-  labels: Material["labels"],
-  seed: number,
-  { background, font }: { background: string; font: string },
-  grid: Grid,
+interface Alphabet {
+  faces: readonly string[];
+  stride: number;
+  image: ReturnType<typeof pixels>;
+}
+
+export function atlas(
+  scratch: ReturnType<typeof atlasScratch>,
+  { seed, segments, ink: { font, grid, rows: marks } }: Surface,
   scramble: boolean,
+  previous?: Alphabet,
 ) {
   // Fill gaps beside shorter labels before growing the sheet. Leave a
   // gutter for linear texture filtering.
@@ -229,13 +296,13 @@ function atlas(
     return { x, y: row * rowHeight };
   });
   const height = ends.length * rowHeight;
-  const ctx = page(doc, width, height);
-  const palette = page(doc, width, ends.length * 2, 1);
+  const ctx = scratch.paint(width, height);
+  const palette = scratch.palette(width, ends.length * 2);
   const fonts = new Map<string, number>();
   const choices = new Float32Array(width * ends.length * 4);
   let widest = 0;
-  const selectors = labels.map(({ glyphs }, i) => {
-    const { box, rows, group } = segments[i]!;
+  const selectors = marks.map((glyphs, i) => {
+    const { box, rows } = segments[i]!;
     const { x, y } = slots[i]!;
     const row = y / rowHeight;
     const mask = new Path2D();
@@ -244,36 +311,28 @@ function atlas(
     );
     ctx.save();
     ctx.clip(mask);
-    const base = glyphs[0]!.paper ?? background;
+    const base = glyphs[0]![2];
     ctx.fillStyle = base;
     ctx.fillRect(x, y, box.w, rowHeight);
     let count = 0;
     const cells = [];
-    for (const g of glyphs) {
-      const left = x + g.box.x - box.x;
-      const w = g.box.w;
-      const paper = g.paper ?? background;
+    for (const glyph of glyphs) {
+      const [x0, w, paper, swatch, kind, color] = glyph;
+      const left = x + x0 - box.x;
       if (paper !== base) {
         ctx.fillStyle = paper;
         ctx.fillRect(left, y, w, rowHeight);
       }
-      // Both sides of a join share a cell. Each segment emits the
-      // pigment on its side of the cut, including the last arrow tip.
-      const arrow =
-        g.ink &&
-        g.part?.kind === "join" &&
-        ((g.text === "\ue0b0" && g.part.left === group) ||
-          (g.text === "\ue0b2" && g.part.right === group));
-      palette.fillStyle = arrow ? g.foreground : paper;
+      palette.fillStyle = swatch;
       palette.fillRect(left, row * 2, w, 1);
-      if (!g.ink) continue;
-      ctx.fillStyle = g.foreground;
-      if (g.text === "\ue0b0" || g.text === "\ue0b2") {
+      if (kind === "blank") continue;
+      ctx.fillStyle = color;
+      if (kind === "divider") {
         // Dividers and the cut geometry share the same fitted contour.
         grid.forEach((fraction, line) => {
           const reach = Math.round(fraction * w * 2) * 0.5;
           ctx.fillRect(
-            g.text === "\ue0b0" ? left : left + w - reach,
+            glyph[6] === "left" ? left : left + w - reach,
             y + line,
             reach,
             1,
@@ -281,19 +340,17 @@ function atlas(
         });
         continue;
       }
-      const face =
-        (g.run.attrs?.includes("italic") ? "italic " : "") +
-        (g.run.attrs?.includes("bold") ? "bold " : "") +
-        font;
+      const [, , , , , , text, face] = glyph;
       ctx.font = face;
-      ctx.fillText(g.text, left + w / 2, y + rowHeight / 2 + 1, w);
-      if (!scramble || g.part?.kind !== "body") continue;
+      fillRasterText(ctx, text, left + w / 2, y + rowHeight / 2 + 1, w);
+      if (!scramble || kind !== "body") continue;
+      const [, , , , , , , , line, from, to] = glyph;
       const order = ++count;
-      palette.fillStyle = g.foreground;
+      palette.fillStyle = color;
       palette.fillRect(left, row * 2 + 1, w, 1);
       if (!fonts.has(face)) fonts.set(face, fonts.size);
       const style = fonts.get(face)!;
-      const columns = g.to - g.from;
+      const columns = to - from;
       // A double-width glyph becomes two independently seeded letters.
       for (let n = 0; n < columns; n++) {
         const a = left + Math.round((w * n) / columns);
@@ -307,7 +364,7 @@ function atlas(
           end: row * width + b,
           center: (a + b) / 2,
           width: b - a,
-          seed: seedByCodePoint(seed, g.row + ":" + (g.from + n)),
+          seed: seedByCodePoint(seed, line + ":" + (from + n)),
         });
       }
     }
@@ -322,20 +379,11 @@ function atlas(
   // Wide fallback cells must sample blank space beside a letter, even
   // when the panel font is narrower than the terminal grid.
   const stride = Math.ceil(Math.max(advance, widest)) + 2;
-  const letters = page(
-    doc,
-    fonts.size ? stride * alphabet.length : 1,
-    fonts.size ? fonts.size * rowHeight : 1,
-  );
-  for (const [face, index] of fonts) {
-    letters.font = face;
-    for (let n = 0; n < alphabet.length; n++)
-      letters.fillText(
-        alphabet[n]!,
-        (n + 0.5) * stride,
-        (index + 0.5) * rowHeight + 1,
-      );
-  }
+  const faces = [...fonts.keys()];
+  const letters =
+    previous?.stride === stride && equal(previous.faces, faces)
+      ? previous
+      : { faces, stride, image: alphabetPixels(scratch, faces, stride) };
   const updates = selectors.map(({ count, cells }) => {
     let draw: number | undefined;
     let resolved = count;
@@ -368,7 +416,7 @@ function atlas(
     slots,
     pixels: pixels(ctx),
     palette: pixels(palette),
-    letters: pixels(letters),
+    letters,
     choices: { data: choices, width, height: ends.length },
     update(state: ReadonlyArray<{ lettering?: Lettering }>) {
       let dirty = false;
@@ -380,15 +428,65 @@ function atlas(
   };
 }
 
-function page(doc: Document, width: number, height: number, ratio = 2) {
-  const canvas = doc.createElement("canvas");
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.scale(ratio, ratio);
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  return ctx;
+function alphabetPixels(
+  scratch: ReturnType<typeof atlasScratch>,
+  faces: readonly string[],
+  stride: number,
+) {
+  const letters = scratch.letters(
+    faces.length ? stride * alphabet.length : 1,
+    faces.length ? faces.length * rowHeight : 1,
+  );
+  faces.forEach((face, index) => {
+    letters.font = face;
+    for (let n = 0; n < alphabet.length; n++)
+      fillRasterText(
+        letters,
+        alphabet[n]!,
+        (n + 0.5) * stride,
+        (index + 0.5) * rowHeight + 1,
+      );
+  });
+  return pixels(letters);
+}
+
+// [LAW:no-ambient-temporal-coupling] A stage side owns its reusable canvas
+// backing independently of its changing sheets. Snapshots own their pixels.
+export function atlasScratch(doc: Document) {
+  function page(ratio: number) {
+    let ctx: CanvasRenderingContext2D | undefined;
+    return {
+      reset(width: number, height: number) {
+        const canvas = ctx?.canvas ?? doc.createElement("canvas");
+        if (canvas.width !== width * ratio) canvas.width = width * ratio;
+        if (canvas.height !== height * ratio) canvas.height = height * ratio;
+        ctx ??= canvas.getContext("2d", { willReadFrequently: true })!;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+        return ctx;
+      },
+      clear() {
+        if (!ctx) return;
+        ctx.canvas.width = ctx.canvas.height = 1;
+        ctx = undefined;
+      },
+    };
+  }
+  const paint = page(2),
+    palette = page(1),
+    letters = page(2);
+  return {
+    paint: paint.reset,
+    palette: palette.reset,
+    letters: letters.reset,
+    clear() {
+      paint.clear();
+      palette.clear();
+      letters.clear();
+    },
+  };
 }
 
 function pixels(ctx: CanvasRenderingContext2D) {

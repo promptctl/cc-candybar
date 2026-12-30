@@ -46,6 +46,7 @@ export type PageCommand = Tagged<
   | "detachPanel"
   | "panelMetrics"
   | "panelHandoff"
+  | "panelExposure"
   | "panelState"
 >;
 export type PeerEvent =

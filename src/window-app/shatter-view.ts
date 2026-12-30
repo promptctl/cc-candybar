@@ -3,7 +3,12 @@ import { incandescence } from "./motion-ink.js";
 import { ground, rowHeight } from "./shatter-layout.js";
 import { coolingTime, glow } from "./shatter-motion.js";
 import type { PaintedFrame, PaintedSegment } from "./shatter-menu.js";
-import type { Surface } from "./shatter-art.js";
+import {
+  atlas as buildAtlas,
+  atlasScratch,
+  sameInk,
+  type Surface,
+} from "./shatter-art.js";
 import {
   setInstanceCount,
   surfaceBatch,
@@ -195,6 +200,7 @@ function mesh(geometry: T.BufferGeometry, material: T.ShaderMaterial) {
 }
 
 export function stage(canvas: HTMLCanvasElement) {
+  const doc = canvas.ownerDocument;
   const gpu = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   gpu.autoClear = false;
   const camera = new T.Camera();
@@ -224,6 +230,7 @@ export function stage(canvas: HTMLCanvasElement) {
   // Retain the compiled programs for the panel lifetime. Each side has
   // its own uniforms so both can draw from different atlases in one pass.
   function shaders() {
+    const scratch = atlasScratch(doc);
     const uniforms = {
       ...globals,
       paint: { value: null as T.DataTexture | null },
@@ -250,6 +257,7 @@ export function stage(canvas: HTMLCanvasElement) {
     });
     const effects = surfaceShader(uniforms, projection, face);
     return {
+      scratch,
       uniforms,
       faces,
       lights,
@@ -263,6 +271,11 @@ export function stage(canvas: HTMLCanvasElement) {
   }
   const outgoing = shaders(),
     incoming = shaders();
+  // A loaded face can replace fallback pixels at the same fitted size.
+  let fontRevision = 0;
+  const fontChanged = () => fontRevision++;
+  doc.fonts.addEventListener("loadingdone", fontChanged);
+  doc.fonts.addEventListener("loadingerror", fontChanged);
   // Let WebKit link the programs while the ordinary panel is being
   // presented. Both layers use the same programs with separate uniforms.
   // The light pass targets a linear framebuffer, the others the display.
@@ -280,7 +293,9 @@ export function stage(canvas: HTMLCanvasElement) {
   ) {
     const scramble = initial.some((s) => s.scramble);
     const patches = surfaceBatch(quad, layer.effects, initial);
-    let atlas = surface.atlas(scramble);
+    let ink = surface.ink;
+    let revision = fontRevision;
+    let atlas = buildAtlas(layer.scratch, surface, scramble);
     function texture(image: typeof atlas.pixels) {
       const map = new T.DataTexture(image.data, image.width, image.height);
       map.magFilter = map.minFilter = T.LinearFilter;
@@ -291,7 +306,7 @@ export function stage(canvas: HTMLCanvasElement) {
     const paint = texture(atlas.pixels);
     paint.flipY = true;
     const palette = texture(atlas.palette);
-    let letters = texture(atlas.letters);
+    let letters = texture(atlas.letters.image);
     const { data: indices, width, height } = atlas.choices;
     const choices = new T.DataTexture(
       indices,
@@ -334,19 +349,36 @@ export function stage(canvas: HTMLCanvasElement) {
         patches?.paint(gpu, camera);
       },
       write(art: Surface, segments: readonly PaintedSegment[], time: number) {
-        if (art !== surface) {
-          // An equal-layout update preserves the instance buffers and
-          // sheet dimensions. Only the set of font faces can change size.
-          surface = art;
-          atlas = art.atlas(scramble);
+        const fontsChanged = revision !== fontRevision;
+        if (fontsChanged || !sameInk(ink, art.ink)) {
+          const previous = atlas.letters;
+          atlas = buildAtlas(
+            layer.scratch,
+            art,
+            scramble,
+            fontsChanged ? undefined : previous,
+          );
           paint.image.data = atlas.pixels.data;
           palette.image.data = atlas.palette.data;
           choices.image.data = atlas.choices.data;
           paint.needsUpdate = palette.needsUpdate = choices.needsUpdate = true;
-          letters.dispose();
-          letters = texture(atlas.letters);
-          layer.uniforms.letters.value = letters;
+          if (atlas.letters !== previous) {
+            const image = atlas.letters.image;
+            if (
+              image.width === letters.image.width &&
+              image.height === letters.image.height
+            ) {
+              letters.image.data = image.data;
+              letters.needsUpdate = true;
+            } else {
+              letters.dispose();
+              letters = texture(image);
+              layer.uniforms.letters.value = letters;
+            }
+          }
         }
+        ink = art.ink;
+        revision = fontRevision;
         if (atlas.update(segments)) choices.needsUpdate = true;
         const view = globals.view.value;
         const depth = Math.min(1, view.w / 330);
@@ -358,7 +390,7 @@ export function stage(canvas: HTMLCanvasElement) {
           bottom = view.y + view.w + reach;
         let n = 0;
         segments.forEach((state, index) => {
-          const shape = surface.segments[index]!,
+          const shape = art.segments[index]!,
             box = shape.box;
           const { x, y } = atlas.slots[index]!;
           function whole(displacement: number) {
@@ -492,6 +524,8 @@ export function stage(canvas: HTMLCanvasElement) {
     old?.dispose();
     live?.dispose();
     old = live = undefined;
+    outgoing.scratch.clear();
+    incoming.scratch.clear();
     globals.lightMap.value = null;
     // [LAW:decomposition] The idle stage keeps its programs, while only
     // an active pass owns backing buffers sized to the panel.
@@ -517,6 +551,8 @@ export function stage(canvas: HTMLCanvasElement) {
     },
     dispose() {
       clear();
+      doc.fonts.removeEventListener("loadingdone", fontChanged);
+      doc.fonts.removeEventListener("loadingerror", fontChanged);
       outgoing.dispose();
       incoming.dispose();
       sky.material.dispose();

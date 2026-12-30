@@ -34,7 +34,14 @@ function fixture(name: string, commits: string[]): PanelView {
     sampledAt: 0,
     menu: null,
     transitions: true,
-    preview: { id: "flash", seed: 1, rate: 0.5, barRows: [0] },
+    preview: {
+      kind: "impact",
+      sequence: 1,
+      id: "flash",
+      seed: 1,
+      rate: 0.5,
+      barRows: [0],
+    },
     canvas: { kind: "still" },
     commit: (why) => commits.push([name, why].join(" ")),
     target: (press) => name + (press.alt ? " modified" : ""),
@@ -123,7 +130,9 @@ test("measurement never commits and a press uses the displayed view while its re
     kind: "body",
     key: "counter",
   });
-  expect(previewMotion(displayed.preview!.id)).toBe(previewMotion("flash"));
+  if (displayed.preview?.kind !== "impact") throw Error("Missing preview");
+  expect(displayed.preview.sequence).toBe(1);
+  expect(previewMotion(displayed.preview.id)).toBe(previewMotion("flash"));
   expect(commits).toEqual([]);
   displayed.commit("presentation");
   label = "second";
