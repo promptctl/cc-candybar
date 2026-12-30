@@ -950,9 +950,8 @@ const force = pull({ unit: "T", value: -0.4 }, { unit: "T/m", value: -0.4 });
 `example/magnetic-induced.ts` runs the material law with independent field
 providers. `example/rapier-induced-materials-proof.ts` tests the actual
 signed loads, an inert bead, and a refused solve retried with a changed
-bias. The fixed and induced trials share a study with separate entries.
-[Fixed moment](https://promptctl.github.io/cc-candybar/main/studies/glasswing/magnetic-materials.html#fixed)
-and [Induced response](https://promptctl.github.io/cc-candybar/main/studies/glasswing/magnetic-materials.html#induced).
+bias. Run the installed examples and proofs from the repository root
+with `npm --prefix packages/motion-v2 test`.
 
 ## Set falloff and reach independently
 

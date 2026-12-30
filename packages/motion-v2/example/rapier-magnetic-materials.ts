@@ -52,7 +52,7 @@ export function centreLoad<Unit extends "N" | "N s">(
   };
 }
 
-interface CentreReceipt {
+export interface CentreReceipt {
   readonly source: string;
   readonly value: number;
   readonly unit: "N" | "N s";
