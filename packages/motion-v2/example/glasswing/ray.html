@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <title>Glasswing · First exit</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      color: #f5f4f0;
+      background: #12151a;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      width: min(100% - 32px, 980px);
+      margin: 2rem auto;
+    }
+    a {
+      color: #60e2cd;
+    }
+    h1 {
+      margin: 12px 0 24px;
+      line-height: 1.1;
+      font-size: clamp(2rem, 6vw, 4rem);
+    }
+    .study {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
+      gap: 24px;
+    }
+    .scene {
+      width: 100%;
+      aspect-ratio: 1;
+      background: #171d24;
+      border-radius: 12px;
+    }
+    .glass {
+      fill: #24786d;
+      fill-rule: evenodd;
+      stroke: #70caba;
+      stroke-width: 0.025;
+    }
+    .beam {
+      stroke: #ffcf84;
+      stroke-width: 0.04;
+      stroke-linecap: round;
+    }
+    .rim {
+      stroke: #60e2cd;
+      stroke-width: 0.065;
+      stroke-linecap: round;
+    }
+    .probe,
+    .exit {
+      stroke: #11181d;
+      stroke-width: 0.025;
+    }
+    .probe {
+      fill: #ffcf84;
+    }
+    .exit {
+      fill: #60e2cd;
+    }
+    .controls {
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      min-width: 0;
+    }
+    button,
+    select {
+      padding: 10px 12px;
+      min-height: 44px;
+      font: inherit;
+      border: 1px solid #536470;
+      border-radius: 7px;
+      color: inherit;
+      background: #202832;
+    }
+    button[aria-pressed="true"] {
+      border-color: #60e2cd;
+      color: #60e2cd;
+    }
+    output {
+      font-size: 1.65rem;
+      font-variant-numeric: tabular-nums;
+      color: #ffcf84;
+    }
+    p {
+      margin: 0;
+    }
+    .output {
+      border-top: 1px solid #495761;
+      margin-top: 8px;
+      padding-top: 10px;
+    }
+    @media (max-width: 630px) {
+      main {
+        margin: 1rem auto;
+      }
+      .study {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+    }
+  </style>
+  <main>
+    <a href="../../studies.html">All studies</a>
+    <h1>Glasswing · First exit</h1>
+    <div class="study">
+      <svg
+        class="scene"
+        viewBox="-.55 -.55 5.1 5.1"
+        role="img"
+        aria-label="A beam through the selected glass shape"
+      >
+        <g transform="translate(0 4) scale(1 -1)">
+          <path class="glass"></path>
+          <g id="ray"></g>
+        </g>
+      </svg>
+      <div class="controls">
+        <p id="loading" role="status">Loading the ray study…</p>
+        <label for="material">Glass shape</label>
+        <select id="material" disabled>
+          <option value="ring">Pane with an opening</option>
+          <option value="solid">Solid pane</option>
+          <option value="step">Stepped pane</option>
+        </select>
+        <label for="path">Ray path</label>
+        <select id="path" disabled></select>
+        <label for="reach">Reach in frame units</label>
+        <select id="reach" disabled>
+          <option value="8">8</option>
+          <option value="0.5">0.5</option>
+          <option value="0.75">0.75</option>
+          <option value="2.5">2.5</option>
+        </select>
+        <button id="reverse" type="button" aria-pressed="false" disabled>
+          Reverse contour rows
+        </button>
+        <div class="output">
+          <p>First exit in frame units</p>
+          <output id="distance" for="material path reach"></output>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./app/ray-view.js"></script>
+</html>

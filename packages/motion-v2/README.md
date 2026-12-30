@@ -1365,6 +1365,24 @@ The installed examples `example/rim-distance.ts` and `example/rim-nearest.ts`
 exercise the two queries. [Glasswing · Nearest rim](https://promptctl.github.io/cc-candybar/main/studies/glasswing/nearest.html)
 lets you select probes and reverse the source rows of the pane.
 
+## Follow a ray through material
+
+`firstExit(region, start, direction, reach)` begins at an interior point in
+the region's material frame. It reports the first departure point and
+its incident material spans, with the traveled distance in frame units.
+The direction is a nonzero pair in those axes. Reach is finite and
+positive and includes a departure at its exact endpoint. An absent
+result means the ray reaches no departure within its reach.
+
+A grazing point does not stop the ray. If the ray travels along the rim,
+it leaves at the far end only when it then travels in empty space.
+The pure operation uses the region and ray, so an interior triangulation
+edge has no effect.
+
+Run the installed `example/ray-exit.ts` or open
+[Glasswing · First exit](https://promptctl.github.io/cc-candybar/main/studies/glasswing/ray.html)
+to vary reach and compare the open, solid and stepped panes.
+
 ## Locate material in a flat part
 
 In `example/region.ts`, construct `new Region(frame, contours)` directly

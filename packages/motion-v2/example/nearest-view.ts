@@ -1,5 +1,6 @@
 import { nearest } from "@promptctl/candymotion";
 import { pane, probes } from "./glasswing-pane.js";
+import { mark, outline } from "./glasswing-svg.js";
 
 function drawStudy(doc: Document) {
   const frame = Symbol("glasswing pane");
@@ -17,25 +18,8 @@ function drawStudy(doc: Document) {
   const positions = doc.querySelector<HTMLElement>("#positions")!;
   const edgeCount = doc.querySelector<HTMLElement>("#edges")!;
 
-  function mark<T extends keyof SVGElementTagNameMap>(
-    name: T,
-    kind: string,
-    fields: Record<string, number>,
-  ) {
-    const element = doc.createElementNS("http://www.w3.org/2000/svg", name);
-    element.setAttribute("class", kind);
-    for (const [field, value] of Object.entries(fields))
-      element.setAttribute(field, String(value));
-    return element;
-  }
-
-  function outline() {
-    const path = glass.shape.contours
-      .map(
-        (loop) => "M " + loop.map(({ x, y }) => `${x} ${y}`).join(" L ") + " Z",
-      )
-      .join(" ");
-    shape.setAttribute("d", path);
+  function redrawOutline() {
+    shape.setAttribute("d", outline(glass.shape));
   }
 
   function render() {
@@ -46,7 +30,7 @@ function drawStudy(doc: Document) {
     const walls = reading.points.flatMap((hit) => hit.edges);
     rims.replaceChildren(
       ...walls.map(({ start, end }) =>
-        mark("line", "segment", {
+        mark(doc, "line", "segment", {
           x1: start.x,
           y1: start.y,
           x2: end.x,
@@ -56,12 +40,12 @@ function drawStudy(doc: Document) {
     );
     distances.replaceChildren(
       ...reading.points.map(({ x, y }) =>
-        mark("line", "guide", { x1: query.x, y1: query.y, x2: x, y2: y }),
+        mark(doc, "line", "guide", { x1: query.x, y1: query.y, x2: x, y2: y }),
       ),
     );
     marks.replaceChildren(
       ...reading.points.map(({ x, y }) =>
-        mark("circle", "witness", { cx: x, cy: y, r: 0.064 }),
+        mark(doc, "circle", "witness", { cx: x, cy: y, r: 0.064 }),
       ),
     );
     probe.setAttribute("cx", String(query.x));
@@ -83,10 +67,10 @@ function drawStudy(doc: Document) {
     reversed = !reversed;
     reverse.setAttribute("aria-pressed", String(reversed));
     glass = pane(frame, { reverse: reversed });
-    outline();
+    redrawOutline();
     render();
   });
-  outline();
+  redrawOutline();
   render();
   choices.disabled = false;
   reverse.disabled = false;

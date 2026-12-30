@@ -47,3 +47,22 @@ export function pane<F extends symbol>(
   const solid = () => new Region(frame, [contour(outer, 0, outer.length)]);
   return { shape, at, local, solid };
 }
+
+export const stepOutline = [
+  [0, 0],
+  [1, 0],
+  [1, 2],
+  [2, 2],
+  [3, 2],
+  [3, 4],
+  [0, 4],
+] as const;
+
+export function shoulder<F extends symbol>(
+  frame: F,
+  geometry: ReturnType<typeof pane<F>>,
+  reverse: boolean,
+) {
+  const corners = reverse ? [...stepOutline].reverse() : stepOutline;
+  return new Region(frame, [corners.map(([x, y]) => geometry.at(x, y))]);
+}

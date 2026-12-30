@@ -26,6 +26,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/glasswing/nearest.html", "studies/glasswing/nearest.html",
           "Glasswing · Nearest rim", "Move the probe across the rim, then reverse the source rows and compare the highlighted ties."),
         entryPoint: "packages/motion-v2/example/nearest-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/glasswing/ray.html", "studies/glasswing/ray.html",
+          "Glasswing · First exit", "Switch to the solid pane or shorten the ray. Compare a grazing touch with a departure."),
+        entryPoint: "packages/motion-v2/example/ray-view.ts",
       }],
     },
     {
