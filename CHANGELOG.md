@@ -1,3 +1,9 @@
+## [1.415.0](https://github.com/promptctl/cc-candybar/compare/v1.414.0...v1.415.0) (2026-12-30)
+
+### Features
+
+* **motion:** fill vacant Glasswing seats from accepted claims ([#1402](https://github.com/promptctl/cc-candybar/issues/1402)) ([3c24fbb](https://github.com/promptctl/cc-candybar/commit/3c24fbb2c7823b351d82b11ebcf0692e24f0c5a8))
+
 ## [1.414.0](https://github.com/promptctl/cc-candybar/compare/v1.413.0...v1.414.0) (2026-12-30)
 
 ### Features

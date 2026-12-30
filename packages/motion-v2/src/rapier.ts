@@ -16,7 +16,10 @@ export function loadRapier(): Promise<typeof rapier> {
 export {
   boxes,
   assembly,
+  assemblyWithReception,
   type Body,
+  type InertialBox,
+  type ReceptionAssembly,
   type BodyEdit,
   type Assembly,
   type Box,
@@ -51,3 +54,18 @@ export type {
   Pin,
 } from "./connection.js";
 export { contactOf, type Contact } from "./contacts.js";
+
+export {
+  captureReception,
+  reception,
+  type Reception,
+  type ReceptionResult,
+  type ReceptionWitness,
+} from "./reception.js";
+
+export {
+  bodyPointVelocity,
+  type CollectedParcel,
+  type MassProperties,
+  type MassReading,
+} from "./body-mass.js";

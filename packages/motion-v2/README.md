@@ -1447,6 +1447,48 @@ The [interactive crossing study](https://promptctl.github.io/cc-candybar/main/st
 shows both endpoints and the local witnesses. An owner that acts on a forecast
 still needs to resolve its live participants and check the actual evolved pose.
 
+## Receive a moving parcel
+
+Install `assemblyWithReception` when the scene can act on a crossing inside
+a simulation interval. Its state, load inlet, reception inlet and events
+handle refer to one numerical assembly. Submit point forces and impulses
+through the load inlet. Submit an issued `reception` with `captureReception`
+through the reception inlet, naming the live parcel, pickup and fixed-latch
+policy.
+
+The owner applies the admitted start impulses, measures the declared
+translation and privately advances to the forecast. A retained latch uses
+the actual local witness on each evolved body. The solver integrates the
+rest of the same interval, then publishes one accepted result. A wall can
+block an otherwise valid forecast. It leaves a measured miss and no new
+connection. Retrieve the matching result with `frame.reception(request)`.
+Release an accepted latch with its ordinary connection ID.
+
+Run `example/rapier-reception.ts` for the direct owner checks or open
+[Moving pickup](https://promptctl.github.io/cc-candybar/main/studies/lantern/pickup.html).
+The live study compares the wall, free flight, a successful latch and a
+refused attempt retried with a changed start impulse.
+
+## Collect a parcel or account for its exit
+
+Choose `collect` or `outlet` on an issued reception request. The collection
+retires the donor and changes the receiver's mass, local centre, inertia and
+motion in the same accepted interval. An outlet reports the donor's departed
+mass and motion while the local pickup keeps its own balance. Both results
+retain the actual witness.
+
+A box can declare `motion.kind` as `dynamic with mass` and supply
+`massProperties` in kilograms and kg·m². The accepted pose's `mass.centre`
+is in its body frame. Use `bodyPointVelocity` for a marked local or world point.
+Loads at that point use the same lever from the current mass centre, while
+`worldPoint` continues to place the mark from the material origin.
+
+Run `example/rapier-collection.ts` or open
+[Parcel collection](https://promptctl.github.io/cc-candybar/main/studies/lantern/collection.html)
+and compare the next strike at the new centre with a strike at the original
+mark. Try the interior meeting to see how the remaining rotation changes its
+lever.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.

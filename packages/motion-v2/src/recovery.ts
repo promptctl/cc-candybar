@@ -14,7 +14,6 @@ type Mutation<T = unknown> = (world: World) => T;
 interface Checkpoint {
   readonly bytes: Uint8Array;
   readonly edits: Array<{ kind: "local" | "islands"; change: Mutation }>;
-  seconds?: number;
 }
 export interface Branch {
   readonly world: World;
@@ -24,10 +23,14 @@ export interface Branch {
 // An impulse joint queues island changes that aren't serialized by the
 // pinned fork. Keep just the native operations since that boundary, in
 // order. No provider access, application decision or live wrapper in replay.
-export function mutations({ world, checkpoint }: Branch) {
+export function mutations(
+  { world, checkpoint }: Branch,
+  replay?: (change: Mutation) => void,
+) {
   function record(kind: "islands" | "local") {
     return <T>(change: Mutation<T>) => {
       checkpoint?.edits.push({ kind, change });
+      replay?.(change);
       return change(world);
     };
   }
@@ -35,8 +38,22 @@ export function mutations({ world, checkpoint }: Branch) {
 }
 export type Mutations = ReturnType<typeof mutations>;
 
-// An attempted step can fail before a destination even exists. Only v2's
-// accepted history advances the position in this native input log.
+type Instruction<T> =
+  | { readonly kind: "step"; readonly seconds: number; readonly input: T }
+  | { readonly kind: "edit"; readonly apply: Mutation };
+
+export interface Program<T> extends Mutations {
+  readonly advance: (seconds: number, input: T, events?: EventQueue) => void;
+}
+
+interface Solved<Reading> {
+  readonly reading: Reading;
+  readonly finish?: (changes: Mutations, reading: Reading) => Reading;
+}
+
+// [LAW:no-ambient-temporal-coupling] The duration and each intervening
+// native edit belong to the solve that actually ran. Recovery executes
+// its accepted instructions without evaluating author policy or evidence.
 export function recoverable<T>(
   native: Pick<typeof World, "restoreSnapshot">,
   initial: Branch,
@@ -48,13 +65,24 @@ export function recoverable<T>(
     ? initial.checkpoint
     : undefined;
   let proposed: Checkpoint | undefined;
-  const attempts: T[] = [];
-  function replay({ bytes, edits, seconds }: Checkpoint, count: number) {
+  const attempts: Array<Array<Instruction<T>>> = [];
+  function execute(
+    world: World,
+    instruction: Instruction<T>,
+    events?: EventQueue,
+  ) {
+    if (instruction.kind === "edit") instruction.apply(world);
+    else {
+      world.timestep = instruction.seconds;
+      integrate(world, instruction.input, events);
+    }
+  }
+  function replay({ bytes, edits }: Checkpoint, count: number) {
     const restored = native.restoreSnapshot(bytes);
     try {
       for (const { change } of edits) change(restored);
-      if (seconds) restored.timestep = seconds;
-      for (const entry of attempts.slice(0, count)) integrate(restored, entry);
+      for (const entry of attempts.slice(0, count))
+        for (const instruction of entry) execute(restored, instruction);
     } catch (error) {
       restored.free();
       throw error;
@@ -104,11 +132,7 @@ export function recoverable<T>(
       accepted = attempts.length;
     },
     step<Reading>(
-      seconds: number,
-      input: T,
-      measure: (world: World) => Reading,
-      events?: EventQueue,
-      finish?: (changes: Mutations, reading: Reading) => Reading,
+      solve: (program: Program<T>) => Solved<Reading>,
     ): LostState | { kind: "advanced"; reading: Reading } {
       proposed = undefined;
       if (saved && accepted !== attempts.length) {
@@ -127,13 +151,20 @@ export function recoverable<T>(
           accepted = 0;
           attempts.length = 0;
         }
-        attempts.push(input);
-        if (!accepted) {
-          saved.seconds = seconds;
-          live.timestep = seconds;
-        }
-        integrate(live, input, events);
-        let reading = measure(live);
+        const log: Array<Instruction<T>> = [];
+        attempts.push(log);
+        const operations = mutations({ world: live }, (apply) =>
+          log.push({ kind: "edit", apply }),
+        );
+        const { reading: solved, finish } = solve({
+          ...operations,
+          advance(seconds, input, events) {
+            const instruction = { kind: "step", seconds, input } as const;
+            log.push(instruction);
+            execute(live, instruction, events);
+          },
+        });
+        let reading = solved;
         if (finish) {
           // In this fork, restoring a just-removed joint can change the
           // later sleep tick. Restore the solve, then redo its end edit.

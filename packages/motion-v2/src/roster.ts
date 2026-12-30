@@ -1,4 +1,5 @@
 import { Admissions } from "./admissions.js";
+import type { BoxShape } from "./box.js";
 import { plateFrame } from "./placement.js";
 import type { Point } from "./description.js";
 import { sameRegion, type Region } from "./region.js";
@@ -18,11 +19,15 @@ export interface BodyIdentity<S extends symbol = symbol> {
 }
 export type BodyId<S extends symbol = symbol> = symbol & BodyIdentity<S>;
 
+export type Profile =
+  | BoxShape
+  | { readonly kind: "plate"; readonly plate: Plate };
+
 interface Member {
   readonly key: symbol;
   readonly handle: number;
   readonly dynamic: boolean;
-  readonly plate?: Plate;
+  readonly profile?: Profile;
 }
 
 // Only membership edits replace this index. No native resource belongs to it.
@@ -31,12 +36,18 @@ export class Roster {
   readonly #handles: Map<number, BodyId>;
   readonly member: (key: symbol) => BodyId | undefined;
   readonly has = (id: symbol) => this.#bodies.has(id);
-  readonly plate = (id: BodyId) => this.get(id)?.plate;
+  readonly plate = (id: BodyId) => {
+    const profile = this.get(id)?.profile;
+    return profile?.kind === "plate" ? profile.plate : undefined;
+  };
   readonly canReceive = (id: symbol, source?: Region<symbol>) => {
     const member = this.get(id);
     if (!member?.dynamic) return false;
     if (!source) return true;
-    const region = member.plate?.region;
+    const region =
+      member.profile?.kind === "plate"
+        ? member.profile.plate.region
+        : undefined;
     return !!region && sameRegion(region, source);
   };
 
@@ -74,7 +85,7 @@ export class Roster {
   }
 
   onPlate(id: BodyId, at: Point<symbol>) {
-    const plate = this.require(id).plate;
+    const plate = this.plate(id);
     if (!plate) throw RangeError("expected a live plate");
     return plateFrame(plate.region, plate.metresPerUnit).on(id, at);
   }
@@ -82,7 +93,7 @@ export class Roster {
   add(body: Member) {
     const live = this.#bodies.add(body);
     this.#handles.set(body.handle, live);
-    if (body.plate) Object.freeze(body.plate);
+    if (body.profile?.kind === "plate") Object.freeze(body.profile.plate);
     return live;
   }
 

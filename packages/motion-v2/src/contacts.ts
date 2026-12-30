@@ -1,12 +1,13 @@
 import { exchange, sampleFormat, type Exchange } from "./evolution.js";
 import type * as R from "@promptctl/rapier2d-compat";
-import type { Interval, Point } from "./description.js";
+import type { Interval, Point, Step } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
 
 interface Pair {
   readonly from: BodyId;
   readonly to: BodyId;
   readonly interval: Interval;
+  readonly offset: Step;
 }
 interface Gap {
   readonly separation: number;
@@ -142,6 +143,7 @@ export function records(
   events: R.EventQueue,
   bodies: Pick<Roster, "identity">,
   interval: Interval,
+  offset = interval.step,
 ): readonly Contact[] {
   interface Entry {
     a: number;
@@ -176,7 +178,7 @@ export function records(
   for (const entry of pairs.values()) {
     const a = world.getCollider(entry.a),
       b = world.getCollider(entry.b);
-    const ends = { from: identity(a), to: identity(b), interval };
+    const ends = { from: identity(a), to: identity(b), interval, offset };
     const fact: Contact = entry.solved
       ? {
           ...ends,
@@ -215,5 +217,5 @@ const samples = sampleFormat<Contact>(
 export const contactOf = samples.read;
 export function contactEvents(contacts: readonly Contact[]) {
   if (!contacts.length) return undefined;
-  return contacts.map((hit) => samples.at(hit.interval.step, hit.kind, hit));
+  return contacts.map((hit) => samples.at(hit.offset, hit.kind, hit));
 }
