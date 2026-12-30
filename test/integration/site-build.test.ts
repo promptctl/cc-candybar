@@ -20,6 +20,23 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   for (const file of ["style.css", "xterm.css", "guide.js", "transport.js"])
     expect(deployed("index.html")).toContain(file + "?v=709f8b8c7c0f");
   expect(deployed("index.html")).toContain('href="./motion.html"');
+  expect(deployed("index.html")).toContain('href="./studies.html"');
+  expect(deployed("docs/index.html")).toContain('href="../studies.html"');
+  expect(deployed("motion-player.js")).toContain("./studies.html");
+  expect(deployed("llms.txt")).toContain("](./studies.html)");
+  // The portable build precedes the experiment builders, even in CI.
+  const catalogue = deployed("studies.html");
+  expect(catalogue).toContain('href="./motion.html#scene=fracture"');
+  expect(catalogue).toContain('href="./shatter.html"');
+  expect(catalogue).toContain('href="./release.html"');
+  for (const study of [
+    "studies/interactions/view/live.html", "studies/interactions/view/index.html",
+    "studies/interactions/view/index.html?scene=star", "studies/interactions/view/index.html?scene=joint",
+    "studies/examples/index.html?study", "studies/examples/index.html?study&amp;ink=red",
+    "studies/examples/index.html?part", "studies/examples/index.html",
+    "studies/examples/comets.html", "studies/examples/duet.html", "studies/examples/press.html",
+    "photon-wheel.html", "split-star.html", "landscape/index.html",
+  ]) expect(catalogue).toContain(`href="https://promptctl.github.io/cc-candybar/main/${study}"`);
   // [LAW:verifiable-goals] Each public entry to the study must reach the
   // page whose assets were built for this revision.
   expect(deployed("index.html")).toContain('href="./shatter.html"');
@@ -52,6 +69,39 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(JSON.parse(printed.trim().split("\n").pop()!)).toBe("landscape/");
   for (const bad of ["/landscape", "./landscape", "../landscape", 'x" onclick="y'])
     expect(() => buildSite([out], { LANDSCAPE_DIR: bad })).toThrow(/LANDSCAPE_DIR must be folders/);
+});
+
+test("the public catalogue refuses unlisted browser pages, missing links and empty replay data", async () => {
+  await probed(`
+    import assert from "node:assert/strict";
+    import { checkStudies } from "./site/studies.mjs";
+    import { versionAssets } from "./site/asset-version.mjs";
+    const imports = '<script src="../../other.js?locale=en#chart"></script><script>import("./local.js?v=before")</script>';
+    assert.equal(versionAssets(imports, "updated"),
+      '<script src="../../other.js?locale=en&v=updated#chart"></script><script>import("./local.js?v=updated")</script>');
+    const remote = '<script src="https://example.com/remote.js"></script>';
+    assert.equal(versionAssets(remote, "updated"), remote);
+    const entries = [{source:"site/index.html", href:"?inspect#demo"}];
+    const contents = name => name === "studies.html" ? '<a href="./?inspect#demo">Open</a>' : "built";
+    const tracked = ["site/index.html", "site/layout.html"];
+    const preview = [{source:"site/index.html", href:"studies/index.html"}];
+    const live = name => name === "studies.html"
+      ? '<a href="./studies/index.html">View</a>'
+      : name === "studies/index.html"
+        ? '<script src="./live.js?v=updated"></script><script>const label="xterm.js"</script>'
+        : "built";
+    checkStudies(preview, tracked, live, "updated");
+    assert.throws(() => checkStudies(preview, tracked, live, "old"), /Outdated/);
+    assert.throws(() => checkStudies(preview, tracked, name => name === "studies/live.js" ? "" : live(name), "updated"), /Empty study asset/);
+    checkStudies(entries, tracked, contents);
+    assert.throws(() => checkStudies(entries, [...tracked, "packages/motion-v2/example/new.html"], contents), /Unlisted browser page/);
+    assert.throws(() => checkStudies(entries, tracked, () => "built"), /Missing study link/);
+    for (const file of [
+      "index.html", "studies/interactions/evidence/rigid-controls.json", "studies/interactions/evidence/display.json",
+      "studies/examples/app/rapier-screen.js", "studies/examples/app/rapier-print.js", "studies/examples/app/rapier-windows.js",
+    ])
+      assert.throws(() => checkStudies(entries, tracked, name => name === file ? "" : contents(name)), /Empty study asset/);
+  `);
 });
 
 test("the bundled Qwen worker uses registered model IDs and streams tools and HTML with a fake engine", async () => {
@@ -298,6 +348,9 @@ describe("the dev server", () => {
     const index = await fetch(origin);
     expect(index.headers.get("x-candybar-connector")).toBe("1");
     expect(await index.text()).toContain("guide.js");
+    const studies = await (await fetch(origin + "/studies.html")).text();
+    expect(studies).toContain("https://promptctl.github.io/cc-candybar/main/studies/interactions/view/live.html");
+    expect(studies).toContain('href="./motion.html#scene=thermal"');
     expect((await fetch(origin + "/projects/sample/chosen.jsonl")).status).toBe(404);
     const address = origin.replace("http:", "ws:") + "/activity";
     const refused = new WebSocket(address, { origin: "https://outside.invalid" });

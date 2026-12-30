@@ -36,6 +36,7 @@ button, select {
 }
 button[aria-pressed="true"] { background: #a3e8d8; border-color: #a3e8d8; color: #102322; }
 button:hover, select:hover { border-color: var(--accent); }
+[inert] { opacity: .5; }
 :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 25%); gap: 1.25rem; align-items: start; }
 .screens { display: grid; gap: .7rem; }

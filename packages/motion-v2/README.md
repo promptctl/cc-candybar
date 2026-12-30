@@ -1254,6 +1254,9 @@ without interrupting the live simulation. See `example/rapier-loss.ts`.
 
 ### Watch a supported box
 
+Open the [public studies and demos](https://promptctl.github.io/cc-candybar/main/studies.html)
+for the live examples and recorded comparisons from each CandyMotion tranche.
+
 From the repository root run `npm --prefix packages/motion-v2 run demo`,
 then open [the local example](http://127.0.0.1:4173/). The checkout
 supplies esbuild and the pinned Promptctl Rapier fork. Click **Reset** to
@@ -1275,6 +1278,9 @@ display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 
 ### Run the installed interaction study
 
+Open [Suspended Plate](https://promptctl.github.io/cc-candybar/main/studies/interactions/view/live.html)
+or step through the [recorded comparisons](https://promptctl.github.io/cc-candybar/main/studies/interactions/view/index.html).
+
 Run `npm --prefix packages/motion-v2 run study:live` from the repository
 root and open [Suspended plate](http://127.0.0.1:4174/view/live.html).
 Play the clock, detach either view, and attach again to see the current
@@ -1289,7 +1295,7 @@ and the pinned Rapier fork available to the author.
 
 ### Watch a cut piece
 
-With the same server running, open [the cut piece](http://127.0.0.1:4173/?part).
+With the demo server running, open [the cut piece](http://127.0.0.1:4173/?part).
 The 6 kg right side of the ring lands on the support at tick 75 and sleeps
 at 139. **Floor response** here uses the first solved reaction for that
 pair. Detach during the fall and reattach after it lands. The picture uses
@@ -1299,7 +1305,7 @@ fades for 200 ms of display time, including at rest. **Strike** applies
 
 The same `example/rapier-part.ts` runs without a canvas. For the pixel
 checks, open the browser console on the demo and run
-`await import("/app/rapier-windows.js")`. This runs the headless, one-view,
+`await import("./app/rapier-windows.js")`. This runs the headless, one-view,
 two-view and irregular trials, checks the projected mark at two scales and
 prints work counts. The package tests run the same trials in Node without
 creating any DOM elements.
@@ -1315,7 +1321,7 @@ click **Strike** for an upward 24 N s impulse at the same point. It lands
 the plate and leaves the floor. **Reset** starts a fresh installation.
 
 Try [red ink](http://127.0.0.1:4173/?study&ink=red). In the browser console,
-`await import("/app/rapier-print.js")` checks the actual pixels for both
+`await import("./app/rapier-print.js")` checks the actual pixels for both
 colours during rotation and checks that the mark clears on withdrawal.
 It compares two views that skip frames
 and change rate with a headless run on the same physical ticks.

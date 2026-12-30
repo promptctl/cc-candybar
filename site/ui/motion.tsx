@@ -303,6 +303,9 @@ function Playground({
           </p>
         </div>
         <nav className="companion-links" aria-label="Motion studies">
+          <a className="under" href="./studies.html">
+            All studies →
+          </a>
           <a className="under" href="./release.html">
             Release rehearsal →
           </a>

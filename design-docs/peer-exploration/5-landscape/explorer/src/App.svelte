@@ -60,7 +60,6 @@
   });
   let panelOpen = $state(true);
   let textScale = $state(1);
-  const PANEL = 470;
   let query = $state('');
   const q = $derived(query.trim().toLowerCase());
   const hits = $derived.by(() => {
@@ -78,42 +77,46 @@
   }
 </script>
 
-<main>
-  <Graph {explorer} right={panelOpen ? PANEL : 0} {textScale} />
-  <button class="toggle" style:right="{panelOpen ? PANEL : 0}px" title={panelOpen ? 'hide the panel' : 'show the panel'} onclick={() => (panelOpen = !panelOpen)}>{panelOpen ? '›' : '‹'}</button>
-  <div class="bar" style:right="{(panelOpen ? PANEL : 0) + 44}px">
-    {#if LIVE_BAR !== null}<a class="home" href={pageUrl(LIVE_BAR)}>← live bar</a>{/if}
-    <input placeholder="find a project or characteristic…" bind:value={query} />
-    <button onclick={() => explorer.reset()}>reset graph</button>
-    <label class="scale" title="list only projects whose bar was captured">
-      <input type="checkbox" checked={explorer.barsOnly} onchange={(e) => { explorer.barsOnly = e.currentTarget.checked; explorer.reset(); }} /> only with bars
-    </label>
-    <label class="scale">text <input type="range" min="1" max="10" step="0.5" bind:value={textScale} /> {textScale}×</label>
-    <div class="scale speed" title="how fast the bars play through the mock conversation">play
-      {#each SPEEDS as s}<button class:on={clock.speed === s} onclick={() => (clock.speed = s)}>{s}×</button>{/each}
-    </div>
-    {#if hits.length}
-      <div class="hits">
-        {#each hits as h}<button onclick={() => pick(h.id)}><b class:live={h.live}>{h.label}</b> <span class="muted small">{h.sub}</span></button>{/each}
+<main class:panelOpen>
+  <div class="surface">
+    <Graph {explorer} {textScale} />
+    <button class="toggle" title={panelOpen ? 'hide the panel' : 'show the panel'} onclick={() => (panelOpen = !panelOpen)}>{panelOpen ? '›' : '‹'}</button>
+    <div class="bar">
+      {#if LIVE_BAR !== null}<a class="home" href={pageUrl(LIVE_BAR)}>← live bar</a>{/if}
+      <input placeholder="find a project or characteristic…" bind:value={query} />
+      <button onclick={() => explorer.reset()}>reset graph</button>
+      <label class="scale" title="list only projects whose bar was captured">
+        <input type="checkbox" checked={explorer.barsOnly} onchange={(e) => { explorer.barsOnly = e.currentTarget.checked; explorer.reset(); }} /> only with bars
+      </label>
+      <label class="scale">text <input type="range" min="1" max="10" step="0.5" bind:value={textScale} /> {textScale}×</label>
+      <div class="scale speed" title="how fast the bars play through the mock conversation">play
+        {#each SPEEDS as s}<button class:on={clock.speed === s} onclick={() => (clock.speed = s)}>{s}×</button>{/each}
       </div>
-    {/if}
+      {#if hits.length}
+        <div class="hits">
+          {#each hits as h}<button onclick={() => pick(h.id)}><b class:live={h.live}>{h.label}</b> <span class="muted small">{h.sub}</span></button>{/each}
+        </div>
+      {/if}
+    </div>
+    {#if barsError !== null}<div class="strip error">{shown.repo}: {barsError} <button class="caption retry" onclick={() => barsAttempt++}>retry</button></div>{/if}
+    {#if bars !== null}<div class="strip">{#key shown.id}<Bar {bars} />{/key}<button class="caption" onclick={() => explorer.open(shown.id as NodeId)}>{shown.repo}</button></div>{/if}
   </div>
-  {#if barsError !== null}<div class="strip error" style:right="{panelOpen ? PANEL : 0}px">{shown.repo}: {barsError} <button class="caption retry" onclick={() => barsAttempt++}>retry</button></div>{/if}
-  {#if bars !== null}<div class="strip" style:right="{panelOpen ? PANEL : 0}px">{#key shown.id}<Bar {bars} />{/key}<button class="caption" onclick={() => explorer.open(shown.id as NodeId)}>{shown.repo}</button></div>{/if}
   {#if panelOpen}<Panel {explorer} />{/if}
 </main>
 
 <style>
-  main { position: fixed; inset: 0; }
-  .toggle { position: absolute; top: 12px; z-index: 4; width: 26px; height: 30px; background: var(--panel); color: var(--dim); border: 1px solid var(--line); border-radius: 6px 0 0 6px; font-size: 18px; line-height: 1; cursor: pointer; }
+  main { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  main.panelOpen { grid-template-columns: minmax(0, 1fr) 470px; }
+  .surface { position: relative; }
+  .toggle { position: absolute; right: 0; top: 12px; z-index: 4; width: 26px; height: 30px; background: var(--panel); color: var(--dim); border: 1px solid var(--line); border-radius: 6px 0 0 6px; font-size: 18px; line-height: 1; cursor: pointer; }
   .toggle:hover { color: var(--fg); }
   .scale { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
   .scale input { width: 120px; }
   .scale input[type='checkbox'] { width: auto; }
   .speed button { background: none; border: 0; color: var(--dim); font: inherit; padding: 0 4px; cursor: pointer; }
   .speed button.on { color: var(--live); }
-  .bar { position: absolute; left: 14px; top: 12px; display: flex; gap: 8px; z-index: 2; pointer-events: none; }
-  .strip { position: absolute; left: 0; bottom: 0; z-index: 3; padding: 0 14px 12px; pointer-events: none; }
+  .bar { position: absolute; left: 14px; right: 44px; flex-wrap: wrap; top: 12px; display: flex; gap: 8px; z-index: 2; pointer-events: none; }
+  .strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 0 14px 12px; pointer-events: none; }
   .strip.error { color: #e06c6c; font-size: 12px; }
   .retry { display: inline; text-decoration: underline; }
   .caption { display: block; margin-top: 4px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; pointer-events: auto; }
@@ -124,7 +127,16 @@
   .home { align-self: center; color: var(--dim); text-decoration: none; white-space: nowrap; }
   .home:hover { color: var(--fg); }
   .bar > button { background: var(--panel); color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
-  .hits { position: absolute; top: 38px; left: 0; width: 460px; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  .hits { position: absolute; top: 38px; max-width: 100%; z-index: 1; left: 0; width: 460px; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
   .hits button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--fg); font: inherit; padding: 6px 10px; cursor: pointer; }
   .hits button:hover { background: #232730; }
+  @media (max-width: 940px) {
+    main.panelOpen { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 42%; }
+    .toggle { width: 34px; height: 34px; }
+    .bar { left: 10px; gap: 5px; }
+    .bar > input { flex: 1 0 122px; }
+    .bar > button { padding: 4px 6px; }
+    .scale { padding: 4px 6px; }
+    .scale input[type='range'] { width: 72px; }
+  }
 </style>

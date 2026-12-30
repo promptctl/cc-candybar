@@ -1,0 +1,22 @@
+{
+  "elastic": {
+    "title": "Elastic beam & persistent load",
+    "task": "Pluck a loaded beam. Move the support and compare contact stress."
+  },
+  "joints": {
+    "title": "Strike the plate",
+    "task": "Compare the rebound on different mounts."
+  },
+  "impacts": {
+    "title": "Cuts, mass & 250 ms forecast",
+    "task": "Launch a hammer and compare two futures over the next 250 ms."
+  },
+  "thermal": {
+    "title": "Cooling two surface finishes",
+    "task": "Give two finishes an equal heat pulse and compare their cooling rates."
+  },
+  "fracture": {
+    "title": "Progressive Fracture",
+    "task": "Change the material strength and strike the row under a lamp."
+  }
+}

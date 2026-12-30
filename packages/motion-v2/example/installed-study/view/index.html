@@ -17,13 +17,13 @@
         </div>
         <nav aria-label="Study scenes">
           <a href="./live.html">Live plate</a>
-          <button type="button" data-scene="plate" aria-pressed="true">
+          <button inert type="button" data-scene="plate" aria-pressed="true">
             Plate
           </button>
-          <button type="button" data-scene="joint" aria-pressed="false">
+          <button inert type="button" data-scene="joint" aria-pressed="false">
             Moving sign
           </button>
-          <button type="button" data-scene="star" aria-pressed="false">
+          <button inert type="button" data-scene="star" aria-pressed="false">
             Neon star
           </button>
         </nav>
@@ -52,7 +52,7 @@
           <p id="detached-note" hidden>
             Both views are detached. The reading index is available below.
           </p>
-          <div class="transport">
+          <div class="transport" inert>
             <button type="button" id="play" aria-label="Play accepted readings">
               Play
             </button>
@@ -76,7 +76,7 @@
           <h2 id="checkpoint-heading">Accepted reading</h2>
           <p id="sample-status">Loading installed run evidence.</p>
           <dl id="facts"></dl>
-          <fieldset id="variants">
+          <fieldset inert id="variants">
             <legend>Stock</legend>
             <button type="button" data-variant="ring" aria-pressed="true">
               Centred cut
@@ -85,7 +85,7 @@
               Offset cut
             </button>
           </fieldset>
-          <fieldset id="joints" hidden>
+          <fieldset inert id="joints" hidden>
             <legend>Connection</legend>
             <button type="button" data-joint="pin" aria-pressed="true">
               Pin
@@ -96,7 +96,7 @@
           </fieldset>
           <h2>Checkpoints</h2>
           <div id="landmarks" class="landmarks"></div>
-          <fieldset>
+          <fieldset inert>
             <legend>Display</legend>
             <button type="button" id="detach" aria-pressed="false">
               Detach views
