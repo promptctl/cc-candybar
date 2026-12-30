@@ -186,6 +186,11 @@ for (const offset of [0, 2 ** 56])
     }
 
 const stock = aperture(frame, "ends");
+refuse(() => {
+  // @ts-expect-error JavaScript can omit the footprint even for an empty selection.
+  footprintCoverage(undefined, []);
+});
+same(footprintCoverage(stock.footprint, []).blockedArea(), 0);
 const foreign = aperture(Symbol("foreign frame"), "ends");
 refuse(() =>
   footprintCoverage<symbol, symbol>(stock.footprint, foreign.obstacles),

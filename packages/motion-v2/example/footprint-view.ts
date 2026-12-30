@@ -1,4 +1,4 @@
-import { footprintCoverage, type Region } from "@promptctl/candymotion";
+import { footprintCoverage } from "@promptctl/candymotion";
 import {
   aperture,
   duplicateShutter,
@@ -39,12 +39,26 @@ function mount(doc: Document) {
   function selectedTrial() {
     return trials.find(({ id }) => trial.value === id)!.id;
   }
-  let scene = aperture(frame, selectedTrial(), { reverse: reversed });
+  function captureTrial() {
+    const { footprint, obstacles } = aperture(frame, selectedTrial(), {
+      reverse: reversed,
+    });
+    return {
+      footprint,
+      outline: outline(footprint),
+      obstacles: obstacles.map(({ id, region }) => ({
+        id,
+        region,
+        outline: outline(region),
+      })),
+    };
+  }
+  let scene = captureTrial();
   let coverage: ReturnType<typeof footprintCoverage<typeof frame, symbol>>;
 
-  function path(region: Region<symbol>, role: string) {
+  function path(d: string, role: string) {
     const element = doc.createElementNS("http://www.w3.org/2000/svg", "path");
-    element.setAttribute("d", outline(region));
+    element.setAttribute("d", d);
     element.setAttribute("class", role);
     return element;
   }
@@ -71,20 +85,19 @@ function mount(doc: Document) {
         )
       : scene.obstacles;
     coverage = footprintCoverage(scene.footprint, selected);
-    const shape = outline(scene.footprint);
-    wing.setAttribute("d", shape);
-    clip.setAttribute("d", shape);
+    wing.setAttribute("d", scene.outline);
+    clip.setAttribute("d", scene.outline);
     mask.replaceChildren(
-      ...selected.map(({ region }) => path(region, "cover")),
+      ...selected.map(({ outline }) => path(outline, "cover")),
     );
     shutters.replaceChildren(
-      ...selected.map(({ region, id }) => {
+      ...selected.map(({ outline, id }) => {
         const status = coverage.overlapping.includes(id)
           ? "overlap"
           : coverage.touching.includes(id)
             ? "touch"
             : "free";
-        return path(region, "shutter " + status);
+        return path(outline, "shutter " + status);
       }),
     );
     area.value = String(coverage.blockedArea());
@@ -93,7 +106,7 @@ function mount(doc: Document) {
     paintPermission();
   }
   function capture() {
-    scene = aperture(frame, selectedTrial(), { reverse: reversed });
+    scene = captureTrial();
     render();
   }
   trial.addEventListener("change", capture);

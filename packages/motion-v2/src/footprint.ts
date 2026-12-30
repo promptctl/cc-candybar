@@ -19,6 +19,21 @@ const clear: FootprintCoverage<never> = Object.freeze({
   blockedArea: () => 0,
 });
 
+function placedFrame<R extends symbol>(
+  region: Region<R>,
+  expected?: NoInfer<R>,
+): R {
+  const frame = region?.representation;
+  if (region?.domain !== "shape" || typeof frame !== "symbol")
+    throw new RangeError("expected a placed region");
+  if (expected !== undefined && frame !== expected)
+    throw new RangeError("obstacle belongs to another representation");
+  const contours = region.contours;
+  if (!Array.isArray(contours) || (contours[0]?.length ?? 0) < 3)
+    throw new RangeError("expected a placed region");
+  return frame;
+}
+
 interface Bounds {
   readonly left: number;
   readonly bottom: number;
@@ -74,6 +89,7 @@ export function footprintCoverage<R extends symbol, Id extends symbol>(
   footprint: Region<R>,
   obstacles: Iterable<Obstacle<NoInfer<R>, Id>>,
 ): FootprintCoverage<Id> {
+  const frame = placedFrame(footprint);
   const selected: Array<Obstacle<R, Id>> = [];
   const keys = new Set<Id>();
   for (const entry of obstacles) {
@@ -82,8 +98,7 @@ export function footprintCoverage<R extends symbol, Id extends symbol>(
       throw new RangeError("expected distinct obstacle identities");
     keys.add(id);
     const region = entry.region;
-    if (region.representation !== footprint.representation)
-      throw new RangeError("obstacle belongs to another representation");
+    placedFrame(region, frame);
     selected.push({ id, region });
   }
 
@@ -133,9 +148,20 @@ export function footprintCoverage<R extends symbol, Id extends symbol>(
     const sides = readSides(run);
     const [left, right] = sides(footprint, run.sources.get(stock));
     if (!left && !right) continue;
+    const {
+      start: { point: a },
+      end: { point: b },
+    } = run;
+    const span = {
+      left: Math.min(a.x, b.x),
+      bottom: Math.min(a.y, b.y),
+      right: Math.max(a.x, b.x),
+      top: Math.max(a.y, b.y),
+    };
     let coveredLeft = false,
       coveredRight = false;
-    for (const { id, region } of nearby) {
+    for (const { id, region, limits } of nearby) {
+      if (apart(span, limits)) continue;
       const [a, b] = sides(region, run.sources.get(id));
       if ((left && a) || (right && b)) overlaps.add(id);
       coveredLeft ||= left && a;
