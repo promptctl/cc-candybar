@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "dba6a480834fd85367e1c9e89cad5e04a88859fb",
+      "timestamp": "2026-12-30T09:29:53.769Z",
+      "commits": [
+        {
+          "sha": "dba6a480834fd85367e1c9e89cad5e04a88859fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T02:26:56-07:00",
+          "message": "fix(settings): show appearance changes on the live bar without duplicate previews (#1384)\n\n* fix(settings): show appearance changes on the live bar without duplicate previews\n\n* chore(settings): regenerate the renderer parser after removing preview metadata"
+        }
+      ]
+    },
+    {
       "version": "pr-1385",
       "ref": "refs/pull/1385/merge",
       "sha": "29d17c635afb49d56b11d8e316350c97d421f9f4",
@@ -69,21 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-29T14:25:01-07:00",
           "message": "feat(motion): select distinct nearby pairs in a fixed reading\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708",
-      "timestamp": "2026-12-29T21:34:24.498Z",
-      "commits": [
-        {
-          "sha": "48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T21:30:15Z",
-          "message": "chore(release): set `package.json` to 1.403.0\n\n## [1.403.0](https://github.com/promptctl/cc-candybar/compare/v1.402.0...v1.403.0) (2026-12-29)\n\n### Features\n\n* **motion:** launch grains from a moving mark and advance independent flights ([#1383](https://github.com/promptctl/cc-candybar/issues/1383)) ([45bdad5](https://github.com/promptctl/cc-candybar/commit/45bdad57e79c7f95c9ff2ba666f68ae011726d9f))\n"
         }
       ]
     },
