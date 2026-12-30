@@ -1,3 +1,10 @@
+## [1.412.1](https://github.com/promptctl/cc-candybar/compare/v1.412.0...v1.412.1) (2026-12-30)
+
+### Bug Fixes
+
+* **menu:** keep the close mark red and use the Nerd Font About icon ([#1399](https://github.com/promptctl/cc-candybar/issues/1399)) ([84b406a](https://github.com/promptctl/cc-candybar/commit/84b406af1d007d5e081918f7866217f878223362))
+* **webkit:** bound covered rendering and Shatter preview memory ([#1398](https://github.com/promptctl/cc-candybar/issues/1398)) ([acad802](https://github.com/promptctl/cc-candybar/commit/acad8022bf0acf34c2a107047e9de54ceb5b468c))
+
 ## [1.412.0](https://github.com/promptctl/cc-candybar/compare/v1.411.0...v1.412.0) (2026-12-30)
 
 ### Features

@@ -28,6 +28,7 @@ import type { WithParts } from "./part.js";
 import { permanentGlyphText } from "./error-glyph.js";
 import { linkFromStyle } from "./link-style.js";
 import { ATTRIBUTE_NAMES, type Attribute } from "./attribute-names.js";
+import { drawnErrorRed } from "./segment-color.js";
 
 export type { Attribute };
 // Every attribute rich-js draws is named, and every name is one it draws.
@@ -201,9 +202,10 @@ function drawnColor(spec: ColorSpec): string {
 // The look a style draws at a depth that has one.
 function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
   const { color, bgcolor, underlineColor } = style.drawnColors(depth);
+  const foreground = drawnErrorRed(style, bgcolor, depth) ?? color;
   const attrs = ATTRIBUTE_NAMES.filter((name) => style[name] === true);
   return {
-    ...(color !== undefined && { fg: drawnColor(color) }),
+    ...(foreground !== undefined && { fg: drawnColor(foreground) }),
     ...(bgcolor !== undefined && { bg: drawnColor(bgcolor) }),
     ...(attrs.length > 0 && { attrs }),
     ...(style.underline && { underline: style.underline }),
