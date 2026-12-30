@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "acad8022bf0acf34c2a107047e9de54ceb5b468c",
+      "timestamp": "2026-12-30T16:51:00.596Z",
+      "commits": [
+        {
+          "sha": "acad8022bf0acf34c2a107047e9de54ceb5b468c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:48:02-07:00",
+          "message": "fix(webkit): bound covered rendering and Shatter preview memory (#1398)\n\n* fix(webkit): suspend painting for fully covered bars\n\n* fix(webkit): bound shatter raster work and replace previews\n\n* fix(webkit): bypass canvas font-retaining display lists"
+        }
+      ]
+    },
+    {
       "version": "pr-1399",
       "ref": "refs/pull/1399/merge",
       "sha": "42e39a385ee48c265daed75c750d9a836adb5b7b",
@@ -34,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T09:22:18-07:00",
           "message": "fix(menu): keep the close mark red and use the Nerd Font About icon\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8563231d96ce845ed6a655959a862cc6a2241194",
-      "timestamp": "2026-12-30T16:23:38.087Z",
-      "commits": [
-        {
-          "sha": "8563231d96ce845ed6a655959a862cc6a2241194",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T16:20:02Z",
-          "message": "chore(release): set `package.json` to 1.412.0\n\n## [1.412.0](https://github.com/promptctl/cc-candybar/compare/v1.411.0...v1.412.0) (2026-12-30)\n\n### Features\n\n* **motion:** combine panes and trace their surviving rims ([#1397](https://github.com/promptctl/cc-candybar/issues/1397)) ([295e90d](https://github.com/promptctl/cc-candybar/commit/295e90deeef3c80ef6fddf215d4161d164e2a257))\n"
         }
       ]
     },
