@@ -1,3 +1,9 @@
+## [1.410.0](https://github.com/promptctl/cc-candybar/compare/v1.409.0...v1.410.0) (2026-12-30)
+
+### Features
+
+* **motion:** measure Glasswing’s nearest material rim ([#1394](https://github.com/promptctl/cc-candybar/issues/1394)) ([c281bab](https://github.com/promptctl/cc-candybar/commit/c281babfa66d26cda3f5140ac96a1a092045bf84))
+
 ## [1.409.0](https://github.com/promptctl/cc-candybar/compare/v1.408.0...v1.409.0) (2026-12-30)
 
 ### Features
