@@ -3,6 +3,7 @@ import { pane, probes } from "./glasswing-pane.js";
 
 function drawStudy(doc: Document) {
   const frame = Symbol("glasswing pane");
+  const loading = doc.querySelector<HTMLElement>("#loading")!;
   let reversed = false;
   let glass = pane(frame, { reverse: reversed });
   const choices = doc.querySelector<HTMLSelectElement>("#probe")!;
@@ -87,6 +88,9 @@ function drawStudy(doc: Document) {
   });
   outline();
   render();
+  choices.disabled = false;
+  reverse.disabled = false;
+  loading.hidden = true;
 }
 
 if (typeof document !== "undefined") drawStudy(document);
