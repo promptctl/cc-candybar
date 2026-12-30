@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1413",
+      "ref": "refs/pull/1413/merge",
+      "sha": "c8996a1c6bbdbfa0133676e859c6e4f247604071",
+      "timestamp": "2026-12-30T22:25:03.111Z",
+      "commits": [
+        {
+          "sha": "c8996a1c6bbdbfa0133676e859c6e4f247604071",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:21:43-07:00",
+          "message": "Merge 86ff1737736de79b945c4c070ca7cc72af955c33 into 6c7e4e678dafb56af56731a7357c90cccc5d067c\n"
+        },
+        {
+          "sha": "86ff1737736de79b945c4c070ca7cc72af955c33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:14:44-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-grain-handoff\n"
+        },
+        {
+          "sha": "87e3ebd1bb0e5f61d6ef5e308fb4047033fc0a37",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:14:43-07:00",
+          "message": "Keep the measured moment through positioned grain births\n"
+        },
+        {
+          "sha": "ad51af22d20facd50b20891777a7c2b007b25bbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:11:51-07:00",
+          "message": "Keep the computed inlet and its solved reading together\n"
+        },
+        {
+          "sha": "aa1ccf53e92df555a0432b2359533b9a69852346",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T15:08:51-07:00",
+          "message": "Hand off solved rigid stock to measured grains\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6c7e4e678dafb56af56731a7357c90cccc5d067c",
