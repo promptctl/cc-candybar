@@ -1,4 +1,4 @@
-import { squaredLength } from "./binary.js";
+import { compareRatios, squaredLength, type Ratio } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { common, compare, coordinates, linearCombination } from "./planar.js";
@@ -13,7 +13,7 @@ import {
 } from "./region.js";
 
 type Coordinates = ReturnType<typeof coordinates>;
-type Square = readonly [numerator: bigint, denominator: bigint];
+type Square = Ratio;
 
 interface Projection {
   readonly square: Square;
@@ -60,11 +60,10 @@ function minimum<R extends symbol>(
     local: coordinates(at),
   }))) {
     const hit = projected(p, start.local, end.local);
-    const [n, d] = hit.square;
-    const change = best ? n * best[1] - best[0] * d : -1n;
-    if (change > 0n) continue;
+    const change = best ? compareRatios(hit.square, best) : -1;
+    if (change > 0) continue;
     best = hit.square;
-    take?.({ start: start.at, end: end.at }, hit, change < 0n);
+    take?.({ start: start.at, end: end.at }, hit, change < 0);
   }
   return best!;
 }
