@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "acad8022bf0acf34c2a107047e9de54ceb5b468c",
-      "timestamp": "2026-12-30T16:51:00.596Z",
-      "commits": [
-        {
-          "sha": "acad8022bf0acf34c2a107047e9de54ceb5b468c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:48:02-07:00",
-          "message": "fix(webkit): bound covered rendering and Shatter preview memory (#1398)\n\n* fix(webkit): suspend painting for fully covered bars\n\n* fix(webkit): bound shatter raster work and replace previews\n\n* fix(webkit): bypass canvas font-retaining display lists"
-        }
-      ]
-    },
-    {
       "version": "pr-1399",
       "ref": "refs/pull/1399/merge",
-      "sha": "42e39a385ee48c265daed75c750d9a836adb5b7b",
-      "timestamp": "2026-12-30T16:49:36.733Z",
+      "sha": "417e5e7fe137c4c82a7ae431bc2452e422ae1fe7",
+      "timestamp": "2026-12-30T16:53:34.884Z",
       "commits": [
         {
-          "sha": "42e39a385ee48c265daed75c750d9a836adb5b7b",
+          "sha": "417e5e7fe137c4c82a7ae431bc2452e422ae1fe7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:43:37-07:00",
-          "message": "Merge 2ad89635ba172b02d4f650726c67231834fe56eb into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+          "timestamp": "2026-12-30T09:49:55-07:00",
+          "message": "Merge 0b7239fedd8a4ecdb67f8b8cfa50483a180be995 into acad8022bf0acf34c2a107047e9de54ceb5b468c\n"
+        },
+        {
+          "sha": "0b7239fedd8a4ecdb67f8b8cfa50483a180be995",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:49:53-07:00",
+          "message": "Merge branch 'main' into fix/menu-close-ink"
         },
         {
           "sha": "2ad89635ba172b02d4f650726c67231834fe56eb",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T09:22:18-07:00",
           "message": "fix(menu): keep the close mark red and use the Nerd Font About icon\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "acad8022bf0acf34c2a107047e9de54ceb5b468c",
+      "timestamp": "2026-12-30T16:51:00.596Z",
+      "commits": [
+        {
+          "sha": "acad8022bf0acf34c2a107047e9de54ceb5b468c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:48:02-07:00",
+          "message": "fix(webkit): bound covered rendering and Shatter preview memory (#1398)\n\n* fix(webkit): suspend painting for fully covered bars\n\n* fix(webkit): bound shatter raster work and replace previews\n\n* fix(webkit): bypass canvas font-retaining display lists"
         }
       ]
     },
