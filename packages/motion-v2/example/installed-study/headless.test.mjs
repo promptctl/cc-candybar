@@ -12,6 +12,7 @@ import {
 } from "./build/particle-controls.js";
 import { replayStudy } from "./build/replay.js";
 import { stockOf } from "./build/stock.js";
+import { createStudy } from "./build/study.js";
 
 const R = await loadRapier();
 mkdirSync("evidence", { recursive: true });
@@ -182,11 +183,45 @@ test("pair delivery precedes flight and public work follows locality at two size
     cost.map((c) => c.counts.indexedRows),
     [107, 107, 215, 215],
   );
+  assert.deepEqual(
+    cost.map((c) => c.interval.visits),
+    [107, 107, 215, 215],
+  );
   write(
     "particle-controls",
     { refused, clean, spatial: fieldAndThresholdControls(), cost },
     true,
   );
+});
+
+test("field readers follow their elected grain independently of its population", () => {
+  for (const stock of ["ring", "offset"]) {
+    const study = createStudy(R, stock);
+    const { world, fieldHandlers } = study;
+    const calls = [];
+    const watching = world.trace([], (event) => {
+      if (event.cause.kind === "interval") {
+        calls.push(
+          fieldHandlers.map((reader) => event.evaluated.includes(reader)),
+        );
+      }
+    });
+    assert.ok(watching.accepted);
+    for (let i = 0; i < 3; i++) {
+      const result = world.time.advance(1);
+      assert.ok(result.accepted);
+      assert.ok(
+        result.transfers.every((t) => !t.source.includes("acceleration")),
+      );
+    }
+    assert.deepEqual(calls[0], [true, true, true, true, true, true]);
+    assert.deepEqual(
+      calls.slice(1),
+      Array.from({ length: 2 }, () => [false, true, false, false, false, true]),
+    );
+    watching.result.unsubscribe();
+    assert.ok(world.dispose().accepted);
+  }
 });
 
 test("two physical variants replay with identical accepted history across rates and clients", () => {

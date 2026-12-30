@@ -45,11 +45,13 @@ import {
   captureGrainImpulse,
   fan,
   fieldOf,
+  fieldTarget,
   grain,
   inventory,
   lampAt,
   launch,
   populations,
+  sameTarget,
   selectedAcceleration,
   selectPulse,
 } from "./particles.js";
@@ -594,51 +596,54 @@ export function createStudy(
   );
 
   type Scope<F> = F extends Flight<infer P> ? P : never;
-  const installField = () => {
-    const handlers = take(
-      world.edit((d) => {
-        const sourceA = {
-          rows: accepted(a, (f) => f, Object.is),
-          source: accepted(fanSelection),
-        };
-        const sourceB = {
-          rows: accepted(b, (f) => f, Object.is),
-          source: accepted(fanSelection),
-        };
-        return [
-          ...[0, 8, 9].map((number) =>
-            d.contribute(
-              aAccel,
-              { source: "selected dust acceleration", decide: () => "repeat" },
-              (amount: GrainAcceleration<Scope<DustFrame>>) => amount,
-              ["rows", "source"],
-              sourceA,
-              (rows, state, interval) =>
-                selectedAcceleration(rows, number, variant, state, interval),
-              captureGrainAcceleration,
-            ),
+  const fieldHandlers = take(
+    world.edit((d) => {
+      const source = accepted(fanSelection);
+      return [
+        ...[0, 8, 9].map((number) =>
+          d.contribute(
+            aAccel,
+            { source: "selected dust acceleration", decide: () => "repeat" },
+            (amount: GrainAcceleration<Scope<DustFrame>>) => amount,
+            ["target", "source"],
+            {
+              target: accepted(
+                a,
+                fieldTarget<Scope<DustFrame>>(number),
+                sameTarget,
+              ),
+              source,
+            },
+            (target, state, interval) =>
+              selectedAcceleration(target, variant, state, interval),
+            captureGrainAcceleration,
           ),
-          ...[0, 1, 2].map((number) =>
-            d.contribute(
-              bAccel,
-              { source: "selected peer acceleration", decide: () => "repeat" },
-              (amount: GrainAcceleration<Scope<PeerFrame>>) => amount,
-              ["rows", "source"],
-              sourceB,
-              (rows, state, interval) =>
-                selectedAcceleration(rows, number, variant, state, interval),
-              captureGrainAcceleration,
-            ),
+        ),
+        ...[0, 1, 2].map((number) =>
+          d.contribute(
+            bAccel,
+            { source: "selected peer acceleration", decide: () => "repeat" },
+            (amount: GrainAcceleration<Scope<PeerFrame>>) => amount,
+            ["target", "source"],
+            {
+              target: accepted(
+                b,
+                fieldTarget<Scope<PeerFrame>>(number),
+                sameTarget,
+              ),
+              source,
+            },
+            (target, state, interval) =>
+              selectedAcceleration(target, variant, state, interval),
+            captureGrainAcceleration,
           ),
-        ];
-      }),
-    );
-    handlers.forEach((ref, i) =>
-      life.name(ref, i < 3 ? "dust field selector" : "peer field selector"),
-    );
-    return handlers;
-  };
-  const fieldHandlers = installField();
+        ),
+      ];
+    }),
+  );
+  fieldHandlers.forEach((ref, i) =>
+    life.name(ref, i < 3 ? "dust field selector" : "peer field selector"),
+  );
 
   function sendPair() {
     const pairAllowed = take(
@@ -932,6 +937,7 @@ export function createStudy(
     aPair,
     bPair,
     dustRows,
+    fieldHandlers,
     bonds,
     stockAccount,
     reader,

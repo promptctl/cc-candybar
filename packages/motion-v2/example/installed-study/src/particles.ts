@@ -76,6 +76,29 @@ export function grain<P extends symbol>(frame: Flight<P>, number: number) {
   };
 }
 
+interface FieldTarget<P extends symbol = symbol> {
+  readonly id: GrainId<P>;
+  readonly at: Point<"world">;
+}
+
+export function fieldTarget<P extends symbol>(number: number) {
+  return (frame: Flight<P>): FieldTarget<P> | undefined => {
+    const id = frame.member(number);
+    if (id === undefined) return undefined;
+    return { id, at: present(frame.get(id), "field target point") };
+  };
+}
+
+export function sameTarget(
+  a: FieldTarget | undefined,
+  b: FieldTarget | undefined,
+) {
+  return (
+    a === b ||
+    (!!a && !!b && a.id === b.id && a.at.x === b.at.x && a.at.y === b.at.y)
+  );
+}
+
 export function selectPulse<A extends symbol, B extends symbol>(
   a: Flight<A>,
   b: Flight<B>,
@@ -126,13 +149,11 @@ export function fieldOf(variant: Variant, state: number) {
 }
 
 export function selectedAcceleration<P extends symbol>(
-  frame: Flight<P>,
-  number: number,
+  member: FieldTarget<P> | undefined,
   variant: Variant,
   signal: number,
   interval: Interval,
 ) {
-  const member = grain(frame, number);
   if (!member) return skipContribution;
   const selected = sampleField(
     fieldOf(variant, signal),

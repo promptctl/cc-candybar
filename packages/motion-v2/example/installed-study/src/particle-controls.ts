@@ -271,7 +271,6 @@ export function costProof(size: 108 | 216, dense: boolean) {
       ),
     }),
   );
-  const setup = { ...rows.work };
   const counts = {
     indexBuilds: 0,
     indexedRows: 0,
@@ -310,6 +309,7 @@ export function costProof(size: 108 | 216, dense: boolean) {
   take(world.read(b)).visit(() => {
     counts.referenceScanRows++;
   });
+  const beforeInterval = { ...rows.work };
   take(
     world.edit(
       (d) =>
@@ -335,7 +335,7 @@ export function costProof(size: 108 | 216, dense: boolean) {
   const delta = Object.fromEntries(
     Object.entries(measured).map(([k, v]) => [
       k,
-      v - setup[k as keyof typeof setup],
+      v - beforeInterval[k as keyof typeof beforeInterval],
     ]),
   );
   check(
@@ -350,7 +350,6 @@ export function costProof(size: 108 | 216, dense: boolean) {
     dense,
     close,
     counts,
-    setup,
     interval: delta,
     transfers: paid.transfers.length,
     firstVx: a0.velocity.xPerSecond,
