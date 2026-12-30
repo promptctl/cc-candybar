@@ -689,6 +689,34 @@ coincident distinct points and excludes the exact radius. See
 `example/grain-neighbors.ts` for the exhaustive comparison and
 `example/grain-search.ts` for construction, local queries and a full scan.
 
+## Hand off moving stock to grains
+
+Use `assemblyWithStock` from the Rapier entry and `stockedFlight` from the
+root to bind a moving donor to an installed grain population. Give
+`offerStockToGrains` the world, the two inlets and their accepted readings,
+two grain numbers, a local axis, and the contribution declarations for the
+two offers. The point grains share the measured
+mass equally. Their separation comes from the donor's central inertia.
+Each is placed at its own solved material point and inherits that point's
+velocity. The distribution requires its stored offsets and rotational
+velocity components to retain the native mass precision. The ordinary
+launch and paired impulse inlets remain available
+on the same flight owner.
+
+Route both offers to the stock credit inlet during the interval that
+solved the donor. The allocation commits only when both exact births
+arrive. An ordinary launch using one of the chosen numbers supplies no
+stock receipt. The accepted allocation names the donor lifetime and both
+issued grains. Existing grains advance during the handoff. The newborns
+first move in the next interval. Call the returned `withdraw(d)` inside
+an edit to remove the temporary handoff and its contribution declarations
+together. The allocation remains available through the returned record.
+
+`example/rapier-lantern-grains-proof.ts` checks the material totals and
+compares a clean handoff with zero-time recovery from incomplete offers.
+`example/rapier-lantern-grains-pulse.ts` checks the resulting mass through
+an actual pair impulse, after packed storage relocates the target.
+
 ## Exchange momentum before flight
 
 Give `flight(d, scope, law, rows, {unit: "kg", value: 2})` a mass per

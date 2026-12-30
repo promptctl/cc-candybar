@@ -136,7 +136,12 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
             target: owner,
             role: owner === from ? "debit" : "receiver",
           } as const;
-        if (!endpoint.inbox.allows(owner, from !== undefined))
+        if (
+          !endpoint.inbox.allows(
+            owner,
+            from === undefined ? "computed" : "paired",
+          )
+        )
           return {
             cause: "incompatible endpoint",
             target: owner,
