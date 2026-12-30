@@ -5,13 +5,16 @@ import {
   skipContribution,
   type Advance,
   type Elapsed,
+  type InputAt,
   type Lifetime,
+  type Receiving,
   type TimedEdit,
 } from "@promptctl/candymotion";
 import {
   assembly,
   captureLoad,
   type AssemblyFrame,
+  type AssemblyInput,
   type Body,
   type BodyForce,
   type BodyId,
@@ -46,6 +49,34 @@ function load(id: BodyId, x: number): BodyForce {
     x: { unit: "N", value: x },
     y: { unit: "N", value: 0 },
   };
+}
+
+function forceToward(position: Goal, goal: Goal) {
+  if (position === undefined || goal === undefined || position === goal)
+    return undefined;
+  return goal > position ? 4 : -4;
+}
+
+export function steerFrom<W extends symbol>(
+  draft: Pick<TimedEdit<W>, "contribute">,
+  port: Receiving<W, AssemblyInput>,
+  id: BodyId,
+  source: string,
+  inputs: {
+    position: InputAt<W, Goal, "accepted">;
+    goal: InputAt<W, Goal, "accepted">;
+  },
+  choose = forceToward,
+) {
+  return draft.contribute(
+    port,
+    { source, decide: () => "repeat" },
+    (amount: number) => load(id, amount),
+    ["position", "goal"],
+    inputs,
+    (position, goal) => choose(position, goal) ?? skipContribution,
+    captureLoad,
+  );
 }
 
 export function steering(
@@ -121,22 +152,19 @@ export function steering(
     source: string,
     evaluated: () => void,
   ) {
-    return draft.contribute(
+    return steerFrom(
+      draft,
       port,
-      { source, decide: () => "repeat" },
-      (amount: number) => load(id, amount),
-      ["position", "goal"],
+      id,
+      source,
       {
         position: accepted(state, (reading) => reading.get(id)?.x),
         goal: accepted(target, (reading) => reading.value),
       },
       (position, goal) => {
         evaluated();
-        if (position === undefined || goal === undefined || position === goal)
-          return skipContribution;
-        return goal > position ? 4 : -4;
+        return forceToward(position, goal);
       },
-      captureLoad,
     );
   }
 

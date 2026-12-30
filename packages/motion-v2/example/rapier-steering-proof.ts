@@ -17,6 +17,7 @@ import {
   beaconSteering,
   coil,
   signSteering,
+  steerFrom,
   steering,
 } from "./rapier-steering.js";
 import { result } from "./result.js";
@@ -72,6 +73,50 @@ function signedForce(
       "the continuous load reached the wrong member or had the wrong unit",
     );
   same([load.x.value, load.y.value], [newtons, 0]);
+}
+
+{
+  const trial = steering(fork, "goals", { goals: [undefined, undefined] });
+  const outline = (metres: number) =>
+    Object.freeze({
+      metres,
+      get paint(): never {
+        throw Error("steering read the outline's ink");
+      },
+    });
+  const mark = result(
+    trial.world.install(
+      { id: Symbol("Authored mark"), initial: outline(2) },
+      { exact: (data) => data },
+    ),
+  );
+  result(
+    trial.world.edit(
+      (draft) =>
+        [
+          steerFrom(draft, trial.port, trial.beaconId, "Stencil mark", {
+            position: accepted(
+              trial.state,
+              (frame) => frame.get(trial.beaconId)?.x,
+            ),
+            goal: accepted(mark, ({ metres }) => metres),
+          }),
+        ] as const,
+    ),
+  );
+  const first = trial.advance();
+  result(first);
+  signedForce(first, "Stencil mark", trial.beaconId, 4);
+  near(trial.read().beacon.x, 0.1125);
+  result(trial.world.set(mark, outline(-2)));
+  const second = trial.advance();
+  result(second);
+  signedForce(second, "Stencil mark", trial.beaconId, -4);
+  same(
+    second.transfers.map(({ source }) => source),
+    ["Stencil mark"],
+  );
+  result(trial.dispose());
 }
 
 for (const swap of [false, true]) {
