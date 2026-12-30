@@ -27,8 +27,21 @@ export interface PathSample<F extends Plane, I extends symbol = symbol> {
   readonly span: { readonly from: I; readonly to: I };
 }
 
-export interface Polyline<F extends Plane, I extends symbol = symbol> {
+// A precise placement consumer must be able to select the span before
+// formatting a station for display.
+export const sampleStation = Symbol.for("@promptctl/candymotion/path-station");
+export interface StationPath<S> {
   readonly length: Quantity<"m">;
+  readonly [sampleStation]: {
+    readonly kind: "open" | "closed";
+    readonly at: (distance: Ratio) => S;
+  };
+}
+
+export interface Polyline<
+  F extends Plane,
+  I extends symbol = symbol,
+> extends StationPath<PathSample<F, I>> {
   readonly sample: (distance: Quantity<"m">) => PathSample<F, I>;
 }
 
@@ -51,6 +64,9 @@ export interface ClosedPolyline<
   I extends symbol = symbol,
 > extends Polyline<F, I> {
   readonly sample: (distance: Quantity<"m">) => ClosedPathSample<F, I>;
+  readonly [sampleStation]: StationPath<
+    ClosedPathSample<F, I>
+  >[typeof sampleStation];
 }
 
 interface Span<F extends Plane, I extends symbol> {
@@ -225,13 +241,15 @@ export function polyline<const F extends Plane, const K extends KnotsIn<F>>(
   metresPerUnit?: Scale<F>,
 ): Polyline<F, K[number]["id"]> {
   const path = pathLayout(frame, knots, metresPerUnit, false);
+  const at = (distance: Ratio) => Object.freeze(path.at(distance));
   return Object.freeze({
     length: path.length,
+    [sampleStation]: Object.freeze({ kind: "open" as const, at }),
     sample(distance: Quantity<"m">) {
       const metres = inUnit("m", distance);
       if (metres < 0 || metres > path.length.value)
         throw RangeError("distance outside the path");
-      return Object.freeze(path.at(fraction(metres)));
+      return at(fraction(metres));
     },
   });
 }
@@ -252,16 +270,19 @@ export function closedPolyline<
   metresPerUnit?: Scale<F>,
 ): ClosedPolyline<F, K[number]["id"]> {
   const path = pathLayout(frame, knots, metresPerUnit, true);
+  const at = (phase: Ratio) => {
+    const point = path.at(phase);
+    const [x, y] = point.tangent;
+    return Object.freeze({
+      ...point,
+      left: Object.freeze([y ? -y : 0, x] as const),
+    });
+  };
   return Object.freeze({
     length: path.length,
+    [sampleStation]: Object.freeze({ kind: "closed" as const, at }),
     sample(distance: Quantity<"m">) {
-      const phase = wrap(fraction(inUnit("m", distance)), path.period);
-      const point = path.at(phase);
-      const [x, y] = point.tangent;
-      return Object.freeze({
-        ...point,
-        left: Object.freeze([y ? -y : 0, x] as const),
-      });
+      return at(wrap(fraction(inUnit("m", distance)), path.period));
     },
   });
 }
