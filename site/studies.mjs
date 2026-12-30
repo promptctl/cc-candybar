@@ -42,6 +42,10 @@ export function studies(landscape) {
         ...page("packages/motion-v2/example/lantern/collection.html", "studies/lantern/collection.html",
           "Lantern Relay · Parcel collection", "Collect the parcel, compare strikes at two points on the receiver, and follow an accounted outlet exit."),
         entryPoint: "packages/motion-v2/example/rapier-lantern-collection-view.ts",
+      }, {
+        ...page("packages/motion-v2/example/lantern/path.html", "studies/lantern/path.html",
+          "Lantern Relay · Path sampler", "Move the marker by distance and compare its position and bearing at the turn."),
+        entryPoint: "packages/motion-v2/example/lantern-path-view.ts",
       }],
     },
     {

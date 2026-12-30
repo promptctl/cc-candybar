@@ -1,7 +1,7 @@
 import { compareRatios, squaredLength, type Ratio } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { common, compare, coordinates, linearCombination } from "./planar.js";
+import { common, compare, coordinates, pointAlong } from "./planar.js";
 import {
   locate,
   mappedRim,
@@ -104,19 +104,10 @@ export function nearest<R extends symbol>(
   });
   const signed = signedLength(locate(region, point) === "material", squared);
   const located = hits
-    .map(({ edge, hit: { along, length } }) => {
-      const { start, end } = edge;
-      const at =
-        along === 0n
-          ? start
-          : along === length
-            ? end
-            : linearCombination(frame, start, [length - along, length], end, [
-                along,
-                length,
-              ]);
-      return { at, edge };
-    })
+    .map(({ edge, hit: { along, length } }) => ({
+      at: pointAlong(edge.start, edge.end, [along, length]),
+      edge,
+    }))
     .sort((a, b) => compare(a.at, b.at));
 
   interface Group {

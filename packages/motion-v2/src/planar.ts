@@ -1,4 +1,4 @@
-import { components, ratio } from "./binary.js";
+import { components, ratio, type Ratio } from "./binary.js";
 import type { Point } from "./description.js";
 
 // [LAW:one-source-of-truth] A provider and a reader may use different
@@ -211,6 +211,21 @@ export function linearCombination<F>(
   if (!Number.isFinite(result.x) || !Number.isFinite(result.y))
     throw new RangeError("unrepresentable coordinate transform");
   return result;
+}
+
+// [LAW:single-enforcer] Placing a reading on a finite span has one exact
+// affine law. Its endpoints remain the original retained points.
+export function pointAlong<F>(
+  start: Point<F>,
+  end: Point<F>,
+  [along, length]: Ratio,
+): Point<F> {
+  if (along === 0n) return start;
+  if (along === length) return end;
+  return linearCombination(start.frame, start, [length - along, length], end, [
+    along,
+    length,
+  ]);
 }
 
 export function translate<F extends symbol>(
