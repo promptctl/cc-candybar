@@ -1034,6 +1034,30 @@ two live print spots and a direct coupon. The optical meter selects the
 beam and the coating at its own spot. The camera has its own observer.
 Run the installed proof with `npm --prefix packages/motion-v2 test`.
 
+## Measure light through a stained pane
+
+`transmit` takes irradiance just inside the material in W/m², the
+travelled distance in metres and one band's absorption coefficient in
+1/m. It returns the emerging irradiance in W/m². Supply the measured
+interior entry after any entrance loss. A valid zero distance passes that
+entry through in full.
+
+```ts
+import { transmit } from "@promptctl/candymotion";
+
+const emerging = transmit(
+  { unit: "W/m²", value: 8 },
+  { unit: "m", value: 0.02 },
+  { unit: "1/m", value: Math.LN2 / 0.01 },
+);
+```
+
+`example/transmitted-light.ts` compares direct and serial filters, then
+watches three bands through a change of path and an independently
+selected coefficient. Repacking the coefficients and changing view gain
+leave the readings available at rest. Run the proof in a fresh install
+with `npm --prefix packages/motion-v2 test`.
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and
