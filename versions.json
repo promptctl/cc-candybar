@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "fec7e2b1dd71851db0c476b1598e4c937957f8fe",
+      "timestamp": "2026-12-30T20:26:50.273Z",
+      "commits": [
+        {
+          "sha": "fec7e2b1dd71851db0c476b1598e4c937957f8fe",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T20:23:26Z",
+          "message": "chore(release): set `package.json` to 1.420.0\n\n## [1.420.0](https://github.com/promptctl/cc-candybar/compare/v1.419.0...v1.420.0) (2026-12-30)\n\n### Features\n\n* **motion:** sample placed magnetic fields in world axes ([#1406](https://github.com/promptctl/cc-candybar/issues/1406)) ([06b2074](https://github.com/promptctl/cc-candybar/commit/06b2074880e591e97037db939d720acd676cc2c6))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1408",
       "ref": "refs/pull/1408/merge",
       "sha": "164b31b3c06624e499ca0961f167e5aa43528a40",
@@ -48,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T13:09:01-07:00",
           "message": "feat(motion): place independent marks at authored pitch\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "06b2074880e591e97037db939d720acd676cc2c6",
-      "timestamp": "2026-12-30T20:16:20.079Z",
-      "commits": [
-        {
-          "sha": "06b2074880e591e97037db939d720acd676cc2c6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:13:11-07:00",
-          "message": "feat(motion): sample placed magnetic fields in world axes (#1406)\n\n* feat(motion): sample Glasswing magnetic vectors in world axes\n\n* refactor(motion): share finite field sample capture\n\n* refactor(motion): make bound magnetic probes independent of the coil\n\n* fix(motion): preserve path coordinates in framed field samples"
         }
       ]
     },
