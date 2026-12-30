@@ -1,3 +1,4 @@
+import { total } from "./total.js";
 import { uses, type Connection, type ConnectionId } from "./connection.js";
 import { Separation } from "./separation.js";
 import { lever } from "./placement.js";
@@ -108,20 +109,6 @@ interface MotionInput {
   readonly force?: Load;
 }
 export type Loads = readonly MotionInput[];
-
-// Reduce each component in a reproducible order before touching velocity.
-// Retain small residuals even when two large terms cancel.
-function total(terms: number[]) {
-  let sum = 0,
-    correction = 0;
-  for (const term of terms.sort((a, b) => Math.abs(b) - Math.abs(a) || a - b)) {
-    const next = sum + term;
-    correction +=
-      Math.abs(sum) >= Math.abs(term) ? sum - next + term : term - next + sum;
-    sum = next;
-  }
-  return sum + correction;
-}
 
 // Dekker's product split. The operands are bounded by the native
 // range, so splitting a double into two halves cannot overflow. Keep

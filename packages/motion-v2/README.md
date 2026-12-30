@@ -662,6 +662,45 @@ Its contribution reads the spinning mark's current pose at tick 4, inherits
 leave without changing the flight. A direct queued launch reserves its local
 number until delivery. See `example/grain-arrival.ts` for competing senders.
 
+## Find neighbors in a single reading
+
+Build `const index = neighbors(b)` over a grain frame or a `Positions`
+provider that visits each symbol once with its world coordinates in metres.
+Finish the visit synchronously and return no value. The query checks for
+duplicate identities in each input. Consume the pairs as a proposal and
+discard the result if the provider or the callback fails.
+Use `index.between(a, {unit: "m", value: 1}, (i, j) => ...)` for distinct
+identities less than a metre apart. The first ID comes from A. For a
+symmetric rule inside B use `index.within(radius, (i, j) => ...)` once.
+Pair order follows the search. A symmetric rule must give the same physical
+result when its arguments swap.
+
+The index captures B's positions and IDs. Build a new index when B changes.
+Use both readings from the same accepted instant. The search includes
+coincident distinct points and excludes the exact radius. See
+`example/grain-neighbors.ts` for the exhaustive comparison and
+`example/grain-search.ts` for construction, local queries and a full scan.
+
+## Exchange momentum before flight
+
+Give `flight(d, scope, law, rows, {unit: "kg", value: 2})` a mass per
+grain. Use `undefined` for the default rows. Its three results are the
+reading, the launch input and the transfer endpoint. The last two address
+the **same** owner. Withdrawing it ends both uses. Only a two-ended
+transfer can use the impulse endpoint. Each received
+`GrainImpulse` supplies world X and Y in N s and the two live IDs.
+The `from` grain loses that vector and the `to` grain gains it.
+Each owner sums its own impulses before any flight, then admits births.
+
+In `example/grain-pulses.ts` the pulse rule selects both accepted
+readings. After 100 ms a 1 kg grain at 0 m has moved to 0.06 m and its
+2 kg partner from 0.5 m to 0.47 m. A new partner arrives at −0.5 m
+in the same interval. Only the next pulse includes it. See
+`example/grain-pair-cost.ts` for observed batches, steps and position
+block copies as the resting population doubles. A single owner that
+solves all members can instead report the resulting exchanges directly,
+as in `example/grain-solved.ts`.
+
 ## Propose inputs to a receiver
 
 `propose` gives a nonempty batch of compatible inputs to the receiver's
@@ -796,6 +835,21 @@ returns zero, the supply decides whether to deliver it. `example/exchange.ts`
 shows both cases with the same receivers.
 In `example/exchange.ts` drag samples air at the interval start and uses
 its duration. A prescribed wind needs only the one-way form.
+
+A `TransferEnd<W, Q>` accepts its side of the pair. An ordinary
+`Receiving<W, Flow<Q>>` also permits single submissions. A mixed
+receiver can supply `validateExternal` to check its one-sided data
+before accepting a submission or delivering a contribution. The declared route supplies the direction for
+paired amounts. See `example/grain-reaction.ts` for a one-sided
+credit refused by the grain owner.
+
+Use `draft.transferEach` with the same arguments when one operation
+produces an iterable of amounts for the two owners. Each amount has its
+own decision, capture and transfer record. A repeat requests another
+evaluation of the operation. Empty output requests no further work.
+An exception partway through refuses the whole interval. In
+`example/exchange-batch.ts` a dispenser reuses a row for separate
+cyan and yellow doses. Ordinary `transfer` sends one premixed tuple.
 
 ## Report a solved exchange
 

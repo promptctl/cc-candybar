@@ -285,7 +285,7 @@ export function additions<W extends symbol>(
   function computed<Q, I, const D extends Roles, const P extends Sources<W, D>>(
     route: { single: Port<W, Q> } | { pair: Route<W, Q> },
     supply: Supply<Q>,
-    operation: Operation<I, Q>,
+    operation: Operation<I, Iterable<Q>>,
     roles: D,
     provider: P,
     project: SupplyProjection<Inputs<D, P>, I>,
@@ -474,11 +474,11 @@ export function additions<W extends symbol>(
         capture: () => submitted({ to: ref }, source, amount, policy),
       });
     },
-    contribute(single, supply, operation, roles, provider, project, ...policy) {
+    contribute(to, supply, operation, roles, provider, project, ...policy) {
       return computed(
-        { single },
+        { single: to },
         supply,
-        operation,
+        single(operation),
         roles,
         provider,
         project,
@@ -486,6 +486,17 @@ export function additions<W extends symbol>(
       );
     },
     transfer(pair, supply, operation, roles, provider, project, ...policy) {
+      return computed(
+        { pair },
+        supply,
+        single(operation),
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
+    transferEach(pair, supply, operation, roles, provider, project, ...policy) {
       return computed(
         { pair },
         supply,

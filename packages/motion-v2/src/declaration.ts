@@ -158,6 +158,15 @@ export interface EvolutionEdit<W extends symbol> {
     project: NoInfer<SupplyProjection<Inputs<D, P>, I>>,
     ...policy: Capture<NoInfer<Q>>
   ): Local<Lifetime<W>>;
+  transferEach<Q, I, const D extends Roles, const P extends Sources<W, D>>(
+    to: Route<W, Q>,
+    supply: Supply<NoInfer<Q>>,
+    operation: Operation<I, Iterable<NoInfer<Q>>>,
+    roles: D,
+    provider: P,
+    project: NoInfer<SupplyProjection<Inputs<D, P>, I>>,
+    ...policy: Capture<NoInfer<Q>>
+  ): Local<Lifetime<W>>;
   onInterval<const E extends Scalar>(
     operation: Operation<Interval, Activity<E>>,
   ): Local<Lifetime<W> & Events<W, E>>;

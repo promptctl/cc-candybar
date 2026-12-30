@@ -5,6 +5,7 @@ import type { Exchange } from "./evolution.js";
 import { checkedAccess, savedData, attempt, Unsupported } from "./provision.js";
 import type {
   Identity,
+  InputEnd,
   Lifetime,
   Local,
   Receiving,
@@ -17,6 +18,7 @@ import type {
   SubmissionKey as Key,
 } from "./description.js";
 import { hold, isScalar, type Capture } from "./values.js";
+import { completed } from "./operation.js";
 
 export interface Flow<Q> {
   readonly direction: "debit" | "credit";
@@ -25,9 +27,13 @@ export interface Flow<Q> {
 export type Port<W extends symbol, Q> =
   | Receiving<W, Q>
   | Local<Receiving<W, Q>>;
+export type TransferEnd<W extends symbol, Q> = InputEnd<W, Flow<Q>>;
+type Partner<W extends symbol, Q> =
+  | TransferEnd<W, Q>
+  | Local<TransferEnd<W, Q>>;
 export interface Route<W extends symbol, Q> {
-  readonly from: Port<W, Flow<Q>>;
-  readonly to: Port<W, Flow<Q>>;
+  readonly from: Partner<W, Q>;
+  readonly to: Partner<W, Q>;
 }
 interface Ends<End> {
   readonly to: End;
@@ -64,7 +70,7 @@ export interface Incoming<W extends symbol> {
   prepare?: (check: () => void) => Contribution<W> | undefined;
 }
 export interface Delivery<W extends symbol> {
-  readonly offer?: Contribution<W>;
+  readonly offers: ReadonlyArray<Contribution<W>>;
   readonly needs: readonly AdvanceNeed[];
 }
 
@@ -73,7 +79,7 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
   supply: Supply<Q>,
   select: (sample: Sample, check: () => void) => Args,
   project: SupplyProjection<Args, I>,
-  operation: (value: I) => Q,
+  operation: (value: I) => Iterable<Q>,
   policy: Capture<Q>,
   get: ReturnType<typeof checkedAccess>,
 ) {
@@ -85,15 +91,24 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
     send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
       const input = project(...select(sample, check), interval);
       check();
-      if (input === skipContribution) return { needs: [] };
-      const amount = operation(input);
-      check();
-      const choice = Reflect.apply(decide, supply, [amount]);
-      check();
-      if (choice === "wait") return { needs: [] };
+      const offers: Array<Contribution<W>> = [];
+      let repeat = false;
+      if (input !== skipContribution) {
+        const amounts = operation(input);
+        check();
+        for (const amount of amounts) {
+          check();
+          const choice = Reflect.apply(decide, supply, [amount]);
+          check();
+          if (choice === "wait") continue;
+          offers.push(submitted(path, source, amount, policy));
+          check();
+          if (choice === "repeat") repeat = true;
+        }
+      }
       return {
-        offer: submitted(path, source, amount, policy),
-        needs: choice === "repeat" ? [{ kind: "advance", cause: source }] : [],
+        offers,
+        needs: repeat ? [{ kind: "advance", cause: source }] : [],
       };
     },
   };
@@ -188,16 +203,20 @@ export function submitted<W extends symbol, Q>(
 export function distribute<W extends symbol>(
   offer: Contribution<W>,
   origin: ContributionOrigin,
-  deliver: (owner: Lifetime<W>, value: unknown) => void,
+  deliver: (
+    owner: Lifetime<W>,
+    value: unknown,
+    direction?: Flow<unknown>["direction"],
+  ) => void,
   check: () => void,
 ): Applied {
   const { to, from, source, read } = offer;
   const amount = read();
   check();
   if (from) {
-    deliver(from, { direction: "debit", amount: read() });
+    deliver(from, read(), "debit");
     check();
-    deliver(to, { direction: "credit", amount: read() });
+    deliver(to, read(), "credit");
   } else deliver(to, read());
   check();
   return { kind: "contribution", origin, from, to, source, amount };
@@ -250,6 +269,15 @@ export function inbox<
   outputs: ReadonlyArray<Destination<W>>,
   get: ReturnType<typeof checkedAccess>,
 ) {
+  const external = get(receiver, "validateExternal");
+  function validateExternal(amount: unknown) {
+    if (external) completed(external.call(receiver, amount as Q));
+  }
+  function input(amount: unknown, direction?: Flow<unknown>["direction"]) {
+    if (direction) return { direction, amount };
+    validateExternal(amount);
+    return amount;
+  }
   const identify = get(receiver, "submissionKey");
   let pending: Map<Key, Submission<W>> | undefined;
   function submit(payment: Submission<W>) {
@@ -270,6 +298,7 @@ export function inbox<
   }
   const rule = constraint(owner, receiver, outputs, get);
   return {
+    input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
       if (typeof rule === "object" && rule.target === output)
         for (const { offer } of pending?.values() ?? [])
@@ -279,9 +308,13 @@ export function inbox<
       if (!live()) return;
       const item = capture();
       if (!live()) return;
-      if (!rule && !identify) return { item };
+      if (!rule && !identify && !external) return { item };
       const value = item.read();
       if (!live()) return;
+      if (external) {
+        validateExternal(value);
+        if (!live()) return;
+      }
       const key = identifyInput(value);
       if (!live()) return;
       if (typeof rule === "function") {

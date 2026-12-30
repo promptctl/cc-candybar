@@ -16,6 +16,7 @@ import type {
   Applied,
   Incoming,
   Delivery,
+  Flow,
   Submission,
 } from "./contribution.js";
 import type { Interval } from "./description.js";
@@ -361,21 +362,26 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (!interval && plan.timed.has(step)) due.push(changed(step, input));
         else pending.add(step);
       }
-      function deliver(owner: Lifetime<W>, value: unknown) {
-        const receiver = plan.steps.get(owner);
-        if (!receiver) throw Error("lost receiver");
+      function deliver(
+        owner: Lifetime<W>,
+        value: unknown,
+        direction?: Flow<unknown>["direction"],
+      ) {
+        const target = recipient(plan.steps, owner);
+        if (!target) throw Error("lost receiver");
+        const { step: receiver, inbox } = target;
         calculated ??= new Map();
         const batch = calculated.get(receiver) ?? [];
-        batch.push(value);
+        batch.push(inbox.input(value, direction));
         calculated.set(receiver, batch);
         pending.add(receiver);
       }
       function send(
         owner: Lifetime<W>,
-        { offer, needs }: Delivery<W>,
+        { offers, needs }: Delivery<W>,
       ): PreparedEvolution & { resolve?: Consequence<W> } {
         checkActive();
-        if (offer)
+        for (const offer of offers)
           transfers.push(
             distribute(
               offer,

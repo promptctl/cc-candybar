@@ -18,6 +18,9 @@ export interface Receiver<
   Outputs extends readonly unknown[] = readonly unknown[],
 > {
   readonly receive: Operation<Batch<Input>, Result>;
+  // A mixed receiver can require that its one-ended inputs have a
+  // particular shape. Paired inputs get their direction from the route.
+  readonly validateExternal?: (value: Input) => undefined;
   // An impossible command must not enter an inbox and poison every retry.
   readonly validateSubmission?:
     | (((value: Input) => undefined) & { readonly output?: never })

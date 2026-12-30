@@ -54,6 +54,65 @@ export function ratio(n: bigint, d: bigint) {
   return n < 0n ? -rounded(-n, d, 1) : rounded(n, d, 1);
 }
 
-export function rootRatio(n: bigint, d: bigint) {
-  return rounded(n, d, 2);
+// Sum in a common integer grid so neither intermediate overflow nor
+// cancellation against the initial value can erase the result.
+export function scaledSum(
+  terms: readonly number[],
+  divisor: number,
+  initial: number,
+) {
+  let shift = Math.max(bits(initial), bits(divisor));
+  for (const term of terms) shift = Math.max(shift, bits(term));
+  let sum = 0n;
+  for (const term of terms) sum += integer(term, shift);
+  const factor = integer(divisor, shift);
+  const grid = BigInt(shift);
+  return ratio(
+    (sum << grid) + integer(initial, shift) * factor,
+    factor << grid,
+  );
+}
+
+export function squaredLength(x: bigint, y: bigint) {
+  return x * x + y * y;
+}
+
+// The axis has nonzero length. Its coordinate scale cancels exactly.
+// Round the magnitude only once, including when components oppose.
+export function projection(x: number, y: number, dx: number, dy: number) {
+  if (!dy) return dx < 0 ? -x : x;
+  if (!dx) return dy < 0 ? -y : y;
+  const [a, b] = components(dx, dy);
+  const [u, v, scale] = components(x, y);
+  const dot = u * a + v * b;
+  const length = rounded(dot * dot, squaredLength(a, b) * scale * scale, 2);
+  return dot < 0n ? -length : length;
+}
+
+// Compare lengths on the same grid without rounding a distance at the boundary.
+export function insideRadius(
+  x: number,
+  y: number,
+  a: number,
+  b: number,
+  r: number,
+) {
+  const dx = x - a,
+    dy = y - b;
+  if (Math.abs(dx) > r || Math.abs(dy) > r) return false;
+  const d = dx * dx + dy * dy,
+    limit = r * r;
+  // Two differences, squaring and addition. If rounding could decide the
+  // strict inequality, compare the original binary coordinates exactly.
+  if (
+    limit >= 2 ** -1022 &&
+    Number.isFinite(limit) &&
+    Math.abs(d - limit) > 8 * Number.EPSILON * limit
+  )
+    return d < limit;
+  const shift = Math.max(bits(x), bits(y), bits(a), bits(b), bits(r));
+  const u = integer(x, shift) - integer(a, shift);
+  const v = integer(y, shift) - integer(b, shift);
+  const radius = integer(r, shift);
+  return squaredLength(u, v) < radius * radius;
 }

@@ -37,6 +37,9 @@ export {
   type VisitGrain,
 } from "./grains.js";
 export * from "./flight.js";
+export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
+export { neighbors } from "./neighbors.js";
+export type { Positions } from "./positions.js";
 export { ballistic, type FlightLaw, type Acceleration } from "./trajectory.js";
 export * from "./grain-rows.js";
 export { dividePlate, type Division } from "./division.js";
@@ -68,6 +71,7 @@ export type {
   Recipients,
   Supply,
   Flow,
+  TransferEnd,
   Route,
 } from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";
