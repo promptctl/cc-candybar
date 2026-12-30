@@ -76,7 +76,7 @@ export function offerStockToGrains<W extends symbol, P extends symbol>(
       recipient,
       layout,
     );
-    const senders: Local<Lifetime<W>>[] = [];
+    const senders: Array<Local<Lifetime<W>>> = [];
     completed(
       routes(
         {
