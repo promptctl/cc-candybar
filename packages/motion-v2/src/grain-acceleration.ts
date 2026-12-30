@@ -1,6 +1,5 @@
 import { worldComponents } from "./description.js";
 import type { GrainId } from "./grains.js";
-import { total } from "./total.js";
 import type { Acceleration } from "./trajectory.js";
 
 export interface GrainAcceleration<P extends symbol = symbol> {
@@ -33,22 +32,13 @@ export function appliedAccelerations<P extends symbol>(
   inputs: ReadonlyArray<GrainAcceleration<P>>,
   resolve: (id: GrainId<P>) => number,
 ): AppliedAccelerations {
-  const terms = new Map<number, { x: number[]; y: number[] }>();
+  const result = new Map<number, { x: number; y: number }>();
   for (const { id, value } of inputs) {
     const name = resolve(id);
     const [x, y] = worldComponents("m/s²", value);
-    let group = terms.get(name);
-    if (!group) terms.set(name, (group = { x: [], y: [] }));
-    group.x.push(x);
-    group.y.push(y);
+    if (result.has(name)) throw Error("conflicting grain accelerations");
+    result.set(name, { x, y });
   }
-  const result = new Map<number, { x: number; y: number }>();
-  for (const [name, group] of terms) {
-    const x = total(group.x),
-      y = total(group.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y))
-      throw RangeError("unrepresentable grain acceleration");
-    if (x || y) result.set(name, { x, y });
-  }
+  for (const [name, { x, y }] of result) if (!x && !y) result.delete(name);
   return result;
 }

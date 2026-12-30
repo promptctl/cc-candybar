@@ -1,4 +1,5 @@
 import { worldComponents, type WorldVector } from "./description.js";
+import { components, fraction, ratio } from "./binary.js";
 
 export type Acceleration = WorldVector<"m/s²">;
 
@@ -49,9 +50,56 @@ export interface Trajectory extends FlightLaw {
 export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
   const [ax, ay] = worldComponents("m/s²", acceleration);
   const row = { x: 0, y: 0, vx: 0, vy: 0 };
-  function increment(t: number, base: number, supplied: number) {
-    const sum = base + supplied;
-    return Number.isFinite(sum) ? t * sum : t * base + t * supplied;
+  function cancels(sum: number, left: number, right: number) {
+    return Math.abs(sum) < Math.max(Math.abs(left), Math.abs(right)) / 2;
+  }
+  function subnormal(product: number, left: number, right: number) {
+    return left !== 0 && right !== 0 && Math.abs(product) < 2 ** -1022;
+  }
+  function move(
+    axis: "x" | "y",
+    speed: "vx" | "vy",
+    t: number,
+    x: number,
+    v: number,
+    base: number,
+    field: number,
+  ) {
+    const acceleration = base + field;
+    const change = acceleration * t;
+    const halfChange = change / 2;
+    const mean = v + halfChange;
+    const distance = t * mean;
+    const position = x + distance;
+    const velocity = v + change;
+    if (
+      Number.isFinite(position) &&
+      Number.isFinite(velocity) &&
+      !cancels(velocity, v, change) &&
+      !cancels(mean, v, halfChange) &&
+      !cancels(position, x, distance) &&
+      !subnormal(halfChange, acceleration, t) &&
+      !subnormal(distance, mean, t)
+    ) {
+      row[axis] = position;
+      row[speed] = velocity;
+      return;
+    }
+    // The acceleration sum or change in velocity may exceed binary64
+    // even when both final readings can be represented. Cancellation can
+    // also make a discarded low term observable in either reading.
+    const [p, u, readingScale] = components(x, v);
+    const [a, b, accelerationScale] = components(base, field);
+    const [seconds, timeScale] = fraction(t);
+    const stepScale = timeScale * accelerationScale;
+    const prior = u * stepScale;
+    const next = prior + (a + b) * seconds * readingScale;
+    const twiceTimeScale = 2n * timeScale;
+    row[axis] = ratio(
+      p * stepScale * twiceTimeScale + seconds * (prior + next),
+      readingScale * stepScale * twiceTimeScale,
+    );
+    row[speed] = ratio(next, readingScale * stepScale);
   }
   function advance(
     t: number,
@@ -59,30 +107,20 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
     y: number,
     vx: number,
     vy: number,
-    dx: number,
-    dy: number,
+    fx: number,
+    fy: number,
   ) {
-    row.x = x + t * (vx + dx / 2);
-    row.y = y + t * (vy + dy / 2);
-    row.vx = vx + dx;
-    row.vy = vy + dy;
+    move("x", "vx", t, x, vx, ax, fx);
+    move("y", "vy", t, y, vy, ay, fy);
     return row;
   }
   return {
     accelerates: ax !== 0 || ay !== 0,
     sample(t, x, y, vx, vy) {
-      return advance(t, x, y, vx, vy, ax * t, ay * t);
+      return advance(t, x, y, vx, vy, 0, 0);
     },
     acceleratedSample(t, x, y, vx, vy, fx, fy) {
-      return advance(
-        t,
-        x,
-        y,
-        vx,
-        vy,
-        increment(t, ax, fx),
-        increment(t, ay, fy),
-      );
+      return advance(t, x, y, vx, vy, fx, fy);
     },
   };
 }

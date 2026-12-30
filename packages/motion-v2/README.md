@@ -691,6 +691,9 @@ transfer can use the impulse endpoint. Each received
 `GrainImpulse` supplies world X and Y in N s and the two live IDs.
 The `from` grain loses that vector and the `to` grain gains it.
 Each owner sums its own impulses before any flight, then admits births.
+When an input handle differs from its owner, the receipt keeps the
+selected handles in `from` and `to` and the owning identities in
+`receivers`. The owner identities match the work listed by `inspect()`.
 
 In `example/grain-pulses.ts` the pulse rule selects both accepted
 readings. After 100 ms a 1 kg grain at 0 m has moved to 0.06 m and its
@@ -900,6 +903,8 @@ Submit a world acceleration in m/s² to the acceleration input with the
 selected live grain ID and `captureGrainAcceleration`. The trajectory
 integrates it over that interval, after paired impulses and before new
 grains arrive. `ballistic` supports this input directly.
+Each grain takes one selected acceleration per interval. Compose the
+applicable sources before delivery with the field law you choose.
 `example/field-flight.ts` follows a cancelling field through removal,
 refusal and retry on two storage layouts, then combines a launch, a
 paired impulse and a field in one interval.

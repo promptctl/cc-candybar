@@ -19,6 +19,24 @@ export interface Superposed<Unit extends string> {
   readonly sources: readonly symbol[];
 }
 
+function sampledVector<Unit extends string>(
+  unit: Unit,
+  value: WorldVector<Unit>,
+) {
+  try {
+    return worldComponents(unit, value);
+  } catch (error) {
+    // Observe a rejected Promise from any realm without querying a
+    // valid vector for a then property that the field does not select.
+    try {
+      Promise.prototype.then.call(value).catch(() => undefined);
+    } catch {
+      // An ordinary malformed vector keeps its original error.
+    }
+    throw error;
+  }
+}
+
 export function additiveField<const Unit extends string>(
   unit: Unit,
   members: ReadonlyArray<AdditiveSource<NoInfer<Unit>>>,
@@ -49,7 +67,7 @@ export function additiveField<const Unit extends string>(
       for (const { id, sample } of sources) {
         const result = sample(at, when);
         if (result === undefined) continue;
-        const [dx, dy] = worldComponents(unit, result);
+        const [dx, dy] = sampledVector(unit, result);
         x.push(dx);
         y.push(dy);
         active.push(id);

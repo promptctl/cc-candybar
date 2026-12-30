@@ -134,9 +134,19 @@ result(grains.dispose());
     input: `import * as motion from "@promptctl/candymotion";
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";
+import assert from "node:assert/strict";
+import {runInNewContext} from "node:vm";
 import { sunlight } from "./example/sunshine.js";
 import { verifyVisits } from "./visits.mjs";
 verifyVisits(motion, pressure, mechanics, sunlight);
+const source = {id: Symbol(), field: {
+  sample: () => runInNewContext('Promise.reject(new Error("late field rejection"))'),
+}};
+assert.throws(() => motion.sampleField(
+  motion.additiveField("m/s²",[source]),
+  {frame:"world",x:0,y:0},
+  {unit:"simulation tick",value:0},
+), /expected a world vector/);
 `,
   });
 

@@ -36,6 +36,7 @@ import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
   registry,
   isSlot,
+  receivingOwner,
   type Identity,
   type Claimable,
   type Lifetime,
@@ -642,11 +643,12 @@ function open<W extends symbol, Timed extends boolean = false>(
     ) {
       // A single replacement already has its complete withdrawal set.
       // In a grouped edit a later withdrawal can release the same target.
+      const owner = receivingOwner(target);
       return resolve<unknown, Reference<W, U>>(
         target,
-        members.get(target),
+        members.get(owner),
         () => {
-          const conflict = required.releaseConflict(new Set([target]));
+          const conflict = required.releaseConflict(new Set([owner]));
           if (conflict) return { accepted: false, ...conflict, revision };
           return one(target, (draft) =>
             draft.replace(target, replacement, ...policy),

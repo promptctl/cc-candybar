@@ -81,6 +81,9 @@ expect(
             borrowed.value = 3;
             return borrowed;
           },
+          get then() {
+            throw Error("the vector's unused then property was read");
+          },
         }),
       },
     },
@@ -193,3 +196,16 @@ refuses(() =>
   // @ts-expect-error A unit must be declared before assembling sources.
   additiveField(undefined, [a, b]),
 );
+const asynchronous = additiveField(unit, [
+  {
+    id: Symbol("delayed source"),
+    field: {
+      // @ts-expect-error This sampler must return its vector in this call.
+      async sample() {
+        await Promise.resolve();
+        throw Error("delayed field refused");
+      },
+    },
+  },
+]);
+refuses(() => sampleField(asynchronous, at, when));

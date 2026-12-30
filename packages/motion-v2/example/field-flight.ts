@@ -454,11 +454,16 @@ const paired: GrainImpulse = {
 };
 const armed = result(w.install({ id: Symbol("pulse"), initial: true }));
 const revision = w.revision;
-const owner = result(w.inspect()).work.find(
-  ({ kind, outputs }) =>
-    kind === "receiver" && outputs.some(({ target }) => target === a),
-)?.owner;
-if (!owner) throw Error("missing combined flight owner");
+const work = result(w.inspect()).work;
+function flightOwner(state: typeof a | typeof b) {
+  const owner = work.find(
+    ({ kind, outputs }) =>
+      kind === "receiver" && outputs.some(({ target }) => target === state),
+  )?.owner;
+  if (!owner) throw Error("missing flight owner");
+  return owner;
+}
+const owner = flightOwner(a);
 const invalid = w.edit((d) => {
   Reflect.apply(d.submit, d, [
     to,
@@ -530,8 +535,14 @@ close(left.velocity(child)?.xPerSecond, 3);
 const pair = interval.transfers.find((event) => event.source === "pair");
 if (
   interval.transfers.length !== 3 ||
+  pair?.kind !== "contribution" ||
   pair?.from !== from ||
   pair?.to !== to ||
+  pair.receivers?.from !== flightOwner(b) ||
+  interval.transfers.some(
+    (receipt) =>
+      receipt.kind !== "contribution" || receipt.receivers?.to !== owner,
+  ) ||
   (pair.amount as GrainImpulse).from !== bId ||
   (pair.amount as GrainImpulse).to !== aId
 )
@@ -546,16 +557,97 @@ const scaled = ballistic(acceleration(larger)).acceleratedSample(
   larger,
   0,
 );
-if (scaled.vx !== 2 * (0.1 * larger) || scaled.x !== 0.1 * (0.1 * larger))
+if (scaled.vx !== 3.5953862697246315e307 || scaled.x !== 1.797693134862316e306)
   throw Error("finite flight overflowed while combining accelerations");
+const big = 2 ** 54;
+const residualSpeed = ballistic(acceleration(big)).acceleratedSample(
+  1,
+  0,
+  0,
+  -big,
+  0,
+  1,
+  0,
+);
+const residualPosition = empty.acceleratedSample(1, -big, 0, big, 0, 2, 0);
+if (residualSpeed.vx !== 1 || residualPosition.x !== 1)
+  throw Error("flight lost a finite residual during integration");
+const smallest = Number.MIN_VALUE;
+const tiny = empty.acceleratedSample(
+  0.5,
+  smallest,
+  0,
+  smallest,
+  0,
+  smallest,
+  0,
+);
+if (tiny.x !== 2 * smallest || tiny.vx !== 2 * smallest)
+  throw Error("flight rounded the subnormal change before using it");
+const substitute = { id: Symbol("replacement"), initial: 123 };
+if (w.replace(to, substitute).accepted)
+  throw Error("replacement let a paired sender outlive its target");
 result(w.withdraw(pulse));
-result(w.withdraw(to));
+const replacement = result(w.replace(to, substitute));
+close(result(w.read(replacement)), 123);
 const expired = w.edit((d) =>
   d.submit(birth, "retired", launch(3, 0), captureLaunch),
 );
 if (expired.accepted || w.withdraw(accelerate).accepted)
   throw Error("a flight input outlived its owner");
 result(w.dispose());
+
+const extreme = createTimedWorld(Symbol(), {
+  unit: "simulation ms",
+  value: 2000,
+});
+const [extremeState, , extremeInput] = result(
+  extreme.edit((d) => acceleratedFlight(d, Symbol(), empty)),
+);
+result(
+  extreme.set(extremeState, {
+    kind: "emit",
+    grains: [launch(1, -larger), launch(2, 0)],
+  }),
+);
+const restingExtreme = result(extreme.read(extremeState));
+const fast = restingExtreme.member(1)!;
+const still = restingExtreme.member(2)!;
+const strong = { id: fast, value: acceleration(larger) };
+result(
+  extreme.edit((d) => {
+    d.submit(extremeInput, "strong field", strong, captureGrainAcceleration);
+    d.submit(
+      extremeInput,
+      "zero field",
+      { id: still, value: acceleration(0) },
+      captureGrainAcceleration,
+    );
+  }),
+);
+const beforeDuplicate = extreme.revision;
+const duplicate = extreme.edit((d) =>
+  d.submit(extremeInput, "duplicate field", strong, captureGrainAcceleration),
+);
+if (duplicate.accepted || extreme.revision !== beforeDuplicate)
+  throw Error(
+    "two acceleration results reached one lifetime in the same interval",
+  );
+const following = extreme.time.advance(1);
+result(following);
+const flown = result(extreme.read(extremeState));
+if (
+  following.transfers.length !== 2 ||
+  extreme.time.backlog ||
+  flown.get(fast)?.x !== 0 ||
+  flown.velocity(fast)?.xPerSecond !== larger ||
+  flown.get(still)?.x !== 0 ||
+  flown.velocity(still)?.xPerSecond !== 0
+)
+  throw Error(
+    "an accepted acceleration did not finish after duplicate refusal",
+  );
+result(extreme.dispose());
 
 function typeControls() {
   w.edit((d) => {

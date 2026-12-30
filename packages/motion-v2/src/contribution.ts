@@ -19,7 +19,7 @@ import type {
 } from "./description.js";
 import { hold, isScalar, type Capture } from "./values.js";
 import { completed } from "./operation.js";
-import { inputRoute } from "./access.js";
+import { inputRoute, receivingOwner } from "./access.js";
 
 export interface Flow<Q> {
   readonly direction: "debit" | "credit";
@@ -139,6 +139,7 @@ interface Delivered extends Recipients<symbol> {
   readonly kind: "contribution";
   readonly source: string;
   readonly amount: unknown;
+  readonly receivers?: Recipients<symbol>;
 }
 interface Solved {
   readonly kind: "solved";
@@ -229,7 +230,19 @@ export function distribute<W extends symbol>(
     deliver(to, read(), "credit");
   } else deliver(to, read());
   check();
-  return { kind: "contribution", origin, from, to, source, amount };
+  const receipt: Delivered = {
+    kind: "contribution",
+    origin,
+    from,
+    to,
+    source,
+    amount,
+  };
+  const receiver = receivingOwner(to);
+  const donor = from && receivingOwner(from);
+  return receiver === to && donor === from
+    ? receipt
+    : { ...receipt, receivers: Object.freeze({ to: receiver, from: donor }) };
 }
 
 // Pending submissions belong to the installed receiver, so withdrawing
