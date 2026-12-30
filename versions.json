@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e7ff0d76febb087f292c2ba4e6d044d3abdf3226",
-      "timestamp": "2026-12-30T13:48:38.170Z",
-      "commits": [
-        {
-          "sha": "e7ff0d76febb087f292c2ba4e6d044d3abdf3226",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:45:08-07:00",
-          "message": "feat(site): publish every CandyMotion study and renderer demo from the guide (#1391)\n\n* feat(site): publish a version-local catalogue of live studies and comparisons\n\n* refactor(site): share browser entry points and pin each study to the guide revision\n\n* refactor(site): derive catalogue, deployments and bench routes from shared definitions\n\n* fix(site): keep mobile comparison controls reachable and check all browser probes\n\n* fix(site): resolve nested version links and activate study controls once ready"
-        }
-      ]
-    },
-    {
       "version": "pr-1392",
       "ref": "refs/pull/1392/merge",
-      "sha": "df159fb9ccbae8b2fd9e539a18ffa91f018acf3f",
-      "timestamp": "2026-12-30T13:35:54.801Z",
+      "sha": "0605df23ea8777651a5933cf318b2732eff047cb",
+      "timestamp": "2026-12-30T13:51:10.662Z",
       "commits": [
         {
-          "sha": "df159fb9ccbae8b2fd9e539a18ffa91f018acf3f",
+          "sha": "0605df23ea8777651a5933cf318b2732eff047cb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:33:16-07:00",
-          "message": "Merge f42dc4f95213bf174d34eb0b7e25c227e64b6697 into fe52ca018f9fd36cfe5db5028af318ed20ba4921\n"
+          "timestamp": "2026-12-30T13:46:07Z",
+          "message": "Merge 277f75cac7e23caa61f9b6b06047992c540daeaf into e7ff0d76febb087f292c2ba4e6d044d3abdf3226\n"
+        },
+        {
+          "sha": "277f75cac7e23caa61f9b6b06047992c540daeaf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:45:30-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/public-delivery-mvp\n"
+        },
+        {
+          "sha": "05bb243a41238b014a1c12a7feb5b850000bd3bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:44:59-07:00",
+          "message": "fix(motion): check the public catalogue and its assets against the deployed revision\n"
         },
         {
           "sha": "f42dc4f95213bf174d34eb0b7e25c227e64b6697",
@@ -42,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T06:32:33-07:00",
           "message": "docs(motion): distinguish missed crossings, elapsed work and changed retries in Lantern Relay\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e7ff0d76febb087f292c2ba4e6d044d3abdf3226",
+      "timestamp": "2026-12-30T13:48:38.170Z",
+      "commits": [
+        {
+          "sha": "e7ff0d76febb087f292c2ba4e6d044d3abdf3226",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T06:45:08-07:00",
+          "message": "feat(site): publish every CandyMotion study and renderer demo from the guide (#1391)\n\n* feat(site): publish a version-local catalogue of live studies and comparisons\n\n* refactor(site): share browser entry points and pin each study to the guide revision\n\n* refactor(site): derive catalogue, deployments and bench routes from shared definitions\n\n* fix(site): keep mobile comparison controls reachable and check all browser probes\n\n* fix(site): resolve nested version links and activate study controls once ready"
         }
       ]
     },
