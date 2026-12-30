@@ -37,7 +37,7 @@ export function drawRim(
 // A page can own its controls only after it can render their selected data.
 export function showControls(
   loading: HTMLElement,
-  controls: ReadonlyArray<HTMLButtonElement | HTMLSelectElement>,
+  controls: ReadonlyArray<Pick<HTMLInputElement, "disabled">>,
   render: () => void,
 ) {
   render();

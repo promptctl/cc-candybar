@@ -86,6 +86,11 @@ export {
   type RimOrigin,
   type RimSample,
 } from "./combine.js";
+export {
+  footprintCoverage,
+  type FootprintCoverage,
+  type Obstacle,
+} from "./footprint.js";
 export type * from "./loads.js";
 export * from "./membership.js";
 export type { Additions } from "./declaration.js";

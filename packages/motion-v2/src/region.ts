@@ -242,11 +242,15 @@ function integrateArea(
   return { twice, scale };
 }
 
-function squareUnits({ twice, scale }: { twice: bigint; scale: bigint }) {
-  const area = ratio(twice, 2n * scale ** 2n);
+export function measuredArea(twice: bigint, squareScale: bigint) {
+  const area = ratio(twice, 2n * squareScale);
   if (!(area > 0) || !Number.isFinite(area))
     throw new RangeError("unrepresentable area");
   return area;
+}
+
+function squareUnits({ twice, scale }: { twice: bigint; scale: bigint }) {
+  return measuredArea(twice, scale ** 2n);
 }
 
 export function area(region: Region<symbol>) {
