@@ -2,81 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1409",
-      "ref": "refs/pull/1409/merge",
-      "sha": "85ff748ac69d2ace555d8cc1b38d7d153536409c",
-      "timestamp": "2026-12-30T21:16:21.048Z",
-      "commits": [
-        {
-          "sha": "85ff748ac69d2ace555d8cc1b38d7d153536409c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:12:27Z",
-          "message": "Merge 4eefefc5db964b514d77849623893c263adbf856 into af073118424bf6444696961024eda4e449248647\n"
-        },
-        {
-          "sha": "4eefefc5db964b514d77849623893c263adbf856",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:11:37-07:00",
-          "message": "refactor(motion): prepare an edited front at its current arm boundary\n"
-        },
-        {
-          "sha": "2e62a28cbb3688edf7f6ba27bf3fe8e084df658e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:09:09-07:00",
-          "message": "refactor(motion): distinguish absolute and clock-grid front times\n"
-        },
-        {
-          "sha": "33cb82948fd631d6f9289ac51029918588e698fd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:05:54-07:00",
-          "message": "fix(motion): preserve the accepted clock for headless release fronts\n"
-        },
-        {
-          "sha": "a810c6df6ff8421d9ede26769428360fb9f7153b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:51:45-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-front\n"
-        },
-        {
-          "sha": "77eb709b53d2b127b0f93b704d3650073734c2c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:51:45-07:00",
-          "message": "refactor(motion): preserve equal-rate and completed appointments\n"
-        },
-        {
-          "sha": "b38bb7da38fbd48e0a14c74346dca8e99e335ddb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:49:01-07:00",
-          "message": "refactor(motion): share exact distance arithmetic with existing readers\n"
-        },
-        {
-          "sha": "7740029c26f4320bf7aa2b84986141d2f8241203",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:46:48-07:00",
-          "message": "feat(motion): appoint a moving release along connected material\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1410",
       "ref": "refs/pull/1410/merge",
-      "sha": "bdb1824f5db282cf37e6cbe1ebeaa0edc855f3a2",
-      "timestamp": "2026-12-30T21:07:53.881Z",
+      "sha": "8d014efcbcca2fdd6190243e2db60cdd66411ab1",
+      "timestamp": "2026-12-30T21:24:37.229Z",
       "commits": [
         {
-          "sha": "bdb1824f5db282cf37e6cbe1ebeaa0edc855f3a2",
+          "sha": "8d014efcbcca2fdd6190243e2db60cdd66411ab1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:03:41-07:00",
-          "message": "Merge 13f240dae8eda111432f57c5003b41e9a7d778af into af073118424bf6444696961024eda4e449248647\n"
+          "timestamp": "2026-12-30T21:20:43Z",
+          "message": "Merge ee386e32f499e25f10c535ce88cb7b5050860620 into af073118424bf6444696961024eda4e449248647\n"
+        },
+        {
+          "sha": "ee386e32f499e25f10c535ce88cb7b5050860620",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T14:19:22-07:00",
+          "message": "fix(motion): verify the plan active for retained work\n"
         },
         {
           "sha": "13f240dae8eda111432f57c5003b41e9a7d778af",
