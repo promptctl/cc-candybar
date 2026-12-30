@@ -39,6 +39,12 @@ import { resolvedStyle } from "./rich-theme.js";
 
 const ERROR_RED = Symbol("error red palette");
 
+export function errorRedPalette(style: Style): Palette | undefined {
+  return (
+    style.meta && (Reflect.get(style.meta, ERROR_RED) as Palette | undefined)
+  );
+}
+
 // [LAW:single-enforcer] Select the close mark's red on the background the
 // effects actually paint. The marker travels with the glyph's style.
 export function drawnErrorRed(
@@ -46,8 +52,7 @@ export function drawnErrorRed(
   ground: ColorSpec | undefined,
   depth: ColorDepth,
 ): ColorSpec | undefined {
-  const palette =
-    style.meta && (Reflect.get(style.meta, ERROR_RED) as Palette | undefined);
+  const palette = errorRedPalette(style);
   if (palette === undefined) return undefined;
   const background =
     ground?.getTruecolor(undefined, false) ??
