@@ -1525,6 +1525,27 @@ and compare the next strike at the new centre with a strike at the original
 mark. Try the interior meeting to see how the remaining rotation changes its
 lever.
 
+## Measure along a supplied path
+
+Use `polyline(frame, knots, metresPerUnit)` with ordered named knots in one
+planar frame. Use the scale for authored material coordinates. World
+coordinates already use metres. The length and query distances use metres.
+A sample contains the point in the supplied frame, the forward unit tangent and the selected
+span's two knot names. A co-located repeat adds no span. An exact interior
+join selects the outgoing span. Both ends can be sampled, and the last one
+uses the last incoming span. A distance outside those ends is refused.
+
+The sampler measures spans using their relative coordinates. It keeps
+exact cumulative travel between represented stations and retains the
+supplied coordinates at each knot. A large origin translation can change
+the rounded display without changing the material point or its bearing.
+
+Run `example/lantern-path.ts` for the gauge and
+`example/lantern-inspection.ts` for the independently placed inspection
+label. In the [Path sampler](https://promptctl.github.io/cc-candybar/main/studies/lantern/path.html),
+move a mark along the 3 m route and compare its bearing at and around the
+2 m corner.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.

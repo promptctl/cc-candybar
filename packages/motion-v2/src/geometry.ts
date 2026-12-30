@@ -67,7 +67,7 @@ interface Patches<T> extends Iterable<readonly [symbol, T]> {
 
 // Check the selected frame before consulting possibly unrelated storage.
 // Keep exactly one reading of each coordinate when the provider reuses a row.
-export function capturePoint<R extends symbol>(
+export function capturePoint<R extends symbol | "world">(
   frame: R,
   source: Point<NoInfer<R>>,
 ): Point<R> {
