@@ -4,21 +4,18 @@ import { total } from "./total.js";
 import type { Acceleration } from "./trajectory.js";
 
 export interface GrainAcceleration<P extends symbol = symbol> {
-  readonly kind: "accelerate";
   readonly id: GrainId<P>;
   readonly value: Acceleration;
 }
 
 export function captureGrainAcceleration<P extends symbol>({
-  kind,
   id,
   value,
 }: GrainAcceleration<P>): GrainAcceleration<P> {
-  if (kind !== "accelerate" || typeof id !== "symbol")
+  if (typeof id !== "symbol")
     throw RangeError("expected a live grain acceleration");
   const [x, y] = worldComponents("m/s²", value);
   return Object.freeze({
-    kind,
     id,
     value: Object.freeze({
       frame: "world" as const,

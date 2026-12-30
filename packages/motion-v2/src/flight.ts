@@ -204,7 +204,7 @@ function visitFlight<P extends symbol>(
 type FlightInput<P extends symbol> =
   | { readonly kind: "launch"; readonly grain: Launch }
   | Flow<GrainImpulse>
-  | GrainAcceleration<P>;
+  | { readonly kind: "accelerate"; readonly field: GrainAcceleration<P> };
 interface Arrivals extends Effects {
   readonly births: readonly Launch[];
 }
@@ -282,7 +282,10 @@ export function acceleratedFlight<W extends symbol, const P extends symbol>(
     mass,
   );
   const birth = birthInput(owner);
-  const drive = externalInput(owner, captureGrainAcceleration<P>);
+  const drive = externalInput(owner, (field: GrainAcceleration<P>) => ({
+    kind: "accelerate" as const,
+    field: captureGrainAcceleration(field),
+  }));
   return mass === undefined
     ? ([state, birth, drive] as const)
     : ([
@@ -334,7 +337,8 @@ function installFlight<W extends symbol, P extends symbol>(
       check(value, frame) {
         if (!("kind" in value)) return;
         if (value.kind === "accelerate") {
-          if (!frame.get(value.id)) throw Error("inactive acceleration target");
+          if (!frame.get(value.field.id))
+            throw Error("inactive acceleration target");
         } else if (frame.member(value.grain.number))
           throw Error("occupied grain number");
       },
@@ -346,7 +350,7 @@ function installFlight<W extends symbol, P extends symbol>(
       for (const input of batch) {
         if (!("kind" in input)) (pulses ??= []).push(input);
         else if (input.kind === "launch") births.push(input.grain);
-        else (forces ??= []).push(input);
+        else (forces ??= []).push(input.field);
       }
       if (!pulses && !forces) return { births };
       if (pulses && kg === undefined) throw Error("missing grain mass");

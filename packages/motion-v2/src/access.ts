@@ -112,9 +112,20 @@ export function isSlot<W extends symbol>(
 
 // A local name cannot designate a live member, even after acceptance.
 declare const binding: unique symbol;
+const declareInput = Symbol.for("@promptctl/candymotion/declare-input");
 export class Local<Ref> {
   declare private readonly local: void;
   declare readonly [binding]: Ref;
+
+  [declareInput]<W extends symbol, R extends Lifetime<W>>(
+    this: Local<Lifetime<W>>,
+    route: InputRoute,
+  ): Local<R> {
+    if (localInputs.has(this)) throw Error("expected a receiver declaration");
+    const name = new Local<R>();
+    localInputs.set(name, { target: this, route });
+    return name;
+  }
 }
 
 type InputRoute =
@@ -136,21 +147,17 @@ const liveInputs = new WeakMap<
 >();
 
 export function pairedInput<W extends symbol, Q>(target: Local<Lifetime<W>>) {
-  const name = new Local<InputEnd<W, Q>>();
-  localInputs.set(name, { target, route: { kind: "paired" } });
-  return name;
+  return target[declareInput]<W, InputEnd<W, Q>>({ kind: "paired" });
 }
 
 export function externalInput<W extends symbol, Q, T>(
   target: Local<Receiving<W, T>>,
   select: (value: Q) => NoInfer<T>,
 ) {
-  const name = new Local<Receiving<W, Q>>();
-  localInputs.set(name, {
-    target,
-    route: { kind: "external", select: (value) => select(value as Q) },
+  return target[declareInput]<W, Receiving<W, Q>>({
+    kind: "external",
+    select: (value) => select(value as Q),
   });
-  return name;
 }
 
 // A receiving view shares its owner's lifetime and inbox. It carries its

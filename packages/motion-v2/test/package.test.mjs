@@ -82,7 +82,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
   });
   writeFileSync(
     join(extension, "api.ts"),
-    'export {whole, portion, accepted} from "@promptctl/candymotion";',
+    'export {whole, portion, accepted, acceleratedFlight, ballistic} from "@promptctl/candymotion";',
   );
   // A downstream library must be able to publish its world’s inferred type.
   writeFileSync(
@@ -90,7 +90,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     `import { createWorld, createTimedWorld } from "@promptctl/candymotion";
 export const world = createWorld(Symbol("stage"));
 export const timed = createTimedWorld(Symbol("timed"), {unit:"simulation ms",value:10});
-import {whole,portion,accepted} from "./extension/api.js";
+import {whole,portion,accepted,acceleratedFlight,ballistic} from "./extension/api.js";
 import {result} from "./example/result.js";
 const x=result(world.install({id:Symbol(),initial:3}));
 const box=()=>result(world.install({id:Symbol(),initial:{n:0}}, v=>({...v})));
@@ -101,6 +101,22 @@ result(world.edit(d=>{
 }));
 result(world.calculate());
 if(result(world.read(a)).n!==6 || result(world.read(b)).n!==4) throw Error("cross-package output");
+import {captureGrainAcceleration} from "@promptctl/candymotion";
+const zero={unit:"m/s²",value:0} as const;
+const gravity=ballistic({frame:"world",x:zero,y:zero});
+const grains=createTimedWorld(Symbol("grain trial"),{unit:"simulation ms",value:10});
+const [flight,,drive]=result(grains.edit(d=>acceleratedFlight(d,Symbol(),gravity)));
+result(grains.set(flight,{kind:"emit",grains:[{
+  number:1,at:{frame:"world",x:0,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}
+}]}));
+const grain=result(grains.read(flight)).member(1)!;
+result(grains.edit(d=>d.submit(drive,"remote field",{
+  id:grain,value:{frame:"world",x:{...zero,value:1},y:zero}
+},captureGrainAcceleration)));
+result(grains.time.advance(1));
+if(result(grains.read(flight)).velocity(grain)?.xPerSecond!==.01)
+  throw Error("cross-package receiving view");
+result(grains.dispose());
 `,
   );
   files.push("consumer.ts");

@@ -134,7 +134,6 @@ function releaseCancellation(reject: boolean, packed: boolean) {
         drive,
         { source: "acceleration", decide: () => "once" },
         (value: WorldVector<typeof unit>): GrainAcceleration<typeof scope> => ({
-          kind: "accelerate",
           id,
           value,
         }),
@@ -269,7 +268,6 @@ result(
 const aId = result(w.read(a)).member(1)!;
 const bId = result(w.read(b)).member(1)!;
 const applied: GrainAcceleration<typeof scope> = {
-  kind: "accelerate",
   id: aId,
   value: acceleration(2),
 };
@@ -321,7 +319,12 @@ const self = w.edit((d) => {
 });
 if (self.accepted || w.revision !== revision)
   throw Error("one owner accepted a self-transfer");
-const combined = { ...launch(2, 3), at: point(7, 0), ...applied };
+const combined = {
+  ...launch(2, 3),
+  at: point(7, 0),
+  kind: "accelerate",
+  ...applied,
+};
 const newborn: Launch = combined;
 const [pulse] = result(
   w.edit((d) => {
