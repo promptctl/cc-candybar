@@ -1460,6 +1460,24 @@ pane edit. Moving the same cutter inward produces an interior opening and
 publishes one new layout. The earlier rim reading remains available.
 The inspection mark samples the currently accepted layout directly.
 
+## Measure a blocked footprint
+
+Give `footprintCoverage(placed, obstacles)` a placed Region and an
+iterable of `{id, region}` obstacle readings in the same frame. Each
+symbol names a selected obstacle. `overlapping` reports positive
+material overlap and `touching` reports boundary-only contact. The
+caller can decide which of those relations prevent passage.
+
+`blockedArea()` measures the total covered surface in square frame
+units, counting material shared by multiple obstacles once. Shapes
+meeting at a point can still contribute their full area. If a positive
+area is outside the numeric range, its measurement raises a RangeError
+and the overlap remains available as a separate fact.
+
+Run `example/footprint.ts` in a clean installation, or open
+[Glasswing · Blocked footprint](https://promptctl.github.io/cc-candybar/main/studies/glasswing/footprint.html)
+and try the two shutters, a duplicate and a touching-only obstruction.
+
 ## Cut along a line
 
 Use `cut(region, from, to)` with two distinct points in the region's frame.

@@ -1,14 +1,15 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
+import { onWall } from "./planar.js";
+import { Region, type RimEdge } from "./region.js";
 import {
-  compare,
-  crossing,
-  linearCombination,
-  pointKey,
-  onWall,
-  segmentMeeting,
-} from "./planar.js";
-import { locate, mappedRim, Region, type RimEdge } from "./region.js";
+  arrangeRims,
+  fragments,
+  occupiedSides,
+  type OrientedOrigin,
+  type Span,
+  type Wall,
+} from "./arrangement.js";
 
 type Operand = "left" | "right";
 
@@ -46,103 +47,23 @@ export type RegionIntersection<R extends symbol> =
   | { readonly kind: "touching" }
   | { readonly kind: "overlap"; readonly material: CombinedRegion<R> };
 
-interface Vertex<R extends symbol> {
-  readonly key: number;
-  readonly point: Point<R>;
-}
-
-interface Wall<R extends symbol> {
-  readonly origin: RimOrigin<R>;
-  readonly split: Set<Vertex<R>>;
-}
-type Intern<R extends symbol> = (point: Point<R>) => Vertex<R>;
-
-function vertices<R extends symbol>(): Intern<R> {
-  const byPoint = new Map<string, Vertex<R>>();
-  return (point) => {
-    const key = pointKey(point);
-    const existing = byPoint.get(key);
-    if (existing) return existing;
-    const vertex = { key: byPoint.size, point };
-    byPoint.set(key, vertex);
-    return vertex;
-  };
-}
-
-function walls<R extends symbol>(
-  operand: Operand,
-  region: Region<R>,
-  intern: Intern<R>,
-): ReadonlyArray<Wall<R>> {
-  return Array.from(
-    mappedRim(region, (point) => ({ point, vertex: intern(point) })),
-    ({ start, end }) => ({
-      origin: Object.freeze({
-        operand,
-        region,
-        edge: Object.freeze({ start: start.point, end: end.point }),
-      }),
-      split: new Set([start.vertex, end.vertex]),
-    }),
-  );
-}
-
-function splitMeeting<R extends symbol>(
-  left: Wall<R>,
-  right: Wall<R>,
-  intern: Intern<R>,
-): boolean {
-  const { start: a, end: b } = left.origin.edge;
-  const { start: c, end: d } = right.origin.edge;
-  const meeting = segmentMeeting(a, b, c, d);
-  if (!meeting) return false;
-  const points = meeting === "crossing" ? [crossing(a, b, c, d)] : meeting;
-  for (const point of points) {
-    const vertex = intern(point);
-    left.split.add(vertex);
-    right.split.add(vertex);
-  }
-  return true;
-}
-
-interface OrientedOrigin<R extends symbol> {
-  readonly origin: RimOrigin<R>;
-  // True when the source's material is to the left of this run.
-  readonly forward: boolean;
-}
-interface Span<R extends symbol> {
-  readonly start: Vertex<R>;
-  readonly end: Vertex<R>;
-}
-
 type Run<R extends symbol> = Span<R> &
   (
-    | { readonly left: OrientedOrigin<R>; readonly right?: OrientedOrigin<R> }
-    | { readonly left?: undefined; readonly right: OrientedOrigin<R> }
+    | {
+        readonly left: OrientedOrigin<RimOrigin<R>>;
+        readonly right?: OrientedOrigin<RimOrigin<R>>;
+      }
+    | {
+        readonly left?: undefined;
+        readonly right: OrientedOrigin<RimOrigin<R>>;
+      }
   );
-
-function* fragments<R extends symbol>(walls: ReadonlyArray<Wall<R>>) {
-  for (const { origin, split } of walls) {
-    const forward = compare(origin.edge.start, origin.edge.end) < 0;
-    const sorted = [...split].sort((a, b) => compare(a.point, b.point));
-    for (let i = 1; i < sorted.length; i++) {
-      const start = sorted[i - 1]!,
-        end = sorted[i]!;
-      yield {
-        key: `${start.key}/${end.key}`,
-        start,
-        end,
-        source: { origin, forward },
-      };
-    }
-  }
-}
 
 // The captured contours in each operand are disjoint. Each atomic span
 // therefore has one source, or one from each operand when they coincide.
 function* runs<R extends symbol>(
-  left: ReadonlyArray<Wall<R>>,
-  right: ReadonlyArray<Wall<R>>,
+  left: ReadonlyArray<Wall<R, RimOrigin<R>>>,
+  right: ReadonlyArray<Wall<R, RimOrigin<R>>>,
 ): Generator<Run<R>> {
   const bySpan = new Map(
     Array.from(fragments(left), (span) => [span.key, span]),
@@ -160,25 +81,6 @@ function* runs<R extends symbol>(
 
 interface DirectedRun<R extends symbol> extends Span<R> {
   readonly origins: RimOrigins<R>;
-}
-
-// [LAW:one-source-of-truth] A crossing splits the walls before coverage is
-// read. Apart from coincident walls, occupancy is constant in each open run.
-function occupiedSides<R extends symbol>(
-  source: OrientedOrigin<R> | undefined,
-  region: Region<R>,
-  span: Span<R>,
-) {
-  if (source) return [source.forward, !source.forward] as const;
-  const mid = linearCombination(
-    region.representation,
-    span.start.point,
-    [1n, 2n],
-    span.end.point,
-    [1n, 2n],
-  );
-  const covered = locate(region, mid) === "material";
-  return [covered, covered] as const;
 }
 
 interface MaterialRule {
@@ -205,8 +107,8 @@ function combinedRim<R extends symbol>(
   run: Run<R>,
   rule: MaterialRule,
 ): DirectedRun<R> | undefined {
-  const [aLeft, aRight] = occupiedSides(run.left, a, run);
-  const [bLeft, bRight] = occupiedSides(run.right, b, run);
+  const [aLeft, aRight] = occupiedSides(a, run, run.left?.forward);
+  const [bLeft, bRight] = occupiedSides(b, run, run.right?.forward);
   const forward = rule.keeps(aLeft, bLeft);
   if (forward === rule.keeps(aRight, bRight)) return undefined;
   const origins: RimOrigins<R> = run.left
@@ -238,7 +140,7 @@ function joinedRun<R extends symbol>(
 // The material outline and the printer use the same closed runs. A
 // junction only needs to survive when the shape or its origins change.
 function closedRims<R extends symbol>(rim: ReadonlyArray<DirectedRun<R>>) {
-  const outgoing = new Map<Vertex<R>, DirectedRun<R>>();
+  const outgoing = new Map<Span<R>["start"], DirectedRun<R>>();
   for (const run of rim) {
     if (outgoing.has(run.start))
       throw new RangeError("combined material requires non-touching contours");
@@ -325,12 +227,17 @@ function combine<R extends symbol>(
 ): { touching: boolean; material?: CombinedRegion<R> } {
   if (a.representation !== b.representation)
     throw new RangeError("regions belong to different representations");
-  const intern = vertices<R>();
-  const left = walls("left", a, intern),
-    right = walls("right", b, intern);
+  const arrangement = arrangeRims<R>();
+  const source = (operand: Operand, region: Region<R>) =>
+    arrangement.capture(
+      region,
+      (edge): RimOrigin<R> => Object.freeze({ operand, region, edge }),
+    );
+  const left = source("left", a),
+    right = source("right", b);
   let touching = false;
   for (const l of left)
-    for (const r of right) if (splitMeeting(l, r, intern)) touching = true;
+    for (const r of right) if (arrangement.join(l, r)) touching = true;
 
   const rim: Array<DirectedRun<R>> = [];
   for (const run of runs(left, right)) {

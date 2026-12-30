@@ -1,0 +1,114 @@
+import type { Point } from "./description.js";
+import {
+  compare,
+  crossing,
+  linearCombination,
+  pointKey,
+  segmentMeeting,
+} from "./planar.js";
+import { locate, mappedRim, type Region, type RimEdge } from "./region.js";
+
+interface Vertex<R extends symbol> {
+  readonly key: number;
+  readonly point: Point<R>;
+}
+
+export interface Span<R extends symbol> {
+  readonly start: Vertex<R>;
+  readonly end: Vertex<R>;
+}
+
+export interface Wall<R extends symbol, O> {
+  readonly edge: RimEdge<R>;
+  readonly origin: O;
+  readonly split: Set<Vertex<R>>;
+}
+
+export interface OrientedOrigin<O> {
+  readonly origin: O;
+  readonly forward: boolean;
+}
+
+// [LAW:one-source-of-truth] All selected outlines share exact vertices
+// while each wall retains the caller's original source.
+export function arrangeRims<R extends symbol>() {
+  const byPoint = new Map<string, Vertex<R>>();
+  function intern(point: Point<R>) {
+    const key = pointKey(point);
+    const existing = byPoint.get(key);
+    if (existing) return existing;
+    const vertex = { key: byPoint.size, point };
+    byPoint.set(key, vertex);
+    return vertex;
+  }
+
+  return {
+    capture<O>(
+      region: Region<R>,
+      origin: (edge: RimEdge<R>) => O,
+    ): ReadonlyArray<Wall<R, O>> {
+      return Array.from(
+        mappedRim(region, (point) => ({ point, vertex: intern(point) })),
+        ({ start, end }) => {
+          const edge = Object.freeze({ start: start.point, end: end.point });
+          return {
+            edge,
+            origin: origin(edge),
+            split: new Set([start.vertex, end.vertex]),
+          };
+        },
+      );
+    },
+    join<A, B>(left: Wall<R, A>, right: Wall<R, B>): boolean {
+      const { start: a, end: b } = left.edge;
+      const { start: c, end: d } = right.edge;
+      const meeting = segmentMeeting(a, b, c, d);
+      if (!meeting) return false;
+      const points = meeting === "crossing" ? [crossing(a, b, c, d)] : meeting;
+      for (const point of points) {
+        const vertex = intern(point);
+        left.split.add(vertex);
+        right.split.add(vertex);
+      }
+      return true;
+    },
+  };
+}
+
+export function* fragments<R extends symbol, O>(
+  walls: ReadonlyArray<Wall<R, O>>,
+) {
+  for (const { edge, origin, split } of walls) {
+    const forward = compare(edge.start, edge.end) < 0;
+    const sorted = [...split].sort((a, b) => compare(a.point, b.point));
+    for (let i = 1; i < sorted.length; i++) {
+      const start = sorted[i - 1]!,
+        end = sorted[i]!;
+      yield {
+        key: `${start.key}/${end.key}`,
+        start,
+        end,
+        source: { origin, forward },
+      };
+    }
+  }
+}
+
+// A selected source wall fixes one occupied side. Once split at every
+// meeting, an open span without that wall has one occupancy on both sides.
+export function occupiedSides<R extends symbol>(
+  region: Region<R>,
+  span: Span<R>,
+  forward: boolean | undefined,
+) {
+  if (forward !== undefined) return [forward, !forward] as const;
+  const mid = linearCombination(
+    region.representation,
+    span.start.point,
+    [1n, 2n],
+    span.end.point,
+    [1n, 2n],
+  );
+  const covered = locate(region, mid) === "material";
+  return [covered, covered] as const;
+}
