@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ff4b5af299058bd8209cdb65e0e4831d64a63abd",
-      "timestamp": "2026-12-30T17:36:15.894Z",
-      "commits": [
-        {
-          "sha": "ff4b5af299058bd8209cdb65e0e4831d64a63abd",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-30T17:30:10Z",
-          "message": "chore(release): set `package.json` to 1.413.0\n\n## [1.413.0](https://github.com/promptctl/cc-candybar/compare/v1.412.1...v1.413.0) (2026-12-30)\n\n### Features\n\n* **motion:** measure blocked footprints and wake cleared approaches ([#1400](https://github.com/promptctl/cc-candybar/issues/1400)) ([baa6cd3](https://github.com/promptctl/cc-candybar/commit/baa6cd355752ff42fe218f4eec60eef1be80f8b9))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1401",
       "ref": "refs/pull/1401/merge",
-      "sha": "174962bd28326ff69c1127d8cdb32460d70fd8e5",
-      "timestamp": "2026-12-30T17:30:08.066Z",
+      "sha": "8737cb800899bee4e9702304cc939edbdc4be34d",
+      "timestamp": "2026-12-30T17:37:13.969Z",
       "commits": [
         {
-          "sha": "174962bd28326ff69c1127d8cdb32460d70fd8e5",
+          "sha": "8737cb800899bee4e9702304cc939edbdc4be34d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:26:28Z",
-          "message": "Merge b08ca459d42f7550df60c30c451d4652ceb29c5f into baa6cd355752ff42fe218f4eec60eef1be80f8b9\n"
+          "timestamp": "2026-12-30T17:33:16Z",
+          "message": "Merge bfd7cf965b0d0553dabac2e9b8d9fa96e88de1c2 into ff4b5af299058bd8209cdb65e0e4831d64a63abd\n"
+        },
+        {
+          "sha": "bfd7cf965b0d0553dabac2e9b8d9fa96e88de1c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T10:32:39-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/lantern-crossing\n"
         },
         {
           "sha": "b08ca459d42f7550df60c30c451d4652ceb29c5f",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T10:04:15-07:00",
           "message": "feat(motion): find the first meeting of translating boxes\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ff4b5af299058bd8209cdb65e0e4831d64a63abd",
+      "timestamp": "2026-12-30T17:36:15.894Z",
+      "commits": [
+        {
+          "sha": "ff4b5af299058bd8209cdb65e0e4831d64a63abd",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T17:30:10Z",
+          "message": "chore(release): set `package.json` to 1.413.0\n\n## [1.413.0](https://github.com/promptctl/cc-candybar/compare/v1.412.1...v1.413.0) (2026-12-30)\n\n### Features\n\n* **motion:** measure blocked footprints and wake cleared approaches ([#1400](https://github.com/promptctl/cc-candybar/issues/1400)) ([baa6cd3](https://github.com/promptctl/cc-candybar/commit/baa6cd355752ff42fe218f4eec60eef1be80f8b9))\n"
         }
       ]
     },
