@@ -54,7 +54,7 @@ function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
   return cdA === "wall" || cdB === "wall" || (abC * abD < 0 && cdA * cdB < 0);
 }
 
-export function* edges<P extends Place>(loop: readonly P[]) {
+function* edges<P extends Place>(loop: readonly P[]) {
   let a = loop.at(-1)!;
   for (const b of loop) {
     yield [a, b] as const;
@@ -151,6 +151,12 @@ export class Region<R extends symbol> implements Selection<R, "shape"> {
   }
 }
 
+// A consumer that needs all material walls need not recover them from
+// individual contour layouts. Their direction leaves material on the left.
+export function* rimEdges<R extends symbol>(region: Region<R>) {
+  for (const loop of region.contours) yield* edges(loop);
+}
+
 export function locate<R extends symbol>(
   region: Region<R>,
   at: Point<NoInfer<R>>,
@@ -175,17 +181,16 @@ export function boundaryNormal<R extends symbol>(
   const frame = region.representation;
   const p = capturePoint(frame, at);
   let first: readonly [Place, Place] | undefined;
-  for (const loop of region.contours)
-    for (const edge of edges(loop)) {
-      const [a, b] = edge;
-      if (!onWall(a, b, p)) continue;
-      if (!first) first = edge;
-      else if (turn(...first, a) || turn(...first, b))
-        return {
-          kind: "shared",
-          choices: [outward(frame, ...first), outward(frame, a, b)],
-        };
-    }
+  for (const edge of rimEdges(region)) {
+    const [a, b] = edge;
+    if (!onWall(a, b, p)) continue;
+    if (!first) first = edge;
+    else if (turn(...first, a) || turn(...first, b))
+      return {
+        kind: "shared",
+        choices: [outward(frame, ...first), outward(frame, a, b)],
+      };
+  }
   return first
     ? { kind: "unique", value: outward(frame, ...first) }
     : { kind: "missing" };

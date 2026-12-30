@@ -2,7 +2,7 @@ import { rootRatio, squaredLength } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { common, coordinates } from "./planar.js";
-import { edges, locate, type Region } from "./region.js";
+import { rimEdges, locate, type Region } from "./region.js";
 
 type Coordinates = ReturnType<typeof coordinates>;
 type Square = readonly [numerator: bigint, denominator: bigint];
@@ -38,12 +38,11 @@ export function signedDistance<R extends symbol>(
   if (where === "boundary") return 0;
   const p = coordinates(point);
   let best: Square | undefined;
-  for (const contour of region.contours)
-    for (const [a, b] of edges(contour)) {
-      const candidate = segmentSquare(p, coordinates(a), coordinates(b));
-      if (!best || candidate[0] * best[1] < best[0] * candidate[1])
-        best = candidate;
-    }
+  for (const [a, b] of rimEdges(region)) {
+    const candidate = segmentSquare(p, coordinates(a), coordinates(b));
+    if (!best || candidate[0] * best[1] < best[0] * candidate[1])
+      best = candidate;
+  }
   const distance = rootRatio(...best!);
   if (!(distance > 0) || !Number.isFinite(distance))
     throw new RangeError("unrepresentable rim distance");

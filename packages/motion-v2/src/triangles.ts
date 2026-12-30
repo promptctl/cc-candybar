@@ -1,15 +1,13 @@
 import type { Point } from "./description.js";
-import { edges, type Region } from "./region.js";
+import { rimEdges, type Region } from "./region.js";
 import { order, vertical, turn } from "./planar.js";
 
 type Column<S extends symbol> = Array<Point<S>>;
 const horizontal = (a: Point<symbol>, b: Point<symbol>) => order("x", a, b);
 const height = (a: Point<symbol>, b: Point<symbol>) => order("y", a, b);
-function stations<S extends symbol>(region: Region<S>) {
+function stations<S extends symbol>(corners: Column<S>) {
   const result: Array<Column<S>> = [];
-  for (const v of region.contours
-    .flat()
-    .sort((a, b) => horizontal(a, b) || height(a, b))) {
+  for (const v of corners.sort((a, b) => horizontal(a, b) || height(a, b))) {
     const last = result.at(-1);
     if (!last || horizontal(last[0]!, v)) result.push([v]);
     else last.push(v);
@@ -51,15 +49,16 @@ function below(a: Wall<symbol>, b: Wall<symbol>): number {
 // creates a vertical split. A faraway tooth need not split its neighbours.
 export function partition<S extends symbol>(region: Region<S>) {
   const walls: Array<Wall<S>> = [];
+  const corners: Column<S> = [];
   let orthogonal = true;
-  for (const loop of region.contours)
-    for (const [a, b] of edges(loop)) {
-      const sign = horizontal(a, b);
-      if (!sign) continue;
-      if (height(a, b)) orthogonal = false;
-      walls.push(sign < 0 ? [a, b] : [b, a]);
-    }
-  const columns = stations(region),
+  for (const [a, b] of rimEdges(region)) {
+    corners.push(a);
+    const sign = horizontal(a, b);
+    if (!sign) continue;
+    if (height(a, b)) orthogonal = false;
+    walls.push(sign < 0 ? [a, b] : [b, a]);
+  }
+  const columns = stations(corners),
     strips: Array<Strip<S>> = [];
   const latest = new Map<Wall<S>, Strip<S>>();
   for (let i = 1; i < columns.length; i++) {

@@ -1,6 +1,6 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { Region, contains, edges, winding } from "./region.js";
+import { Region, contains, rimEdges, winding } from "./region.js";
 import { turn, crossing, order } from "./planar.js";
 
 export interface CutEdge<S extends symbol> {
@@ -108,16 +108,15 @@ export function cut<S extends symbol>(
     if (!s) changes.set(start, (changes.get(start) ?? 0) - Number(positive));
     if (!t) changes.set(end, (changes.get(end) ?? 0) + Number(positive));
   }
-  for (const loop of region.contours)
-    for (const [p, q] of edges(loop)) {
-      const s = turn(a, b, p),
-        t = turn(a, b, q);
-      if (s * t < 0) {
-        const at = crossing(a, b, p, q);
-        wall(p, at, s, 0);
-        wall(at, q, 0, t);
-      } else wall(p, q, s, t);
-    }
+  for (const [p, q] of rimEdges(region)) {
+    const s = turn(a, b, p),
+      t = turn(a, b, q);
+    if (s * t < 0) {
+      const at = crossing(a, b, p, q);
+      wall(p, at, s, 0);
+      wall(at, q, 0, t);
+    } else wall(p, q, s, t);
+  }
   let balance = 0,
     previous: Point<S> | undefined;
 
