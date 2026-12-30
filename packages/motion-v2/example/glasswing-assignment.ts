@@ -66,6 +66,21 @@ class PackedRoster implements Roster {
     }
   }
 
+  findByKey(key: number) {
+    const index = this.keys.findIndex((candidate) => {
+      this.visited();
+      return candidate === key;
+    });
+    return this.endpoints[index];
+  }
+
+  findByEndpoint(identity: Identity<Stage>) {
+    return this.endpoints.find((endpoint) => {
+      this.visited();
+      return endpoint === identity;
+    });
+  }
+
   repack(offset: number) {
     const count = this.keys.length;
     const order = Array.from({ length: count }, (_, i) => (i + offset) % count);
@@ -85,6 +100,20 @@ interface Choice<W extends symbol> {
 }
 const byKey = (a: { readonly key: number }, b: { readonly key: number }) =>
   a.key - b.key;
+
+function reservedPiece<W extends symbol>(
+  reservation: Claim<W>,
+  seat: Slot<W, number>,
+) {
+  const opening = reservation.endpoints.find(
+    (end) => end.role === "seat" && end.exclusive,
+  );
+  if (opening?.endpoint === seat)
+    return reservation.endpoints.find(
+      (end) => end.role === "piece" && end.exclusive,
+    )?.endpoint;
+  return undefined;
+}
 
 export function chooseVacancies<W extends symbol>(
   pieces: Roster<W>,
@@ -128,15 +157,9 @@ export function currentAssignments<W extends symbol>(
       vacancies.push(seat);
       continue;
     }
-    const held = reservation.endpoints.find(
-      (end) => end.role === "piece" && end.exclusive,
-    );
-    const opening = reservation.endpoints.find(
-      (end) => end.role === "seat" && end.exclusive,
-    );
-    const piece = held && livePieces.get(held.endpoint);
-    if (piece && opening?.endpoint === endpoint)
-      choices.push({ seat, piece, owner: reservation.owner });
+    const held = reservedPiece(reservation, endpoint);
+    const piece = held && livePieces.get(held);
+    if (piece) choices.push({ seat, piece, owner: reservation.owner });
   }
   choices.sort((a, b) => byKey(a.seat, b.seat));
   return {
@@ -260,38 +283,40 @@ export function assignment(unrelated = 0) {
     return attempt;
   }
 
+  function ownedChoice(key: number) {
+    const owner = owned.get(key);
+    const seat = seats.findByKey(key);
+    if (seat && owner) {
+      const booking = lookup(seat);
+      const held = booking?.owner === owner && reservedPiece(booking, seat);
+      const piece = held && pieces.findByEndpoint(held);
+      if (piece) return { seat, piece, owner };
+    }
+    return undefined;
+  }
+
   function changePair(
     order: "withdraw first" | "withdraw last",
     conflict?: "seat" | "piece",
   ) {
-    const { choices } = census();
-    const left = choices.find(({ seat }) => seat.key === firstSeat);
-    const right = choices.find(({ seat }) => seat.key === secondSeat);
-    const leftOwner = owned.get(firstSeat);
-    const rightOwner = owned.get(secondSeat);
+    const left = ownedChoice(firstSeat);
+    const right = ownedChoice(secondSeat);
     const attempt = world.edit((draft) => {
-      if (
-        !left ||
-        !right ||
-        !leftOwner ||
-        !rightOwner ||
-        left.owner !== leftOwner ||
-        right.owner !== rightOwner
-      )
+      if (!left || !right)
         throw Error("Expected the two accepted authored assignments");
       if (order === "withdraw first") {
-        draft.withdraw(leftOwner);
-        draft.withdraw(rightOwner);
+        draft.withdraw(left.owner);
+        draft.withdraw(right.owner);
       }
-      const nextLeft = reserve(draft, right.piece.endpoint, left.seat.endpoint);
+      const nextLeft = reserve(draft, right.piece, left.seat);
       const nextRight = reserve(
         draft,
-        conflict === "piece" ? right.piece.endpoint : left.piece.endpoint,
-        conflict === "seat" ? left.seat.endpoint : right.seat.endpoint,
+        conflict === "piece" ? right.piece : left.piece,
+        conflict === "seat" ? left.seat : right.seat,
       );
       if (order === "withdraw last") {
-        draft.withdraw(rightOwner);
-        draft.withdraw(leftOwner);
+        draft.withdraw(right.owner);
+        draft.withdraw(left.owner);
       }
       return [nextLeft, nextRight] as const;
     });
@@ -320,20 +345,17 @@ export function assignment(unrelated = 0) {
     return attempt;
   }
 
-  function rebind() {
+  function checkpoint() {
     const saved = world.checkpoint(exact);
     if (!saved.accepted) return saved;
+    const snapshot = saved.result;
     const oldPieces = capture(pieces).reverse();
     const oldSeats = capture(seats).reverse();
     const oldSpares = [...spares].reverse();
     const oldClaims = [...owned].reverse();
-    result(world.dispose());
 
-    const attempt = restore(
-      saved.result,
-      stage,
-      exact.version,
-      (draft, pair) => {
+    function resume() {
+      const attempt = restore(snapshot, stage, exact.version, (draft, pair) => {
         const fresh = new Map<Identity<Stage>, Local<Member>>();
         const declare = ({ key, endpoint }: Row, description: symbol) => {
           const place = pair(
@@ -364,32 +386,35 @@ export function assignment(unrelated = 0) {
           ...freshSpares,
           ...freshClaims,
         ] as const;
-      },
-    );
-    if (!attempt.accepted) return attempt;
+      });
+      if (!attempt.accepted) return attempt;
 
-    const { world: next, bindings } = attempt.result;
-    const seatStart = oldPieces.length;
-    const spareStart = seatStart + oldSeats.length;
-    const claimStart = spareStart + oldSpares.length;
-    // All declarations before the claims in the returned bindings are slots.
-    const members = bindings.slice(0, claimStart) as readonly Member[];
-    pieces = packPieces(
-      oldPieces.map(({ key }, i) => ({ key, endpoint: members[i]! })),
-    );
-    seats = packSeats(
-      oldSeats.map(({ key }, i) => ({
-        key,
-        endpoint: members[seatStart + i]!,
-      })),
-    );
-    spares = members.slice(spareStart);
-    owned = new Map(
-      oldClaims.map(([key], i) => [key, bindings[claimStart + i]!]),
-    );
-    restoredClaims += owned.size;
-    world = next;
-    return attempt;
+      const { world: next, bindings } = attempt.result;
+      const seatStart = oldPieces.length;
+      const spareStart = seatStart + oldSeats.length;
+      const claimStart = spareStart + oldSpares.length;
+      // All declarations before the claims in the returned bindings are slots.
+      const members = bindings.slice(0, claimStart) as readonly Member[];
+      pieces = packPieces(
+        oldPieces.map(({ key }, i) => ({ key, endpoint: members[i]! })),
+      );
+      seats = packSeats(
+        oldSeats.map(({ key }, i) => ({
+          key,
+          endpoint: members[seatStart + i]!,
+        })),
+      );
+      spares = members.slice(spareStart);
+      owned = new Map(
+        oldClaims.map(([key], i) => [key, bindings[claimStart + i]!]),
+      );
+      restoredClaims += owned.size;
+      const previous = world;
+      world = next;
+      previous.dispose();
+      return attempt;
+    }
+    return { ...saved, result: resume };
   }
 
   return {
@@ -419,7 +444,11 @@ export function assignment(unrelated = 0) {
     tryConflict: (end: "seat" | "piece" = "seat") =>
       changePair("withdraw first", end),
     removeSeat,
-    restore: rebind,
+    checkpoint,
+    restore() {
+      const saved = checkpoint();
+      return saved.accepted ? saved.result() : saved;
+    },
     dispose: () => world.dispose(),
   };
 }

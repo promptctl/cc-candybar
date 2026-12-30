@@ -108,6 +108,7 @@ for (const [unrelated, preference, watch] of [
 
   const left = acceptedBySeat.get(27)!;
   const right = acceptedBySeat.get(31)!;
+  const beforeRefusal = trial.work();
   const doubleSeat = trial.tryConflict("seat");
   const doublePiece = trial.tryConflict("piece");
   const withdraw = trial.world.withdraw(left.seat.endpoint);
@@ -122,9 +123,12 @@ for (const [unrelated, preference, watch] of [
     withdraw.cause !== "required endpoint"
   )
     throw Error("one endpoint failed to enforce its capacity");
+  same(trial.work().claimReads - beforeRefusal.claimReads, 4);
   same(trial.read(), filled);
 
+  const beforeSwap = trial.work();
   result(trial.swap(unrelated ? "withdraw last" : "withdraw first"));
+  same(trial.work().claimReads - beforeSwap.claimReads, 2);
   const swapped = trial.read();
   same(swapped.surplus, filled.surplus);
   same(
@@ -134,7 +138,9 @@ for (const [unrelated, preference, watch] of [
   const displaced = trial.census().choices;
   const oldOrder = Array.from(trial.rosters.seats.visit(), ({ key }) => key);
   const previousWorld = trial.world;
-  const chapter = result(trial.restore());
+  const resume = result(trial.checkpoint());
+  result(trial.dispose());
+  const chapter = result(resume());
   same(trial.read(), swapped);
   same(
     Array.from(trial.rosters.seats.visit(), ({ key }) => key),
@@ -165,6 +171,31 @@ for (const [unrelated, preference, watch] of [
   if (stale.accepted || stale.cause !== "inactive endpoint")
     throw Error("the old seat followed its reused description");
   same(result(trial.world.claimAt(replacement)), undefined);
+  result(trial.dispose());
+}
+
+{
+  const trial = assignment();
+  result(trial.fill("lowest"));
+  const original = trial.world;
+  const extra = result(
+    original.install({ id: Symbol("Separate owner"), initial: 8 }),
+  );
+  const before = trial.read();
+  const refused = trial.restore();
+  if (
+    refused.accepted ||
+    refused.cause !== "continuation unavailable" ||
+    trial.world !== original
+  )
+    throw Error("an incomplete continuation replaced the live world");
+  same(trial.read(), before);
+  same(result(original.read(extra)), 8);
+  result(original.withdraw(extra));
+  result(trial.restore());
+  same(trial.read().pairs, before.pairs);
+  if (trial.world === original || original.read(extra).accepted)
+    throw Error("a valid continuation did not retire the previous world");
   result(trial.dispose());
 }
 
