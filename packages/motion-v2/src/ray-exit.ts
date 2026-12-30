@@ -1,4 +1,4 @@
-import { components, fraction, squaredLength } from "./binary.js";
+import { compareRatios, components, fraction, squaredLength, type Ratio } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { constructed, coordinates, halfOpenCrossing } from "./planar.js";
@@ -12,7 +12,7 @@ import {
   type RimPoint,
 } from "./region.js";
 
-type Parameter = readonly [numerator: bigint, denominator: bigint];
+type Parameter = Ratio;
 type Direction = readonly [x: number, y: number];
 
 // Positive denominators keep event ordering and forward reach in the
@@ -20,11 +20,6 @@ type Direction = readonly [x: number, y: number];
 function parameter(n: bigint, d: bigint): Parameter {
   return d > 0n ? [n, d] : [-n, -d];
 }
-function compare(a: Parameter, b: Parameter) {
-  const change = a[0] * b[1] - b[0] * a[1];
-  return change < 0n ? -1 : change > 0n ? 1 : 0;
-}
-
 export interface MaterialExit<S extends symbol> {
   readonly distance: number;
   readonly point: RimPoint<S>;
@@ -94,7 +89,7 @@ function* encounters<S extends symbol>(
     if (!a.across && !b.across) {
       const p = parameter(a.along, a.scale),
         q = parameter(b.along, b.scale);
-      const [lo, hi] = compare(p, q) < 0 ? [p, q] : [q, p];
+      const [lo, hi] = compareRatios(p, q) < 0 ? [p, q] : [q, p];
       yield { kind: "start run", at: lo, edge };
       yield { kind: "end run", at: hi, edge };
       continue;
@@ -113,7 +108,7 @@ function* encounters<S extends symbol>(
 function* coincident<S extends symbol>(events: ReadonlyArray<Event<S>>) {
   let group: [Event<S>, ...Array<Event<S>>] | undefined;
   for (const item of events) {
-    if (group && compare(group[0].at, item.at) === 0) {
+    if (group && compareRatios(group[0].at, item.at) === 0) {
       group.push(item);
     } else {
       if (group) yield group;
@@ -137,7 +132,7 @@ export function firstExit<S extends symbol>(
   const events: Array<Event<S>> = [];
   for (const event of encounters(region, query.project))
     if (query.reaches(event.at)) events.push(event);
-  events.sort((a, b) => compare(a.at, b.at));
+  events.sort((a, b) => compareRatios(a.at, b.at));
   let material = true;
   let onRim = 0;
   for (const group of coincident(events)) {

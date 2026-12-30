@@ -1,4 +1,10 @@
-import { components, fraction, ratio } from "./binary.js";
+import {
+  compareRatios,
+  components,
+  fraction,
+  ratio,
+  type Ratio,
+} from "./binary.js";
 import { inUnit, type Point, type Step } from "./description.js";
 import { captureWorldPoint, type LocalFrame } from "./physical-point.js";
 import { common, constructed, coordinates } from "./planar.js";
@@ -32,7 +38,7 @@ export type Encounter<A extends symbol, B extends symbol> =
   | Meeting<A, B, "entry">
   | Meeting<A, B, "touch">;
 
-type Time = readonly [numerator: bigint, denominator: bigint];
+type Time = Ratio;
 
 interface Axis {
   readonly offset: bigint;
@@ -116,11 +122,6 @@ function span({ offset, speed, a, b }: Axis): Span | undefined {
   };
 }
 
-function compare([a, b]: Time, [c, d]: Time) {
-  const order = a * d - c * b;
-  return order < 0n ? -1 : order > 0n ? 1 : 0;
-}
-
 function initiallyInside(window: Span) {
   return (
     window.kind === "inside" ||
@@ -159,11 +160,11 @@ export function firstEncounter<const A extends symbol, const B extends symbol>(
   let until: Time | undefined;
   for (const window of [x, y]) {
     if (window.kind !== "crosses") continue;
-    if (compare(window.enter, at) > 0) at = window.enter;
-    if (!until || compare(window.leave, until) < 0) until = window.leave;
+    if (compareRatios(window.enter, at) > 0) at = window.enter;
+    if (!until || compareRatios(window.leave, until) < 0) until = window.leave;
   }
-  const order = until ? compare(at, until) : -1;
-  if (order > 0 || compare(at, reach) > 0) return { kind: "miss" };
+  const order = until ? compareRatios(at, until) : -1;
+  if (order > 0 || compareRatios(at, reach) > 0) return { kind: "miss" };
   const kind =
     order < 0 && x.kind !== "edge" && y.kind !== "edge" ? "entry" : "touch";
   const [ax, bx] = middle(path.x, at);

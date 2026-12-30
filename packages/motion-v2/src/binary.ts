@@ -12,7 +12,15 @@ function integer(n: number, shift: number) {
     own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
   return BigInt(mantissa) << BigInt(shift - own);
 }
-export function fraction(n: number) {
+export type Ratio = readonly [numerator: bigint, denominator: bigint];
+
+// Keep representable output separate from exact ordering. Both
+// denominators are positive.
+export function compareRatios([a, b]: Ratio, [c, d]: Ratio) {
+  const change = a * d - c * b;
+  return change < 0n ? -1 : change > 0n ? 1 : 0;
+}
+export function fraction(n: number): Ratio {
   if (!Number.isFinite(n)) throw RangeError("expected a finite factor");
   const shift = bits(n);
   return [integer(n, shift), 1n << BigInt(shift)] as const;
