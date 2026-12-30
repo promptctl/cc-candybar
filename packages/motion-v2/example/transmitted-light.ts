@@ -3,6 +3,7 @@ import {
   createTimedWorld,
   reflectAt,
   transmit,
+  type Location,
   type Quantity,
   type Sample,
 } from "@promptctl/candymotion";
@@ -105,6 +106,43 @@ function packedRows(order: readonly Band[], values: Rates): BandRows {
     },
   };
 }
+type BandTable = Readonly<Record<Band, Quantity<"1/m">>>;
+function captureBands(source: BandRows): BandTable {
+  function take(band: Band) {
+    const { unit, value } = source.absorption(band);
+    if (unit !== "1/m" || !Number.isFinite(value) || value < 0)
+      throw RangeError("expected a finite nonnegative coefficient in 1/m");
+    return Object.freeze({ unit, value });
+  }
+  return Object.freeze({
+    [clear]: take(clear),
+    [amber]: take(amber),
+    [blue]: take(blue),
+  });
+}
+
+function coating(initial: BandRows): Location<BandTable, BandRows> {
+  let accepted = captureBands(initial);
+  return {
+    read: () => accepted,
+    retain() {
+      const snapshot = accepted;
+      return () => snapshot;
+    },
+    prepare(rows) {
+      const proposed = captureBands(rows);
+      return {
+        read: () => proposed,
+        publish() {
+          accepted = proposed;
+          return undefined;
+        },
+      };
+    },
+    retire: () => undefined,
+  };
+}
+
 function capturePath({ unit, value }: Quantity<"m">) {
   if (unit !== "m" || !Number.isFinite(value) || value < 0)
     throw RangeError("expected a supplied nonnegative path in m");
@@ -130,10 +168,7 @@ const interior = result(
   ),
 );
 const coefficients = result(
-  world.install(
-    { id: Symbol("Actual band rows"), initial: recordRows(originalRates) },
-    (rows) => rows,
-  ),
+  world.admit(() => coating(recordRows(originalRates))),
 );
 const camera = result(
   world.install({ id: Symbol("Camera exposure"), initial: 0 }),
@@ -155,14 +190,7 @@ const watches = bands.map((band) =>
       [
         insideDistance,
         beamEntry,
-        accepted(
-          coefficients,
-          (rows) => {
-            const { unit, value } = rows.absorption(band);
-            return Object.freeze({ unit, value });
-          },
-          sameQuantity,
-        ),
+        accepted(coefficients, (table) => table[band], sameQuantity),
       ],
       (length, entry, coefficient) => {
         work.set(band, (work.get(band) ?? 0) + 1);
@@ -277,6 +305,48 @@ check(
   "a passive meter requested physical work",
 );
 meters([8, 8, 8], [3, 4, 3]);
+// A changing packed author can reuse its coefficient loan after admission.
+const authorRates = { ...originalRates };
+const loan = { unit: "1/m" as const, value: 0 };
+let authorSelections = 0;
+const provider: BandRows = {
+  absorption(band) {
+    authorSelections++;
+    loan.value = authorRates[band];
+    return loan;
+  },
+};
+result(world.set(coefficients, provider));
+const selectedRevision = world.revision;
+const afterFirstCapture = authorSelections;
+check(afterFirstCapture === 3, "expected one captured reading per band");
+meters([8, 8, 8], [3, 4, 3]);
+authorRates[amber] = 0;
+check(world.revision === selectedRevision, "a provider edit published itself");
+result(world.set(distance, one));
+check(
+  authorSelections === afterFirstCapture,
+  "the path edit re-read authored rows",
+);
+meters([8, 4, 2], [4, 5, 4]);
+result(world.set(coefficients, provider));
+check(
+  authorSelections === 2 * afterFirstCapture,
+  "the rate edit did not capture the band rows",
+);
+meters([8, 8, 2], [4, 6, 4]);
+const stableBand = meter(amber);
+const stableRevision = world.revision;
+authorRates[amber] = -1;
+check(
+  !world.set(coefficients, provider).accepted,
+  "invalid absorption was installed",
+);
+check(
+  world.revision === stableRevision && meter(amber) === stableBand,
+  "invalid absorption replaced published state",
+);
+
 check(
   [...watches, view].every((watch) => !watch.failure),
   "lost an installed observer",
