@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a43a64ed8b98073bfa2b0d392b82c41b8003b2f3",
-      "timestamp": "2026-12-30T21:55:08.121Z",
+      "sha": "44ec393e686417dcc63e3dd661a107632c25397c",
+      "timestamp": "2026-12-30T22:04:49.080Z",
       "commits": [
         {
-          "sha": "a43a64ed8b98073bfa2b0d392b82c41b8003b2f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T14:51:55-07:00",
-          "message": "feat(motion): Accumulate confirmed wear on a named bond (#1411)\n\n* feat(motion): accumulate confirmed wear on a named bond\n\n* refactor(motion): capture the nominated force at the wear boundary\n\n* Publish the tap receipt alongside the authored wear reading\n\n* Retain the selected wear history before evaluating a tap"
+          "sha": "44ec393e686417dcc63e3dd661a107632c25397c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T22:01:09Z",
+          "message": "chore(release): set `package.json` to 1.423.0\n\n## [1.423.0](https://github.com/promptctl/cc-candybar/compare/v1.422.0...v1.423.0) (2026-12-30)\n\n### Features\n\n* **motion:** Accumulate confirmed wear on a named bond ([#1411](https://github.com/promptctl/cc-candybar/issues/1411)) ([a43a64e](https://github.com/promptctl/cc-candybar/commit/a43a64ed8b98073bfa2b0d392b82c41b8003b2f3))\n"
         }
       ]
     },
