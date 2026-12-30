@@ -22,18 +22,28 @@ import {
   type Follow,
 } from "./connection.js";
 import { ownedOutput } from "./owned-output.js";
-import { Roster, type BodyId, type Plate } from "./roster.js";
+import { Roster, type BodyId, type Plate, type Profile } from "./roster.js";
 import { plateCollider, collision } from "./profile.js";
 import type { Separation } from "./separation.js";
 import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
 import { plateFrame } from "./placement.js";
+import { firstEncounter } from "./encounter.js";
+import {
+  Reception,
+  captureReception,
+  inward,
+  witness,
+  type ReceptionResult,
+} from "./reception.js";
 import { halfExtents, type BoxDimensions, type BoxShape } from "./box.js";
 import { finite, positive, inertial } from "./native.js";
 import { whole } from "./output.js";
-import type { Evolution } from "./evolution.js";
+import { exchange, type Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
-import type { Receiver, Step } from "./description.js";
+import type { Interval, Receiver, Step } from "./description.js";
+import { externalInput } from "./access.js";
+import { throughViews } from "./contribution.js";
 import type {
   Local,
   Reading,
@@ -50,6 +60,7 @@ import {
   mutations,
   type Mutations,
   type Branch,
+  type Program,
 } from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
 
@@ -142,8 +153,21 @@ export interface Frame<S extends symbol = symbol> {
 // A consequence may submit to a freshly admitted child before its roster
 // is published. Resolve both identity and the material from that frame.
 const plateOf = Symbol("carrier material");
+const receptionBody = Symbol("reception body");
+const received = Symbol("reception result");
+interface ReceptionBody {
+  readonly handle: number;
+  readonly shape: BoxShape;
+}
+interface Received {
+  readonly request: Reception;
+  readonly result: ReceptionResult;
+}
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly [plateOf]: (id: BodyId) => Plate | undefined;
+  readonly [receptionBody]: (id: BodyId) => ReceptionBody | undefined;
+  readonly [received]?: Received;
+  readonly reception: (request: Reception) => ReceptionResult<S> | undefined;
   readonly canReceive: (id: symbol, source?: Region<symbol>) => boolean;
   readonly participated: (id: symbol) => boolean;
   readonly connection: (key: symbol) => Connection<S> | undefined;
@@ -161,6 +185,7 @@ interface Observation {
   readonly contacts?: readonly Contact[];
   readonly applied?: ReadonlySet<Actuation>;
   readonly participants?: Roster;
+  readonly reception?: Received;
 }
 function poseOf({ moving, still }: Configuration, id: symbol) {
   return moving.get(id) ?? still.get(id);
@@ -168,12 +193,20 @@ function poseOf({ moving, still }: Configuration, id: symbol) {
 const noActuation = () => false;
 function frame(
   state: Configuration,
-  { contacts = quiet, applied, participants }: Observation = {},
+  { contacts = quiet, applied, participants, reception }: Observation = {},
 ) {
   const { moving, still, bodies, links } = state;
   const value: AssemblyFrame = Object.freeze({
     member: bodies.member,
     [plateOf]: bodies.plate,
+    [receptionBody]: (id: BodyId) => {
+      const body = bodies.get(id);
+      if (body?.dynamic && body.profile?.kind === "box")
+        return { handle: body.handle, shape: body.profile };
+    },
+    [received]: reception,
+    reception: (request: Reception) =>
+      reception?.request === request ? reception.result : undefined,
     canReceive: bodies.canReceive,
     participated: participants?.has ?? noActuation,
     connection: links.connection,
@@ -192,13 +225,17 @@ function speedRange(x: number, y: number, spin: number) {
 }
 
 const empty: Loads = [];
+function push(
+  body: R.RigidBody,
+  impulse: NonNullable<Loads[number]["impulse"]>,
+) {
+  body.applyImpulse(impulse, true);
+  body.applyTorqueImpulse(impulse.moment, true);
+}
 function integrate(world: R.World, loads: Loads, events?: R.EventQueue) {
   for (const { handle, impulse, force } of loads) {
     const body = world.getRigidBody(handle);
-    if (impulse) {
-      body.applyImpulse(impulse, true);
-      body.applyTorqueImpulse(impulse.moment, true);
-    }
+    if (impulse) push(body, impulse);
     // The next native step can reset an infinite velocity to zero.
     const { vx, vy, spin } = velocity(body);
     speedRange(vx, vy, spin);
@@ -226,10 +263,16 @@ function integrate(world: R.World, loads: Loads, events?: R.EventQueue) {
 }
 
 function cuboid(rapier: Native, box: BoxDimensions, motion: Box["motion"]) {
-  const [width, height] = halfExtents(box);
-  const shape = rapier.ColliderDesc.cuboid(positive(width), positive(height));
-  if (motion.kind === "dynamic") shape.setDensity(positive(motion.density));
-  return shape;
+  const [halfWidth, halfHeight] = halfExtents(box);
+  const collider = rapier.ColliderDesc.cuboid(
+    positive(halfWidth),
+    positive(halfHeight),
+  );
+  if (motion.kind === "dynamic") collider.setDensity(positive(motion.density));
+  return {
+    collider,
+    profile: Object.freeze({ kind: "box", halfWidth, halfHeight } as const),
+  };
 }
 
 // Membership edits use a private native copy. Ordinary steps share the
@@ -258,7 +301,7 @@ function populate(
       spec: Pick<Box, "id" | "motion" | "x" | "y">,
       angle: number,
       shape: R.ColliderDesc,
-      plate?: Plate,
+      profile?: Profile,
     ) {
       const { id: key, x, y, motion } = spec;
       const desc =
@@ -274,7 +317,7 @@ function populate(
         inertial(body.principalInertia());
       }
       const dynamic = motion.kind === "dynamic";
-      const live = bodies.add({ key, handle: body.handle, dynamic, plate });
+      const live = bodies.add({ key, handle: body.handle, dynamic, profile });
       const poses = dynamic ? current.moving : current.still;
       poses.set(live, sample(live, body));
     },
@@ -380,12 +423,15 @@ function insert(
   } = body;
   const surface = { friction, restitution, sensor };
   const spec = { id, x, y, motion };
-  if (shape.kind === "box")
+  if (shape.kind === "box") {
+    const { collider, profile } = cuboid(rapier, shape, motion);
     return draft.add(
       spec,
       angle,
-      configured(rapier, cuboid(rapier, shape, motion), surface),
+      configured(rapier, collider, surface),
+      profile,
     );
+  }
   if (shape.kind !== "plate") throw Error("unsupported shape");
   const { region, metresPerUnit } = shape;
   if (motion.kind === "fixed") {
@@ -395,7 +441,7 @@ function insert(
     return draft.add(spec, angle, configured(rapier, desc, surface));
   }
   const plate = { ...surface, region, metresPerUnit, density: motion.density };
-  draft.add(spec, angle, dynamicPlate(rapier, plate), plate);
+  draft.add(spec, angle, dynamicPlate(rapier, plate), { kind: "plate", plate });
 }
 
 // A carrier's geometry and material cannot change under the same live
@@ -428,7 +474,7 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
         },
         angle,
         desc,
-        plate,
+        { kind: "plate", plate },
       );
     }
   };
@@ -583,9 +629,216 @@ function readPoses(
   return { moving, still, bodies: current.bodies, links: current.links };
 }
 
+type AssemblyCommand = AssemblyInput | Reception;
+type Batch = ReturnType<typeof combine> & { readonly request?: Reception };
+
+function receptionEnds(request: Reception, current: AssemblyFrame) {
+  if (current.connection(request.action.key))
+    throw RangeError("occupied reception connection key");
+  function select(id: BodyId) {
+    const body = current[receptionBody](id);
+    const pose = current.get(id);
+    if (!body || !pose || pose.angle !== 0 || pose.spin !== 0)
+      throw RangeError("expected a live translating box");
+    return { id, ...body };
+  }
+  return { a: select(request.parcel), b: select(request.pickup) };
+}
+
+function translation(end: ReturnType<typeof receptionEnds>["a"], pose: Pose) {
+  return {
+    id: end.id,
+    shape: end.shape,
+    at: { frame: "world" as const, x: pose.x, y: pose.y },
+    velocity: {
+      frame: "world" as const,
+      xPerSecond: pose.vx,
+      yPerSecond: pose.vy,
+    },
+  };
+}
+
+interface ObservedAssembly {
+  readonly configuration: Configuration;
+  readonly contacts: readonly Contact[];
+  readonly reception?: Received;
+}
+
+function played(
+  rapier: Fork | undefined,
+  active: AssemblyState,
+  input: Batch | undefined,
+  interval: Interval,
+  events: R.EventQueue | undefined,
+  prepare: Parameters<typeof consequence>[3],
+  program: Program<Loads>,
+) {
+  const pushes = input?.pushes ?? empty;
+  const request = input?.request;
+  let contacts = quiet;
+  let links = active.links;
+  let reception: Received | undefined;
+  let finishReception:
+    | ((changes: Mutations, state: Configuration) => Configuration)
+    | undefined;
+  function run(step: Step, loads: Loads, offset = step) {
+    program.advance(seconds(step), loads, events);
+    if (events) {
+      const hits = records(
+        program.world,
+        events,
+        active.bodies,
+        interval,
+        offset,
+      );
+      if (hits.length)
+        contacts = contacts.length ? [...contacts, ...hits] : hits;
+    }
+  }
+  if (!rapier || !request) run(interval.step, pushes);
+  else {
+    const ends = receptionEnds(request, active.value);
+    const first = program.world.getRigidBody(ends.a.handle);
+    const second = program.world.getRigidBody(ends.b.handle);
+    // The forecast sees the impulses this attempt actually admitted.
+    const forces: Loads = pushes.flatMap(({ handle, force }) =>
+      force ? [{ handle, force }] : [],
+    );
+    if (pushes.length)
+      program.local((world) => {
+        for (const { handle, impulse } of pushes)
+          if (impulse) {
+            const body = world.getRigidBody(handle);
+            push(body, impulse);
+            const { vx, vy, spin } = velocity(body);
+            speedRange(vx, vy, spin);
+          }
+      });
+    const left = sample(ends.a.id, first);
+    const right = sample(ends.b.id, second);
+    const hit =
+      left.spin || right.spin
+        ? undefined
+        : firstEncounter(
+            translation(ends.a, left),
+            translation(ends.b, right),
+            interval.step,
+          );
+    function accepted(result: ReceptionResult): Received {
+      return Object.freeze({
+        request: request!,
+        result: Object.freeze(result),
+      });
+    }
+    if (hit?.kind !== "entry") {
+      run(interval.step, forces);
+      reception = accepted({
+        kind: "none",
+        steps: Object.freeze([interval.step]),
+      });
+    } else {
+      const rest: Step = Object.freeze({
+        unit: "simulation ms",
+        value: interval.step.value - hit.time.value,
+      });
+      const steps = Object.freeze(
+        [hit.time, rest].filter((step) => step.value > 0),
+      );
+      if (hit.time.value > 0) run(hit.time, forces);
+      const a = sample(ends.a.id, first);
+      const b = sample(ends.b.id, second);
+      const actual = witness({ time: hit.time, a: hit.a, b: hit.b }, a, b);
+      // [LAW:single-enforcer] Only an actual inward meeting of the two
+      // evolved points can install a link. The forecast supplies the time.
+      if (
+        actual.separation <= 2e-5 &&
+        inward(actual, ends.a.shape, ends.b.shape)
+      ) {
+        const { key, contacts } = request.action;
+        function latch(
+          changes: Mutations,
+          state: Configuration,
+        ): Configuration {
+          const connect = state.links.fasten(
+            {
+              kind: "fasten",
+              key,
+              contacts,
+              a: actual.a,
+              b: actual.b,
+              angle: b.angle - a.angle,
+            },
+            state.bodies,
+            rapier!.JointData,
+          );
+          const next = connect(changes);
+          reception = accepted({
+            kind: "latched",
+            witness: actual,
+            steps,
+            connection: next.connection(key)!,
+          });
+          return { ...state, links: next };
+        }
+        // An endpoint joint still has its native island edit waiting for
+        // the next advance. Reuse the existing end-edit checkpoint.
+        if (rest.value > 0) links = latch(program, active).links;
+        else finishReception = latch;
+      } else reception = accepted({ kind: "miss", witness: actual, steps });
+      if (rest.value > 0) run(rest, forces, interval.step);
+    }
+  }
+  const configuration = observe({ ...active, links }, program.world, pushes);
+  const reading: ObservedAssembly = { configuration, contacts, reception };
+  const finishTopology =
+    rapier && (input?.releases || input?.splits)
+      ? consequence(rapier, { ...active, links }, input, prepare)
+      : undefined;
+  const finish =
+    finishTopology || finishReception
+      ? (changes: Mutations, solved: ObservedAssembly): ObservedAssembly => {
+          let configuration = finishTopology
+            ? finishTopology(changes, solved.configuration)
+            : solved.configuration;
+          if (finishReception)
+            configuration = finishReception(changes, configuration);
+          return { configuration, contacts: solved.contacts, reception };
+        }
+      : undefined;
+  return { reading, finish };
+}
+
+function mechanicalExchanges(frame: AssemblyFrame) {
+  const contacts = reactions(frame);
+  const accepted = frame[received];
+  if (accepted?.result.kind !== "latched") return contacts;
+  const { request, result } = accepted;
+  const evidence = exchange(
+    request.parcel,
+    request.pickup,
+    "latch",
+    result,
+    (value) => value,
+  );
+  const position = frame.contacts.filter(
+    (hit) =>
+      hit.kind === "solved" && hit.offset.value <= result.witness.time.value,
+  ).length;
+  return [
+    ...contacts.slice(0, position),
+    evidence,
+    ...contacts.slice(position),
+  ];
+}
+
 // Only installed state belongs to the live participant. Keep the assembly
 // inputs (including the author's scene and the draft) out of its scope.
-function participant<Kick extends AssemblyInput>(rapier?: Fork) {
+const receptionSlot = Symbol("one reception in this solve");
+
+function participant<Kick extends AssemblyCommand>(
+  rapier?: Fork,
+  acceptsReception = false,
+) {
   let engine: Engine;
   let events: R.EventQueue | undefined;
   const output = ownedOutput(() => engine.current.value);
@@ -650,31 +903,51 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
     (compiled ??= new WeakMap()).set(split, apply);
     return apply;
   }
-  type Batch = ReturnType<typeof combine>;
   const receiver: Receiver<Kick, Batch, readonly [AssemblyFrame]> = {
     submissionKey: rapier
       ? (input) =>
-          Actuation.is(input)
-            ? input.end?.kind === "separate"
-              ? input.force.target.id
-              : (input.release?.id ?? input)
-            : undefined
+          Reception.is(input)
+            ? receptionSlot
+            : Actuation.is(input)
+              ? input.end?.kind === "separate"
+                ? input.force.target.id
+                : (input.release?.id ?? input)
+              : undefined
       : undefined,
     validateSubmission: {
       output: 0,
       check(kick, current) {
+        if (Reception.is(kick)) {
+          if (!acceptsReception)
+            throw RangeError("expected a load on this inlet");
+          receptionEnds(kick, current);
+          return;
+        }
         const { split } = command(kick, current, rapier && current.connection);
         if (split) prepare(split, current);
       },
     },
     receive(batch) {
       const current = engine.current.value;
-      return combine(
-        batch,
-        current,
-        rapier && current.connection,
-        engine.current.bodies,
-      );
+      const loads: AssemblyInput[] = [];
+      let request: Reception | undefined;
+      for (const kick of batch) {
+        if (Reception.is(kick)) {
+          if (request || !acceptsReception)
+            throw RangeError("conflicting reception");
+          receptionEnds(kick, current);
+          request = kick;
+        } else loads.push(kick);
+      }
+      return {
+        ...combine(
+          loads,
+          current,
+          rapier && current.connection,
+          engine.current.bodies,
+        ),
+        request,
+      };
     },
   };
   const rule: Evolution<
@@ -688,32 +961,18 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
       return seconds(step) > 0;
     },
     evolve(prior, input, interval) {
-      const pushes = input?.pushes ?? empty;
       if (rapier) events ??= new rapier.EventQueue(true);
-      const finish =
-        rapier && (input?.releases || input?.splits)
-          ? consequence(rapier, engine.current, input, prepare)
-          : undefined;
-      // Measure on the participants that just solved. Build a public
-      // frame only once the end-of-interval membership is known.
       const active = engine.current;
-      let contacts: readonly Contact[] = quiet;
-      const outcome = engine.simulation.step(
-        seconds(interval.step),
-        pushes,
-        (world) => {
-          if (events)
-            contacts = records(world, events, active.bodies, interval);
-          return observe(active, world, pushes);
-        },
-        events,
-        finish,
+      const outcome = engine.simulation.step((program) =>
+        played(rapier, active, input, interval, events, prepare, program),
       );
       if (outcome.kind === "lost state") return outcome;
-      const proposed = frame(outcome.reading, {
+      const { configuration, contacts, reception } = outcome.reading;
+      const proposed = frame(configuration, {
         contacts,
         participants: active.bodies,
         applied: input?.applied,
+        reception,
       });
       return {
         next: prior,
@@ -725,7 +984,7 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
         ] as const,
         occurrences: contactEvents(proposed.value.contacts),
         needs:
-          proposed.moving.size || finish
+          proposed.moving.size || input?.releases || input?.splits
             ? [{ kind: "advance" as const, cause: "motion" }]
             : [],
       };
@@ -748,7 +1007,8 @@ export function boxes<W extends symbol>(
       create(rapier, scene.gravity, (draft) => {
         for (const box of scene.bodies) {
           const { id, x, y, motion } = box;
-          draft.add({ id, x, y, motion }, 0, cuboid(rapier, box, motion));
+          const { collider, profile } = cuboid(rapier, box, motion);
+          draft.add({ id, x, y, motion }, 0, collider, profile);
         }
       }),
     ),
@@ -757,23 +1017,16 @@ export function boxes<W extends symbol>(
   return [state, owner];
 }
 
-export function assembly<W extends symbol, const S extends symbol = symbol>(
-  draft: Pick<TimedEdit<W>, "admit" | "receive">,
-  rapier: Fork,
-  scene: Assembly<S>,
-): readonly [
-  Local<Reference<W, AssemblyFrame<S>, BodyEdit<S>>>,
-  Local<Receiving<W, AssemblyInput> & Events<W, Contact["kind"]>>,
-];
-export function assembly<W extends symbol>(
+function admittedAssembly<W extends symbol, Kick extends AssemblyCommand>(
   draft: Pick<TimedEdit<W>, "admit" | "receive">,
   rapier: Fork,
   scene: Assembly,
-): readonly [
-  Local<Reference<W, AssemblyFrame, BodyEdit>>,
-  Local<Receiving<W, AssemblyInput> & Events<W, Contact["kind"]>>,
-] {
-  const { install, rule, receiver } = participant<AssemblyInput>(rapier);
+  acceptsReception: boolean,
+) {
+  const { install, rule, receiver } = participant<Kick>(
+    rapier,
+    acceptsReception,
+  );
   const state = draft.admit(() =>
     install(
       create(rapier, scene.gravity, (draft, world) => {
@@ -793,8 +1046,64 @@ export function assembly<W extends symbol>(
   );
   const bodies = whole(state, (a, b) => a.get === b.get, {
     has: (frame, id) => frame.participated(id),
-    exchanges: reactions,
+    exchanges: mechanicalExchanges,
   });
-  const owner = draft.receive([bodies], receiver, rule);
-  return [state, owner];
+  const owner = draft.receive(
+    [bodies],
+    acceptsReception ? throughViews(receiver) : receiver,
+    rule,
+  );
+  return [state, owner] as const;
+}
+
+export function assembly<W extends symbol, const S extends symbol = symbol>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Fork,
+  scene: Assembly<S>,
+): readonly [
+  Local<Reference<W, AssemblyFrame<S>, BodyEdit<S>>>,
+  Local<Receiving<W, AssemblyInput> & Events<W, Contact["kind"]>>,
+];
+export function assembly<W extends symbol>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Fork,
+  scene: Assembly,
+) {
+  return admittedAssembly<W, AssemblyInput>(draft, rapier, scene, false);
+}
+
+export function assemblyWithReception<
+  W extends symbol,
+  const S extends symbol = symbol,
+>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Fork,
+  scene: Assembly<S>,
+): readonly [
+  Local<Reference<W, AssemblyFrame<S>, BodyEdit<S>>>,
+  Local<Receiving<W, AssemblyInput>>,
+  Local<Receiving<W, Reception<S>>>,
+  Local<Events<W, Contact["kind"]> & Lifetime<W>>,
+];
+export function assemblyWithReception<W extends symbol>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Fork,
+  scene: Assembly,
+) {
+  const [state, owner] = admittedAssembly<W, AssemblyCommand>(
+    draft,
+    rapier,
+    scene,
+    true,
+  );
+  // [LAW:decomposition] The independently supplied input policies share
+  // one inbox and one solve without acquiring each other's authority.
+  const loads = externalInput(owner, (load: AssemblyInput) => {
+    if (Reception.is(load)) throw RangeError("expected a point load");
+    return load;
+  });
+  const receptions = externalInput(owner, (request: Reception) =>
+    captureReception(request),
+  );
+  return [state, loads, receptions, owner] as const;
 }

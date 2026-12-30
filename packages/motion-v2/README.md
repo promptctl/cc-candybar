@@ -1439,6 +1439,28 @@ The [interactive crossing study](https://promptctl.github.io/cc-candybar/main/st
 shows both endpoints and the local witnesses. An owner that acts on a forecast
 still needs to resolve its live participants and check the actual evolved pose.
 
+## Receive a moving parcel
+
+Install `assemblyWithReception` when the scene can act on a crossing inside
+a simulation interval. Its state, load inlet, reception inlet and events
+handle refer to one numerical assembly. Submit point forces and impulses
+through the load inlet. Submit an issued `reception` with `captureReception`
+through the reception inlet, naming the live parcel, pickup and fixed-latch
+policy.
+
+The owner applies the admitted start impulses, measures the declared
+translation and privately advances to the forecast. A retained latch uses
+the actual local witness on each evolved body. The solver integrates the
+rest of the same interval, then publishes one accepted result. A wall can
+block an otherwise valid forecast. It leaves a measured miss and no new
+connection. Retrieve the matching result with `frame.reception(request)`.
+Release an accepted latch with its ordinary connection ID.
+
+Run `example/rapier-reception.ts` for the direct owner checks or open
+[Moving pickup](https://promptctl.github.io/cc-candybar/main/studies/lantern/pickup.html).
+The live study compares the wall, free flight, a successful latch and a
+refused attempt retried with a changed start impulse.
+
 ## Find the glass common to two panes
 
 Pass two immutable regions in a common frame to `intersectRegions(a, b)`.
