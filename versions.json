@@ -4,15 +4,22 @@
     {
       "version": "pr-1398",
       "ref": "refs/pull/1398/merge",
-      "sha": "da9ee73f5d51b76054ad4682d59618a17cf0b12f",
-      "timestamp": "2026-12-30T16:34:38.169Z",
+      "sha": "fb272afe4fcc6770017ffc961f9d306a68f78b22",
+      "timestamp": "2026-12-30T16:39:53.162Z",
       "commits": [
         {
-          "sha": "da9ee73f5d51b76054ad4682d59618a17cf0b12f",
+          "sha": "fb272afe4fcc6770017ffc961f9d306a68f78b22",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T16:27:00Z",
-          "message": "Merge e3abad68bef513e6ba3c66b29d2665db998528ff into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+          "timestamp": "2026-12-30T16:36:45Z",
+          "message": "Merge fe7137e379ba3f0027cf8bcedbe8a7bf6907ef8e into 8563231d96ce845ed6a655959a862cc6a2241194\n"
+        },
+        {
+          "sha": "fe7137e379ba3f0027cf8bcedbe8a7bf6907ef8e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T09:36:34-07:00",
+          "message": "fix(webkit): bypass canvas font-retaining display lists\n"
         },
         {
           "sha": "e3abad68bef513e6ba3c66b29d2665db998528ff",
