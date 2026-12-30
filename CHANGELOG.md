@@ -1,3 +1,9 @@
+## [1.418.0](https://github.com/promptctl/cc-candybar/compare/v1.417.0...v1.418.0) (2026-12-30)
+
+### Features
+
+* **motion:** sample an authored path by travelled distance ([#1405](https://github.com/promptctl/cc-candybar/issues/1405)) ([bf67583](https://github.com/promptctl/cc-candybar/commit/bf67583cdb06d143e67536728a38568337c1ec90))
+
 ## [1.417.0](https://github.com/promptctl/cc-candybar/compare/v1.416.0...v1.417.0) (2026-12-30)
 
 ### Features
