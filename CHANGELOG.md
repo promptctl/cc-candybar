@@ -1,3 +1,9 @@
+## [1.425.0](https://github.com/promptctl/cc-candybar/compare/v1.424.0...v1.425.0) (2026-12-30)
+
+### Features
+
+* **motion:** Hand off solved rigid stock to measured grains ([#1413](https://github.com/promptctl/cc-candybar/issues/1413)) ([dbb2fd3](https://github.com/promptctl/cc-candybar/commit/dbb2fd351ce742cd62e193e794642b06e7bb9d64))
+
 ## [1.424.0](https://github.com/promptctl/cc-candybar/compare/v1.423.0...v1.424.0) (2026-12-30)
 
 ### Features
