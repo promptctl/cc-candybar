@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1392",
-      "ref": "refs/pull/1392/merge",
-      "sha": "0605df23ea8777651a5933cf318b2732eff047cb",
-      "timestamp": "2026-12-30T13:51:10.662Z",
-      "commits": [
-        {
-          "sha": "0605df23ea8777651a5933cf318b2732eff047cb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T13:46:07Z",
-          "message": "Merge 277f75cac7e23caa61f9b6b06047992c540daeaf into e7ff0d76febb087f292c2ba4e6d044d3abdf3226\n"
-        },
-        {
-          "sha": "277f75cac7e23caa61f9b6b06047992c540daeaf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:45:30-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/public-delivery-mvp\n"
-        },
-        {
-          "sha": "05bb243a41238b014a1c12a7feb5b850000bd3bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:44:59-07:00",
-          "message": "fix(motion): check the public catalogue and its assets against the deployed revision\n"
-        },
-        {
-          "sha": "f42dc4f95213bf174d34eb0b7e25c227e64b6697",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:32:33-07:00",
-          "message": "docs(motion): require public studies and plan four tranches through the complete lit Candybar\n"
-        },
-        {
-          "sha": "7b54cdecd84fba5dd410deed633c51a92d0785d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:32:33-07:00",
-          "message": "docs(motion): distinguish missed crossings, elapsed work and changed retries in Lantern Relay\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e7ff0d76febb087f292c2ba4e6d044d3abdf3226",
-      "timestamp": "2026-12-30T13:48:38.170Z",
+      "sha": "4e09cc6cd7cb76f6d10233308208f59be9173e66",
+      "timestamp": "2026-12-30T13:55:12.290Z",
       "commits": [
         {
-          "sha": "e7ff0d76febb087f292c2ba4e6d044d3abdf3226",
+          "sha": "4e09cc6cd7cb76f6d10233308208f59be9173e66",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T06:45:08-07:00",
-          "message": "feat(site): publish every CandyMotion study and renderer demo from the guide (#1391)\n\n* feat(site): publish a version-local catalogue of live studies and comparisons\n\n* refactor(site): share browser entry points and pin each study to the guide revision\n\n* refactor(site): derive catalogue, deployments and bench routes from shared definitions\n\n* fix(site): keep mobile comparison controls reachable and check all browser probes\n\n* fix(site): resolve nested version links and activate study controls once ready"
+          "timestamp": "2026-12-30T06:52:30-07:00",
+          "message": "docs(motion): require public studies and plan the complete CandyMotion MVP (#1392)\n\n* docs(motion): distinguish missed crossings, elapsed work and changed retries in Lantern Relay\n\n* docs(motion): require public studies and plan four tranches through the complete lit Candybar\n\n* fix(motion): check the public catalogue and its assets against the deployed revision"
         }
       ]
     },
