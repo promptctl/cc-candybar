@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "d97ec939e9e751fac6c55dca20f0c9ccc762584b",
-      "timestamp": "2026-12-30T18:42:15.748Z",
+      "sha": "0dea1e4bb0af5fe432177513b8aa6f0040b36b0e",
+      "timestamp": "2026-12-30T18:51:42.625Z",
       "commits": [
         {
-          "sha": "d97ec939e9e751fac6c55dca20f0c9ccc762584b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T11:38:57-07:00",
-          "message": "feat(motion): receive and collect a moving parcel (#1403)\n\n* feat(motion): latch at a witnessed native encounter\n\n* refactor(motion): apply impulses once before native steps\n\n* refactor(motion): share the reception witness check\n\n* feat(motion): collect a parcel and account for its motion\n\n* refactor(motion): install native mass through one boundary\n\n* refactor(motion): carry one resolved reception into each solve\n\n* fix(motion): verify reception orientation and carry the remaining force"
+          "sha": "0dea1e4bb0af5fe432177513b8aa6f0040b36b0e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T18:48:08Z",
+          "message": "chore(release): set `package.json` to 1.416.0\n\n## [1.416.0](https://github.com/promptctl/cc-candybar/compare/v1.415.0...v1.416.0) (2026-12-30)\n\n### Features\n\n* **motion:** receive and collect a moving parcel ([#1403](https://github.com/promptctl/cc-candybar/issues/1403)) ([d97ec93](https://github.com/promptctl/cc-candybar/commit/d97ec939e9e751fac6c55dca20f0c9ccc762584b))\n"
         }
       ]
     },
