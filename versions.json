@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2289a0084e72e9d151b99153666b1839558f6553",
+      "timestamp": "2026-12-30T17:08:21.233Z",
+      "commits": [
+        {
+          "sha": "2289a0084e72e9d151b99153666b1839558f6553",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T17:05:21Z",
+          "message": "chore(release): set `package.json` to 1.412.1\n\n## [1.412.1](https://github.com/promptctl/cc-candybar/compare/v1.412.0...v1.412.1) (2026-12-30)\n\n### Bug Fixes\n\n* **menu:** keep the close mark red and use the Nerd Font About icon ([#1399](https://github.com/promptctl/cc-candybar/issues/1399)) ([84b406a](https://github.com/promptctl/cc-candybar/commit/84b406af1d007d5e081918f7866217f878223362))\n* **webkit:** bound covered rendering and Shatter preview memory ([#1398](https://github.com/promptctl/cc-candybar/issues/1398)) ([acad802](https://github.com/promptctl/cc-candybar/commit/acad8022bf0acf34c2a107047e9de54ceb5b468c))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1400",
       "ref": "refs/pull/1400/merge",
       "sha": "39f17f6d24537bc9dfc9baf77f14f1fbc2f7a5fd",
@@ -69,21 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T09:34:50-07:00",
           "message": "feat(motion): measure covered footprints and name each shutter\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "84b406af1d007d5e081918f7866217f878223362",
-      "timestamp": "2026-12-30T17:01:29.571Z",
-      "commits": [
-        {
-          "sha": "84b406af1d007d5e081918f7866217f878223362",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T09:58:04-07:00",
-          "message": "fix(menu): keep the close mark red and use the Nerd Font About icon (#1399)\n\n* fix(menu): keep the close mark red and use the Nerd Font About icon\n\n* fix(menu): refresh the fitted close mark when its palette changes\n\n* test(menu): invoke the close style function through its template signature"
         }
       ]
     },
