@@ -4,6 +4,7 @@ import {
   capturePoint,
   createTimedWorld,
   locate,
+  sameRegion,
   subtractRegions,
   type Point,
 } from "@promptctl/candymotion";
@@ -82,6 +83,8 @@ for (const offset of [0, 2 ** 56])
         );
       const touched = subtractRegions(square.left, strip(2))!;
       same(area(touched.region), 4);
+      if (!sameRegion(touched.region, square.left))
+        throw Error("unexposed junctions split the old rim");
       same(
         touched.originsAt(square.mark).map(({ operand }) => operand),
         ["left"],

@@ -221,25 +221,50 @@ function combinedRim<R extends symbol>(
   };
 }
 
-function outlines<R extends symbol>(rim: ReadonlyArray<DirectedRun<R>>) {
-  const outgoing = new Map<Vertex<R>, Vertex<R>>();
-  for (const { start, end } of rim) {
-    if (outgoing.has(start))
+function sameOrigins<R extends symbol>(a: DirectedRun<R>, b: DirectedRun<R>) {
+  return (
+    a.origins.length === b.origins.length &&
+    a.origins.every((origin, index) => origin === b.origins[index])
+  );
+}
+
+function joinedRun<R extends symbol>(
+  first: DirectedRun<R>,
+  last: DirectedRun<R>,
+): DirectedRun<R> {
+  return { start: first.start, end: last.end, origins: first.origins };
+}
+
+// The material outline and the printer use the same closed runs. A
+// junction only needs to survive when the shape or its origins change.
+function closedRims<R extends symbol>(rim: ReadonlyArray<DirectedRun<R>>) {
+  const outgoing = new Map<Vertex<R>, DirectedRun<R>>();
+  for (const run of rim) {
+    if (outgoing.has(run.start))
       throw new RangeError("combined material requires non-touching contours");
-    outgoing.set(start, end);
+    outgoing.set(run.start, run);
   }
-  const loops: Array<Array<Point<R>>> = [];
+  const loops: Array<Array<DirectedRun<R>>> = [];
   for (const start of outgoing.keys()) {
-    const points: Array<Point<R>> = [];
+    const runs: Array<DirectedRun<R>> = [];
     let p = start;
     do {
-      points.push(p.point);
       const next = outgoing.get(p);
       if (!next) throw new RangeError("open combined material contour");
       outgoing.delete(p);
-      p = next;
+      const last = runs.at(-1);
+      if (last && sameOrigins(last, next))
+        runs[runs.length - 1] = joinedRun(last, next);
+      else runs.push(next);
+      p = next.end;
     } while (p !== start);
-    loops.push(points);
+    const first = runs[0]!;
+    const last = runs.at(-1)!;
+    if (first !== last && sameOrigins(last, first)) {
+      runs[0] = joinedRun(last, first);
+      runs.pop();
+    }
+    loops.push(runs);
   }
   return loops;
 }
@@ -313,8 +338,12 @@ function combine<R extends symbol>(
     if (selected) rim.push(selected);
   }
   if (!rim.length) return { touching };
-  const region = new Region(a.representation, outlines(rim));
-  return { touching, material: correspondence(region, rim) };
+  const loops = closedRims(rim);
+  const region = new Region(
+    a.representation,
+    loops.map((loop) => loop.map(({ start }) => start.point)),
+  );
+  return { touching, material: correspondence(region, loops.flat()) };
 }
 
 export function intersectRegions<R extends symbol>(
