@@ -858,8 +858,8 @@ function alarms(size, motion) {
  * @typedef {{at: Point<"world">, x: Quantity<"N">, y: Quantity<"N">}} Load
  * @typedef {{at: Point<"world">, projectedArea: Quantity<"m²">}} Surface
  * @typedef {{sample: (point: Point<"world">, time: Tick) => Quantity<"W/m²">}} Beam
- * @typedef {Load & {readonly sampledAt: number}} Exposure
- * @typedef {{tick: Local<Reference<symbol, number>>, load: Local<Reference<symbol, Exposure>>, force: InputAt<symbol, Exposure, "current">}} Light
+ * @typedef {Load & {readonly sampledAt: number | undefined}} Exposure
+ * @typedef {{tick: Local<Reference<symbol, Tick>>, load: Local<Reference<symbol, Exposure>>, force: InputAt<symbol, Exposure, "current">}} Light
  * @typedef {{exposure: (d: Assembly<symbol, true>, s: Surface, beam: Beam, at: Tick) => Light, sameExposure: (a: Exposure, b: Exposure) => boolean, light: Supply<Load>, deliver: (f: Load) => Load}} Pressure
  * @typedef {{receiver: Receiver<Load, number>, motion: Evolution<number, number | undefined, readonly [number, number]>}} Body
  * @typedef {{guidedBody: (initial: number) => Body, copyLoad: (f: Load) => Load}} Mechanics
