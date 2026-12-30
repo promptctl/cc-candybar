@@ -16,8 +16,8 @@
         </div>
         <nav aria-label="Study">
           <a href="./index.html">Recorded comparisons</a>
-          <button type="button" id="reset">Reset</button>
-          <label class="rate"
+          <button inert type="button" id="reset">Reset</button>
+          <label class="rate" inert
             >Stock
             <select id="stock">
               <option value="ring">Centred cut</option>
@@ -33,7 +33,7 @@
             The display is detached. The simulation clock and any pending input
             remain available.
           </p>
-          <div class="transport">
+          <div class="transport" inert>
             <button type="button" id="play">Play</button>
             <button type="button" id="step">Step</button>
             <label class="rate"
@@ -72,7 +72,7 @@
               <dd id="draws">0</dd>
             </div>
           </dl>
-          <fieldset>
+          <fieldset inert>
             <legend>Display</legend>
             <button type="button" id="detach" aria-pressed="false">
               Detach views

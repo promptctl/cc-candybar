@@ -61,7 +61,8 @@ const twoViews = element("second", HTMLInputElement);
 const detachedButton = element("detach", HTMLButtonElement);
 const landmarks = element("landmarks", HTMLDivElement);
 const getJSON = async <T>(url: string): Promise<T> => {
-  const response = await fetch(url);
+  // The deployed module and its recorded inputs come from the same build.
+  const response = await fetch(url + new URL(import.meta.url).search);
   if (!response.ok) throw new Error(`Could not load ${url}`);
   return response.json() as Promise<T>;
 };
@@ -468,7 +469,15 @@ for (const id of ["trails-main", "trails-second"])
   element(id, HTMLInputElement).addEventListener("change", render);
 new ResizeObserver(render).observe(display);
 buildPlateFrames();
-reset();
+document.querySelectorAll<HTMLElement>("main [inert]").forEach((group) => {
+  group.inert = false;
+});
+const initialScene = new URLSearchParams(location.search).get("scene");
+if (initialScene === "joint" || initialScene === "star")
+  document
+    .querySelector<HTMLButtonElement>(`button[data-scene="${initialScene}"]`)!
+    .click();
+else reset();
 function animate(now: number) {
   if (playing) {
     if (last) overrun += (now - last) * Number(rate.value);

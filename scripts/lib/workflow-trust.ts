@@ -304,7 +304,7 @@ const LEAVES_THE_CACHE_ALONE: ReadonlySet<string> = new Set([
   "actions/upload-artifact@v4",
   "actions/cache/save@v4",
   "actions/attest-build-provenance@v4",
-  "brandon-fryslie/gh-pages-multiplexer@v1",
+  "brandon-fryslie/gh-pages-multiplexer@847e2f46e2fb4f87d191b5f91c28cf4eb2262fa7",
 ]);
 const SWITCHED: ReadonlyMap<string, Switch> = new Map([
   ["actions/setup-node@v4", { input: "cache", byDefault: "", off: "", restores: "the package manager's store" }],

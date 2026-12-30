@@ -41,15 +41,11 @@ import {
 import { observe } from "@promptctl/motion/mobx";
 import type { Device } from "@promptctl/motion";
 import { mountBenchHost, type HostKind, type LayoutSpec } from "./motion-hosts";
+import benches from "../benches.json";
 
-export const sceneIds = [
-  "elastic",
-  "joints",
-  "impacts",
-  "thermal",
-  "fracture",
-] as const;
-export type SceneId = (typeof sceneIds)[number];
+// The catalogue and the playground offer the same closed set of scenes.
+export type SceneId = keyof typeof benches;
+export const sceneIds: readonly SceneId[] = Object.keys(benches) as SceneId[];
 
 export type ParsedHash =
   | { readonly kind: "default" }
@@ -313,7 +309,7 @@ function createElasticScene(): SceneRuntime {
   return {
     id: "elastic",
     eyebrow: "Scene 01 · Deformable material & continuous load",
-    title: "Elastic beam & persistent load",
+    title: benches.elastic.title,
     summary:
       "A continuous rectangular strip bends under a welded tip drive, retunes Young’s modulus live under load, bears on a toggleable anvil stop with pressure and shear readings, and sleeps at static equilibrium.",
     notes: [
@@ -629,7 +625,7 @@ function createJointsScene(): SceneRuntime {
   return {
     id: "joints",
     eyebrow: "Scene 02 · Impact, recoil & suspension",
-    title: "Strike the plate",
+    title: benches.joints.title,
     summary:
       "Fire a striker down a rail. The blow swings a suspended plate toward the bumper while a steady pull returns the striker to its stop.",
     notes: [
@@ -955,7 +951,7 @@ function createImpactsScene(): SceneRuntime {
   return {
     id: "impacts",
     eyebrow: "Scene 03 · Cut pieces, mass transfer, history & forks",
-    title: "Cuts, mass & 250 ms forecast",
+    title: benches.impacts.title,
     hasForecast: true,
     summary:
       "Cut Powerline and React controls split into independent rigid pieces with single-collider mass and contact, exchange mass and momentum, rewind recorded commits, restore checkpoints, and forecast collisions.",
@@ -1410,7 +1406,7 @@ function createThermalScene(): SceneRuntime {
   return {
     id: "thermal",
     eyebrow: "Scene 04 · Radiation, convection & impact heat",
-    title: "Cooling two surface finishes",
+    title: benches.thermal.title,
     hasForecast: false,
     summary:
       "Heat both plates to 760 K. Which finish holds its heat longer? Compare the temperatures below each row, then turn convection down to zero and repeat to isolate radiation.",
@@ -1790,7 +1786,7 @@ function createFractureScene(): SceneRuntime {
 
   return {
     id: "fracture",
-    title: "Progressive Fracture",
+    title: benches.fracture.title,
     eyebrow: "P09 · Outward Rupture",
     summary:
       "Choose White-hot strike and shatter the row. Watch the light move across the anvil as the chips cool. Turn up the anvil lamp and raise the floor to carry its light with it.",

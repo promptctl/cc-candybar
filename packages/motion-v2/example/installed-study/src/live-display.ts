@@ -42,6 +42,7 @@ function controls(next: LiveStatus) {
   play.textContent = next.running ? "Pause" : "Play";
   play.disabled = !!next.failure;
   step.disabled = !!next.failure;
+  rate.disabled = !!next.failure;
   strike.disabled = !next.rest;
   retry.hidden = !next.repair;
   retry.textContent =
@@ -197,3 +198,6 @@ window.addEventListener("pageshow", (event) => {
 });
 configure();
 controls(app.status());
+document.querySelectorAll<HTMLElement>("main [inert]").forEach((group) => {
+  group.inert = false;
+});
