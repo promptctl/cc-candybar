@@ -4,6 +4,7 @@ import {
   cut,
   directionalSource,
   mapCut,
+  mountedSource,
   plateFrame,
   reflectAt,
   Region,
@@ -15,6 +16,7 @@ import {
 } from "@promptctl/candymotion";
 import {
   captureReflectionBeam,
+  reflectNormal,
   reflectSpot,
   type ReflectionBeam,
 } from "./printed-reflection.js";
@@ -112,7 +114,7 @@ type Coatings = {
   readonly second: number;
   readonly camera: number;
 };
-type Reading = ReturnType<typeof reflectSpot<typeof carrier>>;
+type Reading = ReturnType<typeof reflectNormal>;
 
 const world = createTimedWorld(Symbol("Two printed spots"), {
   unit: "simulation ms",
@@ -170,11 +172,6 @@ const beam = result(
   ),
 );
 
-const mountSelection = accepted(
-  mount,
-  (value) => value,
-  (a, b) => a.id === b.id && a.x === b.x && a.y === b.y && a.angle === b.angle,
-);
 const illumination = accepted(
   beam,
   (value) => value,
@@ -190,22 +187,52 @@ const illumination = accepted(
 const keys = ["first", "second"] as const;
 const evaluations = [0, 0] as [number, number];
 const published: [Sample<Reading>[], Sample<Reading>[]] = [[], []];
+const locations: [Point<"world"> | undefined, Point<"world"> | undefined] = [
+  undefined,
+  undefined,
+];
 const subscriptions = ([0, 1] as const).map((i) =>
   result(
     world.watch(
       [
-        mountSelection,
+        accepted(
+          mount,
+          (pose) => mountedSource(pose, spots[i]).forward,
+          (a, b) => a[0] === b[0] && a[1] === b[1],
+        ),
         illumination,
         accepted(coating, (value) => value[keys[i]]),
       ],
-      (mount, beam, index) => {
+      (normal, beam, index) => {
         evaluations[i]++;
-        return reflectSpot(mount, spots[i], beam, index);
+        return reflectNormal(normal, beam, index);
       },
       (sample) => published[i].push(sample),
     ),
   ),
 );
+const placements = ([0, 1] as const).map((i) =>
+  result(
+    world.watch(
+      [
+        accepted(
+          mount,
+          (pose) => mountedSource(pose, spots[i]).at,
+          (a, b) => a.x === b.x && a.y === b.y,
+        ),
+      ],
+      (point) => point,
+      ({ result: point }) => {
+        locations[i] = point;
+      },
+    ),
+  ),
+);
+function location(i: 0 | 1) {
+  const point = locations[i];
+  check(point, "missing accepted print position");
+  return point;
+}
 function latest(i: 0 | 1) {
   const reading = published[i].at(-1);
   check(reading, "missing accepted spot observation");
@@ -255,8 +282,9 @@ const cameraReader = result(
 );
 
 const original = latest(0);
-power(original.result.optical, nominal);
-power(latest(1).result.optical, nominal);
+const originalLocation = location(0);
+power(original.result, nominal);
+power(latest(1).result, nominal);
 work(1, 1);
 let attempted = 0;
 const guard = result(
@@ -279,15 +307,16 @@ check(
   !refusal.accepted &&
     attempted === Math.PI / 3 &&
     world.revision === prior &&
-    latest(0) === original,
+    latest(0) === original &&
+    location(0) === originalLocation,
   "a refused tilt changed the accepted print reading",
 );
 work(1, 1);
 result(world.withdraw(guard));
 result(world.set(mount, mountAt(Math.PI / 3)));
 work(2, 2);
-power(latest(0).result.optical, oblique);
-power(latest(1).result.optical, oblique);
+power(latest(0).result, oblique);
+power(latest(1).result, oblique);
 check(
   latest(0).revision === latest(1).revision,
   "one tilt produced different accepted stamps",
@@ -301,7 +330,7 @@ power(bound.result.optical, oblique);
 
 const neighbor = latest(1);
 result(world.set(coating, { first: 1, second: 1.5, camera: 0 }));
-power(latest(0).result.optical, [4, 0, 0]);
+power(latest(0).result, [4, 0, 0]);
 check(latest(1) === neighbor, "changing one index replaced the neighbor");
 work(3, 2);
 result(world.set(coating, { first: 1, second: 1.5, camera: 0.75 }));
@@ -326,11 +355,23 @@ result(
 work(3, 2);
 check(!world.time.wake, "camera or equal copy requested physical work");
 
+const firstPlace = location(0);
+const secondPlace = location(1);
+const matched = latest(0);
+result(world.set(mount, mountAt(Math.PI / 3, 19)));
+near(location(0).x - firstPlace.x, 9);
+near(location(1).x - secondPlace.x, 9);
+work(3, 2);
+check(
+  latest(0) === matched && latest(1) === neighbor,
+  "translating under unchanged illumination replaced an optical reading",
+);
+
 for (const angle of [Math.PI / 2, Math.PI]) {
   result(world.set(mount, mountAt(angle)));
-  power(latest(1).result.optical, [0, 0, 0]);
+  power(latest(1).result, [0, 0, 0]);
   check(
-    latest(1).result.optical?.cosine === (angle === Math.PI / 2 ? 0 : -1),
+    latest(1).result?.cosine === (angle === Math.PI / 2 ? 0 : -1),
     "the placed normal lost its sign at the tangent or back",
   );
 }
@@ -340,19 +381,16 @@ result(
     draft.set(beam, undefined);
   }),
 );
-check(
-  latest(1).result.optical === undefined,
-  "an absent beam became a measured zero",
-);
+check(latest(1).result === undefined, "an absent beam became a measured zero");
 result(world.set(beam, beamAt(8)));
 const distant = latest(1).result;
-power(distant.optical, nominal);
+power(distant, nominal);
 check(
-  distant.optical?.cosine === 1 && distant.at.x + 1 === distant.at.x,
+  distant?.cosine === 1 && location(1).x + 1 === location(1).x,
   "world translation erased a valid normal",
 );
 result(world.set(beam, beamAt(0)));
-power(latest(1).result.optical, [0, 0.04, 0]);
+power(latest(1).result, [0, 0.04, 0]);
 work(8, 7);
 const idle = world.time.advance(360_000);
 result(idle);
@@ -361,10 +399,10 @@ check(
   "a passive print requested work",
 );
 work(8, 7);
-for (const subscription of subscriptions)
+for (const subscription of [...subscriptions, ...placements])
   check(!subscription.failure, "lost a spot reader");
 result(world.dispose());
-power(original.result.optical, nominal);
+power(original.result, nominal);
 
 if (false) {
   // @ts-expect-error Display exposure does not supply beam-normal irradiance.

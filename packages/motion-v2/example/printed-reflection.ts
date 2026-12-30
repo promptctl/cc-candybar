@@ -36,6 +36,23 @@ export function captureReflectionBeam(value: ReflectionBeam | undefined) {
   });
 }
 
+export function reflectNormal(
+  normal: Bearing,
+  beam: ReflectionBeam | undefined,
+  relativeIndex: number,
+) {
+  if (beam === undefined) return;
+  const [nx, ny] = unitBearing(normal);
+  const [bx, by] = unitBearing(beam.towardSource);
+  // The roundoff of a unit dot product can extend just past either endpoint.
+  const cosine = Math.max(-1, Math.min(1, nx * bx + ny * by));
+  return Object.freeze({
+    band: beam.band,
+    cosine,
+    ...reflectAt(beam.irradiance, cosine, relativeIndex),
+  });
+}
+
 export function reflectSpot<Id extends symbol>(
   pose: SpotMount<Id>,
   spot: DirectionalSource<{ readonly local: NoInfer<Id> }>,
@@ -43,17 +60,8 @@ export function reflectSpot<Id extends symbol>(
   relativeIndex: number,
 ) {
   const { at, forward } = mountedSource(pose, spot);
-  if (beam === undefined) return Object.freeze({ at, optical: undefined });
-  const [nx, ny] = unitBearing(forward);
-  const [bx, by] = unitBearing(beam.towardSource);
-  // The roundoff of a unit dot product can extend just past either endpoint.
-  const cosine = Math.max(-1, Math.min(1, nx * bx + ny * by));
   return Object.freeze({
     at,
-    optical: Object.freeze({
-      band: beam.band,
-      cosine,
-      ...reflectAt(beam.irradiance, cosine, relativeIndex),
-    }),
+    optical: reflectNormal(forward, beam, relativeIndex),
   });
 }
