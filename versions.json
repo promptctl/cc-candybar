@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "dbb2fd351ce742cd62e193e794642b06e7bb9d64",
-      "timestamp": "2026-12-30T22:37:26.649Z",
+      "sha": "82254b9ed21b010279ffdb1b333bc48b69b2e0cb",
+      "timestamp": "2026-12-30T22:46:09.429Z",
       "commits": [
         {
-          "sha": "dbb2fd351ce742cd62e193e794642b06e7bb9d64",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T15:33:47-07:00",
-          "message": "feat(motion): Hand off solved rigid stock to measured grains (#1413)\n\n* Hand off solved rigid stock to measured grains\n\n* Keep the computed inlet and its solved reading together\n\n* Keep the measured moment through positioned grain births\n\n* Retire a stock handoff together and preserve its point velocities\n\n* Use the project array declaration for grouped senders"
+          "sha": "82254b9ed21b010279ffdb1b333bc48b69b2e0cb",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-30T22:42:54Z",
+          "message": "chore(release): set `package.json` to 1.425.0\n\n## [1.425.0](https://github.com/promptctl/cc-candybar/compare/v1.424.0...v1.425.0) (2026-12-30)\n\n### Features\n\n* **motion:** Hand off solved rigid stock to measured grains ([#1413](https://github.com/promptctl/cc-candybar/issues/1413)) ([dbb2fd3](https://github.com/promptctl/cc-candybar/commit/dbb2fd351ce742cd62e193e794642b06e7bb9d64))\n"
         }
       ]
     },
