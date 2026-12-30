@@ -1,4 +1,4 @@
-import { createWorld } from "@promptctl/candymotion";
+import { createWorld, type CombinedRegion } from "@promptctl/candymotion";
 import { pairs, panePair } from "./glasswing-combine.js";
 import {
   installLayout,
@@ -46,16 +46,20 @@ function mount(doc: Document) {
     return panePair(frame, key, { reverse });
   }
   let input = capturePanes();
+  let displayedPanes = input;
 
   function markOptions() {
-    choice.hidden = input.marks.length < 2;
+    const previous = probe.value;
+    const { marks } = displayedPanes;
+    choice.hidden = marks.length < 2;
     probe.replaceChildren(
-      ...input.marks.map(({ label }) => {
+      ...marks.map(({ label }) => {
         const option = doc.createElement("option");
         option.textContent = label;
         return option;
       }),
     );
+    if (marks.some(({ label }) => label === previous)) probe.value = previous;
   }
   markOptions();
 
@@ -67,7 +71,6 @@ function mount(doc: Document) {
       left: input.left,
       right: input.right,
       operation: mode,
-      mark: input.marks[probe.selectedIndex]!.at,
     };
   }
   const world = createWorld(Symbol("installed pane layout"));
@@ -92,7 +95,11 @@ function mount(doc: Document) {
           : reading.kind === "disjoint"
             ? "The panes are apart."
             : "All glass was cut away.";
-    const point = request.mark;
+    paintProbe(selected);
+  }
+
+  function paintProbe(selected: CombinedRegion<typeof frame> | undefined) {
+    const point = displayedPanes.marks[probe.selectedIndex]!.at;
     const origins = selected?.originsAt(point) ?? [];
     const selectedSources = new Set(origins.map(({ operand }) => operand));
     const names = [
@@ -111,22 +118,28 @@ function mount(doc: Document) {
 
   function chooseMaterial() {
     const attempt = world.set(ref, request());
-    if (attempt.accepted) render();
-    else status.textContent = "This outline pinches. Previous glass retained.";
+    if (!attempt.accepted) {
+      status.textContent = "This outline pinches. Previous glass retained.";
+      return;
+    }
+    if (displayedPanes !== input) {
+      displayedPanes = input;
+      markOptions();
+    }
+    render();
   }
 
   function replacePanes() {
-    const markName = probe.value;
     input = capturePanes();
-    markOptions();
-    if (input.marks.some(({ label }) => label === markName))
-      probe.value = markName;
     chooseMaterial();
   }
 
   design.addEventListener("change", replacePanes);
   operation.addEventListener("change", chooseMaterial);
-  probe.addEventListener("change", chooseMaterial);
+  probe.addEventListener("change", () => {
+    const reading = result(world.read(ref));
+    paintProbe(reading.kind === "material" ? reading.material : undefined);
+  });
   reorder.addEventListener("click", () => {
     reverse = !reverse;
     reorder.setAttribute("aria-pressed", String(reverse));

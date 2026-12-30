@@ -3,6 +3,7 @@ import {
   area,
   capturePoint,
   createTimedWorld,
+  intersectRegions,
   locate,
   sameRegion,
   subtractRegions,
@@ -72,6 +73,17 @@ for (const offset of [0, 2 ** 56])
         throw Error("rounded mark followed the exact cutter");
       same(subtractRegions(slope.left, slope.left), undefined);
 
+      const holes = panePair(frame, "holes", layout);
+      const common = intersectRegions(holes.left, holes.right);
+      if (common.kind !== "overlap") throw Error("missing shared glass");
+      same(
+        [
+          area(common.material.region),
+          area(subtractRegions(holes.left, holes.right)!.region),
+        ],
+        [11, 1],
+      );
+
       // A cutter meeting the outside of a wall has not exposed that wall.
       const square = panePair(frame, "adjacent", layout);
       const strip = (x: number) =>
@@ -114,18 +126,19 @@ for (const unrelated of [0, 32, 64]) {
   const stripe = panePair(frame, "stripe");
   const request = (
     pair: ReturnType<typeof panePair<typeof frame>>,
-    mark = pair.mark,
   ): LayoutRequest<typeof frame> => ({
     left: pair.left,
     right: pair.right,
     operation: "difference",
-    mark,
   });
+  const selected = {
+    ...request(stripe),
+    get mark(): never {
+      throw Error("the material owner asked for the view's mark");
+    },
+  };
   const [ref] = result(
-    w.edit(
-      (draft) =>
-        [installLayout(draft, request(stripe, stripe.at(3, 1.25)))] as const,
-    ),
+    w.edit((draft) => [installLayout(draft, selected)] as const),
   );
   const peer = result(w.install({ id: Symbol(), initial: 0 }));
   for (let i = 0; i < unrelated; i++)
@@ -140,7 +153,14 @@ for (const unrelated of [0, 32, 64]) {
   );
   const old = result(w.read(ref));
   if (old.kind !== "material") throw Error("expected old glass");
-  const retained = old.material.originsAt(old.request.mark);
+  const retained = old.material.originsAt(stripe.at(3, 1.25));
+  const printer = old.material.originsAt(stripe.at(3.5, 1.5));
+  same(
+    printer.map(({ operand }) => operand),
+    ["right"],
+  );
+  if (result(w.read(ref)) !== old)
+    throw Error("inspecting the rim changed the material");
   same([old.area, retained.map(({ operand }) => operand)], [11, ["left"]]);
   const revision = w.revision;
   const tick = w.time.tick.value;
@@ -177,7 +197,7 @@ for (const unrelated of [0, 32, 64]) {
   );
   same(locate(next.material.region, inward.at(2, 1.25)), "void");
   same(
-    next.material.originsAt(next.request.mark).map(({ operand }) => operand),
+    next.material.originsAt(inward.mark).map(({ operand }) => operand),
     ["right", "right"],
   );
   same(revisions, [revision, revision + 1]);

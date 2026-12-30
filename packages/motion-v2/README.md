@@ -1458,6 +1458,7 @@ of an original wall, the surviving wall still comes from the first pane.
 In `example/subtract-panes.ts`, a required pinched contour refuses the
 pane edit. Moving the same cutter inward produces an interior opening and
 publishes one new layout. The earlier rim reading remains available.
+The inspection mark samples the currently accepted layout directly.
 
 ## Cut along a line
 

@@ -1,13 +1,11 @@
 import {
   area,
-  capturePoint,
   intersectRegions,
   subtractRegions,
   uniteRegions,
   type Additions,
   type CombinedRegion,
   type Location,
-  type Point,
   type Region,
 } from "@promptctl/candymotion";
 
@@ -17,7 +15,6 @@ export interface LayoutRequest<R extends symbol> {
   readonly left: Region<R>;
   readonly right: Region<R>;
   readonly operation: PaneOperation;
-  readonly mark: Point<R>;
 }
 
 type Layout<R extends symbol> = { readonly request: LayoutRequest<R> } & (
@@ -30,13 +27,8 @@ type Layout<R extends symbol> = { readonly request: LayoutRequest<R> } & (
 );
 
 function layout<R extends symbol>(input: LayoutRequest<R>): Layout<R> {
-  const { left, right, operation, mark } = input;
-  const request = Object.freeze({
-    left,
-    right,
-    operation,
-    mark: Object.freeze(capturePoint(left.representation, mark)),
-  });
+  const { left, right, operation } = input;
+  const request = Object.freeze({ left, right, operation });
   const measured = (material: CombinedRegion<R>): Layout<R> =>
     Object.freeze({
       request,
