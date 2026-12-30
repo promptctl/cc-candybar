@@ -125,12 +125,36 @@ for (const reversed of [false, true]) {
     "a bias edit caused work outside its selected induced reader",
   );
   same(after.receipts, [], "nonzero bias with zero gradient produced a load");
+  same(
+    after.readerMeasurements,
+    [before.readerMeasurements[0], before.readerMeasurements[1] + 1],
+    "a bias edit also measured the fixed reading",
+  );
   near(after.flux, 0.2, "retained bias reading");
   check(!idle.wake, "measured zero repeatedly requested work");
   result(idle.setBias(0.2));
   check(!idle.wake, "equal copied flux settings requested work");
   result(idle.dispose());
 }
+
+const unrelated = magneticMaterialsStudy(fork, "compare", {
+  initialCurrent: 0,
+});
+const untouched = unrelated.read();
+result(unrelated.advance());
+const drifted = unrelated.read();
+near(drifted.inert.x, 0.52, "independent bead actually drifted");
+same(
+  drifted.readerMeasurements,
+  untouched.readerMeasurements,
+  "the moving bead triggered a magnetic measurement",
+);
+same(
+  unrelated.read().readerMeasurements,
+  untouched.readerMeasurements,
+  "reading an accepted picture resampled a field",
+);
+result(unrelated.dispose());
 
 const moving = magneticMaterialsStudy(fork);
 result(moving.advance());
