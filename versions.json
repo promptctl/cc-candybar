@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b809dbb8950b68aacf609ce3691ca61f2e2c61b0",
-      "timestamp": "2026-12-31T12:20:31.081Z",
-      "commits": [
-        {
-          "sha": "b809dbb8950b68aacf609ce3691ca61f2e2c61b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:16:07-07:00",
-          "message": "fix(motion-v2): preserve stripe phase at placed and projected marks (#1443)\n\n* fix(motion-v2): preserve stripe positions through exact placement\n\n* refactor(motion-v2): let planar coordinates supply one-axis readings\n\n* refactor(motion-v2): express the stripe wrap at a full period\n\n* fix(motion-v2): round plain and placed stripes at the same boundary"
-        }
-      ]
-    },
-    {
       "version": "pr-1444",
       "ref": "refs/pull/1444/merge",
-      "sha": "35fe6040939e77622a49c25d0e4815d1e2620ee2",
-      "timestamp": "2026-12-31T12:19:56.904Z",
+      "sha": "58bad7637c3c08c1014bd265c165ea3cac651129",
+      "timestamp": "2026-12-31T12:24:35.081Z",
       "commits": [
         {
-          "sha": "35fe6040939e77622a49c25d0e4815d1e2620ee2",
+          "sha": "58bad7637c3c08c1014bd265c165ea3cac651129",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:16:30-07:00",
-          "message": "Merge 18bb7baabd58d48602ec71bf1e027096c788eead into b809dbb8950b68aacf609ce3691ca61f2e2c61b0\n"
+          "timestamp": "2026-12-31T12:20:59Z",
+          "message": "Merge 7644ed08f40bbd3e5928c234f84f2b6f96203b33 into b809dbb8950b68aacf609ce3691ca61f2e2c61b0\n"
+        },
+        {
+          "sha": "7644ed08f40bbd3e5928c234f84f2b6f96203b33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:20:32-07:00",
+          "message": "chore(motion): include fracture trials in source checks\n"
         },
         {
           "sha": "18bb7baabd58d48602ec71bf1e027096c788eead",
@@ -112,6 +104,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b809dbb8950b68aacf609ce3691ca61f2e2c61b0",
+      "timestamp": "2026-12-31T12:20:31.081Z",
+      "commits": [
+        {
+          "sha": "b809dbb8950b68aacf609ce3691ca61f2e2c61b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:16:07-07:00",
+          "message": "fix(motion-v2): preserve stripe phase at placed and projected marks (#1443)\n\n* fix(motion-v2): preserve stripe positions through exact placement\n\n* refactor(motion-v2): let planar coordinates supply one-axis readings\n\n* refactor(motion-v2): express the stripe wrap at a full period\n\n* fix(motion-v2): round plain and placed stripes at the same boundary"
         }
       ]
     },
