@@ -13,9 +13,11 @@ import {
   pictureSurface,
   presenter,
   type DisplayFrame,
+  type DisplayOutput,
   type DisplayReport,
   type DisplayResources,
   type DisplaySurface,
+  type DisplayedAction,
   type Picture,
   type PictureHit,
   type Quantity,
@@ -144,8 +146,20 @@ function stage<W extends symbol>(scope: W) {
     ),
   )[0];
   let effects = 0;
+  function actionAt(x: number) {
+    const captured = displayAction(world, action, x);
+    check(captured, "capture denied live command");
+    return captured;
+  }
+  function activate(shown: DisplayedAction<W> | undefined) {
+    return shown?.activate(world, () => {
+      effects++;
+    }).kind;
+  }
 
   return {
+    actionAt,
+    activate,
     dispose() {
       result(world.dispose());
     },
@@ -181,8 +195,6 @@ function stage<W extends symbol>(scope: W) {
       return result(world.read(dispatch));
     },
     capture<V extends symbol>(view: V, x: number) {
-      const actionAtMark = displayAction(world, action, x);
-      check(actionAtMark, "capture denied live command");
       return picture(
         view,
         { x, y: 0, scale: 1 },
@@ -193,7 +205,7 @@ function stage<W extends symbol>(scope: W) {
             face,
             plane,
             region: artwork,
-            rule: { kind: "surface", action: actionAtMark },
+            rule: { kind: "surface", action: actionAt(x) },
           },
         ],
       );
@@ -204,10 +216,7 @@ function stage<W extends symbol>(scope: W) {
     ) {
       const hit = output.pick({ x, y: 60 });
       const shown = hit.kind === "surface" ? hit.action : undefined;
-      return () =>
-        shown?.activate(world, () => {
-          effects++;
-        })?.kind;
+      return () => activate(shown);
     },
   };
 }
@@ -230,9 +239,9 @@ type Projected<
   Native
 >;
 
-function heldFrame<V extends symbol, W extends symbol, Native>(
-  surface: Projected<V, W, Native>,
-  picture: Picture<V, typeof card, W>,
+function heldFrame<Frame, Hit, Native>(
+  surface: DisplaySurface<Frame, Hit, Native>,
+  picture: NoInfer<Frame>,
 ) {
   const started = gate();
   const finished = gate();
@@ -258,6 +267,54 @@ function heldFrame<V extends symbol, W extends symbol, Native>(
     },
     get report() {
       return report;
+    },
+  };
+}
+
+interface Tile<V extends symbol, W extends symbol> {
+  readonly view: V;
+  readonly x: number;
+  readonly action: DisplayedAction<W>;
+}
+
+// The same device owner can use a tracker with no projection or material face.
+function tileSurface<V extends symbol, W extends symbol>(
+  view: V,
+): DisplayOutput<Tile<V, W>, DisplayedAction<W> | undefined> {
+  let live = true;
+  let shown: Tile<V, W> | undefined;
+  const pending = new Map<symbol, Tile<V, W>>();
+  return {
+    read: () => shown,
+    submit(tile) {
+      if (!live || tile.view !== view) throw Error("inactive tile surface");
+      const ticket = Symbol("tile submission");
+      pending.set(ticket, tile);
+      return ticket;
+    },
+    complete(ticket) {
+      const tile = pending.get(ticket);
+      if (!tile) return false;
+      pending.delete(ticket);
+      shown = tile;
+      return true;
+    },
+    discard: (ticket) => pending.delete(ticket),
+    pick({ x }) {
+      const tile = shown;
+      if (!tile || x < tile.x || x >= tile.x + 20) return;
+      return {
+        activate(world, effect) {
+          return live
+            ? tile.action.activate(world, effect)
+            : { kind: "invalidated", input: "pointer" };
+        },
+      };
+    },
+    dispose() {
+      live = false;
+      shown = undefined;
+      pending.clear();
     },
   };
 }
@@ -572,25 +629,64 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
 async function displayOrder() {
   const world = Symbol("display order");
   const view = Symbol("overlapping submissions");
+  const tileView = Symbol("independent view");
   const board = stage(world);
   const released: string[] = [];
+  let attempts = 0;
   const shared = displayDevice(
-    ({ defer }) => {
+    ({ defer, lose }) => {
+      const id = ++attempts;
       defer(() => {
-        released.push("device");
+        released.push(`device ${id}`);
       });
+      return { id, lose };
     },
     () => {},
   );
-  const surface = await shared.open(
-    () => pictureSurface<typeof view, typeof card, typeof world>(view),
-    (_, { defer }) => {
-      defer(() => {
-        released.push("surface");
-      });
-    },
-  );
+  function attach(device: Device, { defer }: DisplayResources, name: string) {
+    defer(() => {
+      released.push(`${name} ${device.id}`);
+    });
+    return device;
+  }
+  const openTile = () =>
+    shared.open(
+      () => tileSurface<typeof tileView, typeof world>(tileView),
+      (device, resources) => attach(device, resources, "tile"),
+    );
+  const [surface, tiles] = await Promise.all([
+    shared.open(
+      () => pictureSurface<typeof view, typeof card, typeof world>(view),
+      (device, resources) => attach(device, resources, "picture"),
+    ),
+    openTile(),
+  ]);
+  equal(attempts, 1, "different trackers opened separate devices");
   const frame = (x: number) => heldFrame(surface, board.capture(view, x));
+  const tile = (x: number): Tile<typeof tileView, typeof world> => ({
+    view: tileView,
+    x,
+    action: board.actionAt(x),
+  });
+  const drawTile = (x: number) => ({
+    picture: tile(x),
+    submit(report: DisplayReport) {
+      report.displayed();
+      return { lastUse: undefined };
+    },
+  });
+  const wrong = tiles.present(() => ({
+    // @ts-expect-error A projected picture cannot be submitted to the tile tracker.
+    picture: board.capture(view, 0),
+    submit() {
+      throw Error("foreign picture reached the native submission");
+    },
+  }));
+  const foreign = await refused(wrong);
+  check(
+    foreign instanceof Error && foreign.message === "inactive tile surface",
+    "foreign tile picture escaped the tracker",
+  );
   const a = frame(0);
   const b = frame(60);
   await Promise.all([a.started, b.started]);
@@ -622,6 +718,19 @@ async function displayOrder() {
     "newer display lost its active hit",
   );
   equal(board.dispatched, 60, "newer displayed hit used a different mark");
+  const malformed = {
+    picture: board.capture(view, 20),
+    submit: 7,
+  } as unknown as DisplayFrame<Picture<typeof view, typeof card, typeof world>>;
+  check(
+    (await refused(surface.present(() => malformed))) instanceof TypeError,
+    "invalid submission was accepted",
+  );
+  equal(
+    surface.read()?.mapping.x,
+    60,
+    "invalid submission retired a valid picture",
+  );
 
   const delayed = frame(0);
   const immediate = frame(120);
@@ -652,8 +761,12 @@ async function displayOrder() {
     "genuinely later presentation was ignored",
   );
 
-  const dropped = frame(90);
+  const dropped = heldFrame(tiles, tile(0));
   await dropped.started;
+  check(
+    await tiles.present(() => drawTile(50)),
+    "independent tile failed to display",
+  );
   equal(dropped.report.discard(), true, "discard refused a pending frame");
   equal(
     dropped.report.displayed(),
@@ -666,16 +779,34 @@ async function displayOrder() {
     false,
     "discarded frame reported as displayed",
   );
-  equal(surface.read()?.mapping.x, 0, "discard changed the current picture");
+  equal(tiles.read()?.x, 50, "discard changed the current tile");
+  const oldHit = tiles.pick({ x: 55, y: 0 });
+  equal(
+    board.activate(oldHit),
+    "completed",
+    "discard retired the displayed tile",
+  );
+  equal(board.dispatched, 50, "tile dispatched a different mark");
 
   const unreported = frame(50);
   await unreported.started;
   unreported.finished.open();
   await unreported.finished.until;
-  surface.dispose();
+  const lost = Error("shared device lost across the two output kinds");
+  unreported.target.lose(lost);
+  const [pictureEnd, tileEnd] = await Promise.all([surface.ended, tiles.ended]);
+  check(
+    pictureEnd.kind === "device" && pictureEnd.cause === lost,
+    "picture missed device loss",
+  );
+  check(
+    tileEnd.kind === "device" && tileEnd.cause === lost,
+    "tile missed device loss",
+  );
+  equal(board.activate(oldHit), "invalidated", "lost device kept the tile hit");
   equal(
     released.join(),
-    "surface,device",
+    "picture 1,tile 1,device 1",
     "pending display held released backend resources",
   );
   equal(
@@ -688,7 +819,25 @@ async function displayOrder() {
     false,
     "late report reached a retired surface",
   );
-  equal(board.effects, 2, "reports replayed a live command");
+  equal(board.effects, 3, "reports replayed a live command");
+  board.set(70);
+  const recovered = await openTile();
+  check(
+    await recovered.present(() => drawTile(board.read())),
+    "tile failed to recover",
+  );
+  equal(
+    board.activate(recovered.pick({ x: 75, y: 0 })),
+    "completed",
+    "recovered tile hit was denied",
+  );
+  equal(board.dispatched, 70, "recovered tile used an obsolete mark");
+  recovered.dispose();
+  equal(
+    released.slice(-2).join(),
+    "tile 2,device 2",
+    "recovered tile cleanup order",
+  );
   board.dispose();
 }
 

@@ -260,6 +260,8 @@ export function displayDevice<Device>(
                 const frame = await prepare(target);
                 if (scope.end) return false;
                 const { picture, submit } = frame;
+                if (typeof submit !== "function")
+                  throw TypeError("invalid display submission");
                 if (scope.end) return false;
                 const ticket = output.submit(picture);
                 if (scope.end) {
