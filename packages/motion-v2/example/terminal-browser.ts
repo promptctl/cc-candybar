@@ -4,13 +4,11 @@ import {
   type TerminalFont,
   type InkVertex,
 } from "@promptctl/candymotion";
+import { checkProof, type Projections } from "./proof-browser.js";
 
 // [LAW:one-way-deps] Canvas supplies font measurements and raster ink to the
 // headless layout. The layout owns cell allocation and source correspondence.
-export async function checkTerminalFont(url: string) {
-  const face = new FontFace("Signal Space", `url(${url})`);
-  await face.load();
-  document.fonts.add(face);
+function rasterFont(size: number): TerminalFont {
   const canvas = document.createElement("canvas");
   canvas.width = 64;
   canvas.height = 48;
@@ -21,7 +19,7 @@ export async function checkTerminalFont(url: string) {
       const shaped = clusters.map(({ start, end, text }) => {
         // The bundled Latin face has no CJK glyph. Record the selected fallback.
         const family = text === "界" ? "sans-serif" : '"Signal Space"';
-        ctx.font = `12px ${family}`;
+        ctx.font = `${size}px ${family}`;
         ctx.textBaseline = "alphabetic";
         const metric = ctx.measureText(text);
         ctx.clearRect(0, 0, 64, 48);
@@ -50,7 +48,7 @@ export async function checkTerminalFont(url: string) {
           }
         return { start, end, font: family, advance: metric.width, patches };
       });
-      ctx.font = '12px "Signal Space"';
+      ctx.font = `${size}px "Signal Space"`;
       const metrics = ctx.measureText("Mg");
       return {
         requestedFont: "Signal Space",
@@ -60,6 +58,14 @@ export async function checkTerminalFont(url: string) {
       };
     },
   };
+  return font;
+}
+
+export async function checkTerminalFont(url: string, projections: Projections) {
+  const face = new FontFace("Signal Space", `url(${url})`);
+  await face.load();
+  document.fonts.add(face);
+  const font = rasterFont(12);
   const text = " e\u0301AA界",
     actions = [Symbol("accent"), Symbol("A1"), Symbol("A2"), Symbol("wide")];
   const layout = fitCells(
@@ -80,6 +86,7 @@ export async function checkTerminalFont(url: string) {
     },
     font,
   );
+  const print = checkProof(rasterFont(28), projections);
   document.fonts.delete(face);
   const [blank, accent, a, b, wide] = layout.clusters;
   if (
@@ -96,6 +103,7 @@ export async function checkTerminalFont(url: string) {
   )
     throw Error("font layout");
   return {
+    print,
     font: layout.requestedFont,
     fallback: wide.font,
     ascent: layout.ascent,
