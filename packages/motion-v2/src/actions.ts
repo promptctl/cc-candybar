@@ -157,6 +157,7 @@ type Deliver<W extends symbol> = (
   effect: (name: string) => undefined,
 ) => Activation;
 const displayedAction = Symbol.for("@promptctl/candymotion/displayed-action");
+const commandAdmission = Symbol.for("@promptctl/candymotion/command-admission");
 const selectedAction = Symbol.for("@promptctl/candymotion/selected-action");
 const invalidated = Object.freeze({
   kind: "invalidated",
@@ -167,13 +168,15 @@ const invalidated = Object.freeze({
 // admission. A general callback can choose a different target on delivery.
 class CapturedAction<W extends symbol> {
   declare private readonly issued: void;
-  declare readonly [displayedAction]: Lifetime<W>;
+  declare readonly [displayedAction]: true;
+  declare readonly [commandAdmission]: Lifetime<W>;
 
   constructor(
     target: Lifetime<W>,
     readonly activate: Deliver<W>,
   ) {
-    Object.defineProperty(this, displayedAction, { value: target });
+    Object.defineProperty(this, displayedAction, { value: true });
+    Object.defineProperty(this, commandAdmission, { value: target });
     Object.freeze(this);
   }
 }
@@ -198,7 +201,7 @@ export function pickedAction<W extends symbol>(
   displayed: DisplayedAction<W>,
   isCurrent: () => boolean,
 ): PickedAction<W> {
-  return new SelectedAction(displayed[displayedAction], (world, effect) =>
+  return new SelectedAction(displayed[commandAdmission], (world, effect) =>
     isCurrent() ? displayed.activate(world, effect) : invalidated,
   );
 }
@@ -207,7 +210,7 @@ export function isDisplayedAction(action: unknown): boolean {
   return (
     typeof action === "object" &&
     action !== null &&
-    (action as Partial<DisplayedAction<symbol>>)[displayedAction] !== undefined
+    (action as Partial<DisplayedAction<symbol>>)[displayedAction] === true
   );
 }
 
@@ -216,10 +219,10 @@ export function displayCommand<W extends symbol>(
   world: ActionWorld<W>,
   target: ActionRef<W>,
 ): DisplayedAction<W> | undefined {
-  if (world.read(target).accepted)
-    return new CapturedAction(target, (live, effect) =>
-      activate(live, target, "pointer", effect),
-    );
+  if (!world.read(target).accepted) return;
+  return new CapturedAction(target, (live, effect) =>
+    activate(live, target, "pointer", effect),
+  );
 }
 
 /** Capture the argument with the picture. Resolve the handler only on delivery. */

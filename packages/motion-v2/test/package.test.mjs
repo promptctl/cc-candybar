@@ -181,6 +181,7 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
       {frame,x,y}, {frame,x:x+side,y}, {frame,x:x+side,y:y+side}, {frame,x,y:y+side},
     ]]);
   const px = (value: number) => ({unit:"px" as const,value});
+  const displayed = author.displayCommand(world, dispatch)!;
   const capture = hostAPI.picture<typeof view, typeof face, typeof scope>(
     view, {x:0,y:0,scale:1}, square(view,0,0,20),
     {eye:[0,0,0], viewport:{width:px(20),height:px(20),focalLength:px(10)}},
@@ -188,13 +189,19 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
       face: {id:Symbol(), representation:face, domain:"face"},
       region: square(face,-1,-1,2),
       plane: {frame:face,origin:[0,0,4],u:[1,0,0],v:[0,1,0]},
-      rule: {kind:"surface",action:author.displayCommand(world, dispatch)},
+      rule: {kind:"surface",action:displayed},
     }],
   );
   const surface = author.pictureSurface<typeof view, typeof face, typeof scope>(view);
+  const pointerHost = hostAPI.actionHost(world, () => undefined);
+  // @ts-expect-error A submitted command has no displayed input authority.
+  if (pointerHost.pointer(displayed).kind !== "invalidated")
+    throw Error("a drawing-only command reached pointer delivery");
   surface.complete(surface.submit(capture));
   const hit = surface.pick({x:10,y:10});
-  if (hit.kind !== "surface" || hit.action?.activate(world, () => undefined).kind !== "completed" ||
+  const processed = hit.kind === "surface" && hit.action ? pointerHost.pointer(hit.action) : undefined;
+  if (processed?.kind !== "completed" ||
+      pointerHost.presentation(dispatch)?.status !== processed ||
       result(world.read(stock)) !== 6) throw Error("remote picture lost the issued command");
   surface.dispose();
   result(world.dispose());
