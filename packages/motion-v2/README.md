@@ -2759,6 +2759,21 @@ Jie for 界. The original single-glyph fixture `example/fonts/signal-jie.woff2`
 embeds the project’s MIT license. At 12 px its advance is 13 px in a 16 px
 allocation. Retained ink still identifies the wide action after both faces retire.
 
+### Publish a completed refit
+
+For changing layouts, give each layout its own `liveRefit<Ink>()`. Call
+`begin()` to issue a request, then deliver the items and an ink capture function
+to `finish(request, items, capture)`. `read().placements` holds the previous
+complete fit during preparation and after a failure. A current request can be
+retried after failure. If traversal or capture accepts a newer fit, the older
+completion returns `stale` and leaves that publication in place.
+
+Source symbols carry placement identity through changes in destination. A
+removed source ends that placement's lifetime. Its captured ink remains
+readable in `departed`. Action admission lives with the command. The snapshot
+operations `beginRefit` and `finishRefit` calculate from supplied values and can
+be used directly for artwork. See `example/refit.ts` for both uses.
+
 ### Operate a command without a picture
 
 An action is a live world admission. A host routes keyboard and accessibility

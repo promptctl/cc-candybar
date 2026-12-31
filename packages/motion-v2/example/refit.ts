@@ -28,14 +28,15 @@ const world = createTimedWorld(Symbol("refit"), {
   value: 10,
 });
 const actionName = Symbol("wide action");
-const ids = Array.from({ length: 5 }, () => Symbol("source"));
-const spans: readonly TextSpan[] = [
-  { start: 0, end: 1, action: undefined },
-  { start: 1, end: 3, action: Symbol("accent") },
-  { start: 3, end: 4, action: Symbol("first A") },
-  { start: 4, end: 5, action: Symbol("second A") },
-  { start: 5, end: 6, action: actionName },
+const accentSource = Symbol("accent source");
+const spans: readonly (TextSpan & { readonly source: symbol })[] = [
+  { start: 0, end: 1, source: Symbol("space"), action: undefined },
+  { start: 1, end: 3, source: accentSource, action: Symbol("accent") },
+  { start: 3, end: 4, source: Symbol("first A"), action: Symbol("first A") },
+  { start: 4, end: 5, source: Symbol("second A"), action: Symbol("second A") },
+  { start: 5, end: 6, source: Symbol("wide"), action: actionName },
 ];
+const sources = new Map(spans.map((span) => [span.start, span.source]));
 const font = (name: string, fallback = "fallback"): TerminalFont => ({
   shape(_text, clusters) {
     return {
@@ -80,11 +81,15 @@ check(
 );
 function textItems(g: CellGrid, face: TerminalFont): FitItem<PlacedCluster>[] {
   const layout = fitCells(" e\u0301AA界", spans, g, face);
-  return layout.clusters.map((ink, i) => ({
-    source: ids[i]!,
-    destination: { x: ink.column * g.width, y: ink.row * g.height },
-    ink,
-  }));
+  return layout.clusters.map((ink) => {
+    const source = sources.get(ink.start);
+    check(source, "shaped ink has an authored source");
+    return {
+      source,
+      destination: { x: ink.column * g.width, y: ink.row * g.height },
+      ink,
+    };
+  });
 }
 const display = liveRefit<PlacedCluster>();
 const captureInk = (ink: PlacedCluster) => ink;
@@ -184,7 +189,19 @@ check(
 
 // Complete a replacement from inside a borrowed iterator and again from
 // inside the older fit's very last ink capture.
-const withoutAccent = wrapped.filter((item) => item.source !== ids[1]);
+const withoutAccent = wrapped.filter((item) => item.source !== accentSource);
+
+function* borrowDestinations(items: readonly FitItem<PlacedCluster>[]) {
+  const destination = { x: 0, y: 0 };
+  for (const item of items) {
+    destination.x = item.destination.x;
+    destination.y = item.destination.y;
+    yield { ...item, destination };
+  }
+  destination.x = -1;
+  destination.y = -1;
+}
+
 function replaceDuringCompletion(during: "traversal" | "capture") {
   const layout = liveRefit<PlacedCluster>();
   const first = layout.finish(layout.begin(), unwrapped, captureInk);
@@ -194,7 +211,11 @@ function replaceDuringCompletion(during: "traversal" | "capture") {
   const older = layout.begin();
   let accepted: typeof first.fit | undefined;
   function replace() {
-    const next = layout.finish(layout.begin(), withoutAccent, captureInk);
+    const items =
+      during === "traversal"
+        ? borrowDestinations(withoutAccent)
+        : withoutAccent;
+    const next = layout.finish(layout.begin(), items, captureInk);
     check(next.kind === "fitted", "replacement published");
     check(next.departed[0] === accent, "departing accent snapshot");
     accepted = next.fit;
@@ -275,7 +296,7 @@ const newer = display.read().request;
 check(newer && newer !== older, "newer request remains eligible for repair");
 const repaired = display.finish(
   newer,
-  reversed.filter((item) => item.source !== ids[1]),
+  reversed.filter((item) => item.source !== accentSource),
   captureInk,
 );
 check(
