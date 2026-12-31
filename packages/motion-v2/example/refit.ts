@@ -8,6 +8,7 @@ import {
   fitCells,
   installAction,
   livePlacement,
+  liveRefit,
   sampleInkPatch,
   whole,
   type CellGrid,
@@ -85,33 +86,16 @@ function textItems(g: CellGrid, face: TerminalFont): FitItem<PlacedCluster>[] {
     ink,
   }));
 }
-const fitRef = result(
-  world.install({ id: Symbol(), initial: emptyFit<PlacedCluster>() }, (v) => v),
-);
-function begin() {
-  const next = beginRefit(result(world.read(fitRef)));
-  result(world.set(fitRef, next));
-  return next.request;
-}
-function finish(request: symbol, items: Iterable<FitItem<PlacedCluster>>) {
-  const next = finishRefit(
-    result(world.read(fitRef)),
-    request,
-    items,
-    (v) => v,
-  );
-  if (next.kind === "fitted") result(world.set(fitRef, next.fit));
-  return next;
-}
-const initial = finish(begin(), textItems(grid, font("primary")));
+const display = liveRefit<PlacedCluster>();
+const captureInk = (ink: PlacedCluster) => ink;
+const unwrapped = textItems(grid, font("primary"));
+const wrapped = textItems({ ...grid, columns: 5 }, font("primary"));
+const initial = display.finish(display.begin(), unwrapped, captureInk);
 check(initial.kind === "fitted", "initial fit");
 const wide = initial.fit.placements[4]!;
 const oldInk = wide.ink;
 check(wide.destination.x === 32 && wide.destination.y === 0, "initial wide");
-const moved = finish(
-  begin(),
-  textItems({ ...grid, columns: 5 }, font("primary")),
-);
+const moved = display.finish(display.begin(), wrapped, captureInk);
 check(moved.kind === "fitted", "wrapped fit");
 const survivor = livePlacement(moved.fit, wide.identity);
 check(
@@ -198,43 +182,101 @@ check(
   "RTL ligature retains artwork coordinates",
 );
 
+// Complete a replacement from inside a borrowed iterator and again from
+// inside the older fit's very last ink capture.
+const withoutAccent = wrapped.filter((item) => item.source !== ids[1]);
+function replaceDuringCompletion(during: "traversal" | "capture") {
+  const layout = liveRefit<PlacedCluster>();
+  const first = layout.finish(layout.begin(), unwrapped, captureInk);
+  check(first.kind === "fitted", "first complete reading");
+  const accent = first.fit.placements[1]!;
+  const wide = first.fit.placements[4]!;
+  const older = layout.begin();
+  let accepted: typeof first.fit | undefined;
+  function replace() {
+    const next = layout.finish(layout.begin(), withoutAccent, captureInk);
+    check(next.kind === "fitted", "replacement published");
+    check(next.departed[0] === accent, "departing accent snapshot");
+    accepted = next.fit;
+  }
+  function* borrowed() {
+    yield unwrapped[0]!;
+    if (during === "traversal") replace();
+    yield* unwrapped.slice(1);
+  }
+  const late = layout.finish(older, borrowed(), (ink) => {
+    if (during === "capture" && ink === wide.ink) replace();
+    return ink;
+  });
+  const current = layout.read();
+  const survivor = livePlacement(current, wide.identity);
+  check(
+    late.kind === "stale" &&
+      current === accepted &&
+      survivor?.destination.x === 0 &&
+      survivor.destination.y === 16 &&
+      !livePlacement(current, accent.identity) &&
+      accent.ink.patches.length > 0,
+    `late ${during} preserves accepted wrap and retirement`,
+  );
+}
+replaceDuringCompletion("traversal");
+replaceDuringCompletion("capture");
+
 // Command lifetime is independent of the previously captured ink.
 const [command] = result(
-  world.edit((d) => [
-    installAction(d, {
-      key: "wide",
-      name: "Wide",
-      available: true,
-      effect: undefined,
-      edit() {},
-    }),
-  ]),
+  world.edit(
+    (d) =>
+      [
+        installAction(d, {
+          key: "wide",
+          name: "Wide",
+          available: true,
+          effect: undefined,
+          edit() {},
+        }),
+      ] as const,
+  ),
 );
-check(command, "action");
 const host = actionHost(world, () => {});
-const older = begin(),
-  newer = begin();
-const prior = result(world.read(fitRef));
-result(world.withdraw(command));
+const older = display.begin();
+const prior = display.read().placements;
 function* broken(): Generator<FitItem<PlacedCluster>> {
   yield reversed[0]!;
   throw Error("second row failed");
 }
-let failed = false;
-try {
-  finish(newer, broken());
-} catch {
-  failed = true;
+function* superseded(): Generator<FitItem<PlacedCluster>> {
+  yield unwrapped[0]!;
+  const newer = display.begin();
+  result(world.withdraw(command));
+  let failed = false;
+  try {
+    display.finish(newer, broken(), captureInk);
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== "second row failed")
+      throw error;
+    failed = true;
+  }
+  check(
+    failed &&
+      display.read().request === newer &&
+      display.read().placements === prior &&
+      host.command(command).kind === "refused",
+    "failed fit retains complete ink and retires command",
+  );
+  yield* unwrapped.slice(1);
 }
 check(
-  failed &&
-    result(world.read(fitRef)) === prior &&
-    host.command(command).kind === "refused",
-  "failed fit retains complete ink and retires command",
+  display.finish(older, superseded(), captureInk).kind === "stale" &&
+    display.read().placements === prior,
+  "older completion cannot replace a failed newer request",
 );
-const repaired = finish(
+const newer = display.read().request;
+check(newer && newer !== older, "newer request remains eligible for repair");
+const repaired = display.finish(
   newer,
   reversed.filter((item) => item.source !== ids[1]),
+  captureInk,
 );
 check(
   repaired.kind === "fitted" && repaired.departed.length === 1,
@@ -242,7 +284,8 @@ check(
 );
 check(
   !livePlacement(repaired.fit, initial.fit.placements[1]!.identity) &&
-    repaired.departed[0]?.ink.patches.length,
+    repaired.departed[0]?.ink.patches.length &&
+    display.read() === repaired.fit,
   "retired ink remains readable",
 );
 let touched = false;
@@ -251,8 +294,11 @@ function* obsolete(): Generator<FitItem<PlacedCluster>> {
   yield reversed[0]!;
 }
 check(
-  finish(older, obsolete()).kind === "stale" && !touched,
-  "late result ignored",
+  display.finish(older, obsolete(), captureInk).kind === "stale" &&
+    display.finish(newer, obsolete(), captureInk).kind === "stale" &&
+    !touched &&
+    display.read() === repaired.fit,
+  "old and repeated repaired results ignored before traversal",
 );
 
 // Direct icon artwork uses the same placement contract, independently of URLs
