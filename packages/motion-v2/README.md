@@ -2759,6 +2759,39 @@ Jie for 界. The original single-glyph fixture `example/fonts/signal-jie.woff2`
 embeds the project’s MIT license. At 12 px its advance is 13 px in a 16 px
 allocation. Retained ink still identifies the wide action after both faces retire.
 
+### Repaint the changed part of a flat board
+
+Use one `rasterSurface` per view. Each `RasterUpload` copies a byte plane
+and its integer local bounds. A `retained` cache can own those uploads by
+source and revision. Include every paint input in that revision. Call
+`keep` with the remaining keys and release each departed upload with
+`dispose`. A picture can still be displayed after its uploads retire.
+
+Supply layers to `rasterPicture` in back-to-front order. The upload and
+its ordered target regions share a destination. The integer clip uses
+backing coordinates and excludes the right and bottom edges. Targets
+describe continuous hit geometry, so two points inside the same sampled
+pixel can hit different controls. Give a layer no targets for decoration.
+`over` blends opacity bytes. `replace nonzero` stamps sampled ink.
+
+Pass `surface.read()` as the optional last argument to compare with
+the displayed picture. `damage` encloses the old and new areas of changed
+layers. `batches` counts actual blits there, including overlapping layers.
+A changed image copies its previous backing plane once (`copiedBytes`).
+Each call to `pixels()` returns its own copy for the caller. An action-only
+change can reuse the entire image while carrying new targets.
+
+Keep the ticket from `surface.submit(picture)`. The host calls
+`complete(ticket)` on actual display or `discard(ticket)` if it abandons
+that submission. Both flat and perspective surfaces use this convention.
+`pick` uses the completed picture's desktop origin, scale and clip.
+`invalidate()` retires the displayed and pending frames together.
+
+See `example/retained-board.ts` for two independently scheduled views,
+a wrapping edit, same-colour scrolling and separate per-view counts.
+`example/raster-input.ts` changes the hit rules of a keyboard overlay
+without repainting and tests translucency over a changed ground.
+
 ### Operate a command without a picture
 
 An action is a live world admission. A host routes keyboard and accessibility

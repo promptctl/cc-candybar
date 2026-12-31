@@ -1,4 +1,5 @@
 import {
+  RasterUpload,
   rasterPicture,
   rasterSurface,
   Region,
@@ -31,7 +32,7 @@ const ink = { x: -1, y: 0, width: 3, height: 1, pixels: bytes };
 const destination = { x: 2, y: 1 };
 const clip = { x: 2, y: 0, width: 2, height: 2 };
 const key: RasterLayer<symbol> = {
-  ink,
+  ink: new RasterUpload(ink),
   destination,
   clip,
   targets: [
@@ -42,7 +43,7 @@ const key: RasterLayer<symbol> = {
 const guard = Symbol("guard");
 const patch: RasterLayer<symbol> = {
   ...key,
-  ink: { ...ink, pixels: new Uint8Array([255, 255, 255]) },
+  ink: new RasterUpload({ ...ink, pixels: new Uint8Array([255, 255, 255]) }),
   targets: [
     { id: guard, region: cap(0, 0.25), rule: { kind: "block" } },
     { id: Symbol(), region: cap(-1, 2), rule: { kind: "pass" } },
@@ -51,6 +52,49 @@ const patch: RasterLayer<symbol> = {
 const picture = rasterPicture(window, mapping, size, [key, patch]);
 const a = rasterSurface<typeof window, symbol>(window);
 const b = rasterSurface<typeof window, symbol>(window);
+const noGuard = rasterPicture(
+  window,
+  mapping,
+  size,
+  [key, { ...patch, targets: [] }],
+  picture,
+);
+check(
+  !noGuard.damage && !noGuard.batches && !noGuard.copiedBytes,
+  "action-only edit repainted",
+);
+const bare = rasterPicture(window, mapping, size, [key], picture);
+check(
+  bare.pixels()[6] === 35 &&
+    bare.batches === 1 &&
+    bare.damage?.x === 2 &&
+    bare.damage?.width === 2,
+  "exposed keycap",
+);
+// Repaint below an unchanged, translucent foreground. A replay of just
+// the edited layer would hide the foreground, and failing to clear first
+// would count the old opacity twice.
+const glass = {
+  ...patch,
+  blend: "over" as const,
+  ink: new RasterUpload({ ...ink, pixels: new Uint8Array([0, 127, 127]) }),
+};
+const lit = rasterPicture(window, mapping, size, [key, glass]);
+const shade = {
+  ...key,
+  ink: new RasterUpload({ ...ink, pixels: new Uint8Array([0, 60, 0]) }),
+};
+const dim = rasterPicture(window, mapping, size, [shade, glass], lit);
+check(
+  dim.batches === 2 &&
+    dim.pixels().join() === "0,0,0,0,0,0,157,127" &&
+    lit.pixels()[7] === 155,
+  "changed ground through translucent ink",
+);
+glass.ink.dispose();
+shade.ink.dispose();
+key.ink.dispose();
+patch.ink.dispose();
 const initial = a.submit(picture);
 const delayed = b.submit(picture);
 const retired = a.submit(picture);
@@ -95,6 +139,13 @@ check(
   }).kind === "miss" && !coerced,
   "coerced pointer",
 );
+const next = a.submit(noGuard);
+check(
+  a.pick({ x: -0.95, y: 5.7 }).kind === "blocked" &&
+    a.complete(next) &&
+    a.pick({ x: -0.95, y: 5.7 }).kind === "surface",
+  "action change without paint",
+);
 const expired = a.pick({
   get x() {
     a.invalidate();
@@ -113,15 +164,16 @@ b.dispose();
 // The artwork uses a large integer origin. Rounding a local coordinate to
 // binary64 before the inclusion test would move a press onto its right edge.
 const offset = 2 ** 53 - 2;
+const texture = new RasterUpload({
+  x: -offset,
+  y: 0,
+  width: 2,
+  height: 1,
+  pixels: new Uint8Array([255, 255]),
+});
 const translated = rasterPicture(window, { x: 0, y: 0, scale: 1 }, size, [
   {
-    ink: {
-      x: -offset,
-      y: 0,
-      width: 2,
-      height: 1,
-      pixels: new Uint8Array([255, 255]),
-    },
+    ink: texture,
     destination: { x: offset, y: 0 },
     blend: "over",
     targets: [
@@ -137,3 +189,4 @@ check(
   "local coordinate lost before inclusion",
 );
 c.dispose();
+texture.dispose();

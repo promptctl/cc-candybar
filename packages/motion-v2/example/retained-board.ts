@@ -4,6 +4,7 @@ import {
   createWorld,
   displayAction,
   installArgumentAction,
+  RasterUpload,
   rasterPicture,
   rasterSurface,
   presenter,
@@ -41,6 +42,9 @@ interface Work {
   samples: number;
   uploadedBytes: number;
   batches: number;
+  damagedPixels: number;
+  copiedBytes: number;
+  readbackBytes: number;
   submissions: number;
   releases: number;
 }
@@ -54,6 +58,9 @@ function work(): Work {
     samples: 0,
     uploadedBytes: 0,
     batches: 0,
+    damagedPixels: 0,
+    copiedBytes: 0,
+    readbackBytes: 0,
     submissions: 0,
     releases: 0,
   };
@@ -68,6 +75,9 @@ function delta(after: Work, before: Work): Work {
     samples: after.samples - before.samples,
     uploadedBytes: after.uploadedBytes - before.uploadedBytes,
     batches: after.batches - before.batches,
+    damagedPixels: after.damagedPixels - before.damagedPixels,
+    copiedBytes: after.copiedBytes - before.copiedBytes,
+    readbackBytes: after.readbackBytes - before.readbackBytes,
     submissions: after.submissions - before.submissions,
     releases: after.releases - before.releases,
   };
@@ -237,6 +247,11 @@ interface BoardInk {
   readonly runs: ReadonlyArray<
     PlacementSource["runs"][number] & {
       targets: Array<RasterTarget<typeof scope>>;
+      clusters: CellLayout["clusters"];
+      left: number;
+      top: number;
+      width: number;
+      height: number;
     }
   >;
 }
@@ -250,11 +265,23 @@ function outline(vertices: readonly InkVertex[]) {
 // Fitted coverage travels with its displayed command, independently of tint.
 function fitted(source: PlacementSource, counts: Work): BoardInk {
   const layout = fit(source, counts);
-  const runs = source.runs.map((run) => ({
-    ...run,
-    targets: layout.clusters
-      .filter((c) => c.start >= run.start && c.start < run.end)
-      .flatMap((c) => {
+  const runs = source.runs.map((run) => {
+    const clusters = layout.clusters.filter(
+      (c) => c.start >= run.start && c.start < run.end,
+    );
+    const left = Math.min(...clusters.map((c) => c.column * 2));
+    const top = Math.min(...clusters.map((c) => c.row * 2));
+    const width =
+      Math.max(...clusters.map((c) => (c.column + c.columns) * 2)) - left;
+    const height = Math.max(...clusters.map((c) => (c.row + 1) * 2)) - top;
+    return {
+      ...run,
+      clusters,
+      left,
+      top,
+      width,
+      height,
+      targets: clusters.flatMap((c) => {
         const control = source.spans.find((s) => s.action === c.action)!;
         return c.patches.map((p) => ({
           id: control.action,
@@ -262,7 +289,8 @@ function fitted(source: PlacementSource, counts: Work): BoardInk {
           rule: { kind: "surface" as const, action: control.command },
         }));
       }),
-  }));
+    };
+  });
   return { layout, runs };
 }
 
@@ -297,21 +325,13 @@ function inside(p: FontPatch, x: number, y: number): boolean {
   return (ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0);
 }
 function raster(
-  layout: CellLayout,
-  run: PlacementSource["runs"][number],
+  run: BoardInk["runs"][number],
   tint: number,
   samples: 1 | 4,
   counts: Work | undefined,
   reference: boolean,
 ): RasterInk {
-  const clusters = layout.clusters.filter(
-    (c) => c.start >= run.start && c.start < run.end,
-  );
-  const left = Math.min(...clusters.map((c) => c.column * 2));
-  const top = Math.min(...clusters.map((c) => c.row * 2));
-  const width =
-    Math.max(...clusters.map((c) => (c.column + c.columns) * 2)) - left;
-  const height = Math.max(...clusters.map((c) => (c.row + 1) * 2)) - top;
+  const { clusters, left, top, width, height } = run;
   const pixels = new Uint8Array(width * height);
   const offsets =
     samples === 1
@@ -350,20 +370,31 @@ function raster(
   }
   return { x: left, y: top, width, height, pixels };
 }
-function upload(image: RasterInk, counts: Work): RasterInk {
-  const pixels = image.pixels.slice();
-  counts.uploadedBytes += pixels.byteLength;
-  return {
-    x: image.x,
-    y: image.y,
-    width: image.width,
-    height: image.height,
-    pixels,
-  };
+function upload(image: RasterInk, counts: Work) {
+  const texture = new RasterUpload(image);
+  counts.uploadedBytes += texture.byteLength;
+  return texture;
 }
-function release(image: RasterInk, counts: Work) {
-  image.pixels.fill(0);
+function release(image: RasterUpload, counts: Work) {
+  check(image.live, "repeated release");
+  image.dispose();
+  check(!image.live, "upload still resident");
   counts.releases++;
+}
+function paint<W extends symbol, V extends symbol>(
+  view: V,
+  width: number,
+  height: number,
+  layers: ReadonlyArray<RasterLayer<W>>,
+  counts: Work,
+  basis: ReturnType<typeof rasterPicture<V, W>> | undefined,
+) {
+  const frame = rasterPicture(view, mapping, { width, height }, layers, basis);
+  counts.batches += frame.batches;
+  if (frame.damage)
+    counts.damagedPixels += frame.damage.width * frame.damage.height;
+  counts.copiedBytes += frame.copiedBytes;
+  return frame;
 }
 function blit(
   target: Uint8Array,
@@ -421,7 +452,7 @@ interface Draw {
 function boardView(counts: Work) {
   const view = Symbol("board window");
   const surface = rasterSurface<typeof view, typeof scope>(view);
-  const cache = retained<symbol, string, RasterInk>((image) =>
+  const cache = retained<symbol, string, RasterUpload>((image) =>
     release(image, counts),
   );
   function submit({ board, scroll, samples, left = 0, tints }: Draw) {
@@ -431,8 +462,15 @@ function boardView(counts: Work) {
     for (const p of board.placements) {
       const x = p.destination.x,
         y = p.destination.y - scroll * 2;
-      if (y >= height || y + 4 <= 0) continue;
+      if (y >= height) continue;
       for (const run of p.ink.runs) {
+        if (
+          y + run.top >= height ||
+          y + run.top + run.height <= 0 ||
+          x + run.left >= width ||
+          x + run.left + run.width <= left
+        )
+          continue;
         const tint = tints.get(run.identity) ?? 200;
         used.push(run.identity);
         let built = false;
@@ -442,10 +480,7 @@ function boardView(counts: Work) {
           () => {
             built = true;
             counts.rebuilt++;
-            return upload(
-              raster(p.ink.layout, run, tint, samples, counts, false),
-              counts,
-            );
+            return upload(raster(run, tint, samples, counts, false), counts);
           },
         );
         if (!built) counts.reused++;
@@ -456,12 +491,11 @@ function boardView(counts: Work) {
           clip: { x: left, y: 0, width: width - left, height },
           targets: run.targets,
         });
-        counts.batches++;
         blit(
           expected,
           width,
           height,
-          raster(p.ink.layout, run, tint, samples, undefined, true),
+          raster(run, tint, samples, undefined, true),
           x,
           y,
         );
@@ -469,9 +503,10 @@ function boardView(counts: Work) {
     }
     for (let row = 0; row < height; row++)
       expected.fill(0, row * width, row * width + left);
-    const picture = rasterPicture(view, mapping, { width, height }, layers);
+    const picture = paint(view, width, height, layers, counts, surface.read());
     cache.keep(used);
     const pixels = picture.pixels();
+    counts.readbackBytes += pixels.byteLength;
     check(
       equalPixels(pixels, expected),
       "retained board differs from uncached reference",
@@ -581,7 +616,12 @@ export function runRetainedBoard() {
   fast.draw(scene());
   const warm = delta(counts, beforeWarm);
   check(
-    warm.rebuilt === 0 && warm.reused === cold.rebuilt,
+    warm.rebuilt === 0 &&
+      warm.reused === cold.rebuilt &&
+      cold.batches === cold.rebuilt &&
+      warm.batches === 0 &&
+      !warm.damagedPixels &&
+      !warm.copiedBytes,
     "warm board rebuilt ink",
   );
   fast.draw(scene(0, 1));
@@ -614,6 +654,8 @@ export function runRetainedBoard() {
       !tint.measurements &&
       !tint.shapedRuns &&
       tint.rebuilt === 1 &&
+      tint.batches === 1 &&
+      tint.damagedPixels === 12 &&
       tint.reused === cold.rebuilt - 1,
     "single-run paint",
   );
@@ -652,7 +694,13 @@ export function runRetainedBoard() {
   expect(0.9, 2.4, lower); // Same raster pixel as .3, outside the upper triangle.
   expect(1.3, 2.4, lower);
   const wrap = delta(counts, beforeWrap);
-  check(wrap.rebuilt === 1 && wrap.fits === 1, "single wrap");
+  check(
+    wrap.rebuilt === 1 &&
+      wrap.fits === 1 &&
+      wrap.batches > 1 &&
+      wrap.batches < cold.batches,
+    "wrap must also redraw overlapping neighbours",
+  );
   // Fit again without any retained readings. This oracle follows individual
   // triangles from the font in paint order, without a target or layer lookup.
   const fullStart = { ...counts };
@@ -836,7 +884,7 @@ export function runPrintedPlates() {
     visiblePlates: number,
   ) {
     const counts = work();
-    const cache = retained<symbol, number, RasterInk>((image) =>
+    const cache = retained<symbol, number, RasterUpload>((image) =>
       release(image, counts),
     );
     const width = 6 * 92,
@@ -873,7 +921,6 @@ export function runPrintedPlates() {
             ],
             blend: "over",
           });
-          counts.batches++;
           blitPrint(
             expected,
             width,
@@ -884,9 +931,10 @@ export function runPrintedPlates() {
             patch.y,
           );
         }
-      const frame = rasterPicture(view, mapping, { width, height }, layers);
+      const frame = paint(view, width, height, layers, counts, surface.read());
       cache.keep(visible);
       const pixels = frame.pixels();
+      counts.readbackBytes += pixels.byteLength;
       const ticket = surface.submit(frame);
       counts.submissions++;
       check(surface.complete(ticket), "print presentation");
@@ -907,7 +955,11 @@ export function runPrintedPlates() {
       draw(samples);
       const cold = { ...counts };
       draw(samples);
-      check(delta(counts, cold).rebuilt === 0, "printed plate warm reuse");
+      const warm = delta(counts, cold);
+      check(
+        !warm.rebuilt && !warm.batches && !warm.damagedPixels,
+        "printed plate warm reuse",
+      );
     }
     surface.dispose();
     const beforeDispose = { ...counts };
