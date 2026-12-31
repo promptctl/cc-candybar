@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "39136cf042584b9049585144d68decdd5120822c",
-      "timestamp": "2026-12-31T08:03:40.214Z",
-      "commits": [
-        {
-          "sha": "39136cf042584b9049585144d68decdd5120822c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:59:36-07:00",
-          "message": "feat(motion): refit surviving ink placements (#1435)\n\n* feat(motion): refit surviving ink placements\n\n* test(motion): preserve RTL ligature artwork on refit\n\n* refactor(motion): expose pending refit request\n\n* fix(motion): retain two-argument font shaping"
-        }
-      ]
-    },
-    {
       "version": "pr-1436",
       "ref": "refs/pull/1436/merge",
-      "sha": "e8179605e5bf64c05020a1224320463fb34e9ec6",
-      "timestamp": "2026-12-31T08:03:11.137Z",
+      "sha": "76ad1afcc1d2d19ed650df34d098b3cd25784df7",
+      "timestamp": "2026-12-31T08:08:18.436Z",
       "commits": [
         {
-          "sha": "e8179605e5bf64c05020a1224320463fb34e9ec6",
+          "sha": "76ad1afcc1d2d19ed650df34d098b3cd25784df7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:58:58-07:00",
-          "message": "Merge c49fb6d564a6b7a3044d254dd152e27943c58305 into b1239bde1031e1346ef546a04bb1d8f57ddba950\n"
+          "timestamp": "2026-12-31T08:04:35Z",
+          "message": "Merge 216b21ca280adc475d91df694d28c7eac028188a into 39136cf042584b9049585144d68decdd5120822c\n"
+        },
+        {
+          "sha": "216b21ca280adc475d91df694d28c7eac028188a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:04:04-07:00",
+          "message": "Capture incident paths before a field can reuse its aperture row\n"
+        },
+        {
+          "sha": "24704191db6db735aa958c2b94b73db8b7537706",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:01:02-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-ink\n"
         },
         {
           "sha": "c49fb6d564a6b7a3044d254dd152e27943c58305",
@@ -56,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T00:50:07-07:00",
           "message": "Measure separate directional responses on a surviving ink mark\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "39136cf042584b9049585144d68decdd5120822c",
+      "timestamp": "2026-12-31T08:03:40.214Z",
+      "commits": [
+        {
+          "sha": "39136cf042584b9049585144d68decdd5120822c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:59:36-07:00",
+          "message": "feat(motion): refit surviving ink placements (#1435)\n\n* feat(motion): refit surviving ink placements\n\n* test(motion): preserve RTL ligature artwork on refit\n\n* refactor(motion): expose pending refit request\n\n* fix(motion): retain two-argument font shaping"
         }
       ]
     },
