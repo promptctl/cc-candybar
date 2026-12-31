@@ -244,3 +244,4 @@ export {
   type PremultipliedInk,
 } from "./ink.js";
 export { stripePhase } from "./stripe.js";
+export * from "./terminal.js";

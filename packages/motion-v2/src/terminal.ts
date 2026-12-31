@@ -1,0 +1,297 @@
+import type { Span } from "./coverage.js";
+
+// [LAW:types-are-the-program] A source span owns its action; ink never does.
+export interface TextSpan extends Span {
+  readonly action: symbol | undefined;
+}
+export interface TextCluster extends Span {
+  readonly text: string;
+}
+export interface InkVertex {
+  readonly x: number;
+  readonly y: number;
+  readonly u: number;
+  readonly v: number;
+}
+export interface FontPatch {
+  readonly vertices: readonly [InkVertex, InkVertex, InkVertex];
+  readonly artwork: string;
+}
+export interface ShapedCluster extends Span {
+  readonly font: string;
+  readonly advance: number;
+  /** Coordinates are pixels relative to the baseline, with y increasing down. */
+  readonly patches: readonly FontPatch[];
+}
+export interface FontRun {
+  readonly requestedFont: string;
+  readonly ascent: number;
+  readonly descent: number;
+  readonly clusters: readonly ShapedCluster[];
+}
+export interface TerminalFont {
+  /** The full text supplies context for shaping each logical cluster. */
+  shape(text: string, clusters: readonly TextCluster[]): FontRun;
+}
+export interface CellGrid {
+  readonly columns: number;
+  readonly width: number;
+  readonly height: number;
+  readonly baseline: number;
+  readonly cells: (cluster: TextCluster) => number;
+}
+export interface InkBounds {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+export interface PlacedCluster extends Span {
+  readonly text: string;
+  readonly action: symbol | undefined;
+  readonly column: number;
+  readonly row: number;
+  readonly columns: number;
+  readonly baseline: number;
+  readonly advance: number;
+  readonly font: string;
+  readonly bounds: InkBounds | undefined;
+  readonly patches: readonly FontPatch[];
+}
+export interface CellLayout {
+  readonly requestedFont: string;
+  readonly ascent: number;
+  readonly descent: number;
+  readonly clusters: readonly PlacedCluster[];
+}
+
+function finite(n: number) {
+  if (!Number.isFinite(n)) throw RangeError("expected finite terminal metrics");
+  return n;
+}
+function positive(n: number) {
+  if (!(finite(n) > 0)) throw RangeError("expected positive cell dimensions");
+  return n;
+}
+function integer(n: number) {
+  if (!Number.isSafeInteger(n) || n < 1)
+    throw RangeError("expected positive cell count");
+  return n;
+}
+function vertex(p: InkVertex): InkVertex {
+  return Object.freeze({
+    x: finite(p.x),
+    y: finite(p.y),
+    u: finite(p.u),
+    v: finite(p.v),
+  });
+}
+function mix(a: InkVertex, b: InkVertex, t: number): InkVertex {
+  const n = (x: number, y: number) => x + (y - x) * t;
+  return vertex({
+    x: n(a.x, b.x),
+    y: n(a.y, b.y),
+    u: n(a.u, b.u),
+    v: n(a.v, b.v),
+  });
+}
+// [LAW:locality-or-seam] Clip positions and their artwork coordinates together.
+function clip(
+  poly: readonly InkVertex[],
+  axis: "x" | "y",
+  edge: number,
+  sign: number,
+) {
+  const out: InkVertex[] = [];
+  if (!poly.length) return out;
+  let a = poly[poly.length - 1]!;
+  for (const b of poly) {
+    const da = sign * (a[axis] - edge),
+      db = sign * (b[axis] - edge);
+    if (da < 0 !== db < 0) out.push(mix(a, b, da / (da - db)));
+    if (db >= 0) out.push(b);
+    a = b;
+  }
+  return out;
+}
+function cross(a: InkVertex, b: InkVertex, c: InkVertex) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+function clipped(
+  patch: FontPatch,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  baseline: number,
+) {
+  let poly = patch.vertices.map((p) =>
+    vertex({ ...p, x: p.x + x, y: p.y + baseline }),
+  );
+  poly = clip(
+    clip(clip(clip(poly, "x", x, 1), "x", x + w, -1), "y", y, 1),
+    "y",
+    y + h,
+    -1,
+  );
+  const out: FontPatch[] = [];
+  for (let i = 1; i + 1 < poly.length; i++) {
+    const a = poly[0]!,
+      b = poly[i]!,
+      c = poly[i + 1]!;
+    if (cross(a, b, c))
+      out.push(
+        Object.freeze({
+          artwork: patch.artwork,
+          vertices: Object.freeze([a, b, c] as const),
+        }),
+      );
+  }
+  return out;
+}
+function bounds(patches: readonly FontPatch[]): InkBounds | undefined {
+  let x = Infinity,
+    y = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (const p of patches)
+    for (const v of p.vertices) {
+      x = Math.min(x, v.x);
+      y = Math.min(y, v.y);
+      right = Math.max(right, v.x);
+      bottom = Math.max(bottom, v.y);
+    }
+  return x === Infinity
+    ? undefined
+    : Object.freeze({ x, y, width: right - x, height: bottom - y });
+}
+
+/** Lay out logical graphemes on cells. Pixel ink is clipped to its allocation. */
+export function fitCells(
+  text: string,
+  spans: readonly TextSpan[],
+  grid: CellGrid,
+  font: TerminalFont,
+): CellLayout {
+  const columns = integer(grid.columns),
+    width = positive(grid.width),
+    height = positive(grid.height);
+  const baseline = finite(grid.baseline);
+  if (baseline < 0 || baseline > height)
+    throw RangeError("baseline outside cell");
+  const clusters = Object.freeze(
+    Array.from(
+      new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+      ({ segment, index }) =>
+        Object.freeze({
+          text: segment,
+          start: index,
+          end: index + segment.length,
+        }),
+    ),
+  );
+  const actions = new Map<number, symbol | undefined>();
+  let cursor = 0,
+    i = 0;
+  for (const s of spans) {
+    const { start, end, action } = s;
+    if (
+      start !== cursor ||
+      !Number.isSafeInteger(end) ||
+      end <= start ||
+      end > text.length
+    )
+      throw RangeError("semantic spans must partition the text");
+    while (i < clusters.length && clusters[i]!.start < end) {
+      const c = clusters[i++]!;
+      if (c.end > end) throw RangeError("semantic span splits a grapheme");
+      actions.set(c.start, action);
+    }
+    cursor = end;
+  }
+  if (cursor !== text.length || i !== clusters.length)
+    throw RangeError("semantic spans must cover the text");
+  const shaped = font.shape(text, clusters);
+  const requestedFont = shaped.requestedFont,
+    ascent = finite(shaped.ascent),
+    descent = finite(shaped.descent);
+  if (ascent < 0 || descent < 0) throw RangeError("negative font metrics");
+  const byStart = new Map<number, ShapedCluster>();
+  // Consume each provider row before advancing a potentially borrowed iterator.
+  for (const g of shaped.clusters) {
+    const { start, end, font: face, advance, patches } = g;
+    if (byStart.has(start) || !Number.isFinite(advance) || advance < 0)
+      throw RangeError("invalid shaped cluster");
+    byStart.set(start, {
+      start,
+      end,
+      font: face,
+      advance,
+      patches: patches.map((p) => ({
+        artwork: p.artwork,
+        vertices: [
+          vertex(p.vertices[0]),
+          vertex(p.vertices[1]),
+          vertex(p.vertices[2]),
+        ],
+      })),
+    });
+  }
+  if (byStart.size !== clusters.length)
+    throw RangeError("incomplete shaped text");
+  let column = 0,
+    row = 0;
+  const placed = clusters.map((c) => {
+    const g = byStart.get(c.start);
+    if (!g || g.end !== c.end) throw RangeError("foreign shaped cluster");
+    const count = integer(grid.cells(c));
+    if (count > columns) throw RangeError("cluster exceeds row");
+    if (column + count > columns) {
+      column = 0;
+      row++;
+    }
+    const x = column * width,
+      y = row * height,
+      line = y + baseline;
+    const patches = Object.freeze(
+      g.patches.flatMap((p) => clipped(p, x, y, count * width, height, line)),
+    );
+    const result = Object.freeze({
+      ...c,
+      action: actions.get(c.start),
+      column,
+      row,
+      columns: count,
+      baseline: line,
+      advance: g.advance,
+      font: g.font,
+      bounds: bounds(patches),
+      patches,
+    });
+    column += count;
+    return result;
+  });
+  return Object.freeze({
+    requestedFont,
+    ascent,
+    descent,
+    clusters: Object.freeze(placed),
+  });
+}
+
+/** Interpolate the artwork coordinates of a particular triangle, including its edges. */
+export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
+  const [a, b, c] = patch.vertices,
+    p = { x, y, u: 0, v: 0 },
+    d = cross(a, b, c);
+  if (!d) return undefined;
+  const u = cross(p, b, c) / d,
+    v = cross(a, p, c) / d,
+    w = cross(a, b, p) / d;
+  if (u < 0 || v < 0 || w < 0) return undefined;
+  return Object.freeze({
+    artwork: patch.artwork,
+    u: u * a.u + v * b.u + w * c.u,
+    v: u * a.v + v * b.v + w * c.v,
+  });
+}
