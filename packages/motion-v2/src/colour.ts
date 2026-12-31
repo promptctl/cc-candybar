@@ -22,13 +22,16 @@ export function linearRGB(r: number, g: number, b: number): LinearRGB {
   return Object.freeze({ space: "srgb-linear", r, g, b });
 }
 
-function read(sample: LinearRGB) {
+// [LAW:effects-at-boundaries] Capture a borrowed sample before advancing its provider.
+export function readLinearRGB(sample: LinearRGB) {
   if (sample.space !== "srgb-linear") throw TypeError("expected linear sRGB");
-  return sample;
+  const { r, g, b } = sample;
+  finite(r, g, b);
+  return { r, g, b };
 }
 
 function capture(sample: LinearRGB) {
-  const { r, g, b } = read(sample);
+  const { r, g, b } = readLinearRGB(sample);
   return linearRGB(r, g, b);
 }
 
@@ -68,8 +71,7 @@ function encode(x: number) {
 }
 
 function srgb(sample: LinearRGB): RGB<"srgb"> {
-  const { r, g, b } = read(sample);
-  finite(r, g, b);
+  const { r, g, b } = readLinearRGB(sample);
   return Object.freeze({
     space: "srgb",
     r: encode(r),

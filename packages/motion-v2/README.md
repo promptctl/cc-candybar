@@ -2560,3 +2560,23 @@ For relative motion, evaluate both surfaces at one world point using
 poses from the same accepted frame, then subtract. This gives the speed
 at that instant. A solver's earlier contact sample may have a different
 velocity. See `example/point-speed.ts` and `example/rapier-speed.ts`.
+
+### Composite a painted edge
+
+Use `straightInk` for an unscaled linear colour and `premultipliedInk`
+for channels that already include opacity. `compositeInk` reads samples
+from back to front. Each sample supplies its own coverage and clip result.
+The returned colour is premultiplied by the returned opacity. For an opaque
+ground it can be encoded directly for display.
+
+```ts
+import { compositeInk, linearRGB, straightInk } from "@promptctl/candymotion";
+
+const black = straightInk(linearRGB(0, 0, 0), 1);
+const red = straightInk(linearRGB(1, 0, 0), 0.5);
+const edge = compositeInk(black, [{ ink: red, coverage: 0.5, inside: true }]);
+if (edge.colour.r !== 0.25 || edge.opacity !== 1) throw Error("edge");
+```
+
+See `example/composite-ink.ts` for reversed layers, transparent grounds,
+clipping and equivalent premultiplied samples.
