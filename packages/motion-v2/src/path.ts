@@ -129,7 +129,7 @@ function* captureKnots<const F extends Plane, const K extends KnotsIn<F>>(
     if (typeof id !== "symbol" || names.has(id))
       throw RangeError("expected a distinct path knot name");
     names.add(id);
-    const point = Object.freeze(capturePoint(frame, at));
+    const point = capturePoint(frame, at);
     const local = coordinates(point);
     if (previous && samePlace(previous, local)) continue;
     previous = local;

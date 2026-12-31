@@ -26,6 +26,7 @@ import {
 
 type Parameter = Ratio;
 type Direction = readonly [x: number, y: number];
+export type ExactDirection = readonly [x: bigint, y: bigint];
 
 /** Compare projected world positions in the direction from source to receiver. */
 export function orderAlong(from: Point<"world">, to: Point<"world">) {
@@ -81,6 +82,27 @@ function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
       return rimLength(n * n, d * d * normSquared);
     },
   };
+}
+
+export function captureDirection(direction: Direction): Direction {
+  if (direction == null)
+    throw new RangeError("expected a finite nonzero ray direction");
+  const x = direction[0],
+    y = direction[1];
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
+    throw new RangeError("expected a finite nonzero ray direction");
+  return [x, y];
+}
+
+function directedLine<S extends symbol>(from: Point<S>, direction: Direction) {
+  const [dx, dy] = directionVector(direction);
+  return line(from, dx, dy);
+}
+
+export function directionVector(direction: Direction): ExactDirection {
+  const [x, y] = captureDirection(direction);
+  const [dx, dy] = components(x, y);
+  return [dx, dy];
 }
 
 interface Event<S extends symbol> {
@@ -170,6 +192,27 @@ function boundary<S extends symbol>(
   ]);
 }
 
+// [LAW:one-source-of-truth] Follow connected material and retain every rim
+// contact, including a tangent vertex. A gap or a rim run ends the ray.
+export function materialTrace<S extends symbol>(
+  region: Region<S>,
+  from: Point<NoInfer<S>>,
+  [dx, dy]: ExactDirection,
+): ReadonlyArray<RimPoint<S>> {
+  if (!dx && !dy) throw RangeError("expected a nonzero ray direction");
+  const start = capturePoint(region.representation, from);
+  const query = line(start, dx, dy);
+  const contacts: Array<RimPoint<S>> = [];
+  for (const interval of intervals(region, query, () => true)) {
+    const { right, inside } = interval;
+    if (right && !right[0].at[0]) continue;
+    if (!inside || !right) break;
+    contacts.push(boundary(query, right));
+    if ("after" in interval && interval.after !== "material") break;
+  }
+  return contacts;
+}
+
 /** First departure from material within the closed reach, in frame units. */
 export function firstExit<S extends symbol>(
   region: Region<S>,
@@ -180,14 +223,9 @@ export function firstExit<S extends symbol>(
   const start = capturePoint(region.representation, from);
   if (locate(region, start) !== "material")
     throw new RangeError("a material exit requires an interior start");
-  const x = direction[0],
-    y = direction[1];
-  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
-    throw new RangeError("expected a finite nonzero ray direction");
   if (!Number.isFinite(reach) || !(reach > 0))
     throw new RangeError("expected a finite positive ray reach");
-  const [dx, dy] = components(x, y);
-  const query = line(start, dx, dy);
+  const query = directedLine(start, direction);
   const [radius, units] = fraction(reach);
   const limit = radius * radius * query.normSquared;
   const reaches = ([n, d]: Parameter) => (n * units) ** 2n <= d * d * limit;
