@@ -250,3 +250,4 @@ export {
   type StraightInk,
   type PremultipliedInk,
 } from "./ink.js";
+export { stripePhase } from "./stripe.js";

@@ -2613,3 +2613,23 @@ if (edge.colour.r !== 0.25 || edge.opacity !== 1) throw Error("edge");
 
 See `example/composite-ink.ts` for reversed layers, transparent grounds,
 clipping and equivalent premultiplied samples.
+
+### Anchor a repeating stripe
+
+`stripePhase` returns a repeating phase in [0, 1) along the x axis of
+the supplied frame. Give a period in that frame's units. Use a world
+point for a continuous grid, a projected pixel for a screen stripe, or
+the original material point for a stripe carried through a cut.
+
+```ts
+import { stripePhase, type Point } from "@promptctl/candymotion";
+
+const phase = stripePhase(
+  { frame: "world", x: 0, y: 0 },
+  { unit: "m", value: 1 },
+);
+const mark: Point<"world"> = { frame: "world", x: -0.25, y: 0 };
+if (phase(mark) !== 0.75) throw Error("phase");
+```
+
+See `example/stripe.ts` for translation, camera pan and cut correspondence.
