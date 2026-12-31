@@ -452,9 +452,9 @@ interface Draw {
 function boardView(counts: Work) {
   const view = Symbol("board window");
   const surface = rasterSurface<typeof view, typeof scope>(view);
-  const cache = retained<symbol, string, RasterUpload>((image) =>
-    release(image, counts),
-  );
+  const cache = retained<symbol, string, RasterUpload>((image) => {
+    release(image, counts);
+  });
   function submit({ board, scroll, samples, left = 0, tints }: Draw) {
     const layers: Array<RasterLayer<typeof scope>> = [];
     const expected = new Uint8Array(width * height);
@@ -884,9 +884,9 @@ export function runPrintedPlates() {
     visiblePlates: number,
   ) {
     const counts = work();
-    const cache = retained<symbol, number, RasterUpload>((image) =>
-      release(image, counts),
-    );
+    const cache = retained<symbol, number, RasterUpload>((image) => {
+      release(image, counts);
+    });
     const width = 6 * 92,
       height = Math.ceil(visiblePlates / 6) * 32;
     const view = Symbol("prints");

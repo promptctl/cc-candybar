@@ -172,45 +172,96 @@ for (const operation of ["prune", "close", "replace"] as const) {
   );
 }
 
-// The direct JS consumer gets a synchronous error for the invalid provider.
-// The rejected promise must also be observed after this code returns.
-for (const operation of ["keep", "dispose", "replace", "abandoned"] as const) {
-  const started: number[] = [];
-  // @ts-expect-error Cleanup must finish synchronously.
-  const invalid = retained<symbol, number, number>(async (value) => {
-    started.push(value);
-    await Promise.resolve();
-    if (value === 1) throw Error("delayed failure");
+// Synchronous release is enforced at both the type and JavaScript boundaries.
+const abandoned = retained<symbol, number, string>(
+  // @ts-expect-error Retained resource cleanup must complete synchronously.
+  async (value) => {
+    await Promise.resolve(value);
+    throw Error("cleanup");
+  },
+);
+let abandonedError: unknown;
+try {
+  abandoned.get(id, 1, () => {
+    abandoned.dispose();
+    return "unused";
   });
-  let failure: unknown;
-  try {
-    if (operation === "abandoned") {
-      invalid.get(id, 1, () => {
-        invalid.dispose();
-        return 1;
-      });
-    } else {
-      invalid.get(id, 1, () => 1);
-      if (operation === "replace") invalid.get(id, 2, () => 2);
-      else {
-        invalid.get(Symbol(), 1, () => 2);
-        if (operation === "dispose") invalid.dispose();
-        else invalid.keep([]);
-      }
+} catch (error) {
+  abandonedError = error;
+}
+check(
+  abandonedError instanceof TypeError,
+  "abandoned acquisition skipped synchronous release",
+);
+for (const close of [true, false]) {
+  const released: number[] = [];
+  const asyncRelease = async (n: number) => {
+    released.push(n);
+    if (n === 1) {
+      await Promise.resolve(n);
+      throw Error("async cleanup failed");
     }
+  };
+  const asyncCache = retained<symbol, number, number>(
+    asyncRelease as unknown as (value: number) => undefined,
+  );
+  asyncCache.get(Symbol(), 1, () => 1);
+  asyncCache.get(Symbol(), 1, () => 2);
+  let reported: unknown;
+  try {
+    if (close) asyncCache.dispose();
+    else asyncCache.keep([]);
   } catch (error) {
-    failure = error;
+    reported = error;
   }
-  if (operation === "replace" || operation === "abandoned")
-    check(
-      failure instanceof TypeError && started.join() === "1",
-      "missing replacement error",
-    );
-  else
-    check(
-      failure instanceof AggregateError &&
-        failure.errors.length === 2 &&
-        started.join() === "1,2",
-      "late release stranded a peer",
-    );
+  check(
+    reported instanceof AggregateError &&
+      reported.errors.length === 2 &&
+      reported.errors.every((e) => e instanceof TypeError) &&
+      released.join() === "1,2",
+    "async disposer must reject synchronously and still release peers",
+  );
+  asyncCache.dispose();
+  check(released.length === 2, "retried an async release");
+}
+{
+  const released: number[] = [];
+  const mixed = retained<symbol, number, number>(((n: number) => {
+    released.push(n);
+    if (n === 1)
+      return Promise.resolve(n).then(() => {
+        throw Error("async peer cleanup failed");
+      });
+    return undefined;
+  }) as unknown as (value: number) => undefined);
+  mixed.get(Symbol(), 1, () => 1);
+  mixed.get(Symbol(), 1, () => 2);
+  let reported: unknown;
+  try {
+    mixed.dispose();
+  } catch (error) {
+    reported = error;
+  }
+  check(
+    reported instanceof TypeError && released.join() === "1,2",
+    "single async disposer must throw TypeError and still release synchronous peer",
+  );
+}
+{
+  const key = Symbol();
+  const asyncReplace = retained<symbol, number, number>((async (n: number) => {
+    await Promise.resolve(n);
+    throw Error("async replace cleanup failed");
+  }) as unknown as (value: number) => undefined);
+  asyncReplace.get(key, 1, () => 1);
+  let reported: unknown;
+  try {
+    asyncReplace.get(key, 2, () => 2);
+  } catch (error) {
+    reported = error;
+  }
+  check(
+    reported instanceof TypeError,
+    "async replacement release must throw TypeError",
+  );
 }

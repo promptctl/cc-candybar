@@ -15,7 +15,8 @@ export function retained<K extends symbol, Revision, Value>(
   const entries = new Map<K, { revision: Revision; value: Value }>();
   let live = true;
 
-  function retire(value: Value) {
+  // [LAW:single-enforcer] Synchronous release completion is enforced at one boundary.
+  function releaseValue(value: Value) {
     completed(release(value));
   }
 
@@ -30,7 +31,7 @@ export function retained<K extends symbol, Revision, Value>(
     const errors: unknown[] = [];
     for (const value of removed) {
       try {
-        retire(value);
+        releaseValue(value);
       } catch (error) {
         errors.push(error);
       }
@@ -55,12 +56,13 @@ export function retained<K extends symbol, Revision, Value>(
           !(previous && Object.is(previous.value, value)) &&
           !(current && Object.is(current.value, value))
         )
-          retire(value);
+          releaseValue(value);
         throw Error("retained resource superseded");
       }
       const replacement = { revision, value };
       entries.set(key, replacement);
-      if (current && !Object.is(current.value, value)) retire(current.value);
+      if (current && !Object.is(current.value, value))
+        releaseValue(current.value);
       // Reentrant cleanup can retire or replace the just-created upload.
       if (entries.get(key) !== replacement)
         throw Error("retained resource superseded");
