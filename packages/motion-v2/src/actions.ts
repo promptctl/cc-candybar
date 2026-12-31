@@ -77,21 +77,21 @@ export function activate<W extends symbol>(
 ): Activation {
   const current = world.read(target);
   if (!current.accepted) return { kind: "refused", input, outcome: current };
-  const action = current.result;
-  if (!action.available) return { kind: "unavailable", input };
-  return perform(world, input, action.edit, action.effect, effect);
+  return perform(world, input, current.result, effect);
 }
 
-function perform<W extends symbol>(
+function perform<W extends symbol, Args extends unknown[]>(
   world: ActionWorld<W>,
   input: ActionInput,
-  edit: (draft: Edit<W>) => undefined,
-  name: string | undefined,
+  action: Command<W, Args>,
   effect: (name: string) => undefined,
+  ...args: Args
 ): Activation {
+  if (action.available !== true) return { kind: "unavailable", input };
+  const name = action.effect;
   // Refuse a pending handler while its draft is still provisional.
   const accepted = world.edit((draft) => {
-    attempt(edit, () => completed(edit(draft)));
+    attempt(action, () => completed(action.edit(draft, ...args)));
   });
   if (!accepted.accepted) return { kind: "refused", input, outcome: accepted };
   if (name !== undefined) {
@@ -170,15 +170,7 @@ export function displayAction<W extends symbol, A>(
       const current = live.read(target);
       if (!current.accepted)
         return { kind: "refused", input: "pointer", outcome: current };
-      const action = current.result;
-      if (!action.available) return { kind: "unavailable", input: "pointer" };
-      return perform(
-        live,
-        "pointer",
-        (draft) => action.edit(draft, saved),
-        action.effect,
-        effect,
-      );
+      return perform(live, "pointer", current.result, effect, saved);
     },
   });
 }
@@ -218,7 +210,7 @@ export function actionHost<W extends symbol>(
   const status = new WeakMap<ActionRef<W>, Activation>();
   function available(target: ActionRef<W>) {
     const reading = world.read(target);
-    return reading.accepted && reading.result.available;
+    return reading.accepted && reading.result.available === true;
   }
   function invoke(target: ActionRef<W>, input: ActionInput) {
     const result = Object.freeze(activate(world, target, input, effect));
