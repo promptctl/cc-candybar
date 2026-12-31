@@ -69,6 +69,11 @@ check(offset(0).x === offset(3.5).x, "rounded material marks coincide");
 check(print(offset(0)) === 0.75 && print(offset(3.5)) === 0.25, "print origin");
 check(material(offset(0.5)) === 0.5, "plain origin and constructed mark");
 check(print(at(0, 0)) === 0.75, "constructed origin and plain mark");
+const distant = { x: 2 ** 56, y: 0, angle: 0 };
+check(
+  global(stock.world(offset(3.5), distant)) === 0.5,
+  "survey at the placed mark",
+);
 check(
   print({ ...offset(0.5), x: 1 }) === 0.75,
   "edited x replaces its construction",

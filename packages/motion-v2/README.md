@@ -2695,7 +2695,9 @@ Chrome available to see the measured bytes in the installed print readback.
 `stripePhase` returns a repeating phase in [0, 1) along the x axis of
 the supplied frame. Give a period in that frame's units. Use a world
 point for a continuous grid, a projected pixel for a screen stripe, or
-the original material point for a stripe carried through a cut.
+the original material point for a stripe carried through a cut. Pass the
+points from placement or projection directly. Rebuilding them from the
+displayed numbers can lose a fractional offset at a stripe boundary.
 
 ```ts
 import { stripePhase, type Point } from "@promptctl/candymotion";

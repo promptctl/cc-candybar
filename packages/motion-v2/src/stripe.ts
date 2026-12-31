@@ -2,6 +2,9 @@ import { fraction, ratio, subtractRatios } from "./binary.js";
 import type { Operation, Point, Quantity } from "./description.js";
 import { abscissa } from "./planar.js";
 
+// The last representable phase before the next cycle.
+const lastPhase = 1 - Number.EPSILON / 2;
+
 /** A repeating stripe along the frame's positive x axis. */
 export function stripePhase<F>(
   origin: Point<F>,
@@ -29,11 +32,11 @@ export function stripePhase<F>(
     // origin's fractional phase.
     if (typeof x === "number" && originRemainder !== undefined) {
       const distance = (x % value) - originRemainder;
-      if (Math.abs(distance) < value * (1 - Number.EPSILON)) {
+      // Inside one period the sign chooses the wrap. At the period itself
+      // rounding could have hidden a remainder on either side.
+      if (Math.abs(distance) < value) {
         const phase = distance / value;
-        return distance < 0
-          ? Math.min(1 - Number.EPSILON / 2, 1 + phase)
-          : phase + 0;
+        return distance < 0 ? Math.min(lastPhase, 1 + phase) : phase + 0;
       }
     }
     // A projected or material point can lie on the other side of a seam
@@ -45,6 +48,6 @@ export function stripePhase<F>(
     const denominator = scale * periodTop;
     const numerator = offset * periodBottom;
     const residue = ((numerator % denominator) + denominator) % denominator;
-    return Math.min(1 - Number.EPSILON / 2, ratio(residue, denominator));
+    return Math.min(lastPhase, ratio(residue, denominator));
   };
 }
