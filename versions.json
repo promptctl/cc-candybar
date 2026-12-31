@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
-      "timestamp": "2026-12-31T05:03:50.910Z",
-      "commits": [
-        {
-          "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:00:08-07:00",
-          "message": "feat(motion): map measurements to linear colour and choose view encoding (#1425)\n\n* feat(motion): map measurements to linear colour and choose view encoding\n\n* refactor(motion): share interpolation weights and preserve extreme readings\n\n* refactor(motion): retain the selected colour output type\n\n* style(motion): format colour transform overload"
-        }
-      ]
-    },
-    {
       "version": "pr-1426",
       "ref": "refs/pull/1426/merge",
-      "sha": "2138189c8a2c736772eabde088ee384f03a5ad91",
-      "timestamp": "2026-12-31T04:57:48.247Z",
+      "sha": "b5b5196fa48ae9a97b6d5c478e3770a1a2fb27f2",
+      "timestamp": "2026-12-31T05:06:35.621Z",
       "commits": [
         {
-          "sha": "2138189c8a2c736772eabde088ee384f03a5ad91",
+          "sha": "b5b5196fa48ae9a97b6d5c478e3770a1a2fb27f2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:54:14-07:00",
-          "message": "Merge 3e4aff5faf16ebec768af3d8c804d093839808f9 into 610fa62ed24b8414954118b15e96c0a7aa99c190\n"
+          "timestamp": "2026-12-31T05:03:09Z",
+          "message": "Merge abb22166b542feb0689dce62c0ec24c2bb0dd152 into ffb8ce6d9c226981ce5870d7c9827d251a91ce23\n"
+        },
+        {
+          "sha": "abb22166b542feb0689dce62c0ec24c2bb0dd152",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:02:47-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-pulse\n"
         },
         {
           "sha": "3e4aff5faf16ebec768af3d8c804d093839808f9",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T21:47:29-07:00",
           "message": "Measure a moving lamp at the accepted impact and scheduled decay instants\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
+      "timestamp": "2026-12-31T05:03:50.910Z",
+      "commits": [
+        {
+          "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:00:08-07:00",
+          "message": "feat(motion): map measurements to linear colour and choose view encoding (#1425)\n\n* feat(motion): map measurements to linear colour and choose view encoding\n\n* refactor(motion): share interpolation weights and preserve extreme readings\n\n* refactor(motion): retain the selected colour output type\n\n* style(motion): format colour transform overload"
         }
       ]
     },
