@@ -2,24 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1421",
-      "ref": "refs/pull/1421/merge",
-      "sha": "e7305d549e540938f49a8796e461b399ea35d4fb",
-      "timestamp": "2026-12-31T02:42:55.051Z",
+      "version": "pr-1422",
+      "ref": "refs/pull/1422/merge",
+      "sha": "7e136dc429a95513faff48981906be88f9bf6b44",
+      "timestamp": "2026-12-31T02:48:10.024Z",
       "commits": [
         {
-          "sha": "e7305d549e540938f49a8796e461b399ea35d4fb",
+          "sha": "7e136dc429a95513faff48981906be88f9bf6b44",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T19:38:49-07:00",
-          "message": "Merge 0b4438a3ab5707d479b89b4d3ed972fe0836ecc5 into 3a57ab2791483d959f0c4f24a80effe69f1b9e65\n"
+          "timestamp": "2026-12-30T19:43:47-07:00",
+          "message": "Merge dcb0cd72962b9c3bd7fa088dcde3942d4bf06167 into 3a57ab2791483d959f0c4f24a80effe69f1b9e65\n"
         },
         {
-          "sha": "0b4438a3ab5707d479b89b4d3ed972fe0836ecc5",
+          "sha": "dcb0cd72962b9c3bd7fa088dcde3942d4bf06167",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T19:38:25-07:00",
-          "message": "fix(site): consolidate CandyMotion study navigation\n"
+          "timestamp": "2026-12-30T19:43:25-07:00",
+          "message": "docs(motion): allow MVP tranches to advance in parallel\n"
         }
       ]
     },
