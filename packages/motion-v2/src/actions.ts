@@ -188,10 +188,10 @@ export function displayCommand<W extends symbol>(
   world: ActionWorld<W>,
   target: ActionRef<W>,
 ): DisplayedAction<W> | undefined {
-  if (world.read(target).accepted)
-    return new CapturedAction((live, effect) =>
-      activate(live, target, "pointer", effect),
-    );
+  if (!world.read(target).accepted) return;
+  return new CapturedAction((live, effect) =>
+    activate(live, target, "pointer", effect),
+  );
 }
 
 /** Capture the argument with the picture. Resolve the handler only on delivery. */
