@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8626df38930c0a470717324435fbaec43ef9c15e",
+      "timestamp": "2026-12-31T06:50:56.713Z",
+      "commits": [
+        {
+          "sha": "8626df38930c0a470717324435fbaec43ef9c15e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T06:45:31Z",
+          "message": "chore(release): set `package.json` to 1.439.0\n\n## [1.439.0](https://github.com/promptctl/cc-candybar/compare/v1.438.0...v1.439.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure finite beam paths through placed material ([#1430](https://github.com/promptctl/cc-candybar/issues/1430)) ([bfd7dff](https://github.com/promptctl/cc-candybar/commit/bfd7dffecb9a5831a02cc035663d882209972dd8))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1431",
       "ref": "refs/pull/1431/merge",
       "sha": "4e1fc83dfe7723f4894daa7ebc0c02d04b47ac0e",
@@ -62,21 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T23:27:13-07:00",
           "message": "feat(motion): fit shaped ink to terminal cells\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "bfd7dffecb9a5831a02cc035663d882209972dd8",
-      "timestamp": "2026-12-31T06:42:26.472Z",
-      "commits": [
-        {
-          "sha": "bfd7dffecb9a5831a02cc035663d882209972dd8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:37:48-07:00",
-          "message": "feat(motion): measure finite beam paths through placed material (#1430)\n\n* Trace the material crossed by a finite beam through a placed pane\n\n* Keep material rim contacts exact through both directions of placement\n\n* Share interval coverage and order only the crossings on the beam\n\n* Place body marks and mounted lamps through the same exact material transform"
         }
       ]
     },
