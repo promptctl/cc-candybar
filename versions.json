@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1446",
+      "ref": "refs/pull/1446/merge",
+      "sha": "340cbd24e289fce7ac595cf02f21b574aa964762",
+      "timestamp": "2026-12-31T13:03:33.078Z",
+      "commits": [
+        {
+          "sha": "340cbd24e289fce7ac595cf02f21b574aa964762",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:58:48-07:00",
+          "message": "Merge 78a411b7087a14fe9083b678f8a84acf3fbe7206 into 5fcf24c96a020322b935da37dee59b8818d0783f\n"
+        },
+        {
+          "sha": "78a411b7087a14fe9083b678f8a84acf3fbe7206",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:58:35-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-live-actions\n"
+        },
+        {
+          "sha": "d6aaa33be193eed0269927f30e4a2cf95fde657d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:58:34-07:00",
+          "message": "fix(motion-v2): return command refusals from the host edit\n"
+        },
+        {
+          "sha": "a4c711d1eeb5b6b9dd2ad3fcad77eff214ff5b02",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:50:49-07:00",
+          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
+        },
+        {
+          "sha": "c532294273259a2da7199e7cf89efb8392860822",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:50:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-live-actions\n"
+        },
+        {
+          "sha": "f1a61436b574b60d7502d812e1d47908e5cfae54",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:47:08-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-live-actions\n"
+        },
+        {
+          "sha": "29288a9bf7b5c55aeed89259f4273a3a8a2830e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:42:53-07:00",
+          "message": "refactor(motion-v2): resolve command availability with its provisional edit\n"
+        },
+        {
+          "sha": "ae5ad9c0a5651b78f3f648328e319d7aa98c5775",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:41:04-07:00",
+          "message": "refactor(motion-v2): capture one command contract for both input paths\n"
+        },
+        {
+          "sha": "6b48c8f51ffd75cbb46bf70e5900ecf1cc6bf838",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:40:19-07:00",
+          "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "5fcf24c96a020322b935da37dee59b8818d0783f",
@@ -35,49 +106,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:55:48-07:00",
           "message": "docs(motion): index the Impact Lab tranche and capability order"
-        }
-      ]
-    },
-    {
-      "version": "pr-1446",
-      "ref": "refs/pull/1446/merge",
-      "sha": "51622bf269d002ab5ade335718049e03192f6e60",
-      "timestamp": "2026-12-31T12:52:33.669Z",
-      "commits": [
-        {
-          "sha": "51622bf269d002ab5ade335718049e03192f6e60",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:47:23-07:00",
-          "message": "Merge f1a61436b574b60d7502d812e1d47908e5cfae54 into 2c158cf7404e1192ec893a66845f9b45c378e9b6\n"
-        },
-        {
-          "sha": "f1a61436b574b60d7502d812e1d47908e5cfae54",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:47:08-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-live-actions\n"
-        },
-        {
-          "sha": "29288a9bf7b5c55aeed89259f4273a3a8a2830e4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:42:53-07:00",
-          "message": "refactor(motion-v2): resolve command availability with its provisional edit\n"
-        },
-        {
-          "sha": "ae5ad9c0a5651b78f3f648328e319d7aa98c5775",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:41:04-07:00",
-          "message": "refactor(motion-v2): capture one command contract for both input paths\n"
-        },
-        {
-          "sha": "6b48c8f51ffd75cbb46bf70e5900ecf1cc6bf838",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:40:19-07:00",
-          "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
         }
       ]
     },
