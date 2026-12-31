@@ -36,7 +36,8 @@ export function partitionSeams<S extends symbol>(
   const edges: Edge<S>[] = [];
   const outgoing = new Map<Point<S>, Edge<S>[]>();
   function add(a: Point<S>, b: Point<S>, fresh: boolean) {
-    const start = intern(a), end = intern(b);
+    const start = intern(a),
+      end = intern(b);
     if (start === end) throw RangeError("empty seam edge");
     const edge = { start, end, fresh };
     edges.push(edge);
@@ -47,9 +48,11 @@ export function partitionSeams<S extends symbol>(
   const ends = seams.flatMap(({ start, end }) => [start, end]);
   for (const { start, end } of rimEdges(source)) {
     const marks = [start, end, ...ends.filter((p) => onWall(start, end, p))];
-    const ordered = [...new Map(marks.map((p) => [pointKey(p), p])).values()]
-      .sort((a, b) => -compare(start, end) * compare(a, b));
-    for (let i = 1; i < ordered.length; i++) add(ordered[i - 1]!, ordered[i]!, false);
+    const ordered = [
+      ...new Map(marks.map((p) => [pointKey(p), p])).values(),
+    ].sort((a, b) => -compare(start, end) * compare(a, b));
+    for (let i = 1; i < ordered.length; i++)
+      add(ordered[i - 1]!, ordered[i]!, false);
   }
   for (const { start, end } of seams) {
     add(start, end, true);
@@ -97,7 +100,8 @@ export function partitionSeams<S extends symbol>(
   const outer: { loop: Edge<S>[]; holes: Edge<S>[][] }[] = [];
   const holes: Edge<S>[][] = [];
   for (const loop of loops) {
-    if (winding(loop.map((edge) => edge.start)).ccw) outer.push({ loop, holes: [] });
+    if (winding(loop.map((edge) => edge.start)).ccw)
+      outer.push({ loop, holes: [] });
     else holes.push(loop);
   }
   for (const hole of holes) {
@@ -105,7 +109,13 @@ export function partitionSeams<S extends symbol>(
     for (const candidate of outer) {
       const outline = candidate.loop.map((edge) => edge.start);
       if (contains(outline, hole[0]!.start) !== true) continue;
-      if (!owner || contains(owner.loop.map((edge) => edge.start), outline[0]!) === true)
+      if (
+        !owner ||
+        contains(
+          owner.loop.map((edge) => edge.start),
+          outline[0]!,
+        ) === true
+      )
         owner = candidate;
     }
     if (!owner) throw RangeError("unrepresentable seam opening");
@@ -114,23 +124,36 @@ export function partitionSeams<S extends symbol>(
 
   // [LAW:verifiable-goals] Every fresh span must separate two distinct pieces.
   // A slit joining a hole to the outside cannot be represented by Region.
-  const sides = new Map<string, { owner: number; start: Point<S>; count: number }>();
+  const sides = new Map<
+    string,
+    { owner: number; start: Point<S>; count: number }
+  >();
   const parts = outer.map(({ loop, holes }, owner): CutPart<S> => {
     const directed = [loop, ...holes];
     const fresh = directed.flatMap((rim) => rim.filter((edge) => edge.fresh));
     for (const { start, end } of fresh) {
-      const a = pointKey(start), b = pointKey(end);
+      const a = pointKey(start),
+        b = pointKey(end);
       const key = a < b ? a + "|" + b : b + "|" + a;
       const other = sides.get(key);
       if (!other) sides.set(key, { owner, start, count: 1 });
       else {
-        if (other.owner === owner || other.start === start || ++other.count !== 2)
+        if (
+          other.owner === owner ||
+          other.start === start ||
+          ++other.count !== 2
+        )
           throw RangeError("seam does not separate distinct material");
       }
     }
     return {
-      region: new Region(source.representation, directed.map((rim) => rim.map((edge) => edge.start))),
-      newEdges: Object.freeze(fresh.map(({ start, end }) => Object.freeze({ start, end }))),
+      region: new Region(
+        source.representation,
+        directed.map((rim) => rim.map((edge) => edge.start)),
+      ),
+      newEdges: Object.freeze(
+        fresh.map(({ start, end }) => Object.freeze({ start, end })),
+      ),
     };
   });
   if ([...sides.values()].some(({ count }) => count !== 2))

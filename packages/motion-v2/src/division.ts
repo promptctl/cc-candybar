@@ -28,20 +28,23 @@ export class Division<S extends symbol = symbol> {
     readonly source: Region<S>,
     cutParts: ReadonlyArray<CutPart<S>>,
   ) {
-    const [first, second, ...others] = cutParts.map(
-      ({ region, newEdges }) =>
-        Object.freeze({
-          id: regionId(),
-          region,
-          newEdges,
-        }),
+    const [first, second, ...others] = cutParts.map(({ region, newEdges }) =>
+      Object.freeze({
+        id: regionId(),
+        region,
+        newEdges,
+      }),
     );
     if (!first || !second) throw RangeError("cut does not divide the plate");
     this.parts = Object.freeze([first, second, ...others] as const);
     Object.freeze(this);
   }
 
-  static line<S extends symbol>(source: Region<S>, from: Point<S>, to: Point<S>) {
+  static line<S extends symbol>(
+    source: Region<S>,
+    from: Point<S>,
+    to: Point<S>,
+  ) {
     return new Division(source, cut(source, from, to));
   }
 
@@ -57,8 +60,10 @@ export class Division<S extends symbol = symbol> {
     if (!axis && where === "boundary") {
       const normal = boundaryNormal(source, mark);
       if (normal.kind === "missing") throw RangeError("missing strike rim");
-      const normals = normal.kind === "unique" ? [normal.value] : normal.choices;
-      let x = 0, y = 0;
+      const normals =
+        normal.kind === "unique" ? [normal.value] : normal.choices;
+      let x = 0,
+        y = 0;
       for (const n of normals) {
         x -= n.x;
         y -= n.y;
@@ -69,10 +74,12 @@ export class Division<S extends symbol = symbol> {
     const forward = materialBoundary(source, mark, [x, y]);
     const backward = materialBoundary(source, mark, [-x, -y]);
     if (!forward && !backward) return undefined;
-    const parts = partitionSeams(source, [{
-      start: backward ?? mark,
-      end: forward ?? mark,
-    }]);
+    const parts = partitionSeams(source, [
+      {
+        start: backward ?? mark,
+        end: forward ?? mark,
+      },
+    ]);
     return parts && new Division(source, parts);
   }
 
