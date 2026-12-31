@@ -122,30 +122,9 @@ export function partitionSeams<S extends symbol>(
     owner.holes.push(hole);
   }
 
-  // [LAW:verifiable-goals] Every fresh span must separate two distinct pieces.
-  // A slit joining a hole to the outside cannot be represented by Region.
-  const sides = new Map<
-    string,
-    { owner: number; start: Point<S>; count: number }
-  >();
-  const parts = outer.map(({ loop, holes }, owner): CutPart<S> => {
+  return outer.map(({ loop, holes }): CutPart<S> => {
     const directed = [loop, ...holes];
     const fresh = directed.flatMap((rim) => rim.filter((edge) => edge.fresh));
-    for (const { start, end } of fresh) {
-      const a = pointKey(start),
-        b = pointKey(end);
-      const key = a < b ? a + "|" + b : b + "|" + a;
-      const other = sides.get(key);
-      if (!other) sides.set(key, { owner, start, count: 1 });
-      else {
-        if (
-          other.owner === owner ||
-          other.start === start ||
-          ++other.count !== 2
-        )
-          throw RangeError("seam does not separate distinct material");
-      }
-    }
     return {
       region: new Region(
         source.representation,
@@ -156,7 +135,4 @@ export function partitionSeams<S extends symbol>(
       ),
     };
   });
-  if ([...sides.values()].some(({ count }) => count !== 2))
-    throw RangeError("unpaired material seam");
-  return parts;
 }

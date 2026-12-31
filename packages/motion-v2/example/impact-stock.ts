@@ -46,7 +46,11 @@ function owner(division: Division<typeof stock>, point: Point<typeof stock>) {
 const pane = new Region(stock, [rectangle(0, 0, 4, 2)]);
 const vertical = requireValue(fracturePlate(pane, at(1, 1)));
 const moved = requireValue(fracturePlate(pane, at(1.5, 1)));
-const horizontal = requireValue(fracturePlate(pane, at(1, 0.5), [1, 0]));
+const through = (x: number, y: number) =>
+  ({ kind: "through", direction: [x, y] }) as const;
+const cross = (x: number, y: number) =>
+  ({ kind: "cross", direction: [x, y] }) as const;
+const horizontal = requireValue(fracturePlate(pane, at(1, 0.5), through(1, 0)));
 const engraved = dividePlate(pane, at(0, 0.5), at(4, 0.5));
 check(areas(vertical) === "2,6" && areas(moved) === "3,5", "strike position");
 check(
@@ -69,7 +73,7 @@ check(
   "inward rim strike",
 );
 check(
-  areas(requireValue(fracturePlate(pane, at(2, 1), [1, 1]))) === "4,4",
+  areas(requireValue(fracturePlate(pane, at(2, 1), through(1, 1)))) === "4,4",
   "rotated strike",
 );
 const punched = new Region(stock, [
@@ -82,12 +86,26 @@ check(
   fracturePlate(punched, at(2.5, 1)) === undefined,
   "a strike in a hole misses",
 );
+const fullLine = dividePlate(punched, at(0, 1), at(4, 1));
+check(fullLine.seams.length === 2, "a full line skips the hole");
+check(
+  fullLine.seams.every((seam) => seam.start.x < seam.end.x),
+  "full-line seams follow the authored direction",
+);
+const reversedLine = dividePlate(punched, at(4, 1), at(0, 1));
+check(
+  reversedLine.seams.every((seam) => seam.start.x > seam.end.x),
+  "reversed seams retain the authored direction",
+);
 
 // A tangent on the ledge must not cut the distant arm on the same line.
 const ledge = new Region(stock, [
   [at(0, 0), at(4, 0), at(4, 1), at(2, 1), at(2, 2), at(0, 2)],
 ]);
-check(fracturePlate(ledge, at(3, 1), [1, 0]) === undefined, "tangent ledge");
+check(
+  fracturePlate(ledge, at(3, 1), through(1, 0)) === undefined,
+  "tangent ledge",
+);
 const fork = new Region(stock, [
   [
     at(0, 0),
@@ -100,11 +118,77 @@ const fork = new Region(stock, [
     at(0, 3),
   ],
 ]);
-const local = requireValue(fracturePlate(fork, at(1, 2), [1, 0]));
+const local = requireValue(fracturePlate(fork, at(1, 2), through(1, 0)));
 check(areas(local) === "2,8", "a strike stops at the first exit");
 check(
   owner(local, at(3.5, 2)) === owner(local, at(3.5, 2.5)),
   "distant arm stays intact",
+);
+
+// Each ray ends at its own first exit. The other arm is never crossed.
+const forkCross = requireValue(fracturePlate(fork, at(1, 2), cross(1, 0)));
+check(areas(forkCross) === "1,1,2,6", "local four-ray partition");
+check(
+  owner(forkCross, at(3.5, 1.5)) === owner(forkCross, at(3.5, 2.5)),
+  "radial rays leave the distant arm intact",
+);
+const star = requireValue(fracturePlate(pane, at(1, 1), cross(1, 0)));
+check(areas(star) === "1,1,3,3", "four-ray areas");
+check(star.seams.length === 4, "one identity per unique ray");
+const length = (edge: {
+  start: Point<typeof stock>;
+  end: Point<typeof stock>;
+}) => Math.hypot(edge.end.x - edge.start.x, edge.end.y - edge.start.y);
+check(
+  star.seams.reduce((sum, edge) => sum + length(edge), 0) === 6,
+  "unique seam length",
+);
+check(
+  star.parts
+    .flatMap((part) => part.newEdges)
+    .reduce((sum, edge) => sum + length(edge), 0) === 12,
+  "directed wall length",
+);
+check(
+  new Set(star.seams.map((seam) => seam.key)).size === 4,
+  "distinct seam identities",
+);
+for (const seam of star.seams) {
+  check(seam.a !== seam.b, "distinct material owners");
+  const left = star.parts.find((part) => part.id === seam.a)!;
+  const right = star.parts.find((part) => part.id === seam.b)!;
+  check(
+    left.newEdges.some(
+      (edge) =>
+        edge.start.x === seam.start.x &&
+        edge.start.y === seam.start.y &&
+        edge.end.x === seam.end.x &&
+        edge.end.y === seam.end.y,
+    ),
+    "left owner follows the seam",
+  );
+  check(
+    right.newEdges.some(
+      (edge) =>
+        edge.start.x === seam.end.x &&
+        edge.start.y === seam.end.y &&
+        edge.end.x === seam.start.x &&
+        edge.end.y === seam.start.y,
+    ),
+    "right owner opposes the seam",
+  );
+}
+const rotated = requireValue(fracturePlate(pane, at(1.5, 1), cross(2, 1)));
+for (const point of [at(0.1, 0.1), at(1.25, 0.75), at(2, 0.5), at(3, 1.25)])
+  owner(rotated, point);
+const quadrantHole = new Region(stock, [
+  rectangle(0, 0, 4, 2).reverse(),
+  rectangle(2, 1.25, 0.5, 0.5),
+]);
+check(
+  areas(requireValue(fracturePlate(quadrantHole, at(1, 1), cross(1, 0)))) ===
+    "1,1,2.75,3",
+  "a hole in a quadrant retains its area",
 );
 
 const front = { domain: "face" as const, representation: stock, id: Symbol() };
