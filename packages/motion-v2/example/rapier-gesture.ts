@@ -1,4 +1,4 @@
-import { gestures } from "@promptctl/candymotion";
+import { gestures, pointVelocity } from "@promptctl/candymotion";
 import type { Body, ConnectionId } from "@promptctl/candymotion/rapier";
 import { setup } from "./rapier-load.js";
 import { mark, sheet } from "./plate.js";
@@ -12,7 +12,9 @@ const box = (x: number, fixed: boolean): Body => ({
   x,
   y: 0,
   shape: { kind: "box", halfWidth: 0.5, halfHeight: 0.5 },
-  motion: fixed ? { kind: "fixed" } : { kind: "dynamic", density: 1 },
+  motion: fixed
+    ? { kind: "fixed" }
+    : { kind: "dynamic", density: 1, vx: 3, spin: 2 },
 });
 const bodies = [box(0, true), box(2, false), box(4, false)];
 const { w, state, read } = setup(bodies);
@@ -65,4 +67,25 @@ check(
     !input.anchor(a) &&
     input.anchor(b),
   "repair does not restore capture",
+);
+
+// Release uses the velocity at the actual material point, including spin.
+const peerPose = read().get(member(2))!;
+const releasePoint = {
+  frame: "world" as const,
+  x: peerPose.x,
+  y: peerPose.y + 0.5,
+};
+const before = pointVelocity(peerPose, releasePoint);
+const up = input.end(b, "up");
+check(up?.grip && up.click, "peer release");
+result(w.set(state, { kind: "release", id: up.grip }));
+const after = pointVelocity(read().get(member(2))!, releasePoint);
+check(
+  before.xPerSecond === 2 &&
+    before.yPerSecond === 0 &&
+    after.xPerSecond === before.xPerSecond &&
+    after.yPerSecond === before.yPerSecond &&
+    !input.anchor(b),
+  "native point velocity at release",
 );
