@@ -142,7 +142,12 @@ result(grains.dispose());
     files.filter((file) => !solvers.includes(file) && !browser.includes(file)),
     "ES2022",
   );
-  run(cwd, browser, "ES2022,DOM,DOM.Iterable");
+  run(
+    cwd,
+    browser.filter((file) => file !== "example/terminal-browser.ts"),
+    "ES2022,DOM",
+  );
+  run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
   verifyTerminalFont(cwd, (message) => t.diagnostic(message));
 
   // The probe instruments JS collections in its own process.
