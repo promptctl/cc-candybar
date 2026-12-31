@@ -84,10 +84,9 @@ const encoded = Object.freeze({ space: "srgb", convert: srgb });
 /** A built-in choice always has its declared output. A host name may be unavailable. */
 export function colourTransform(space: typeof linear.space): typeof linear;
 export function colourTransform(space: typeof encoded.space): typeof encoded;
-export function colourTransform(space: string):
-  | typeof linear
-  | typeof encoded
-  | { readonly unavailable: string };
+export function colourTransform(
+  space: string,
+): typeof linear | typeof encoded | { readonly unavailable: string };
 export function colourTransform(space: string) {
   if (space === linear.space) return linear;
   if (space === encoded.space) return encoded;
