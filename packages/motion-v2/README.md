@@ -2790,3 +2790,21 @@ if (counter.accepted) {
 
 See `example/action-life.ts` for retirement, key reuse, accessible activation
 and an external failure after acceptance.
+
+## Run Signal Foundry from an independent installation
+
+[Signal Foundry](https://promptctl.github.io/cc-candybar/main/studies/surfaces/)
+runs a departure board built strictly from the public exports of
+`@promptctl/candymotion` and `@promptctl/candymotion/rapier`. Catch a swinging
+route label with a pointer or focus one with the keyboard, then dispatch its
+carrier into the receiving tray as the remaining queue closes up. Both the text
+departure board and an alternate vector-emblem author share the same public
+fitting, picking, action, refit, presentation, and rigid-body operations.
+
+In this checkout, `npm --prefix packages/motion-v2 run surfaces` builds and runs
+the independent Signal Foundry verification suite and writes its evidence to
+`example/installed-surfaces/evidence/foundry-verification.json`.
+`npm --prefix packages/motion-v2 run surfaces:live` serves the playable board at
+`127.0.0.1:4177`. The clean package test runs the same installed consumer from a
+fresh tarball archive with `@promptctl/motion` absent. Its authored source is in
+`example/installed-surfaces`.

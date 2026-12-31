@@ -1,0 +1,280 @@
+:root {
+  color-scheme: dark;
+  color: #edf3f7;
+  background: #0d1217;
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    sans-serif;
+  --panel: #151e25;
+  --border: #2c3c49;
+  --muted: #a8bac7;
+  --brass: #f6c15c;
+  --mint: #82e6c7;
+  --ink-dark: #101920;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body,
+figure,
+p,
+ol {
+  margin: 0;
+}
+
+main {
+  width: min(1240px, 100%);
+  margin-inline: auto;
+  padding: 14px clamp(12px, 3vw, 36px) 28px;
+}
+
+header {
+  margin-bottom: 12px;
+}
+
+header p {
+  max-width: 66ch;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+a {
+  color: var(--mint);
+}
+
+h1 {
+  margin: 6px 0 4px;
+  font-weight: 700;
+  font-size: clamp(1.8rem, 5vw, 2.75rem);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 340px);
+  gap: 16px;
+  align-items: start;
+}
+
+.views,
+aside,
+figure {
+  min-width: 0;
+}
+
+aside,
+figure {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+figure {
+  overflow: hidden;
+}
+
+figure + figure {
+  margin-top: 12px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+#overview {
+  height: clamp(230px, 34vw, 355px);
+}
+
+#detail {
+  height: clamp(148px, 19vw, 185px);
+}
+
+figcaption {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 13px;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+figcaption span:last-child {
+  color: var(--muted);
+}
+
+aside {
+  padding: 14px;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 1.05rem;
+  font-weight: 660;
+}
+
+.primary-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.secondary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+button {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #415564;
+  border-radius: 8px;
+  background: #202d37;
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: var(--ink-dark);
+  font-weight: 700;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--mint);
+}
+
+.status {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #10171d;
+  border: 1px solid #243340;
+  color: var(--brass);
+  font-size: 0.9rem;
+  min-height: 3.4em;
+}
+
+.queue-section,
+.tray-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.route-list {
+  display: grid;
+  gap: 6px;
+}
+
+.route-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+
+.route-chip.selected {
+  border-color: var(--brass);
+  background: #263440;
+}
+
+.route-chip.dispatched {
+  opacity: 0.45;
+}
+
+.route-chip small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.tray-list {
+  padding-left: 20px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 780px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #overview {
+    height: clamp(230px, 60vw, 320px);
+  }
+  #detail {
+    height: 165px;
+  }
+}

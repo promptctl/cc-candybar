@@ -1,0 +1,1645 @@
+import {
+  actionHost,
+  argumentContract,
+  beginRefit,
+  colourRamp,
+  colourTransform,
+  compositeInk,
+  createTimedWorld,
+  displayAction,
+  emptyFit,
+  fadeAt,
+  finishRefit,
+  fitCells,
+  gestures,
+  installAction,
+  installArgumentAction,
+  linearRGB,
+  livePlacement,
+  picture,
+  pictureSurface,
+  pointVelocity,
+  premultipliedInk,
+  Region,
+  retained,
+  samplePosition,
+  straightInk,
+  stripePhase,
+  type ActionRef,
+  type ArgumentAction,
+  type ArgumentActionRef,
+  type CellLayout,
+  type CommittedPosition,
+  type DesktopMapping,
+  type DisplayedAction,
+  type Elapsed,
+  type Face,
+  type GestureId,
+  type LinearRGB,
+  type LiveAction,
+  type Picture,
+  type PictureCamera,
+  type PictureLayer,
+  type Point,
+  type Quantity,
+  type Reference,
+  type Refitted,
+  type SpatialPlane,
+  type Step,
+  type SurfacePoint,
+  type TextSpan,
+  type Tick,
+  type Viewport,
+} from "@promptctl/candymotion";
+import {
+  assembly,
+  captureLoad,
+  loadRapier,
+  type AssemblyFrame,
+  type Body,
+  type BodyImpulse,
+} from "@promptctl/candymotion/rapier";
+import {
+  clusterCellWidth,
+  createAlternateFont,
+  createFoundryFont,
+  perforatedBacking,
+  rectContour,
+  vectorEmblem,
+  type EmblemKind,
+  type RetirableFont,
+} from "./fonts.js";
+
+export type RapierFork = Awaited<ReturnType<typeof loadRapier>>;
+export type AuthorVariant = "text" | "emblem";
+export type CameraName = "overview" | "detail";
+
+export interface RouteSpec {
+  readonly id: string;
+  readonly key: string;
+  readonly badge: string;
+  readonly label: string;
+  readonly destination: string;
+  readonly bay: string;
+  readonly emblem: EmblemKind;
+  readonly hue: LinearRGB;
+}
+
+export interface CommandProvider {
+  readonly name: string;
+  readonly defaultHandlerTag: string;
+  readonly commandName: (spec: RouteSpec) => string;
+  readonly effectName: (spec: RouteSpec) => string;
+}
+
+export const defaultCommandProvider: CommandProvider = Object.freeze({
+  name: "foundry-dispatch-provider",
+  defaultHandlerTag: "foundry-dispatch-v1",
+  commandName: (spec: RouteSpec) => `Dispatch ${spec.key} (${spec.destination})`,
+  effectName: (spec: RouteSpec) => `dispatch:${spec.id}`,
+});
+
+export interface FoundryOptions {
+  readonly variant?: AuthorVariant;
+  readonly font?: RetirableFont;
+  readonly commandProvider?: CommandProvider;
+  readonly columns?: number;
+  readonly reducedMotion?: boolean;
+  readonly routes?: readonly RouteSpec[];
+  readonly overviewViewport?: Viewport;
+  readonly detailViewport?: Viewport;
+  readonly overviewMapping?: DesktopMapping;
+  readonly detailMapping?: DesktopMapping;
+  readonly onEffect?: (effectName: string, routeId: string) => void;
+  /** Optional test hook to veto a specific proposed tick after Rapier steps. */
+  readonly refuseOnTick?: (tick: number) => boolean;
+}
+
+export interface DispatchArgument {
+  readonly routeId: string;
+  readonly bay: string;
+  readonly markX: number;
+  readonly markY: number;
+}
+
+export interface DispatchedEntry {
+  readonly sequence: number;
+  readonly routeId: string;
+  readonly key: string;
+  readonly label: string;
+  readonly destination: string;
+  readonly bay: string;
+  readonly tick: number;
+  readonly revision: number;
+  readonly via: string;
+  readonly handlerTag: string;
+}
+
+export interface CarrierSnapshot {
+  readonly routeId: string;
+  readonly key: string;
+  readonly badge: string;
+  readonly label: string;
+  readonly destination: string;
+  readonly bay: string;
+  readonly emblem: EmblemKind;
+  readonly status: "waiting" | "dispatched";
+  readonly available: boolean;
+  readonly focused: boolean;
+  readonly selected: boolean;
+  readonly bodyLife: string;
+  readonly placementIdentity: symbol;
+  readonly slotIndex: number;
+  readonly anchorX: number;
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly spin: number;
+  readonly sleeping: boolean;
+  readonly stripeMaterial: number;
+  readonly stripeWorld: number;
+  readonly colourLinear: LinearRGB;
+  readonly colourSrgb: { readonly r: number; readonly g: number; readonly b: number };
+  readonly layout: CellLayout | undefined;
+  readonly emblemRegion: Region<symbol> | undefined;
+}
+
+export interface PickedMark {
+  readonly routeId: string;
+  readonly camera: CameraName;
+  readonly localX: number;
+  readonly localY: number;
+  readonly depthM: number;
+  readonly stripePhase: number;
+}
+
+export interface FoundryScene {
+  readonly variant: AuthorVariant;
+  readonly tick: number;
+  readonly revision: number;
+  readonly backlog: number;
+  readonly remainderMs: string;
+  readonly rate: number;
+  readonly nativeSteps: number;
+  readonly reducedMotion: boolean;
+  readonly selectedRouteId: string | undefined;
+  readonly focusedRouteId: string | undefined;
+  readonly heldRouteId: string | undefined;
+  readonly pickedMark: PickedMark | undefined;
+  readonly carriers: readonly CarrierSnapshot[];
+  readonly ledger: readonly DispatchedEntry[];
+  readonly trayCount: number;
+  readonly waitingCount: number;
+  readonly wakeTick: number | undefined;
+  readonly wakeCause: string | undefined;
+  readonly lastEffectCount: number;
+  readonly lastActivation: string | undefined;
+  readonly stripeOriginX: number;
+}
+
+export interface FoundryOperation {
+  readonly accepted: boolean;
+  readonly cause?: string;
+  readonly completed?: number;
+  readonly tick?: number;
+  readonly target?: unknown;
+}
+
+export interface IntervalReceipt {
+  readonly tick: number;
+  readonly revision: number;
+  readonly sources: readonly string[];
+}
+
+interface BoardLedgerState {
+  readonly dispatched: readonly DispatchedEntry[];
+  readonly nextSequence: number;
+}
+
+interface CarrierRuntime<W extends symbol> {
+  spec: RouteSpec;
+  readonly bodyKey: symbol;
+  readonly pinKey: symbol;
+  readonly source: symbol;
+  readonly face: Face<symbol>;
+  anchorX: number;
+  actionRef: ActionRef<W>;
+  argRef: ArgumentActionRef<W, DispatchArgument>;
+  handlerTag: string;
+  available: boolean;
+  status: "waiting" | "dispatched";
+  slotIndex: number;
+  layout: CellLayout | undefined;
+  emblemRegion: Region<symbol> | undefined;
+  layoutRevision: number;
+  committedPrev: CommittedPosition | undefined;
+  committedCurr: CommittedPosition;
+}
+
+interface CarrierInkRecord {
+  readonly routeId: string;
+  readonly layout: CellLayout | undefined;
+  readonly emblem: Region<symbol> | undefined;
+  readonly revision: number;
+}
+
+const STEP: Step = { unit: "simulation ms", value: 10 };
+const px = (value: number): Quantity<"px"> => ({ unit: "px", value });
+const CARD_HALF_W = 0.24;
+const CARD_HALF_H = 0.17;
+const CARD_Z = 3.2;
+const BACKING_Z = 3.32;
+const REAR_BAY_Z = 3.45;
+const RAIL_Y = 0.86;
+const HANG_Y = 0.34;
+const TRAY_Y = -0.82;
+
+export const DEFAULT_TEXT_ROUTES: readonly RouteSpec[] = Object.freeze([
+  {
+    id: "route-a-north",
+    key: "A",
+    badge: "A",
+    label: " A·N",
+    destination: "North Yard",
+    bay: "Bay 1",
+    emblem: "ring",
+    hue: linearRGB(0.95, 0.62, 0.14),
+  },
+  {
+    id: "route-a-east",
+    key: "A",
+    badge: "A",
+    label: " A·E",
+    destination: "East Pier",
+    bay: "Bay 2",
+    emblem: "diamond",
+    hue: linearRGB(0.22, 0.78, 0.64),
+  },
+  {
+    id: "route-e-relay",
+    key: "e\u0301",
+    badge: "e\u0301",
+    label: " e\u0301·R",
+    destination: "Relay Gate",
+    bay: "Bay 3",
+    emblem: "chevron",
+    hue: linearRGB(0.42, 0.62, 0.96),
+  },
+  {
+    id: "route-jie-harbour",
+    key: "界",
+    badge: "界",
+    label: " 界·H",
+    destination: "Harbour",
+    bay: "Bay 4",
+    emblem: "hex",
+    hue: linearRGB(0.92, 0.38, 0.42),
+  },
+  {
+    id: "route-c-foundry",
+    key: "C",
+    badge: "C",
+    label: " C·F",
+    destination: "Foundry",
+    bay: "Bay 5",
+    emblem: "seal",
+    hue: linearRGB(0.76, 0.56, 0.95),
+  },
+]);
+
+export const DEFAULT_EMBLEM_ROUTES: readonly RouteSpec[] = Object.freeze([
+  {
+    id: "emblem-ring-west",
+    key: "A",
+    badge: "◯",
+    label: "Ring",
+    destination: "West Siding",
+    bay: "Slot 1",
+    emblem: "ring",
+    hue: linearRGB(0.94, 0.56, 0.2),
+  },
+  {
+    id: "emblem-ring-south",
+    key: "A",
+    badge: "◇",
+    label: "Diamond",
+    destination: "South Lock",
+    bay: "Slot 2",
+    emblem: "diamond",
+    hue: linearRGB(0.28, 0.82, 0.66),
+  },
+  {
+    id: "emblem-chevron",
+    key: "V",
+    badge: "⌃",
+    label: "Chevron",
+    destination: "Signal Tower",
+    bay: "Slot 3",
+    emblem: "chevron",
+    hue: linearRGB(0.48, 0.68, 0.96),
+  },
+  {
+    id: "emblem-hex",
+    key: "H",
+    badge: "⬡",
+    label: "Hex",
+    destination: "Dock Basin",
+    bay: "Slot 4",
+    emblem: "hex",
+    hue: linearRGB(0.88, 0.44, 0.48),
+  },
+  {
+    id: "emblem-seal",
+    key: "S",
+    badge: "▣",
+    label: "Seal",
+    destination: "Central Shed",
+    bay: "Slot 5",
+    emblem: "seal",
+    hue: linearRGB(0.78, 0.58, 0.94),
+  },
+]);
+
+function unwrap<T>(outcome: { readonly accepted: boolean; readonly result?: T; readonly cause?: string }): T {
+  if (!outcome.accepted) {
+    throw Error(`Signal Foundry edit refused: ${outcome.cause ?? "unknown"}`);
+  }
+  return outcome.result as T;
+}
+
+function makeTextSpans(text: string, action: symbol): readonly TextSpan[] {
+  // [LAW:one-source-of-truth] Partition the route string cleanly on grapheme boundaries.
+  const segments = Array.from(
+    new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+  );
+  return segments.map((seg) => ({
+    start: seg.index,
+    end: seg.index + seg.segment.length,
+    action: seg.segment === " " ? undefined : action,
+  }));
+}
+
+function slotAnchorX(index: number, total: number): number {
+  const spacing = 0.62;
+  return (index - (total - 1) / 2) * spacing;
+}
+
+function bodyPlane(
+  frame: symbol,
+  x: number,
+  y: number,
+  angle: number,
+  z = CARD_Z,
+): SpatialPlane<symbol> {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return {
+    frame,
+    origin: [x, y, z],
+    u: [c, s, 0],
+    v: [-s, c, 0],
+  };
+}
+
+/**
+ * Signal Foundry departure board built strictly from public CandyMotion exports.
+ * Drives both the playable Pages demo and the independent installation checks.
+ */
+export function createFoundryBoard(
+  native: RapierFork,
+  options: FoundryOptions = {},
+) {
+  const variant: AuthorVariant = options.variant ?? "text";
+  const font: RetirableFont =
+    options.font ??
+    (variant === "text" ? createFoundryFont() : createAlternateFont());
+  // [LAW:locality-or-seam] Command naming & effect routing come from an explicit provider seam.
+  const commandProvider: CommandProvider =
+    options.commandProvider ?? defaultCommandProvider;
+  const routes =
+    options.routes ??
+    (variant === "text" ? DEFAULT_TEXT_ROUTES : DEFAULT_EMBLEM_ROUTES);
+  let columns = options.columns ?? (variant === "text" ? 6 : 8);
+  let reducedMotion = options.reducedMotion ?? false;
+  let stripeOriginX = 0;
+
+  // Instrument Rapier step calls without altering solver semantics.
+  let nativeSteps = 0;
+  class MeasuredWorld extends native.World {
+    override step(eventQueue?: InstanceType<RapierFork["EventQueue"]>) {
+      nativeSteps++;
+      super.step(eventQueue);
+    }
+    static override restoreSnapshot(bytes: Uint8Array): MeasuredWorld {
+      const restored = native.World.restoreSnapshot(bytes);
+      Object.setPrototypeOf(restored, MeasuredWorld.prototype);
+      return restored;
+    }
+  }
+  const fork: RapierFork = { ...native, World: MeasuredWorld };
+
+  const worldScope = Symbol(`signal-foundry:${variant}`);
+  type WorldScope = typeof worldScope;
+  const world = createTimedWorld(worldScope, STEP);
+
+  // Colour mapping (V03) and sRGB encoding.
+  const statusRamp = colourRamp(
+    { at: 0, colour: linearRGB(0.18, 0.22, 0.25) },
+    { at: 1, colour: linearRGB(0.95, 0.65, 0.18) },
+  );
+  const srgbEncode = colourTransform("srgb");
+
+  // Material frame shared by all carrier card regions.
+  const cardFrame = Symbol("carrier-card");
+  const cardRegion = new Region(cardFrame, [
+    rectContour(
+      cardFrame,
+      -CARD_HALF_W,
+      -CARD_HALF_H,
+      CARD_HALF_W * 2,
+      CARD_HALF_H * 2,
+    ),
+  ]);
+  const backingFrame = Symbol("perforated-backing");
+  const backingRegion = perforatedBacking(
+    backingFrame,
+    1.8,
+    0.72,
+    0.26,
+    0.2,
+    0,
+    -0.28,
+  );
+  const backingFace: Face<symbol> = Object.freeze({
+    id: Symbol("backing-face"),
+    representation: backingFrame,
+    domain: "face" as const,
+  });
+  const rearBayFrame = Symbol("rear-bay");
+  const rearBayRegion = new Region(rearBayFrame, [
+    rectContour(rearBayFrame, -0.32, -0.26, 0.64, 0.52),
+  ]);
+  const rearBayFace: Face<symbol> = Object.freeze({
+    id: Symbol("rear-bay-face"),
+    representation: rearBayFrame,
+    domain: "face" as const,
+  });
+
+  // Rapier bodies: overhead fixed rail, receiving tray (floor + walls), and swinging carriers.
+  const railKey = Symbol("overhead-rail");
+  const trayFloorKey = Symbol("tray-floor");
+  const trayLeftKey = Symbol("tray-left");
+  const trayRightKey = Symbol("tray-right");
+  const bodies: Body[] = [
+    {
+      id: railKey,
+      x: 0,
+      y: RAIL_Y,
+      shape: { kind: "box", halfWidth: 1.9, halfHeight: 0.05 },
+      motion: { kind: "fixed" },
+    },
+    {
+      id: trayFloorKey,
+      x: 0,
+      y: TRAY_Y,
+      shape: { kind: "box", halfWidth: 1.75, halfHeight: 0.06 },
+      friction: 0.85,
+      restitution: 0.12,
+      motion: { kind: "fixed" },
+    },
+    {
+      id: trayLeftKey,
+      x: -1.72,
+      y: TRAY_Y + 0.24,
+      shape: { kind: "box", halfWidth: 0.05, halfHeight: 0.24 },
+      motion: { kind: "fixed" },
+    },
+    {
+      id: trayRightKey,
+      x: 1.72,
+      y: TRAY_Y + 0.24,
+      shape: { kind: "box", halfWidth: 0.05, halfHeight: 0.24 },
+      motion: { kind: "fixed" },
+    },
+  ];
+
+  const carrierSpecs = routes.map((spec, index) => {
+    const anchorX = slotAnchorX(index, routes.length);
+    const bodyKey = Symbol(`carrier:${spec.id}`);
+    const pinKey = Symbol(`pin:${spec.id}`);
+    // Gentle staggered horizontal velocity sets the route tags visibly swinging.
+    const swingVx = (index % 2 === 0 ? 1 : -1) * (0.22 + index * 0.03);
+    bodies.push({
+      id: bodyKey,
+      x: anchorX + (index % 2 === 0 ? 0.025 : -0.025),
+      y: HANG_Y,
+      shape: { kind: "box", halfWidth: CARD_HALF_W, halfHeight: CARD_HALF_H },
+      friction: 0.72,
+      restitution: 0.15,
+      motion: { kind: "dynamic", density: 1.4, vx: swingVx, spin: 0 },
+    });
+    return { spec, index, anchorX, bodyKey, pinKey };
+  });
+
+  const [rigidState, rigidActuation] = unwrap(
+    world.edit((d) =>
+      assembly(d, fork, {
+        gravity: { x: 0, y: -9.81 },
+        bodies,
+      }),
+    ),
+  );
+
+  // Pin each carrier to the overhead rail so it swings like a pendulum.
+  const initialRigid = unwrap(world.read(rigidState));
+  const railMember = initialRigid.member(railKey)!;
+  for (const item of carrierSpecs) {
+    const carrierMember = initialRigid.member(item.bodyKey)!;
+    unwrap(
+      world.set(rigidState, {
+        kind: "pin",
+        key: item.pinKey,
+        a: { frame: { local: railMember }, x: item.anchorX, y: 0 },
+        b: { frame: { local: carrierMember }, x: 0, y: CARD_HALF_H + 0.18 },
+        contacts: false,
+      }),
+    );
+  }
+
+  // Admitted ledger state in the same world so dispatches and physics commit atomically.
+  const initialLedger: BoardLedgerState = Object.freeze({
+    dispatched: Object.freeze([]),
+    nextSequence: 1,
+  });
+  const ledgerState: Reference<WorldScope, BoardLedgerState> = unwrap(
+    world.install<BoardLedgerState>(
+      {
+        id: Symbol("departure-ledger"),
+        initial: initialLedger,
+      },
+      (s) =>
+        Object.freeze({
+          dispatched: Object.freeze([...s.dispatched]),
+          nextSequence: s.nextSequence,
+        }),
+    ),
+  );
+
+  // Optional veto constraint for late-refusal testing (never enabled in visitor demo).
+  if (options.refuseOnTick) {
+    const refuse = options.refuseOnTick;
+    unwrap(
+      world.connect(
+        [
+          {
+            role: "rigid",
+            accepts: (_frame: AssemblyFrame) => !refuse(world.time.tick.value + 1),
+          },
+        ],
+        { rigid: rigidState },
+      ),
+    );
+  }
+
+  // External host effects counter + log.
+  const effects: Array<{ readonly name: string; readonly routeId: string }> = [];
+  const runHostEffect = (name: string) => {
+    const routeId = name.replace(/^dispatch:/, "");
+    effects.push({ name, routeId });
+    options.onEffect?.(name, routeId);
+    return undefined;
+  };
+  const host = actionHost(world, runHostEffect);
+
+  // Author argument contract (distinct per author variant!).
+  const dispatchContract = argumentContract<DispatchArgument>((arg) =>
+    Object.freeze({
+      routeId: arg.routeId,
+      bay: arg.bay,
+      markX: arg.markX,
+      markY: arg.markY,
+    }),
+  );
+
+  // Retained ink cache keyed by carrier source identity.
+  let cacheReleases = 0;
+  let cacheBuilds = 0;
+  let cacheReuses = 0;
+  const inkCache = retained<symbol, string, { readonly bytes: number; readonly label: string }>(
+    () => {
+      cacheReleases++;
+      return undefined;
+    },
+  );
+
+  // Refit state for surviving queue placements.
+  let currentFit: Refitted<CarrierInkRecord> = emptyFit<CarrierInkRecord>();
+  let departedPlacements: ReadonlyArray<{ readonly identity: symbol; readonly routeId: string }> = [];
+
+  // Map from carrier id -> runtime record.
+  const carriers = new Map<string, CarrierRuntime<WorldScope>>();
+  const carrierOrder: CarrierRuntime<WorldScope>[] = [];
+
+  // Build initial text fit / vector emblem and install live actions atomically.
+  let lastActivation: string | undefined;
+
+  function makeLiveCommand(
+    runtime: CarrierRuntime<WorldScope>,
+    viaTag = "primary",
+  ): LiveAction<WorldScope> {
+    return {
+      key: runtime.spec.key,
+      name: commandProvider.commandName(runtime.spec),
+      available: runtime.available && runtime.status === "waiting",
+      effect: commandProvider.effectName(runtime.spec),
+      edit(draft) {
+        if (runtime.status !== "waiting") return undefined;
+        const frame = unwrap(world.read(rigidState));
+        const pin = frame.connection(runtime.pinKey);
+        if (pin) {
+          draft.set(rigidState, { kind: "release", id: pin.id });
+        }
+        const prev = unwrap(world.read(ledgerState));
+        const entry: DispatchedEntry = Object.freeze({
+          sequence: prev.nextSequence,
+          routeId: runtime.spec.id,
+          key: runtime.spec.key,
+          label: runtime.spec.label.trim(),
+          destination: runtime.spec.destination,
+          bay: runtime.spec.bay,
+          tick: world.time.tick.value,
+          revision: world.revision + 1,
+          via: viaTag,
+          handlerTag: runtime.handlerTag,
+        });
+        draft.set(ledgerState, {
+          dispatched: [...prev.dispatched, entry],
+          nextSequence: prev.nextSequence + 1,
+        });
+        return undefined;
+      },
+    };
+  }
+
+  function makeArgumentCommand(
+    runtime: CarrierRuntime<WorldScope>,
+    handlerTag: string,
+  ): ArgumentAction<WorldScope, DispatchArgument> {
+    return {
+      contract: dispatchContract,
+      name: commandProvider.commandName(runtime.spec),
+      available: runtime.available && runtime.status === "waiting",
+      effect: commandProvider.effectName(runtime.spec),
+      edit(draft, arg) {
+        if (runtime.status !== "waiting") return undefined;
+        const frame = unwrap(world.read(rigidState));
+        const pin = frame.connection(runtime.pinKey);
+        if (pin) {
+          draft.set(rigidState, { kind: "release", id: pin.id });
+        }
+        const prev = unwrap(world.read(ledgerState));
+        const entry: DispatchedEntry = Object.freeze({
+          sequence: prev.nextSequence,
+          routeId: runtime.spec.id,
+          key: runtime.spec.key,
+          label: runtime.spec.label.trim(),
+          destination: runtime.spec.destination,
+          bay: arg.bay,
+          tick: world.time.tick.value,
+          revision: world.revision + 1,
+          via: "pointer",
+          handlerTag,
+        });
+        draft.set(ledgerState, {
+          dispatched: [...prev.dispatched, entry],
+          nextSequence: prev.nextSequence + 1,
+        });
+        return undefined;
+      },
+    };
+  }
+
+  function fitCarrierInk(runtime: CarrierRuntime<WorldScope>): CellLayout | undefined {
+    if (variant === "emblem") {
+      runtime.emblemRegion = vectorEmblem(cardFrame, runtime.spec.emblem, 0.12);
+      return undefined;
+    }
+    const text = runtime.spec.label;
+    return fitCells(
+      text,
+      makeTextSpans(text, runtime.source),
+      {
+        columns,
+        width: 8,
+        height: 16,
+        baseline: 12,
+        wrap: true,
+        cells: clusterCellWidth,
+      },
+      font,
+    );
+  }
+
+  function syncQueueRefit() {
+    const waiting = carrierOrder.filter((c) => c.status === "waiting");
+    const pending = beginRefit(currentFit);
+    const items = waiting.map((c, idx) => {
+      c.slotIndex = idx;
+      return {
+        source: c.source,
+        destination: { x: slotAnchorX(idx, Math.max(1, waiting.length)), y: HANG_Y },
+        ink: Object.freeze({
+          routeId: c.spec.id,
+          layout: c.layout,
+          emblem: c.emblemRegion,
+          revision: c.layoutRevision,
+        }),
+      };
+    });
+    const res = finishRefit(pending, pending.request, items, (ink) => ink);
+    if (res.kind === "fitted") {
+      currentFit = res.fit;
+      departedPlacements = res.departed.map((p) => ({
+        identity: p.identity,
+        routeId: p.ink.routeId,
+      }));
+      // Shift remaining rail pins smoothly to close up the departure queue gap!
+      for (const c of waiting) {
+        const frame = unwrap(world.read(rigidState));
+        const railId = frame.member(railKey);
+        const bodyId = frame.member(c.bodyKey);
+        if (!railId || !bodyId) continue;
+        const targetX = slotAnchorX(c.slotIndex, Math.max(1, waiting.length));
+        c.anchorX = targetX;
+        const existingPin = frame.connection(c.pinKey);
+        if (existingPin) {
+          world.set(rigidState, { kind: "release", id: existingPin.id });
+        }
+        world.set(rigidState, {
+          kind: "pin",
+          key: c.pinKey,
+          a: { frame: { local: railId }, x: targetX, y: 0 },
+          b: { frame: { local: bodyId }, x: 0, y: CARD_HALF_H + 0.18 },
+          contacts: false,
+        });
+      }
+      // Retain only live placements' ink in the cache.
+      inkCache.keep(waiting.map((c) => c.source));
+    }
+  }
+
+  // Initialize carriers and install their actions.
+  const startPoseFrame = unwrap(world.read(rigidState));
+  for (const item of carrierSpecs) {
+    const source = Symbol(`source:${item.spec.id}`);
+    const bodyId = startPoseFrame.member(item.bodyKey)!;
+    const pose = startPoseFrame.get(bodyId)!;
+    const initialCommitted: CommittedPosition = Object.freeze({
+      id: item.bodyKey,
+      at: { unit: "simulation ms" as const, value: 0 },
+      point: { frame: "world" as const, x: pose.x, y: pose.y },
+    });
+    const runtime: CarrierRuntime<WorldScope> = {
+      spec: item.spec,
+      bodyKey: item.bodyKey,
+      pinKey: item.pinKey,
+      source,
+      face: Object.freeze({
+        id: Symbol(`face:${item.spec.id}`),
+        representation: cardFrame,
+        domain: "face" as const,
+      }),
+      anchorX: item.anchorX,
+      actionRef: undefined as unknown as ActionRef<WorldScope>,
+      argRef: undefined as unknown as ArgumentActionRef<WorldScope, DispatchArgument>,
+      handlerTag: commandProvider.defaultHandlerTag,
+      available: true,
+      status: "waiting",
+      slotIndex: item.index,
+      layout: undefined,
+      emblemRegion: undefined,
+      layoutRevision: 1,
+      committedPrev: undefined,
+      committedCurr: initialCommitted,
+    };
+    runtime.layout = fitCarrierInk(runtime);
+    const [actRef, argRef] = unwrap(
+      world.edit((d) => [
+        installAction(d, makeLiveCommand(runtime)),
+        installArgumentAction(d, makeArgumentCommand(runtime, runtime.handlerTag)),
+      ] as const),
+    );
+    runtime.actionRef = actRef;
+    runtime.argRef = argRef;
+    carriers.set(item.spec.id, runtime);
+    carrierOrder.push(runtime);
+  }
+
+  // Initial queue fit without re-pinning (pins already match initial anchors).
+  {
+    const pending = beginRefit(currentFit);
+    const res = finishRefit(
+      pending,
+      pending.request,
+      carrierOrder.map((c, idx) => ({
+        source: c.source,
+        destination: { x: c.anchorX, y: HANG_Y },
+        ink: Object.freeze({
+          routeId: c.spec.id,
+          layout: c.layout,
+          emblem: c.emblemRegion,
+          revision: c.layoutRevision,
+        }),
+      })),
+      (ink) => ink,
+    );
+    if (res.kind === "fitted") currentFit = res.fit;
+  }
+
+  // Focus first waiting route by default.
+  let selectedRouteId: string | undefined = carrierOrder[0]?.spec.id;
+  if (carrierOrder[0]) host.focus(carrierOrder[0].actionRef);
+
+  // Rear bay action exposed through the perforated backing hole!
+  const rearBayContract = argumentContract<string>((label) => label);
+  const rearBayActionRef = unwrap(
+    world.edit((d) => [
+      installArgumentAction(d, {
+        contract: rearBayContract,
+        name: "Inspect Rear Bay",
+        available: true,
+        effect: "inspect:rear-bay",
+        edit() {
+          return undefined;
+        },
+      }),
+    ] as const),
+  )[0]!;
+
+  // Views & completed-picture surfaces (V01 + I1).
+  const overviewView = Symbol("overview-view");
+  const detailView = Symbol("detail-view");
+  const overviewSurface = pictureSurface<typeof overviewView, symbol, typeof worldScope>(
+    overviewView,
+  );
+  const detailSurface = pictureSurface<typeof detailView, symbol, typeof worldScope>(
+    detailView,
+  );
+
+  let overviewViewport: Viewport = options.overviewViewport ?? {
+    width: px(760),
+    height: px(420),
+    focalLength: px(560),
+  };
+  let detailViewport: Viewport = options.detailViewport ?? {
+    width: px(320),
+    height: px(240),
+    focalLength: px(720),
+  };
+  let overviewMapping: DesktopMapping = options.overviewMapping ?? {
+    x: 0,
+    y: 0,
+    scale: 1,
+  };
+  let detailMapping: DesktopMapping = options.detailMapping ?? {
+    x: 0,
+    y: 0,
+    scale: 1,
+  };
+
+  // Pointer gestures (I2) holding material anchors independently across views.
+  const pointerGestures = gestures<symbol, { readonly routeId: string; readonly action: DisplayedAction<typeof worldScope> | undefined }>();
+  const activePointers = new Map<
+    string,
+    { readonly gestureId: GestureId; readonly routeId: string; readonly camera: CameraName }
+  >();
+  let pickedMark: PickedMark | undefined;
+
+  // Accepted history & interval receipts for verification.
+  const history: FoundryScene[] = [];
+  const receipts: IntervalReceipt[] = [];
+
+  function syncDispatchedStatus() {
+    const ledger = unwrap(world.read(ledgerState));
+    const doneIds = new Set(ledger.dispatched.map((e) => e.routeId));
+    let newlyDispatched = false;
+    for (const c of carrierOrder) {
+      if (doneIds.has(c.spec.id) && c.status === "waiting") {
+        c.status = "dispatched";
+        c.available = false;
+        newlyDispatched = true;
+        // Update live action availability to false once dispatched.
+        world.edit((d) => {
+          d.set(c.actionRef, makeLiveCommand(c));
+          d.set(c.argRef, makeArgumentCommand(c, c.handlerTag));
+          return undefined;
+        });
+      }
+    }
+    if (newlyDispatched) {
+      syncQueueRefit();
+      // Move focus/selection to the next waiting carrier if current was dispatched.
+      const nextWaiting = carrierOrder.find((c) => c.status === "waiting");
+      if (nextWaiting && selectedRouteId && doneIds.has(selectedRouteId)) {
+        selectedRouteId = nextWaiting.spec.id;
+        host.focus(nextWaiting.actionRef);
+      }
+    }
+  }
+
+  function recordCommittedPositions() {
+    const frame = unwrap(world.read(rigidState));
+    const simMs = world.time.tick.value * STEP.value;
+    for (const c of carrierOrder) {
+      const id = frame.member(c.bodyKey);
+      if (!id) continue;
+      const pose = frame.get(id);
+      if (!pose) continue;
+      if (c.committedCurr.at.value !== simMs) {
+        c.committedPrev = c.committedCurr;
+        c.committedCurr = Object.freeze({
+          id: c.bodyKey,
+          at: { unit: "simulation ms" as const, value: simMs },
+          point: { frame: "world" as const, x: pose.x, y: pose.y },
+        });
+      }
+    }
+  }
+
+  function buildCamera(camera: CameraName): PictureCamera {
+    if (camera === "overview") {
+      return { eye: [0, 0.02, 0], viewport: overviewViewport };
+    }
+    // Detail camera tracks the selected (or first waiting) carrier closely.
+    const target =
+      (selectedRouteId ? carriers.get(selectedRouteId) : undefined) ??
+      carrierOrder.find((c) => c.status === "waiting") ??
+      carrierOrder[0];
+    const frame = unwrap(world.read(rigidState));
+    const bodyId = target ? frame.member(target.bodyKey) : undefined;
+    const pose = bodyId ? frame.get(bodyId) : undefined;
+    return {
+      eye: [pose ? pose.x : 0, pose ? pose.y : HANG_Y, 0.9],
+      viewport: detailViewport,
+    };
+  }
+
+  function buildLayers(camera: CameraName): readonly PictureLayer<symbol, typeof worldScope>[] {
+    const frame = unwrap(world.read(rigidState));
+    const layers: PictureLayer<symbol, typeof worldScope>[] = [];
+    for (const c of carrierOrder) {
+      const bodyId = frame.member(c.bodyKey);
+      if (!bodyId) continue;
+      const pose = frame.get(bodyId);
+      if (!pose) continue;
+      // Warm retained cache per visible carrier.
+      const revKey = `${c.layoutRevision}/${c.status}/${c.available}/${stripeOriginX}`;
+      let created = false;
+      inkCache.get(c.source, revKey, () => {
+        created = true;
+        cacheBuilds++;
+        return { bytes: (c.layout?.clusters.length ?? 4) * 32, label: c.spec.label };
+      });
+      if (!created) cacheReuses++;
+
+      const displayed =
+        c.status === "waiting"
+          ? displayAction(world, c.argRef, {
+              routeId: c.spec.id,
+              bay: c.spec.bay,
+              markX: pickedMark?.routeId === c.spec.id ? pickedMark.localX : 0,
+              markY: pickedMark?.routeId === c.spec.id ? pickedMark.localY : 0,
+            })
+          : undefined;
+      layers.push({
+        face: c.face,
+        plane: bodyPlane(cardFrame, pose.x, pose.y, pose.angle, CARD_Z),
+        region: cardRegion,
+        rule: { kind: "surface", action: displayed },
+      });
+    }
+    // Perforated backing blocks hits outside its central hole and lets hits through the hole reach the rear bay!
+    layers.push({
+      face: backingFace,
+      plane: {
+        frame: backingFrame,
+        origin: [0, 0.25, BACKING_Z],
+        u: [1, 0, 0],
+        v: [0, 1, 0],
+      },
+      region: backingRegion,
+      rule: { kind: "block" },
+    });
+    const rearDisplayed = displayAction(world, rearBayActionRef, "rear-bay");
+    layers.push({
+      face: rearBayFace,
+      plane: {
+        frame: rearBayFrame,
+        origin: [0, -0.03, REAR_BAY_Z],
+        u: [1, 0, 0],
+        v: [0, 1, 0],
+      },
+      region: rearBayRegion,
+      rule: { kind: "surface", action: rearDisplayed },
+    });
+    void camera;
+    return layers;
+  }
+
+  function submitFor<V extends symbol>(
+    view: V,
+    surface: ReturnType<typeof pictureSurface<V, symbol, WorldScope>>,
+    viewport: Viewport,
+    mapping: DesktopMapping,
+    camera: CameraName,
+    autoComplete: boolean,
+  ): symbol {
+    const clip = new Region(view, [
+      rectContour(view, 0, 0, viewport.width.value, viewport.height.value),
+    ]);
+    const pic = picture<V, symbol, WorldScope>(
+      view,
+      mapping,
+      clip,
+      buildCamera(camera),
+      buildLayers(camera),
+    );
+    const ticket = surface.submit(pic);
+    if (autoComplete) surface.complete(ticket);
+    return ticket;
+  }
+
+  /** Submit and optionally complete a fresh picture for one camera. */
+  function submitPicture(camera: CameraName, autoComplete = true): symbol {
+    if (camera === "overview") {
+      return submitFor(
+        overviewView,
+        overviewSurface,
+        overviewViewport,
+        overviewMapping,
+        "overview",
+        autoComplete,
+      );
+    }
+    return submitFor(
+      detailView,
+      detailSurface,
+      detailViewport,
+      detailMapping,
+      "detail",
+      autoComplete,
+    );
+  }
+
+  function completePicture(camera: CameraName, ticket: symbol): boolean {
+    const surface = camera === "overview" ? overviewSurface : detailSurface;
+    return surface.complete(ticket);
+  }
+
+  function invalidatePicture(camera: CameraName): void {
+    const surface = camera === "overview" ? overviewSurface : detailSurface;
+    surface.invalidate();
+  }
+
+  function read(): FoundryScene {
+    const frame = unwrap(world.read(rigidState));
+    const ledger = unwrap(world.read(ledgerState));
+    const matStripe = stripePhase(
+      { frame: cardFrame, x: stripeOriginX, y: 0 },
+      { unit: "m", value: 0.25 },
+    );
+    const worldStripe = stripePhase(
+      { frame: "world", x: stripeOriginX, y: 0 },
+      { unit: "m", value: 0.5 },
+    );
+    const placementBySource = new Map(
+      currentFit.placements.map((p) => [p.source, p.identity]),
+    );
+    const focusedRef = carrierOrder.find(
+      (c) => host.presentation(c.actionRef)?.focused,
+    );
+    const heldEntry = [...activePointers.values()][0];
+
+    const snapshots: CarrierSnapshot[] = carrierOrder.map((c) => {
+      const id = frame.member(c.bodyKey)!;
+      const pose = frame.get(id)!;
+      const pres = host.presentation(c.actionRef);
+      const focused = pres?.focused ?? false;
+      const selected = selectedRouteId === c.spec.id;
+      const heat = selected ? 1 : c.status === "dispatched" ? 0.25 : 0.65;
+      const baseLinear = statusRamp(heat);
+      // Composite carrier accent tint over board linear ground using V04 compositeInk.
+      const composited = compositeInk(
+        premultipliedInk(baseLinear, 1),
+        [
+          {
+            ink: straightInk(c.spec.hue, c.status === "dispatched" ? 0.45 : 0.85),
+            coverage: 1,
+            inside: true,
+          },
+        ],
+      );
+      const srgb = srgbEncode.convert(composited.colour);
+      return Object.freeze({
+        routeId: c.spec.id,
+        key: c.spec.key,
+        badge: c.spec.badge,
+        label: c.spec.label,
+        destination: c.spec.destination,
+        bay: c.spec.bay,
+        emblem: c.spec.emblem,
+        status: c.status,
+        available: pres?.available ?? false,
+        focused,
+        selected,
+        bodyLife: String(c.bodyKey.description ?? c.spec.id),
+        placementIdentity: placementBySource.get(c.source) ?? c.source,
+        slotIndex: c.slotIndex,
+        anchorX: c.anchorX,
+        x: pose.x,
+        y: pose.y,
+        angle: pose.angle,
+        vx: pose.vx,
+        vy: pose.vy,
+        spin: pose.spin,
+        sleeping: pose.sleeping,
+        stripeMaterial: matStripe({ frame: cardFrame, x: 0.1, y: 0 }),
+        stripeWorld: worldStripe({ frame: "world", x: pose.x, y: pose.y }),
+        colourLinear: composited.colour,
+        colourSrgb: Object.freeze({ r: srgb.r, g: srgb.g, b: srgb.b }),
+        layout: c.layout,
+        emblemRegion: c.emblemRegion,
+      });
+    });
+
+    const inspected = world.inspect();
+    const firstWake = inspected.accepted ? inspected.result.scheduled[0] : undefined;
+    return Object.freeze({
+      variant,
+      tick: world.time.tick.value,
+      revision: world.revision,
+      backlog: world.time.backlog,
+      remainderMs: world.time.remainder.decimal,
+      rate: world.time.rate,
+      nativeSteps,
+      reducedMotion,
+      selectedRouteId,
+      focusedRouteId: focusedRef?.spec.id,
+      heldRouteId: heldEntry?.routeId,
+      pickedMark,
+      carriers: Object.freeze(snapshots),
+      ledger: ledger.dispatched,
+      trayCount: ledger.dispatched.length,
+      waitingCount: snapshots.filter((c) => c.status === "waiting").length,
+      wakeTick: world.time.wake?.tick.value,
+      wakeCause: firstWake?.cause,
+      lastEffectCount: effects.length,
+      lastActivation,
+      stripeOriginX,
+    });
+  }
+
+  // Record initial scene & submit initial completed pictures for both cameras.
+  submitPicture("overview", true);
+  submitPicture("detail", true);
+  history.push(read());
+
+  function afterAdvance(outcome: ReturnType<typeof world.time.elapse>): FoundryOperation {
+    if (outcome.completed > 0) {
+      recordCommittedPositions();
+      syncDispatchedStatus();
+      const sources = outcome.transfers.map((t) => String(t.source));
+      receipts.push({
+        tick: world.time.tick.value,
+        revision: world.revision,
+        sources,
+      });
+      history.push(read());
+    }
+    return {
+      accepted: outcome.accepted,
+      cause: outcome.accepted ? undefined : outcome.cause,
+      completed: outcome.completed,
+      tick: outcome.tick.value,
+      target: outcome.accepted ? undefined : outcome.target,
+    };
+  }
+
+  function pointerKey(camera: CameraName, pointerId: number) {
+    return `${camera}:${pointerId}`;
+  }
+
+  function faceToCarrier(faceId: symbol): CarrierRuntime<WorldScope> | undefined {
+    return carrierOrder.find((c) => c.face.id === faceId);
+  }
+
+  return {
+    world,
+    rigidState,
+    rigidActuation,
+    ledgerState,
+    font,
+    host,
+    variant,
+    commandProvider,
+    read,
+    history: () => history as readonly FoundryScene[],
+    receipts: () => receipts as readonly IntervalReceipt[],
+    effects: () => effects as readonly { readonly name: string; readonly routeId: string }[],
+    departed: () => departedPlacements,
+    fit: () => currentFit,
+    cacheStats: () => ({
+      builds: cacheBuilds,
+      reuses: cacheReuses,
+      releases: cacheReleases,
+    }),
+    get wake() {
+      return world.time.wake;
+    },
+    get rate() {
+      return world.time.rate;
+    },
+    cameraFor: buildCamera,
+    pictureOf(camera: CameraName) {
+      return camera === "overview"
+        ? overviewSurface.read()
+        : detailSurface.read();
+    },
+    submitPicture,
+    completePicture,
+    invalidatePicture,
+
+    resize(
+      camera: CameraName,
+      viewport: Viewport,
+      mapping: DesktopMapping = { x: 0, y: 0, scale: 1 },
+      nextColumns?: number,
+    ) {
+      if (camera === "overview") {
+        overviewViewport = viewport;
+        overviewMapping = mapping;
+      } else {
+        detailViewport = viewport;
+        detailMapping = mapping;
+      }
+      if (nextColumns !== undefined && nextColumns !== columns) {
+        columns = nextColumns;
+        for (const c of carrierOrder) {
+          c.layout = fitCarrierInk(c);
+          c.layoutRevision++;
+        }
+        const pending = beginRefit(currentFit);
+        const res = finishRefit(
+          pending,
+          pending.request,
+          carrierOrder
+            .filter((c) => c.status === "waiting")
+            .map((c) => ({
+              source: c.source,
+              destination: { x: slotAnchorX(c.slotIndex, Math.max(1, carrierOrder.filter((x) => x.status === "waiting").length)), y: HANG_Y },
+              ink: Object.freeze({
+                routeId: c.spec.id,
+                layout: c.layout,
+                emblem: c.emblemRegion,
+                revision: c.layoutRevision,
+              }),
+            })),
+          (ink) => ink,
+        );
+        if (res.kind === "fitted") currentFit = res.fit;
+      }
+      submitPicture(camera, true);
+    },
+
+    setStripeOrigin(x: number) {
+      stripeOriginX = x;
+    },
+
+    setReducedMotion(next: boolean) {
+      reducedMotion = next;
+    },
+
+    elapse(time: Elapsed, limit?: number): FoundryOperation {
+      const outcome = world.time.elapse(time, limit);
+      return afterAdvance(outcome);
+    },
+
+    advance(ticks: number): FoundryOperation {
+      const outcome = world.time.advance(ticks);
+      return afterAdvance(outcome);
+    },
+
+    setRate(rate: number, elapsed?: Elapsed): FoundryOperation {
+      const outcome = world.time.setRate(rate, elapsed);
+      return afterAdvance(outcome);
+    },
+
+    /** Pick through the completed surface picture only (zero app-local hit lookup). */
+    pick(camera: CameraName, desktop: { readonly x: number; readonly y: number }) {
+      const surface = camera === "overview" ? overviewSurface : detailSurface;
+      return surface.pick(desktop);
+    },
+
+    pointerDown(
+      camera: CameraName,
+      pointerId: number,
+      desktop: { readonly x: number; readonly y: number },
+    ) {
+      const view = camera === "overview" ? overviewView : detailView;
+      const surface = camera === "overview" ? overviewSurface : detailSurface;
+      const hit = surface.pick(desktop);
+      if (hit.kind !== "surface") {
+        return { kind: hit.kind as "miss" | "blocked" | "tie", routeId: undefined };
+      }
+      const carrier = faceToCarrier(hit.hit.face.id);
+      if (!carrier) {
+        // Rear bay hit through perforated backing aperture!
+        const res = hit.action?.activate(world, runHostEffect);
+        lastActivation = res?.kind;
+        return { kind: "rear-bay" as const, routeId: undefined, activation: res };
+      }
+      selectedRouteId = carrier.spec.id;
+      host.focus(carrier.actionRef);
+      const matStripe = stripePhase(
+        { frame: cardFrame, x: stripeOriginX, y: 0 },
+        { unit: "m", value: 0.25 },
+      );
+      pickedMark = Object.freeze({
+        routeId: carrier.spec.id,
+        camera,
+        localX: hit.hit.local.x,
+        localY: hit.hit.local.y,
+        depthM: hit.hit.depth.value,
+        stripePhase: matStripe(hit.hit.local),
+      });
+      const gestureId = pointerGestures.begin(
+        view,
+        pointerId,
+        { face: hit.hit.face, local: hit.hit.local },
+        { routeId: carrier.spec.id, action: hit.action },
+      );
+      if (gestureId) {
+        activePointers.set(pointerKey(camera, pointerId), {
+          gestureId,
+          routeId: carrier.spec.id,
+          camera,
+        });
+      }
+      // Subtle mechanical catch impulse when catching a swinging tag.
+      const frame = unwrap(world.read(rigidState));
+      const bodyId = frame.member(carrier.bodyKey);
+      if (bodyId && carrier.status === "waiting") {
+        const pose = frame.get(bodyId)!;
+        const catchLoad: BodyImpulse = {
+          target: { id: bodyId, accepts: "N s" },
+          at: { frame: "world", x: pose.x, y: pose.y },
+          x: { unit: "N s", value: -pose.vx * 0.15 },
+          y: { unit: "N s", value: 0 },
+        };
+        world.edit((d) =>
+          d.submit(rigidActuation, `catch:${carrier.spec.id}`, catchLoad, captureLoad),
+        );
+      }
+      return {
+        kind: "surface" as const,
+        routeId: carrier.spec.id,
+        gestureId,
+        anchor: hit.hit,
+        action: hit.action,
+      };
+    },
+
+    pointerUp(
+      camera: CameraName,
+      pointerId: number,
+      activateOnRelease = true,
+    ) {
+      const key = pointerKey(camera, pointerId);
+      const entry = activePointers.get(key);
+      if (!entry) return undefined;
+      activePointers.delete(key);
+      const ended = pointerGestures.end(entry.gestureId, "up");
+      if (!ended) return undefined;
+      let activation;
+      if (activateOnRelease && ended.grip?.action) {
+        activation = ended.grip.action.activate(world, runHostEffect);
+        lastActivation = activation.kind;
+        syncDispatchedStatus();
+        history.push(read());
+      }
+      return { ended, activation };
+    },
+
+    pointerCancel(camera: CameraName, pointerId: number) {
+      const key = pointerKey(camera, pointerId);
+      const entry = activePointers.get(key);
+      if (!entry) return undefined;
+      activePointers.delete(key);
+      return pointerGestures.end(entry.gestureId, "capture lost");
+    },
+
+    selectRoute(routeId: string): boolean {
+      const c = carriers.get(routeId);
+      if (!c) return false;
+      selectedRouteId = c.spec.id;
+      host.focus(c.actionRef);
+      return true;
+    },
+
+    focusOrder(): readonly ActionRef<typeof worldScope>[] {
+      return carrierOrder.map((c) => c.actionRef);
+    },
+
+    pressKey(key: string) {
+      const activation = host.key(key, carrierOrder.map((c) => c.actionRef));
+      const focused = carrierOrder.find(
+        (c) => host.presentation(c.actionRef)?.focused,
+      );
+      if (focused) selectedRouteId = focused.spec.id;
+      if (activation) {
+        lastActivation = activation.kind;
+        syncDispatchedStatus();
+        history.push(read());
+      }
+      return activation;
+    },
+
+    dispatchSelected() {
+      const target =
+        (selectedRouteId ? carriers.get(selectedRouteId) : undefined) ??
+        carrierOrder.find((c) => c.status === "waiting");
+      if (!target) return undefined;
+      const activation = host.command(target.actionRef);
+      lastActivation = activation.kind;
+      syncDispatchedStatus();
+      history.push(read());
+      return activation;
+    },
+
+    dispatchAccessible(routeId: string) {
+      const target = carriers.get(routeId);
+      if (!target) return undefined;
+      const activation = host.accessibility(target.actionRef);
+      lastActivation = activation.kind;
+      syncDispatchedStatus();
+      history.push(read());
+      return activation;
+    },
+
+    /** Replace the surviving command handler on a live admission (keeps identity!). */
+    replaceCommandHandler(routeId: string, nextHandlerTag: string) {
+      const c = carriers.get(routeId);
+      if (!c) throw Error(`unknown route ${routeId}`);
+      c.handlerTag = nextHandlerTag;
+      unwrap(
+        world.edit((d) => {
+          d.set(c.actionRef, makeLiveCommand(c, nextHandlerTag));
+          d.set(c.argRef, makeArgumentCommand(c, nextHandlerTag));
+          return undefined;
+        }),
+      );
+    },
+
+    /** Toggle command availability on a live admission. */
+    setAvailability(routeId: string, available: boolean) {
+      const c = carriers.get(routeId);
+      if (!c) throw Error(`unknown route ${routeId}`);
+      c.available = available;
+      unwrap(
+        world.edit((d) => {
+          d.set(c.actionRef, makeLiveCommand(c));
+          d.set(c.argRef, makeArgumentCommand(c, c.handlerTag));
+          return undefined;
+        }),
+      );
+    },
+
+    /** Retire a route's original admissions and install fresh admissions with the SAME key & wording. */
+    recycleAdmission(routeId: string, nextHandlerTag = "recycled-v2") {
+      const c = carriers.get(routeId);
+      if (!c) throw Error(`unknown route ${routeId}`);
+      const oldAction = c.actionRef;
+      const oldArg = c.argRef;
+      c.handlerTag = nextHandlerTag;
+      unwrap(world.withdraw(oldAction));
+      unwrap(world.withdraw(oldArg));
+      const [newAct, newArg] = unwrap(
+        world.edit((d) => [
+          installAction(d, makeLiveCommand(c, nextHandlerTag)),
+          installArgumentAction(d, makeArgumentCommand(c, nextHandlerTag)),
+        ] as const),
+      );
+      c.actionRef = newAct;
+      c.argRef = newArg;
+    },
+
+    /** Refit one other row's text without replacing the held carrier's identity. */
+    refitRowLabel(routeId: string, newLabel: string) {
+      const c = carriers.get(routeId);
+      if (!c) throw Error(`unknown route ${routeId}`);
+      c.spec = Object.freeze({ ...c.spec, label: newLabel });
+      c.layout = fitCarrierInk(c);
+      c.layoutRevision++;
+      const pending = beginRefit(currentFit);
+      const waiting = carrierOrder.filter((x) => x.status === "waiting");
+      const res = finishRefit(
+        pending,
+        pending.request,
+        waiting.map((x) => ({
+          source: x.source,
+          destination: { x: slotAnchorX(x.slotIndex, Math.max(1, waiting.length)), y: HANG_Y },
+          ink: Object.freeze({
+            routeId: x.spec.id,
+            layout: x.layout,
+            emblem: x.emblemRegion,
+            revision: x.layoutRevision,
+          }),
+        })),
+        (ink) => ink,
+      );
+      if (res.kind === "fitted") currentFit = res.fit;
+      return livePlacement(currentFit, c.source);
+    },
+
+    /** Admitted physical impulse on a carrier (used for zero-time retry comparison & quiet wake strike). */
+    strikeCarrier(routeId: string, impulseX: number, impulseY = 0) {
+      const c = carriers.get(routeId);
+      if (!c) throw Error(`unknown route ${routeId}`);
+      const frame = unwrap(world.read(rigidState));
+      const id = frame.member(c.bodyKey);
+      if (!id) throw Error(`missing body for ${routeId}`);
+      const pose = frame.get(id)!;
+      const load: BodyImpulse = {
+        target: { id, accepts: "N s" },
+        at: { frame: "world", x: pose.x, y: pose.y },
+        x: { unit: "N s", value: impulseX },
+        y: { unit: "N s", value: impulseY },
+      };
+      return world.edit((d) =>
+        d.submit(rigidActuation, `strike:${routeId}`, load, captureLoad),
+      );
+    },
+
+    /** Sample committed interpolation for a carrier between its last two accepted poses. */
+    sampleCarrierPosition(routeId: string, atMs: number) {
+      const c = carriers.get(routeId);
+      if (!c) return undefined;
+      return samplePosition(c.committedPrev, c.committedCurr, {
+        unit: "simulation ms",
+        value: atMs,
+      });
+    },
+
+    /** Compute world velocity of a material point on a carrier at current accepted pose. */
+    carrierPointVelocity(routeId: string, offsetX: number, offsetY: number) {
+      const c = carriers.get(routeId);
+      if (!c) return undefined;
+      const frame = unwrap(world.read(rigidState));
+      const id = frame.member(c.bodyKey);
+      if (!id) return undefined;
+      const pose = frame.get(id)!;
+      return pointVelocity(pose, {
+        frame: "world",
+        x: pose.x + offsetX,
+        y: pose.y + offsetY,
+      });
+    },
+
+    /** Compute presentation-only highlight opacity at host age (ms). */
+    highlightOpacity(ageMs: number, durationMs = 200) {
+      if (reducedMotion) return Object.freeze({ opacity: 0, active: false });
+      return fadeAt(
+        { unit: "host ms", value: ageMs },
+        { unit: "host ms", value: durationMs },
+      );
+    },
+
+    /** Project a world coordinate through one of the completed camera surfaces. */
+    projectWorld(camera: CameraName, worldXYZ: readonly [number, number, number]): Point<symbol> | undefined {
+      const pic = camera === "overview" ? overviewSurface.read() : detailSurface.read();
+      return pic?.projection.project(worldXYZ);
+    },
+
+    dispose(reverse = false) {
+      const steps = [
+        () => {
+          pointerGestures.removeView(overviewView);
+          pointerGestures.removeView(detailView);
+          activePointers.clear();
+        },
+        () => overviewSurface.dispose(),
+        () => detailSurface.dispose(),
+        () => inkCache.dispose(),
+        () => {
+          world.dispose();
+        },
+      ];
+      if (reverse) steps.reverse();
+      for (const step of steps) step();
+    },
+  };
+}
+
+export type FoundryBoard = ReturnType<typeof createFoundryBoard>;

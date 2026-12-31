@@ -520,6 +520,11 @@ try {
       files: ["headless.test.mjs", "live.test.mjs"],
       evidenceFiles: ["glasswing-comparisons.json", "glasswing-live.json"],
     },
+    {
+      folder: "installed-surfaces",
+      files: ["foundry.test.mjs"],
+      evidenceFiles: ["foundry-verification.json"],
+    },
   ];
   for (const { folder, files, evidenceFiles } of installed) {
     const study = join(cwd, "example", folder);
