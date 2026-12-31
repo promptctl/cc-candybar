@@ -205,6 +205,7 @@ export {
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
 export {
+  captureIncidentLight,
   incidentLight,
   type Aperture,
   type IncidentLight,

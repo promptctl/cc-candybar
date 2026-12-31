@@ -6,6 +6,7 @@ import {
   sampleField,
   Region,
   type Bearing,
+  type IncidentPath,
   type ReceivedBeam,
 } from "@promptctl/candymotion";
 import {
@@ -100,6 +101,89 @@ function* packed() {
 }
 const alternate = reflectBand(east, 1.5, packed())!;
 const spotAtOrigin = directionalSource(point(0, 0), east);
+// One cursor supplies both ends of a strip. Advancing the index invalidates
+// the preceding row. A custom map method must not choose the sample set.
+const reads = { origin: 0, power: 0, direction: 0, aperture: 0 };
+let selected = a;
+const cursor: IncidentPath = {
+  kind: "finite",
+  get aperture() {
+    reads.aperture++;
+    return selected;
+  },
+  get from() {
+    reads.origin++;
+    return point(selected === a ? 1 : 2, 0);
+  },
+  get normal() {
+    reads.power++;
+    return left.normal;
+  },
+  get towardSource() {
+    reads.direction++;
+    return east;
+  },
+};
+const endpoints: IncidentPath[] = [];
+for (const [i, id] of [a, b].entries()) {
+  Object.defineProperty(endpoints, i, {
+    get() {
+      selected = id;
+      return cursor;
+    },
+  });
+}
+const stripRows = Object.assign(endpoints, { map: () => [] });
+const borrowed = illuminateInk(
+  spotAtOrigin,
+  tick(7),
+  1.5,
+  [
+    {
+      sample: (at, when) => ({ source: a, at, when, paths: stripRows }),
+    },
+  ],
+  [],
+);
+check(
+  Object.values(reads).every((n) => n === 2),
+  "re-read a borrowed aperture",
+);
+for (const { result } of borrowed.readings) {
+  check(
+    result?.contributions[0]?.aperture === a &&
+      result.contributions[1]?.aperture === b,
+    "lost strip identity",
+  );
+  near(result.reflected.value, 0.64);
+}
+let samples = 0;
+const parallel = illuminateInk(
+  spotAtOrigin,
+  tick(7),
+  1.5,
+  [
+    {
+      sample: (at, when) => ({
+        source: b,
+        at,
+        when,
+        paths: [
+          {
+            kind: "parallel",
+            towardSource: east,
+            get normal() {
+              return { unit: "W/m²" as const, value: 8 * ++samples };
+            },
+          },
+        ],
+      }),
+    },
+  ],
+  [],
+);
+for (const { result } of parallel.readings) near(result!.reflected.value, 0.32);
+check(samples === 1, "one aperture produced three different powers");
 function* lamps() {
   for (const row of packed()) {
     yield {

@@ -1183,6 +1183,9 @@ For a moving receiver, [sample its lamps](example/lit-mark.ts) at the
 same world point and accepted tick. Use `sameWorldPoint` when comparing
 locations. Two nearby marks can have identical displayed coordinates
 after a large translation and still retain distinct material offsets.
+If a field lends a row until the next aperture lookup, call
+`captureIncidentLight` on its response before measuring multiple bands.
+It captures directions, powers, origins and identities in index order.
 
 ## Trigger a lamp from a solved contact
 

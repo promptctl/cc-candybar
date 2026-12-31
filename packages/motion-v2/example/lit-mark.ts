@@ -41,14 +41,13 @@ export function illuminateInk(
       casters,
     )) {
       const aperture = path.kind === "finite" ? path.aperture : undefined;
-      // The next lamp may reuse this sample's row.
-      const direction = path.towardSource;
-      const towardSource = [direction[0], direction[1]] as const;
       for (const { band, emerging } of transmitted) {
-        const { unit, value } = emerging;
-        beams
-          .get(band)!
-          .push({ source, aperture, towardSource, normal: { unit, value } });
+        beams.get(band)!.push({
+          source,
+          aperture,
+          towardSource: path.towardSource,
+          normal: emerging,
+        });
       }
     }
   }
