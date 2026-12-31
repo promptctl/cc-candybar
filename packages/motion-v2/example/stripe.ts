@@ -52,6 +52,12 @@ check(global(world(-0.25)) === 0.75, "negative wrap");
 const shifted = stripePhase(world(0.25), metre(1));
 check(shifted(world(2 ** 54)) === 0.75, "distant origin");
 check(global(world(-Number.EPSILON / 8)) > 0.99, "near wrap");
+const seam = stripePhase(world(-0.5), metre(1));
+check(seam(world(0.5 - 2 ** -54)) > 0.99, "rounded seam");
+check(
+  stripePhase(pixel(0, 0), px(8))(pixel(-Number.MIN_VALUE, 0)) > 0.99,
+  "underflow seam",
+);
 // A second independent tile shares the same world stripe.
 check(global(world(1.25)) === global(world(0.25)), "tile continuity");
 

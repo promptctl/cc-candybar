@@ -1,3 +1,4 @@
+import { components, fraction, ratio } from "./binary.js";
 import type { Operation, Point, Quantity } from "./description.js";
 
 /** A repeating stripe along the frame's positive x axis. */
@@ -18,6 +19,7 @@ export function stripePhase<F>(
     throw RangeError("expected a finite origin and positive stripe period");
 
   const originRemainder = start % value;
+  const [periodTop, periodBottom] = fraction(value);
   return (at) => {
     // [LAW:locality-or-seam] The author chooses the frame for each stripe.
     if (at.frame !== frame) throw RangeError("foreign stripe frame");
@@ -28,9 +30,22 @@ export function stripePhase<F>(
     // origin's fractional phase.
     const remainder = x % value;
     const distance = remainder - originRemainder;
-    const phase = Number.isFinite(distance)
-      ? (distance % value) / value
-      : (remainder / value - originRemainder / value) % 1;
-    return phase < 0 ? Math.min(1 - Number.EPSILON / 2, 1 + phase) : phase + 0;
+    // Near a seam, subtraction can round onto the next period. Compare
+    // the exact binary coordinates before choosing the side of the seam.
+    if (
+      !Number.isFinite(distance) ||
+      Math.abs(distance) >= value * (1 - Number.EPSILON)
+    ) {
+      const [point, origin, scale] = components(x, start);
+      const denominator = scale * periodTop;
+      const numerator = (point - origin) * periodBottom;
+      const residue = ((numerator % denominator) + denominator) % denominator;
+      return Math.min(1 - Number.EPSILON / 2, ratio(residue, denominator));
+    }
+    const residue = distance % value;
+    const phase = residue / value;
+    return residue < 0
+      ? Math.min(1 - Number.EPSILON / 2, 1 + phase)
+      : phase + 0;
   };
 }
