@@ -1,9 +1,12 @@
 import {
   compareRatios,
   components,
+  components3,
+  cross,
   fraction,
   ratio,
   type Ratio,
+  type Triple as Vector,
 } from "./binary.js";
 import { inUnit, type Point, type Quantity } from "./description.js";
 import {
@@ -14,7 +17,7 @@ import {
   type SurfacePoint,
 } from "./geometry.js";
 import { constructed, coordinates } from "./planar.js";
-import { locate, type Region } from "./region.js";
+import { covers, type Region } from "./region.js";
 
 /** Ordered world coordinates in metres. */
 export type XYZ = readonly [x: number, y: number, z: number];
@@ -64,24 +67,13 @@ export interface Perspective<V extends symbol> {
   readonly ray: (pixel: Point<V>) => Sightline | undefined;
 }
 
-type Vector = readonly [bigint, bigint, bigint];
-interface Scaled {
-  readonly vector: Vector;
-  readonly scale: bigint;
-}
+type Scaled = ReturnType<typeof components3>;
 
 function spatial(position: XYZ): Scaled {
   const [x, y, z] = position;
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
     throw RangeError("expected finite spatial coordinates");
-  const [a, b, unit] = components(x, y);
-  const [c, depthUnit] = fraction(z);
-  // Both scales are powers of two.
-  const scale = unit > depthUnit ? unit : depthUnit;
-  return {
-    vector: [a * (scale / unit), b * (scale / unit), c * (scale / depthUnit)],
-    scale,
-  };
+  return components3(x, y, z);
 }
 
 function subtract(a: Scaled, b: Scaled): Scaled {
@@ -95,10 +87,6 @@ function subtract(a: Scaled, b: Scaled): Scaled {
     ],
     scale: a.scale * b.scale,
   };
-}
-
-function cross([x, y, z]: Vector, [u, v, w]: Vector): Vector {
-  return [y * w - z * v, z * u - x * w, x * v - y * u];
 }
 
 function dot([x, y, z]: Vector, [u, v, w]: Vector) {
@@ -172,8 +160,7 @@ function sightline(eye: Scaled, direction: Vector): Sightline {
         if (!hit) continue;
         const order = nearest ? compareRatios(hit.distance, nearest) : -1;
         if (order > 0) continue;
-        const coverage = locate(region, hit.local);
-        if (coverage !== "material" && coverage !== "boundary") continue;
+        if (!covers(region, hit.local)) continue;
         const point: SurfacePoint<R> = { face, local: hit.local };
         if (order === 0) ties.push(point);
         else {

@@ -143,6 +143,11 @@ choose(second, 110, fixed, 0.4, 4);
 check(a.ray(pixel(123))!.intersect(first.plane)!.local.x > 1, "extended plane");
 choose(first, 123, fixed, 0.92);
 choose(first, 126, undefined);
+// The ruler cannot report this local offset, but a finite card this
+// narrow cannot cover the ray, even if it is visited before the winner.
+const narrow: Card["plane"] = { ...far, u: [Number.MIN_VALUE, 0, 0] };
+refuses(() => a.ray(pixel(110))!.intersect(narrow));
+choose(card(turning, narrow), 110, fixed, 0.4, 4);
 for (const pair of [
   [first, back],
   [back, first],

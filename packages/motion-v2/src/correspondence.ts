@@ -8,7 +8,7 @@ import {
   translatedPartition,
 } from "./geometry.js";
 import { onWall, translate } from "./planar.js";
-import { type Region, locate } from "./region.js";
+import { type Region, covers } from "./region.js";
 
 // [LAW:one-way-deps] A front inherits its material coordinates. A new wall
 // has a face of its own, even at a point shared by the fronts.
@@ -48,8 +48,7 @@ export function mapCut<S extends symbol, R extends symbol>(
         local: offset,
       },
       covers(at) {
-        const where = locate(region, translate(frame, at, offset, 1));
-        return where === "material" || where === "boundary";
+        return covers(region, translate(frame, at, offset, 1));
       },
     });
     const walls = edges.map((edge) => {
