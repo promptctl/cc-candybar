@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
-      "timestamp": "2026-12-31T07:55:23.062Z",
-      "commits": [
-        {
-          "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T07:50:55Z",
-          "message": "chore(release): set `package.json` to 1.442.0\n\n## [1.442.0](https://github.com/promptctl/cc-candybar/compare/v1.441.0...v1.442.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure glass transmission independently of camera visibility ([#1434](https://github.com/promptctl/cc-candybar/issues/1434)) ([4f5a50c](https://github.com/promptctl/cc-candybar/commit/4f5a50ccd351752ffd04ace3824a210bee16c7e2))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1435",
       "ref": "refs/pull/1435/merge",
-      "sha": "675d89fdb5820bd555497a4830e99d9157cbe457",
-      "timestamp": "2026-12-31T07:42:41.774Z",
+      "sha": "370e6ef66ce598497622cc0545091e619089b9a8",
+      "timestamp": "2026-12-31T07:56:35.460Z",
       "commits": [
         {
-          "sha": "675d89fdb5820bd555497a4830e99d9157cbe457",
+          "sha": "370e6ef66ce598497622cc0545091e619089b9a8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T07:36:23Z",
-          "message": "Merge de7a538b9127e826c038b57489608c0eddecb258 into ef762e29ec354bb56179088a4650435dd3579b39\n"
+          "timestamp": "2026-12-31T07:51:31Z",
+          "message": "Merge b19fc3f9066c80de5e13c75994f690e2279e6346 into b1239bde1031e1346ef546a04bb1d8f57ddba950\n"
+        },
+        {
+          "sha": "b19fc3f9066c80de5e13c75994f690e2279e6346",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:51:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-refit\n"
+        },
+        {
+          "sha": "6ca1f0614ad68f12d586bfd14a73722194eca449",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:46:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-refit\n"
         },
         {
           "sha": "de7a538b9127e826c038b57489608c0eddecb258",
@@ -63,6 +62,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T00:31:53-07:00",
           "message": "feat(motion): refit surviving ink placements\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
+      "timestamp": "2026-12-31T07:55:23.062Z",
+      "commits": [
+        {
+          "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T07:50:55Z",
+          "message": "chore(release): set `package.json` to 1.442.0\n\n## [1.442.0](https://github.com/promptctl/cc-candybar/compare/v1.441.0...v1.442.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure glass transmission independently of camera visibility ([#1434](https://github.com/promptctl/cc-candybar/issues/1434)) ([4f5a50c](https://github.com/promptctl/cc-candybar/commit/4f5a50ccd351752ffd04ace3824a210bee16c7e2))\n"
         }
       ]
     },
