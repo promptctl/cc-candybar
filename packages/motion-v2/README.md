@@ -1129,6 +1129,21 @@ original normal irradiance and signed cosine to `reflectAt`, which applies
 the projection once. `example/incident-light.ts` turns a meter to isolate
 each end of a strip and repeats the readings with packed storage.
 
+## Trigger a lamp from a solved contact
+
+In [the pulse example](example/rapier-pulse-light.ts) a sliding lamp strikes
+a support. The hit, pulse onset and first meter reading publish together.
+A late refusal leaves all three pending. At the strike the tip is 1 m from
+the meter and reads 8 W/m². Ten ticks later the intensity has halved and
+the tip is 2 m away. The reading falls to 1 W/m². A stationary mount can
+schedule just the next reading while continued pressure keeps the same
+contact alive.
+
+[The inspection lamp](example/inspection-light.ts) uses the same
+[meter](example/light-probe.ts) with a rotating arm and a stationary
+power field. Turning the tip away removes the reading at a fixed position.
+Both examples run without a camera.
+
 ## Measure reflection from a coated spot
 
 `reflectAt` takes beam-normal irradiance, the signed sourceward cosine,
