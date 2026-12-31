@@ -13,8 +13,9 @@ const notes = '\n\n## Implementation notes\n'
 // [LAW:locality-or-seam] Keep the approved scope attached to these IDs even after a move or missing index.
 const lantern = 'candybar-lantern-relay-kbdj'
 const fracture = 'candybar-break-room-4tjb'
+const foundry = 'candybar-signal-foundry-qrnd'
 const mvp = [
-  'candybar-signal-foundry-qrnd', 'candybar-night-shift-6qg2', fracture, 'candybar-whole-bar-g58j'
+  foundry, 'candybar-night-shift-6qg2', fracture, 'candybar-whole-bar-g58j'
 ]
 const tranches = ['candybar-motion-interactions-j9av', 'candybar-motion-glasswing-u3mg', lantern, ...mvp]
 const targets = 'design-docs/motion-v2/MVP.md'
@@ -80,7 +81,10 @@ function index({ epic, children, path, bytes, performance }) {
   assert(children.length, 'Missing implementation tickets for ' + epic.id)
   const lines = children.map(child => {
     const { id, lane, parent, plan } = child
-    assert(parent === epic.id && lane === 'candymotion', 'Wrong parent or lane on ' + id)
+    // Signal Foundry can schedule independent implementation lanes. Their
+    // reviewed IDs, order, contracts and behavior checks remain the same.
+    const parallel = epic.id === foundry && /^candymotion-[a-z0-9]+$/.test(lane)
+    assert(parent === epic.id && (lane === 'candymotion' || parallel), 'Wrong parent or lane on ' + id)
     checkBuild(child)
     checkCycle(plan, [], 'build')
     assert.doesNotMatch(plan, /^Behavior:.*\|/m, 'Remove the field separator from behavior names on ' + id)
