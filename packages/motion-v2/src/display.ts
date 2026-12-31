@@ -26,7 +26,20 @@ export function captureRule<W extends symbol>(rule: HitRule<W>): HitRule<W> {
   if (kind === "pass" || kind === "block") return Object.freeze({ kind });
   if (kind !== "surface") throw RangeError("unknown hit rule");
   const { action } = rule;
-  return Object.freeze({ kind, action });
+  if (action === undefined) return Object.freeze({ kind, action });
+  const { activate } = action;
+  if (typeof activate !== "function")
+    throw TypeError("expected a displayed action");
+  // [LAW:one-source-of-truth] Capture the action callable at rule creation so
+  // mutating the caller's object cannot switch a completed picture's command.
+  return Object.freeze({
+    kind,
+    action: Object.freeze({
+      activate(world, effect) {
+        return activate.call(action, world, effect);
+      },
+    } satisfies DisplayedAction<W>),
+  });
 }
 
 type Guard<W extends symbol> = (
@@ -71,7 +84,7 @@ export function completedSurface<
     },
     complete(ticket: symbol) {
       const next = pending.get(ticket);
-      if (!next) return false;
+      if (!live || !next) return false;
       pending.delete(ticket);
       displayed = next;
       return true;
@@ -81,10 +94,15 @@ export function completedSurface<
       readonly y: number;
     }): Hit | { readonly kind: "miss" } {
       const frame = displayed;
-      if (!frame) return { kind: "miss" };
+      if (!live || !frame) return { kind: "miss" };
       const at = generation;
       const { x, y } = desktop;
-      if (!Number.isFinite(x) || !Number.isFinite(y) || at !== generation)
+      if (
+        !Number.isFinite(x) ||
+        !Number.isFinite(y) ||
+        at !== generation ||
+        frame !== displayed
+      )
         return { kind: "miss" };
       const { mapping } = frame;
       const pixel = {
@@ -94,19 +112,22 @@ export function completedSurface<
       };
       if (!Number.isFinite(pixel.x) || !Number.isFinite(pixel.y))
         return { kind: "miss" };
-      return resolve(
+      const result = resolve(
         frame,
         pixel,
         (action) =>
           action &&
           Object.freeze({
             activate(world, effect) {
-              return generation === at
+              return live && generation === at
                 ? action.activate(world, effect)
                 : { kind: "invalidated" as const, input: "pointer" as const };
             },
           } satisfies DisplayedAction<W>),
       );
+      return live && generation === at && frame === displayed
+        ? result
+        : { kind: "miss" };
     },
     invalidate,
     dispose() {

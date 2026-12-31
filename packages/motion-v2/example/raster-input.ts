@@ -1,10 +1,15 @@
 import {
+  argumentContract,
+  createWorld,
+  displayAction,
+  installArgumentAction,
   RasterUpload,
   rasterPicture,
   rasterSurface,
   Region,
   type RasterLayer,
 } from "@promptctl/candymotion";
+import { result } from "./result.js";
 
 function check(ok: unknown, reason: string): asserts ok {
   if (!ok) throw Error(reason);
@@ -333,4 +338,88 @@ function box(left: number, top: number, right: number, bottom: number) {
   tintedTightInk.dispose();
   bgInk.dispose();
   emptyInk.dispose();
+}
+
+// Mutating a caller's structural action object after picture capture cannot
+// switch the completed picture's held press or subsequent picks to another command.
+{
+  const scope = Symbol("immutable command");
+  const world = createWorld(scope);
+  const committed = result(world.install({ id: Symbol(), initial: 0 }));
+  const contract = argumentContract((n: number) => n);
+  const [first, second] = result(
+    world.edit((d) => [
+      installArgumentAction(d, {
+        contract,
+        name: "first",
+        available: true,
+        effect: "first-effect",
+        edit(change, value) {
+          change.set(committed, value);
+        },
+      }),
+      installArgumentAction(d, {
+        contract,
+        name: "second",
+        available: true,
+        effect: "second-effect",
+        edit(change, value) {
+          change.set(committed, value);
+        },
+      }),
+    ]),
+  );
+  const firstAction = displayAction(world, first, 1)!;
+  const secondAction = displayAction(world, second, 2)!;
+  const authored = { activate: firstAction.activate };
+  const dot = new RasterUpload({
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array([255]),
+  });
+  const pic = rasterPicture(
+    window,
+    { x: 0, y: 0, scale: 1 },
+    { width: 1, height: 1 },
+    [
+      {
+        ink: dot,
+        destination: { x: 0, y: 0 },
+        blend: "replace nonzero",
+        targets: [
+          {
+            id,
+            region: box(0, 0, 1, 1),
+            rule: { kind: "surface", action: authored },
+          },
+        ],
+      },
+    ],
+  );
+  const s = rasterSurface<typeof window, typeof scope>(window);
+  check(s.complete(s.submit(pic)), "immutable command picture");
+  const held = s.pick({ x: 0.5, y: 0.5 });
+  check(held.kind === "surface" && held.action, "held press");
+  authored.activate = secondAction.activate;
+  const effects: string[] = [];
+  const heldOutcome = held.action.activate(world, (name) => {
+    effects.push(name);
+  });
+  const fresh = s.pick({ x: 0.5, y: 0.5 });
+  check(fresh.kind === "surface" && fresh.action, "fresh pick");
+  const freshOutcome = fresh.action.activate(world, (name) => {
+    effects.push(name);
+  });
+  check(
+    heldOutcome.kind === "completed" &&
+      freshOutcome.kind === "completed" &&
+      result(world.read(committed)) === 1 &&
+      effects.join() === "first-effect,first-effect",
+    "mutated rule.action.activate switched completed picture command",
+  );
+  s.dispose();
+  dot.dispose();
+  result(world.dispose());
 }
