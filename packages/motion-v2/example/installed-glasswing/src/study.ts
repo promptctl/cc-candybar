@@ -61,6 +61,14 @@ interface Shutters {
   readonly reading: Aperture;
 }
 type Goals = Readonly<Record<Magnet, number>>;
+interface DeliverySample {
+  readonly receipts: Advance["transfers"];
+  readonly occurrences: Advance["occurrences"];
+}
+const noDeliveries: DeliverySample = Object.freeze({
+  receipts: Object.freeze([]),
+  occurrences: Object.freeze([]),
+});
 type Placement = Pick<
   NonNullable<ReturnType<AssemblyFrame["get"]>>,
   "id" | "x" | "y" | "angle"
@@ -498,7 +506,7 @@ export function glasswing(
   let inspectedX: number | undefined;
   let proposedX: number | undefined;
   let proposedArea: number | undefined;
-  let latest: Advance | undefined;
+  let delivery: (DeliverySample & { readonly tick: number }) | undefined;
   const transfers: Advance["transfers"][number][] = [];
   const events: Advance["occurrences"][number][] = [];
   const contactCursor = result(world.subscribe(port));
@@ -544,7 +552,20 @@ export function glasswing(
     pending = { ...pending, corrected: true };
   }
   function handle(report: Advance) {
-    latest = report;
+    if (report.completed) {
+      const tick = report.tick.value;
+      delivery = owned({
+        tick,
+        receipts: Object.freeze(
+          report.transfers.filter(
+            (receipt) => receipt.interval.end.value === tick,
+          ),
+        ),
+        occurrences: Object.freeze(
+          report.occurrences.filter((event) => event.tick.value === tick),
+        ),
+      });
+    }
     if (
       !report.accepted &&
       report.cause === "incompatible endpoint" &&
@@ -651,6 +672,7 @@ export function glasswing(
       revision: world.revision,
     };
     const { amps } = current;
+    const received = delivery?.tick === current.tick ? delivery : noDeliveries;
     return owned({
       ...current,
       amps,
@@ -666,8 +688,8 @@ export function glasswing(
       proposedX,
       proposedArea,
       goals,
-      receipts: latest?.transfers ?? [],
-      occurrences: latest?.occurrences ?? [],
+      receipts: received.receipts,
+      occurrences: received.occurrences,
       backlog: time.backlog,
       remainder: time.remainder.decimal,
       sleeping: pieces.every((piece) => current.tiles[piece].sleeping),

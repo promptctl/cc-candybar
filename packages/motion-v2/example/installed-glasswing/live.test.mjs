@@ -131,6 +131,14 @@ function progressOf(scene) {
     softFlux: scene.field.softFlux,
     goals: scene.goals,
     reading: scene.shutters.reading,
+    receipts: scene.receipts.map(({ interval, source }) => [
+      interval.end.value,
+      source,
+    ]),
+    occurrences: scene.occurrences.map(({ tick, payload }) => [
+      tick.value,
+      payload,
+    ]),
     wingFits: scene.wingFits,
     print: scene.print,
     wingPrint: scene.wingPrint,
@@ -512,4 +520,51 @@ test("native work spends part of the span to the next absolute deadline", () => 
     `reached cue at ${host.at()} ms`,
   );
   live.dispose();
+});
+
+test("delivery readings belong to the accepted tick, including reopened windows", () => {
+  const batch = glasswing(fork, "packed");
+  const stepping = glasswing(fork, "record");
+  assert.ok(batch.tick(3).accepted);
+  for (let interval = 0; interval < 3; interval++)
+    assert.ok(stepping.tick(1).accepted);
+  const before = batch.read();
+  const paid = (scene) =>
+    scene.receipts.map(({ interval, source }) => [interval.end.value, source]);
+  assert.deepEqual(paid(before), [
+    [3, "Fixed coil"],
+    [3, "Induced coil"],
+  ]);
+  assert.deepEqual(paid(stepping.read()), paid(before));
+  assert.equal(stepping.read().revision, before.revision);
+
+  const host = clock();
+  const transport = liveSign(batch, host.host);
+  const retained = [];
+  const first = transport.observe((scene) => {
+    retained.push(scene);
+  });
+  transport.setRate(0.045);
+  assert.equal(transport.status().scene.receipts, before.receipts);
+  first.unsubscribe();
+  const reopened = transport.observe((scene) => {
+    retained.push(scene);
+  });
+  assert.equal(retained.length, 2);
+  assert.equal(retained[1].revision, retained[0].revision);
+  assert.equal(retained[1].receipts, retained[0].receipts);
+  reopened.unsubscribe();
+
+  stepping.reverse();
+  assert.equal(stepping.advance(10, 1).accepted, false);
+  assert.deepEqual(paid(stepping.read()), paid(before));
+  assert.ok(stepping.retry().accepted);
+  assert.deepEqual(paid(stepping.read()), [
+    [4, "Fixed coil"],
+    [4, "Induced coil"],
+    [4, "Steer fixed"],
+    [4, "Steer soft"],
+  ]);
+  assert.ok(stepping.dispose().accepted);
+  transport.dispose();
 });

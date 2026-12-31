@@ -104,6 +104,11 @@ function panel({
   text("revision", revision);
   text("native", nativeSteps);
   text("owed", backlog);
+  const loads = scene.receipts.map(({ source }) => source);
+  text(
+    "loads",
+    loads.length ? `Tick ${tick} delivered ${loads.join(", ")}.` : "",
+  );
   text("amps", scene.amps);
   text("area", shutters.reading.area);
   text(
