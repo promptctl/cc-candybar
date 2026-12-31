@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1433",
-      "ref": "refs/pull/1433/merge",
-      "sha": "7d0fe7bb9fae4373f02ed6096b75935cc08c3c02",
-      "timestamp": "2026-12-31T07:18:21.393Z",
-      "commits": [
-        {
-          "sha": "7d0fe7bb9fae4373f02ed6096b75935cc08c3c02",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T07:12:16Z",
-          "message": "Merge 07e23ef04c04273d1c2a31dd8fc0ff5f7a8c8a7a into 06e95c61090fc91d941706b429a0deb361075d24\n"
-        },
-        {
-          "sha": "07e23ef04c04273d1c2a31dd8fc0ff5f7a8c8a7a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:12:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-actions\n"
-        },
-        {
-          "sha": "85f2683fe9cbcc079f40e828d11e5214f96422c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:12:02-07:00",
-          "message": "fix(motion): retain the authored action receiver\n"
-        },
-        {
-          "sha": "263b6e0807ebf15c1b36ff499985f578323f2296",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:07:31-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-actions\n"
-        },
-        {
-          "sha": "0f24b1206ca60fab1f965dc2005bcf31852ef78e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:07:21-07:00",
-          "message": "refactor(motion): paint current action name and completion\n"
-        },
-        {
-          "sha": "d2ab996cea1f065b6218ffe209a6b662a37c9a1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:06:44-07:00",
-          "message": "refactor(motion): keep keyboard focus independent of canvas removal\n"
-        },
-        {
-          "sha": "3ca8490784a8fa1b4ba0589432b46da8a34636cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:06:11-07:00",
-          "message": "feat(motion): operate live actions without a picture\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "06e95c61090fc91d941706b429a0deb361075d24",
-      "timestamp": "2026-12-31T07:15:49.768Z",
+      "sha": "edd96ba7026777f409162513e3a73f7912573326",
+      "timestamp": "2026-12-31T07:25:04.011Z",
       "commits": [
         {
-          "sha": "06e95c61090fc91d941706b429a0deb361075d24",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T07:11:53Z",
-          "message": "chore(release): set `package.json` to 1.440.0\n\n## [1.440.0](https://github.com/promptctl/cc-candybar/compare/v1.439.0...v1.440.0) (2026-12-31)\n\n### Features\n\n* **motion:** fit shaped ink to terminal cells ([#1431](https://github.com/promptctl/cc-candybar/issues/1431)) ([7252401](https://github.com/promptctl/cc-candybar/commit/725240101cc0b220a0e8118377e3ae8c11901d1a))\n* **motion:** resolve shutter coverage per aperture ([#1432](https://github.com/promptctl/cc-candybar/issues/1432)) ([293adc4](https://github.com/promptctl/cc-candybar/commit/293adc407a7d7b51ce830ccfeff287786e171513))\n"
+          "sha": "edd96ba7026777f409162513e3a73f7912573326",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:21:28-07:00",
+          "message": "feat(motion): operate live actions without a picture (#1433)\n\n* feat(motion): operate live actions without a picture\n\n* refactor(motion): keep keyboard focus independent of canvas removal\n\n* refactor(motion): paint current action name and completion\n\n* fix(motion): retain the authored action receiver"
         }
       ]
     },
