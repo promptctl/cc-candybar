@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1450",
+      "ref": "refs/pull/1450/merge",
+      "sha": "4af140e94588bbbc150388ccbd2521b9bfdbee42",
+      "timestamp": "2026-12-31T13:15:50.602Z",
+      "commits": [
+        {
+          "sha": "4af140e94588bbbc150388ccbd2521b9bfdbee42",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:11:41-07:00",
+          "message": "Merge 05b212262fb93c37984969f6232674ed6e277a45 into 31b5dba97704d87dbd1e0325bb01618c34a2f8a0\n"
+        },
+        {
+          "sha": "05b212262fb93c37984969f6232674ed6e277a45",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:09:18-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-display-recovery\n"
+        },
+        {
+          "sha": "d6533ab4ad8e6ffe263bdda682b5d1f9eee0cbb2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:09:18-07:00",
+          "message": "test(motion-v2): exercise recovery across unavailable draws\n"
+        },
+        {
+          "sha": "26d1e18e065728161d542cd9b72c1e501a5963ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:07:01-07:00",
+          "message": "refactor(motion-v2): make retirement own the display lifetime\n"
+        },
+        {
+          "sha": "e5d2c78416f7936204a3e050bd5785aaa68afbbe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:03:20-07:00",
+          "message": "feat(motion-v2): recover shared display surfaces\n"
+        },
+        {
+          "sha": "1f28ad7f28c3facb9b6f5a2d9f91f69eff13ae69",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:50:49-07:00",
+          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1449",
       "ref": "refs/pull/1449/merge",
       "sha": "344236f8ed18468eac18682aee509a879f10fa58",
