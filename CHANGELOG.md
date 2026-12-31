@@ -1,3 +1,9 @@
+## [1.445.0](https://github.com/promptctl/cc-candybar/compare/v1.444.0...v1.445.0) (2026-12-31)
+
+### Features
+
+* **motion:** resolve displayed hits to live admissions ([#1437](https://github.com/promptctl/cc-candybar/issues/1437)) ([37f3c7d](https://github.com/promptctl/cc-candybar/commit/37f3c7db22d88410e182f8e5a7c1ba6004ddbabc))
+
 ## [1.444.0](https://github.com/promptctl/cc-candybar/compare/v1.443.0...v1.444.0) (2026-12-31)
 
 ### Features
