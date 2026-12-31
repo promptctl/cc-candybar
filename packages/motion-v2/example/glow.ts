@@ -29,7 +29,7 @@ for (const active of tips) {
         throw Error("wrong source");
       closeTo(light.reflected.value, 0.32, 1e-12);
     } else if (light !== undefined) throw Error("paint cast light");
-    const pixel = glow(tip.paint, 0, 3);
+    const pixel = glow(tip.paint, 3)(0);
     closeTo(pixel.r, 1);
     closeTo(pixel.g, 0.7353569830524495, 1e-12);
     closeTo(pixel.b, 0.5370987304831942, 1e-12);
@@ -55,3 +55,13 @@ const tilted = coupon(beam, spot, normal, tick(3))!;
 closeTo(measured.irradiance.value, 4, 1e-12);
 closeTo(tilted.incident.value, measured.irradiance.value, 1e-12);
 closeTo(tilted.reflected.value, 0.356746851208851, 1e-12);
+
+// A palette can lend the same row for consecutive signs.
+const row = { ...left.paint };
+const warm = glow(row, 4);
+Object.assign(row, linearRGB(0, 0, 1));
+const blue = glow(row, 4);
+closeTo(warm(-2).r, 0.7353569830524495, 1e-12);
+closeTo(warm(2).r, blue(2).b, 1e-12);
+closeTo(blue(0).r, 0);
+closeTo(blue(5).b, 0);

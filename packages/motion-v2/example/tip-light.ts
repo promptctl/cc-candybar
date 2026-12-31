@@ -1,4 +1,5 @@
 import {
+  colourRamp,
   colourTransform,
   linearRGB,
   reflectAt,
@@ -28,7 +29,10 @@ export function coupon(
 
 // A one-dimensional display profile with a linear falloff around the tip.
 const encode = colourTransform("srgb").convert;
-export function glow(patch: LinearRGB, offsetPx: number, radiusPx: number) {
-  const gain = Math.max(0, 1 - Math.abs(offsetPx) / radiusPx);
-  return encode(linearRGB(patch.r * gain, patch.g * gain, patch.b * gain));
+export function glow(patch: LinearRGB, radiusPx: number) {
+  const falloff = colourRamp(
+    { at: 0, colour: patch },
+    { at: radiusPx, colour: linearRGB(0, 0, 0) },
+  );
+  return (offsetPx: number) => encode(falloff(Math.abs(offsetPx)));
 }

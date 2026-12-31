@@ -98,26 +98,35 @@ function trial(visible: boolean, refuse: boolean) {
     }),
   );
   const read = () => result(w.read(meter));
-  let patch: LinearRGB | undefined;
-  let bulbX: number | undefined;
+  let sign: ReturnType<typeof glow> | undefined;
+  let profiles = 0;
+  let bulbY: number | undefined;
   const view = visible
-    ? result(
-        w.watch(
-          [
-            accepted(paint, (v) => v, Object.is),
-            accepted(state, (f) => f.get(id)?.x),
-          ],
-          (ink, x) => ({ ink, x }),
-          ({ result: { ink, x } }) => {
-            patch = ink;
-            bulbX = x;
-          },
+    ? [
+        result(
+          w.watch(
+            [accepted(paint, (v) => v, Object.is)],
+            (ink) => ink,
+            ({ result: ink }) => {
+              profiles++;
+              sign = glow(ink, 4);
+            },
+          ),
         ),
-      )
+        result(
+          w.watch(
+            [accepted(state, (f) => f.get(id)?.y)],
+            (y) => y,
+            ({ result: y }) => {
+              bulbY = y;
+            },
+          ),
+        ),
+      ]
     : undefined;
-  const draw = (right: number, offset: number) => ({
-    bulb: bulbX !== undefined && bulbX <= right,
-    sign: patch && glow(patch, offset, 4),
+  const draw = (top: number, offset: number) => ({
+    bulb: bulbY !== undefined && bulbY <= top,
+    sign: sign?.(offset),
   });
   result(w.time.advance(1));
   const active = read();
@@ -127,11 +136,11 @@ function trial(visible: boolean, refuse: boolean) {
   if (view) {
     const before = calls;
     if (
-      !draw(1, 0).bulb ||
-      draw(-0.5, 0).bulb ||
-      draw(-0.5, 0).sign?.r !== 1 ||
-      !draw(-0.5, 2).sign?.r ||
-      draw(-0.5, 5).sign?.r !== 0 ||
+      !draw(0.52, 0).bulb ||
+      draw(0.25, 0).bulb ||
+      draw(0.25, 0).sign?.r !== 1 ||
+      !draw(0.25, 2).sign?.r ||
+      draw(0.25, 5).sign?.r !== 0 ||
       read() !== active ||
       calls !== before
     )
@@ -184,7 +193,12 @@ function trial(visible: boolean, refuse: boolean) {
   };
   result(w.set(paint, linearRGB(0.25, 0.5, 1)));
   if (view) {
-    if (view.failure || draw(1, 0).sign?.b !== 1 || draw(1, 1).sign?.b === 1)
+    if (
+      view.some((v) => v.failure) ||
+      profiles !== 2 ||
+      draw(1, 0).sign?.b !== 1 ||
+      draw(1, 1).sign?.b === 1
+    )
       throw Error("missing display edit");
   }
   if (w.time.wake) throw Error("paint woke physical work");
