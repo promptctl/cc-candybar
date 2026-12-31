@@ -1,12 +1,23 @@
 import { inUnit, type Point, type Quantity, type Tick } from "./description.js";
-import type { Field } from "./field.js";
+import { fieldContext, type Field } from "./field.js";
 import { captureWorldPoint } from "./physical-point.js";
 import { divideBySquare } from "./binary.js";
+import { rotatedOffset } from "./planar.js";
 
 export type DistanceLaw<Sample> = (
   distance: Quantity<"m">,
   when: Tick,
 ) => Sample;
+
+// Scalar and directional fields measure the same displacement. A pair of
+// constructed points can have identical rounded coordinates a metre apart.
+export function radialPath(probe: Point<"world">, centre: Point<"world">) {
+  const { x, y } = rotatedOffset("world", probe, centre, { cos: 1, sin: 0 });
+  const value = Math.hypot(x, y);
+  if (!Number.isFinite(value))
+    throw RangeError("expected a representable distance");
+  return { x, y, distance: { unit: "m", value } } as const;
+}
 
 export function radialField<Sample>(
   origin: Point<"world">,
@@ -14,13 +25,9 @@ export function radialField<Sample>(
 ): Field<Sample> {
   const centre = captureWorldPoint(origin);
   return {
-    sample({ frame, x, y }, when) {
-      if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-        throw RangeError("expected a finite world probe");
-      const value = Math.hypot(x - centre.x, y - centre.y);
-      if (!Number.isFinite(value))
-        throw RangeError("expected a representable distance");
-      return law({ unit: "m", value }, when);
+    sample(point, time) {
+      const { at, when } = fieldContext(point, time);
+      return law(radialPath(at, centre).distance, when);
     },
   };
 }

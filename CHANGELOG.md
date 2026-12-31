@@ -1,3 +1,9 @@
+## [1.432.0](https://github.com/promptctl/cc-candybar/compare/v1.431.1...v1.432.0) (2026-12-31)
+
+### Features
+
+* **motion:** project world marks and pick the nearest covered face ([#1423](https://github.com/promptctl/cc-candybar/issues/1423)) ([eef7ea0](https://github.com/promptctl/cc-candybar/commit/eef7ea0e95a9b9c0b857c1558a38175bccdf5c28))
+
 ## [1.431.1](https://github.com/promptctl/cc-candybar/compare/v1.431.0...v1.431.1) (2026-12-31)
 
 ### Bug Fixes
