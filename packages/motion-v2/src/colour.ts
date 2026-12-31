@@ -1,4 +1,4 @@
-import { components, components3, ratio } from "./binary.js";
+import { interpolate } from "./binary.js";
 import type { Operation } from "./description.js";
 
 // [LAW:types-are-the-program] Only linear samples can be mixed or encoded.
@@ -39,19 +39,12 @@ export function colourRamp(
   if (!Number.isFinite(low) || !Number.isFinite(high) || high <= low)
     throw RangeError("expected an increasing finite ramp");
 
-  // Use the same weights for every channel. A finite interval can be wider
-  // than Number.MAX_VALUE, and the two terms can have opposite signs.
-  const red = components(a.r, b.r);
-  const green = components(a.g, b.g);
-  const blue = components(a.b, b.b);
   return (value) => {
     if (!Number.isFinite(value)) throw RangeError("expected a finite sample");
     if (value <= low) return a;
     if (value >= high) return b;
-    const [lo, at, hi] = components3(low, value, high).vector;
-    const mix = ([left, right, scale]: typeof red) =>
-      ratio((hi - at) * left + (at - lo) * right, (hi - lo) * scale);
-    return linearRGB(mix(red), mix(green), mix(blue));
+    const mix = interpolate(low, value, high);
+    return linearRGB(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b));
   };
 }
 

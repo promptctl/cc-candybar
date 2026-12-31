@@ -46,6 +46,18 @@ channels(encode(gauge(100)), 1);
 channels(gauge(120), 1);
 channels(scale(-Number.MAX_VALUE, Number.MAX_VALUE)(0), 0.5);
 channels(scale(25, 125)(50), 0.25);
+const far = Number.MAX_VALUE;
+const extreme = colourRamp(
+  { at: 0, colour: linearRGB(0, -far, 1) },
+  { at: far, colour: linearRGB(far, far, 1) },
+);
+check(extreme(Number.MIN_VALUE).r === Number.MIN_VALUE, "tiny weight");
+check(extreme(far / 2).g === 0, "opposite channels");
+const signed = colourRamp(
+  { at: -1, colour: linearRGB(-1, 0, 1) },
+  { at: 1, colour: linearRGB(1, 0, 0) },
+);
+check(signed(2 ** -60).r === 2 ** -60, "signed residual");
 
 // Print progress uses the same operation without a gauge or an instrument.
 // Both ends come from one row that the printer lends until the next read.
