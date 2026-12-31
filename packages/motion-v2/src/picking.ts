@@ -158,23 +158,28 @@ export function pictureSurface<
       displayed = next;
       return true;
     },
-    pick(desktop: {
-      readonly x: number;
-      readonly y: number;
-    }): PictureHit<R, W> {
-      if (!live || !displayed) return { kind: "miss" };
-      const { mapping, clip, projection, layers } = displayed;
+    pick(
+      desktop: { readonly x: number; readonly y: number },
+      active?: () => boolean,
+    ): PictureHit<R, W> {
+      const frame = displayed;
+      const at = generation;
+      const valid = () => (active?.() ?? true) && live && generation === at;
+      if (!frame || !valid()) return { kind: "miss" };
+      const { mapping, clip, projection, layers } = frame;
       const pixel: Point<V> = {
         frame: view,
         x: (desktop.x - mapping.x) * mapping.scale,
         y: (desktop.y - mapping.y) * mapping.scale,
       };
+      if (!valid() || frame !== displayed) return { kind: "miss" };
       if (!covers(clip, pixel)) return { kind: "miss" };
       const ray = projection.ray(pixel);
       if (!ray) return { kind: "miss" };
       const front = ray.frontmost(
         layers.filter((l) => l.rule.kind !== "pass"),
       ) as Matches<FaceHit<R>>;
+      if (!valid() || frame !== displayed) return { kind: "miss" };
       if (front.kind === "missing") return { kind: "miss" };
       if (front.kind === "shared") return { kind: "tie", hits: front.choices };
       const layer = layers.find((l) => l.face.id === front.value.face.id)!;
@@ -188,10 +193,9 @@ export function pictureSurface<
             layer.rule.action &&
             (() => {
               const action = layer.rule.action;
-              const at = generation;
               return Object.freeze({
                 activate(world, effect) {
-                  return live && generation === at
+                  return valid()
                     ? action.activate(world, effect)
                     : {
                         kind: "invalidated" as const,

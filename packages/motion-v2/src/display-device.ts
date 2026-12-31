@@ -17,7 +17,11 @@ export type DisplayEnd =
 /** A fresh tracker for one view's completed output and displayed input. */
 export interface DisplayOutput<Picture, Hit> {
   read(): Picture | undefined;
-  pick(desktop: { readonly x: number; readonly y: number }): Hit;
+  /** Use active for the query and for any action retained from its result. */
+  pick(
+    desktop: { readonly x: number; readonly y: number },
+    active: () => boolean,
+  ): Hit;
   submit(picture: Picture): symbol;
   complete(ticket: symbol): boolean;
   discard(ticket: symbol): boolean;
@@ -37,11 +41,11 @@ export interface DisplayFrame<Picture> {
   submit(report: DisplayReport): { readonly lastUse: Later<void> };
 }
 
-export interface DisplaySurface<Picture, Hit, Target> extends Pick<
-  DisplayOutput<Picture, Hit>,
-  "read" | "pick" | "dispose"
-> {
+export interface DisplaySurface<Picture, Hit, Target> {
   readonly ended: Promise<DisplayEnd>;
+  read(): Picture | undefined;
+  pick(desktop: { readonly x: number; readonly y: number }): Hit;
+  dispose(): void;
   /** Wait for the display outcome and last use. Resolve false if the frame never displayed. */
   present(
     prepare: (target: Target) => Later<DisplayFrame<Picture>>,
@@ -123,10 +127,10 @@ export function displayDevice<Device>(
   function retire(generation: Generation<Device>, end: DisplayEnd) {
     if (current !== generation) return;
     current = undefined;
-    // Every picture loses authority before any provider callback can reenter.
-    const drains = Array.from(generation.surfaces, (stop) => stop(end));
+    // Record loss for every output before calling any authored tracker.
     const drain = generation.scope.retire(end);
-    for (const clean of drains) clean?.();
+    const close = Array.from(generation.surfaces, (stop) => stop(end));
+    for (const dispose of close) dispose?.();
     drain?.();
   }
 
@@ -168,6 +172,7 @@ export function displayDevice<Device>(
       const output = makeOutput();
       const generation = device();
       const scope = resourceScope(release);
+      const active = () => !scope.end && !generation.scope.end;
       // Only waiters for an unreported display outcome need a loss notification.
       const awaitingDisplay = new Set<() => void>();
       let notify!: (reason: DisplayEnd) => void;
@@ -181,15 +186,14 @@ export function displayDevice<Device>(
         generation.surfaces.delete(invalidate);
         for (const abandon of awaitingDisplay) abandon();
         notify(reason);
-        try {
-          completed(output.dispose());
-        } catch (error) {
-          return () => {
+        return () => {
+          try {
+            completed(output.dispose());
+          } catch (error) {
             report(error);
-            drain();
-          };
-        }
-        return drain;
+          }
+          drain();
+        };
       }
 
       function stop(reason: DisplayEnd) {
@@ -248,10 +252,12 @@ export function displayDevice<Device>(
           return {
             ended,
             read() {
-              return output.read();
+              if (!active()) return;
+              const picture = output.read();
+              return active() ? picture : undefined;
             },
             pick(desktop) {
-              return output.pick(desktop);
+              return output.pick(desktop, active);
             },
             async present(prepare) {
               if (scope.end) return false;

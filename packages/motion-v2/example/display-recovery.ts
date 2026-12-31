@@ -300,12 +300,12 @@ function tileSurface<V extends symbol, W extends symbol>(
       return true;
     },
     discard: (ticket) => pending.delete(ticket),
-    pick({ x }) {
+    pick({ x }, active) {
       const tile = shown;
-      if (!tile || x < tile.x || x >= tile.x + 20) return;
+      if (!active() || !tile || x < tile.x || x >= tile.x + 20) return;
       return {
         activate(world, effect) {
-          return live
+          return live && active()
             ? tile.action.activate(world, effect)
             : { kind: "invalidated", input: "pointer" };
         },
@@ -315,6 +315,19 @@ function tileSurface<V extends symbol, W extends symbol>(
       live = false;
       shown = undefined;
       pending.clear();
+    },
+  };
+}
+
+function onDisposal<Frame, Hit>(
+  tracker: DisplayOutput<Frame, Hit>,
+  notify: () => void,
+): DisplayOutput<Frame, Hit> {
+  return {
+    ...tracker,
+    dispose() {
+      tracker.dispose();
+      notify();
     },
   };
 }
@@ -353,9 +366,12 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   );
   const viewA = Symbol("left surface");
   const viewB = Symbol("right surface");
-  const open = <V extends symbol>(view: V, name: string) =>
+  const open = <V extends symbol>(view: V, name: string, notify?: () => void) =>
     shared.open(
-      () => pictureSurface<V, typeof card, symbol>(view),
+      () => {
+        const tracker = pictureSurface<V, typeof card, symbol>(view);
+        return notify ? onDisposal(tracker, notify) : tracker;
+      },
       (device, { defer, lose }) => {
         defer(() => {
           released.push(`${name} ${device.id}`);
@@ -377,7 +393,11 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   );
   equal(cleanupErrors[0], cleanupError, "cleanup error missing");
 
-  const [a, b] = await Promise.all([open(viewA, "A"), open(viewB, "B")]);
+  let duringSurfaceDisposal = () => {};
+  const [a, b] = await Promise.all([
+    open(viewA, "A", () => duringSurfaceDisposal()),
+    open(viewB, "B"),
+  ]);
   equal(attempts, 2, "retry must share one device");
   const draw = <V extends symbol>(
     board: Board,
@@ -466,6 +486,10 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   await Promise.all([oldA.started, oldB.started]);
   equal(b.read()?.mapping.x, 0, "uncompleted submission changed input mapping");
   equal(oldA.target.id, oldB.target.id, "surfaces use different devices");
+  let peerPress: ReturnType<typeof pressB>;
+  duringSurfaceDisposal = () => {
+    peerPress = pressB();
+  };
   oldA.target.loseSurface(surfaceFailure);
   const lossA = await a.ended;
   check(
@@ -473,7 +497,11 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     "wrong surface loss",
   );
   equal(pressA(), "invalidated", "lost surface retained press authority");
-  equal(pressB(), "completed", "surface loss disabled the peer's press");
+  equal(
+    peerPress,
+    "completed",
+    "surface loss disabled its peer during disposal",
+  );
   equal(right.dispatched, 0, "peer press lost its displayed mark");
   check(
     await b.present(() => draw(right, viewB)),
@@ -654,9 +682,14 @@ async function displayOrder() {
       () => tileSurface<typeof tileView, typeof world>(tileView),
       (device, resources) => attach(device, resources, "tile"),
     );
+  let duringDeviceDisposal = () => {};
   const [surface, tiles] = await Promise.all([
     shared.open(
-      () => pictureSurface<typeof view, typeof card, typeof world>(view),
+      () =>
+        onDisposal(
+          pictureSurface<typeof view, typeof card, typeof world>(view),
+          () => duringDeviceDisposal(),
+        ),
       (device, resources) => attach(device, resources, "picture"),
     ),
     openTile(),
@@ -792,6 +825,12 @@ async function displayOrder() {
   await unreported.started;
   unreported.finished.open();
   await unreported.finished.until;
+  let heldDuringLoss: ReturnType<typeof board.activate>;
+  let tileReadableDuringLoss = true;
+  duringDeviceDisposal = () => {
+    heldDuringLoss = board.activate(oldHit);
+    tileReadableDuringLoss = tiles.read() !== undefined;
+  };
   const lost = Error("shared device lost across the two output kinds");
   unreported.target.lose(lost);
   const [pictureEnd, tileEnd] = await Promise.all([surface.ended, tiles.ended]);
@@ -804,6 +843,16 @@ async function displayOrder() {
     "tile missed device loss",
   );
   equal(board.activate(oldHit), "invalidated", "lost device kept the tile hit");
+  equal(
+    heldDuringLoss,
+    "invalidated",
+    "tracker disposal delivered a retired peer hit",
+  );
+  equal(
+    tileReadableDuringLoss,
+    false,
+    "tracker disposal read a retired peer picture",
+  );
   equal(
     released.join(),
     "picture 1,tile 1,device 1",

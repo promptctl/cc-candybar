@@ -2815,6 +2815,10 @@ its hits expire immediately and pending frames lose their display
 authority. Reopen a surface and sample the current accepted reading for
 the new picture. Observe `ended` for the cause of a loss.
 
+Custom trackers receive an `active` predicate in `pick`. Use it when
+resolving the query and again when delivering any retained action.
+Device loss ends every affected surface before tracker cleanup begins.
+
 The installed test runs `example/display-recovery.ts` with one world and
 two independent worlds, both disposal orders, and a deterministic host
 clock for a delayed output handoff.
