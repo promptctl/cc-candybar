@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "0bb28976adb7e41ece2cd04f91bbde5fd5bb9951",
-      "timestamp": "2026-12-31T00:33:05.489Z",
+      "sha": "d38b68fe6fa718b46f56f7adc212b6be0d5f14be",
+      "timestamp": "2026-12-31T00:40:24.956Z",
       "commits": [
         {
-          "sha": "0bb28976adb7e41ece2cd04f91bbde5fd5bb9951",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:29:25-07:00",
-          "message": "feat(motion): recover exposure in the selected view (#1418)\n\n* Adapt exposure on each window’s presentation clock\n\n* Keep settled paintings independent of elapsed presentation time\n\n* End presentation work when its accepted observer fails\n\n* Refuse asynchronous paints at the view boundary"
+          "sha": "d38b68fe6fa718b46f56f7adc212b6be0d5f14be",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T00:36:19Z",
+          "message": "chore(release): set `package.json` to 1.430.0\n\n## [1.430.0](https://github.com/promptctl/cc-candybar/compare/v1.429.0...v1.430.0) (2026-12-31)\n\n### Features\n\n* **motion:** recover exposure in the selected view ([#1418](https://github.com/promptctl/cc-candybar/issues/1418)) ([0bb2897](https://github.com/promptctl/cc-candybar/commit/0bb28976adb7e41ece2cd04f91bbde5fd5bb9951))\n"
         }
       ]
     },
