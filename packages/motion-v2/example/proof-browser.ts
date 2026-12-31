@@ -6,15 +6,15 @@ import {
   finishRefit,
   fitCells,
   linearRGB,
-  sampleInkPatch,
   straightInk,
-  type PlacedCluster,
   type TerminalFont,
   type Refitted,
   type LinearRGB,
 } from "@promptctl/candymotion";
 import type { PrintProjection } from "./ink-exposure.js";
 
+import { raster } from "./raster-font.js";
+type Tile = ReturnType<typeof raster>;
 export interface Projections {
   readonly left: readonly PrintProjection[];
   readonly right: readonly PrintProjection[];
@@ -31,23 +31,9 @@ function surface() {
   return context;
 }
 
-// A raster font supplies unit pixel tiles. Two triangles can share the
-// sample point on a diagonal. Take the coverage of that tile only once.
-function raster(cluster: PlacedCluster) {
-  const pixels = new Uint8Array(side * side);
-  for (const patch of cluster.patches) {
-    const x = Math.min(...patch.vertices.map((p) => p.x));
-    const y = Math.min(...patch.vertices.map((p) => p.y));
-    const sample = sampleInkPatch(patch, x + 0.5, y + 0.5);
-    if (sample)
-      pixels[y * side + x] = Number(sample.artwork.slice("coverage:".length));
-  }
-  return pixels;
-}
-
 function paint(
   context: CanvasRenderingContext2D,
-  cluster: PlacedCluster,
+  { pixels }: Tile,
   projection: PrintProjection,
   background: LinearRGB = black,
   opacity = 1,
@@ -57,7 +43,6 @@ function paint(
     y0 = Math.round(projection.y) - (side * scale) / 2;
   const ground = straightInk(background, 1),
     ink = straightInk(mapped, opacity);
-  const pixels = raster(cluster);
   context.canvas.width = width;
   context.canvas.height = height;
   const image = context.createImageData(width, height);
@@ -85,7 +70,7 @@ function paint(
 
 export function checkProof(font: TerminalFont, { left, right }: Projections) {
   const source = Symbol("type slug");
-  function fit(previous: Refitted<PlacedCluster>, text: string) {
+  function fit(previous: Refitted<Tile>, text: string) {
     const layout = fitCells(
       text,
       [{ start: 0, end: 1, action: undefined }],
@@ -106,7 +91,7 @@ export function checkProof(font: TerminalFont, { left, right }: Projections) {
         {
           source,
           destination: { x: 0, y: 0 },
-          ink: layout.clusters[0]!,
+          ink: raster(layout.clusters[0]!, side),
         },
       ],
       (ink) => ink,
@@ -116,7 +101,7 @@ export function checkProof(font: TerminalFont, { left, right }: Projections) {
   }
   const original = fit(emptyFit(), "O");
   const held = original.placements[0]!;
-  const pixels = raster(held.ink);
+  const { pixels } = held.ink;
   const bounds = held.ink.bounds!;
   const counter =
     Math.floor(bounds.x + bounds.width / 2) +
@@ -142,7 +127,7 @@ export function checkProof(font: TerminalFont, { left, right }: Projections) {
   const live = fit(original, "X").placements[0]!;
   if (live.identity !== held.identity)
     throw Error("lost the surviving placement");
-  const changed = raster(live.ink).findIndex(
+  const changed = live.ink.pixels.findIndex(
     (alpha, i) => alpha === 255 && pixels[i] === 0,
   );
   if (changed < 0) throw Error("missing new ink");

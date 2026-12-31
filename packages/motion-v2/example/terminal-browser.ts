@@ -1,65 +1,6 @@
-import {
-  fitCells,
-  type FontPatch,
-  type TerminalFont,
-  type InkVertex,
-} from "@promptctl/candymotion";
+import { fitCells } from "@promptctl/candymotion";
 import { checkProof, type Projections } from "./proof-browser.js";
-
-// [LAW:one-way-deps] Canvas supplies font measurements and raster ink to the
-// headless layout. The layout owns cell allocation and source correspondence.
-function rasterFont(size: number): TerminalFont {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 48;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw Error("canvas unavailable");
-  const font: TerminalFont = {
-    shape(_text, clusters) {
-      const shaped = clusters.map(({ start, end, text }) => {
-        // The bundled Latin face has no CJK glyph. Record the selected fallback.
-        const family = text === "界" ? "sans-serif" : '"Signal Space"';
-        ctx.font = `${size}px ${family}`;
-        ctx.textBaseline = "alphabetic";
-        const metric = ctx.measureText(text);
-        ctx.clearRect(0, 0, 64, 48);
-        ctx.fillText(text, 8, 24);
-        const pixels = ctx.getImageData(0, 0, 64, 48).data;
-        const patches: FontPatch[] = [];
-        const point = (x: number, y: number): InkVertex => ({
-          x: x - 8,
-          y: y - 24,
-          u: x - 8,
-          v: y - 24,
-        });
-        for (let y = 0; y < 48; y++)
-          for (let x = 0; x < 64; x++) {
-            const alpha = pixels[(y * 64 + x) * 4 + 3]!;
-            if (!alpha) continue;
-            const a = point(x, y),
-              b = point(x + 1, y),
-              c = point(x + 1, y + 1),
-              d = point(x, y + 1);
-            const artwork = `coverage:${alpha}`;
-            patches.push(
-              { artwork, vertices: [a, b, c] },
-              { artwork, vertices: [a, c, d] },
-            );
-          }
-        return { start, end, font: family, advance: metric.width, patches };
-      });
-      ctx.font = `${size}px "Signal Space"`;
-      const metrics = ctx.measureText("Mg");
-      return {
-        requestedFont: "Signal Space",
-        ascent: metrics.fontBoundingBoxAscent,
-        descent: metrics.fontBoundingBoxDescent,
-        clusters: shaped,
-      };
-    },
-  };
-  return font;
-}
+import { rasterFont } from "./raster-font.js";
 
 export async function checkTerminalFont(url: string, projections: Projections) {
   const face = new FontFace("Signal Space", `url(${url})`);
@@ -86,7 +27,18 @@ export async function checkTerminalFont(url: string, projections: Projections) {
     },
     font,
   );
-  const print = checkProof(rasterFont(28), projections);
+  const typeface = rasterFont(28);
+  let fits = 0;
+  const print = checkProof(
+    {
+      shape(...args) {
+        fits++;
+        return typeface.shape(...args);
+      },
+    },
+    projections,
+  );
+  if (fits !== 2) throw Error("repaint requested a new fit");
   document.fonts.delete(face);
   const [blank, accent, a, b, wide] = layout.clusters;
   if (

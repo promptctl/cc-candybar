@@ -137,6 +137,7 @@ result(grains.dispose());
     "example/ray-view.ts",
     "example/terminal-browser.ts",
     "example/proof-browser.ts",
+    "example/raster-font.ts",
     "example/action-keyboard.ts",
   ];
   run(
