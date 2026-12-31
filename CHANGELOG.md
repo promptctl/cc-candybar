@@ -1,3 +1,9 @@
+## [1.430.0](https://github.com/promptctl/cc-candybar/compare/v1.429.0...v1.430.0) (2026-12-31)
+
+### Features
+
+* **motion:** recover exposure in the selected view ([#1418](https://github.com/promptctl/cc-candybar/issues/1418)) ([0bb2897](https://github.com/promptctl/cc-candybar/commit/0bb28976adb7e41ece2cd04f91bbde5fd5bb9951))
+
 ## [1.429.0](https://github.com/promptctl/cc-candybar/compare/v1.428.0...v1.429.0) (2026-12-31)
 
 ### Features
