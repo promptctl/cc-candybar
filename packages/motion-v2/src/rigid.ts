@@ -678,7 +678,7 @@ function consequence(
   const opening = input.releases && current.links.opening(input.releases);
   const remaining = opening?.links ?? current.links;
   const splits = input.splits;
-  const pins = splits && remaining.separating(splits);
+  const pins = splits && remaining.separating(splits, current.bodies);
 
   const replacements =
     splits &&

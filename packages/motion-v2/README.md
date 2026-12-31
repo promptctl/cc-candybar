@@ -38,14 +38,24 @@ In `example/suspension.ts`, a speed command also identifies the powered hinge.
 The sheet's selected point anchors the hinge and locates an impulse.
 
 ```ts
-import type { Subject, State, Relationship, Operation } from "@promptctl/candymotion";
+import type {
+  Subject,
+  State,
+  Relationship,
+  Operation,
+} from "@promptctl/candymotion";
 
-const sheet = Symbol("sheet"), base = Symbol("base"), pivot = Symbol("pivot");
+const sheet = Symbol("sheet"),
+  base = Symbol("base"),
+  pivot = Symbol("pivot");
 type Anchor = { anchor: number };
-type Sheet = Subject<typeof sheet, Anchor & {
-  outline: { local: typeof sheet, width: number };
-  motion: State<number, { local: typeof sheet, rule: "translation" }>;
-}>;
+type Sheet = Subject<
+  typeof sheet,
+  Anchor & {
+    outline: { local: typeof sheet; width: number };
+    motion: State<number, { local: typeof sheet; rule: "translation" }>;
+  }
+>;
 const panel: Sheet = {
   id: sheet,
   anchor: 3,
@@ -54,8 +64,8 @@ const panel: Sheet = {
 };
 const colored = { ...panel, paint: "blue" };
 type Outline = { readonly width: number };
-const width: Operation<Outline, number> = outline => outline.width;
-const twice: Operation<number, number> = size => size * 2;
+const width: Operation<Outline, number> = (outline) => outline.width;
+const twice: Operation<number, number> = (size) => size * 2;
 const pairWidth = (outline: Outline) => twice(width(outline));
 const stencil = { width: 3 };
 const blue = { ...stencil, paint: "blue" };
@@ -66,10 +76,16 @@ for (const outline of [stencil, blue, red])
 if (pairWidth(panel.outline) !== 8 || pairWidth(colored.outline) !== 8)
   throw Error("sheet width");
 
-let size = 3, reads = 0;
+let size = 3,
+  reads = 0;
 const stored = {
-  get width() { reads++; return size },
-  get paint(): never { throw Error("unrelated paint read") },
+  get width() {
+    reads++;
+    return size;
+  },
+  get paint(): never {
+    throw Error("unrelated paint read");
+  },
 };
 if (pairWidth(stored) !== 6) throw Error("stored width");
 size = 4;
@@ -83,14 +99,22 @@ if (span(panel) !== 6 || span(colored) !== 6 || span({ anchor: 2 }) !== 4)
   throw Error("anchor");
 
 const stand: Subject<typeof base, Anchor> = { id: base, anchor: 1 };
-type Hinge = Relationship<typeof pivot, {
-  moving: Subject<typeof sheet, Anchor>;
-  fixed: Subject<typeof base, Anchor>;
-}>;
-const hinge: Hinge = { id: pivot, endpoints: { moving: colored, fixed: stand } };
+type Hinge = Relationship<
+  typeof pivot,
+  {
+    moving: Subject<typeof sheet, Anchor>;
+    fixed: Subject<typeof base, Anchor>;
+  }
+>;
+const hinge: Hinge = {
+  id: pivot,
+  endpoints: { moving: colored, fixed: stand },
+};
 const powered = { ...hinge, motor: { speed: 2 } };
-const motorSpeed: Operation<{ motor: { speed: number } }, number> = target => target.motor.speed;
-if (motorSpeed(powered) !== 2 || motorSpeed({ motor: { speed: 3 } }) !== 3) throw Error("motor");
+const motorSpeed: Operation<{ motor: { speed: number } }, number> = (target) =>
+  target.motor.speed;
+if (motorSpeed(powered) !== 2 || motorSpeed({ motor: { speed: 3 } }) !== 3)
+  throw Error("motor");
 
 // @ts-expect-error An unpowered hinge supplies no motor.
 const motor: Parameters<typeof motorSpeed>[0] = hinge;
@@ -98,13 +122,22 @@ type LooseHinge = Relationship<typeof pivot, { moving: Anchor }>;
 // @ts-expect-error A bare property carries no endpoint identity.
 const loose: LooseHinge = { id: pivot, endpoints: { moving: { anchor: 3 } } };
 const pin = Symbol("pin");
-type Mount = Relationship<typeof pivot, readonly [Sheet, typeof stand] | { [pin]: Sheet }>;
+type Mount = Relationship<
+  typeof pivot,
+  readonly [Sheet, typeof stand] | { [pin]: Sheet }
+>;
 const pair: Mount = { id: pivot, endpoints: [panel, stand] };
 const single: Mount = { id: pivot, endpoints: { [pin]: panel } };
-type Broken = Relationship<typeof pivot, { moving: Sheet } | { moving: Sheet, [pin]: number }>;
+type Broken = Relationship<
+  typeof pivot,
+  { moving: Sheet } | { moving: Sheet; [pin]: number }
+>;
 // @ts-expect-error Every declared alternative must identify all of its endpoints.
 const hidden: Broken = { id: pivot, endpoints: { moving: panel, [pin]: 1 } };
-type Disjoint = Relationship<typeof pivot, { moving: Sheet } | { fixed: number }>;
+type Disjoint = Relationship<
+  typeof pivot,
+  { moving: Sheet } | { fixed: number }
+>;
 // @ts-expect-error A different set of role names cannot hide a number.
 const invalid: Disjoint = { id: pivot, endpoints: { fixed: 1 } };
 // @ts-expect-error Two anchors with the same shape can identify different subjects.
@@ -123,28 +156,42 @@ A mapping has independent input and output frames. It can be authored without
 knowing which integration will eventually consume the description.
 
 ```ts
-import type { AppliedLoad, LoadReceiver, Operation, Point, Quantity } from "@promptctl/candymotion";
+import type {
+  AppliedLoad,
+  LoadReceiver,
+  Operation,
+  Point,
+  Quantity,
+} from "@promptctl/candymotion";
 
-const plateId = Symbol("plate"), grainId = Symbol("grain");
+const plateId = Symbol("plate"),
+  grainId = Symbol("grain");
 const plate = { id: plateId, accepts: "N" } as const satisfies LoadReceiver;
 const grain = { id: grainId, accepts: "N s" } as const satisfies LoadReceiver;
 type Local = Point<{ local: typeof plateId }>;
-const project: Operation<Local, Point<"screen">> =
-  p => ({ frame: "screen", x: 10 * p.x, y: 10 * p.y });
+const project: Operation<Local, Point<"screen">> = (p) => ({
+  frame: "screen",
+  x: 10 * p.x,
+  y: 10 * p.y,
+});
 const port: Local = { frame: { local: plateId }, x: 1, y: 2 };
 const pixel = project(port);
 if (pixel.x !== 10 || pixel.y !== 20) throw Error("projection");
 
 const force: AppliedLoad<typeof plate> = {
-  target: plate, at: port,
-  x: { unit: "N", value: 5 }, y: { unit: "N", value: 0 },
+  target: plate,
+  at: port,
+  x: { unit: "N", value: 5 },
+  y: { unit: "N", value: 0 },
 };
 const push: AppliedLoad<typeof grain> = {
-  target: grain, at: { frame: "world", x: 3, y: 4 },
-  x: { unit: "N s", value: 0.4 }, y: { unit: "N s", value: 0 },
+  target: grain,
+  at: { frame: "world", x: 3, y: 4 },
+  x: { unit: "N s", value: 0.4 },
+  y: { unit: "N s", value: 0 },
 };
 const brightness: Quantity<"brightness"> = { unit: "brightness", value: 0.8 };
-const impulse: Operation<Quantity<"N s">, number> = amount => amount.value;
+const impulse: Operation<Quantity<"N s">, number> = (amount) => amount.value;
 if (impulse(push.x) !== 0.4 || force.at.x !== 1) throw Error("load");
 
 // Checking the port selects the entire receiver for the corresponding load.
@@ -153,7 +200,8 @@ function atOrigin(target: LoadReceiver): AppliedLoad<LoadReceiver> {
   if (target.accepts === "N") return { target, at, x: force.x, y: force.y };
   return { target, at, x: push.x, y: push.y };
 }
-if (atOrigin(plate).x !== force.x || atOrigin(grain).x !== push.x) throw Error("receiver");
+if (atOrigin(plate).x !== force.x || atOrigin(grain).x !== push.x)
+  throw Error("receiver");
 
 // @ts-expect-error The projection consumes a plate-local point.
 const projectedTwice: Parameters<typeof project>[0] = pixel;
@@ -164,7 +212,10 @@ const displayed: typeof force = { ...force, at: pixel };
 // @ts-expect-error A local application point belongs to the specific receiver.
 const other: typeof push = { ...push, at: port };
 // A world point is meaningful even if the specific receiver is still unknown.
-const worldLoad: AppliedLoad<LoadReceiver> = { ...force, at: { frame: "world", x: 1, y: 2 } };
+const worldLoad: AppliedLoad<LoadReceiver> = {
+  ...force,
+  at: { frame: "world", x: 1, y: 2 },
+};
 // @ts-expect-error A receiver without a known identity cannot establish a local match.
 const unbound: AppliedLoad<LoadReceiver> = { ...push, at: port };
 // @ts-expect-error A load must say where it acts.
@@ -185,14 +236,17 @@ which measurements and local frame go with it.
 ```ts
 import type { AppliedLoad, LoadReceiver } from "@promptctl/candymotion";
 
-const a = Symbol("a"), b = Symbol("b");
+const a = Symbol("a"),
+  b = Symbol("b");
 const push = { id: a, accepts: "N s" } as const;
 const press = { id: b, accepts: "N" } as const;
 type Input = AppliedLoad<typeof push | typeof press>;
 const local = { frame: { local: a }, x: 0, y: 0 } as const;
 const hit: AppliedLoad<typeof push> = {
-  target: push, at: local,
-  x: { unit: "N s", value: 1 }, y: { unit: "N s", value: 0 },
+  target: push,
+  at: local,
+  x: { unit: "N s", value: 1 },
+  y: { unit: "N s", value: 0 },
 };
 const accepted: Input = hit;
 // Paint on the provider creates no new requirement for a sender.
@@ -201,19 +255,30 @@ const sameInput: AppliedLoad<typeof painted> = hit;
 // @ts-expect-error A union of receivers still requires the matching load.
 const crossed: Input = { ...hit, target: press };
 // @ts-expect-error Only the second target takes a force.
-const swapped: Input = { target: { id: a, accepts: "N" }, at: local, x: { unit: "N", value: 1 }, y: { unit: "N", value: 0 } };
+const swapped: Input = {
+  target: { id: a, accepts: "N" },
+  at: local,
+  x: { unit: "N", value: 1 },
+  y: { unit: "N", value: 0 },
+};
 // @ts-expect-error Even a generic receiver cannot mix force and impulse.
 const mixed: AppliedLoad<LoadReceiver> = { ...hit, y: { unit: "N", value: 0 } };
 
 // A provider may leave the decision open until it prepares the load.
-type Choice = { id: typeof a | typeof b, accepts: "N" | "N s" };
+type Choice = { id: typeof a | typeof b; accepts: "N" | "N s" };
 const ready: AppliedLoad<Choice> = hit;
 // @ts-expect-error Both components must use the unit chosen by the receiver.
 const mixedAxes: AppliedLoad<Choice> = { ...hit, y: { unit: "N", value: 0 } };
 // @ts-expect-error The receiver chooses the unit for the entire load.
-const wrongUnit: AppliedLoad<Choice> = { ...hit, target: { id: a, accepts: "N" } };
+const wrongUnit: AppliedLoad<Choice> = {
+  ...hit,
+  target: { id: a, accepts: "N" },
+};
 // @ts-expect-error The application point belongs to the chosen receiver.
-const wrongFrame: AppliedLoad<Choice> = { ...hit, target: { id: b, accepts: "N s" } };
+const wrongFrame: AppliedLoad<Choice> = {
+  ...hit,
+  target: { id: b, accepts: "N s" },
+};
 ```
 
 ## Project a mark and find the face under it
@@ -225,29 +290,51 @@ Projection clips points at or behind the eye. A pixel gives a ray, so
 you also need a surface to recover a mark.
 
 ```ts
-import { perspective, Region, type Point, type Quantity, type SpatialPlane } from "@promptctl/candymotion";
+import {
+  perspective,
+  Region,
+  type Point,
+  type Quantity,
+  type SpatialPlane,
+} from "@promptctl/candymotion";
 
-const windowId = Symbol("overview"), stock = Symbol("sign");
+const windowId = Symbol("overview"),
+  stock = Symbol("sign");
 const px = (value: number): Quantity<"px"> => ({ value, unit: "px" });
 const camera = perspective(windowId, [0, 0, 0], {
-  width: px(200), height: px(120), focalLength: px(100),
+  width: px(200),
+  height: px(120),
+  focalLength: px(100),
 });
-const pixel = camera.project([1, .5, 4]);
+const pixel = camera.project([1, 0.5, 4]);
 if (!pixel || pixel.x !== 125 || pixel.y !== 47.5) throw Error("projection");
 const line = camera.ray(pixel)!;
 const plane: SpatialPlane<typeof stock> = {
-  frame: stock, origin: [0, 0, 4], u: [2, 0, 0], v: [1, 1, 0],
+  frame: stock,
+  origin: [0, 0, 4],
+  u: [2, 0, 0],
+  v: [1, 1, 0],
 };
 const mark = line.intersect(plane);
-if (!mark || mark.local.x !== .25 || mark.local.y !== .5) throw Error("ruler");
+if (!mark || mark.local.x !== 0.25 || mark.local.y !== 0.5)
+  throw Error("ruler");
 
-const at = (x: number, y: number): Point<typeof stock> => ({ frame: stock, x, y });
-const region = new Region(stock, [[at(0,0), at(1,0), at(1,1), at(0,1)]]);
+const at = (x: number, y: number): Point<typeof stock> => ({
+  frame: stock,
+  x,
+  y,
+});
+const region = new Region(stock, [[at(0, 0), at(1, 0), at(1, 1), at(0, 1)]]);
 const front = Symbol("printed side");
-const result = line.frontmost([{
-  plane, region, face: { representation: stock, domain: "face", id: front },
-}]);
-if (result.kind !== "unique" || result.value.face.id !== front) throw Error("face");
+const result = line.frontmost([
+  {
+    plane,
+    region,
+    face: { representation: stock, domain: "face", id: front },
+  },
+]);
+if (result.kind !== "unique" || result.value.face.id !== front)
+  throw Error("face");
 ```
 
 The two plane vectors give the world displacement for a unit step in
@@ -272,14 +359,15 @@ Keep the instrument reading and choose a ramp for each legend. The same
 ```ts
 import { colourRamp, colourTransform, linearRGB } from "@promptctl/candymotion";
 
-const scale = (limit: number) => colourRamp(
-  { at: 0, colour: linearRGB(0, 0, 0) },
-  { at: limit, colour: linearRGB(1, 1, 1) },
-);
+const scale = (limit: number) =>
+  colourRamp(
+    { at: 0, colour: linearRGB(0, 0, 0) },
+    { at: limit, colour: linearRGB(1, 1, 1) },
+  );
 const reading = 25;
 const normal = scale(100)(reading);
 const detail = scale(50)(reading);
-if (normal.r !== .25 || detail.r !== .5) throw Error("scale");
+if (normal.r !== 0.25 || detail.r !== 0.5) throw Error("scale");
 
 const window = colourTransform("srgb");
 if (window.convert(detail).g.toFixed(3) !== "0.735") throw Error("display");
@@ -304,15 +392,25 @@ but use opposite ends of the artwork. The consumer supplies a face lookup
 explicitly when a per-face value should apply to each corner.
 
 ```ts
-import type { Attribute, Point, Quantity, Selection } from "@promptctl/candymotion";
+import type {
+  Attribute,
+  Point,
+  Quantity,
+  Selection,
+} from "@promptctl/candymotion";
 
-const sheet = Symbol("sheet"), copy = Symbol("copy");
+const sheet = Symbol("sheet"),
+  copy = Symbol("copy");
 type UV = Point<"artwork">;
 const corner = { representation: sheet, domain: "corner" } as const;
 const face = { representation: sheet, domain: "face" } as const;
 type Corner = typeof corner & { id: symbol };
 type Face = typeof face & { id: symbol };
-const origin = { representation: sheet, domain: "point", id: Symbol() } as const;
+const origin = {
+  representation: sheet,
+  domain: "point",
+  id: Symbol(),
+} as const;
 const left: Face = { ...face, id: Symbol() };
 const right: typeof left = { ...left, id: Symbol() };
 const a = { ...corner, id: Symbol(), point: origin, face: left } as const;
@@ -321,36 +419,50 @@ const first: UV = { frame: "artwork", x: 0, y: 0 };
 const last: UV = { ...first, x: 1 };
 const ink: Attribute<Corner, UV> = {
   ...corner,
-  read: c => c.id === a.id ? first : last,
+  read: (c) => (c.id === a.id ? first : last),
 };
-if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
+if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1)
+  throw Error("seam");
 
 const faceInk: Attribute<Face, UV> = {
   ...face,
-  read: f => f.id === left.id ? last : first,
+  read: (f) => (f.id === left.id ? last : first),
 };
 const converted: Attribute<typeof corner & { face: Face }, UV> = {
   ...corner,
-  read: c => faceInk.read(c.face),
+  read: (c) => faceInk.read(c.face),
 };
-if (converted.read(a).x !== 1 || converted.read(b).x !== 0) throw Error("face lookup");
+if (converted.read(a).x !== 1 || converted.read(b).x !== 0)
+  throw Error("face lookup");
 const third = { ...a, id: Symbol() };
 if (converted.read(third) !== last) throw Error("reused face");
 
 // Direct ink needs no topology. Face lookup needs no corner identity.
-if (ink.read({ ...corner, id: a.id }) !== first ||
-    converted.read({ ...corner, face: left }) !== last) throw Error("independent readers");
+if (
+  ink.read({ ...corner, id: a.id }) !== first ||
+  converted.read({ ...corner, face: left }) !== last
+)
+  throw Error("independent readers");
 
-const piece: Selection<typeof sheet, "piece"> = { representation: sheet, domain: "piece" };
+const piece: Selection<typeof sheet, "piece"> = {
+  representation: sheet,
+  domain: "piece",
+};
 const mass: Attribute<typeof piece, Quantity<"kg">> = {
-  ...piece, read: () => ({ unit: "kg", value: 2 }),
+  ...piece,
+  read: () => ({ unit: "kg", value: 2 }),
 };
 if (mass.read(piece).value !== 2) throw Error("mass");
 const height: Attribute<Selection<typeof sheet, "point">, number> = {
-  representation: sheet, domain: "point", read: () => 3,
+  representation: sheet,
+  domain: "point",
+  read: () => 3,
 };
 const instance = { representation: sheet, domain: "instance" } as const;
-const visible: Attribute<typeof instance, boolean> = { ...instance, read: () => true };
+const visible: Attribute<typeof instance, boolean> = {
+  ...instance,
+  read: () => true,
+};
 if (height.read(origin) !== 3 || !visible.read(instance)) throw Error("domain");
 
 // @ts-expect-error A face cannot supply independent values at its corners.
@@ -369,9 +481,15 @@ if (shade.read(left) !== 1) throw Error("shade");
 // @ts-expect-error This binding selected the face domain.
 const cornerShade: Parameters<typeof shade.read>[0] = a;
 // @ts-expect-error The copied sheet was available but was not selected.
-const otherShade: Parameters<typeof shade.read>[0] = { ...face, representation: copy };
+const otherShade: Parameters<typeof shade.read>[0] = {
+  ...face,
+  representation: copy,
+};
 // @ts-expect-error A bound reader needs a particular representation.
-const unbound: Attribute<Selection<symbol, "face">, number> = { ...face, read: () => 1 };
+const unbound: Attribute<Selection<symbol, "face">, number> = {
+  ...face,
+  read: () => 1,
+};
 ```
 
 A selection can address a batch. The provider holds the storage. The reader
@@ -380,8 +498,12 @@ can use another provider without changing its selection or copying the array.
 ```ts
 import type { Attribute, Selection } from "@promptctl/candymotion";
 
-const cloud = Symbol("cloud"), tileId = Symbol("tiles");
-const points: Selection<typeof cloud, "point"> = { representation: cloud, domain: "point" };
+const cloud = Symbol("cloud"),
+  tileId = Symbol("tiles");
+const points: Selection<typeof cloud, "point"> = {
+  representation: cloud,
+  domain: "point",
+};
 const heights = new Float32Array([2, 5, 8]);
 type Elevation = Attribute<typeof points, Float32Array>;
 const elevation: Elevation = { ...points, read: () => heights };
@@ -389,14 +511,22 @@ const buffer = new Float32Array([0, 2, 5, 8]);
 const window = buffer.subarray(1);
 const revised: Elevation = { ...points, read: () => window };
 const read = (source: Elevation) => source.read(points);
-if (read(elevation) !== heights || read(revised) !== window) throw Error("copy");
+if (read(elevation) !== heights || read(revised) !== window)
+  throw Error("copy");
 // @ts-expect-error The same storage attached to another cloud is a different selection.
-const elsewhere: Parameters<typeof elevation.read>[0] = { ...points, representation: Symbol("other") };
+const elsewhere: Parameters<typeof elevation.read>[0] = {
+  ...points,
+  representation: Symbol("other"),
+};
 const tiles = { representation: tileId, domain: "face" } as const;
 type Either = Attribute<typeof points | typeof tiles, Float32Array>;
 const allowed: Either = elevation;
 // @ts-expect-error One selection cannot borrow the other selection's domain.
-const crossed: Either = { representation: cloud, domain: "face", read: () => heights };
+const crossed: Either = {
+  representation: cloud,
+  domain: "face",
+  read: () => heights,
+};
 ```
 
 ## Follow a material split
@@ -534,7 +664,7 @@ import { createWorld } from "@promptctl/candymotion";
 
 const world = createWorld(Symbol("stage"));
 const point = { id: Symbol("anchor"), initial: 4 };
-const pair = world.edit(edit => {
+const pair = world.edit((edit) => {
   const left = edit.install(point);
   const right = edit.install(point);
   const spring = edit.connect(["left", "right"], { left, right });
@@ -613,16 +743,19 @@ builds the operation's input from their readings, in declaration order.
 ```ts
 import { createWorld, type Operation } from "@promptctl/candymotion";
 
-const twice: Operation<number, number> = n => n * 2;
+const twice: Operation<number, number> = (n) => n * 2;
 const world = createWorld(Symbol());
-const created = world.edit(edit => {
-  const width = edit.install({id: Symbol(), initial: 3});
-  return [edit.bind(twice, ["width"], {width, label:"panel"}, n=>n)] as const;
+const created = world.edit((edit) => {
+  const width = edit.install({ id: Symbol(), initial: 3 });
+  return [
+    edit.bind(twice, ["width"], { width, label: "panel" }, (n) => n),
+  ] as const;
 });
 if (!created.accepted) throw Error(created.cause);
 const [query] = created.result;
 const reading = world.evaluate(query);
-if (!reading.accepted || reading.result !== 6 || twice(3) !== 6) throw Error("width");
+if (!reading.accepted || reading.result !== 6 || twice(3) !== 6)
+  throw Error("width");
 ```
 
 Only the selected width must stay available until withdrawal of the query.
@@ -678,29 +811,44 @@ For a timed population, submit a world displacement in metres. The local
 number selects the initial grain. Keep the issued ID across edits.
 
 ```ts
-import { createTimedWorld, population, captureDisplacement } from "@promptctl/candymotion"
+import {
+  createTimedWorld,
+  population,
+  captureDisplacement,
+} from "@promptctl/candymotion";
 
-const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 })
-const dust = Symbol("dust")
-const setup = w.edit(d => population(d, dust))
-if (!setup.accepted) throw Error(setup.cause)
-const [cloud, port] = setup.result
+const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+const dust = Symbol("dust");
+const setup = w.edit((d) => population(d, dust));
+if (!setup.accepted) throw Error(setup.cause);
+const [cloud, port] = setup.result;
 const emit = w.set(cloud, {
-  kind: "emit", grains: [{number: 7, at: {frame: "world", x: 3, y: 2}}]
-})
-if (!emit.accepted) throw Error(emit.cause)
-const before = w.read(cloud)
-if (!before.accepted) throw Error(before.cause)
-const id = before.result.member(7)!
-const move = w.edit(d => d.submit(
-  port, "shift", {id, frame: "world", dx: 2, dy: 0}, captureDisplacement
-))
-if (!move.accepted) throw Error(move.cause)
-const paid = w.time.advance(1)
-const after = w.read(cloud)
-if (!paid.accepted || paid.transfers.length !== 1 ||
-    !after.accepted || after.result.get(id)?.x !== 5) throw Error("missing shift")
-w.dispose()
+  kind: "emit",
+  grains: [{ number: 7, at: { frame: "world", x: 3, y: 2 } }],
+});
+if (!emit.accepted) throw Error(emit.cause);
+const before = w.read(cloud);
+if (!before.accepted) throw Error(before.cause);
+const id = before.result.member(7)!;
+const move = w.edit((d) =>
+  d.submit(
+    port,
+    "shift",
+    { id, frame: "world", dx: 2, dy: 0 },
+    captureDisplacement,
+  ),
+);
+if (!move.accepted) throw Error(move.cause);
+const paid = w.time.advance(1);
+const after = w.read(cloud);
+if (
+  !paid.accepted ||
+  paid.transfers.length !== 1 ||
+  !after.accepted ||
+  after.result.get(id)?.x !== 5
+)
+  throw Error("missing shift");
+w.dispose();
 ```
 
 One grain accepts one requested displacement per interval. A second direct
@@ -720,29 +868,42 @@ the mean of the starting and ending velocities gives the interval's exact
 displacement. A grain at rest under gravity still needs flight.
 
 ```ts
-import { ballistic, createTimedWorld, flight } from "@promptctl/candymotion"
+import { ballistic, createTimedWorld, flight } from "@promptctl/candymotion";
 
-const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 })
+const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 });
 const gravity = ballistic({
-  frame: "world", x: {unit: "m/s²", value: 0}, y: {unit: "m/s²", value: -2}
-})
-const installed = w.edit(d => flight(d, Symbol("sparks"), gravity))
-if (!installed.accepted) throw Error(installed.cause)
-const [sparks] = installed.result
-const lit = w.set(sparks, {kind: "emit", grains: [{
-  number: 3, at: {frame: "world", x: 0, y: 0},
-  velocity: {frame: "world", xPerSecond: 3, yPerSecond: 0}
-}]})
-if (!lit.accepted) throw Error(lit.cause)
-const start = w.read(sparks)
-if (!start.accepted) throw Error(start.cause)
-const id = start.result.member(3)!
-const paid = w.time.advance(4)
-const end = w.read(sparks)
-if (!paid.accepted || !end.accepted || end.result.get(id)?.x !== 3 ||
-    end.result.get(id)?.y !== -1 || end.result.velocity(id)?.yPerSecond !== -2)
-  throw Error("unexpected flight")
-w.dispose()
+  frame: "world",
+  x: { unit: "m/s²", value: 0 },
+  y: { unit: "m/s²", value: -2 },
+});
+const installed = w.edit((d) => flight(d, Symbol("sparks"), gravity));
+if (!installed.accepted) throw Error(installed.cause);
+const [sparks] = installed.result;
+const lit = w.set(sparks, {
+  kind: "emit",
+  grains: [
+    {
+      number: 3,
+      at: { frame: "world", x: 0, y: 0 },
+      velocity: { frame: "world", xPerSecond: 3, yPerSecond: 0 },
+    },
+  ],
+});
+if (!lit.accepted) throw Error(lit.cause);
+const start = w.read(sparks);
+if (!start.accepted) throw Error(start.cause);
+const id = start.result.member(3)!;
+const paid = w.time.advance(4);
+const end = w.read(sparks);
+if (
+  !paid.accepted ||
+  !end.accepted ||
+  end.result.get(id)?.x !== 3 ||
+  end.result.get(id)?.y !== -1 ||
+  end.result.velocity(id)?.yPerSecond !== -2
+)
+  throw Error("unexpected flight");
+w.dispose();
 ```
 
 A custom `FlightLaw` sets `accelerates` if its rule can move a stationary
@@ -1118,15 +1279,23 @@ and normal irradiance in W/m².
 
 ```ts
 import {
-  bearingCosine, incidentLight, projectIrradiance, sampleField,
+  bearingCosine,
+  incidentLight,
+  projectIrradiance,
+  sampleField,
 } from "@promptctl/candymotion";
 
 const sun = incidentLight({
-  kind: "parallel", id: Symbol("daylight"), direction: [1, 0],
+  kind: "parallel",
+  id: Symbol("daylight"),
+  direction: [1, 0],
   normal: { unit: "W/m²", value: 8 },
 });
-const reading = sampleField(sun, { frame: "world", x: 1, y: 0 },
-  { unit: "simulation tick", value: 5 });
+const reading = sampleField(
+  sun,
+  { frame: "world", x: 1, y: 0 },
+  { unit: "simulation tick", value: 5 },
+);
 const meter = reading.paths.reduce((sum, path) => {
   const cosine = bearingCosine([-1, 0], path.towardSource);
   return sum + projectIrradiance(path.normal, cosine).value;
@@ -1591,12 +1760,12 @@ Start with `example/solar-wind.ts`. On a one-kilogram body guided along world x,
 
 In `example/solar-pressure.ts`, a fully absorbing surface receives incident intensity times projected area divided by light speed. The author specifies the sample tick and geometry. A current reading supplies the resulting force to that same receiver during the interval. `example/solar-loads.ts` checks individual points and forces as well as the aggregate motion.
 
-| Reading at tick 0 | Plate | Selected flake |
-| --- | ---: | ---: |
-| Projected area | 2 m² | 0.5 m² |
-| Force from light | 8 N | 0.5 N |
-| Impulse with wind and light | 1.2 N s | −0.15 N s |
-| Impulse behind a screen | 0.4 N s | −0.2 N s |
+| Reading at tick 0           |   Plate | Selected flake |
+| --------------------------- | ------: | -------------: |
+| Projected area              |    2 m² |         0.5 m² |
+| Force from light            |     8 N |          0.5 N |
+| Impulse with wind and light | 1.2 N s |      −0.15 N s |
+| Impulse behind a screen     | 0.4 N s |       −0.2 N s |
 
 The prescribed beam supplies an external load. For a simulated emitter, one transfer accounts for the recoil of the source and the impulse on the recipient. The screen removes only the light. The wind and mechanical definitions do not depend on the illumination law.
 
@@ -2154,10 +2323,18 @@ construct the bonds inside each allocation and address the live reading.
 
 ```ts
 import { bonded, connectedRegions, regionId } from "@promptctl/candymotion";
-const a = regionId(), b = regionId();
-const upper = Symbol(), lower = Symbol();
-const ring = bonded([a, b], [{key:upper,a,b}, {key:lower,a,b}]);
-const first = ring.without(ring.bonds.find(bond => bond.key === upper)!.id);
+const a = regionId(),
+  b = regionId();
+const upper = Symbol(),
+  lower = Symbol();
+const ring = bonded(
+  [a, b],
+  [
+    { key: upper, a, b },
+    { key: lower, a, b },
+  ],
+);
+const first = ring.without(ring.bonds.find((bond) => bond.key === upper)!.id);
 const joined = connectedRegions(first); // one group, both regions
 const apart = connectedRegions(first.without(first.bonds[0]!.id)); // two groups
 ```
@@ -2193,10 +2370,15 @@ The mechanical point of application can still be in a body frame.
 ```ts
 import { overload, type Interval, type BondId } from "@promptctl/candymotion";
 function testBridge(connection: BondId, actuator: symbol, interval: Interval) {
-  const force = { x: {unit: "N", value: 12}, y: {unit: "N", value: 0} } as const;
+  const force = {
+    x: { unit: "N", value: 12 },
+    y: { unit: "N", value: 0 },
+  } as const;
   return overload(
     { connection, axis: { frame: "world", x: 1, y: 0 } },
-    { actuator, force }, interval, pull => pull.value > 10,
+    { actuator, force },
+    interval,
+    (pull) => pull.value > 10,
   );
 }
 ```
@@ -2260,6 +2442,11 @@ submit `separating(split)` to the assembly. Each installation gets its own
 child lives. The children inherit the solved parent's motion at their own
 centres. `example/rapier-impact-motion.ts` checks the handoff against an
 intact moving peer and tests opening and closure at every rotated seam.
+
+Pins follow a unique surviving piece automatically. For a pin on a fresh
+seam, select its destination with a `follow` edit before accepting the break.
+`example/rapier-impact-joints.ts` checks two departing panels, a rejected
+handoff and retry, impulse transmission and explicit release of a fixed joint.
 
 ### Break a moving plate under load
 
@@ -2748,14 +2935,27 @@ const font: TerminalFont = {
     requestedFont: "space",
     ascent: 10,
     descent: 3,
-    clusters: clusters.map(c => ({
-      start: c.start, end: c.end, font: "space", advance: 8, patches: [],
+    clusters: clusters.map((c) => ({
+      start: c.start,
+      end: c.end,
+      font: "space",
+      advance: 8,
+      patches: [],
     })),
   }),
 };
-const layout = fitCells(" ", [{ start: 0, end: 1, action: undefined }], {
-  columns: 6, width: 8, height: 16, baseline: 12, cells: () => 1,
-}, font);
+const layout = fitCells(
+  " ",
+  [{ start: 0, end: 1, action: undefined }],
+  {
+    columns: 6,
+    width: 8,
+    height: 16,
+    baseline: 12,
+    cells: () => 1,
+  },
+  font,
+);
 layout.clusters[0]?.column;
 ```
 
@@ -2780,10 +2980,17 @@ const world = createWorld(Symbol("queue"));
 const counter = world.install({ id: Symbol(), initial: 0 });
 if (counter.accepted) {
   const count = counter.result;
-  const installed = world.edit(d => [installAction(d, {
-    key: "send", name: "Send", available: true, effect: undefined,
-    edit: draft => { draft.set(count, 1); },
-  })]);
+  const installed = world.edit((d) => [
+    installAction(d, {
+      key: "send",
+      name: "Send",
+      available: true,
+      effect: undefined,
+      edit: (draft) => {
+        draft.set(count, 1);
+      },
+    }),
+  ]);
   if (installed.accepted) {
     const action = installed.result[0];
     const host = actionHost(world, () => {});

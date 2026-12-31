@@ -86,6 +86,12 @@ export function materialFrame<S extends symbol>(
   function on<Id extends symbol>(id: Id, at: Point<S>) {
     return project({ local: id } as const, at);
   }
+  // [LAW:one-source-of-truth] Invert the same conversion used by on(),
+  // retaining exact offsets even when the displayed coordinates coincide.
+  function fromOn<Id extends symbol>(id: Id, point: Point<LocalFrame<Id>>) {
+    if (point.frame.local !== id) throw RangeError("foreign body coordinates");
+    return inMaterial(capture(coordinates, point));
+  }
   function material(point: Point<typeof coordinates>): Point<S> {
     if (point.frame !== coordinates)
       throw RangeError("foreign body coordinates");
@@ -122,7 +128,7 @@ export function materialFrame<S extends symbol>(
       spin,
     };
   }
-  return { local, metres, material, world, fromWorld, motion, on };
+  return { local, metres, material, world, fromWorld, motion, on, fromOn };
 }
 
 export interface Placement extends Centre {

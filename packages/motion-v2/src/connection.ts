@@ -3,6 +3,7 @@ import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
 import { compare } from "./planar.js";
+import { locate } from "./region.js";
 import { Separation, type Destination } from "./separation.js";
 import { finite } from "./native.js";
 import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
@@ -130,18 +131,28 @@ export class Connections {
 
   // Resolve every departing end before removing any body. A pin can
   // follow two plates in the same solve. Reuse the accepted joint ID.
-  separating(splits: ReadonlyMap<BodyId, Separation>) {
+  separating(splits: ReadonlyMap<BodyId, Separation>, source: Roster) {
     function resolve(p: End<symbol>) {
       const split = splits.get(p.frame.local);
       if (!split) return () => p;
       const follow = p.follows;
-      if (follow?.split !== split)
-        throw RangeError("pin needs a surviving material point");
-      const key = split.key(follow.part);
+      // [LAW:one-source-of-truth] A unique owner follows the material mark.
+      // Shared marks retain the author's explicit choice of this split.
+      const at = source.inPlate(split.carrier, p);
+      let part = follow?.split === split ? follow.part : undefined;
+      if (!part) {
+        const owners = split.division.parts.filter(({ region }) => {
+          const where = locate(region, at);
+          return where === "material" || where === "boundary";
+        });
+        if (owners.length === 1) part = owners[0]!.id;
+      }
+      if (!part) throw RangeError("pin needs a surviving material point");
+      const key = split.key(part);
       return (bodies: Roster) => {
         const id = bodies.member(key);
         if (!id) throw RangeError("missing successor");
-        return anchor(bodies.onPlate(id, follow.at));
+        return anchor(bodies.onPlate(id, at));
       };
     }
     const handles: number[] = [];
