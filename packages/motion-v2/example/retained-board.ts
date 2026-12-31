@@ -70,7 +70,13 @@ interface PlacementSource {
   readonly row: number;
   readonly column: number;
   readonly spans: readonly TextSpan[];
-  readonly runs: readonly { start: number; end: number; face: string }[];
+  readonly runs: readonly {
+    identity: symbol;
+    revision: number;
+    start: number;
+    end: number;
+    face: string;
+  }[];
   readonly text: string;
 }
 function sources(): PlacementSource[] {
@@ -93,6 +99,8 @@ function sources(): PlacementSource[] {
       }
       const runCount = index < 25 ? 5 : 4;
       const runs = Array.from({ length: runCount }, (_, n) => ({
+        identity: Symbol(`styled run ${index}/${n}`),
+        revision: 0,
         start: Math.floor((n * text.length) / runCount),
         end: Math.floor(((n + 1) * text.length) / runCount),
         face: `face ${n % 2}`,
@@ -125,12 +133,13 @@ function fontFor(source: PlacementSource, counts: Work): TerminalFont {
           shaped.push(c);
           counts.measurements++;
           const wide = c.text === "界";
-          const right = wide ? 2.75 : 0.75;
+          const expanded = c.text === "▣";
+          const right = expanded ? 14.75 : wide ? 2.75 : 0.75;
           glyphs.push({
             start: c.start,
             end: c.end,
             font: run.face,
-            advance: wide ? 4 : 2,
+            advance: expanded ? 16 : wide ? 4 : 2,
             patches: [
               triangle(
                 vertex(0.25, -1.25),
@@ -151,24 +160,24 @@ function fontFor(source: PlacementSource, counts: Work): TerminalFont {
     },
   };
 }
-function fit(source: PlacementSource, counts: Work, columns = 24): CellLayout {
+function fit(source: PlacementSource, counts: Work): CellLayout {
   counts.fits++;
   return fitCells(
     source.text,
     source.spans,
     {
-      columns,
+      columns: 24,
       width: 2,
       height: 2,
       baseline: 1.5,
-      cells: (c) => (c.text === "界" ? 2 : 1),
+      cells: (c) => (c.text === "▣" ? 8 : c.text === "界" ? 2 : 1),
     },
     fontFor(source, counts),
   );
 }
 interface BoardInk {
+  readonly source: PlacementSource;
   readonly layout: CellLayout;
-  readonly revision: number;
 }
 function refit(
   prior: Refitted<BoardInk>,
@@ -191,6 +200,8 @@ function refit(
 }
 
 interface Raster {
+  readonly x: number;
+  readonly y: number;
   readonly width: number;
   readonly height: number;
   readonly pixels: Uint8Array;
@@ -207,15 +218,20 @@ function inside(p: FontPatch, x: number, y: number): boolean {
 }
 function raster(
   layout: CellLayout,
+  run: PlacementSource["runs"][number],
   tint: number,
   samples: 1 | 4,
   counts: Work | undefined,
   reference: boolean,
 ): Raster {
-  const width = Math.max(
-    ...layout.clusters.map((c) => (c.column + c.columns) * 2),
+  const clusters = layout.clusters.filter(
+    (c) => c.start >= run.start && c.start < run.end,
   );
-  const height = Math.max(...layout.clusters.map((c) => (c.row + 1) * 2));
+  const left = Math.min(...clusters.map((c) => c.column * 2));
+  const top = Math.min(...clusters.map((c) => c.row * 2));
+  const width =
+    Math.max(...clusters.map((c) => (c.column + c.columns) * 2)) - left;
+  const height = Math.max(...clusters.map((c) => (c.row + 1) * 2)) - top;
   const pixels = new Uint8Array(width * height);
   const offsets =
     samples === 1
@@ -226,7 +242,7 @@ function raster(
           [0.25, 0.75],
           [0.75, 0.75],
         ];
-  for (const c of layout.clusters) {
+  for (const c of clusters) {
     const b = c.bounds;
     if (!b) continue;
     for (let y = Math.floor(b.y); y < Math.ceil(b.y + b.height); y++)
@@ -245,19 +261,25 @@ function raster(
           )
             covered++;
         }
-        const at = y * width + x;
+        const at = (y - top) * width + x - left;
         pixels[at] = Math.max(
           pixels[at]!,
           Math.round((tint * covered) / samples),
         );
       }
   }
-  return { width, height, pixels };
+  return { x: left, y: top, width, height, pixels };
 }
 function upload(image: Raster, counts: Work): Raster {
   const pixels = image.pixels.slice();
   counts.uploadedBytes += pixels.byteLength;
-  return { width: image.width, height: image.height, pixels };
+  return {
+    x: image.x,
+    y: image.y,
+    width: image.width,
+    height: image.height,
+    pixels,
+  };
 }
 function release(image: Raster, counts: Work) {
   image.pixels.fill(0);
@@ -274,10 +296,10 @@ function blit(
 ) {
   if (counts) counts.batches++;
   for (let iy = 0; iy < image.height; iy++) {
-    const ty = y + iy;
+    const ty = y + image.y + iy;
     if (ty < 0 || ty >= height) continue;
     for (let ix = 0; ix < image.width; ix++) {
-      const tx = x + ix;
+      const tx = x + image.x + ix;
       if (tx < 0 || tx >= width) continue;
       const value = image.pixels[iy * image.width + ix]!;
       if (value) target[ty * width + tx] = value;
@@ -326,7 +348,10 @@ export function runRetainedBoard() {
   const layouts = new Map<symbol, BoardInk>();
   const initial = { ...counts };
   for (const row of rows)
-    layouts.set(row.source, { layout: fit(row, counts), revision: 0 });
+    layouts.set(row.source, {
+      source: row,
+      layout: fit(row, counts),
+    });
   let board = refit(emptyFit<BoardInk>(), rows, layouts);
   const fullFit = delta(counts, initial);
   const cache = retained<symbol, string, Raster>((image) =>
@@ -342,36 +367,40 @@ export function runRetainedBoard() {
       (p) =>
         p.destination.y < (scroll + 14) * 2 && p.destination.y + 4 > scroll * 2,
     );
+    const used: symbol[] = [];
     for (const p of visible) {
-      const tint = tints.get(p.source) ?? 200;
-      let built = false;
-      const image = cache.get(
-        p.identity,
-        `${p.ink.revision}/${tint}/${samples}`,
-        () => {
-          built = true;
-          counts.rebuilt++;
-          return upload(
-            raster(p.ink.layout, tint, samples, counts, false),
-            counts,
-          );
-        },
-      );
-      if (!built) counts.reused++;
       const x = p.destination.x,
         y = p.destination.y - scroll * 2;
-      blit(pixels, width, height, image, x, y, counts);
-      blit(
-        expected,
-        width,
-        height,
-        raster(p.ink.layout, tint, samples, undefined, true),
-        x,
-        y,
-        undefined,
-      );
+      for (const run of p.ink.source.runs) {
+        const tint = tints.get(run.identity) ?? 200;
+        used.push(run.identity);
+        let built = false;
+        const image = cache.get(
+          run.identity,
+          `${run.revision}/${tint}/${samples}`,
+          () => {
+            built = true;
+            counts.rebuilt++;
+            return upload(
+              raster(p.ink.layout, run, tint, samples, counts, false),
+              counts,
+            );
+          },
+        );
+        if (!built) counts.reused++;
+        blit(pixels, width, height, image, x, y, counts);
+        blit(
+          expected,
+          width,
+          height,
+          raster(p.ink.layout, run, tint, samples, undefined, true),
+          x,
+          y,
+          undefined,
+        );
+      }
     }
-    cache.keep(visible.map((p) => p.identity));
+    cache.keep(used);
     const result = submit(pixels, counts);
     check(
       equalPixels(result, expected),
@@ -405,7 +434,10 @@ export function runRetainedBoard() {
   const extension = sources().map((r) => ({ ...r, row: r.row + 27 }));
   const beforeExtension = { ...counts };
   for (const row of extension)
-    layouts.set(row.source, { layout: fit(row, counts), revision: 0 });
+    layouts.set(row.source, {
+      source: row,
+      layout: fit(row, counts),
+    });
   board = refit(board, [...rows, ...extension], layouts);
   const extensionFit = delta(counts, beforeExtension);
   const beforeAfterExtension = { ...counts };
@@ -415,7 +447,7 @@ export function runRetainedBoard() {
 
   const selected = rows[0]!;
   const beforeTint = { ...counts };
-  tints.set(selected.source, 100);
+  tints.set(selected.runs[0]!.identity, 100);
   draw(0, 4);
   const tint = delta(counts, beforeTint);
   check(
@@ -425,21 +457,84 @@ export function runRetainedBoard() {
 
   const old = board.placements.find((p) => p.source === selected.source)!;
   const beforeWrap = { ...counts };
-  const wrapped = fit(selected, counts, 18);
-  layouts.set(selected.source, { layout: wrapped, revision: 1 });
+  // Change one token to an eight-cell glyph on the same 24-column grid.
+  const edited = {
+    ...selected,
+    text: selected.text.replace("界", "▣"),
+    runs: selected.runs.map((run, index) =>
+      index === selected.runs.length - 1
+        ? { ...run, revision: run.revision + 1 }
+        : run,
+    ),
+  };
+  rows[0] = edited;
+  const wrapped = fit(edited, counts);
+  layouts.set(selected.source, {
+    source: edited,
+    layout: wrapped,
+  });
   board = refit(board, [...rows, ...extension], layouts);
   const moved = board.placements.find((p) => p.source === selected.source)!;
+  const newToken = wrapped.clusters.at(-1)!;
+  const oldToken = old.ink.layout.clusters.at(-1)!;
+  const pick = (layout: CellLayout, column: number, row: number) =>
+    cellSourcesAt(layout, column * 2 + 0.3, row * 2 + 0.4);
   check(
     moved.identity === old.identity &&
-      wrapped.clusters.at(-1)?.row === 1 &&
-      old.ink.layout.clusters.at(-1)?.row === 0,
+      newToken.row === 1 &&
+      oldToken.row === 0 &&
+      pick(wrapped, newToken.column, newToken.row).some(
+        (s) => s.action === selected.spans.at(-1)?.action,
+      ) &&
+      pick(old.ink.layout, oldToken.column, oldToken.row).some(
+        (s) => s.action === selected.spans.at(-1)?.action,
+      ),
     "wrapping survivor",
   );
+  // Independently refit the edited source and compare its pixels and hit.
+  const fresh = fit(edited, work());
+  check(
+    pick(fresh, newToken.column, newToken.row)[0]?.action ===
+      pick(wrapped, newToken.column, newToken.row)[0]?.action,
+    "fresh wrap hit",
+  );
   draw(0, 4);
+  for (const run of edited.runs) {
+    const colour = tints.get(run.identity) ?? 200;
+    const retainedRun = cache.get(
+      run.identity,
+      `${run.revision}/${colour}/4`,
+      () => {
+        throw Error("wrapped run was not retained");
+      },
+    );
+    const reference = raster(fresh, run, colour, 4, undefined, true);
+    check(
+      retainedRun.x === reference.x &&
+        retainedRun.y === reference.y &&
+        retainedRun.width === reference.width &&
+        retainedRun.height === reference.height &&
+        equalPixels(retainedRun.pixels, reference.pixels),
+      "wrapped retained ink differs from fresh fit",
+    );
+  }
+  for (const cluster of wrapped.clusters) {
+    const retainedHit = pick(wrapped, cluster.column, cluster.row)[0]?.action;
+    const freshHit = pick(fresh, cluster.column, cluster.row)[0]?.action;
+    check(
+      retainedHit !== undefined && retainedHit === freshHit,
+      "wrapped retained control differs from fresh fit",
+    );
+  }
   const wrap = delta(counts, beforeWrap);
+  check(
+    wrap.rebuilt === 1 && wrap.fits === 1,
+    "only the edited wrapping run rebuilt",
+  );
 
   const beforeAll = { ...counts };
-  for (const row of rows.filter((r) => r.row < 14)) tints.set(row.source, 150);
+  for (const row of rows.filter((r) => r.row < 14))
+    for (const run of row.runs) tints.set(run.identity, 150);
   draw(0, 4);
   const allVisible = delta(counts, beforeAll);
   check(allVisible.fits === 0, "visible tint refitted text");
@@ -543,7 +638,7 @@ function rasterPrint(
       }
       pixels[y * width + x] = Math.round((200 * coverage) / 4);
     }
-  return { width, height, pixels };
+  return { x: 0, y: 0, width, height, pixels };
 }
 
 /** Draw supplied print geometry on 24 90×30 px plates in six columns. */
