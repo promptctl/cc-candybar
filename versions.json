@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c3433c2a03da03cc381c05815b29174862e49481",
+      "timestamp": "2026-12-31T08:12:49.405Z",
+      "commits": [
+        {
+          "sha": "c3433c2a03da03cc381c05815b29174862e49481",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T08:08:56Z",
+          "message": "chore(release): set `package.json` to 1.443.0\n\n## [1.443.0](https://github.com/promptctl/cc-candybar/compare/v1.442.0...v1.443.0) (2026-12-31)\n\n### Features\n\n* **motion:** refit surviving ink placements ([#1435](https://github.com/promptctl/cc-candybar/issues/1435)) ([39136cf](https://github.com/promptctl/cc-candybar/commit/39136cf042584b9049585144d68decdd5120822c))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1436",
       "ref": "refs/pull/1436/merge",
       "sha": "76ad1afcc1d2d19ed650df34d098b3cd25784df7",
@@ -55,21 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T00:50:07-07:00",
           "message": "Measure separate directional responses on a surviving ink mark\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "39136cf042584b9049585144d68decdd5120822c",
-      "timestamp": "2026-12-31T08:03:40.214Z",
-      "commits": [
-        {
-          "sha": "39136cf042584b9049585144d68decdd5120822c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:59:36-07:00",
-          "message": "feat(motion): refit surviving ink placements (#1435)\n\n* feat(motion): refit surviving ink placements\n\n* test(motion): preserve RTL ligature artwork on refit\n\n* refactor(motion): expose pending refit request\n\n* fix(motion): retain two-argument font shaping"
         }
       ]
     },
