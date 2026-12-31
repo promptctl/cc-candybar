@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1443",
+      "ref": "refs/pull/1443/merge",
+      "sha": "c8a4b32a672d6ac064b53a4a00f41fd110369b62",
+      "timestamp": "2026-12-31T12:06:31.241Z",
+      "commits": [
+        {
+          "sha": "c8a4b32a672d6ac064b53a4a00f41fd110369b62",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:03:24-07:00",
+          "message": "Merge 32f1a432ce6bdab42cf61d93a87268195990e456 into b684a1ac51e0a6f31b3cf1ba13b918581a1d0bb2\n"
+        },
+        {
+          "sha": "32f1a432ce6bdab42cf61d93a87268195990e456",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:02:09-07:00",
+          "message": "refactor(motion-v2): express the stripe wrap at a full period\n"
+        },
+        {
+          "sha": "a631dafeb020a8e2013b9a674e95095aff959589",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:59:20-07:00",
+          "message": "refactor(motion-v2): let planar coordinates supply one-axis readings\n"
+        },
+        {
+          "sha": "0e9ef3cc7838ae6c8ce8542a9ce3d9cfab2b6d9c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:58:16-07:00",
+          "message": "fix(motion-v2): preserve stripe positions through exact placement\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "b684a1ac51e0a6f31b3cf1ba13b918581a1d0bb2",
