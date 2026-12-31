@@ -14,7 +14,7 @@ Start new motion work with the [approved v2 direction](design-docs/motion-v2/REA
 
 Use the repository’s `lit-workflow` skill for each CandyMotion phase. Follow the [evidence checks](design-docs/motion-v2/EVOLUTION.md#lit-evidence) before advancing. Keep the previous implementation out of specification and foundation decisions. During migration it can answer a named question about observable behavior only.
 
-**Each CandyMotion tranche ships one playable demo built with the public library on GitHub Pages.** Give visitors something to make, operate or explore. Keep integration tests, fault injection and diagnostic displays in the engineering tools. Follow [Public delivery](design-docs/motion-v2/EVOLUTION.md#public-delivery) and keep the tranche open until its demo is discoverable and works on the production site.
+**Publish playable CandyMotion demos built with the public library on GitHub Pages.** Give visitors something to make, operate or explore. Keep integration tests, fault injection and diagnostic displays in the engineering tools. Follow [Public delivery](design-docs/motion-v2/EVOLUTION.md#public-delivery) and keep the tranche open until its public demos are discoverable and work on the production site.
 
 **No imports in either direction between `packages/motion` and `packages/motion-v2`.** Even a temporary type import or test helper would make one codebase depend on the other. Use the [new Lit epics](design-docs/motion-v2/README.md#order-of-work) for scope and order. The previous CandyMotion backlog is historical.
 

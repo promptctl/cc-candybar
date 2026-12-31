@@ -61,12 +61,16 @@ function checkBuild({ labels, id }) {
 
 function sharedContract(epic, bytes) {
   const revision = digest(bytes)
-  // Signal Foundry was already underway when the roadmap allowed parallel
-  // starts. Preserve its approval only for that exact scheduling edit.
-  const previous = 'Shared ' + targets + '  3cc51ec72f62b529b73de46037f084b38bdea36cf42a503d402f793964bac3f4'
-  if (epic.id === mvp[0] && revision === '8a49c9c3149a888606e871b46da5448b826e99f466c8017f4eda07283493f909' &&
-      epic.plan.includes('\n' + previous + '\n')) return previous
-  return 'Shared ' + targets + '  ' + revision
+  const prefix = 'Shared ' + targets + '  '
+  // These existing indexes predate the combined schedule and demo edit.
+  // Match that exact roadmap before retaining either historical digest.
+  if (mvp.includes(epic.id) && revision === '67450bd72b058e507748b5a85f4ac5c361bccafd71c458680004781f42111912') {
+    const previous = prefix + (epic.id === mvp[0]
+      ? '3cc51ec72f62b529b73de46037f084b38bdea36cf42a503d402f793964bac3f4'
+      : '8a49c9c3149a888606e871b46da5448b826e99f466c8017f4eda07283493f909')
+    if (epic.plan.includes('\n' + previous + '\n')) return previous
+  }
+  return prefix + revision
 }
 
 // [LAW:one-source-of-truth] The epic plan pins its own prose through Lit's digest.

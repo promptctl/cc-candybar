@@ -49,14 +49,14 @@ Each pass starts from the preceding result. The checker verifies the sequence an
 
 ## Public delivery
 
-**Each tranche ships one live demo built with the installed public library on [GitHub Pages](https://promptctl.github.io/cc-candybar/).** Start with something a visitor wants to do. Give them a finished scene or useful tool, an obvious first action and room to experiment. For example, let someone swing a lamp across a sign and turn a shutter to reveal a hidden train number. The library must drive what they see and what happens when they change their mind.
+**Tranches publish live demos built with the installed public library on [GitHub Pages](https://promptctl.github.io/cc-candybar/).** Start with something a visitor wants to do. Give them a finished scene or useful tool, an obvious first action and room to experiment. For example, let someone swing a lamp across a sign and turn a shutter to reveal a hidden train number. The library must drive what they see and what happens when they change their mind.
 
 Keep the integration tests separate. Run fault injection, refusal and retry, alternate providers, replay comparisons and performance measurements against the same application in the test harness. Keep counters, test switches, traces and transcripts in engineering tools or reports. A visitor should never need to step the solver, clear an injected fault or follow a prescribed test sequence to use the demo. Handle real errors in the language of the activity. Individual capability tickets close after installed examples and tests verify the merged package.
 
 1. Name the owning ticket and the demo’s [catalogue entry](https://promptctl.github.io/cc-candybar/main/studies.html). Describe the visitor’s goal, two choices with visibly different results and which public library operations make them work. Keep relative assets working under preview and production prefixes.
 2. For a ticket that ships or changes the demo, require catalogue coverage in the Pages build. Open the proposed commit’s preview from the guide at desktop and phone widths. Try the activity without the test script. Change the input and observe the second outcome. A missing entry, stale asset, unusable control or walkthrough that only plays predetermined results blocks delivery.
 3. After merging that ticket, run `node scripts/check-motion-pages.mjs <merged-sha> <public-route>...` with the demo’s catalogue entry relative to `main/`. Quote any query string or fragment. The checker verifies the entry and the registered catalogue against the deployed revision, which must contain the merge. Fetch current main first if another change has shipped since.
-4. Repeat the browser check through the production guide. Record the stable URL, deployed revision and both observed results on the owning ticket and the epic. Keep the tranche open until the live public demo passes in production.
+4. Repeat the browser check through the production guide. Record the stable URL, deployed revision and both observed results on the owning ticket and the epic. Keep the tranche open until its public demos pass in production.
 
 
 ## Before implementing
