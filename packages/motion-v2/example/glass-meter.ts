@@ -14,14 +14,13 @@ import {
   clear,
   amber,
   blue,
-  bands,
   recordRows,
   packedRows,
   captureBands,
 } from "./filter-bands.js";
 import { step } from "./drive.js";
 import { pane } from "./glasswing-pane.js";
-import { crossings, passage, place, type Caster } from "./glass-path.js";
+import { throughGlass, place, type Caster } from "./glass-path.js";
 import { closeTo } from "./light-probe.js";
 import { result } from "./result.js";
 import { tick } from "./source-field.js";
@@ -44,8 +43,15 @@ const darker = captureBands(
 const screen = Symbol("brass");
 const a = Symbol("glass"),
   b = Symbol("glass");
-const source = Symbol("aperture"),
-  other = Symbol("aperture");
+function lamp(normalAtSixCm: number) {
+  return {
+    id: Symbol("aperture"),
+    intensity: { unit: "W/sr" as const, value: normalAtSixCm * 0.06 ** 2 },
+  };
+}
+const source = lamp(8),
+  other = lamp(4),
+  adjacent = lamp(8);
 const frame = Symbol("pane");
 const { shape, at } = pane(frame);
 const map = materialFrame(at(0, 0), 0.01);
@@ -62,31 +68,23 @@ const insert = strip(b, 1.5, 2.5);
 const front = strip(screen, -0.75, -0.5),
   back = strip(screen, 4.5, 4.75);
 
-function illumination(pose: Placement, from = -1, to = 5, id = source) {
+function illumination(
+  pose: Placement,
+  from = -1,
+  to = 5,
+  emitter = source,
+  when = tick(0),
+) {
   const position = map.world(at(from, 2), pose);
   const receiver = map.world(at(to, 2), pose);
-  const power = id === source ? 8 : 4;
-  const field = incidentLight({
-    kind: "point",
-    id,
-    at: position,
-    intensity: { unit: "W/sr", value: power * 0.06 ** 2 },
-  });
-  return sampleField(field, receiver, tick(0));
+  const field = incidentLight({ kind: "point", ...emitter, at: position });
+  return sampleField(field, receiver, when);
 }
 
-function readPath(
-  light: IncidentLight,
-  path: IncidentLight["paths"][number],
-  casters: Iterable<Caster>,
-) {
-  const hits = crossings(path, light.at, casters);
-  const readings = bands.map((band) => passage(path.normal, hits, band));
-  return { source: light.source, path, hits, bands: readings };
-}
-function gauge(light: IncidentLight, casters: Iterable<Caster>) {
-  check(light.paths.length === 1, "expected one gauge beam");
-  return readPath(light, light.paths[0]!, casters);
+function gauge(light: IncidentLight, casters: readonly Caster[]) {
+  const [reading, ...more] = throughGlass(light, casters);
+  check(reading && !more.length, "expected one gauge beam");
+  return reading;
 }
 type Reading = ReturnType<typeof gauge>;
 function expect(
@@ -115,12 +113,11 @@ for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
       id: Symbol("two apertures"),
       apertures: [
         {
-          id: source,
+          ...source,
           at: map.world(at(-1, 2), placed),
-          intensity: { unit: "W/sr", value: 8 * 0.06 ** 2 },
         },
         {
-          id: other,
+          id: other.id,
           at: map.world(at(2, 2), placed),
           intensity: { unit: "W/sr", value: 8 * 0.03 ** 2 },
         },
@@ -129,10 +126,12 @@ for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
     map.world(at(5, 2), placed),
     tick(0),
   );
-  for (const path of stripLight.paths) {
-    check(path.kind === "finite", "lost aperture");
-    const reading = readPath(stripLight, path, [glass]);
-    if (path.aperture === source) expect(reading, [8, 2, 0.5], a, a);
+  const pair = throughGlass(stripLight, [glass]);
+  check(pair.length === 2, "lost aperture");
+  for (const reading of pair) {
+    const { path } = reading;
+    check(path.kind === "finite", "expected aperture");
+    if (path.aperture === source.id) expect(reading, [8, 2, 0.5], a, a);
     else expect(reading, [8, 4, 2], a);
   }
   for (const reverse of [false, true]) {
@@ -193,43 +192,57 @@ const view = { width: px(200), height: px(120), focalLength: px(100) };
 const world = createTimedWorld(Symbol(), step);
 const show = result(world.install({ id: Symbol("show in A"), initial: true }));
 const casting = result(world.install({ id: screen, initial: true }));
-const primary = result(world.install({ id: source, initial: true }));
+const primary = result(
+  world.install({ id: Symbol("primary selected"), initial: true }),
+);
 const start = result(world.install({ id: Symbol("origin"), initial: -1 }));
 const observations: Reading[] = [];
 const glass = place(sheet, pose, tint);
 const opaque = place(front, pose, "opaque");
-let tests = 0;
-const counted =
-  (cast: Caster): Caster =>
-  (from, to) => {
-    tests++;
-    return cast(from, to);
+// Count physical paths and nonempty interior intervals, once for all bands.
+const work = { casts: 0, spans: 0 };
+function counted(cast: Caster): Caster {
+  return (from, to) => {
+    const layer = cast(from, to);
+    work.casts++;
+    work.spans += layer.hits.length;
+    return layer;
   };
+}
+const paneCast = counted(glass),
+  bladeCast = counted(opaque);
 const meter = result(
   world.watch(
     [accepted(casting), accepted(primary), accepted(start)],
-    (casts, useMain, x) =>
-      gauge(
-        illumination(pose, x, 5, useMain ? source : other),
-        casts ? [counted(opaque), counted(glass)] : [counted(glass)],
+    (casts, useMain, x) => ({ casts, emitter: useMain ? source : other, x }),
+    ({ result: { casts, emitter, x }, tick: when }) =>
+      observations.push(
+        gauge(
+          illumination(pose, x, 5, emitter, when),
+          casts ? [bladeCast, paneCast] : [paneCast],
+        ),
       ),
-    ({ result: r }) => observations.push(r),
   ),
 );
-const stable = result(
-  world.install({ id: Symbol("neighbour"), initial: true }),
-);
-let adjacent = 0;
+const adjacentStart = result(world.install({ id: adjacent.id, initial: -1 }));
+const nearby: Reading[] = [];
 const neighbour = result(
   world.watch(
-    [accepted(stable)],
-    () => gauge(illumination(pose), [glass]),
-    ({ result: r }) => {
-      adjacent++;
-      expect(r, [8, 2, 0.5], a, a);
-    },
+    [accepted(adjacentStart)],
+    (x) => x,
+    ({ result: x, tick: when }) =>
+      nearby.push(gauge(illumination(pose, x, 5, adjacent, when), [glass])),
   ),
 );
+function expectWork(casts: number, spans: number, main: number, peer: number) {
+  check(
+    work.casts === casts &&
+      work.spans === spans &&
+      observations.length === main &&
+      nearby.length === peer,
+    "unexpected optical work",
+  );
+}
 const mark = map.world(at(-0.625, 2), pose);
 const eyeA = perspective(Symbol("A"), [0, 0, 0], view);
 const eyeB = perspective(Symbol("B"), [1, 0, 0], view);
@@ -249,30 +262,37 @@ check(
   drawn.length === 2 &&
     drawn[0] !== undefined &&
     drawn[1] === undefined &&
-    eyeB.project(location)?.x === fixed &&
-    observations.length === 1 &&
-    tests === 2,
+    eyeB.project(location)?.x === fixed,
   "view changed casting",
 );
+expectWork(2, 3, 1, 1);
+expect(nearby[0]!, [8, 2, 0.5], a, a);
 result(world.set(casting, false));
 expect(observations[1]!, [8, 2, 0.5], a, a);
 result(world.set(primary, false));
-check(observations[2]?.source === other, "wrong source");
+check(observations[2]?.source === other.id, "wrong source");
 expect(observations[2]!, [4, 1, 0.25], a, a);
+expectWork(4, 7, 3, 1);
+const quiet = world.time.advance(360_000);
+check(
+  quiet.accepted && !quiet.transfers.length && !world.time.wake,
+  "light work in quiet gap",
+);
+expectWork(4, 7, 3, 1);
 result(world.set(start, 2));
 // At unchanged intensity, half the distance gives four times the entry power.
 expect(observations[3]!, [16, 8, 4], a);
-const quiet = world.time.advance(360_000);
+expectWork(5, 8, 4, 1);
 check(
-  quiet.accepted &&
-    !quiet.transfers.length &&
-    !world.time.wake &&
-    !meter.failure &&
-    !camera.failure &&
-    !neighbour.failure &&
-    adjacent === 1 &&
-    Number(tests) === 5 &&
-    Number(observations.length) === 4,
-  "unrelated optical work",
+  observations[3]!.when.value === 360_000 && observations[2]!.when.value === 0,
+  "lost observation time",
+);
+result(world.set(adjacentStart, 2));
+expect(nearby[1]!, [32, 16, 8], a);
+expectWork(5, 8, 4, 2);
+check(
+  !world.time.wake && !meter.failure && !camera.failure && !neighbour.failure,
+  "unrelated physical work or failed observation",
 );
 result(world.dispose());
+expect(observations[0]!, [0, 0, 0], screen, a, a);

@@ -2,12 +2,13 @@ import {
   orderAlong,
   transmit,
   type IncidentPath,
+  type IncidentLight,
   type MaterialSpan,
   type Placement,
   type Point,
   type Quantity,
 } from "@promptctl/candymotion";
-import type { Band, BandTable } from "./filter-bands.js";
+import { bands, type Band, type BandTable } from "./filter-bands.js";
 import type { stencil } from "./stencil.js";
 import { upstream } from "./shutter.js";
 
@@ -52,11 +53,7 @@ export function place<S extends symbol>(
 }
 
 // Another filter can occupy a hole between two crossings of a single pane.
-export function crossings(
-  ray: IncidentPath,
-  at: Position,
-  casters: Iterable<Caster>,
-) {
+function crossings(ray: IncidentPath, at: Position, casters: Iterable<Caster>) {
   const from = upstream(ray, at);
   const order = orderAlong(from, at);
   const hits: Crossing[] = [];
@@ -74,7 +71,7 @@ const dark: Power = Object.freeze({ unit: "W/m²", value: 0 });
 
 // Reuse the measured intervals across bands. The face receives the emerging
 // beam and is free to choose its own projection and response.
-export function passage(normal: Power, hits: readonly Crossing[], band: Band) {
+function passage(normal: Power, hits: readonly Crossing[], band: Band) {
   let emerging = normal;
   const steps = hits.map((hit) => {
     emerging =
@@ -84,4 +81,22 @@ export function passage(normal: Power, hits: readonly Crossing[], band: Band) {
     return Object.freeze({ hit, emerging });
   });
   return Object.freeze({ band, emerging, steps: Object.freeze(steps) });
+}
+
+// Each aperture samples the same placed casters from its own origin.
+export function throughGlass(light: IncidentLight, casters: readonly Caster[]) {
+  return Object.freeze(
+    light.paths.map((path) => {
+      const hits = crossings(path, light.at, casters);
+      const readings = bands.map((band) => passage(path.normal, hits, band));
+      return Object.freeze({
+        source: light.source,
+        at: light.at,
+        when: light.when,
+        path,
+        hits,
+        bands: Object.freeze(readings),
+      });
+    }),
+  );
 }
