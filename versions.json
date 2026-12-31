@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "974b24eddfd185f33d30b3e722688cb19011d871",
+      "timestamp": "2026-12-31T08:44:47.618Z",
+      "commits": [
+        {
+          "sha": "974b24eddfd185f33d30b3e722688cb19011d871",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T08:41:12Z",
+          "message": "chore(release): set `package.json` to 1.445.0\n\n## [1.445.0](https://github.com/promptctl/cc-candybar/compare/v1.444.0...v1.445.0) (2026-12-31)\n\n### Features\n\n* **motion:** resolve displayed hits to live admissions ([#1437](https://github.com/promptctl/cc-candybar/issues/1437)) ([37f3c7d](https://github.com/promptctl/cc-candybar/commit/37f3c7db22d88410e182f8e5a7c1ba6004ddbabc))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1438",
       "ref": "refs/pull/1438/merge",
       "sha": "52c3dc78e3d7d0f9baca77a2ce7be51514ee0a9d",
@@ -48,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:27-07:00",
           "message": "Project a measured print into two independent exposures and read the installed canvas\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "37f3c7db22d88410e182f8e5a7c1ba6004ddbabc",
-      "timestamp": "2026-12-31T08:37:02.232Z",
-      "commits": [
-        {
-          "sha": "37f3c7db22d88410e182f8e5a7c1ba6004ddbabc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:33:21-07:00",
-          "message": "feat(motion): resolve displayed hits to live admissions (#1437)\n\n* feat(motion): resolve displayed hits to live admissions\n\n* test(motion): retain submitted picture transforms\n\n* refactor(motion): require captured pictures for submission\n\n* fix(motion): invalidate lost surface hits and capture camera"
         }
       ]
     },
