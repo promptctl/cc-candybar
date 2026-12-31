@@ -4,15 +4,22 @@
     {
       "version": "pr-1431",
       "ref": "refs/pull/1431/merge",
-      "sha": "bdcf78fb3c8d9bab4d2eb0cf753b95b969e2edeb",
-      "timestamp": "2026-12-31T06:33:24.275Z",
+      "sha": "e3c309f91cf4cf1a71179c8e59eeeb0c899d61e7",
+      "timestamp": "2026-12-31T06:37:45.883Z",
       "commits": [
         {
-          "sha": "bdcf78fb3c8d9bab4d2eb0cf753b95b969e2edeb",
+          "sha": "e3c309f91cf4cf1a71179c8e59eeeb0c899d61e7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:28:37-07:00",
-          "message": "Merge 58f9cd8d5f3e12501eabe2ad5b07cebfb29687b2 into b736452a9d9ad2f74db20b18b4625a92b2e2c107\n"
+          "timestamp": "2026-12-31T06:31:00Z",
+          "message": "Merge cb032c0e05a3e1cebaa0522e7fbf4ce0bb9b2a2b into b736452a9d9ad2f74db20b18b4625a92b2e2c107\n"
+        },
+        {
+          "sha": "cb032c0e05a3e1cebaa0522e7fbf4ce0bb9b2a2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:30:48-07:00",
+          "message": "fix(motion): retain ligature shaping across logical cells\n"
         },
         {
           "sha": "58f9cd8d5f3e12501eabe2ad5b07cebfb29687b2",
