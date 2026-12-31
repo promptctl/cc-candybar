@@ -171,6 +171,16 @@ export function rimEdges<R extends symbol>(region: Region<R>) {
   return mappedRim(region, (point) => point);
 }
 
+/** The source walls incident to a material point, including both at a corner. */
+export function* rimAt<R extends symbol>(
+  region: Region<R>,
+  at: Point<NoInfer<R>>,
+) {
+  const point = capturePoint(region.representation, at);
+  for (const edge of rimEdges(region))
+    if (onWall(edge.start, edge.end, point)) yield edge;
+}
+
 export function locate<R extends symbol>(
   region: Region<R>,
   at: Point<NoInfer<R>>,
@@ -204,11 +214,9 @@ export function boundaryNormal<R extends symbol>(
   at: Point<NoInfer<R>>,
 ): Matches<Normal<R>> {
   const frame = region.representation;
-  const p = capturePoint(frame, at);
   let first: RimEdge<R> | undefined;
-  for (const edge of rimEdges(region)) {
+  for (const edge of rimAt(region, at)) {
     const { start: a, end: b } = edge;
-    if (!onWall(a, b, p)) continue;
     if (!first) first = edge;
     else if (turn(first.start, first.end, a) || turn(first.start, first.end, b))
       return {

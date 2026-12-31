@@ -7,7 +7,7 @@ import { captureDirection, materialBoundary } from "./ray-exit.js";
 import {
   boundaryNormal,
   locate,
-  rimEdges,
+  rimAt,
   type Region,
   type RimEdge,
   type RimPoint,
@@ -174,12 +174,7 @@ export class Division<S extends symbol = symbol> {
     const backward = materialBoundary(source, mark, [-x, -y]);
     const origin: SeamEnd<S> = {
       point: mark,
-      edges:
-        where === "boundary"
-          ? Array.from(rimEdges(source)).filter(({ start, end }) =>
-              onWall(start, end, mark),
-            )
-          : [],
+      edges: where === "boundary" ? Array.from(rimAt(source, mark)) : [],
     };
     const endpoint = (point: RimPoint<S>): SeamEnd<S> => ({
       point,
