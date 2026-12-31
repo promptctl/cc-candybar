@@ -1,3 +1,9 @@
+## [1.435.0](https://github.com/promptctl/cc-candybar/compare/v1.434.0...v1.435.0) (2026-12-31)
+
+### Features
+
+* **motion:** measure one light pulse at an accepted impact ([#1426](https://github.com/promptctl/cc-candybar/issues/1426)) ([d3c735a](https://github.com/promptctl/cc-candybar/commit/d3c735ad4f7c8a63e2a2fdca394e7c8149903938))
+
 ## [1.434.0](https://github.com/promptctl/cc-candybar/compare/v1.433.0...v1.434.0) (2026-12-31)
 
 ### Features
