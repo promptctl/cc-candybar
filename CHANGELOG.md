@@ -1,3 +1,9 @@
+## [1.434.0](https://github.com/promptctl/cc-candybar/compare/v1.433.0...v1.434.0) (2026-12-31)
+
+### Features
+
+* **motion:** map measurements to linear colour and choose view encoding ([#1425](https://github.com/promptctl/cc-candybar/issues/1425)) ([ffb8ce6](https://github.com/promptctl/cc-candybar/commit/ffb8ce6d9c226981ce5870d7c9827d251a91ce23))
+
 ## [1.433.0](https://github.com/promptctl/cc-candybar/compare/v1.432.0...v1.433.0) (2026-12-31)
 
 ### Features
