@@ -131,6 +131,7 @@ function slot(text = true) {
     pick,
     ink: () => ink,
     dispose() {
+      pointers.removeView(view);
       surface.dispose();
       ink = undefined;
     },
@@ -219,7 +220,9 @@ check(
   press(swatches[1]!)()?.kind === "completed" && counts.get(302) === 1,
   "new swatch",
 );
+const pending = press(slots[0]!);
 for (const s of [...slots, ...swatches]) s.dispose();
+check(pending() === undefined, "disposed view ends its held press");
 for (const ref of [...live]) retire(ref);
 check(
   Number(live.size) === 0 &&
