@@ -103,7 +103,7 @@ terminal.checkTerminalFont("data:font/woff2;base64,${font}",${JSON.stringify(tra
     bright = [213, 188, 0, 255],
     black = [0, 0, 0, 255];
   assert.deepEqual(windows, [
-    [bright, dim, black, dim, dim, dim, black, dim, dim],
+    [bright, dim, black, dim, dim, dim, black, dim, dim, dim],
     [bright, bright],
   ]);
   assert.deepEqual(proof, black);

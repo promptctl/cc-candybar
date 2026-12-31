@@ -130,9 +130,10 @@ function trial(views: boolean, spectra: () => Iterable<Spectrum>) {
     a.set({ ...dim, pan: 0.25 });
     a.set({ ...dim, pan: 0.25, scale: 1.25 });
     a.set({ ...dim, pan: 4 });
+    a.set({ ...dim, pan: 0.25, scale: 1.2 });
     a.set({ ...dim, pan: 0.25, scale: 2 });
     check(
-      left.length === 8 &&
+      left.length === 9 &&
         right.length === 1 &&
         !first.failure &&
         !other.failure &&
@@ -140,20 +141,23 @@ function trial(views: boolean, spectra: () => Iterable<Spectrum>) {
         left[4]!.origin?.x === 40 &&
         left[5]!.origin?.x === 50 &&
         left[6]!.origin === null &&
-        left[7]!.origin?.x === 80,
+        left[7]!.origin?.x === 48 &&
+        left[7]!.origin.y === 38.5 &&
+        left[7]!.height === 77 &&
+        left[8]!.origin?.x === 80,
       "independent crop, pan and backing scale",
     );
     first.unsubscribe();
     return () => {
       check(
-        left.length === 8 && right.length === 2 && !other.failure,
+        left.length === 9 && right.length === 2 && !other.failure,
         "detached draw",
       );
       const reattached = a.attach(),
         last = left.at(-1)!;
       check(
         !reattached.failure &&
-          left.length === 9 &&
+          left.length === 10 &&
           last.revision === w.revision &&
           last.tick === w.time.tick.value &&
           last.revision === right[1]!.revision &&

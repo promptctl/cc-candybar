@@ -77,13 +77,14 @@ export function projectPrint(
   view: ProofView,
 ) {
   const { pan, scale, clipRight, stops } = view;
-  const px = (n: number): Quantity<"px"> => ({ unit: "px", value: n * scale });
-  const width = px(80),
-    height = px(64);
+  // The backing store is integral. Project against the pixels we allocate.
+  const px = (value: number): Quantity<"px"> => ({ unit: "px", value });
+  const width = px(Math.round(80 * scale)),
+    height = px(Math.round(64 * scale));
   const camera = perspective(frame, [pan, 0, 0], {
     width,
     height,
-    focalLength: px(16),
+    focalLength: px(16 * scale),
   });
   const { x, y } = reading.mark.at;
   const origin = camera.project([x, y, 1]);
