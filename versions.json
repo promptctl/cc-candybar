@@ -4,15 +4,22 @@
     {
       "version": "pr-1438",
       "ref": "refs/pull/1438/merge",
-      "sha": "791af6af943c43bb94c193674897e279b2237299",
-      "timestamp": "2026-12-31T08:37:24.645Z",
+      "sha": "52c3dc78e3d7d0f9baca77a2ce7be51514ee0a9d",
+      "timestamp": "2026-12-31T08:41:21.276Z",
       "commits": [
         {
-          "sha": "791af6af943c43bb94c193674897e279b2237299",
+          "sha": "52c3dc78e3d7d0f9baca77a2ce7be51514ee0a9d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:33:06-07:00",
-          "message": "Merge e1e1083c973518265eee03f3807a5f6d34c1b7f0 into a9221b47c668116295f7b3c801517e8543a92475\n"
+          "timestamp": "2026-12-31T08:35:25Z",
+          "message": "Merge fd2c1dfc480be895ef2512210701c07038f8139a into 37f3c7db22d88410e182f8e5a7c1ba6004ddbabc\n"
+        },
+        {
+          "sha": "fd2c1dfc480be895ef2512210701c07038f8139a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:35:07-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-exposures\n"
         },
         {
           "sha": "e1e1083c973518265eee03f3807a5f6d34c1b7f0",
