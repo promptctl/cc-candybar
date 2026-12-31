@@ -4,6 +4,7 @@ import {
   createTimedWorld,
   cut,
   mapCut,
+  materialFrame,
   perspective,
   stripePhase,
   whole,
@@ -60,6 +61,22 @@ check(
 );
 // A second independent tile shares the same world stripe.
 check(global(world(1.25)) === global(world(0.25)), "tile continuity");
+
+const stock = materialFrame(at(2 ** 56, 2 ** 56), 1);
+const offset = (x: number) => stock.material(stock.local(x, 0));
+const print = stripePhase(offset(0.25), metre(1));
+check(offset(0).x === offset(3.5).x, "rounded material marks coincide");
+check(print(offset(0)) === 0.75 && print(offset(3.5)) === 0.25, "print origin");
+check(material(offset(0.5)) === 0.5, "plain origin and constructed mark");
+check(print(at(0, 0)) === 0.75, "constructed origin and plain mark");
+
+// The projection separates these points by exactly one stripe at depth 3.
+const p = camera(0).project([10, 0, 3])!;
+const q = camera(0).project([13, 0, 3])!;
+check(
+  stripePhase(p, px(8))(q) === 0 && stripePhase(q, px(8))(p) === 0,
+  "projected seam in either direction",
+);
 
 const parts = cut(plate, at(2, 0), at(2, 4));
 const localFrame = Symbol("pieces");

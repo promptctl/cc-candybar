@@ -23,6 +23,11 @@ function retained(p: Place, x = p.x, y = p.y) {
   const data = p[precise];
   return data && x === data.x && y === data.y ? data : undefined;
 }
+// An operation along x can preserve a constructed coordinate without reading y.
+export function retainedX(p: Place, x: number): Ratio | undefined {
+  const data = p[precise];
+  if (data && x === data.x) return [data.value[0], data.value[2]];
+}
 // [LAW:one-source-of-truth] A constructed point may have no exact binary
 // coordinates. Keep the common denominator on that immutable value so a
 // later cut, query or measurement still sees the intersection it came from.
