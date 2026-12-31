@@ -379,7 +379,7 @@ function box(left: number, top: number, right: number, bottom: number) {
     height: 1,
     pixels: new Uint8Array([255]),
   });
-  const pic = rasterPicture(
+  const pic = rasterPicture<typeof window, typeof scope>(
     window,
     { x: 0, y: 0, scale: 1 },
     { width: 1, height: 1 },
