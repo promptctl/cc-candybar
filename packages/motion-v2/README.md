@@ -412,6 +412,16 @@ The anchor uses `survivors` on the same partition. At the cut, the anchor needs
 an explicit choice between both front faces. The example moves the packed
 records and repeats both queries without a renderer or physics engine.
 
+For a stock-frame preview, call `fracturePlate(stock, strike)`. An interior
+strike follows the local Y axis. A rim strike follows the inward normal or
+corner bisector. Supply a direction `[x, y]` to change the through-strike.
+The seam stops at the first departure from material on either side of the
+strike. A miss or local tangent returns `undefined`. A slit that cannot
+separate two representable regions is rejected. Use `dividePlate(stock, from,
+to)` for a separately authored full-line seam. Both operations issue a
+`Division` whose parts can be passed to `mapCut` and `onCarrier`.
+See `example/impact-stock.ts` for ownership and correspondence checks.
+
 ## Edit a live value
 
 A description can be installed more than once. Each installation gets its own

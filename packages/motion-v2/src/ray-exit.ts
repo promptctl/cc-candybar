@@ -83,6 +83,13 @@ function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
   };
 }
 
+function directedLine<S extends symbol>(from: Point<S>, [x, y]: Direction) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
+    throw new RangeError("expected a finite nonzero ray direction");
+  const [dx, dy] = components(x, y);
+  return line(from, dx, dy);
+}
+
 interface Event<S extends symbol> {
   readonly kind: "crossing" | "touch" | "start run" | "end run";
   readonly at: Parameter;
@@ -175,13 +182,10 @@ function boundary<S extends symbol>(
 export function materialBoundary<S extends symbol>(
   region: Region<S>,
   from: Point<NoInfer<S>>,
-  [x, y]: Direction,
+  direction: Direction,
 ): RimPoint<S> | undefined {
   const start = capturePoint(region.representation, from);
-  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
-    throw new RangeError("expected a finite nonzero ray direction");
-  const [dx, dy] = components(x, y);
-  const query = line(start, dx, dy);
+  const query = directedLine(start, direction);
   for (const interval of intervals(region, query, () => true)) {
     const { right, inside } = interval;
     if (right && !right[0].at[0]) continue;
@@ -202,14 +206,9 @@ export function firstExit<S extends symbol>(
   const start = capturePoint(region.representation, from);
   if (locate(region, start) !== "material")
     throw new RangeError("a material exit requires an interior start");
-  const x = direction[0],
-    y = direction[1];
-  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
-    throw new RangeError("expected a finite nonzero ray direction");
   if (!Number.isFinite(reach) || !(reach > 0))
     throw new RangeError("expected a finite positive ray reach");
-  const [dx, dy] = components(x, y);
-  const query = line(start, dx, dy);
+  const query = directedLine(start, direction);
   const [radius, units] = fraction(reach);
   const limit = radius * radius * query.normSquared;
   const reaches = ([n, d]: Parameter) => (n * units) ** 2n <= d * d * limit;
