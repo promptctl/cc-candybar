@@ -4,15 +4,22 @@
     {
       "version": "pr-1444",
       "ref": "refs/pull/1444/merge",
-      "sha": "50b6eaa0b23d070d28bbe293ebdb82fd54dcb9c7",
-      "timestamp": "2026-12-31T12:41:31.393Z",
+      "sha": "a06b88b540ce1e550b585be346d1e99a21c550f8",
+      "timestamp": "2026-12-31T12:46:22.071Z",
       "commits": [
         {
-          "sha": "50b6eaa0b23d070d28bbe293ebdb82fd54dcb9c7",
+          "sha": "a06b88b540ce1e550b585be346d1e99a21c550f8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T12:37:02Z",
-          "message": "Merge da8b07b8f83d6a8a6530b8f60a1d38b6662f0936 into cafbff0f9cb14e91d0f92a635d3ffd171e51eb06\n"
+          "timestamp": "2026-12-31T12:42:32Z",
+          "message": "Merge 63d083636857121a004d385955bb9a7d4fe3bbe9 into 99e1ff43a6851328af17a2125cd82df5caca7291\n"
+        },
+        {
+          "sha": "63d083636857121a004d385955bb9a7d4fe3bbe9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:42:19-07:00",
+          "message": "fix(motion): trace the public entry in the cost probe\n"
         },
         {
           "sha": "da8b07b8f83d6a8a6530b8f60a1d38b6662f0936",
