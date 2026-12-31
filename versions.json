@@ -2,75 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1445",
-      "ref": "refs/pull/1445/merge",
-      "sha": "06742481d6ce1555e8da3754f738832ab2bbcd32",
-      "timestamp": "2026-12-31T12:27:40.106Z",
-      "commits": [
-        {
-          "sha": "06742481d6ce1555e8da3754f738832ab2bbcd32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:23:40-07:00",
-          "message": "Merge ec374690ff8489c0737b57824af385d1869ad433 into cafbff0f9cb14e91d0f92a635d3ffd171e51eb06\n"
-        },
-        {
-          "sha": "ec374690ff8489c0737b57824af385d1869ad433",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:23:25-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-terminal-ink\n"
-        },
-        {
-          "sha": "89df343304073c3231f20755b7296781aa34b668",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:22:16-07:00",
-          "message": "refactor(motion-v2): finish borrowing the font run before fitting\n"
-        },
-        {
-          "sha": "fc4a04526393508d8cec68599b48f54574b18287",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:20:11-07:00",
-          "message": "refactor(motion-v2): give triangle sampling a bounded exact grid path\n"
-        },
-        {
-          "sha": "ff1955e4322b0fb7788c974cb2f8265303ac335d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:19:19-07:00",
-          "message": "fix(motion-v2): keep glyph cut edges and logical actions together\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "cafbff0f9cb14e91d0f92a635d3ffd171e51eb06",
-      "timestamp": "2026-12-31T12:26:32.472Z",
-      "commits": [
-        {
-          "sha": "cafbff0f9cb14e91d0f92a635d3ffd171e51eb06",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T12:23:17Z",
-          "message": "chore(release): set `package.json` to 1.449.2\n\n## [1.449.2](https://github.com/promptctl/cc-candybar/compare/v1.449.1...v1.449.2) (2026-12-31)\n\n### Bug Fixes\n\n* **motion-v2:** preserve stripe phase at placed and projected marks ([#1443](https://github.com/promptctl/cc-candybar/issues/1443)) ([b809dbb](https://github.com/promptctl/cc-candybar/commit/b809dbb8950b68aacf609ce3691ca61f2e2c61b0))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1444",
       "ref": "refs/pull/1444/merge",
-      "sha": "58bad7637c3c08c1014bd265c165ea3cac651129",
-      "timestamp": "2026-12-31T12:24:35.081Z",
+      "sha": "c4df8b87be47369ed20934e949fdf76899024cc4",
+      "timestamp": "2026-12-31T12:31:18.283Z",
       "commits": [
         {
-          "sha": "58bad7637c3c08c1014bd265c165ea3cac651129",
+          "sha": "c4df8b87be47369ed20934e949fdf76899024cc4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T12:20:59Z",
-          "message": "Merge 7644ed08f40bbd3e5928c234f84f2b6f96203b33 into b809dbb8950b68aacf609ce3691ca61f2e2c61b0\n"
+          "timestamp": "2026-12-31T12:27:40Z",
+          "message": "Merge ecabaee66791f0d47d01a95d7f2b14482f99ce50 into cafbff0f9cb14e91d0f92a635d3ffd171e51eb06\n"
+        },
+        {
+          "sha": "ecabaee66791f0d47d01a95d7f2b14482f99ce50",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:27:19-07:00",
+          "message": "fix(motion): retain fracture rim contacts and exact directions\n"
         },
         {
           "sha": "7644ed08f40bbd3e5928c234f84f2b6f96203b33",
@@ -162,6 +111,64 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1445",
+      "ref": "refs/pull/1445/merge",
+      "sha": "06742481d6ce1555e8da3754f738832ab2bbcd32",
+      "timestamp": "2026-12-31T12:27:40.106Z",
+      "commits": [
+        {
+          "sha": "06742481d6ce1555e8da3754f738832ab2bbcd32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:23:40-07:00",
+          "message": "Merge ec374690ff8489c0737b57824af385d1869ad433 into cafbff0f9cb14e91d0f92a635d3ffd171e51eb06\n"
+        },
+        {
+          "sha": "ec374690ff8489c0737b57824af385d1869ad433",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:23:25-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-terminal-ink\n"
+        },
+        {
+          "sha": "89df343304073c3231f20755b7296781aa34b668",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:22:16-07:00",
+          "message": "refactor(motion-v2): finish borrowing the font run before fitting\n"
+        },
+        {
+          "sha": "fc4a04526393508d8cec68599b48f54574b18287",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:20:11-07:00",
+          "message": "refactor(motion-v2): give triangle sampling a bounded exact grid path\n"
+        },
+        {
+          "sha": "ff1955e4322b0fb7788c974cb2f8265303ac335d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:19:19-07:00",
+          "message": "fix(motion-v2): keep glyph cut edges and logical actions together\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "cafbff0f9cb14e91d0f92a635d3ffd171e51eb06",
+      "timestamp": "2026-12-31T12:26:32.472Z",
+      "commits": [
+        {
+          "sha": "cafbff0f9cb14e91d0f92a635d3ffd171e51eb06",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T12:23:17Z",
+          "message": "chore(release): set `package.json` to 1.449.2\n\n## [1.449.2](https://github.com/promptctl/cc-candybar/compare/v1.449.1...v1.449.2) (2026-12-31)\n\n### Bug Fixes\n\n* **motion-v2:** preserve stripe phase at placed and projected marks ([#1443](https://github.com/promptctl/cc-candybar/issues/1443)) ([b809dbb](https://github.com/promptctl/cc-candybar/commit/b809dbb8950b68aacf609ce3691ca61f2e2c61b0))\n"
         }
       ]
     },
