@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1430",
+      "ref": "refs/pull/1430/merge",
+      "sha": "c52ea89f223f4cc1543679e3c14e0eb491c5bd40",
+      "timestamp": "2026-12-31T06:22:02.246Z",
+      "commits": [
+        {
+          "sha": "c52ea89f223f4cc1543679e3c14e0eb491c5bd40",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:18:30-07:00",
+          "message": "Merge 83ce15dad13250294aed91f014fecb8900db84c1 into 22d477622f459d5c7d1cfb04c5889adfc3e8c363\n"
+        },
+        {
+          "sha": "83ce15dad13250294aed91f014fecb8900db84c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:16:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-spans\n"
+        },
+        {
+          "sha": "71e71e27f66e0e67153c5292ab65242e07e99c1c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:15:59-07:00",
+          "message": "Share interval coverage and order only the crossings on the beam\n"
+        },
+        {
+          "sha": "919f6cf407d273287ab84f4ae1936681b2d6598c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:13:28-07:00",
+          "message": "Keep material rim contacts exact through both directions of placement\n"
+        },
+        {
+          "sha": "c86f28996a23d278dcec6b79ff90fbce69a008be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:07:03-07:00",
+          "message": "Trace the material crossed by a finite beam through a placed pane\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "22d477622f459d5c7d1cfb04c5889adfc3e8c363",
