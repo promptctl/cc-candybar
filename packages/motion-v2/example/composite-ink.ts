@@ -132,11 +132,13 @@ function* borrowed(): Iterable<InkSample> {
   yield cursor;
 }
 channels(compositeInk(black, borrowed()).colour, 0.5, 0, 0.25);
-refuses(() => straightInk(display as unknown as LinearRGB, 0.5));
+refuses(() => {
+  // @ts-expect-error Encoded output is not linear paint.
+  straightInk(display, 1);
+});
 refuses(() => straightInk(linearRGB(1, 0, 0), -1));
 refuses(() => compositeInk(black, [{ ...edge, coverage: 2 }]));
 refuses(() => premultipliedInk(linearRGB(1, 0, 0), 0));
-if (false) {
-  // @ts-expect-error Encoded output is not linear paint.
-  straightInk(display, 1);
-}
+refuses(() =>
+  compositeInk(black, [{ ...edge, ink: { ...prepared, opacity: 0 } }]),
+);

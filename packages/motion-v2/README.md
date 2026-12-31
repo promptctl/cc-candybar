@@ -2657,6 +2657,9 @@ velocity. See `example/point-speed.ts` and `example/rapier-speed.ts`.
 Use `straightInk` for an unscaled linear colour and `premultipliedInk`
 for channels that already include opacity. `compositeInk` reads samples
 from back to front. Each sample supplies its own coverage and clip result.
+Coverage scales the premultiplied channels and opacity separately. If the
+final opacity rounds to zero while a colour channel remains nonzero, the
+operation rejects that unrepresentable transparent result.
 The returned colour is premultiplied by the returned opacity. For an opaque
 ground it can be encoded directly for display.
 
