@@ -4,15 +4,22 @@
     {
       "version": "pr-1443",
       "ref": "refs/pull/1443/merge",
-      "sha": "42582f5ec4deb2613b500128f5f7ae39a7cc3b36",
-      "timestamp": "2026-12-31T12:10:36.601Z",
+      "sha": "8cc28a19284c0ef2e708106ba15060c8cca8e607",
+      "timestamp": "2026-12-31T12:13:33.425Z",
       "commits": [
         {
-          "sha": "42582f5ec4deb2613b500128f5f7ae39a7cc3b36",
+          "sha": "8cc28a19284c0ef2e708106ba15060c8cca8e607",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T12:05:07Z",
-          "message": "Merge 795b1b719d6ea62ff51d873988bb893692483a7c into 040c4b12326c14925d8fd2ab26c9ab1d1455d01e\n"
+          "timestamp": "2026-12-31T12:09:06Z",
+          "message": "Merge 3aa665327b3730c360c58fa303b8963fde45bd48 into 040c4b12326c14925d8fd2ab26c9ab1d1455d01e\n"
+        },
+        {
+          "sha": "3aa665327b3730c360c58fa303b8963fde45bd48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:08:54-07:00",
+          "message": "fix(motion-v2): round plain and placed stripes at the same boundary\n"
         },
         {
           "sha": "795b1b719d6ea62ff51d873988bb893692483a7c",

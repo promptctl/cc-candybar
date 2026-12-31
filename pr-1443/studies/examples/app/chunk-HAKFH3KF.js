@@ -1,1 +1,0 @@
-import{i as c}from"./chunk-7WAZI7YT.js";function l(o){let n=(t,e)=>({frame:o,x:t,y:e}),r={representation:o,domain:"face",id:Symbol("front")},m=(t,e)=>({face:r,local:n(t,e)}),a=(t,e)=>[n(t,t),n(e,t),n(e,e),n(t,e)];return{plate:new c(o,[a(0,4),a(1,3)]),front:r,at:n,mark:m}}var s=Symbol("material"),{plate:u,front:b,at:S,mark:f}=l(s);export{l as a,u as b,S as c};
