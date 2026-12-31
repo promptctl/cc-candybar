@@ -157,6 +157,7 @@ result(grains.dispose());
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `import "./example/action-life.js";
+import "./example/recycled-queue.js";
 import "./example/terminal-cells.js";
 import "./example/refit.js";
 import "./example/displayed-input.js";

@@ -1,0 +1,206 @@
+import {
+  activate,
+  actionHost,
+  createWorld,
+  gestures,
+  installAction,
+  picture,
+  pictureSurface,
+  Region,
+  type ActionRef,
+  type DisplayedAction,
+  type LiveAction,
+  type Face,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+function check(value: unknown, message: string): asserts value {
+  if (!value) throw Error(message);
+}
+const scope = Symbol("dispatch"),
+  material = Symbol("row ink");
+const world = createWorld(scope);
+const counts = new Map<number, number>();
+const live = new Set<ActionRef<typeof scope>>();
+const last = result(
+  world.install({ id: Symbol("last dispatch"), initial: -1 }),
+);
+const effect = (name: string) => {
+  const number = Number(name);
+  counts.set(number, (counts.get(number) ?? 0) + 1);
+  return undefined;
+};
+const host = actionHost(world, effect);
+function command(key: string, number: number): LiveAction<typeof scope> {
+  return {
+    key,
+    name: "Dispatch",
+    available: true,
+    effect: String(number),
+    edit(draft) {
+      draft.set(last, number);
+    },
+  };
+}
+function install(key: string, number: number) {
+  const [ref] = result(
+    world.edit((d) => [installAction(d, command(key, number))]),
+  );
+  check(ref, "installed action");
+  live.add(ref);
+  return ref;
+}
+function retire(ref: ActionRef<typeof scope>) {
+  result(world.withdraw(ref));
+  live.delete(ref);
+}
+const px = (value: number) => ({ unit: "px" as const, value });
+const region = new Region(material, [
+  [
+    { frame: material, x: -1, y: -1 },
+    { frame: material, x: 1, y: -1 },
+    { frame: material, x: 1, y: 1 },
+    { frame: material, x: -1, y: 1 },
+  ],
+]);
+function slot() {
+  const view = Symbol("paint slot");
+  const face: Face<typeof material> = {
+    representation: material,
+    domain: "face" as const,
+    id: Symbol("slot face"),
+  };
+  const clip = new Region(view, [
+    [
+      { frame: view, x: 0, y: 0 },
+      { frame: view, x: 200, y: 0 },
+      { frame: view, x: 200, y: 200 },
+      { frame: view, x: 0, y: 200 },
+    ],
+  ]);
+  const surface = pictureSurface<typeof view, typeof material, typeof scope>(
+    view,
+  );
+  function paint(target: ActionRef<typeof scope>) {
+    const action: DisplayedAction<typeof scope> = {
+      activate(w, e) {
+        return activate(w, target, "pointer", e);
+      },
+    };
+    Object.freeze(action);
+    const image = picture<typeof view, typeof material, typeof scope>(
+      view,
+      { x: 0, y: 0, scale: 1 },
+      clip,
+      {
+        eye: [0, 0, 0],
+        viewport: { width: px(200), height: px(200), focalLength: px(100) },
+      },
+      [
+        {
+          face,
+          region,
+          plane: {
+            frame: material,
+            origin: [0, 0, 4],
+            u: [1, 0, 0],
+            v: [0, 1, 0],
+          },
+          rule: { kind: "surface", action },
+        },
+      ],
+    );
+    check(surface.complete(surface.submit(image)), "paint completed");
+  }
+  function pick() {
+    const hit = surface.pick({ x: 100, y: 100 });
+    check(hit.kind === "surface" && hit.action, "displayed action");
+    return { point: hit.hit, action: hit.action };
+  }
+  return { view, surface, paint, pick };
+}
+const pointers = gestures<typeof material>();
+function press(s: ReturnType<typeof slot>) {
+  const hit = s.pick();
+  const id = pointers.begin(s.view, 1, hit.point);
+  check(id, "press captured");
+  return () => {
+    const end = pointers.end(id, "up");
+    return end?.click ? hit.action.activate(world, effect) : undefined;
+  };
+}
+
+const queue = Array.from({ length: 200 }, (_, n) => install(String(n), n));
+const slots = Array.from({ length: 5 }, slot);
+function scroll(start: number) {
+  slots.forEach((s, i) => s.paint(queue[start + i]!));
+}
+scroll(0);
+const originalPrint = slots[1]!.surface.read()!;
+const held = press(slots[1]!);
+check(live.size === 200 && slots.length === 5, "initial registrations");
+scroll(100);
+retire(queue[1]!);
+queue[1] = install("1", 201);
+scroll(0);
+check(
+  held()?.kind === "refused" &&
+    !counts.has(1) &&
+    !counts.has(201) &&
+    !counts.has(101),
+  "old press cannot reach either command or the recycled slot",
+);
+check(
+  press(slots[1]!)()?.kind === "completed" && counts.get(201) === 1,
+  "fresh press",
+);
+check(host.focus(queue[3]!), "surviving focus");
+scroll(100);
+scroll(0);
+check(
+  host.presentation(queue[3]!)?.focused &&
+    host.key("Enter", queue)?.kind === "completed" &&
+    counts.get(3) === 1,
+  "surviving keyboard identity",
+);
+check(
+  originalPrint.layers.length === 1 && live.size === 200,
+  "retained print and registrations",
+);
+
+// Swatches have no text or scroll. A press follows the live swatch across reordering.
+const red = install("red", 300),
+  blue = install("blue", 301);
+const swatches = [slot(), slot()];
+swatches[0]!.paint(red);
+swatches[1]!.paint(blue);
+const redPress = press(swatches[0]!);
+swatches[0]!.paint(blue);
+swatches[1]!.paint(red);
+check(
+  redPress()?.kind === "completed" && counts.get(300) === 1 && !counts.has(301),
+  "surviving swatch follows its admission",
+);
+const replacedPress = press(swatches[1]!);
+retire(red);
+const replacement = install("red", 302);
+swatches[1]!.paint(replacement);
+check(
+  replacedPress()?.kind === "refused" &&
+    !counts.has(302) &&
+    counts.get(300) === 1,
+  "replaced swatch cancels",
+);
+check(
+  press(swatches[1]!)()?.kind === "completed" && counts.get(302) === 1,
+  "new swatch",
+);
+for (const s of [...slots, ...swatches]) s.surface.dispose();
+for (const ref of [...live]) retire(ref);
+check(
+  Number(live.size) === 0 &&
+    slots.every((s) => !s.surface.read()) &&
+    originalPrint.layers.length === 1,
+  "retained ink survives disposal without live registrations",
+);
+check(host.command(queue[3]!).kind === "refused", "disposed command");
