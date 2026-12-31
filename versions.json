@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b9fa567e9c9215179a689115932cd5befb91ae5b",
+      "timestamp": "2026-12-31T05:35:46.952Z",
+      "commits": [
+        {
+          "sha": "b9fa567e9c9215179a689115932cd5befb91ae5b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T05:30:42Z",
+          "message": "chore(release): set `package.json` to 1.435.0\n\n## [1.435.0](https://github.com/promptctl/cc-candybar/compare/v1.434.0...v1.435.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure one light pulse at an accepted impact ([#1426](https://github.com/promptctl/cc-candybar/issues/1426)) ([d3c735a](https://github.com/promptctl/cc-candybar/commit/d3c735ad4f7c8a63e2a2fdca394e7c8149903938))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1427",
       "ref": "refs/pull/1427/merge",
       "sha": "cd4f664bb87243b7c46b152a1c0b4eca774a3ab6",
@@ -55,21 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:05:55-07:00",
           "message": "feat(motion): composite clipped linear ink in declared order\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "d3c735ad4f7c8a63e2a2fdca394e7c8149903938",
-      "timestamp": "2026-12-31T05:26:45.178Z",
-      "commits": [
-        {
-          "sha": "d3c735ad4f7c8a63e2a2fdca394e7c8149903938",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:22:35-07:00",
-          "message": "feat(motion): measure one light pulse at an accepted impact (#1426)\n\n* Measure a moving lamp at the accepted impact and scheduled decay instants\n\n* Keep the pulse sampling deadlines with its intensity curve\n\n* Read the source intensity once and keep it with the meter result"
         }
       ]
     },
