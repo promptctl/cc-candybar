@@ -1146,6 +1146,21 @@ Apply `sumIrradiance` to the projected contributions in one band.
 It preserves small contributions alongside a bright one when the
 provider changes the order of its rows.
 
+## Measure light through a moving filter
+
+The [glass meter](example/glass-meter.ts) uses the measured interior spans
+of each placed pane. Multiply each length by its own metres per drawing
+unit. When another filter sits in a hole, `orderAlong(from, to)` compares
+the world entry points in the direction of travel. Keep the caster and
+the rim on each crossing. Give each caster its own optical material when
+placing it. The [band reader](example/filter-bands.ts) copies coefficients
+by identity even when a provider reuses one packed row. Apply `transmit`
+in each band before projecting the beam onto the receiving face.
+
+The two 1 cm strips of the punched pane take (8, 8, 8) W/m² to (8, 4, 2)
+and then (8, 2, .5). Hiding a brass blade in one camera leaves the meter
+dark. Removing it from the optical path restores the filtered reading.
+
 ## Trigger a lamp from a solved contact
 
 In [the pulse example](example/rapier-pulse-light.ts) a sliding lamp strikes

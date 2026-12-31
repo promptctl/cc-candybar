@@ -6,6 +6,7 @@ import {
   sumIrradiance,
   type Bearing,
   type IncidentLight,
+  type IncidentPath,
   type Point,
 } from "@promptctl/candymotion";
 
@@ -16,16 +17,19 @@ type Screen = (from: Position, to: Position) => symbol | undefined;
 // A parallel beam has an upstream limit here, but no point of emission.
 const halfWidth = { unit: "m", value: 2 } as const;
 
+export function upstream(path: IncidentPath, at: Position) {
+  return path.kind === "finite"
+    ? path.from
+    : rayToSquare(at, path.towardSource, halfWidth);
+}
+
 export function throughShutter(
   { source, at, when, paths }: IncidentLight,
   screen: Screen,
   opening?: { readonly forward: Bearing; readonly minimum: number },
 ) {
   const rays = paths.map((path) => {
-    const from =
-      path.kind === "finite"
-        ? path.from
-        : rayToSquare(at, path.towardSource, halfWidth);
+    const from = upstream(path, at);
     const admitted =
       !opening ||
       cone({ at: from, forward: opening.forward }, opening.minimum)(at);

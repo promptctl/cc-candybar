@@ -26,6 +26,7 @@ export function stencil<S extends symbol>(
       layout.fromWorld(from, pose),
       layout.fromWorld(to, pose),
     );
-    return Object.freeze({ caster: id, spans, metresPerUnit });
+    const world = (p: Point<S>) => layout.world(p, pose);
+    return Object.freeze({ caster: id, spans, metresPerUnit, world });
   };
 }

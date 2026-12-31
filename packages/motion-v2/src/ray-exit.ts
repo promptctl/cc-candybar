@@ -7,7 +7,13 @@ import {
 } from "./binary.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { constructed, coordinates, halfOpenCrossing } from "./planar.js";
+import {
+  constructed,
+  coordinates,
+  displacement,
+  halfOpenCrossing,
+} from "./planar.js";
+import { captureWorldPoint } from "./physical-point.js";
 import {
   locate,
   mappedRim,
@@ -20,6 +26,19 @@ import {
 
 type Parameter = Ratio;
 type Direction = readonly [x: number, y: number];
+
+/** Compare projected world positions in the direction from source to receiver. */
+export function orderAlong(from: Point<"world">, to: Point<"world">) {
+  const start = coordinates(captureWorldPoint(from));
+  const [dx, dy] = displacement(start, coordinates(captureWorldPoint(to)));
+  if (!dx && !dy) throw RangeError("travel order requires distinct endpoints");
+  return (a: Point<"world">, b: Point<"world">) => {
+    const first = coordinates(captureWorldPoint(a));
+    const [x, y] = displacement(first, coordinates(captureWorldPoint(b)));
+    const dot = dx * x + dy * y;
+    return dot > 0n ? -1 : dot < 0n ? 1 : 0;
+  };
+}
 
 // Positive denominators keep event ordering and forward reach in the
 // same parameter space even if an edge's endpoints were reversed.
