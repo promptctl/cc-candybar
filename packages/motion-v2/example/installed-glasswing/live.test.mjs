@@ -370,6 +370,11 @@ test("the installed live clock and actual two-view adapter preserve one sign tra
         reference.native,
         `${rate}/${mode} native work`,
       );
+      assert.equal(
+        run.host.wakes,
+        reference.host.wakes,
+        `${rate}/${mode} deadline callbacks`,
+      );
       const { accepted, physical, ...comparison } = run;
       variants.push(comparison);
     }
@@ -484,4 +489,27 @@ test("a late native fault publishes the accepted prefix and disarms the clock", 
   view.view.dispose();
   live.dispose();
   assert.ok(clean.dispose().accepted);
+});
+
+test("native work spends part of the span to the next absolute deadline", () => {
+  const host = clock();
+  class BusyWorld extends fork.World {
+    step(...args) {
+      const solved = super.step(...args);
+      host.jumpTo(host.at() + 2.5);
+      return solved;
+    }
+  }
+  const study = glasswing({ ...fork, World: BusyWorld });
+  const live = liveSign(study, host.host);
+  live.play(true);
+  const reversal = advanceTo(live, host, "reverse", false);
+  assert.equal(reversal.tick, 3);
+  assert.equal(reversal.nativeSteps, 3);
+  assert.equal(host.measure().wakes, 3);
+  assert.ok(
+    host.at() >= 32.5 && host.at() < 33.5,
+    `reached cue at ${host.at()} ms`,
+  );
+  live.dispose();
 });

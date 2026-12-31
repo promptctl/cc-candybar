@@ -149,7 +149,13 @@ export function liveSign(
     if (!playback.running) return;
     const wake = time.wake;
     if (!wake) throw Error("no physical deadline before the next cue");
-    const remove = host.schedule(Math.max(1, wake.delay.value), () => {
+    // The clock requested a span from the last charged instant. Native
+    // work and observation delivery can already have spent part of it.
+    const span = wake.delay.value;
+    const rounded = Math.ceil(through + span);
+    const deadline = rounded - through < span ? rounded + 1 : rounded;
+    const delay = Math.max(0, Math.ceil(deadline - host.now()));
+    const remove = host.schedule(delay, () => {
       if (cancel !== stop) return;
       cancel = undefined;
       update(() => advance(elapsed()));
