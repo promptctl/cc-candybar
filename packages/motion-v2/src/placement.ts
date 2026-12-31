@@ -88,7 +88,10 @@ export function materialFrame<S extends symbol>(
   }
   // [LAW:one-source-of-truth] Invert the same conversion used by on(),
   // retaining exact offsets even when the displayed coordinates coincide.
-  function fromOn<Id extends symbol>(id: Id, point: Point<LocalFrame<Id>>) {
+  function fromOn<Id extends symbol>(
+    id: Id,
+    point: Point<{ readonly local: Id }>,
+  ) {
     if (point.frame.local !== id) throw RangeError("foreign body coordinates");
     return inMaterial(capture(coordinates, point));
   }
