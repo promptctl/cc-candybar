@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "93169e4b5337725549bebe8c571165c454739575",
-      "timestamp": "2026-12-31T05:47:38.619Z",
-      "commits": [
-        {
-          "sha": "93169e4b5337725549bebe8c571165c454739575",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:43:47-07:00",
-          "message": "feat(motion): composite clipped linear ink in declared order (#1427)\n\n* feat(motion): composite clipped linear ink in declared order\n\n* refactor(motion): read linear samples without freezing each layer\n\n* refactor(motion): share linear sample validation\n\n* test(motion): sample a clipped diagonal at fractional scale"
-        }
-      ]
-    },
-    {
       "version": "pr-1428",
       "ref": "refs/pull/1428/merge",
-      "sha": "1d5f77ccda605e4953ea85a3e76ad2ce9d12ea11",
-      "timestamp": "2026-12-31T05:42:52.596Z",
+      "sha": "5372557fdf7ecd11a0267658331df995af371557",
+      "timestamp": "2026-12-31T05:50:10.790Z",
       "commits": [
         {
-          "sha": "1d5f77ccda605e4953ea85a3e76ad2ce9d12ea11",
+          "sha": "5372557fdf7ecd11a0267658331df995af371557",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:39:24-07:00",
-          "message": "Merge 341c151d4fbf1a8631da144d95a170cef463bab0 into b9fa567e9c9215179a689115932cd5befb91ae5b\n"
+          "timestamp": "2026-12-31T05:46:35Z",
+          "message": "Merge 7b339955a07ed7a732711aaf776c4f9ac456d8aa into 93169e4b5337725549bebe8c571165c454739575\n"
+        },
+        {
+          "sha": "7b339955a07ed7a732711aaf776c4f9ac456d8aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:46:20-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-glow\n"
         },
         {
           "sha": "341c151d4fbf1a8631da144d95a170cef463bab0",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:30:08-07:00",
           "message": "Separate a tip’s visible glow from the light measured at a coated card\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "93169e4b5337725549bebe8c571165c454739575",
+      "timestamp": "2026-12-31T05:47:38.619Z",
+      "commits": [
+        {
+          "sha": "93169e4b5337725549bebe8c571165c454739575",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:43:47-07:00",
+          "message": "feat(motion): composite clipped linear ink in declared order (#1427)\n\n* feat(motion): composite clipped linear ink in declared order\n\n* refactor(motion): read linear samples without freezing each layer\n\n* refactor(motion): share linear sample validation\n\n* test(motion): sample a clipped diagonal at fractional scale"
         }
       ]
     },
