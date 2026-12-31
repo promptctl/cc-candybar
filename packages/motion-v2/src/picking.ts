@@ -1,4 +1,8 @@
-import { type DisplayedAction } from "./actions.js";
+import {
+  isDisplayedAction,
+  type DisplayedAction,
+  type PickedAction,
+} from "./actions.js";
 import {
   perspective,
   type FaceHit,
@@ -15,6 +19,11 @@ export interface DesktopMapping {
   readonly x: number;
   readonly y: number;
   readonly scale: number;
+}
+export interface DesktopPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly frame?: never;
 }
 export interface PictureCamera {
   readonly eye: XYZ;
@@ -63,6 +72,16 @@ function vector(position: XYZ): XYZ {
   return Object.freeze([x, y, z] as const);
 }
 
+function captureRule<W extends symbol>(rule: HitRule<W>): HitRule<W> {
+  const { kind } = rule;
+  if (kind === "pass" || kind === "block") return Object.freeze({ kind });
+  if (kind !== "surface") throw TypeError("invalid picture hit rule");
+  const { action } = rule;
+  if (action !== undefined && !isDisplayedAction(action))
+    throw TypeError("expected an issued displayed action");
+  return Object.freeze({ kind, action });
+}
+
 /** Capture the geometry and input mapping of the picture being submitted. */
 export function picture<V extends symbol, R extends symbol, W extends symbol>(
   view: V,
@@ -99,7 +118,7 @@ export function picture<V extends symbol, R extends symbol, W extends symbol>(
         face,
         plane,
         region: layer.region,
-        rule: Object.freeze({ ...layer.rule }),
+        rule: captureRule(layer.rule),
       }) as PictureLayer<R, W>,
     );
   }
@@ -119,7 +138,7 @@ export type PictureHit<R extends symbol, W extends symbol> =
   | {
       readonly kind: "surface";
       readonly hit: FaceHit<R>;
-      readonly action: DisplayedAction<W> | undefined;
+      readonly action: PickedAction<W> | undefined;
     };
 
 /** Only completion changes the picture from which input is resolved. */
@@ -155,17 +174,26 @@ export function pictureSurface<
       displayed = next;
       return true;
     },
-    pick(desktop: {
-      readonly x: number;
-      readonly y: number;
-    }): PictureHit<R, W> {
-      if (!live || !displayed) return { kind: "miss" };
-      const { mapping, clip, projection, layers } = displayed;
+    pick(desktop: DesktopPoint): PictureHit<R, W> {
+      const shown = displayed;
+      if (!shown || "frame" in desktop) return { kind: "miss" };
+      const at = generation;
+      const { mapping, clip, projection, layers } = shown;
+      const { x, y } = desktop;
+      if (
+        generation !== at ||
+        shown !== displayed ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y)
+      )
+        return { kind: "miss" };
       const pixel: Point<V> = {
         frame: view,
-        x: (desktop.x - mapping.x) * mapping.scale,
-        y: (desktop.y - mapping.y) * mapping.scale,
+        x: (x - mapping.x) * mapping.scale,
+        y: (y - mapping.y) * mapping.scale,
       };
+      if (!Number.isFinite(pixel.x) || !Number.isFinite(pixel.y))
+        return { kind: "miss" };
       if (!covers(clip, pixel)) return { kind: "miss" };
       const ray = projection.ray(pixel);
       if (!ray) return { kind: "miss" };
@@ -185,7 +213,6 @@ export function pictureSurface<
             layer.rule.action &&
             (() => {
               const action = layer.rule.action;
-              const at = generation;
               return Object.freeze({
                 activate(world, effect) {
                   return live && generation === at
@@ -195,7 +222,7 @@ export function pictureSurface<
                         input: "pointer" as const,
                       };
                 },
-              } satisfies DisplayedAction<W>);
+              } satisfies PickedAction<W>);
             })(),
         };
       return { kind: "miss" };

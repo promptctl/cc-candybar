@@ -80,7 +80,7 @@ export function activate<W extends symbol>(
 ): Activation {
   const current = world.read(target);
   if (!current.accepted) return { kind: "refused", input, outcome: current };
-  return perform(world, input, current.result, effect);
+  return perform(world, input, current.result, effect, (): [] => []);
 }
 
 function perform<W extends symbol, Args extends unknown[]>(
@@ -88,13 +88,13 @@ function perform<W extends symbol, Args extends unknown[]>(
   input: ActionInput,
   action: Command<W, Args>,
   effect: (name: string) => undefined,
-  ...args: Args
+  args: () => Args,
 ): Activation {
   if (!isAvailable(action)) return { kind: "unavailable", input };
   const name = action.effect;
   // Refuse a pending handler while its draft is still provisional.
   const accepted = world.edit((draft) => {
-    completed(action.edit(draft, ...args));
+    completed(action.edit(draft, ...args()));
   });
   if (!accepted.accepted) return { kind: "refused", input, outcome: accepted };
   if (name !== undefined) {
@@ -114,6 +114,7 @@ function perform<W extends symbol, Args extends unknown[]>(
 
 /** A contract identifies the argument a compatible replacement can accept. */
 export interface ArgumentContract<A> {
+  /** Produce an immutable value or an independent copy, including from a retained argument. */
   readonly capture: (argument: A) => A;
 }
 export function argumentContract<A>(
@@ -151,12 +152,48 @@ export function installArgumentAction<W extends symbol, A>(
   );
 }
 
-export interface DisplayedAction<W extends symbol> {
+export interface PickedAction<W extends symbol> {
   readonly activate: (
     world: ActionWorld<W>,
     effect: (name: string) => undefined,
   ) => Activation;
 }
+
+const displayedAction = Symbol.for("@promptctl/candymotion/displayed-action");
+
+// [LAW:types-are-the-program] A displayed command is issued for one
+// admission. A general callback can choose a different target on delivery.
+class CapturedAction<W extends symbol> implements PickedAction<W> {
+  declare private readonly issued: void;
+  declare readonly [displayedAction]: true;
+
+  constructor(readonly activate: PickedAction<W>["activate"]) {
+    Object.defineProperty(this, displayedAction, { value: true });
+    Object.freeze(this);
+  }
+}
+
+export type DisplayedAction<W extends symbol> = CapturedAction<W>;
+
+export function isDisplayedAction(action: unknown): boolean {
+  return (
+    typeof action === "object" &&
+    action !== null &&
+    (action as Partial<DisplayedAction<symbol>>)[displayedAction] === true
+  );
+}
+
+/** Bind a no-argument command to the admission used to produce a picture. */
+export function displayCommand<W extends symbol>(
+  world: ActionWorld<W>,
+  target: ActionRef<W>,
+): DisplayedAction<W> | undefined {
+  if (world.read(target).accepted)
+    return new CapturedAction((live, effect) =>
+      activate(live, target, "pointer", effect),
+    );
+}
+
 /** Capture the argument with the picture. Resolve the handler only on delivery. */
 export function displayAction<W extends symbol, A>(
   world: ActionWorld<W>,
@@ -165,17 +202,28 @@ export function displayAction<W extends symbol, A>(
 ): DisplayedAction<W> | undefined {
   const displayed = world.read(target);
   if (!displayed.accepted) return;
-  const saved = displayed.result.contract.capture(argument);
-  return Object.freeze({
-    activate(
-      live: ActionWorld<W>,
-      effect: (name: string) => undefined,
-    ): Activation {
-      const current = live.read(target);
-      if (!current.accepted)
-        return { kind: "refused", input: "pointer", outcome: current };
-      return perform(live, "pointer", current.result, effect, saved);
-    },
+  const { contract } = displayed.result;
+  const capture = contract.capture.bind(contract);
+  const saved = capture(argument);
+  return new CapturedAction<W>((live, effect) => {
+    const current = live.read(target);
+    if (!current.accepted)
+      return { kind: "refused", input: "pointer", outcome: current };
+    if (current.result.contract !== contract)
+      return {
+        kind: "refused",
+        input: "pointer",
+        outcome: {
+          accepted: false,
+          cause: "incompatible endpoint",
+          role: "argument contract",
+          target,
+          revision: current.revision,
+        },
+      };
+    return perform(live, "pointer", current.result, effect, (): [A] => [
+      capture(saved),
+    ]);
   });
 }
 
