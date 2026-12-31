@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
-      "timestamp": "2026-12-31T08:53:38.369Z",
-      "commits": [
-        {
-          "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:49:50-07:00",
-          "message": "feat(motion): project one measured print through independent exposures (#1438)\n\n* Project a measured print into two independent exposures and read the installed canvas\n\n* Capture the fitted raster once for both windows and the retained proof\n\n* Keep camera work local and check the meter through sleep and reattachment\n\n* Keep a clipped mark subscribed and sample its actual backing pixel\n\n* Project and draw against the same integral backing dimensions"
-        }
-      ]
-    },
-    {
       "version": "pr-1439",
       "ref": "refs/pull/1439/merge",
-      "sha": "0bc83dca583435927b9f7545517976776f0a9370",
-      "timestamp": "2026-12-31T08:50:20.969Z",
+      "sha": "1b6b6e548ebf29076a980f9e57d348635e3e0340",
+      "timestamp": "2026-12-31T08:55:22.882Z",
       "commits": [
         {
-          "sha": "0bc83dca583435927b9f7545517976776f0a9370",
+          "sha": "1b6b6e548ebf29076a980f9e57d348635e3e0340",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:46:20-07:00",
-          "message": "Merge 50e1bc6dd22224a9cef4d37c283e3872060e780b into 974b24eddfd185f33d30b3e722688cb19011d871\n"
+          "timestamp": "2026-12-31T08:49:24Z",
+          "message": "Merge 563096cff1aa18851a153c43f6d8809e9388c2b8 into 974b24eddfd185f33d30b3e722688cb19011d871\n"
+        },
+        {
+          "sha": "563096cff1aa18851a153c43f6d8809e9388c2b8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:49:13-07:00",
+          "message": "Check gesture ownership after capturing borrowed points\n"
         },
         {
           "sha": "50e1bc6dd22224a9cef4d37c283e3872060e780b",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:42:36-07:00",
           "message": "Track independent material gestures and grip lifetimes\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
+      "timestamp": "2026-12-31T08:53:38.369Z",
+      "commits": [
+        {
+          "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:49:50-07:00",
+          "message": "feat(motion): project one measured print through independent exposures (#1438)\n\n* Project a measured print into two independent exposures and read the installed canvas\n\n* Capture the fitted raster once for both windows and the retained proof\n\n* Keep camera work local and check the meter through sleep and reattachment\n\n* Keep a clipped mark subscribed and sample its actual backing pixel\n\n* Project and draw against the same integral backing dimensions"
         }
       ]
     },
