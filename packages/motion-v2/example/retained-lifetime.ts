@@ -106,3 +106,12 @@ for (const close of [true, false]) {
   cache.dispose();
   check(released.length === 2, "retried a finished release");
 }
+
+// An author can revise a texture without changing the device handle.
+const updated = new Uint8Array([1]);
+const cache = retained<symbol, number, Uint8Array>((handle) => handle.fill(0));
+cache.get(id, 1, () => updated);
+const same = cache.get(id, 2, () => updated.fill(2));
+check(same[0] === 2, "the replacement is still the current handle");
+cache.dispose();
+check(updated[0] === 0, "the last reference releases the handle");

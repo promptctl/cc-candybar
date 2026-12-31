@@ -1,5 +1,6 @@
 /** Retain work by source identity and the revision of its actual inputs.
- * A replacement is created before the previous resource is released. */
+ * Each key owns its resource. A revision may reuse it in place or supply a
+ * replacement before the previous resource is released. */
 export interface Retained<K extends symbol, Revision, Value> {
   get(key: K, revision: Revision, create: () => Value): Value;
   keep(keys: Iterable<K>): void;
@@ -45,7 +46,7 @@ export function retained<K extends symbol, Revision, Value>(
       const current = entries.get(key);
       const replacement = { revision, value };
       entries.set(key, replacement);
-      if (current) release(current.value);
+      if (current && !Object.is(current.value, value)) release(current.value);
       // Reentrant cleanup can retire or replace the just-created upload.
       if (entries.get(key) !== replacement)
         throw Error("retained resource superseded");

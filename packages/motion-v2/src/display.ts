@@ -82,13 +82,17 @@ export function completedSurface<
       const frame = displayed;
       if (!frame) return { kind: "miss" };
       const at = generation;
+      const { x, y } = desktop;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || at !== generation)
+        return { kind: "miss" };
       const { mapping } = frame;
       const pixel = {
         frame: view,
-        x: (desktop.x - mapping.x) * mapping.scale,
-        y: (desktop.y - mapping.y) * mapping.scale,
+        x: (x - mapping.x) * mapping.scale,
+        y: (y - mapping.y) * mapping.scale,
       };
-      if (at !== generation) return { kind: "miss" };
+      if (!Number.isFinite(pixel.x) || !Number.isFinite(pixel.y))
+        return { kind: "miss" };
       return resolve(
         frame,
         pixel,

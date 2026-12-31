@@ -111,7 +111,7 @@ function controls() {
       command: displayAction(world, refs[n]!, start)!,
     }));
   }
-  function fire(command: DisplayedAction<typeof scope>) {
+  function fire(command: Pick<DisplayedAction<typeof scope>, "activate">) {
     check(
       command.activate(world, () => undefined).kind === "completed",
       "displayed action refused",
@@ -233,7 +233,6 @@ function fit(source: PlacementSource, counts: Work): CellLayout {
   );
 }
 interface BoardInk {
-  readonly source: PlacementSource;
   readonly layout: CellLayout;
   readonly runs: ReadonlyArray<
     PlacementSource["runs"][number] & {
@@ -264,7 +263,7 @@ function fitted(source: PlacementSource, counts: Work): BoardInk {
         }));
       }),
   }));
-  return { source, layout, runs };
+  return { layout, runs };
 }
 
 function refit(
@@ -287,7 +286,6 @@ function refit(
   return result.fit;
 }
 
-type Raster = RasterInk;
 // Independent edge test for the uncached reference.
 function inside(p: FontPatch, x: number, y: number): boolean {
   const [a, b, c] = p.vertices;
@@ -305,7 +303,7 @@ function raster(
   samples: 1 | 4,
   counts: Work | undefined,
   reference: boolean,
-): Raster {
+): RasterInk {
   const clusters = layout.clusters.filter(
     (c) => c.start >= run.start && c.start < run.end,
   );
@@ -352,7 +350,7 @@ function raster(
   }
   return { x: left, y: top, width, height, pixels };
 }
-function upload(image: Raster, counts: Work): Raster {
+function upload(image: RasterInk, counts: Work): RasterInk {
   const pixels = image.pixels.slice();
   counts.uploadedBytes += pixels.byteLength;
   return {
@@ -363,7 +361,7 @@ function upload(image: Raster, counts: Work): Raster {
     pixels,
   };
 }
-function release(image: Raster, counts: Work) {
+function release(image: RasterInk, counts: Work) {
   image.pixels.fill(0);
   counts.releases++;
 }
@@ -371,12 +369,10 @@ function blit(
   target: Uint8Array,
   width: number,
   height: number,
-  image: Raster,
+  image: RasterInk,
   x: number,
   y: number,
-  counts: Work | undefined,
 ) {
-  if (counts) counts.batches++;
   for (let iy = 0; iy < image.height; iy++) {
     const ty = y + image.y + iy;
     if (ty < 0 || ty >= height) continue;
@@ -393,14 +389,12 @@ function blit(
 function blitPrint(
   target: Uint8Array,
   width: number,
-  image: Raster,
+  image: RasterInk,
   plateX: number,
   plateY: number,
   x: number,
   y: number,
-  counts: Work | undefined,
 ) {
-  if (counts) counts.batches++;
   for (let iy = 0; iy < image.height && y + iy < 30; iy++)
     for (let ix = 0; ix < image.width && x + ix < 90; ix++) {
       const alpha = image.pixels[iy * image.width + ix]!;
@@ -427,7 +421,7 @@ interface Draw {
 function boardView(counts: Work) {
   const view = Symbol("board window");
   const surface = rasterSurface<typeof view, typeof scope>(view);
-  const cache = retained<symbol, string, Raster>((image) =>
+  const cache = retained<symbol, string, RasterInk>((image) =>
     release(image, counts),
   );
   function submit({ board, scroll, samples, left = 0, tints }: Draw) {
@@ -470,7 +464,6 @@ function boardView(counts: Work) {
           raster(p.ink.layout, run, tint, samples, undefined, true),
           x,
           y,
-          undefined,
         );
       }
     }
@@ -660,7 +653,47 @@ export function runRetainedBoard() {
   expect(1.3, 2.4, lower);
   const wrap = delta(counts, beforeWrap);
   check(wrap.rebuilt === 1 && wrap.fits === 1, "single wrap");
+  // Fit again without any retained readings. This oracle follows individual
+  // triangles from the font in paint order, without a target or layer lookup.
+  const fullStart = { ...counts };
+  const fresh = rows.map((source) => ({
+    x: source.column * 2,
+    y: source.row * 2,
+    layout: fit(source, counts),
+  }));
+  const fullRefit = delta(counts, fullStart);
+  check(
+    fullRefit.fits === 112 && fullRefit.shapedRuns === 473,
+    "full refit control",
+  );
+  function reference(x: number, y: number, inset: number) {
+    if (x < inset || x >= width || y < 0 || y >= height) return;
+    let found: symbol | undefined;
+    for (const row of fresh)
+      for (const cluster of row.layout.clusters)
+        if (
+          cluster.patches.some((patch) => inside(patch, x - row.x, y - row.y))
+        )
+          found = cluster.action;
+    return found;
+  }
+  function compare(x: number, y: number, inset = 0) {
+    const hit = fast.surface.pick({ x, y });
+    const expected = reference(x, y, inset);
+    check(
+      expected === undefined
+        ? hit.kind === "miss"
+        : hit.kind === "surface" && hit.id === expected,
+      "fresh fit pick",
+    );
+  }
+  for (const cluster of fresh[0]!.layout.clusters)
+    compare(cluster.column * 2 + 0.3, cluster.row * 2 + 0.4);
+  compare(0.9, 2.4);
+  compare(1.3, 2.4);
   check(fast.draw(scene(0, 4, 1))[2 * width] === 0, "clipped foreground");
+  compare(0.3, 2.4, 1);
+  compare(1.3, 2.4, 1);
   expect(0.3, 2.4, undefined);
   expect(1.3, 2.4, lower);
   const beforeAll = { ...counts };
@@ -703,13 +736,6 @@ export function runRetainedBoard() {
   fast.dispose();
   commands.dispose();
 
-  const fullStart = { ...counts };
-  for (const row of rows) fit(row, counts);
-  const fullRefit = delta(counts, fullStart);
-  check(
-    fullRefit.fits === 112 && fullRefit.shapedRuns === 473,
-    "full refit control",
-  );
   return {
     fullFit,
     cold,
@@ -764,7 +790,7 @@ function rasterPrint(
   samples: 1 | 4,
   counts: Work | undefined,
   reference: boolean,
-): Raster {
+): RasterInk {
   const width = 3,
     height = 2;
   const pixels = new Uint8Array(width * height);
@@ -810,7 +836,7 @@ export function runPrintedPlates() {
     visiblePlates: number,
   ) {
     const counts = work();
-    const cache = retained<symbol, number, Raster>((image) =>
+    const cache = retained<symbol, number, RasterInk>((image) =>
       release(image, counts),
     );
     const width = 6 * 92,
@@ -856,7 +882,6 @@ export function runPrintedPlates() {
             py,
             patch.x,
             patch.y,
-            undefined,
           );
         }
       const frame = rasterPicture(view, mapping, { width, height }, layers);

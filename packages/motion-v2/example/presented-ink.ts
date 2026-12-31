@@ -1,3 +1,4 @@
+import "./raster-input.js";
 import "./retained-lifetime.js";
 import {
   fadeAt,

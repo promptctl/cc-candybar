@@ -8,6 +8,7 @@ import {
   type HitRule,
 } from "./display.js";
 import type { DestinationPoint } from "./refit.js";
+import { translate } from "./planar.js";
 import { covers, type Region } from "./region.js";
 import type { InkBounds } from "./terminal.js";
 
@@ -101,6 +102,7 @@ export function rasterPicture<V extends symbol, W extends symbol>(
     const blend = layer.blend;
     if (
       ![x, y, dx, dy, cx, cy].every(Number.isSafeInteger) ||
+      !(pixels instanceof Uint8Array) ||
       pixels.length !== w * h ||
       (blend !== "replace nonzero" && blend !== "over")
     )
@@ -126,6 +128,8 @@ export function rasterPicture<V extends symbol, W extends symbol>(
     }
     const targets: Array<RasterTarget<W>> = [];
     for (const { id, region, rule } of layer.targets) {
+      if (typeof id !== "symbol")
+        throw RangeError("expected a raster target id");
       const choice = captureRule(rule);
       if (choice.kind !== "pass")
         targets.push(Object.freeze({ id, region, rule: choice }));
@@ -183,11 +187,7 @@ export function rasterSurface<V extends symbol, W extends symbol>(view: V) {
           continue;
         for (let n = layer.targets.length - 1; n >= 0; n--) {
           const { id, region, rule } = layer.targets[n]!;
-          const local = {
-            frame: region.representation,
-            x: x - layer.x,
-            y: y - layer.y,
-          };
+          const local = translate(region.representation, { x, y }, layer, -1);
           if (!covers(region, local)) continue;
           if (rule.kind === "block") return { kind: "blocked", id, local };
           if (rule.kind === "surface")
