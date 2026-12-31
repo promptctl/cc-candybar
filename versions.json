@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8626df38930c0a470717324435fbaec43ef9c15e",
-      "timestamp": "2026-12-31T06:50:56.713Z",
-      "commits": [
-        {
-          "sha": "8626df38930c0a470717324435fbaec43ef9c15e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T06:45:31Z",
-          "message": "chore(release): set `package.json` to 1.439.0\n\n## [1.439.0](https://github.com/promptctl/cc-candybar/compare/v1.438.0...v1.439.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure finite beam paths through placed material ([#1430](https://github.com/promptctl/cc-candybar/issues/1430)) ([bfd7dff](https://github.com/promptctl/cc-candybar/commit/bfd7dffecb9a5831a02cc035663d882209972dd8))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1431",
       "ref": "refs/pull/1431/merge",
-      "sha": "4e1fc83dfe7723f4894daa7ebc0c02d04b47ac0e",
-      "timestamp": "2026-12-31T06:46:36.249Z",
+      "sha": "be156a75f9007fe1dfbc9558560f4cb080f4eda6",
+      "timestamp": "2026-12-31T06:51:30.686Z",
       "commits": [
         {
-          "sha": "4e1fc83dfe7723f4894daa7ebc0c02d04b47ac0e",
+          "sha": "be156a75f9007fe1dfbc9558560f4cb080f4eda6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:39:24Z",
-          "message": "Merge 5563dbaee7c44b5de9ad099a0a96bced68edc909 into bfd7dffecb9a5831a02cc035663d882209972dd8\n"
+          "timestamp": "2026-12-31T06:46:57Z",
+          "message": "Merge c018439e1e87a229ba82db5867436ef556ab286e into 8626df38930c0a470717324435fbaec43ef9c15e\n"
+        },
+        {
+          "sha": "c018439e1e87a229ba82db5867436ef556ab286e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:46:44-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-cells\n"
         },
         {
           "sha": "5563dbaee7c44b5de9ad099a0a96bced68edc909",
@@ -77,6 +69,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T23:27:13-07:00",
           "message": "feat(motion): fit shaped ink to terminal cells\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8626df38930c0a470717324435fbaec43ef9c15e",
+      "timestamp": "2026-12-31T06:50:56.713Z",
+      "commits": [
+        {
+          "sha": "8626df38930c0a470717324435fbaec43ef9c15e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T06:45:31Z",
+          "message": "chore(release): set `package.json` to 1.439.0\n\n## [1.439.0](https://github.com/promptctl/cc-candybar/compare/v1.438.0...v1.439.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure finite beam paths through placed material ([#1430](https://github.com/promptctl/cc-candybar/issues/1430)) ([bfd7dff](https://github.com/promptctl/cc-candybar/commit/bfd7dffecb9a5831a02cc035663d882209972dd8))\n"
         }
       ]
     },
