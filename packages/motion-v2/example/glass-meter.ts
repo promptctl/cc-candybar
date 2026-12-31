@@ -10,15 +10,18 @@ import {
   type Placement,
   type Quantity,
 } from "@promptctl/candymotion";
+import {
+  clear,
+  amber,
+  blue,
+  bands,
+  recordRows,
+  packedRows,
+  captureBands,
+} from "./filter-bands.js";
 import { step } from "./drive.js";
 import { pane } from "./glasswing-pane.js";
-import {
-  crossings,
-  passage,
-  place,
-  type Caster,
-  type Medium,
-} from "./glass-path.js";
+import { crossings, passage, place, type Caster } from "./glass-path.js";
 import { closeTo } from "./light-probe.js";
 import { result } from "./result.js";
 import { tick } from "./source-field.js";
@@ -29,6 +32,15 @@ function check(ok: unknown, reason: string): asserts ok {
 }
 
 const half = Math.LN2 / 0.01;
+const rates = { [clear]: 0, [amber]: half, [blue]: 2 * half };
+const tint = captureBands(recordRows(rates));
+const darker = captureBands(
+  packedRows([blue, clear, amber], {
+    [clear]: 0,
+    [amber]: 2 * half,
+    [blue]: 4 * half,
+  }),
+);
 const screen = Symbol("brass");
 const a = Symbol("glass"),
   b = Symbol("glass");
@@ -67,28 +79,14 @@ function readPath(
   light: IncidentLight,
   path: IncidentLight["paths"][number],
   casters: Iterable<Caster>,
-  strength = half,
 ) {
   const hits = crossings(path, light.at, casters);
-  const bands = [0, strength, 2 * strength].map((rate) =>
-    passage(
-      path.normal,
-      hits,
-      (id): Medium =>
-        id === screen
-          ? { kind: "opaque" }
-          : { kind: "glass", absorption: { unit: "1/m", value: rate } },
-    ),
-  );
-  return { source: light.source, path, hits, bands };
+  const readings = bands.map((band) => passage(path.normal, hits, band));
+  return { source: light.source, path, hits, bands: readings };
 }
-function gauge(
-  light: IncidentLight,
-  casters: Iterable<Caster>,
-  strength = half,
-) {
+function gauge(light: IncidentLight, casters: Iterable<Caster>) {
   check(light.paths.length === 1, "expected one gauge beam");
-  return readPath(light, light.paths[0]!, casters, strength);
+  return readPath(light, light.paths[0]!, casters);
 }
 type Reading = ReturnType<typeof gauge>;
 function expect(
@@ -109,8 +107,8 @@ function expect(
 
 const pose = { x: 0, y: 0, angle: 0 };
 for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
-  const glass = place(sheet, placed);
-  const layer = place(insert, placed);
+  const glass = place(sheet, placed, tint);
+  const layer = place(insert, placed, darker);
   const stripLight = sampleField(
     incidentLight({
       kind: "strip",
@@ -139,7 +137,7 @@ for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
   }
   for (const reverse of [false, true]) {
     const light = reverse ? illumination(placed, 5, -1) : illumination(placed);
-    expect(gauge(light, [place(left, placed)]), [8, 4, 2], a);
+    expect(gauge(light, [place(left, placed, tint)]), [8, 4, 2], a);
     const double = gauge(light, [glass]);
     expect(double, [8, 2, 0.5], a, a);
     for (const hit of double.hits) {
@@ -147,7 +145,7 @@ for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
       closeTo(hit.distance.value, 0.01, 1e-14);
     }
     expect(
-      gauge(light, [place(right, placed), place(left, placed)]),
+      gauge(light, [place(right, placed, tint), place(left, placed, tint)]),
       [8, 2, 0.5],
       ...(reverse ? [b, a] : [a, b]),
     );
@@ -156,13 +154,13 @@ for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
       [glass, layer],
     ]) {
       const interleaved = gauge(light, layers);
-      expect(interleaved, [8, 1, 0.125], a, b, a);
+      expect(interleaved, [8, 0.5, 0.03125], a, b, a);
       const steps = interleaved.bands[1]!.steps;
-      for (const [i, value] of [4, 2, 1].entries())
+      for (const [i, value] of [4, 1, 0.5].entries())
         closeTo(steps[i]!.emerging.value, value, 1e-12);
     }
     for (const blade of [front, back]) {
-      const blocked = gauge(light, [glass, place(blade, placed)]);
+      const blocked = gauge(light, [glass, place(blade, placed, "opaque")]);
       const first = (blade === front) !== reverse;
       expect(blocked, [0, 0, 0], ...(first ? [screen, a, a] : [a, a, screen]));
       closeTo(blocked.bands[1]!.steps[0]!.emerging.value, first ? 0 : 4, 1e-12);
@@ -170,14 +168,24 @@ for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
   }
 }
 
-let refused = false;
-try {
-  gauge(illumination(pose), [place(sheet, pose)], -1);
-} catch (e) {
-  if (!(e instanceof RangeError)) throw e;
-  refused = true;
+function refuses(run: () => unknown) {
+  try {
+    run();
+  } catch (e) {
+    if (e instanceof RangeError) return;
+    throw e;
+  }
+  throw Error("invalid filter accepted");
 }
-check(refused, "negative absorption accepted");
+refuses(() => captureBands(recordRows({ ...rates, [amber]: -1 })));
+const first = place(left, pose, tint);
+refuses(() => gauge(illumination(pose), [first, first]));
+// The identical brass outline can carry a glass prescription instead.
+expect(
+  gauge(illumination(pose), [place(front, pose, tint)]),
+  [8, 8 * 2 ** -0.25, 8 * 2 ** -0.5],
+  screen,
+);
 
 // The same brass blade has independent visibility in two cameras.
 const px = (value: number): Quantity<"px"> => ({ unit: "px", value });
@@ -188,8 +196,8 @@ const casting = result(world.install({ id: screen, initial: true }));
 const primary = result(world.install({ id: source, initial: true }));
 const start = result(world.install({ id: Symbol("origin"), initial: -1 }));
 const observations: Reading[] = [];
-const glass = place(sheet, pose);
-const opaque = place(front, pose);
+const glass = place(sheet, pose, tint);
+const opaque = place(front, pose, "opaque");
 let tests = 0;
 const counted =
   (cast: Caster): Caster =>

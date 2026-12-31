@@ -7,6 +7,19 @@ import {
   type Quantity,
   type Sample,
 } from "@promptctl/candymotion";
+import {
+  clear,
+  amber,
+  blue,
+  bands,
+  recordRows,
+  packedRows,
+  captureBands,
+  type Band,
+  type BandRows,
+  type BandTable,
+  type Rates,
+} from "./filter-bands.js";
 import { result } from "./result.js";
 
 function check(value: unknown, label: string): asserts value {
@@ -77,50 +90,7 @@ power(
 power(transmit(light(Number.MIN_VALUE), path(1), rate(0.7)), 0);
 power(transmit(light(Number.MIN_VALUE), path(1), rate(0.5)), Number.MIN_VALUE);
 
-const clear = Symbol("Printed band");
-const amber = Symbol("Printed band");
-const blue = Symbol("Printed band");
-const bands = [clear, amber, blue] as const;
-type Band = (typeof bands)[number];
-type Rates = Readonly<Record<Band, number>>;
-interface BandRows {
-  absorption(band: Band): Quantity<"1/m">;
-}
 const originalRates: Rates = { [clear]: 0, [amber]: half, [blue]: 2 * half };
-function recordRows(values: Rates): BandRows {
-  const copy = { ...values };
-  return { absorption: (band) => rate(copy[band]) };
-}
-function packedRows(order: readonly Band[], values: Rates): BandRows {
-  const slots = new Map(order.map((band, i) => [band, i]));
-  const numbers = Float64Array.from(order, (band) => values[band]);
-  const row = { unit: "1/m" as const, value: 0 };
-  return {
-    absorption(band) {
-      const i = slots.get(band);
-      check(i !== undefined, "missing packed band");
-      const value = numbers[i];
-      check(value !== undefined, "missing packed coefficient");
-      row.value = value;
-      return row;
-    },
-  };
-}
-type BandTable = Readonly<Record<Band, Quantity<"1/m">>>;
-function captureBands(source: BandRows): BandTable {
-  function take(band: Band) {
-    const { unit, value } = source.absorption(band);
-    if (unit !== "1/m" || !Number.isFinite(value) || value < 0)
-      throw RangeError("expected a finite nonnegative coefficient in 1/m");
-    return Object.freeze({ unit, value });
-  }
-  return Object.freeze({
-    [clear]: take(clear),
-    [amber]: take(amber),
-    [blue]: take(blue),
-  });
-}
-
 function coating(initial: BandRows): Location<BandTable, BandRows> {
   let accepted = captureBands(initial);
   return {
@@ -354,9 +324,11 @@ check(
 result(world.dispose());
 power(saved.result.emerging, 4);
 
-if (false) {
+refuses(() => {
   // @ts-expect-error Presentation gain cannot supply the interior irradiance.
   transmit({ unit: "stops", value: 2 }, one, stain);
+});
+refuses(() => {
   // @ts-expect-error An absent path is a different input from zero metres.
   transmit(beam, undefined, stain);
-}
+});
