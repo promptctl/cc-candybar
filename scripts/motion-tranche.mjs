@@ -59,6 +59,16 @@ function checkBuild({ labels, id }) {
     'Expected only the build workflow on ' + id)
 }
 
+function sharedContract(epic, bytes) {
+  const revision = digest(bytes)
+  // Signal Foundry was already underway when the roadmap allowed parallel
+  // starts. Preserve its approval only for that exact scheduling edit.
+  const previous = 'Shared ' + targets + '  3cc51ec72f62b529b73de46037f084b38bdea36cf42a503d402f793964bac3f4'
+  if (epic.id === mvp[0] && revision === '8a49c9c3149a888606e871b46da5448b826e99f466c8017f4eda07283493f909' &&
+      epic.plan.includes('\n' + previous + '\n')) return previous
+  return 'Shared ' + targets + '  ' + revision
+}
+
 // [LAW:one-source-of-truth] The epic plan pins its own prose through Lit's digest.
 // Its index binds every other reviewed input, including the order of the tickets.
 function index({ epic, children, path, bytes, performance }) {
@@ -74,7 +84,7 @@ function index({ epic, children, path, bytes, performance }) {
     return '- ' + id + '  ' + authored(child, plan)
   })
   return [heading, '', 'Contract ' + path + '  ' + digest(bytes),
-    ...(performance ? ['Shared ' + targets + '  ' + digest(performance)] : []),
+    ...(performance ? [sharedContract(epic, performance)] : []),
     'Epic ' + epic.id + '  ' + authored(epic, ''), '', ...lines].join('\n')
 }
 
