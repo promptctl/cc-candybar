@@ -207,7 +207,8 @@ export function linearCombination<F>(
   return result;
 }
 
-// Apply the complete affine map before rounding a constructed point.
+// Ordinary field samples only need the numeric offset. Material queries
+// may compare two transformed positions after their displayed values agree.
 export function rotatedOffset<F>(
   frame: F,
   origin: Place,
@@ -226,6 +227,16 @@ export function rotatedOffset<F>(
   )
     return { frame, x, y };
 
+  return exactRotatedOffset(frame, origin, point, { cos, sin }, "forward");
+}
+
+export function exactRotatedOffset<F>(
+  frame: F,
+  origin: Place,
+  point: Place,
+  { cos, sin }: { readonly cos: number; readonly sin: number },
+  direction: "forward" | "inverse",
+): Point<F> {
   const [px, py, pz] = coordinates(point);
   const [ox, oy, oz] = coordinates(origin);
   const scale = common(pz, oz);
@@ -234,6 +245,15 @@ export function rotatedOffset<F>(
   const u = px * pointFactor - ox * originFactor;
   const v = py * pointFactor - oy * originFactor;
   const [c, s, axesScale] = components(cos, sin);
+  // The represented sine and cosine need not have unit length. Invert
+  // the same basis so an endpoint on the rim stays on the rim.
+  if (direction === "inverse")
+    return constructed(
+      frame,
+      (u * c + v * s) * axesScale,
+      (v * c - u * s) * axesScale,
+      scale * (c * c + s * s),
+    );
   return constructed(frame, u * c - v * s, u * s + v * c, scale * axesScale);
 }
 
