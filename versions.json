@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1437",
-      "ref": "refs/pull/1437/merge",
-      "sha": "c8d40c4d7d11eed2e0da0e625419f490d143c651",
-      "timestamp": "2026-12-31T08:30:07.501Z",
-      "commits": [
-        {
-          "sha": "c8d40c4d7d11eed2e0da0e625419f490d143c651",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T08:25:15Z",
-          "message": "Merge 7826ed8ffa2f020a7ca92f44b72b8232dd78ac06 into a9221b47c668116295f7b3c801517e8543a92475\n"
-        },
-        {
-          "sha": "7826ed8ffa2f020a7ca92f44b72b8232dd78ac06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:25:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-picking\n"
-        },
-        {
-          "sha": "fd477d7bb342c412bf7f122cfa8347dd1213d2f4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:23:22-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-picking\n"
-        },
-        {
-          "sha": "a2dc2c02c3d970904f90a2a16d67c45e6947431b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:17:06-07:00",
-          "message": "fix(motion): invalidate lost surface hits and capture camera\n"
-        },
-        {
-          "sha": "a4ba11a40592388de0e81295e76a2dcf839ae8fc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:13:01-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-picking\n"
-        },
-        {
-          "sha": "b9cddc17054e33968e61349be70c5a97cd7f712a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:12:44-07:00",
-          "message": "refactor(motion): require captured pictures for submission\n"
-        },
-        {
-          "sha": "8e98c78a1ce5f02140e20399cf28972a71f277fa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:12:04-07:00",
-          "message": "test(motion): retain submitted picture transforms\n"
-        },
-        {
-          "sha": "27b383ecb6c510abf0125b2e6704c96ed7a44929",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:11:11-07:00",
-          "message": "feat(motion): resolve displayed hits to live admissions\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a9221b47c668116295f7b3c801517e8543a92475",
-      "timestamp": "2026-12-31T08:28:36.678Z",
+      "sha": "37f3c7db22d88410e182f8e5a7c1ba6004ddbabc",
+      "timestamp": "2026-12-31T08:37:02.232Z",
       "commits": [
         {
-          "sha": "a9221b47c668116295f7b3c801517e8543a92475",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T08:24:40Z",
-          "message": "chore(release): set `package.json` to 1.444.0\n\n## [1.444.0](https://github.com/promptctl/cc-candybar/compare/v1.443.0...v1.444.0) (2026-12-31)\n\n### Features\n\n* **motion:** follow directional reflections on surviving print ([#1436](https://github.com/promptctl/cc-candybar/issues/1436)) ([09ee9de](https://github.com/promptctl/cc-candybar/commit/09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec))\n"
+          "sha": "37f3c7db22d88410e182f8e5a7c1ba6004ddbabc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:33:21-07:00",
+          "message": "feat(motion): resolve displayed hits to live admissions (#1437)\n\n* feat(motion): resolve displayed hits to live admissions\n\n* test(motion): retain submitted picture transforms\n\n* refactor(motion): require captured pictures for submission\n\n* fix(motion): invalidate lost surface hits and capture camera"
         }
       ]
     },
