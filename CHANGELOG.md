@@ -1,3 +1,9 @@
+## [1.443.0](https://github.com/promptctl/cc-candybar/compare/v1.442.0...v1.443.0) (2026-12-31)
+
+### Features
+
+* **motion:** refit surviving ink placements ([#1435](https://github.com/promptctl/cc-candybar/issues/1435)) ([39136cf](https://github.com/promptctl/cc-candybar/commit/39136cf042584b9049585144d68decdd5120822c))
+
 ## [1.442.0](https://github.com/promptctl/cc-candybar/compare/v1.441.0...v1.442.0) (2026-12-31)
 
 ### Features
