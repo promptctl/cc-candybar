@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1429",
+      "ref": "refs/pull/1429/merge",
+      "sha": "30b4eed234fe3f505d9eb0f782197aab5da1543e",
+      "timestamp": "2026-12-31T05:58:42.053Z",
+      "commits": [
+        {
+          "sha": "30b4eed234fe3f505d9eb0f782197aab5da1543e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:53:37-07:00",
+          "message": "Merge 692c85bcb4789d48f2167f062045c3eeac3ca495 into 2fe3af21e7625127b93cab24bbc7224574d86add\n"
+        },
+        {
+          "sha": "692c85bcb4789d48f2167f062045c3eeac3ca495",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:52:27-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-pattern\n"
+        },
+        {
+          "sha": "825ee2870a1cb25a79fe81d5f718647b8590df4d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:52:03-07:00",
+          "message": "refactor(motion): preserve stripe phase at distant origins\n"
+        },
+        {
+          "sha": "fd4752766443d88cdbc404fea267f61f8a7330a5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:50:29-07:00",
+          "message": "refactor(motion): validate stripe coordinates before arithmetic\n"
+        },
+        {
+          "sha": "03023a551b2973898df4fb97dd369f93bc540251",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:50:03-07:00",
+          "message": "feat(motion): anchor repeating stripes in a chosen frame\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1428",
       "ref": "refs/pull/1428/merge",
       "sha": "7f6682bb77d0a675c087745893c52934dac87771",
