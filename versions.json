@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1421",
+      "ref": "refs/pull/1421/merge",
+      "sha": "e7305d549e540938f49a8796e461b399ea35d4fb",
+      "timestamp": "2026-12-31T02:42:55.051Z",
+      "commits": [
+        {
+          "sha": "e7305d549e540938f49a8796e461b399ea35d4fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T19:38:49-07:00",
+          "message": "Merge 0b4438a3ab5707d479b89b4d3ed972fe0836ecc5 into 3a57ab2791483d959f0c4f24a80effe69f1b9e65\n"
+        },
+        {
+          "sha": "0b4438a3ab5707d479b89b4d3ed972fe0836ecc5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T19:38:25-07:00",
+          "message": "fix(site): consolidate CandyMotion study navigation\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "3a57ab2791483d959f0c4f24a80effe69f1b9e65",
