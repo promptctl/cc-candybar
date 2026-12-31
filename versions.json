@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1448",
+      "ref": "refs/pull/1448/merge",
+      "sha": "68da874c61506f2f7337b5a33b4b58a647face0b",
+      "timestamp": "2026-12-31T13:40:07.676Z",
+      "commits": [
+        {
+          "sha": "68da874c61506f2f7337b5a33b4b58a647face0b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T13:34:15Z",
+          "message": "Merge 7aef56e5dc015defc1bf46d4996efcdc64ab446d into 586ea1fa1e32c49f133ad4bfa3e56458010d302c\n"
+        },
+        {
+          "sha": "7aef56e5dc015defc1bf46d4996efcdc64ab446d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:33:44-07:00",
+          "message": "Merge commit '586ea1fa1e32c49f133ad4bfa3e56458010d302c' into fix/signal-refit-publication\n"
+        },
+        {
+          "sha": "ac7fd34a72b3260bdd38898a5a8819ab255dcbd0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:27:38-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into work-qni\n"
+        },
+        {
+          "sha": "12781558d806ffaa67327494bedfe1a07ba71088",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:17:05-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-refit-publication\n"
+        },
+        {
+          "sha": "5c80bcce9aa5f5494f9fcf498e6f2e77822aaa87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:05:08-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-refit-publication\n"
+        },
+        {
+          "sha": "b53cea2d93110dad5c9a058c2a2085105548ab62",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:05:08-07:00",
+          "message": "test(motion-v2): keep retirement through failed refit recovery\n"
+        },
+        {
+          "sha": "7c84c9ad7c189557d1b217ab269ad6d43eff409d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:03:13-07:00",
+          "message": "docs(motion-v2): distinguish live refit ownership from snapshots\n"
+        },
+        {
+          "sha": "d3b9d0a7e6cdbea9e337e8ee9431eb11eb64073c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:00:56-07:00",
+          "message": "fix(motion-v2): guard live refit publication after capture\n"
+        },
+        {
+          "sha": "6e365ad08482efd03de96f75375e6d9813b6af14",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:50:49-07:00",
+          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "586ea1fa1e32c49f133ad4bfa3e56458010d302c",
@@ -193,70 +264,6 @@
         },
         {
           "sha": "1f28ad7f28c3facb9b6f5a2d9f91f69eff13ae69",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:50:49-07:00",
-          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1448",
-      "ref": "refs/pull/1448/merge",
-      "sha": "f517d48a430c61e7d29164981b36b29c03d0aaed",
-      "timestamp": "2026-12-31T13:32:54.671Z",
-      "commits": [
-        {
-          "sha": "f517d48a430c61e7d29164981b36b29c03d0aaed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T13:28:31Z",
-          "message": "Merge ac7fd34a72b3260bdd38898a5a8819ab255dcbd0 into b108768b535e522ecceac515bda413c7e4f75b87\n"
-        },
-        {
-          "sha": "ac7fd34a72b3260bdd38898a5a8819ab255dcbd0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:27:38-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into work-qni\n"
-        },
-        {
-          "sha": "12781558d806ffaa67327494bedfe1a07ba71088",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:17:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-refit-publication\n"
-        },
-        {
-          "sha": "5c80bcce9aa5f5494f9fcf498e6f2e77822aaa87",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:05:08-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-refit-publication\n"
-        },
-        {
-          "sha": "b53cea2d93110dad5c9a058c2a2085105548ab62",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:05:08-07:00",
-          "message": "test(motion-v2): keep retirement through failed refit recovery\n"
-        },
-        {
-          "sha": "7c84c9ad7c189557d1b217ab269ad6d43eff409d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:03:13-07:00",
-          "message": "docs(motion-v2): distinguish live refit ownership from snapshots\n"
-        },
-        {
-          "sha": "d3b9d0a7e6cdbea9e337e8ee9431eb11eb64073c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:00:56-07:00",
-          "message": "fix(motion-v2): guard live refit publication after capture\n"
-        },
-        {
-          "sha": "6e365ad08482efd03de96f75375e6d9813b6af14",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:50:49-07:00",
