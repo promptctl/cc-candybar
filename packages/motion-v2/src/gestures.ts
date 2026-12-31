@@ -1,5 +1,8 @@
 import {
+  captureFace,
+  capturePoint,
   captureSurfacePoint,
+  sameSurfacePoint,
   type Matches,
   type SurfacePoint,
 } from "./geometry.js";
@@ -44,20 +47,58 @@ export interface Gestures<R extends symbol, Grip> {
   removeView(view: symbol): ReadonlyArray<GestureEnd<Grip>>;
 }
 
+const endReasons: ReadonlySet<GestureEndReason> = new Set([
+  "up",
+  "capture lost",
+  "view removed",
+  "unmapped",
+]);
+
+function freezeAnchor<R extends symbol>(
+  point: SurfacePoint<R>,
+): SurfacePoint<R> {
+  Object.freeze(point.face);
+  Object.freeze(point.local);
+  return Object.freeze(point);
+}
+
+// [LAW:single-enforcer] Capture each borrowed candidate once so selection
+// never re-reads mutable getters or resolves ambiguous local marks by order.
+function selectMatch<R extends symbol>(
+  matches: Matches<SurfacePoint<R>>,
+  side: symbol | undefined,
+): SurfacePoint<R> | undefined {
+  if (!matches || typeof matches !== "object")
+    throw RangeError("invalid correspondence match");
+  const kind = matches.kind;
+  if (kind === "missing") return undefined;
+  if (kind === "unique")
+    return freezeAnchor(captureSurfacePoint(matches.value));
+  if (kind !== "shared") throw RangeError("invalid correspondence match");
+  if (side === undefined) return undefined;
+  let selected: SurfacePoint<R> | undefined;
+  for (const choice of matches.choices) {
+    const face = captureFace<R>(choice.face);
+    if (face.id !== side) continue;
+    const candidate = freezeAnchor({
+      face,
+      local: capturePoint(face.representation, choice.local),
+    });
+    if (!selected) selected = candidate;
+    else if (!sameSurfacePoint(selected, candidate)) return undefined;
+  }
+  return selected;
+}
+
 /** Pointer capture and physical connections have independent lifetimes.
  * Ending a gesture returns the connection to be released in a world edit. */
 export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
   const held = new Map<GestureId, Held<R, Grip>>();
-  function capture(at: SurfacePoint<R>): SurfacePoint<R> {
-    const point = captureSurfacePoint(at);
-    Object.freeze(point.face);
-    Object.freeze(point.local);
-    return Object.freeze(point);
-  }
   function end(
     id: GestureId,
     reason: GestureEndReason,
   ): GestureEnd<Grip> | undefined {
+    if (!endReasons.has(reason)) throw RangeError("invalid gesture end reason");
     const item = held.get(id);
     if (!item) return;
     held.delete(id);
@@ -70,13 +111,18 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
   }
   return {
     begin(view: symbol, pointer: number, at: SurfacePoint<R>, grip?: Grip) {
-      const anchor = capture(at);
+      // [LAW:parse-dont-validate] Reject malformed view and pointer IDs before reading or storing capture.
+      if (typeof view !== "symbol") throw RangeError("expected a view");
+      if (!Number.isSafeInteger(pointer))
+        throw RangeError("expected a safe integer pointer id");
+      const pointerId = pointer === 0 ? 0 : pointer;
+      const anchor = freezeAnchor(captureSurfacePoint(at));
       for (const item of held.values())
-        if (item.view === view && item.pointer === pointer) return undefined;
+        if (item.view === view && item.pointer === pointerId) return undefined;
       const id = Symbol("gesture");
       held.set(id, {
         view,
-        pointer,
+        pointer: pointerId,
         anchor,
         grip,
         moved: false,
@@ -97,24 +143,21 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
       resolve: (at: SurfacePoint<R>) => Matches<SurfacePoint<R>>,
       side?: symbol,
     ) {
+      if (side !== undefined && typeof side !== "symbol")
+        throw RangeError("expected a face id");
       const item = held.get(id);
       if (!item) return undefined;
       const matches = resolve(item.anchor);
       if (held.get(id) !== item) return undefined;
-      const next =
-        matches.kind === "unique"
-          ? matches.value
-          : matches.kind === "shared" && side !== undefined
-            ? matches.choices.find((choice) => choice.face.id === side)
-            : undefined;
-      if (!next) return held.get(id) === item ? end(id, "unmapped") : undefined;
-      const anchor = capture(next);
+      const anchor = selectMatch(matches, side);
       if (held.get(id) !== item) return undefined;
+      if (!anchor) return end(id, "unmapped");
       held.set(id, { ...item, anchor });
       return anchor;
     },
     end,
     removeView(view: symbol) {
+      if (typeof view !== "symbol") throw RangeError("expected a view");
       const ended: Array<GestureEnd<Grip>> = [];
       for (const [id, item] of held)
         if (item.view === view) {
