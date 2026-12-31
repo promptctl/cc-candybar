@@ -49,11 +49,15 @@ async function operate(guide: Guide, width: number) {
     await workspace.show(display);
     await until(`the live ${action} button at ${width} columns`, () => {
       if (state.problem) throw fail(state.problem);
-      // The terminal can publish a map before the panel has presented
-      // the corresponding drawing. Aim only when the visitor can see it.
-      return player.presented.get()?.display === display &&
-        !!panelDocument(links)?.querySelector('main[data-phase="live"] canvas[data-motion-view]') &&
-        controls(action).length > 0 && (!note || panelOf(links).querySelector(".controls")!.textContent!.includes(note));
+      // A wrapped replacement can reserve more terminal rows after its
+      // first paint. Aim when the terminal and panel show that same fit.
+      const doc = panelDocument(links);
+      const bar = doc?.querySelector<HTMLElement>('main[data-phase="live"] .controls');
+      const frame = doc?.defaultView!.frameElement;
+      return player.presented.get()?.display === display && !!bar && !!frame &&
+        frame.checkVisibility({ visibilityProperty: true }) &&
+        links.clientHeight === frame.clientHeight && frame.clientHeight === bar.clientHeight &&
+        controls(action).length > 0 && (!note || bar.textContent!.includes(note));
     });
     return controls(action);
   }

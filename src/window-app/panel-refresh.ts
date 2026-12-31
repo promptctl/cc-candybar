@@ -12,7 +12,7 @@ interface Panel<T extends Sample> {
   closed(): boolean;
   displayed(): T;
   sample(previous: T, at: number): Promise<T>;
-  beforeFrame?(draw: () => void): (() => void) | undefined;
+  beforeFrame?(draw: () => void, next: T): (() => void) | undefined;
   display(next: T): void;
   post(): void;
 }
@@ -22,7 +22,7 @@ interface Panel<T extends Sample> {
 export function panelRefresh<T extends Sample>(panel: Panel<T>) {
   let changes = 0;
   let pending: Promise<void> | undefined;
-  let flush: (() => void) | undefined;
+  let cancelFrame: (() => void) | undefined;
   const owed = () => panel.displayed().at !== changes;
   const stale = () =>
     owed() || (!panel.phase().clock && panel.now() >= panel.displayed().until);
@@ -39,18 +39,18 @@ export function panelRefresh<T extends Sample>(panel: Panel<T>) {
     if (!valid() || !panel.phase().clock || !panel.beforeFrame) return draw();
     const done = Promise.withResolvers<void>();
     const stop = panel.beforeFrame(() => {
-      flush = undefined;
+      cancelFrame = undefined;
       try {
         draw();
         done.resolve();
       } catch (error) {
         done.reject(error);
       }
-    });
+    }, next);
     if (!stop) return draw();
-    flush = () => {
+    cancelFrame = () => {
       stop();
-      flush = undefined;
+      cancelFrame = undefined;
       next.view?.release();
       done.resolve();
     };
@@ -58,7 +58,7 @@ export function panelRefresh<T extends Sample>(panel: Panel<T>) {
   }
 
   function settle() {
-    if (panel.closed() || !panel.phase().clock) flush?.();
+    if (panel.closed() || !panel.phase().clock) cancelFrame?.();
     if (pending || !panel.phase().samples || !stale() || panel.closed()) return;
     pending = panel
       .sample(panel.displayed(), changes)

@@ -190,7 +190,9 @@ export async function switchRenderers(
     if (preview.isConnected || state.activated.length || state.opened.length)
       throw Error("Interrupting the preview did not restore the live bar");
 
-    await select("🍫", ...paths.switch, "switch", "Letters", "✖", "🍫", ...paths.renderer, "renderer");
+    const switchMenu = (choice: "Letters" | "Off") =>
+      ["🍫", ...paths.switch, "switch", choice, "✖", "🍫", ...paths.renderer, "renderer"];
+    await select(...switchMenu("Letters"));
     if (current.display.switchAnimation !== "letters")
       throw Error("The next handoff retained the earlier choice");
     await until("the renderer menu", () => text().includes("juiced statusline"));
@@ -208,7 +210,8 @@ export async function switchRenderers(
       current = await show();
       await until("the panel handoff to " + name, () => {
         if (state.problem) throw Error(state.problem);
-        return switching() && !!panel()?.querySelector("canvas[data-motion-view]");
+        const canvas = panel()?.querySelector<HTMLCanvasElement>("canvas[data-motion-view]");
+        return switching() && !!canvas && readPixels(canvas).data.some(value => value !== 0);
       });
       if (getComputedStyle(rows).clipPath === "none" || !rows.textContent!.includes("❯"))
         throw Error("Expected one drawing below the prompt during the handoff");
@@ -218,7 +221,8 @@ export async function switchRenderers(
         const canvas = surfaceOf(links);
         const visible = { visibilityProperty: true, opacityProperty: true };
         if (!frame.checkVisibility(visible) || !canvas.checkVisibility(visible))
-          throw Error("The terminal write hid the handoff to " + name);
+          throw Error("The terminal write hid the handoff to " + name +
+            " (panel visible " + frame.checkVisibility(visible) + ", drawing visible " + canvas.checkVisibility(visible) + ")");
         return readPixels(canvas).data;
       };
       const start = pixels();
@@ -258,6 +262,23 @@ export async function switchRenderers(
     await ready();
     await clickReading(native(current), count, state.opened);
 
+    // Switching Off releases the borrowed panel as soon as xterm has
+    // the drawing, even while both renderers still allow transitions.
+    await select("✖", ...switchMenu("Off"));
+    await ready();
+    for (const name of ["juiced statusline", "WebKit window"]) {
+      await select(name);
+      await ready();
+      if (current.display.switchAnimation !== "off" || !current.display.transitions ||
+          !!current.cells !== (name === "juiced statusline"))
+        throw Error("Switch Off did not reach " + name + " with transitions enabled");
+      if (current.cells && (frame.checkVisibility() || getComputedStyle(rows).clipPath !== "none"))
+        throw Error("The panel still covered the terminal with Switch Off");
+      await clickReading(native(current), count, state.opened);
+    }
+
+    await select("✖", ...switchMenu("Letters"));
+    await ready();
     await select("Oslo", "juiced statusline");
     if (!current.cells || current.display.transitions || switching() || stage())
       throw Error("Disabled transitions must hand over directly");

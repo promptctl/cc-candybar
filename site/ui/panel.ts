@@ -104,7 +104,7 @@ export function embedPanel(frame: HTMLIFrameElement, player: Player) {
   }
 
   function terminalPress(event: Press) {
-    if (!surface?.current() || event.revision !== revision) return;
+    if (pick || !surface?.current() || event.revision !== revision) return;
     const cell = atRun(surface.display.lines, event.at);
     const link = cell?.link && terminalLink(cell.link, event);
     if (link) player.follow(surface, link);
@@ -143,7 +143,7 @@ export function embedPanel(frame: HTMLIFrameElement, player: Player) {
         async view(_, pointer) {
           lifetime.throwIfAborted();
           const display = surface!.display;
-          return localView(display.window!, pointer, pick, frame => {
+          return localView(display.window!, pointer, pick && (selection => pick?.(selection)), frame => {
             if (display.current()) player.presented.show({ display, frame });
           });
         },
@@ -164,7 +164,9 @@ export function embedPanel(frame: HTMLIFrameElement, player: Player) {
           size();
           break;
         case "panelActivate": {
-          if (!surface?.current() || lifetime.aborted) return;
+          // Inspect takes over immediately, even if a hover refit is
+          // waiting for the next display frame with the old controls.
+          if (pick || !surface?.current() || lifetime.aborted) return;
           const link = web.link(event.target);
           const lines = player.presented.get()?.frame.lines ?? surface.display.lines;
           const match = lines.flat().find(cell => cell.link?.url === link.url);
@@ -204,7 +206,10 @@ export function embedPanel(frame: HTMLIFrameElement, player: Player) {
     attached?.panel.update({ ...attached.source, kind: "panelExposure", exposed: !document.hidden && !frame.hidden });
   }
   function escape(event: KeyboardEvent) {
-    if (event.key === "Escape") window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    if (event.key !== "Escape") return;
+    const modal = frame.closest<HTMLDialogElement>("dialog:modal");
+    if (modal) modal.requestClose();
+    else window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   }
   const events = new AbortController();
   frame.contentWindow!.addEventListener("keydown", escape, { signal: events.signal });
@@ -216,6 +221,8 @@ export function embedPanel(frame: HTMLIFrameElement, player: Player) {
   return {
     present(next: BarSurface | null, picker: PickReading, rate: number) {
       speed.show(rate);
+      const modeChanged = !!pick !== !!picker;
+      pick = picker;
       if (!next?.current()) {
         // A partial terminal write withdraws input, but the panel still
         // needs its last viewport for any drawing already in flight.
@@ -225,14 +232,13 @@ export function embedPanel(frame: HTMLIFrameElement, player: Player) {
       frame.style.removeProperty("visibility");
       const { display } = next;
       const { window: web, lifetime } = display;
-      const changed = surface?.display !== display || !!pick !== !!picker;
+      const changed = surface?.display !== display || modeChanged;
       if (watching !== lifetime) {
         watching?.removeEventListener("abort", leaving);
         watching = lifetime;
         lifetime.addEventListener("abort", leaving, { once: true });
       }
       surface = next;
-      pick = picker;
       const from = outgoing?.destination === lifetime && display.transitions ? outgoing : undefined;
       outgoing = undefined;
       if (!web) {

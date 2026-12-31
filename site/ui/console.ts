@@ -57,6 +57,41 @@ function setTheme(terminal: Terminal, light: boolean) {
     terminal.options.theme = { ...terminal.options.theme, ...theme };
 }
 
+function renderedGrid(terminal: Terminal, grid: HTMLElement, viewport: Viewport, committed: () => boolean) {
+  // [LAW:no-ambient-temporal-coupling] xterm coalesces renders and can
+  // suspend them offscreen. Keep only the latest committed viewport for
+  // its next paint. Input, scroll and write receipts can continue meanwhile.
+  let pending: HitMap | undefined;
+  function publish(map: HitMap | null) {
+    pending = undefined;
+    viewport.show(map);
+  }
+  const rendered = terminal.onRender(({ start, end }) => {
+    if (!committed()) {
+      pending = undefined;
+      if (viewport.get()?.cells) publish(null);
+      return;
+    }
+    if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
+    if (pending.display.current()) publish(pending);
+    else pending = undefined;
+  });
+  return {
+    present(display: Screen["display"] | undefined, first: number, reservation?: Parameters<typeof hitMap>[5]) {
+      if (!display) return publish(null);
+      const map: HitMap = hitMap(terminal, grid, display, first, () => viewport.get() === map, reservation);
+      if (!map.visible) return publish(map);
+      pending = map;
+      // WebKit needs a painted blank reservation too, when Juiced leaves.
+      terminal.refresh(map.top, map.top + map.visible - 1);
+    },
+    dispose() {
+      rendered.dispose();
+      publish(null);
+    },
+  };
+}
+
 // The replay has no shell or prompt. It uses the same ANSI stream, xterm
 // settings and committed cell geometry as the workspace.
 export function openStatusline(host: HTMLElement, viewport: Viewport) {
@@ -64,10 +99,12 @@ export function openStatusline(host: HTMLElement, viewport: Viewport) {
   terminal.options.disableStdin = true;
   terminal.open(host);
   const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
-  let latest: Screen | undefined;
+  let write = 0;
+  let parsed = 0;
+  const output = renderedGrid(terminal, grid, viewport, () => parsed === write);
   return {
     draw(screen: Screen, light: boolean) {
-      latest = screen;
+      const revision = ++write;
       const { display, width } = screen;
       setTheme(terminal, light);
       const font = fontSize();
@@ -75,15 +112,15 @@ export function openStatusline(host: HTMLElement, viewport: Viewport) {
       terminal.resize(width, Math.max(1, display.lines.length));
       display.beginWrite?.();
       terminal.write("\x1b[?25l\x1b[2J\x1b[H" + statusline(display), () => {
-        if (latest !== screen || !display.current()) return;
+        if (revision !== write || !display.current()) return;
+        parsed = revision;
         display.commit();
-        const map: HitMap = hitMap(terminal, grid, display, 0, () => viewport.get() === map);
-        viewport.show(map);
+        output.present(display, 0);
       });
     },
     close() {
-      latest = undefined;
-      viewport.show(null);
+      write++;
+      output.dispose();
       terminal.dispose();
     },
   };
@@ -149,36 +186,13 @@ export function openConsole(
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 
-  // [LAW:no-ambient-temporal-coupling] xterm coalesces renders and can
-  // suspend them offscreen. Keep only the latest committed viewport for
-  // its next paint. Input, scroll and write receipts can continue meanwhile.
-  let pending: HitMap | undefined;
-  function publish(map: HitMap | null) {
-    pending = undefined;
-    viewport.show(map);
-  }
-  const rendered = terminal.onRender(({ start, end }) => {
-    if (!shell.committed) {
-      pending = undefined;
-      if (viewport.get()?.cells) publish(null);
-      return;
-    }
-    if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
-    if (pending.display.current()) publish(pending);
-    else pending = undefined;
-  });
+  const output = renderedGrid(terminal, grid, viewport, () => !!shell.committed);
   const shell = attachShell(terminal, agent, measure, resize, (display, first, rows) => {
     if (display && follow) {
       follow = false;
       revealCursor();
     }
-    if (!display) return publish(null);
-    const map: HitMap = hitMap(terminal, grid, display, first, () => viewport.get() === map,
-      { rows, reserve: count => shell.reserve(display, count) });
-    if (!map.visible) return publish(map);
-    pending = map;
-    // WebKit needs a painted blank reservation too, when Juiced leaves.
-    terminal.refresh(map.top, map.top + map.visible - 1);
+    output.present(display, first, display && { rows, reserve: count => shell.reserve(display, count) });
   });
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);
@@ -200,8 +214,7 @@ export function openConsole(
     },
     close() {
       observer.disconnect();
-      rendered.dispose();
-      publish(null);
+      output.dispose();
       terminal.textarea!.removeEventListener("focus", showPrompt);
       shell.close();
     },
