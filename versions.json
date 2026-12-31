@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2fe3af21e7625127b93cab24bbc7224574d86add",
-      "timestamp": "2026-12-31T05:55:53.139Z",
-      "commits": [
-        {
-          "sha": "2fe3af21e7625127b93cab24bbc7224574d86add",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T05:52:05Z",
-          "message": "chore(release): set `package.json` to 1.436.0\n\n## [1.436.0](https://github.com/promptctl/cc-candybar/compare/v1.435.0...v1.436.0) (2026-12-31)\n\n### Features\n\n* **motion:** composite clipped linear ink in declared order ([#1427](https://github.com/promptctl/cc-candybar/issues/1427)) ([93169e4](https://github.com/promptctl/cc-candybar/commit/93169e4b5337725549bebe8c571165c454739575))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1428",
       "ref": "refs/pull/1428/merge",
-      "sha": "5372557fdf7ecd11a0267658331df995af371557",
-      "timestamp": "2026-12-31T05:50:10.790Z",
+      "sha": "7f6682bb77d0a675c087745893c52934dac87771",
+      "timestamp": "2026-12-31T05:58:25.605Z",
       "commits": [
         {
-          "sha": "5372557fdf7ecd11a0267658331df995af371557",
+          "sha": "7f6682bb77d0a675c087745893c52934dac87771",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:46:35Z",
-          "message": "Merge 7b339955a07ed7a732711aaf776c4f9ac456d8aa into 93169e4b5337725549bebe8c571165c454739575\n"
+          "timestamp": "2026-12-31T05:52:55Z",
+          "message": "Merge 65e523b2f10d30e887a6fd122d3c7ce71fce31b2 into 2fe3af21e7625127b93cab24bbc7224574d86add\n"
+        },
+        {
+          "sha": "65e523b2f10d30e887a6fd122d3c7ce71fce31b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:52:43-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-glow\n"
         },
         {
           "sha": "7b339955a07ed7a732711aaf776c4f9ac456d8aa",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:30:08-07:00",
           "message": "Separate a tip’s visible glow from the light measured at a coated card\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2fe3af21e7625127b93cab24bbc7224574d86add",
+      "timestamp": "2026-12-31T05:55:53.139Z",
+      "commits": [
+        {
+          "sha": "2fe3af21e7625127b93cab24bbc7224574d86add",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T05:52:05Z",
+          "message": "chore(release): set `package.json` to 1.436.0\n\n## [1.436.0](https://github.com/promptctl/cc-candybar/compare/v1.435.0...v1.436.0) (2026-12-31)\n\n### Features\n\n* **motion:** composite clipped linear ink in declared order ([#1427](https://github.com/promptctl/cc-candybar/issues/1427)) ([93169e4](https://github.com/promptctl/cc-candybar/commit/93169e4b5337725549bebe8c571165c454739575))\n"
         }
       ]
     },
