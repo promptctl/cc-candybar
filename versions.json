@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2c481da956c9bde4b46a102a0ec619b2c6613c1d",
-      "timestamp": "2026-12-31T06:03:49.264Z",
-      "commits": [
-        {
-          "sha": "2c481da956c9bde4b46a102a0ec619b2c6613c1d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:59:58-07:00",
-          "message": "feat(motion): separate visible glow from illumination (#1428)\n\n* Separate a tip’s visible glow from the light measured at a coated card\n\n* Share point incidence while leaving projection with each receiver\n\n* Capture a linear glow profile only when its paint changes"
-        }
-      ]
-    },
-    {
       "version": "pr-1429",
       "ref": "refs/pull/1429/merge",
-      "sha": "493800a4d1ddfcf25e5b87e286308ead831fc4af",
-      "timestamp": "2026-12-31T06:03:09.618Z",
+      "sha": "d8da53cca0e85325a03a24607ab84e96c1371375",
+      "timestamp": "2026-12-31T06:06:49.934Z",
       "commits": [
         {
-          "sha": "493800a4d1ddfcf25e5b87e286308ead831fc4af",
+          "sha": "d8da53cca0e85325a03a24607ab84e96c1371375",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:56:41Z",
-          "message": "Merge b68c5943d59b5476162d9dbb7af18d5f008a432f into 2fe3af21e7625127b93cab24bbc7224574d86add\n"
+          "timestamp": "2026-12-31T06:01:37Z",
+          "message": "Merge f46a079e1e5dcc2f4e2f387d5da3b9bbc85343dd into 2c481da956c9bde4b46a102a0ec619b2c6613c1d\n"
+        },
+        {
+          "sha": "f46a079e1e5dcc2f4e2f387d5da3b9bbc85343dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:01:21-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-pattern\n"
         },
         {
           "sha": "b68c5943d59b5476162d9dbb7af18d5f008a432f",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:50:03-07:00",
           "message": "feat(motion): anchor repeating stripes in a chosen frame\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2c481da956c9bde4b46a102a0ec619b2c6613c1d",
+      "timestamp": "2026-12-31T06:03:49.264Z",
+      "commits": [
+        {
+          "sha": "2c481da956c9bde4b46a102a0ec619b2c6613c1d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:59:58-07:00",
+          "message": "feat(motion): separate visible glow from illumination (#1428)\n\n* Separate a tip’s visible glow from the light measured at a coated card\n\n* Share point incidence while leaving projection with each receiver\n\n* Capture a linear glow profile only when its paint changes"
         }
       ]
     },
