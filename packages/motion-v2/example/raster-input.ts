@@ -317,3 +317,87 @@ for (const end of ["invalidate", "dispose"] as const) {
 }
 mark.dispose();
 result(world.dispose());
+
+// A key's rim covers the entire cell around a narrowly cropped glyph.
+// Its neighbour intercepts input without contributing any paint.
+const cell = new Region(frame, [
+  [
+    { frame, x: 0, y: 0 },
+    { frame, x: 8, y: 0 },
+    { frame, x: 8, y: 8 },
+    { frame, x: 0, y: 8 },
+  ],
+]);
+const glyph: RasterLayer<symbol> = {
+  ink: new RasterUpload({
+    x: 2,
+    y: 2,
+    width: 4,
+    height: 4,
+    pixels: new Uint8Array(16).fill(200),
+  }),
+  destination: { x: 0, y: 0 },
+  clip: { x: 0, y: 0, width: 8, height: 8 },
+  blend: "over",
+  targets: [{ id, region: cell, rule: { kind: "surface", action: undefined } }],
+};
+const blank: RasterLayer<symbol> = {
+  ink: new RasterUpload({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    pixels: new Uint8Array(0),
+  }),
+  destination: { x: 10, y: 0 },
+  clip: { x: 10, y: 0, width: 8, height: 8 },
+  blend: "over",
+  targets: [{ id: guard, region: cell, rule: { kind: "block" } }],
+};
+const row = rasterSurface<typeof window, symbol>(window);
+function submitRow(...layers: Array<RasterLayer<symbol>>) {
+  const next = rasterPicture(
+    window,
+    { x: 0, y: 0, scale: 1 },
+    { width: 20, height: 8 },
+    layers,
+    row.read(),
+  );
+  check(row.complete(row.submit(next)), "display keyboard row");
+  return next;
+}
+const cellAt = (x: number) => row.pick({ x, y: 4 }).kind;
+const oneKey = submitRow(glyph);
+check(
+  oneKey.batches === 1 &&
+    oneKey.pixels()[81] === 0 &&
+    oneKey.pixels()[83] === 200 &&
+    cellAt(1) === "surface" &&
+    cellAt(3) === "surface" &&
+    cellAt(8) === "miss" &&
+    cellAt(14) === "miss",
+  "the cell includes the unpainted margin",
+);
+const guarded = submitRow(blank, glyph);
+check(
+  !guarded.damage &&
+    !guarded.batches &&
+    !guarded.copiedBytes &&
+    cellAt(14) === "blocked" &&
+    cellAt(18) === "miss",
+  "a blank blocker requires no paint",
+);
+const inset = submitRow(
+  { ...glyph, clip: { x: 2, y: 0, width: 6, height: 8 } },
+  blank,
+);
+check(
+  !inset.damage &&
+    cellAt(1) === "miss" &&
+    cellAt(3) === "surface" &&
+    cellAt(14) === "blocked",
+  "clip independently of tight glyph bounds",
+);
+row.dispose();
+glyph.ink.dispose();
+blank.ink.dispose();

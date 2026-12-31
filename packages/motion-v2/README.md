@@ -2773,8 +2773,9 @@ be displayed after its uploads retire.
 Supply layers to `rasterPicture` in back-to-front order. The upload and
 its ordered target regions share a destination. The integer clip uses
 backing coordinates and excludes the right and bottom edges. Targets
-describe continuous hit geometry, so two points inside the same sampled
-pixel can hit different controls. Give a layer no targets for decoration.
+describe continuous hit geometry across the clip, so two points inside
+the same sampled pixel can hit different controls. A space or blocker
+may have a target and an empty upload. A decorative layer needs no targets.
 `over` blends opacity bytes. `replace nonzero` stamps sampled ink.
 
 Pass `surface.read()` as the optional last argument to compare with
