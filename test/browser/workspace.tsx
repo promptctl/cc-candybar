@@ -9,12 +9,8 @@ import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
 import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
-import { awaited, type Point } from "./runner";
+import { awaited, panelOf, preserveFrames, shatterOf, type Point } from "./runner";
 export const middle = ({ x, y, width, height }: DOMRect): Point => ({ x: x + width / 2, y: y + height / 2 });
-export const center = (box: DOMRect) => {
-  const { x, y } = middle(box);
-  return document.elementFromPoint(x, y);
-};
 
 // The workspace controls around a stand-in for Qwen's agent pane: xterm,
 // the hit map it publishes and the live bar drawn over it, with picks
@@ -24,6 +20,7 @@ export async function openWorkspace(guide: Guide, width: number) {
   const host = document.createElement("div");
   host.className = "lab";
   document.body.append(host);
+  const release = preserveFrames(host);
   const root = createRoot(host);
   const state = {
     problem: "",
@@ -34,26 +31,6 @@ export async function openWorkspace(guide: Guide, width: number) {
     speed: 0.25,
     picking: false,
     picks: [] as Selection[],
-  };
-  // [LAW:no-ambient-temporal-coupling] The renderer switch plays on this
-  // clock. It follows the page's until a phase holds it, and then moves only
-  // when the phase steps it, so a moment in the middle of a switch belongs to
-  // the phase however slowly the page draws.
-  const time = { held: undefined as number | undefined, lost: 0 };
-  const hostTime = () => time.held ?? performance.now() - time.lost;
-  const switchClock = {
-    hold() {
-      time.held = hostTime();
-    },
-    step(ms: number) {
-      if (time.held === undefined) throw Error("Stepped a switch clock that was not held");
-      time.held += ms;
-    },
-    release() {
-      if (time.held === undefined) throw Error("Released a switch clock that was not held");
-      time.lost = performance.now() - time.held;
-      time.held = undefined;
-    },
   };
   // The waits in progress that end on what the player reports.
   const reported = new Set<() => void>();
@@ -83,7 +60,7 @@ export async function openWorkspace(guide: Guide, width: number) {
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
         <div className="shell-host" />
         <Picker.Provider value={state.picking ? choice => state.picks.push(choice) : null}>
-          <ConsoleBar map={map} player={player} speed={state.speed} hostTime={hostTime} />
+          <ConsoleBar map={map} player={player} speed={state.speed} />
         </Picker.Provider>
       </div>
     );
@@ -133,16 +110,16 @@ export async function openWorkspace(guide: Guide, width: number) {
     shell,
     render,
     displayed,
-    switchClock,
-    stage: () => pane.querySelector<HTMLElement>(".renderer-switch"),
+    stage: () => shatterOf(links),
     native: (map: HitMap) => map.cells
       ? Array.from(rows.children).slice(-map.visible)
-      : Array.from(links.querySelectorAll(".line")),
+      : Array.from(panelOf(links).querySelectorAll(".controls .row")),
     async show(display: Display) {
       shell.draw({ display, time: null, width }, false, width);
       return displayed(display);
     },
     close() {
+      release();
       unwatch();
       shell.close();
       root.unmount();

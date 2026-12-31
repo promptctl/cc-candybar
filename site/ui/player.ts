@@ -1,6 +1,7 @@
-import { controls, type BarSurface } from "./controls";
+import type { BarSurface } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
-import type { Cell, Display, Guide, Playback } from "../guide-api";
+import type { Cell, Display, Guide, InspectionFrame, Playback } from "../guide-api";
+import { snapshot } from "./snapshot";
 import type { LiveSource } from "../activity";
 import { Presses } from "./presses";
 import type { Hover } from "../../src/click/gesture";
@@ -30,7 +31,7 @@ export interface Screen {
 // visitor changes recipes. Publish a clock reading with its own frame, coalesce
 // redraws, and never replace a new session with an old session's answer.
 export class Player {
-  readonly controls = controls();
+  readonly presented = snapshot<{ display: Display; frame: InspectionFrame } | undefined>(undefined);
   readonly failures = new EventTarget();
   private width = 100;
   private generation = 0;
@@ -134,6 +135,13 @@ export class Player {
     if (!surface.current() || !this.pressedOn(request))
       return this.tell("The bar changed. Choose the action again.");
     if (typeof target === "function") return target();
+    this.follow(surface, target);
+  }
+
+  // The panel resolves presses on the visible view. The terminal overlay
+  // resolves clicks on its committed cells. Both deliver a published link.
+  follow(surface: BarSurface, target: NonNullable<Cell["link"]>) {
+    if (!surface.current()) return this.tell("The bar changed. Choose the action again.");
     const { url, internal, label } = target;
     if (!internal) {
       if (/^https?:/i.test(url)) this.openLink(url);

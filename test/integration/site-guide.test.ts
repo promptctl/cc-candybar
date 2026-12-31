@@ -31,8 +31,42 @@ test("the guide honors reduced motion for each display until its own switch is s
   `);
 });
 
-test("Juiced reports hover and mouseDown for the life of the mounted terminal", () => {
+test("the mounted panel and terminal report the current pointer and reading", () => {
   return probeGuide(`
+    // [LAW:behavior-not-structure] A deadline can replace an action while
+    // the same preview is mounted and the pointer has stayed in place.
+    let time = 1_800_000_000_000;
+    Date.now = () => time;
+    guide.apply(JSON.stringify({
+      globals: {renderer:"web",effect:"none",webTransitions:false},
+      actions: {
+        first:{copy:"one", on:{right:"second"}},
+        second:{copy:"two"},
+      },
+      segments:{reading:{template:'{{ realtimeFrames 1 (action "first" "first") 1 (action "second" "other") }} hover=[{{ .hover }}] down=[{{ .mouseDown }}]'}},
+      root:{h:["reading"]},
+    }), "qwen");
+    const display = await draw();
+    const web = display.window;
+    const pointer = {hover:"first",mouseDown:true};
+    const over = web.view(pointer);
+    assert.ok(text(over).includes("first hover=[first] down=[first]"),text(over));
+    assert.equal(reading(over,"hover").value.trim(),"first hover=[first] down=[first]");
+    over.commit();
+    const at = {row:0,run:over.rows[0].runs.findIndex(r=>r.action==="first")};
+    const press = {kind:"press",at,button:2,revision:1,ctrl:false,alt:false,shift:false};
+    const right = web.link(over.target(press));
+    assert.equal(right.description,"copy two");
+    assert.equal(right.url,over.lines.flat().find(cell=>cell.link?.label==="first").link.gestures.right);
+    time += 1000;
+    const later = web.view(pointer);
+    assert.ok(text(later).includes("other hover=[first] down=[first]"),text(later));
+    assert.notEqual(later.rows[0].runs[at.run].binding,over.rows[0].runs[at.run].binding);
+    assert.equal(later.target(press),undefined);
+    guide.showing(false);
+    later.commit();
+    assert.equal(display.current(),false);
+  `, `
     guide.apply(JSON.stringify({
       globals: {renderer:"juiced",juicedTransitions:false},
       segments:{ reading:{ template:'{{ printf "hover=[%s] down=[%s]" .hover .mouseDown }}' } },
@@ -65,23 +99,24 @@ test("a visitor can compare sessions, edit and export the running guide's config
       // [LAW:behavior-not-structure] Sample the installed WebKit reader
       // on a fixed wall clock. No other event supplies these intermediate colours.
       const now = Date.now;
-      let time = 1_800_000_000_000;
-      Date.now=()=>time;
+      Date.now=()=>1_800_000_000_000;
       guide.apply('{globals:{effect:"wheel",webTransitions:false},root:{h:["model"]}}',"qwen");
-      const moving=await draw();
+      const moving=(await draw()).window.view({hover:null});
       moving.commit();
-      const colors=()=>moving.window.sample()?.rows.flatMap(r=>r.runs.map(s=>[s.fg,s.bg]));
-      const start=colors();
+      const colors=ms=>moving.canvas.sample(moving.sampledAt+ms)?.rows.flatMap(r=>r.runs.map(s=>[s.fg,s.bg]));
+      const start=colors(0);
       assert.ok(start?.length);
       // A wheel turns once in 907 seconds. A short interval can round to
       // the same RGB values at some phases, so sample a larger turn.
-      time+=60_000;
-      const later=colors();
+      const later=colors(60_000);
       assert.ok(later?.length);
       assert.notDeepEqual(later,start);
       Date.now=now;
       use("session", 27);
       const opened = await click(await until("Finding the race"), "🍫");
+      const menu = opened.window.view({hover:null});
+      assert.ok(menu.menu);
+      assert.ok(menu.rows.some(r=>r.role==="menu"));
       assert.ok(text(opened).includes(${JSON.stringify(DOOR_CLOSE_GLYPH)}));
 
       use("git", 52);

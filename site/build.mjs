@@ -135,6 +135,7 @@ const ctx = await context({
       "WEBLLM-LICENSE": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "LICENSE"),
       style: path.join(here, "style.css"),
       pointer: path.join(here, "..", "src", "window-app", "pointer.css"),
+      panel: path.join(here, "..", "src", "window-app", "panel.css"),
       candy: path.join(here, "candy.svg"),
       icon: path.join(here, "icon.svg"),
       llms: path.join(here, "llms.txt"),

@@ -13,6 +13,10 @@ import {
   backspace,
   point,
   impulse,
+  follow,
+  events,
+  kick,
+  type Impulse,
   lamp,
   signal,
   type Device,
@@ -32,7 +36,9 @@ import { hashUtf16 } from "../utils/seed.js";
 import { shatterDisplay } from "./shatter.js";
 import type { PanelArtwork } from "./shatter-art.js";
 import { labels, hitRun, colors, ranges } from "./labels.js";
+import { readingLamp } from "./reading-light.js";
 import { styleOf } from "./rows.js";
+import type { DescribeControl } from "./renderer-link.js";
 
 let shared: Promise<Device> | undefined;
 export function device() {
@@ -79,6 +85,7 @@ function occurrence(runs: readonly PanelRun[], run: number) {
 
 export interface Control {
   at: { row: number; run: number };
+  inspect?: { name: string; select(): void };
   action: string | null;
   clickable: boolean;
   binding?: number;
@@ -117,6 +124,7 @@ export function controls(
   accepted: (frame?: Frame<string>) => void,
   failed: (error: Error) => void,
   display: DisplayClock = bar.ownerDocument.defaultView!,
+  terminalInset = CLAUDE_STATUSLINE_INSET,
 ) {
   const doc = bar.ownerDocument;
   const live = doc.createElement("div");
@@ -163,6 +171,7 @@ export function controls(
     lettering?: Ink;
   }
   const nodes = new Map<string, Segment & { stop: Stop }>();
+  let recoil: { fit: readonly PanelRow[]; stop: Stop } | undefined;
   let selection = 0;
   let end: Stop | undefined;
   const exclusions = signal<ReadonlySet<string>>(new Set());
@@ -214,7 +223,10 @@ export function controls(
     clearFlow(key);
     const position = signal(0.5);
     const stop = world.select(position, (x) => [
-      lamp({ key, at: point(x, 0.5) }, { height: 0.018, candela: 0.00035 }),
+      lamp(
+        { key, at: point(x, 0.5) },
+        { height: readingLamp.height, candela: readingLamp.flow },
+      ),
     ]);
     const speed = clock?.speed ?? 1;
     flowing.set(key, {
@@ -251,7 +263,7 @@ export function controls(
       const stop = world.use(
         lamp(
           { key, at: point(Math.min(0.999, Math.max(0, fraction)), 0.5) },
-          { height: 0.018, candela: value },
+          { height: readingLamp.height, candela: value },
         ),
       );
       light = { fraction, stop, power: value };
@@ -270,7 +282,7 @@ export function controls(
   let artwork: PanelArtwork = { rows: [] };
   let shatterView: ReturnType<typeof shatterDisplay> | undefined;
   function prepareShatter() {
-    return (shatterView ??= shatterDisplay(bar, display));
+    return (shatterView ??= shatterDisplay(bar, display, now));
   }
   let transitionView:
     | ReturnType<ReturnType<typeof shatterDisplay>["play"]>
@@ -359,6 +371,7 @@ export function controls(
   }
   return {
     prepareShatter,
+    playback,
     reservedRows,
     startPrepared: () => transitionView?.begin(),
     finishMenu() {
@@ -385,10 +398,20 @@ export function controls(
       terminalWidth?: number,
       effect?: Effect,
       playbackMode: "prepare" | "play" = "play",
+      describe?: DescribeControl,
     ) {
       const segments = new Map<string, Segment>();
       blinking.clear();
       const start = effect !== currentEffect;
+      // A kick belongs to one fit. Keep it through sampled ink, then
+      // re-seat the controls on the next fit. Releasing a drive alone
+      // would send the moving material into free fall.
+      if (recoil && (recoil.fit !== original || start)) {
+        recoil.stop();
+        recoil = undefined;
+        recoilPending = false;
+        selection++;
+      }
       // A second menu can replace the first before its departure ends.
       // Carry the space through the replacement with one bottom baseline.
       const footprint =
@@ -430,7 +453,11 @@ export function controls(
               ? scramble({ seed: effect.seed, seconds: 0.55 })
               : undefined;
       }
-      artwork = { rows, terminalWidth };
+      const terminal =
+        terminalWidth === undefined
+          ? undefined
+          : { width: terminalWidth, left: terminalInset * terminalWidth };
+      artwork = { rows, terminal };
       const excluded = new Set<string>();
       const participates = (role: PanelRow["role"], row: number) =>
         !effect?.barRows ||
@@ -467,9 +494,7 @@ export function controls(
           row.dataset.row = String(y);
           source.append(row);
         }
-        row.style.paddingLeft = terminalWidth
-          ? CLAUDE_STATUSLINE_INSET * terminalWidth + "px"
-          : "";
+        row.style.paddingLeft = terminal ? terminal.left + "px" : "";
         const base = original[y]?.runs ?? [];
         const menuRow = role === "menu" ? menuName(base) : undefined;
         const preview = participates(role, y);
@@ -504,10 +529,15 @@ export function controls(
             target: (u) => {
               const { run, box } = hitRun(button, u, label, base);
               const target = base[run];
+              const info = describe?.({ row: y, run });
               return {
                 at: { row: y, run },
-                action: target?.action ?? null,
-                clickable: !!target?.clickable,
+                action:
+                  info === null || info?.kind === "inspect"
+                    ? null
+                    : (target?.action ?? null),
+                clickable: info === undefined ? !!target?.clickable : !!info,
+                inspect: info?.kind === "inspect" ? info : undefined,
                 binding: target?.binding,
                 occurrence: occurrence(base, run),
                 box,
@@ -516,8 +546,15 @@ export function controls(
             },
           });
           if (button.textContent !== text) button.textContent = text;
-          if (button.disabled === !!owner?.clickable)
-            button.disabled = !owner?.clickable;
+          const info = describe?.({ row: y, run: index });
+          const enabled = info === undefined ? !!owner?.clickable : !!info;
+          if (button.disabled === enabled) button.disabled = !enabled;
+          if (info?.kind === "inspect") button.dataset.pick = info.name;
+          else if (button.dataset.pick) delete button.dataset.pick;
+          if (button.ariaLabel !== (info?.label ?? null))
+            button.ariaLabel = info?.label ?? null;
+          const title = info?.kind === "action" ? info.title : "";
+          if (button.title !== title) button.title = title;
           if (button.dataset.run !== String(index))
             button.dataset.run = String(index);
           if (button.dataset.action !== action) {
@@ -566,7 +603,6 @@ export function controls(
             key,
             segment.labels.map((l) => l.button),
           );
-        nodes.set(key, { ...segment, stop });
         const preview = participates(segment.role, segment.row);
         const reading = next.get(segment.owner);
         const prior = reading && readings.get(reading.key);
@@ -599,9 +635,9 @@ export function controls(
             key,
             light?.kind === "fill" ? light.fraction : 0.5,
             light?.kind === "fill"
-              ? 0.0003 * light.fraction
+              ? readingLamp.fill * light.fraction
               : light?.kind === "flow"
-                ? 0.00025
+                ? readingLamp.parked
                 : 0,
             flash,
           );
@@ -610,8 +646,10 @@ export function controls(
           !reduced.matches &&
           ((start && preview && effect?.id === "recoil") ||
             effects?.includes("recoil"))
-        )
+        ) {
           pushes.push(key);
+        }
+        nodes.set(key, { ...segment, stop });
       }
       for (const key of lights.keys())
         if (!active.has(key) && !lights.get(key)?.timer) removeLight(key);
@@ -636,19 +674,34 @@ export function controls(
         exclusions.set(excluded);
       blink();
       if (rows.length) {
-        recoilPending = pushes.length > 0;
+        if (pushes.length && !transitionView && !end) {
+          const pulses = events<Impulse>();
+          const release = world.use(
+            ...pushes.flatMap((key) => [follow(key), kick(key, pulses)]),
+          );
+          recoilPending = true;
+          const cancel = world.beforeFrame(() => {
+            recoilPending = false;
+            pulses.emit(impulse(0, -0.00003));
+          });
+          recoil = {
+            fit: original,
+            stop() {
+              cancel();
+              release();
+            },
+          };
+        }
         commit();
         if (flowing.size && !flowFrame) flowFrame = world.beforeFrame(move);
-        if (pushes.length && !(effect?.layout && transitionView))
-          world.beforeFrame(() => {
-            recoilPending = false;
-            for (const key of pushes)
-              if (nodes.has(key))
-                world.impulse(key, point(0.5, 0.5), impulse(0, -0.00003));
-          });
       } else layout.commit(null);
     },
     sample: world.beforeFrame,
+    beforeRefit(draw: () => void) {
+      return nodes.size && world.presentation.get().state === "current"
+        ? world.beforeFrame(draw)
+        : undefined;
+    },
     suspend() {
       suspended = true;
       win.clearTimeout(blinkTimer);
@@ -663,6 +716,16 @@ export function controls(
     },
     refit() {
       if (nodes.size) commit();
+    },
+    // A keyboard action belongs to its focused binding. Looking up a point
+    // on the canvas could select a different label moving across that box.
+    control(button: Element) {
+      for (const segment of nodes.values()) {
+        const label = segment.labels.find((item) => item.button === button);
+        if (label && !transitionView?.covers(segment.row))
+          return label.target(0);
+      }
+      return undefined;
     },
     hit(x: number, y: number) {
       if (world.presentation.get().state !== "current") return;

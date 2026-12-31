@@ -19,10 +19,10 @@ type Stage = Page & { imports: string };
 const PHASES: Stage = {
   html: () => '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="xterm.css"><body>Waiting for paint<script src="probe.js"></script>',
   query: "",
+  webgl: true,
   imports: [
     from("guide", "./transport.js"),
     from("probe", phase("impact.tsx")),
-    from("recovery", phase("recovery.tsx")),
     from("switchRenderers", phase("handoff.tsx")),
     from("moving", phase("moving.tsx")),
     from("gestures", phase("gestures.tsx")),
@@ -39,8 +39,12 @@ const PHASES: Stage = {
 // script is classic, so it runs as the page parses and sets the landing
 // the runner reads after load.
 const homepage = (size?: Page["size"]): Stage => ({
-  html: site => readFileSync(path.join(site, "index.html"), "utf8") + '<script src="probe.js"></script>',
+  // The guide offers Explore workspace without WebGPU. Keep the panel's
+  // WebGL enabled independently, as it is on a visitor's CPU-only session.
+  html: site => readFileSync(path.join(site, "index.html"), "utf8") +
+    '<script>Object.defineProperty(navigator, "gpu", { value: undefined })</script><script src="probe.js"></script>',
   query: "?recipe=qwen",
+  webgl: true,
   size,
   imports: [from("afterglow", phase("afterglow.tsx")), from("adopt", phase("adopt.tsx"))].join("\n"),
 });
@@ -58,6 +62,8 @@ function built() {
 // phase began. The page lands on what its last phase returned.
 async function run(site: string, stage: Stage, chain: string): Promise<unknown> {
   buildSync({
+    // Resolve the panel's Motion imports from the same sources as site/build.mjs.
+    tsconfig: path.resolve("tsconfig.browser.json"),
     stdin: {
       contents: `
         ${from("land", phase("runner.ts"))}
@@ -90,6 +96,14 @@ const land = (stage: Stage, chain: string) => run(built(), stage, chain);
 // in real time holds any number of phases, so none is split off for time.
 describeChrome("Fitted browser transitions", () => {
 
+  test("the website animates startup and menu changes and accepts input on the moving bar", async () => {
+    await land(PHASES, `
+      .then(enter("startup and menu Shatter", () => probe(guide)))
+      .then(enter("moving", () => moving(guide)))
+      .then(enter("gestures", () => gestures(guide)))
+    `);
+  }, 90_000);
+
   test("the live renderer menu hands the terminal back with one bar", async () => {
     const paths = {
       startup: settingPath(settingNameOf("startupAnimation")).map(step => step.label),
@@ -103,7 +117,7 @@ describeChrome("Fitted browser transitions", () => {
     await land(PHASES, `.then(enter("legible", () => legible(guide)))`);
   }, 90_000);
 
-  test("a returned tool call draws its path between the reading that made it and the reading it checked", async () => {
+  test("a returned tool call lights the reading it checked, including across a reflow", async () => {
     await land(PHASES, `.then(enter("traced", () => traced(guide)))`);
   }, 90_000);
 

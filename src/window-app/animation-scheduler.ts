@@ -32,8 +32,8 @@ export function playFrames(
   paint: (elapsedMs: number) => void,
   failed: (error: Error) => void,
   submit?: () => Promise<boolean>,
+  now = () => child.performance.now(),
 ): () => void {
-  const now = () => child.performance.now();
   let active = true;
   let start = now();
   function browser() {

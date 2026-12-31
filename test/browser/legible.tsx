@@ -1,12 +1,8 @@
 import { ColorRgba, contrastRatio } from "@promptctl/rich-js";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
-import { Bar } from "../../site/ui/bar";
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
-import { pageBar } from "../../site/ui/controls";
-import { Player } from "../../site/ui/player";
-import { barHost, nextFrame, send, until } from "./runner";
+import { panelOf, send } from "./runner";
+import { openStage } from "./stage";
 
 type Rgb = readonly [number, number, number];
 const contrast = (a: Rgb, b: Rgb) => contrastRatio(new ColorRgba(...a), new ColorRgba(...b));
@@ -25,31 +21,33 @@ function srgb(css: string, what: string): Rgb {
 // The page as Chrome composites it, over a CSS rectangle, one pixel per CSS px.
 async function capture(rect: DOMRect) {
   const { data } = (await send("Page.captureScreenshot", {
-    format: "png",
-    clip: { x: rect.left, y: rect.top, width: rect.width, height: rect.height, scale: 1 / devicePixelRatio },
+    format: "png", captureBeyondViewport: true,
+    clip: { x: rect.left + scrollX, y: rect.top + scrollY, width: rect.width, height: rect.height, scale: 1 / devicePixelRatio },
   })) as { data: string };
   const image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob());
   const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
   ctx.drawImage(image, 0, 0);
-  const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+  const { data: pixels, width } = ctx.getImageData(0, 0, image.width, image.height);
+  image.close();
   return (x: number, y: number): Rgb => {
-    const i = (Math.round(y) * image.width + Math.round(x)) * 4;
+    const i = (Math.round(y) * width + Math.round(x)) * 4;
     return [pixels[i]!, pixels[i + 1]!, pixels[i + 2]!];
   };
 }
 
 // [LAW:verifiable-goals] A reading stays legible while the light crosses
-// it: every pixel a glyph fully inks keeps its contrast against the ground
-// beside it, as Chrome composites the page, in the Qwen recipe's palette, a
-// light one and another dark one. The light is there to cross them: each
-// reading shows it. A stalled meter's edge rests on a glyph of its reading,
-// and reduced motion parks the activity band over the middle of its reading
-// for the whole turn at full strength: the light's worst case, and a
-// still one, so the pictures compared are the ones a visitor keeps seeing.
+// it. Compare fully inked pixels to the ground next to them in Chrome's
+// own rendering, in the Qwen recipe's palette, a light one and another dark
+// one. A stalled meter rests on a glyph. Reduced motion parks the activity
+// light over the middle of its reading for the whole turn, so the pictures
+// compared are the ones a visitor keeps seeing.
 export async function legible(guide: Guide) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   try {
-    for (const palette of ["rose-pine", "catppuccin-latte", "dracula"]) await readings(guide, palette);
+    const problems: string[] = [];
+    for (const palette of ["rose-pine", "catppuccin-latte", "dracula"])
+      problems.push(...await readings(guide, palette));
+    if (problems.length) throw Error(problems.join("\n"));
   } finally {
     await send("Emulation.setEmulatedMedia", { features: [] });
   }
@@ -63,92 +61,81 @@ const READINGS = {
   window: { light: "{{ webMeter 1204 4096 }}", text: "Context 1,204/4,096" },
 };
 
+// [LAW:one-source-of-truth] Motion paints both text and light onto one
+// surface. Render the same recipe with and without its meter declarations,
+// so Chrome supplies both halves of the comparison.
 async function readings(guide: Guide, palette: string) {
-  const notices = guide.apply(JSON.stringify({
-    globals: { renderer: "web", palette, webTransitions: false },
-    segments: Object.fromEntries(Object.entries(READINGS).map(([name, { light, text }]) => [name, { template: light + text }])),
-    root: { h: Object.keys(READINGS) },
-  }), 0);
-  if (notices.length) throw Error(notices.join("\n"));
-  const host = barHost();
-  const root = createRoot(host);
-  const failures: string[] = [];
-  const player = new Player(guide, () => {}, (message) => void failures.push(message));
+  const stage = openStage(guide);
+  async function paint(lit: boolean) {
+    const notices = guide.apply(JSON.stringify({
+      globals: { renderer: "web", effect: "none", palette, webTransitions: false },
+      segments: Object.fromEntries(Object.entries(READINGS).map(([name, { light, text }]) =>
+        [name, { template: lit ? light + text : text }])),
+      root: { h: Object.keys(READINGS) },
+    }), 0);
+    if (notices.length) throw Error(notices.join("\n"));
+    await stage.show(await guide.render({ width: 100, rows: 8 }));
+    const frame = stage.host.querySelector("iframe")!;
+    const image = await capture(frame.getBoundingClientRect());
+    stage.reported();
+    return image;
+  }
   try {
-    const display = await guide.render({ width: 120, rows: 8 });
-    if (!display.window) throw Error("Expected the WebKit window renderer");
-    flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
-    await document.fonts.ready;
-    const bar = host.querySelector<HTMLElement>(".bar")!;
-    const light = bar.querySelector<HTMLCanvasElement>(":scope > canvas:not(.prism-wake)");
-    if (!light) throw Error("The bar mounted no motion layer");
-    await until("the motion layer to size itself", () => light.width > 0);
-    await nextFrame();
-    const judged = await judge(bar, light, Object.values(READINGS).map(({ text }) => text));
-    // A painter rewrites a reading's text in place, between layouts, on each
-    // sampled frame of an animated text. The capitals rise where the old
-    // text's halo does not reach, so a mask left on the old text lights them.
-    const flow = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]")).find(
-      (span) => span.textContent === READINGS.flow.text,
-    );
-    const retyped = "Writing THE REPLY…";
-    if (flow) {
-      flow.textContent = retyped;
-      await nextFrame();
-    }
-    const rejudged = flow ? await judge(bar, light, [retyped]) : [];
-    const lines = [...judged, ...rejudged.map((line) => "Rewritten in place, " + line)];
-    const problems = [...lines, ...failures];
-    if (problems.length) throw Error(`In ${palette}:\n` + problems.join("\n"));
+    const lit = await paint(true);
+    stage.unmount();
+    // Use the unlit rendering's colours to identify fully covered pixels.
+    // The panel can adjust the palette of an illuminated reading.
+    const unlit = await paint(false);
+    return judge(panelOf(stage.host), unlit, lit).map(problem => palette + " " + problem);
   } finally {
-    root.unmount();
-    host.remove();
+    stage.close();
   }
 }
 
-// Each text's reading, judged as Chrome composites the bar with and without
-// the light.
-async function judge(bar: HTMLElement, light: HTMLCanvasElement, texts: readonly string[]) {
-  const area = bar.getBoundingClientRect();
-  light.style.visibility = "hidden";
-  const unlit = await capture(area);
-  light.style.visibility = "";
-  const lit = await capture(area);
-  const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"));
-  return texts.map((text) => {
-    const span = spans.find((drawn) => drawn.textContent === text);
+type Pixels = Awaited<ReturnType<typeof capture>>;
+function judge(doc: Document, unlit: Pixels, lit: Pixels) {
+  const labels = Array.from(doc.querySelectorAll<HTMLElement>(".row button"));
+  return Object.values(READINGS).map(({ text }) => {
+    const span = labels.find(label => label.textContent!.includes(text));
     if (!span) return `${JSON.stringify(text)} was not drawn as one reading`;
-    const style = getComputedStyle(span);
+    const style = doc.defaultView!.getComputedStyle(span);
     const ink = srgb(style.color, `${JSON.stringify(text)}'s ink`);
     const ground = srgb(style.backgroundColor, `${JSON.stringify(text)}'s ground`);
     const box = span.getBoundingClientRect();
-    // How much of the ink a pixel of the unlit page carries.
-    const along = ink.map((c, i) => c - ground[i]!);
-    if (along.every((d) => d === 0)) return `${JSON.stringify(text)} is inked in its ground's colour`;
-    const coverage = (rgb: Rgb) =>
-      rgb.reduce((n, c, i) => n + (c - ground[i]!) * along[i]!, 0) / along.reduce((n, d) => n + d * d, 0);
+    // An antialiased edge blends ink with paper. Find the first pure
+    // background across that edge, at most one blended pixel away.
+    const matches = (a: Rgb, b: Rgb) => a.every((channel, i) => channel === b[i]);
+    const floor = Math.min(TEXT_MIN_CONTRAST, contrast(ink, ground));
+    let paper: Rgb | undefined;
     let shown = false;
     let pairs = 0;
-    let worst: { at: string; ratio: number; floor: number } | undefined;
-    for (let y = box.top - area.top + 1; y < box.bottom - area.top - 1; y++)
-      for (let x = box.left - area.left + 1; x < box.right - area.left - 1; x++) {
-        if (unlit(x, y).some((c, i) => c !== lit(x, y)[i])) shown = true;
-        if (coverage(unlit(x, y)) < 0.9) continue;
+    let worst: { at: string; ratio: number } | undefined;
+    for (let y = box.top + 1; y < box.bottom - 1; y++)
+      for (let x = box.left + 1; x < box.right - 1; x++) {
+        // The light varies across a flat background. A palette change
+        // alone could recolour the whole reading without lighting it.
+        const pixel = unlit(x, y);
+        if (!shown && matches(pixel, ground)) {
+          paper ??= lit(x, y);
+          shown = !matches(paper, lit(x, y));
+        }
+        if (!matches(pixel, ink)) continue;
         for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-          if (coverage(unlit(x + dx, y + dy)) > 0.1) continue;
-          // The ground under a reading is not one colour (an effect can
-          // shade it), so each pair answers to its own unlit contrast.
-          const floor = Math.min(TEXT_MIN_CONTRAST, contrast(unlit(x, y), unlit(x + dx, y + dy)));
-          const ratio = contrast(lit(x, y), lit(x + dx, y + dy));
+          const distance = matches(unlit(x + dx, y + dy), ground) ? 1 : 2;
+          const bx = x + distance * dx;
+          const by = y + distance * dy;
+          if (bx < box.left || bx >= box.right || by < box.top || by >= box.bottom ||
+              !matches(unlit(bx, by), ground)) continue;
+          const ratio = contrast(lit(x, y), lit(bx, by));
           pairs++;
           if (ratio < floor && !(worst && worst.ratio <= ratio))
-            worst = { at: `${Math.round(x - box.left + area.left)},${Math.round(y - box.top + area.top)}`, ratio, floor };
+            worst = { at: `${Math.round(x - box.left)},${Math.round(y - box.top)} (${lit(x, y)} over ${lit(bx, by)})`, ratio };
         }
       }
     if (!shown) return `${JSON.stringify(text)} shows no light`;
     if (!pairs) return `${JSON.stringify(text)} gave no inked pixel beside its ground to judge`;
     return worst
-      ? `${JSON.stringify(text)} falls to ${worst.ratio.toFixed(2)}:1 from ${worst.floor.toFixed(2)}:1 at ${worst.at} px`
+      ? `${JSON.stringify(text)} falls to ${worst.ratio.toFixed(3)}:1 from ${floor.toFixed(3)}:1 at ${worst.at} px (${pairs} pairs)`
       : "";
   }).filter(Boolean);
 }

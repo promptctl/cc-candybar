@@ -10,6 +10,7 @@ import {
   device,
   layoutShatter,
   menuShatter,
+  type Control,
   type Effect,
 } from "./controls.js";
 import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
@@ -22,7 +23,7 @@ import {
   remoteViews,
   type DisplayView,
 } from "./renderer-link.js";
-import type { RendererBridge } from "./renderer-bridge.js";
+import type { RendererBridge, RendererPage } from "./renderer-bridge.js";
 import { panelPhase, type PanelFreeze } from "./panel-phase.js";
 import { sizeBar, type CellSize } from "./terminal.js";
 
@@ -71,7 +72,30 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       .catch((error) => warn(`Panel watch failed: ${String(error)}`));
   });
   window.receiveLink = receiveChanges(changed);
-  bridge.bind({
+  bridge.bind(panelPage({ engine, listen, now, warn }));
+}
+
+// The host supplies a document, cell metrics and access to fitted views.
+// Both the related WebKit window and the guide embed this entire page.
+export function panelPage({
+  engine,
+  listen,
+  now,
+  warn,
+  terminalInset,
+  switchRate,
+}: {
+  engine: Pick<
+    ReturnType<typeof remoteViews>,
+    "height" | "view" | "paintFailed"
+  >;
+  listen: ReturnType<typeof listeners>["listen"];
+  now(): number;
+  warn(reason: string): void;
+  terminalInset?: number;
+  switchRate?: { get(): number; subscribe(changed: () => void): () => void };
+}): RendererPage {
+  return {
     // [LAW:effects-at-boundaries] A follower needs the first nonempty
     // height before it can locate the bar. Measurement commits no picture.
     measure(source, tell) {
@@ -180,6 +204,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let terminal: PanelHandoff["frame"];
       let playing: Effect | undefined;
       let erasing = false;
+      const stopRate = switchRate?.subscribe(() => {
+        if (playing || (erasing && command)) panel?.playback(switchRate.get());
+      });
       let finished: number | undefined;
       let handledPreview: number | undefined;
       let previewing: Effect | undefined;
@@ -341,11 +368,12 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               panel.show(terminal.rows, terminal.rows, metrics.width, {
                 id: "erase",
                 seed: next.seed,
+                rate: switchRate?.get(),
               });
               return;
             }
             terminal = next.direction === "juiced" ? next.frame : undefined;
-            playing = effect = { id, seed: next.seed };
+            playing = effect = { id, seed: next.seed, rate: switchRate?.get() };
           } else if (next.direction === "web") terminal = next.frame;
         }
         if (preview) {
@@ -412,6 +440,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           terminal ? metrics.width : undefined,
           erasing && effect ? { ...effect, id: "erase" } : effect,
           effect?.layout === "startup" && !phase().clock ? "prepare" : "play",
+          terminal ? undefined : view?.describe,
         );
         if (!rows.length) {
           if (exposure.kind === "painting") exposure = { kind: "exposed" };
@@ -427,6 +456,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         sample,
         closed: () => events.signal.aborted,
         displayed: () => current,
+        beforeFrame: (draw) =>
+          exposure.kind === "exposed" && !previewing && !command && live
+            ? panel?.beforeRefit(draw)
+            : undefined,
         display(next) {
           const previous = current;
           stopAnimation();
@@ -572,66 +605,84 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // [LAW:single-enforcer] A press is one listener on the document. A frozen
       // picture's controls can stand above the bar's box, in the spare rows, where
       // a press lands on the page. A thawed press still reaches only the bar's rows.
+      function press(
+        event: MouseEvent,
+        hit: Control | undefined,
+        down?: PointerEvent,
+      ) {
+        if (presence !== "ready" || exposure.kind !== "exposed") return;
+        const gesture = {
+          button: event.button,
+          ctrl: event.ctrlKey,
+          shift: event.shiftKey,
+          alt: event.altKey,
+        };
+        // [LAW:types-are-the-program] A frozen bar shows the handoff's
+        // terminal drawing, so a press reaches its terminal controls. A
+        // thawed one reaches the view on screen, which native shows only
+        // once the page has drawn it.
+        if (previewing && !panel?.finishMenu()) {
+          previewing = undefined;
+          erasing = false;
+          show();
+        }
+        event.stopPropagation();
+        if (!hit?.clickable) return;
+        if (terminal) {
+          if (command?.direction === "juiced" || freezing)
+            tell({
+              kind: "press",
+              revision: terminal.revision,
+              at: hit.at,
+              ...gesture,
+            });
+          return;
+        }
+        const { view, revision } = current;
+        if (!view || freezing) return;
+        event.preventDefault();
+        if (hit.inspect) return hit.inspect.select();
+        if (down) pointer.press(down, hit);
+        const sequence = nextPress();
+        const target = view.activate({
+          kind: "press",
+          revision,
+          at: hit.at,
+          ...gesture,
+        });
+        // [LAW:no-ambient-temporal-coupling] Capture the view at pointer-down. Deliver replies in press
+        // order even when a replacement becomes current in between.
+        presses = presses
+          .then(async () => {
+            const action = await target;
+            if (action !== undefined && !events.signal.aborted)
+              tell({
+                ...source,
+                kind: "panelActivate",
+                revision,
+                sequence,
+                target: action,
+              });
+          })
+          .catch((error) => warn(String(error)));
+      }
       doc.addEventListener(
         "pointerdown",
-        (event) => {
-          if (presence !== "ready" || exposure.kind !== "exposed") return;
-          const gesture = {
-            button: event.button,
-            ctrl: event.ctrlKey,
-            shift: event.shiftKey,
-            alt: event.altKey,
-          };
-          // [LAW:types-are-the-program] A frozen bar shows the handoff's
-          // terminal drawing, so a press reaches its terminal controls. A
-          // thawed one reaches the view on screen, which native shows only
-          // once the page has drawn it.
-          const hit = panel?.hit(event.clientX, event.clientY);
-          if (previewing && !panel?.finishMenu()) {
-            previewing = undefined;
-            erasing = false;
-            show();
-          }
-          event.stopPropagation();
-          if (!hit?.clickable) return;
-          if (terminal) {
-            if (command?.direction === "juiced" || freezing)
-              tell({
-                kind: "press",
-                revision: terminal.revision,
-                at: hit.at,
-                ...gesture,
-              });
-            return;
-          }
-          const { view, revision } = current;
-          if (!view || freezing) return;
-          event.preventDefault();
-          pointer.press(event, hit);
-          const sequence = nextPress();
-          const target = view.activate({
-            kind: "press",
-            revision,
-            at: hit.at,
-            ...gesture,
-          });
-          // [LAW:no-ambient-temporal-coupling] Capture the view at pointer-down. Deliver replies in press
-          // order even when a replacement becomes current in between.
-          presses = presses
-            .then(async () => {
-              const action = await target;
-              if (action !== undefined && !events.signal.aborted)
-                tell({
-                  ...source,
-                  kind: "panelActivate",
-                  revision,
-                  sequence,
-                  target: action,
-                });
-            })
-            .catch((error) => warn(String(error)));
-        },
+        (event) =>
+          press(event, panel?.hit(event.clientX, event.clientY), event),
         { ...on, capture: true },
+      );
+      // Keyboard and assistive activation have no pointer-down. Resolve the
+      // focused label against the same visible picture as a pointer press.
+      bar.addEventListener(
+        "click",
+        (event) => {
+          if (event.detail !== 0) return;
+          const target = event.target as HTMLElement;
+          if (!target.matches(".row button:enabled")) return;
+          press(event, panel?.control(target));
+        },
+        on,
       );
       const stop = listen(source.session, (leaving) => {
         // A renderer departure can precede the host hold. Its replacement
@@ -655,7 +706,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           if (events.signal.aborted) return;
           const gpu = await device();
           if (events.signal.aborted) return;
-          panel = controls(bar, gpu, accepted, failed);
+          panel = controls(bar, gpu, accepted, failed, child, terminalInset);
           if (current.revision) show();
           await refresh.current();
           await completion.promise;
@@ -726,16 +777,19 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         },
         dispose() {
           tasks.port1.close();
+          stopRate?.();
           tasks.port2.close();
           completion.resolve();
           stopAnimation();
           events.abort();
+          refresh.settle();
           stop();
           panel?.dispose();
           current.view?.release();
+          sheet.remove();
           doc.body.replaceChildren();
         },
       };
     },
-  });
+  };
 }

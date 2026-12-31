@@ -1,6 +1,6 @@
-import type { Display, Guide } from "../../site/guide-api";
-import { nextFrame, until, type Point } from "./runner";
-import { middle, openWorkspace } from "./workspace";
+import type { Guide } from "../../site/guide-api";
+import { aimAt, key, mouse, nextFrame, panelDocument, panelOf, press, readPixels, send, surfaceOf, until } from "./runner";
+import { openWorkspace } from "./workspace";
 
 // Qwen's activity slot draws ■ Stop while it generates and ↶ Undo once it
 // has edited, in the same place. Here a session value picks which, and
@@ -23,76 +23,14 @@ const CONFIG = JSON.stringify({
     work: {
       template: '{{ if eq .verb "undo" }}{{ action "undo" "↶ Undo the index.html edit" }}{{ else }}{{ action "stop" "■ Stop Qwen while it generates" }}{{ end }}',
     },
-    mark: { template: '{{ action "mark" "✎ Mark" }}' },
+    mark: { template: '{{ action "mark" "✎ Mark" }} {{ .note }}' },
+    docs: { template: '{{ link "https://example.org/a" "A" }}{{ link "https://example.org/b" "B" }}' },
   },
-  root: { h: ["model", "work", "mark"] },
+  root: { h: ["model", "work", "mark", "docs"] },
 });
 
-const middleOf = (element: Element) => middle(element.getBoundingClientRect());
-function under({ x, y }: Point) {
-  const element = document.elementFromPoint(x, y);
-  if (!element) throw Error(`Nothing is drawn at ${x}, ${y}`);
-  return element;
-}
-
-// [LAW:behavior-not-structure] The page's harness takes no trusted input,
-// so each gesture is modelled as Chrome 159 delivers it (probed through
-// DevTools Input): the press goes to whatever is drawn at a point, and the
-// pointer lifts where it ends, by default where it went down. Its click or
-// middle click follows the pointerup there; a right click's menu opens
-// before it lifts on macOS and after it on Windows. Each carries the
-// press's pointerId and button. The mouse is pointer 1; each touch is a new
-// one, and a touch is one finger, because Chrome makes no click from a
-// gesture with two fingers down. A click can take another engine's shape
-// instead. The browser's own click targeting is not exercised; the bar's is.
-const MOUSE = 1;
-type Lift = { init?: PointerEventInit; click?: Click; to?: Point; menuFirst?: boolean };
-function pointers() {
-  let touches = 40;
-  return (at: Point, pointerType: "mouse" | "touch", button = 0) => {
-    const pointerId = pointerType === "mouse" ? MOUSE : ++touches;
-    const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType, isPrimary: true, button };
-    under(at).dispatchEvent(new PointerEvent("pointerdown", base));
-    return (type: "click" | "auxclick" | "contextmenu", lift: Lift = {}) => {
-      const { init = {}, click = CHROME, to = at, menuFirst = type === "contextmenu" } = lift;
-      const target = under(to);
-      const ending = { ...base, clientX: to.x, clientY: to.y };
-      const events = [
-        new PointerEvent("pointerup", ending),
-        new click.Event(type, { ...ending, detail: type === "contextmenu" ? 0 : 1, ...click.init, ...init }),
-      ];
-      for (const event of menuFirst ? events.reverse() : events) target.dispatchEvent(event);
-      return target;
-    };
-  };
-}
-
-// How a click reaches the page. Chrome gives it the pointer's own id.
-// WebKit gives it the mouse's (bug 282988): modelled from WebKit's source,
-// not observed on a device. An engine whose clicks are not yet Pointer
-// Events sends a plain MouseEvent with a click count.
-type Click = { engine: string; init: PointerEventInit; Event: typeof MouseEvent };
-const CHROME: Click = { engine: "Chrome", init: {}, Event: PointerEvent };
-const CLICKS: readonly Click[] = [
-  CHROME,
-  { engine: "WebKit", init: { pointerId: MOUSE, pointerType: "mouse" }, Event: PointerEvent },
-  { engine: "a MouseEvent engine", init: {}, Event: MouseEvent },
-];
-
-// ■ Stop's bound gestures, as the mouse makes them.
-const GESTURES = [
-  { what: "middle click", name: "middle", type: "auxclick", button: 1, lift: {} },
-  { what: "right click whose menu opens first", name: "right", type: "contextmenu", button: 2, lift: { menuFirst: true } },
-  { what: "right click whose menu follows the lift", name: "right", type: "contextmenu", button: 2, lift: { menuFirst: false } },
-  { what: "ctrl-click", name: "ctrl+left", type: "click", button: 0, lift: { init: { ctrlKey: true } } },
-] as const;
-
-// [LAW:verifiable-goals] The moving bar stays an instrument on the surface
-// Qwen uses, at a desktop width and at one narrow enough to wrap its action:
-// motion never covers a control or takes the prompt's focus, each gesture
-// reaches the segment drawn under it with that segment's own binding, a
-// pointer's activation runs only on the control that pointer went down on,
-// and Inspect picks the placement without shifting the bar or acting.
+// [LAW:behavior-not-structure] Let Chrome deliver its own pointer capture,
+// context menu, synthesized click, and keyboard events inside the panel.
 export async function gestures(guide: Guide) {
   for (const width of [66, 22]) await operate(guide, width);
 }
@@ -101,214 +39,128 @@ async function operate(guide: Guide, width: number) {
   const notices = guide.apply(CONFIG, "qwen");
   if (notices.length) throw Error(notices.join("\n"));
   const { state, player, links, rows, shell, render, ...workspace } = await openWorkspace(guide, width);
-  // The player redraws the session at its own width after every activation.
   player.resize(width);
-  const press = pointers();
-  const touch = (at: Point) => press(at, "touch");
   const fail = (message: string) => Error(`${message} at ${width} columns`);
-  const draw = () => guide.render({ width, rows: 40 });
-  const binding = (display: Display, action: string) => {
-    const link = display.lines.flat().find(cell => cell.runs[0]?.action === action)?.link;
-    if (!link) throw fail("No " + action + " control drawn");
-    return link;
-  };
-  const controls = (action: string) => Array.from(links.querySelectorAll<HTMLButtonElement>(`button[data-action="${action}"]:enabled`));
-  function control(action: string) {
-    const [first] = controls(action);
-    if (!first) throw fail("No enabled " + action + " button");
-    return first;
-  }
-  // The player confirms an activation once the guide has run it.
-  async function took(url: string, what: string) {
-    const urls = state.activated.splice(0);
-    if (urls.length !== 1 || urls[0] !== url) throw fail(what + " ran " + JSON.stringify(urls));
-    await until(what + " to be confirmed", () => !!state.problem);
-    if (!state.problem.startsWith("Activated ")) throw fail(what + " was not confirmed: " + JSON.stringify(state.problem));
-    state.problem = "";
-  }
-  async function show() {
-    const display = await draw();
+  const controls = (action: string) => Array.from(panelOf(links).querySelectorAll<HTMLButtonElement>(
+    `button[data-action="${action}"]:enabled`,
+  ));
+  async function show(action: string, note?: string) {
+    const display = await guide.render({ width, rows: 40 });
     await workspace.show(display);
-    return display;
+    await until(`the live ${action} button at ${width} columns`, () => {
+      if (state.problem) throw fail(state.problem);
+      // The terminal can publish a map before the panel has presented
+      // the corresponding drawing. Aim only when the visitor can see it.
+      return player.presented.get()?.display === display &&
+        !!panelDocument(links)?.querySelector('main[data-phase="live"] canvas[data-motion-view]') &&
+        controls(action).length > 0 && (!note || panelOf(links).querySelector(".controls")!.textContent!.includes(note));
+    });
+    return controls(action);
+  }
+  async function took(what: string) {
+    await until(what + " to be confirmed", () => !!state.problem);
+    if (!state.problem.startsWith("Activated ") || state.activated.length !== 1)
+      throw fail(what + " reported " + state.problem + " and ran " + JSON.stringify(state.activated));
+    state.activated.length = 0;
+    state.problem = "";
   }
 
   try {
     shell.write("Qwen is editing index.html\n");
     shell.begin("");
-    let display = await show();
-    const stops = controls("stop");
-    if (!display.window || !stops.length) throw fail("Expected the moving WebKit bar with ■ Stop");
-    if (width < 30 && stops.length < 2)
-      throw fail("Expected ■ Stop to wrap across lines, not " + JSON.stringify(display.lines.map(line =>
-        line.map(cell => cell.runs.map(run => run.text).join("")))) + " (pending " + JSON.stringify(display.pending) + ")");
-
-    // Motion paints between commits. On each painted frame every control
-    // is still the element at its own centre, and the prompt keeps focus.
+    const stops = await show("stop");
+    if (width < 30 && stops.length < 2) throw fail("Expected ■ Stop to wrap across lines");
     const prompt = rows.closest(".xterm")?.querySelector("textarea");
     if (!prompt) throw fail("The terminal has no prompt");
     prompt.focus();
-    const inked = () => Array.from(links.querySelectorAll<HTMLElement>("[data-ink]"), span => getComputedStyle(span).color).join();
-    const first = inked();
-    // The check samples painted frames until the wheel has moved, then ten
-    // frames of it moving: the sample, not a budget.
-    let moved = false;
-    console.info(`checking painted frames until the wheel moves at ${width} columns`);
-    for (let sampled = 0; sampled < 10; sampled += moved ? 1 : 0) {
-      await nextFrame();
-      moved ||= inked() !== first;
-      for (const button of links.querySelectorAll<HTMLButtonElement>("button:enabled")) {
-        if (under(middleOf(button)).closest("button") !== button)
-          throw fail("Motion covered " + JSON.stringify(button.textContent));
+    await nextFrame();
+    if (document.activeElement !== prompt) throw fail("The moving bar took the prompt's focus");
+
+    // Once the wheel has resampled the ink, adjacent links with the
+    // same typography still need a separate keyboard stop for each URL.
+    const pixels = () => readPixels(surfaceOf(links)).data;
+    const initial = pixels();
+    await until("motion on the live links", () => pixels().some((value, i) => value !== initial[i]));
+    const panel = panelOf(links);
+    const a = panel.querySelector<HTMLButtonElement>('button[aria-label="A"]:enabled');
+    if (!a || a.textContent !== "A") throw fail("The first link lost its own label");
+    a.focus();
+    for (const name of ["A", "B"]) {
+      if (name === "B") await key("Tab");
+      if (panel.activeElement?.getAttribute("aria-label") !== name)
+        throw fail("Keyboard focus skipped link " + name);
+      await key("Enter");
+      await until("the link labelled " + name + " to open", () => !!state.opened.length || !!state.problem);
+      const opened = state.opened.splice(0);
+      if (opened.length !== 1 || opened[0] !== "https://example.org/" + name.toLowerCase())
+        throw fail("Pressing Enter on " + name + " opened " + JSON.stringify(opened));
+    }
+
+    // A wrapped control has one binding on every line it paints.
+    for (let i = 0; i < stops.length; i++) {
+      for (const [button, buttons, modifiers, result] of [
+        ["middle", 4, 0, "middle"],
+        ["right", 2, 0, "right"],
+        ["left", 1, 2, "ctrl"],
+      ] as const) {
+        const at = aimAt(controls("stop")[i]!);
+        await mouse({ type: "mouseMoved", ...at });
+        await mouse({ type: "mousePressed", ...at, button, buttons, modifiers, clickCount: 1 });
+        await mouse({ type: "mouseReleased", ...at, button, buttons: 0, modifiers, clickCount: 1 });
+        await took(`${result} on fragment ${i}`);
+        await show("stop", result);
       }
-      if (document.activeElement !== prompt) throw fail("Motion took focus from the prompt");
     }
 
-    // Every fragment of a wrapped segment is the same control.
-    const link = binding(display, "stop");
-    const gesture = (name: string) => {
-      const url = link.gestures?.[name];
-      if (!url) throw fail("■ Stop has no " + name + " gesture");
-      return url;
-    };
-    for (const [i, button] of stops.entries()) {
-      const at = middleOf(button);
-      press(at, "mouse", 1)("auxclick");
-      await took(gesture("middle"), `Middle click on fragment ${i}`);
-      press(at, "mouse", 2)("contextmenu");
-      await took(gesture("right"), `Right click on fragment ${i}`);
-      press(at, "mouse")("click", { init: { ctrlKey: true } });
-      await took(gesture("ctrl+left"), `Ctrl-click on fragment ${i}`);
-    }
-
-    // Keyboard focus is hover for the focused action, and a click no
-    // pointer made, as Enter or assistive technology makes, runs it.
-    const keyed = stops.at(-1)!;
+    const keyed = controls("stop").at(-1)!;
     keyed.focus();
-    if (state.hover !== "stop") throw fail("Focus reported hover " + state.hover);
-    keyed.click();
-    await took(link.url, "A click with no pointer on ■ Stop");
-    prompt.focus();
-    display = await show();
-    touch(middleOf(control("undo")))("click");
-    await took(binding(display, "undo").url, "A tap on ↶ Undo");
-    display = await show();
+    if (panelOf(links).activeElement !== keyed) throw fail("■ Stop could not take keyboard focus");
+    await key("Enter");
+    await took("Enter on ■ Stop");
+    const [undo] = await show("undo");
 
-    // [LAW:no-ambient-temporal-coupling] A pointer's activation runs only on
-    // the control that pointer went down on, whatever other pointers do and
-    // whatever its click says. The slot shows ■ Stop or ↶ Undo; the session
-    // moving on replaces the one shown with the other.
-    function shown() {
-      const [action, other] = ["stop", "undo"].filter(action => controls(action).length);
-      if (!action || other) throw fail("The slot does not show exactly one of ■ Stop and ↶ Undo");
-      return action;
-    }
-    async function change() {
-      const refusal = await guide.activate(binding(display, shown()).url);
-      if (refusal) throw fail(refusal);
-      display = await show();
-    }
-    function refused(what: string) {
-      if (state.activated.length || !state.problem.includes("bar changed"))
-        throw fail(what + " ran " + JSON.stringify(state.activated));
-      state.problem = "";
-    }
-    const plain = middleOf(rows);
-    if (under(plain).closest("button")) throw fail("The terminal's middle is a control");
-    const mark = binding(display, "mark").url;
-    for (const click of CLICKS) {
-      const as = ` with ${click.engine}'s click`;
+    // WebKit acts at pointer-down. Replace the button while a finger is
+    // still touching it and let Chrome synthesize the release over Stop.
+    const at = aimAt(undo!);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    await took("Touch on ↶ Undo");
+    await show("stop");
+    // A different pointer can use an unrelated action while the finger
+    // stays down. Neither release can run Stop or run Mark a second time.
+    const mark = aimAt(controls("mark")[0]!);
+    await mouse({ type: "mousePressed", ...mark, button: "left", buttons: 1, clickCount: 1 });
+    await took("Mouse press on ✎ Mark while touching the replaced action");
+    const [stop] = await show("stop", "mark");
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await mouse({ type: "mouseReleased", ...mark, button: "left", buttons: 0, clickCount: 1 });
+    await nextFrame();
+    if (state.activated.length || state.problem) throw fail("A release activated a replacement or repeated an action");
+    await press(stop!);
+    await took("Fresh click on ■ Stop");
+    await show("undo");
 
-      // A finger held on the action while it is replaced, lifted where it
-      // went down, runs nothing. A fresh tap there runs the replacement.
-      const at = middleOf(control(shown()));
-      const held = touch(at);
-      await change();
-      const replacement = shown();
-      if (held("click", { click }).closest("button")?.dataset.action !== replacement)
-        throw fail("The replacement did not take the action's place");
-      refused("A touch held through the change" + as);
-      touch(at)("click", { click });
-      await took(binding(display, replacement).url, "A fresh tap on the replacement" + as);
-      display = await show();
-
-      // The same, while the mouse goes down on the replacement: the
-      // finger's lift runs nothing, and the mouse's own click runs it.
-      const finger = touch(middleOf(control(shown())));
-      await change();
-      const pressed = shown();
-      const mouse = press(middleOf(control(pressed)), "mouse");
-      finger("click", { click });
-      refused("A touch held through the change, after the mouse pressed the replacement," + as);
-      mouse("click", { click });
-      await took(binding(display, pressed).url, "The mouse's click on the replacement" + as);
-      display = await show();
-
-      // With the mouse held on ✎ Mark, a finger that went down on no
-      // control, or on an action that was then replaced, runs nothing when
-      // it lifts over ✎ Mark. The mouse's own click still runs ✎ Mark.
-      const marker = control("mark");
-      const onMark = press(middleOf(marker), "mouse");
-      touch(plain)("click", { click, to: middleOf(marker) });
-      refused("A touch begun on no control and lifted over ✎ Mark" + as);
-      const replaced = touch(middleOf(control(shown())));
-      await change();
-      if (control("mark") !== marker) throw fail("✎ Mark became a new control when the action changed");
-      replaced("click", { click, to: middleOf(marker) });
-      refused("A touch begun on a replaced action and lifted over ✎ Mark" + as);
-      onMark("click", { click });
-      await took(mark, "The mouse's click on ✎ Mark" + as);
-      display = await show();
-
-      // With the mouse held on ✎ Mark, a finger's tap on the action runs
-      // it, and the mouse's click then runs ✎ Mark.
-      const holding = press(middleOf(control("mark")), "mouse");
-      const tapped = shown();
-      touch(middleOf(control(tapped)))("click", { click });
-      await took(binding(display, tapped).url, "A tap while the mouse holds ✎ Mark" + as);
-      display = await show();
-      holding("click", { click });
-      await took(mark, "The mouse's click on ✎ Mark after a tap" + as);
-      display = await show();
-    }
-
-    // Each bound gesture begun on ↶ Undo while ■ Stop takes its place runs
-    // nothing, and on ■ Stop itself runs ■ Stop's binding. The mouse makes
-    // them, and its events have the same shape in Chrome and WebKit.
-    for (const { what, name, type, button, lift } of GESTURES) {
-      await change();
-      const begun = press(middleOf(control("undo")), "mouse", button);
-      await change();
-      begun(type, lift);
-      refused(`A ${what} begun on ↶ Undo and ended on ■ Stop`);
-      press(middleOf(control("stop")), "mouse", button)(type, lift);
-      const url = binding(display, "stop").gestures?.[name];
-      if (!url) throw fail("■ Stop has no " + name + " gesture");
-      await took(url, `A ${what} on ■ Stop`);
-      display = await show();
-    }
-
-    // Inspect: hovering highlights the placement and picking names it, with
-    // no span moving and no action run.
-    state.picking = true;
-    render();
-    const boxes = () => JSON.stringify(Array.from(links.querySelectorAll("button, [data-ink]"), element => {
+    // The same point asks for an explanation while Inspect is active.
+    const layout = () => JSON.stringify(Array.from(panelOf(links).querySelectorAll(".row button"), element => {
       const { x, y, width, height } = element.getBoundingClientRect();
       return [x, y, width, height];
     }));
-    const before = boxes();
-    const pick = links.querySelector<HTMLButtonElement>('button[data-pick="work"]:enabled');
-    if (!pick) throw fail("Inspect has no work placement");
-    // A pointer entering from outside the page. React commits hover at
-    // continuous priority, after the event returns.
-    pick.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: null }));
-    await until("hovering in Inspect highlights the placement", () => pick.classList.contains("highlight"));
-    if (boxes() !== before) throw fail("Hovering in Inspect moved the bar");
-    touch(middleOf(pick))("click");
+    const before = layout();
+    state.picking = true;
+    render();
+    const inspect = () => panelOf(links).querySelector<HTMLButtonElement>('button[data-pick="work"]:enabled');
+    await until("Inspect to offer the work placement", () => !!inspect());
+    const pick = aimAt(inspect()!);
+    await mouse({ type: "mouseMoved", ...pick });
+    const doc = panelOf(links);
+    const feedback = doc.querySelector<HTMLElement>("[data-pointer-feedback]");
+    if (!feedback || doc.defaultView!.getComputedStyle(feedback).outlineStyle === "none")
+      throw fail("The Inspect pick had no visible outline");
+    if (layout() !== before) throw fail("Hovering in Inspect moved the bar");
+    await press(inspect()!);
+    await until("the picked placement", () => !!state.picks.length || !!state.activated.length);
     if (state.picks.at(-1)?.name !== "work" || state.activated.length)
       throw fail("Inspect picked " + state.picks.at(-1)?.name + " and ran " + JSON.stringify(state.activated));
-    if (boxes() !== before) throw fail("Inspecting moved the bar");
-    state.picking = false;
-    render();
+    if (layout() !== before) throw fail("Inspect moved the bar");
     if (state.problem) throw fail(state.problem);
   } finally {
     workspace.close();

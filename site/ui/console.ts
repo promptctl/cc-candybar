@@ -2,16 +2,11 @@ import { DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
 import { Terminal } from "@xterm/xterm";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { FitAddon } from "@xterm/addon-fit";
-import { hitMap, rowHeight, type HitMap, type Viewport } from "./grid";
+import { hitMap, rowHeight, terminalTheme, type HitMap, type Viewport } from "./grid";
 import type { Screen } from "./player";
-import { attachShell, type Agent } from "./shell";
+import { attachShell, statusline, type Agent } from "./shell";
 
-export function openConsole(
-  host: HTMLElement,
-  agent: Agent,
-  resize: (cols: number) => void,
-  viewport: Viewport,
-) {
+function createTerminal(host: HTMLElement) {
   // [LAW:one-source-of-truth] CSS resolves both the responsive default and the visitor’s preference.
   const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
   const terminal = new Terminal({
@@ -40,9 +35,7 @@ export function openConsole(
           "brightWhite",
         ].map((name, i) => [name, DEFAULT_TERMINAL_THEME.ansiColors.get(i).hex]),
       ),
-      background: "#191923",
-      foreground: "#f1ebff",
-      cursor: "#c9afff",
+      ...terminalTheme(false),
       selectionBackground: "#544576",
     },
     fontFamily: getComputedStyle(host).getPropertyValue("--mono").trim(),
@@ -52,10 +45,58 @@ export function openConsole(
     cursorStyle: "bar",
     scrollback: 1500,
   });
-  const fit = new FitAddon();
   // [LAW:one-source-of-truth] Keep joined emoji in a single buffer cell
   // so browser font shaping cannot move a link away from its column.
   terminal.loadAddon(new UnicodeGraphemesAddon());
+  return { terminal, fontSize };
+}
+
+function setTheme(terminal: Terminal, light: boolean) {
+  const theme = terminalTheme(light);
+  if (terminal.options.theme?.background !== theme.background)
+    terminal.options.theme = { ...terminal.options.theme, ...theme };
+}
+
+// The replay has no shell or prompt. It uses the same ANSI stream, xterm
+// settings and committed cell geometry as the workspace.
+export function openStatusline(host: HTMLElement, viewport: Viewport) {
+  const { terminal, fontSize } = createTerminal(host);
+  terminal.options.disableStdin = true;
+  terminal.open(host);
+  const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
+  let latest: Screen | undefined;
+  return {
+    draw(screen: Screen, light: boolean) {
+      latest = screen;
+      const { display, width } = screen;
+      setTheme(terminal, light);
+      const font = fontSize();
+      if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
+      terminal.resize(width, Math.max(1, display.lines.length));
+      display.beginWrite?.();
+      terminal.write("\x1b[?25l\x1b[2J\x1b[H" + statusline(display), () => {
+        if (latest !== screen || !display.current()) return;
+        display.commit();
+        const map: HitMap = hitMap(terminal, grid, display, 0, () => viewport.get() === map);
+        viewport.show(map);
+      });
+    },
+    close() {
+      latest = undefined;
+      viewport.show(null);
+      terminal.dispose();
+    },
+  };
+}
+
+export function openConsole(
+  host: HTMLElement,
+  agent: Agent,
+  resize: (cols: number) => void,
+  viewport: Viewport,
+) {
+  const { terminal, fontSize } = createTerminal(host);
+  const fit = new FitAddon();
   terminal.loadAddon(fit);
   terminal.open(host);
   fit.fit();
@@ -98,12 +139,12 @@ export function openConsole(
   }
   terminal.textarea!.addEventListener("focus", showPrompt);
   let columns = 0;
-  function measure(screen: Screen | null, openingRows: number) {
+  function measure(width: number | undefined, openingRows: number, barRows: number) {
     const font = fontSize();
     if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
     const dims = fit.proposeDimensions();
     const cols = columns || dims?.cols || terminal.cols;
-    const minimum = openingRows + (screen?.width === cols ? screen.display.lines.length : 0);
+    const minimum = openingRows + (width === cols ? barRows : 0);
     host.style.minHeight = Math.ceil(rowHeight(grid) * minimum) + "px";
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
@@ -126,13 +167,14 @@ export function openConsole(
     if (pending.display.current()) publish(pending);
     else pending = undefined;
   });
-  const shell = attachShell(terminal, agent, measure, resize, (display, first) => {
+  const shell = attachShell(terminal, agent, measure, resize, (display, first, rows) => {
     if (display && follow) {
       follow = false;
       revealCursor();
     }
     if (!display) return publish(null);
-    const map: HitMap = hitMap(terminal, grid, display, first, () => viewport.get() === map);
+    const map: HitMap = hitMap(terminal, grid, display, first, () => viewport.get() === map,
+      { rows, reserve: count => shell.reserve(display, count) });
     if (!map.visible) return publish(map);
     pending = map;
     // WebKit needs a painted blank reservation too, when Juiced leaves.
@@ -153,14 +195,7 @@ export function openConsole(
     draw(next: Screen | null, light: boolean, width: number) {
       const reflow = columns !== width || terminal.options.fontSize !== fontSize();
       columns = width;
-      const background = light ? "#fbf9f3" : "#191923";
-      if (terminal.options.theme?.background !== background)
-        terminal.options.theme = {
-          ...terminal.options.theme,
-          background,
-          foreground: light ? "#1e192a" : "#f1ebff",
-          cursor: light ? "#6031c0" : "#c9afff",
-        };
+      setTheme(terminal, light);
       shell.draw(next, reflow);
     },
     close() {
