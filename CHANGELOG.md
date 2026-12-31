@@ -1,3 +1,9 @@
+## [1.436.0](https://github.com/promptctl/cc-candybar/compare/v1.435.0...v1.436.0) (2026-12-31)
+
+### Features
+
+* **motion:** composite clipped linear ink in declared order ([#1427](https://github.com/promptctl/cc-candybar/issues/1427)) ([93169e4](https://github.com/promptctl/cc-candybar/commit/93169e4b5337725549bebe8c571165c454739575))
+
 ## [1.435.0](https://github.com/promptctl/cc-candybar/compare/v1.434.0...v1.435.0) (2026-12-31)
 
 ### Features
