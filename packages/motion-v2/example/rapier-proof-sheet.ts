@@ -88,47 +88,81 @@ function trial(views: boolean, spectra: () => Iterable<Spectrum>) {
   const start = cost.steps,
     count = samples;
   const neutral: ProofView = { stops: 0, pan: 0, scale: 1, clipRight: 80 };
-  const camera = () =>
-    result(
+  const left: Drawing[] = [],
+    right: Drawing[] = [];
+  function camera(draws: Drawing[]) {
+    const eye = Symbol();
+    const setting = result(
       w.install(
-        { id: Symbol(), initial: neutral },
+        { id: eye, initial: neutral },
         ({ pan, scale, clipRight, stops }) =>
           Object.freeze({ pan, scale, clipRight, stops }),
       ),
     );
-  const a = camera(),
-    b = camera();
-  const watch = (setting: typeof a, draws: Drawing[]) => {
-    const eye = Symbol();
-    return result(
-      w.watch(
-        [
-          accepted(meter, (v) => v, Object.is),
-          accepted(setting, (v) => v, sameView),
-        ],
-        (light, view) => projectPrint(eye, light, view),
-        ({ result: reading, revision, tick }) => {
-          draws.push({ ...reading, revision, tick: tick.value });
-        },
-      ),
-    );
-  };
-  const left: Drawing[] = [],
-    right: Drawing[] = [];
-  const one = views ? watch(a, left) : undefined,
-    two = views ? watch(b, right) : undefined;
-  if (views) {
-    const dim = { ...neutral, stops: -1 };
-    result(w.set(a, dim));
-    result(w.set(a, { ...dim }));
-    result(w.set(a, { ...dim, clipRight: 30 }));
-    result(w.set(a, { ...dim, pan: 0.25, scale: 2 }));
-    check(
-      left.length === 4 && right.length === 1 && !one?.failure && !two?.failure,
-      "wrong redraws",
-    );
-    one?.unsubscribe();
+    return {
+      set: (v: ProofView) => result(w.set(setting, v)),
+      attach: () =>
+        result(
+          w.watch(
+            [
+              accepted(meter, (v) => v, Object.is),
+              accepted(setting, (v) => v, sameView),
+            ],
+            (light, view) => projectPrint(eye, light, view),
+            ({ result: reading, revision, tick }) => {
+              draws.push({ ...reading, revision, tick: tick.value });
+            },
+          ),
+        ),
+    };
   }
+  function compare() {
+    const a = camera(left),
+      b = camera(right);
+    const first = a.attach(),
+      other = b.attach();
+    const dim = { ...neutral, stops: -1 };
+    a.set(dim);
+    a.set({ ...dim });
+    check(left.length === 2, "equal gain invalidated the view");
+    a.set({ ...dim, clipRight: 20 });
+    a.set(dim);
+    a.set({ ...dim, pan: 0.25 });
+    a.set({ ...dim, pan: 0.25, scale: 2 });
+    check(
+      left.length === 6 &&
+        right.length === 1 &&
+        !first.failure &&
+        !other.failure &&
+        left[3]!.x === 44 &&
+        left[4]!.x === 40 &&
+        left[5]!.x === 80,
+      "independent crop, pan and backing scale",
+    );
+    first.unsubscribe();
+    return () => {
+      check(
+        left.length === 6 && right.length === 2 && !other.failure,
+        "detached draw",
+      );
+      const reattached = a.attach(),
+        last = left.at(-1)!;
+      check(
+        !reattached.failure &&
+          left.length === 7 &&
+          last.revision === w.revision &&
+          last.tick === w.time.tick.value &&
+          last.revision === right[1]!.revision &&
+          Math.abs(last.x - 88) < 1e-4 &&
+          Math.abs(right[1]!.x - 48) < 1e-4,
+        "reattachment",
+      );
+      reattached.unsubscribe();
+      other.unsubscribe();
+    };
+  }
+  const reattach = views ? compare() : undefined;
+  result(w.time.advance(360_000));
   check(
     samples === count &&
       cost.steps === start &&
@@ -150,21 +184,7 @@ function trial(views: boolean, spectra: () => Iterable<Spectrum>) {
       moved.mark.forward[0] === 1,
     "mark did not follow the material",
   );
-  const back = views ? watch(a, left) : undefined;
-  if (views) {
-    check(
-      !back?.failure &&
-        left.length === 5 &&
-        right.length === 2 &&
-        left[4]!.revision === w.revision &&
-        left[4]!.tick === w.time.tick.value &&
-        Math.abs(left[4]!.x - 88) < 1e-4 &&
-        Math.abs(right[1]!.x - 48) < 1e-4,
-      "reattachment",
-    );
-    back?.unsubscribe();
-    two?.unsubscribe();
-  }
+  reattach?.();
   const history = [initial, moved].map(({ scene, mark }) => {
     check(scene.r === 2 && scene.g === 1 && scene.b === 0, "linear meter");
     return [mark.at.x, mark.at.y, scene.r, scene.g, scene.b];

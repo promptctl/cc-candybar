@@ -1,5 +1,6 @@
 import {
   bearingCosine,
+  directionalSource,
   linearRGB,
   perspective,
   projectIrradiance,
@@ -17,9 +18,10 @@ export interface Spectrum {
 }
 
 export function printReading(
-  mark: DirectionalSource<"world">,
+  spot: DirectionalSource<"world">,
   lamps: Iterable<Spectrum>,
 ) {
+  const mark = directionalSource(spot.at, spot.forward);
   const cosine = bearingCosine(mark.forward, [1, 0]);
   const beam = (value: number) =>
     projectIrradiance({ unit: "W/m²", value }, cosine);

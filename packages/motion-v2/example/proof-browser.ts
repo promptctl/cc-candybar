@@ -131,7 +131,7 @@ export function checkProof(font: TerminalFont, { left, right }: Projections) {
     (alpha, i) => alpha === 255 && pixels[i] === 0,
   );
   if (changed < 0) throw Error("missing new ink");
-  const replacement = paint(a, live.ink, left[4]!)(changed);
-  const proof = paint(b, held.ink, right[1]!)(changed);
+  const replacement = paint(a, live.ink, left.at(-1)!)(changed);
+  const proof = paint(b, held.ink, right.at(-1)!)(changed);
   return { windows, edges, coverage: pixels[edge], replacement, proof };
 }

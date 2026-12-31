@@ -2672,6 +2672,21 @@ if (edge.colour.r !== 0.25 || edge.opacity !== 1) throw Error("edge");
 See `example/composite-ink.ts` for reversed layers, transparent grounds,
 clipping and equivalent premultiplied samples.
 
+### Print the same measured ink in two windows
+
+`example/rapier-proof-sheet.ts` mounts a mark on a moving plate and reads
+one meter from its solved pose. Each window selects that reading and its
+own camera and exposure. In `example/ink-exposure.ts`, two lamps contribute
+one scene-linear red unit each. This print author adds them, applies the
+window gain and maps the result with `x / (1 + x)`. Red is ⅔ at neutral
+exposure and ½ one stop down. Lowering the gain leaves the meter at 2.
+
+`example/proof-browser.ts` uses the same fitted ink for both projections.
+It composites coverage in linear light and encodes the opaque result with
+`colourTransform("srgb")`. After the live type changes, the proof can still
+draw the original opening. Run `npm --prefix packages/motion-v2 test` with
+Chrome available to see the measured bytes in the installed print readback.
+
 ### Anchor a repeating stripe
 
 `stripePhase` returns a repeating phase in [0, 1) along the x axis of
