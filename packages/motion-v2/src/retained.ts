@@ -24,8 +24,14 @@ export function retained<K extends symbol, Revision, Value>(
       if (previous && Object.is(previous.revision, revision))
         return previous.value;
       const value = create();
+      if (!live) {
+        release(value);
+        throw Error("retained resources disposed");
+      }
+      // Creation may have changed the cache. Release the current owner once.
+      const current = entries.get(key);
       entries.set(key, { revision, value });
-      if (previous) release(previous.value);
+      if (current) release(current.value);
       return value;
     },
     keep(keys) {
