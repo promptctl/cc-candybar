@@ -1,4 +1,3 @@
-import { pictureSurface, type Picture, type PictureHit } from "./picking.js";
 import { completed } from "./operation.js";
 
 type Release = () => undefined;
@@ -15,29 +14,34 @@ export type DisplayEnd =
   | { readonly kind: "disposed" }
   | { readonly kind: "device" | "surface"; readonly cause: unknown };
 
-export interface DisplayFrame<
-  V extends symbol,
-  R extends symbol,
-  W extends symbol,
-> {
-  readonly picture: Picture<V, R, W>;
-  /** Fulfill on presentation, or reject on failure. Settle only after the backend's last use. */
-  submit(): Later<void>;
+/** A backend reports whether a settled submission actually displayed. */
+export type DisplayOutcome = "presented" | "discarded";
+
+// [LAW:locality-or-seam] Device lifecycle uses only the completed-output
+// operations and does not depend on how any picture is drawn or picked.
+export interface DisplayOutput<Frame, Hit> {
+  read(): Frame | undefined;
+  submit(next: Frame): symbol;
+  discard(ticket: symbol): boolean;
+  complete(ticket: symbol): boolean;
+  pick(desktop: { readonly x: number; readonly y: number }): Hit;
+  dispose(): void;
 }
 
-export interface DisplaySurface<
-  V extends symbol,
-  R extends symbol,
-  W extends symbol,
-  Target,
-> {
+export interface DisplayFrame<Frame> {
+  readonly picture: Frame;
+  /** Settle after the backend's last use with whether this picture displayed. Reject on failure. */
+  submit(): Later<DisplayOutcome>;
+}
+
+export interface DisplaySurface<Frame, Hit, Target> {
   readonly ended: Promise<DisplayEnd>;
-  /** Prepare privately. Resolve false if the surface ends before display. */
+  /** Prepare privately. Resolve false if the surface ends before display or the submission is discarded. */
   present(
-    prepare: (target: Target) => Later<DisplayFrame<V, R, W>>,
+    prepare: (target: Target) => Later<DisplayFrame<Frame>>,
   ): Promise<boolean>;
-  read(): Picture<V, R, W> | undefined;
-  pick(desktop: { readonly x: number; readonly y: number }): PictureHit<R, W>;
+  read(): Frame | undefined;
+  pick(desktop: { readonly x: number; readonly y: number }): Hit;
   dispose(): void;
 }
 
@@ -63,7 +67,10 @@ function resourceScope(release: (dispose: Release) => void) {
     },
     use(): Release {
       users++;
+      let active = true;
       return () => {
+        if (!active) return;
+        active = false;
         users--;
         drain();
       };
@@ -97,22 +104,26 @@ export function displayDevice<Device>(
 ) {
   let current: Generation<Device> | undefined;
 
+  function report(error: unknown) {
+    try {
+      reportCleanup(error);
+    } catch {
+      // Reporting cannot interrupt the remaining releases.
+    }
+  }
+
   function release(dispose: Release) {
     try {
       completed(dispose());
     } catch (error) {
-      try {
-        reportCleanup(error);
-      } catch {
-        // Reporting cannot interrupt the remaining releases.
-      }
+      report(error);
     }
   }
 
   function retire(generation: Generation<Device>, end: DisplayEnd) {
     if (current !== generation) return;
     current = undefined;
-    // Every picture loses authority before any provider callback can reenter.
+    // [LAW:single-enforcer] Every picture loses authority before any provider callback can reenter.
     const drains = Array.from(generation.surfaces, (stop) => stop(end));
     const drain = generation.scope.retire(end);
     for (const clean of drains) clean?.();
@@ -147,16 +158,16 @@ export function displayDevice<Device>(
   }
 
   return {
-    open<V extends symbol, R extends symbol, W extends symbol, Target>(
-      view: V,
+    open<Frame, Hit, Target>(
+      createOutput: () => DisplayOutput<Frame, Hit>,
       acquireSurface: (
         device: Device,
         resources: DisplayResources,
       ) => Later<Target>,
-    ): Promise<DisplaySurface<V, R, W, Target>> {
+    ): Promise<DisplaySurface<Frame, Hit, Target>> {
       const generation = device();
       const scope = resourceScope(release);
-      const output = pictureSurface<V, R, W>(view);
+      let output: DisplayOutput<Frame, Hit> | undefined;
       let notify!: (reason: DisplayEnd) => void;
       const ended = new Promise<DisplayEnd>((resolve) => {
         notify = resolve;
@@ -165,7 +176,13 @@ export function displayDevice<Device>(
       function invalidate(reason: DisplayEnd) {
         const drain = scope.retire(reason);
         if (!drain) return;
-        output.dispose();
+        if (output) {
+          try {
+            output.dispose();
+          } catch (error) {
+            report(error);
+          }
+        }
         generation.surfaces.delete(invalidate);
         notify(reason);
         return drain;
@@ -185,7 +202,7 @@ export function displayDevice<Device>(
         if (scope.end) refuseOpen(scope.end);
       }
 
-      async function connect(): Promise<DisplaySurface<V, R, W, Target>> {
+      async function connect(): Promise<DisplaySurface<Frame, Hit, Target>> {
         const value = await generation.ready;
         requireSurface();
         scope.defer(generation.scope.use());
@@ -196,28 +213,57 @@ export function displayDevice<Device>(
             lose,
           });
           requireSurface();
+          const surface = createOutput();
+          if (scope.end) {
+            try {
+              surface.dispose();
+            } catch (error) {
+              report(error);
+            }
+            refuseOpen(scope.end);
+          }
+          output = surface;
           return {
             ended,
-            read: output.read,
-            pick: output.pick,
+            read() {
+              return surface.read();
+            },
+            pick(desktop) {
+              return surface.pick(desktop);
+            },
             async present(prepare) {
               if (scope.end) return false;
               const done = scope.use();
+              let ticket: symbol | undefined;
               try {
                 const frame = await prepare(target);
                 if (scope.end) return false;
                 const { picture, submit } = frame;
+                if (typeof submit !== "function")
+                  throw TypeError("invalid display submission");
                 if (scope.end) return false;
-                const ticket = output.submit(picture);
+                ticket = surface.submit(picture);
                 if (scope.end) return false;
+                let outcome: DisplayOutcome;
                 try {
-                  await submit.call(frame);
+                  outcome = await submit.call(frame);
                 } catch (cause) {
+                  ticket = undefined;
                   lose(cause);
                   return false;
                 }
-                return output.complete(ticket);
+                if (scope.end) return false;
+                const pending = ticket;
+                ticket = undefined;
+                if (outcome === "presented") return surface.complete(pending);
+                if (outcome === "discarded") {
+                  surface.discard(pending);
+                  return false;
+                }
+                surface.discard(pending);
+                throw RangeError("invalid display outcome");
               } catch (cause) {
+                if (ticket !== undefined && !scope.end) surface.discard(ticket);
                 if (scope.end) return false;
                 throw cause;
               } finally {

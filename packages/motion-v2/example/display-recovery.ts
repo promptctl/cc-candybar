@@ -10,10 +10,16 @@ import {
   flight,
   installArgumentAction,
   picture,
+  pictureSurface,
   presenter,
   type DisplayFrame,
+  type DisplayOutcome,
+  type DisplayOutput,
   type DisplayResources,
   type DisplaySurface,
+  type DisplayedAction,
+  type Picture,
+  type PictureHit,
   type Quantity,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
@@ -26,9 +32,9 @@ function equal<T>(actual: T, expected: T, message: string) {
   check(Object.is(actual, expected), message);
 }
 
-function gate() {
-  let open!: () => void;
-  const until = new Promise<void>((resolve) => {
+function gate<T = void>() {
+  let open!: (value: T) => void;
+  const until = new Promise<T>((resolve) => {
     open = resolve;
   });
   return { open, until };
@@ -142,6 +148,7 @@ function stage<W extends symbol>(scope: W) {
   let effects = 0;
 
   return {
+    world,
     dispose() {
       result(world.dispose());
     },
@@ -176,9 +183,12 @@ function stage<W extends symbol>(scope: W) {
     get dispatched() {
       return result(world.read(dispatch));
     },
-    capture<V extends symbol>(view: V, x: number) {
+    actionAt(x: number) {
       const actionAtMark = displayAction(world, action, x);
       check(actionAtMark, "capture denied live command");
+      return actionAtMark;
+    },
+    capture<V extends symbol>(view: V, x: number) {
       return picture(
         view,
         { x, y: 0, scale: 1 },
@@ -189,13 +199,17 @@ function stage<W extends symbol>(scope: W) {
             face,
             plane,
             region: artwork,
-            rule: { kind: "surface", action: actionAtMark },
+            rule: { kind: "surface", action: this.actionAt(x) },
           },
         ],
       );
     },
     press<V extends symbol, Target>(
-      output: DisplaySurface<V, typeof card, W, Target>,
+      output: DisplaySurface<
+        Picture<V, typeof card, W>,
+        PictureHit<typeof card, W>,
+        Target
+      >,
       x: number,
     ) {
       const hit = output.pick({ x, y: 60 });
@@ -217,6 +231,12 @@ interface Target extends Device {
   readonly loseSurface: DisplayResources["lose"];
 }
 
+type CardSurface<V extends symbol> = DisplaySurface<
+  Picture<V, typeof card, symbol>,
+  PictureHit<typeof card, symbol>,
+  Target
+>;
+
 async function recovery(twoWorlds: boolean, reverse: boolean) {
   const left = stage(Symbol("first world"));
   const right = twoWorlds ? stage(Symbol("other world")) : left;
@@ -228,9 +248,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const acquisitionStarted = gate();
   const refuseAcquisition = gate();
   let attempts = 0;
-  let reentrant:
-    | Promise<DisplaySurface<symbol, typeof card, symbol, Target>>
-    | undefined;
+  let reentrant: Promise<CardSurface<symbol>> | undefined;
   const shared = displayDevice(
     async ({ defer, lose }): Promise<Device> => {
       const id = ++attempts;
@@ -254,9 +272,9 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const viewA = Symbol("left surface");
   const viewB = Symbol("right surface");
   const open = <V extends symbol>(view: V, name: string) =>
-    shared.open<V, typeof card, symbol, Target>(
-      view,
-      (device, { defer, lose }) => {
+    shared.open(
+      () => pictureSurface<V, typeof card, symbol>(view),
+      (device, { defer, lose }): Target => {
         defer(() => {
           released.push(`${name} ${device.id}`);
         });
@@ -283,10 +301,11 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     board: Board,
     view: V,
     x = board.read(),
-  ): DisplayFrame<V, typeof card, symbol> => ({
+  ): DisplayFrame<Picture<V, typeof card, symbol>> => ({
     picture: board.capture(view, x),
     submit() {
       board.draws.push(x);
+      return "presented";
     },
   });
   check(await a.present(() => draw(left, viewA)), "first left output");
@@ -302,12 +321,15 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const surfaceFailure = Error("cannot attach another surface");
   equal(
     await refused(
-      shared.open(Symbol("bad fixture"), (_, { defer }) => {
-        defer(() => {
-          released.push("partial surface");
-        });
-        throw surfaceFailure;
-      }),
+      shared.open(
+        () => pictureSurface(Symbol("bad fixture")),
+        (_, { defer }) => {
+          defer(() => {
+            released.push("partial surface");
+          });
+          throw surfaceFailure;
+        },
+      ),
     ),
     surfaceFailure,
     "surface acquisition lost its own cause",
@@ -357,12 +379,13 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   equal(failedObserver.failure?.error, badDraw, "observer failure missing");
 
   function leaveSubmitted<V extends symbol>(
-    surface: DisplaySurface<V, typeof card, symbol, Target>,
+    surface: CardSurface<V>,
     board: Board,
     view: V,
+    outcome: DisplayOutcome = "presented",
   ) {
     const started = gate();
-    const finished = gate();
+    const finished = gate<DisplayOutcome>();
     let target!: Target;
     const drawn = draw(board, view, board.read() + 120);
     const presented = surface.present((using) => {
@@ -377,7 +400,8 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     });
     return {
       started,
-      finished,
+      finish: (finalOutcome: DisplayOutcome = outcome) =>
+        finished.open(finalOutcome),
       presented,
       get target() {
         return target;
@@ -436,6 +460,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
       picture: previous.picture,
       submit() {
         obsoleteSubmissions++;
+        return "presented";
       },
     };
   });
@@ -457,7 +482,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   check(await newA.present(() => draw(left, viewA)), "left recovery refused");
   check(await newB.present(() => draw(right, viewB)), "right recovery refused");
   for (const old of reverse ? [oldB, oldA] : [oldA, oldB]) {
-    old.finished.open();
+    old.finish("presented");
     equal(await old.presented, false, "completed obsolete submission");
     check(
       !released.includes("adapter 2"),
@@ -509,7 +534,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   equal(right.dispatched, 60, "new press used the old displayed mark");
   equal(right.effects, 2, "new press did not deliver exactly once");
 
-  const unfinished = leaveSubmitted(newB, right, viewB);
+  const unfinished = leaveSubmitted(newB, right, viewB, "discarded");
   await unfinished.started.until;
   for (const surface of reverse ? [newB, newA] : [newA, newB])
     surface.dispose();
@@ -526,7 +551,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     !released.includes("adapter 3"),
     "disposing worlds freed the active submission",
   );
-  unfinished.finished.open();
+  unfinished.finish("discarded");
   equal(
     await unfinished.presented,
     false,
@@ -541,6 +566,327 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     new Set(released).size,
     released.length,
     "resource released more than once",
+  );
+}
+
+/**
+ * Exercise discarded vs. out-of-order presented submissions on a live surface,
+ * and compose an independent DisplayOutput alongside pictureSurface on one device.
+ */
+async function submissionOutcomesAndComposition() {
+  const board = stage(Symbol("outcome world"));
+  const released: string[] = [];
+  let deviceAttempts = 0;
+  const shared = displayDevice(
+    ({ defer, lose }): Device => {
+      const id = ++deviceAttempts;
+      defer(() => {
+        released.push(`device ${id}`);
+      });
+      return { id, lose };
+    },
+    (error) => {
+      throw error;
+    },
+  );
+  const view = Symbol("outcome surface");
+  const openPicture = () =>
+    shared.open(
+      () => pictureSurface<typeof view, typeof card, symbol>(view),
+      (device, { defer, lose }): Target => {
+        defer(() => {
+          released.push(`pic ${device.id}`);
+        });
+        return { ...device, loseSurface: lose };
+      },
+    );
+
+  // An independent completed-output surface sharing only the DisplayOutput seam.
+  const tileBrand = Symbol("tile frame");
+  interface TileFrame<V extends symbol, W extends symbol> {
+    readonly [tileBrand]: true;
+    readonly view: V;
+    readonly x: number;
+    readonly action: DisplayedAction<W>;
+  }
+  type TileHit<W extends symbol> =
+    | { readonly kind: "miss" }
+    | { readonly kind: "tile"; readonly action: DisplayedAction<W> };
+
+  function tileSurface<V extends symbol, W extends symbol>(
+    tileView: V,
+  ): DisplayOutput<TileFrame<V, W>, TileHit<W>> {
+    const pending = new Map<symbol, TileFrame<V, W>>();
+    let displayed: TileFrame<V, W> | undefined;
+    let live = true;
+    let generation = Symbol("tile generation");
+    return {
+      read() {
+        return displayed;
+      },
+      submit(next) {
+        if (!live || !next[tileBrand] || next.view !== tileView)
+          throw Error("inactive tile surface");
+        const ticket = Symbol("tile submission");
+        pending.set(ticket, next);
+        return ticket;
+      },
+      discard(ticket) {
+        return pending.delete(ticket);
+      },
+      complete(ticket) {
+        const next = pending.get(ticket);
+        if (!live || !next) return false;
+        pending.delete(ticket);
+        displayed = next;
+        return true;
+      },
+      pick(desktop) {
+        if (!live || !displayed) return { kind: "miss" };
+        if (desktop.x < displayed.x || desktop.x >= displayed.x + 20)
+          return { kind: "miss" };
+        const at = generation;
+        const shown = displayed.action;
+        return {
+          kind: "tile",
+          action: Object.freeze({
+            activate(world, effect) {
+              return live && generation === at
+                ? shown.activate(world, effect)
+                : { kind: "invalidated" as const, input: "pointer" as const };
+            },
+          } satisfies DisplayedAction<W>),
+        };
+      },
+      dispose() {
+        live = false;
+        generation = Symbol("tile generation");
+        displayed = undefined;
+        pending.clear();
+      },
+    };
+  }
+
+  const tileView = Symbol("tile surface");
+  const openTile = () =>
+    shared.open(
+      () => tileSurface<typeof tileView, symbol>(tileView),
+      (device, { defer, lose }): Target => {
+        defer(() => {
+          released.push(`tile ${device.id}`);
+        });
+        return { ...device, loseSurface: lose };
+      },
+    );
+
+  const [pic, tiles] = await Promise.all([openPicture(), openTile()]);
+  equal(deviceAttempts, 1, "independent output types did not share one device");
+
+  // 1. Discarded older submission must not replace B or retire the live surface.
+  const gateA = gate<DisplayOutcome>();
+  const startedA = gate();
+  const presentA = pic.present(() => ({
+    picture: board.capture(view, 0),
+    submit() {
+      startedA.open();
+      return gateA.until;
+    },
+  }));
+  await startedA.until;
+  check(
+    await pic.present(() => ({
+      picture: board.capture(view, 60),
+      submit: () => "presented",
+    })),
+    "picture B failed to present",
+  );
+  equal(pic.read()?.mapping.x, 60, "picture B did not display");
+  gateA.open("discarded");
+  equal(await presentA, false, "discarded submission reported presented");
+  equal(pic.read()?.mapping.x, 60, "discarded A replaced displayed B");
+  equal(board.press(pic, 100)(), undefined, "discarded A activated its hit");
+  equal(
+    board.press(pic, 160)(),
+    "completed",
+    "discarded A retired or broke B's hit",
+  );
+  equal(board.dispatched, 60, "B's hit dispatched wrong argument");
+
+  // Invalid runtime outcome rejects without retiring the healthy surface or replacing B.
+  const invalidOutcome = await refused(
+    pic.present(() => ({
+      picture: board.capture(view, 20),
+      submit: () => undefined as unknown as DisplayOutcome,
+    })),
+  );
+  check(invalidOutcome instanceof RangeError, "invalid outcome did not fail");
+  equal(pic.read()?.mapping.x, 60, "invalid outcome changed displayed picture");
+
+  // 2. Separate control: older submission that actually displays becomes authoritative.
+  const gateC = gate<DisplayOutcome>();
+  const startedC = gate();
+  const presentC = pic.present(() => ({
+    picture: board.capture(view, 10),
+    submit() {
+      startedC.open();
+      return gateC.until;
+    },
+  }));
+  await startedC.until;
+  check(
+    await pic.present(() => ({
+      picture: board.capture(view, 40),
+      submit: () => "presented",
+    })),
+    "picture D failed to present",
+  );
+  equal(pic.read()?.mapping.x, 40, "picture D did not display");
+  gateC.open("presented");
+  equal(await presentC, true, "presented older submission did not complete");
+  equal(
+    pic.read()?.mapping.x,
+    10,
+    "presented older submission did not display",
+  );
+  equal(
+    board.press(pic, 110)(),
+    "completed",
+    "presented older submission could not be picked",
+  );
+  equal(
+    board.dispatched,
+    10,
+    "presented older submission dispatched wrong arg",
+  );
+
+  // 3. Independent non-Picture output on the same device: type & runtime guard, discard, and device loss.
+  let wrongSubmissions = 0;
+  const wrongPicture = tiles.present(() => ({
+    // @ts-expect-error Perspective Picture cannot be presented on a tile DisplayOutput.
+    picture: board.capture(view, 0),
+    submit() {
+      wrongSubmissions++;
+      return "presented";
+    },
+  }));
+  check(
+    (await refused(wrongPicture)) instanceof Error,
+    "independent output accepted foreign picture",
+  );
+  equal(wrongSubmissions, 0, "foreign picture reached tile submission");
+
+  const tileGate = gate<DisplayOutcome>();
+  const tileStarted = gate();
+  let tileTarget!: Target;
+  const droppedTile = tiles.present((target) => {
+    tileTarget = target;
+    return {
+      picture: {
+        [tileBrand]: true,
+        view: tileView,
+        x: 0,
+        action: board.actionAt(0),
+      },
+      submit() {
+        tileStarted.open();
+        return tileGate.until;
+      },
+    };
+  });
+  await tileStarted.until;
+  check(
+    await tiles.present(() => ({
+      picture: {
+        [tileBrand]: true,
+        view: tileView,
+        x: 50,
+        action: board.actionAt(50),
+      },
+      submit: () => "presented",
+    })),
+    "second tile frame failed to present",
+  );
+  tileGate.open("discarded");
+  equal(await droppedTile, false, "discarded tile reported presented");
+  equal(tiles.read()?.x, 50, "discarded tile replaced displayed tile");
+  const tileHit = tiles.pick({ x: 55, y: 0 });
+  check(tileHit.kind === "tile", "displayed tile missed hit");
+  equal(
+    tileHit.action.activate(board.world, () => {}).kind,
+    "completed",
+    "displayed tile hit did not fire",
+  );
+  equal(board.dispatched, 50, "tile hit dispatched wrong argument");
+
+  // Device loss invalidates both outputs immediately and holds resources through last use.
+  const holdPic = gate<DisplayOutcome>();
+  const holdPicStarted = gate();
+  const inFlightPic = pic.present(() => ({
+    picture: board.capture(view, 80),
+    submit() {
+      holdPicStarted.open();
+      return holdPic.until;
+    },
+  }));
+  await holdPicStarted.until;
+  const lost = Error("shared device lost across output kinds");
+  tileTarget.lose(lost);
+  const [picEnd, tileEnd] = await Promise.all([pic.ended, tiles.ended]);
+  check(
+    picEnd.kind === "device" && picEnd.cause === lost,
+    "picture surface missed shared loss",
+  );
+  check(
+    tileEnd.kind === "device" && tileEnd.cause === lost,
+    "tile surface missed shared loss",
+  );
+  equal(
+    tileHit.action.activate(board.world, () => {}).kind,
+    "invalidated",
+    "lost tile surface kept hit authority",
+  );
+  check(released.includes("tile 1"), "idle tile surface not released");
+  check(
+    !released.includes("device 1"),
+    "shared device released before picture submission settled",
+  );
+  holdPic.open("discarded");
+  equal(await inFlightPic, false, "lost submission reported presented");
+  equal(
+    released.slice(-2).join(),
+    "pic 1,device 1",
+    "shared device released before last surface",
+  );
+
+  // Recovery reopens the tile surface on a fresh device generation.
+  const recoveredTile = await openTile();
+  equal(deviceAttempts, 2, "recovery did not open a new device");
+  check(
+    await recoveredTile.present(() => ({
+      picture: {
+        [tileBrand]: true,
+        view: tileView,
+        x: 70,
+        action: board.actionAt(70),
+      },
+      submit: () => "presented",
+    })),
+    "recovered tile surface failed to present",
+  );
+  const recoveredHit = recoveredTile.pick({ x: 75, y: 0 });
+  check(recoveredHit.kind === "tile", "recovered tile missed hit");
+  equal(
+    recoveredHit.action.activate(board.world, () => {}).kind,
+    "completed",
+    "recovered tile hit did not fire",
+  );
+  equal(board.dispatched, 70, "recovered tile dispatched wrong argument");
+  recoveredTile.dispose();
+  board.dispose();
+  equal(
+    released.slice(-2).join(),
+    "tile 2,device 2",
+    "recovered tile cleanup order",
   );
 }
 
@@ -562,7 +908,10 @@ async function hostHandoff() {
     paints.push({ age, opacity: fadeAt(hostMs(age), hostMs(1000)).opacity });
   });
   const handoff = refused(
-    preferred.open(Symbol("preferred"), () => undefined),
+    preferred.open(
+      () => pictureSurface(Symbol("preferred")),
+      () => undefined,
+    ),
   ).then(() => fallback.request(originalStart));
   equal(host.pending.size, 0, "handed off before refusal");
   now = 3500;
@@ -608,4 +957,5 @@ async function hostHandoff() {
 
 await recovery(false, false);
 await recovery(true, true);
+await submissionOutcomesAndComposition();
 await hostHandoff();
