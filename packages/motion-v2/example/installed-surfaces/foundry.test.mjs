@@ -18,7 +18,7 @@ import {
   sampleInkPatch,
 } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
-import { createFoundryBoard } from "./build/board.js";
+import { BOARD_GEOMETRY, createFoundryBoard } from "./build/board.js";
 import {
   createAlternateFont,
   createFoundryFont,
@@ -90,7 +90,7 @@ function projectCorner(board, camera, routeId, cornerX = -0.14, cornerY = 0.08) 
   const s = Math.sin(carrier.angle);
   const wx = carrier.x + cornerX * c - cornerY * s;
   const wy = carrier.y + cornerX * s + cornerY * c;
-  const pt = board.projectWorld(camera, [wx, wy, 3.2]);
+  const pt = board.projectWorld(camera, [wx, wy, BOARD_GEOMETRY.cardZ]);
   assert.ok(pt, `could not project ${routeId} in ${camera}`);
   return pt;
 }
@@ -153,11 +153,19 @@ test("§14.1 live hold, resize, stripe, refit, surviving vs recycled admission, 
       }
 
       // Perforated backing: hit on solid backing blocks; hit through central aperture reaches rear bay!
-      const solidBackingPt = board.projectWorld("overview", [-1.45, 0.25, 3.32]);
+      const solidBackingPt = board.projectWorld("overview", [
+        -1.45,
+        BOARD_GEOMETRY.backingOriginY,
+        BOARD_GEOMETRY.backingZ,
+      ]);
       assert.ok(solidBackingPt);
       assert.equal(board.pick("overview", solidBackingPt).kind, "blocked");
-      // Lower central aperture sits below the hanging cards (y = -0.08 m) and exposes the rear bay!
-      const aperturePt = board.projectWorld("overview", [0, -0.08, 3.32]);
+      // Lower central aperture sits below the hanging cards and exposes the rear bay!
+      const aperturePt = board.projectWorld("overview", [
+        0,
+        BOARD_GEOMETRY.backingOriginY + BOARD_GEOMETRY.apertureOffsetY,
+        BOARD_GEOMETRY.backingZ,
+      ]);
       assert.ok(aperturePt);
       const rearHit = board.pointerDown("overview", 99, aperturePt);
       assert.equal(rearHit.kind, "rear-bay");

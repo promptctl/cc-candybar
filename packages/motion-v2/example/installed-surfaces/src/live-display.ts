@@ -4,6 +4,7 @@ import {
 } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import {
+  BOARD_GEOMETRY,
   createFoundryBoard,
   type CameraName,
   type CarrierSnapshot,
@@ -31,9 +32,9 @@ function drawCarrierTag(
   highlightAlpha: number,
   detailed: boolean,
 ) {
-  const hw = 0.24;
-  const hh = 0.17;
-  const z = 3.2;
+  const hw = BOARD_GEOMETRY.cardHalfW;
+  const hh = BOARD_GEOMETRY.cardHalfH;
+  const z = BOARD_GEOMETRY.cardZ;
   const c = Math.cos(carrier.angle);
   const s = Math.sin(carrier.angle);
   const toWorld = (lx: number, ly: number): readonly [number, number, number] => [
@@ -44,7 +45,7 @@ function drawCarrierTag(
 
   // Draw suspension rod from the true rail pin anchor to the tag's hinge hook.
   if (carrier.status === "waiting") {
-    const topPin = project([carrier.anchorX, 0.86, z]);
+    const topPin = project([carrier.anchorX, BOARD_GEOMETRY.railY, z]);
     const tagHook = project(toWorld(0, hh + 0.02));
     if (topPin && tagHook) {
       ctx.save();
@@ -177,6 +178,23 @@ function drawCarrierTag(
         ctx.fill();
       }
     }
+  } else if (carrier.emblemRegion) {
+    // Author 2 direct vector emblem contours projected on the same tag plane.
+    ctx.beginPath();
+    for (const ring of carrier.emblemRegion.contours) {
+      const start = ring[0];
+      if (!start) continue;
+      const first = project(toWorld(start.x, start.y));
+      if (!first) continue;
+      ctx.moveTo(first.x, first.y);
+      for (const pt of ring.slice(1)) {
+        const mapped = project(toWorld(pt.x, pt.y));
+        if (mapped) ctx.lineTo(mapped.x, mapped.y);
+      }
+      ctx.closePath();
+    }
+    ctx.fillStyle = carrier.status === "dispatched" ? "#9cb0be" : "#f5f7f8";
+    ctx.fill("evenodd");
   }
 
   // Legible route bay subtitle projected onto lower card strip.
@@ -229,9 +247,17 @@ function drawScene(
   const project = (xyz: readonly [number, number, number]) =>
     pic.projection.project(xyz);
 
-  // Perforated signal backing plate with visible aperture window.
-  const bTL = project([-1.8, 0.97, 3.32]);
-  const bBR = project([1.8, -0.47, 3.32]);
+  // Perforated signal backing plate with visible aperture window (from BOARD_GEOMETRY).
+  const bTL = project([
+    -BOARD_GEOMETRY.backingHalfW,
+    BOARD_GEOMETRY.backingOriginY + BOARD_GEOMETRY.backingHalfH,
+    BOARD_GEOMETRY.backingZ,
+  ]);
+  const bBR = project([
+    BOARD_GEOMETRY.backingHalfW,
+    BOARD_GEOMETRY.backingOriginY - BOARD_GEOMETRY.backingHalfH,
+    BOARD_GEOMETRY.backingZ,
+  ]);
   if (bTL && bBR) {
     ctx.fillStyle = "#141d24";
     ctx.fillRect(bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
@@ -251,8 +277,18 @@ function drawScene(
     }
 
     // Central aperture hole revealing rear bay below the hanging row.
-    const hTL = project([-0.26, 0.17, 3.32]);
-    const hBR = project([0.26, -0.23, 3.32]);
+    const apCenterY =
+      BOARD_GEOMETRY.backingOriginY + BOARD_GEOMETRY.apertureOffsetY;
+    const hTL = project([
+      -BOARD_GEOMETRY.apertureHalfW,
+      apCenterY + BOARD_GEOMETRY.apertureHalfH,
+      BOARD_GEOMETRY.backingZ,
+    ]);
+    const hBR = project([
+      BOARD_GEOMETRY.apertureHalfW,
+      apCenterY - BOARD_GEOMETRY.apertureHalfH,
+      BOARD_GEOMETRY.backingZ,
+    ]);
     if (hTL && hBR) {
       ctx.fillStyle = "#090e13";
       ctx.fillRect(hTL.x, hTL.y, hBR.x - hTL.x, hBR.y - hTL.y);
@@ -262,8 +298,8 @@ function drawScene(
   }
 
   // Overhead suspension rail.
-  const railL = project([-1.85, 0.86, 3.2]);
-  const railR = project([1.85, 0.86, 3.2]);
+  const railL = project([-1.85, BOARD_GEOMETRY.railY, BOARD_GEOMETRY.cardZ]);
+  const railR = project([1.85, BOARD_GEOMETRY.railY, BOARD_GEOMETRY.cardZ]);
   if (railL && railR) {
     ctx.strokeStyle = "#889aa6";
     ctx.lineWidth = camera === "detail" ? 8 : 6;
@@ -275,10 +311,12 @@ function drawScene(
   }
 
   // Receiving departure tray at bottom of overview.
-  const trayTL = project([-1.75, -0.58, 3.2]);
-  const trayBL = project([-1.75, -0.88, 3.2]);
-  const trayBR = project([1.75, -0.88, 3.2]);
-  const trayTR = project([1.75, -0.58, 3.2]);
+  const trayTopY = BOARD_GEOMETRY.trayY + BOARD_GEOMETRY.trayWallH;
+  const trayBotY = BOARD_GEOMETRY.trayY - 0.06;
+  const trayTL = project([-BOARD_GEOMETRY.trayHalfW, trayTopY, BOARD_GEOMETRY.cardZ]);
+  const trayBL = project([-BOARD_GEOMETRY.trayHalfW, trayBotY, BOARD_GEOMETRY.cardZ]);
+  const trayBR = project([BOARD_GEOMETRY.trayHalfW, trayBotY, BOARD_GEOMETRY.cardZ]);
+  const trayTR = project([BOARD_GEOMETRY.trayHalfW, trayTopY, BOARD_GEOMETRY.cardZ]);
   if (trayTL && trayBL && trayBR && trayTR) {
     ctx.fillStyle = "#162028";
     ctx.beginPath();
@@ -329,7 +367,7 @@ function drawScene(
       const s = Math.sin(chosen.angle);
       const mx = chosen.x + scene.pickedMark.localX * c - scene.pickedMark.localY * s;
       const my = chosen.y + scene.pickedMark.localX * s + scene.pickedMark.localY * c;
-      const pt = project([mx, my, 3.2]);
+      const pt = project([mx, my, BOARD_GEOMETRY.cardZ]);
       if (pt) {
         ctx.save();
         ctx.strokeStyle = "#88e6cb";

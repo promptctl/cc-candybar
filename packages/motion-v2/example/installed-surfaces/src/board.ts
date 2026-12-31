@@ -247,14 +247,36 @@ interface CarrierInkRecord {
 
 const STEP: Step = { unit: "simulation ms", value: 10 };
 const px = (value: number): Quantity<"px"> => ({ unit: "px", value });
-const CARD_HALF_W = 0.24;
-const CARD_HALF_H = 0.17;
-const CARD_Z = 3.2;
-const BACKING_Z = 3.32;
-const REAR_BAY_Z = 3.45;
-const RAIL_Y = 0.86;
-const HANG_Y = 0.34;
-const TRAY_Y = -0.82;
+
+// [LAW:one-source-of-truth] Single canonical geometry shared by Rapier physics,
+// perspective picking surfaces, browser rendering, and verification tests.
+export const BOARD_GEOMETRY = Object.freeze({
+  cardHalfW: 0.24,
+  cardHalfH: 0.17,
+  cardZ: 3.2,
+  backingZ: 3.32,
+  rearBayZ: 3.45,
+  railY: 0.86,
+  hangY: 0.34,
+  trayY: -0.82,
+  trayHalfW: 1.75,
+  trayWallH: 0.24,
+  backingOriginY: 0.25,
+  backingHalfW: 1.8,
+  backingHalfH: 0.72,
+  apertureHalfW: 0.26,
+  apertureHalfH: 0.2,
+  apertureOffsetY: -0.28,
+});
+
+const CARD_HALF_W = BOARD_GEOMETRY.cardHalfW;
+const CARD_HALF_H = BOARD_GEOMETRY.cardHalfH;
+const CARD_Z = BOARD_GEOMETRY.cardZ;
+const BACKING_Z = BOARD_GEOMETRY.backingZ;
+const REAR_BAY_Z = BOARD_GEOMETRY.rearBayZ;
+const RAIL_Y = BOARD_GEOMETRY.railY;
+const HANG_Y = BOARD_GEOMETRY.hangY;
+const TRAY_Y = BOARD_GEOMETRY.trayY;
 
 export const DEFAULT_TEXT_ROUTES: readonly RouteSpec[] = Object.freeze([
   {
@@ -465,12 +487,12 @@ export function createFoundryBoard(
   const backingFrame = Symbol("perforated-backing");
   const backingRegion = perforatedBacking(
     backingFrame,
-    1.8,
-    0.72,
-    0.26,
-    0.2,
+    BOARD_GEOMETRY.backingHalfW,
+    BOARD_GEOMETRY.backingHalfH,
+    BOARD_GEOMETRY.apertureHalfW,
+    BOARD_GEOMETRY.apertureHalfH,
     0,
-    -0.28,
+    BOARD_GEOMETRY.apertureOffsetY,
   );
   const backingFace: Face<symbol> = Object.freeze({
     id: Symbol("backing-face"),
@@ -742,14 +764,19 @@ export function createFoundryBoard(
     );
   }
 
-  function syncQueueRefit() {
+  // [LAW:single-enforcer] One atomic queue fit publisher owns refit identity
+  // preservation, departed tracking, and retained cache pruning across all edits.
+  function publishQueueFit() {
     const waiting = carrierOrder.filter((c) => c.status === "waiting");
     const pending = beginRefit(currentFit);
     const items = waiting.map((c, idx) => {
       c.slotIndex = idx;
       return {
         source: c.source,
-        destination: { x: slotAnchorX(idx, Math.max(1, waiting.length)), y: HANG_Y },
+        destination: {
+          x: slotAnchorX(idx, Math.max(1, waiting.length)),
+          y: HANG_Y,
+        },
         ink: Object.freeze({
           routeId: c.spec.id,
           layout: c.layout,
@@ -759,34 +786,37 @@ export function createFoundryBoard(
       };
     });
     const res = finishRefit(pending, pending.request, items, (ink) => ink);
-    if (res.kind === "fitted") {
-      currentFit = res.fit;
-      departedPlacements = res.departed.map((p) => ({
-        identity: p.identity,
-        routeId: p.ink.routeId,
-      }));
-      // Shift remaining rail pins smoothly to close up the departure queue gap!
-      for (const c of waiting) {
-        const frame = unwrap(world.read(rigidState));
-        const railId = frame.member(railKey);
-        const bodyId = frame.member(c.bodyKey);
-        if (!railId || !bodyId) continue;
-        const targetX = slotAnchorX(c.slotIndex, Math.max(1, waiting.length));
-        c.anchorX = targetX;
-        const existingPin = frame.connection(c.pinKey);
-        if (existingPin) {
-          world.set(rigidState, { kind: "release", id: existingPin.id });
-        }
-        world.set(rigidState, {
-          kind: "pin",
-          key: c.pinKey,
-          a: { frame: { local: railId }, x: targetX, y: 0 },
-          b: { frame: { local: bodyId }, x: 0, y: CARD_HALF_H + 0.18 },
-          contacts: false,
-        });
+    if (res.kind !== "fitted") return waiting;
+    currentFit = res.fit;
+    departedPlacements = res.departed.map((p) => ({
+      identity: p.identity,
+      routeId: p.ink.routeId,
+    }));
+    inkCache.keep(waiting.map((c) => c.source));
+    return waiting;
+  }
+
+  function syncQueueRefit() {
+    const waiting = publishQueueFit();
+    // Shift remaining rail pins smoothly to close up the departure queue gap!
+    for (const c of waiting) {
+      const frame = unwrap(world.read(rigidState));
+      const railId = frame.member(railKey);
+      const bodyId = frame.member(c.bodyKey);
+      if (!railId || !bodyId) continue;
+      const targetX = slotAnchorX(c.slotIndex, Math.max(1, waiting.length));
+      c.anchorX = targetX;
+      const existingPin = frame.connection(c.pinKey);
+      if (existingPin) {
+        world.set(rigidState, { kind: "release", id: existingPin.id });
       }
-      // Retain only live placements' ink in the cache.
-      inkCache.keep(waiting.map((c) => c.source));
+      world.set(rigidState, {
+        kind: "pin",
+        key: c.pinKey,
+        a: { frame: { local: railId }, x: targetX, y: 0 },
+        b: { frame: { local: bodyId }, x: 0, y: CARD_HALF_H + 0.18 },
+        contacts: false,
+      });
     }
   }
 
@@ -838,25 +868,7 @@ export function createFoundryBoard(
   }
 
   // Initial queue fit without re-pinning (pins already match initial anchors).
-  {
-    const pending = beginRefit(currentFit);
-    const res = finishRefit(
-      pending,
-      pending.request,
-      carrierOrder.map((c, idx) => ({
-        source: c.source,
-        destination: { x: c.anchorX, y: HANG_Y },
-        ink: Object.freeze({
-          routeId: c.spec.id,
-          layout: c.layout,
-          emblem: c.emblemRegion,
-          revision: c.layoutRevision,
-        }),
-      })),
-      (ink) => ink,
-    );
-    if (res.kind === "fitted") currentFit = res.fit;
-  }
+  publishQueueFit();
 
   // Focus first waiting route by default.
   let selectedRouteId: string | undefined = carrierOrder[0]?.spec.id;
@@ -878,35 +890,73 @@ export function createFoundryBoard(
     ] as const),
   )[0]!;
 
-  // Views & completed-picture surfaces (V01 + I1).
-  const overviewView = Symbol("overview-view");
-  const detailView = Symbol("detail-view");
-  const overviewSurface = pictureSurface<typeof overviewView, symbol, typeof worldScope>(
-    overviewView,
-  );
-  const detailSurface = pictureSurface<typeof detailView, symbol, typeof worldScope>(
-    detailView,
-  );
+  // [LAW:one-type-per-behavior] Uniform camera rig eliminates per-camera branching.
+  function createCameraRig<V extends symbol>(
+    view: V,
+    initialViewport: Viewport,
+    initialMapping: DesktopMapping,
+  ) {
+    const surface = pictureSurface<V, symbol, WorldScope>(view);
+    let viewport = initialViewport;
+    let mapping = initialMapping;
+    return {
+      view,
+      get viewport() {
+        return viewport;
+      },
+      setConfig(nextViewport: Viewport, nextMapping: DesktopMapping) {
+        viewport = nextViewport;
+        mapping = nextMapping;
+      },
+      read(): Picture<V, symbol, WorldScope> | undefined {
+        return surface.read();
+      },
+      submit(
+        camera: PictureCamera,
+        layers: readonly PictureLayer<symbol, WorldScope>[],
+        autoComplete: boolean,
+      ) {
+        const clip = new Region(view, [
+          rectContour(view, 0, 0, viewport.width.value, viewport.height.value),
+        ]);
+        const pic = picture<V, symbol, WorldScope>(
+          view,
+          mapping,
+          clip,
+          camera,
+          layers,
+        );
+        const ticket = surface.submit(pic);
+        if (autoComplete) surface.complete(ticket);
+        return ticket;
+      },
+      complete: (ticket: symbol) => surface.complete(ticket),
+      pick: (desktop: { readonly x: number; readonly y: number }) =>
+        surface.pick(desktop),
+      invalidate: () => surface.invalidate(),
+      dispose: () => surface.dispose(),
+    };
+  }
 
-  let overviewViewport: Viewport = options.overviewViewport ?? {
-    width: px(760),
-    height: px(420),
-    focalLength: px(560),
-  };
-  let detailViewport: Viewport = options.detailViewport ?? {
-    width: px(320),
-    height: px(240),
-    focalLength: px(720),
-  };
-  let overviewMapping: DesktopMapping = options.overviewMapping ?? {
-    x: 0,
-    y: 0,
-    scale: 1,
-  };
-  let detailMapping: DesktopMapping = options.detailMapping ?? {
-    x: 0,
-    y: 0,
-    scale: 1,
+  const cameras = {
+    overview: createCameraRig(
+      Symbol("overview-view"),
+      options.overviewViewport ?? {
+        width: px(760),
+        height: px(420),
+        focalLength: px(560),
+      },
+      options.overviewMapping ?? { x: 0, y: 0, scale: 1 },
+    ),
+    detail: createCameraRig(
+      Symbol("detail-view"),
+      options.detailViewport ?? {
+        width: px(320),
+        height: px(240),
+        focalLength: px(720),
+      },
+      options.detailMapping ?? { x: 0, y: 0, scale: 1 },
+    ),
   };
 
   // Pointer gestures (I2) holding material anchors independently across views.
@@ -970,7 +1020,7 @@ export function createFoundryBoard(
 
   function buildCamera(camera: CameraName): PictureCamera {
     if (camera === "overview") {
-      return { eye: [0, 0.02, 0], viewport: overviewViewport };
+      return { eye: [0, 0.02, 0], viewport: cameras.overview.viewport };
     }
     // Detail camera tracks the selected (or first waiting) carrier closely.
     const target =
@@ -982,7 +1032,7 @@ export function createFoundryBoard(
     const pose = bodyId ? frame.get(bodyId) : undefined;
     return {
       eye: [pose ? pose.x : 0, pose ? pose.y : HANG_Y, 0.9],
-      viewport: detailViewport,
+      viewport: cameras.detail.viewport,
     };
   }
 
@@ -1025,7 +1075,7 @@ export function createFoundryBoard(
       face: backingFace,
       plane: {
         frame: backingFrame,
-        origin: [0, 0.25, BACKING_Z],
+        origin: [0, BOARD_GEOMETRY.backingOriginY, BACKING_Z],
         u: [1, 0, 0],
         v: [0, 1, 0],
       },
@@ -1037,7 +1087,11 @@ export function createFoundryBoard(
       face: rearBayFace,
       plane: {
         frame: rearBayFrame,
-        origin: [0, -0.03, REAR_BAY_Z],
+        origin: [
+          0,
+          BOARD_GEOMETRY.backingOriginY + BOARD_GEOMETRY.apertureOffsetY,
+          REAR_BAY_Z,
+        ],
         u: [1, 0, 0],
         v: [0, 1, 0],
       },
@@ -1048,59 +1102,21 @@ export function createFoundryBoard(
     return layers;
   }
 
-  function submitFor<V extends symbol>(
-    view: V,
-    surface: ReturnType<typeof pictureSurface<V, symbol, WorldScope>>,
-    viewport: Viewport,
-    mapping: DesktopMapping,
-    camera: CameraName,
-    autoComplete: boolean,
-  ): symbol {
-    const clip = new Region(view, [
-      rectContour(view, 0, 0, viewport.width.value, viewport.height.value),
-    ]);
-    const pic = picture<V, symbol, WorldScope>(
-      view,
-      mapping,
-      clip,
-      buildCamera(camera),
-      buildLayers(camera),
-    );
-    const ticket = surface.submit(pic);
-    if (autoComplete) surface.complete(ticket);
-    return ticket;
-  }
-
   /** Submit and optionally complete a fresh picture for one camera. */
   function submitPicture(camera: CameraName, autoComplete = true): symbol {
-    if (camera === "overview") {
-      return submitFor(
-        overviewView,
-        overviewSurface,
-        overviewViewport,
-        overviewMapping,
-        "overview",
-        autoComplete,
-      );
-    }
-    return submitFor(
-      detailView,
-      detailSurface,
-      detailViewport,
-      detailMapping,
-      "detail",
+    return cameras[camera].submit(
+      buildCamera(camera),
+      buildLayers(camera),
       autoComplete,
     );
   }
 
   function completePicture(camera: CameraName, ticket: symbol): boolean {
-    const surface = camera === "overview" ? overviewSurface : detailSurface;
-    return surface.complete(ticket);
+    return cameras[camera].complete(ticket);
   }
 
   function invalidatePicture(camera: CameraName): void {
-    const surface = camera === "overview" ? overviewSurface : detailSurface;
-    surface.invalidate();
+    cameras[camera].invalidate();
   }
 
   function read(): FoundryScene {
@@ -1263,9 +1279,7 @@ export function createFoundryBoard(
     },
     cameraFor: buildCamera,
     pictureOf(camera: CameraName) {
-      return camera === "overview"
-        ? overviewSurface.read()
-        : detailSurface.read();
+      return cameras[camera].read();
     },
     submitPicture,
     completePicture,
@@ -1277,38 +1291,14 @@ export function createFoundryBoard(
       mapping: DesktopMapping = { x: 0, y: 0, scale: 1 },
       nextColumns?: number,
     ) {
-      if (camera === "overview") {
-        overviewViewport = viewport;
-        overviewMapping = mapping;
-      } else {
-        detailViewport = viewport;
-        detailMapping = mapping;
-      }
+      cameras[camera].setConfig(viewport, mapping);
       if (nextColumns !== undefined && nextColumns !== columns) {
         columns = nextColumns;
         for (const c of carrierOrder) {
           c.layout = fitCarrierInk(c);
           c.layoutRevision++;
         }
-        const pending = beginRefit(currentFit);
-        const res = finishRefit(
-          pending,
-          pending.request,
-          carrierOrder
-            .filter((c) => c.status === "waiting")
-            .map((c) => ({
-              source: c.source,
-              destination: { x: slotAnchorX(c.slotIndex, Math.max(1, carrierOrder.filter((x) => x.status === "waiting").length)), y: HANG_Y },
-              ink: Object.freeze({
-                routeId: c.spec.id,
-                layout: c.layout,
-                emblem: c.emblemRegion,
-                revision: c.layoutRevision,
-              }),
-            })),
-          (ink) => ink,
-        );
-        if (res.kind === "fitted") currentFit = res.fit;
+        publishQueueFit();
       }
       submitPicture(camera, true);
     },
@@ -1338,8 +1328,7 @@ export function createFoundryBoard(
 
     /** Pick through the completed surface picture only (zero app-local hit lookup). */
     pick(camera: CameraName, desktop: { readonly x: number; readonly y: number }) {
-      const surface = camera === "overview" ? overviewSurface : detailSurface;
-      return surface.pick(desktop);
+      return cameras[camera].pick(desktop);
     },
 
     pointerDown(
@@ -1347,9 +1336,8 @@ export function createFoundryBoard(
       pointerId: number,
       desktop: { readonly x: number; readonly y: number },
     ) {
-      const view = camera === "overview" ? overviewView : detailView;
-      const surface = camera === "overview" ? overviewSurface : detailSurface;
-      const hit = surface.pick(desktop);
+      const rig = cameras[camera];
+      const hit = rig.pick(desktop);
       if (hit.kind !== "surface") {
         return { kind: hit.kind as "miss" | "blocked" | "tie", routeId: undefined };
       }
@@ -1375,7 +1363,7 @@ export function createFoundryBoard(
         stripePhase: matStripe(hit.hit.local),
       });
       const gestureId = pointerGestures.begin(
-        view,
+        rig.view,
         pointerId,
         { face: hit.hit.face, local: hit.hit.local },
         { routeId: carrier.spec.id, action: hit.action },
@@ -1542,24 +1530,7 @@ export function createFoundryBoard(
       c.spec = Object.freeze({ ...c.spec, label: newLabel });
       c.layout = fitCarrierInk(c);
       c.layoutRevision++;
-      const pending = beginRefit(currentFit);
-      const waiting = carrierOrder.filter((x) => x.status === "waiting");
-      const res = finishRefit(
-        pending,
-        pending.request,
-        waiting.map((x) => ({
-          source: x.source,
-          destination: { x: slotAnchorX(x.slotIndex, Math.max(1, waiting.length)), y: HANG_Y },
-          ink: Object.freeze({
-            routeId: x.spec.id,
-            layout: x.layout,
-            emblem: x.emblemRegion,
-            revision: x.layoutRevision,
-          }),
-        })),
-        (ink) => ink,
-      );
-      if (res.kind === "fitted") currentFit = res.fit;
+      publishQueueFit();
       return livePlacement(currentFit, c.source);
     },
 
@@ -1618,19 +1589,18 @@ export function createFoundryBoard(
 
     /** Project a world coordinate through one of the completed camera surfaces. */
     projectWorld(camera: CameraName, worldXYZ: readonly [number, number, number]): Point<symbol> | undefined {
-      const pic = camera === "overview" ? overviewSurface.read() : detailSurface.read();
-      return pic?.projection.project(worldXYZ);
+      return cameras[camera].read()?.projection.project(worldXYZ);
     },
 
     dispose(reverse = false) {
       const steps = [
         () => {
-          pointerGestures.removeView(overviewView);
-          pointerGestures.removeView(detailView);
+          pointerGestures.removeView(cameras.overview.view);
+          pointerGestures.removeView(cameras.detail.view);
           activePointers.clear();
         },
-        () => overviewSurface.dispose(),
-        () => detailSurface.dispose(),
+        () => cameras.overview.dispose(),
+        () => cameras.detail.dispose(),
         () => inkCache.dispose(),
         () => {
           world.dispose();
