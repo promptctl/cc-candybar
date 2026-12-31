@@ -1,3 +1,9 @@
+## [1.442.0](https://github.com/promptctl/cc-candybar/compare/v1.441.0...v1.442.0) (2026-12-31)
+
+### Features
+
+* **motion:** measure glass transmission independently of camera visibility ([#1434](https://github.com/promptctl/cc-candybar/issues/1434)) ([4f5a50c](https://github.com/promptctl/cc-candybar/commit/4f5a50ccd351752ffd04ace3824a210bee16c7e2))
+
 ## [1.441.0](https://github.com/promptctl/cc-candybar/compare/v1.440.0...v1.441.0) (2026-12-31)
 
 ### Features
