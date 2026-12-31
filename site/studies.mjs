@@ -26,40 +26,21 @@ const plate = (file, title, task) => page(
   "studies/interactions/view/" + file, title, task,
 );
 
+const bookmark = (source, href, redirect) => ({ source, href, redirect, artifact: null });
+const lanternPress = "studies/lantern/press.html";
+
 export function studies(landscape) {
   return [
     {
       id: "tranche-4", topic: "CandyMotion · Tranche 4", title: "Lantern Relay",
       entries: [{
-        ...page("packages/motion-v2/example/installed-lantern/view/index.html", "studies/lantern/press.html",
+        ...page("packages/motion-v2/example/installed-lantern/view/index.html", lanternPress,
           "Lantern Relay · Live press", "Run the press from opening through pickup and collection, then compare the recorded run."),
         entryPoint: "packages/motion-v2/example/installed-lantern/src/live-display.ts",
       }],
-      retained: [{
-        ...page("packages/motion-v2/example/lantern/crossing.html", "studies/lantern/crossing.html",
-          "Lantern Relay · First meeting", "Change how two shapes move and find when they first touch, even when they start and finish apart."),
-        entryPoint: "packages/motion-v2/example/lantern-crossing-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/lantern/pickup.html", "studies/lantern/pickup.html",
-          "Lantern Relay · Moving pickup", "Latch the moving parcel, block its path, then retry a refused pickup with a changed impulse."),
-        entryPoint: "packages/motion-v2/example/rapier-lantern-pickup-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/lantern/collection.html", "studies/lantern/collection.html",
-          "Lantern Relay · Parcel collection", "Collect the parcel, compare strikes at two points on the receiver, and follow an accounted outlet exit."),
-        entryPoint: "packages/motion-v2/example/rapier-lantern-collection-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/lantern/path.html", "studies/lantern/path.html",
-          "Lantern Relay · Path sampler", "Move the marker by distance and compare its position and bearing at the turn."),
-        entryPoint: "packages/motion-v2/example/lantern-path-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/lantern/rail.html", "studies/lantern/rail.html",
-          "Lantern Relay · Closed rail", "Move the inspection head across the seam, then reverse direction and compare its bearing and left offset at the corner."),
-        entryPoint: "packages/motion-v2/example/lantern-rail-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/lantern/pitch.html", "studies/lantern/pitch.html",
-          "Lantern Relay · Spaced marks", "Change the spacing of marks, keep a named mark, and compare how the pattern closes at the rail seam."),
-        entryPoint: "packages/motion-v2/example/lantern-pitch-view.ts",
-      }],
+      retained: ["crossing", "pickup", "collection", "path", "rail", "pitch"].map(name => bookmark(
+        `packages/motion-v2/example/lantern/${name}.html`, `studies/lantern/${name}.html`, lanternPress,
+      )),
     },
     {
       id: "tranche-3", topic: "CandyMotion · Tranche 3", title: "Glasswing",
@@ -104,24 +85,17 @@ export function studies(landscape) {
     },
     {
       id: "tranche-2", topic: "CandyMotion · Tranche 2", title: "Interactions",
-      entries: [
-        plate("live.html", "Suspended Plate · Live", "Press Play. Adjust and retry at each pause, then strike the plate after it settles."),
+      entries: [plate("live.html", "Suspended Plate", "Separate the plate, retry a refused step, and strike after rest. Compare the plate, moving sign and neon star in the recordings.")],
+      retained: [
         plate("index.html", "Suspended Plate · Replay", "Step through a centred cut and an offset cut. Compare where the first grain appears."),
-        example("duet.html", "Sun & Tide", "Switch between a pivot and a rigid joint, then release the plates in flight."),
-        plate("index.html?scene=joint", "Moving sign · Replay", "Compare a pinned sign with a fixed sign under the same load."),
-        example("comets.html", "Twin Comets", "Fire the jets and watch the joined halves break away from each other."),
-        plate("index.html?scene=star", "Neon star · Replay", "Scrub through the break and compare the trails in two views."),
-        example("press.html", "Split Press", "Pull the two bridges in either order. Strike the free piece after separation."),
+        ...Object.entries({ duet: "index.html?scene=joint", comets: "index.html?scene=star", press: "live.html" })
+          .map(([name, target]) => bookmark(`packages/motion-v2/example/${name}.html`,
+            `studies/examples/${name}.html`, `studies/interactions/view/${target}`)),
       ],
     },
     {
       id: "tranche-1", topic: "CandyMotion · Tranche 1", title: "Foundations",
-      entries: [
-        example("index.html?study", "Marked plate", "Strike the plate and follow its mark through rotation and impact."),
-        example("index.html?study&ink=red", "Red ink comparison", "Repeat the marked plate study with a different paint colour."),
-        example("index.html?part", "Cut piece", "Track a shaped piece as it falls and settles on the support."),
-        example("index.html", "Supported box", "Slow the impact down, detach the view and rejoin the moving box."),
-      ],
+      entries: [example("index.html", "Foundations", "Follow a supported box, a cut piece and a marked plate. Slow down impacts and detach and rejoin the view.")],
     },
     {
       id: "motion", topic: "Physical experiments", title: "Motion playground",
