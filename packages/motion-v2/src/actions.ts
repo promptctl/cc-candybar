@@ -43,6 +43,7 @@ export function installAction<W extends symbol>(
 
 export type ActionInput = "keyboard" | "accessibility" | "command" | "pointer";
 export type Activation =
+  | { readonly kind: "invalidated"; readonly input: "pointer" }
   | { readonly kind: "unavailable"; readonly input: ActionInput }
   | {
       readonly kind: "refused";

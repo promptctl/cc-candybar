@@ -1,8 +1,10 @@
 import { type DisplayedAction } from "./actions.js";
 import {
+  perspective,
   type FaceHit,
   type Perspective,
   type PlacedFace,
+  type Viewport,
   type XYZ,
 } from "./perspective.js";
 import { captureFace, type Matches } from "./geometry.js";
@@ -13,6 +15,10 @@ export interface DesktopMapping {
   readonly x: number;
   readonly y: number;
   readonly scale: number;
+}
+export interface PictureCamera {
+  readonly eye: XYZ;
+  readonly viewport: Viewport;
 }
 export type HitRule<W extends symbol> =
   | { readonly kind: "pass" }
@@ -27,14 +33,26 @@ export type PictureLayer<R extends symbol, W extends symbol> = PlacedFace<R> & {
 const capturedPicture: unique symbol = Symbol.for(
   "@promptctl/candymotion/captured-picture",
 );
-export interface Picture<V extends symbol, R extends symbol, W extends symbol> {
-  readonly [capturedPicture]: true;
-  readonly view: V;
-  readonly mapping: DesktopMapping;
-  readonly clip: Region<V>;
-  readonly projection: Perspective<V>;
-  readonly layers: ReadonlyArray<PictureLayer<R, W>>;
+class CapturedPicture<V extends symbol, R extends symbol, W extends symbol> {
+  declare private readonly capture: void;
+  declare readonly [capturedPicture]: true;
+  constructor(
+    readonly view: V,
+    readonly mapping: DesktopMapping,
+    readonly clip: Region<V>,
+    readonly projection: Perspective<V>,
+    readonly layers: ReadonlyArray<PictureLayer<R, W>>,
+  ) {
+    // Spreading a picture cannot issue another captured picture.
+    Object.defineProperty(this, capturedPicture, { value: true });
+    Object.freeze(this);
+  }
 }
+export type Picture<
+  V extends symbol,
+  R extends symbol,
+  W extends symbol,
+> = CapturedPicture<V, R, W>;
 
 function vector(position: XYZ): XYZ {
   const x = position[0],
@@ -50,7 +68,7 @@ export function picture<V extends symbol, R extends symbol, W extends symbol>(
   view: V,
   mapping: DesktopMapping,
   clip: Region<V>,
-  projection: Perspective<V>,
+  camera: PictureCamera,
   layers: Iterable<PictureLayer<R, W>>,
 ): Picture<V, R, W> {
   const { x, y, scale } = mapping;
@@ -85,17 +103,13 @@ export function picture<V extends symbol, R extends symbol, W extends symbol>(
       }) as PictureLayer<R, W>,
     );
   }
-  return Object.freeze({
-    [capturedPicture]: true as const,
+  return new CapturedPicture(
     view,
-    mapping: Object.freeze({ x, y, scale }),
+    Object.freeze({ x, y, scale }),
     clip,
-    projection: Object.freeze({
-      project: projection.project.bind(projection),
-      ray: projection.ray.bind(projection),
-    }),
-    layers: Object.freeze(captured),
-  });
+    Object.freeze(perspective(view, camera.eye, camera.viewport)),
+    Object.freeze(captured),
+  );
 }
 
 export type PictureHit<R extends symbol, W extends symbol> =
@@ -117,6 +131,12 @@ export function pictureSurface<
   const pending = new Map<symbol, Picture<V, R, W>>();
   let displayed: Picture<V, R, W> | undefined;
   let live = true;
+  let generation = Symbol("surface generation");
+  function invalidate() {
+    generation = Symbol("surface generation");
+    displayed = undefined;
+    pending.clear();
+  }
   return {
     read() {
       return displayed;
@@ -158,13 +178,32 @@ export function pictureSurface<
       if (layer.rule.kind === "block")
         return { kind: "blocked", hit: front.value };
       if (layer.rule.kind === "surface")
-        return { kind: "surface", hit: front.value, action: layer.rule.action };
+        return {
+          kind: "surface",
+          hit: front.value,
+          action:
+            layer.rule.action &&
+            (() => {
+              const action = layer.rule.action;
+              const at = generation;
+              return Object.freeze({
+                activate(world, effect) {
+                  return live && generation === at
+                    ? action.activate(world, effect)
+                    : {
+                        kind: "invalidated" as const,
+                        input: "pointer" as const,
+                      };
+                },
+              } satisfies DisplayedAction<W>);
+            })(),
+        };
       return { kind: "miss" };
     },
+    invalidate,
     dispose() {
       live = false;
-      displayed = undefined;
-      pending.clear();
+      invalidate();
     },
   };
 }

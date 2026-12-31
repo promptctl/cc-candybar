@@ -3,7 +3,6 @@ import {
   createWorld,
   displayAction,
   installArgumentAction,
-  perspective,
   picture,
   pictureSurface,
   Region,
@@ -60,11 +59,10 @@ const effect = () => {
   return undefined;
 };
 const px = (value: number): Quantity<"px"> => ({ unit: "px", value });
-const projection = perspective(view, [0, 0, 0], {
-  width: px(200),
-  height: px(120),
-  focalLength: px(100),
-});
+const camera = {
+  eye: [0, 0, 0] as const,
+  viewport: { width: px(200), height: px(120), focalLength: px(100) },
+};
 const corners = <R extends symbol>(
   f: R,
   x: number,
@@ -112,7 +110,7 @@ const layer = (
   rule: { kind: "surface", action: shown(target, n) },
 });
 const make = (layers: readonly Layer[], x = 0, y = 0, scale = 1) =>
-  picture(view, { x, y, scale }, clip, projection, layers);
+  picture(view, { x, y, scale }, clip, camera, layers);
 const surface = pictureSurface<typeof view, typeof frame, typeof scope>(view);
 const first = make([layer(faceA, tilt(-1), a, 17), layer(faceB, flat, b, 42)]);
 const second = make([layer(faceA, tilt(1), a, 17), layer(faceB, flat, b, 42)]);
@@ -132,7 +130,9 @@ function faceAt(x: number, expected: symbol | undefined) {
 // A submitted picture owns the pose and mapping used to draw it.
 const mutableOrigin: [number, number, number] = [0, 0, 4];
 const mutableMapping = { x: 0, y: 0, scale: 1 };
-const captured = picture(view, mutableMapping, clip, projection, [
+const mutableEye: [number, number, number] = [0, 0, 0];
+const mutableCamera = { eye: mutableEye, viewport: { ...camera.viewport } };
+const captured = picture(view, mutableMapping, clip, mutableCamera, [
   { ...layer(faceA, flat, a, 17), plane: { ...flat, origin: mutableOrigin } },
 ]);
 let uncapturedRefused = false;
@@ -144,8 +144,19 @@ try {
   uncapturedRefused = true;
 }
 check(uncapturedRefused, "uncaptured pictures cannot be submitted");
+let spreadRefused = false;
+try {
+  const copied = { ...captured, mapping: mutableMapping };
+  // @ts-expect-error A spread does not carry the private capture authority.
+  surface.submit(copied);
+} catch {
+  spreadRefused = true;
+}
+check(spreadRefused, "spread cannot issue a captured picture");
 mutableOrigin[0] = 100;
 mutableMapping.x = 100;
+mutableEye[0] = 100;
+mutableCamera.viewport.focalLength = px(1);
 surface.complete(surface.submit(captured));
 faceAt(100, faceA.id);
 surface.complete(surface.submit(first));
@@ -313,6 +324,30 @@ surface.complete(
   ),
 );
 check(pick(100).kind === "tie", "equal depth has explicit tie");
+const renewed = make([layer(faceA, flat, restored, 11)]);
+surface.complete(surface.submit(renewed));
+const beforeLoss = pick(100);
+check(beforeLoss.kind === "surface" && beforeLoss.action, "hit before loss");
+const pending = surface.submit(renewed);
+surface.invalidate();
+check(
+  !surface.complete(pending) &&
+    pick(100).kind === "miss" &&
+    beforeLoss.action.activate(world, effect).kind === "invalidated",
+  "loss invalidates old hits and submissions",
+);
+surface.complete(surface.submit(renewed));
+const afterRestore = pick(100);
+check(
+  afterRestore.kind === "surface" &&
+    afterRestore.action &&
+    afterRestore.action.activate(world, effect).kind === "completed",
+  "restored surface accepts new hits",
+);
 surface.dispose();
+check(
+  afterRestore.action.activate(world, effect).kind === "invalidated",
+  "disposed surface invalidates held hits",
+);
 check(pick(100).kind === "miss" && !surface.complete(delayed), "disposed view");
 result(world.dispose());
