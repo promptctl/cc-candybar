@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1438",
+      "ref": "refs/pull/1438/merge",
+      "sha": "791af6af943c43bb94c193674897e279b2237299",
+      "timestamp": "2026-12-31T08:37:24.645Z",
+      "commits": [
+        {
+          "sha": "791af6af943c43bb94c193674897e279b2237299",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:33:06-07:00",
+          "message": "Merge e1e1083c973518265eee03f3807a5f6d34c1b7f0 into a9221b47c668116295f7b3c801517e8543a92475\n"
+        },
+        {
+          "sha": "e1e1083c973518265eee03f3807a5f6d34c1b7f0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:30:08-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-exposures\n"
+        },
+        {
+          "sha": "76c08cd60209488d9f46d781c6f5f05d5442e9c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:29:54-07:00",
+          "message": "Keep camera work local and check the meter through sleep and reattachment\n"
+        },
+        {
+          "sha": "9d43cd808a4cc62cb63c9a1205cedb921e6277d7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:29:04-07:00",
+          "message": "Capture the fitted raster once for both windows and the retained proof\n"
+        },
+        {
+          "sha": "90ecb553892f29f5934809bc1a1a3a864b3e0fcf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:26:27-07:00",
+          "message": "Project a measured print into two independent exposures and read the installed canvas\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "37f3c7db22d88410e182f8e5a7c1ba6004ddbabc",

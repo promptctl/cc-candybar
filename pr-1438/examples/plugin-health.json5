@@ -1,0 +1,8 @@
+// Tune the latency thresholds in plugins/health/plugin.json5.
+{
+  plugins: ["./plugins/health/plugin.json5"],
+  globals: { palette: "gruvbox" },
+  root: { rows: { status: { h: [
+    "model", "context", "plugins.health.http", "plugins.health.latency"
+  ] } } },
+}
