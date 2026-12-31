@@ -1070,7 +1070,9 @@ that intensity. A distant parallel beam takes its direction of travel
 and normal irradiance in W/m².
 
 ```ts
-import { bearingCosine, incidentLight, sampleField } from "@promptctl/candymotion";
+import {
+  bearingCosine, incidentLight, projectIrradiance, sampleField,
+} from "@promptctl/candymotion";
 
 const sun = incidentLight({
   kind: "parallel", id: Symbol("daylight"), direction: [1, 0],
@@ -1078,15 +1080,18 @@ const sun = incidentLight({
 });
 const reading = sampleField(sun, { frame: "world", x: 1, y: 0 },
   { unit: "simulation tick", value: 5 });
-const meter = reading.paths.reduce((sum, path) => sum + path.normal.value *
-  Math.max(0, bearingCosine([-1, 0], path.towardSource)), 0);
+const meter = reading.paths.reduce((sum, path) => {
+  const cosine = bearingCosine([-1, 0], path.towardSource);
+  return sum + projectIrradiance(path.normal, cosine).value;
+}, 0);
 if (meter !== 8) throw Error("unexpected meter reading");
 ```
 
 The reading keeps its source, world point and tick. Each finite path
 retains its origin and aperture identity. For a point, the aperture is
 the source itself. Sampling at an aperture's own origin is singular.
-The bearing points back toward the source. A coated receiver passes the
+The bearing points back toward the source. `projectIrradiance` gives
+the power per unit area on the meter, zero on the back. A coated receiver passes the
 original normal irradiance and signed cosine to `reflectAt`, which applies
 the projection once. `example/incident-light.ts` turns a meter to isolate
 each end of a strip and repeats the readings with packed storage.

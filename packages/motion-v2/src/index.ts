@@ -202,6 +202,7 @@ export {
   type IncidentPath,
   type Lamp,
 } from "./incident-light.js";
+export { projectIrradiance } from "./irradiance.js";
 export { reflectAt } from "./reflection.js";
 export { transmit } from "./transmission.js";
 export {

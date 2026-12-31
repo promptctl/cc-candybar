@@ -2,6 +2,7 @@ import {
   bearingCosine,
   createTimedWorld,
   incidentLight,
+  projectIrradiance,
   reflectAt,
   sampleField,
   type Aperture,
@@ -51,6 +52,10 @@ const reference = {
   },
 };
 const beam = incidentLight(reference);
+near(projectIrradiance(reference.normal, 0.5).value, 4);
+near(projectIrradiance(reference.normal, -0.5).value, 0);
+refuses(() => projectIrradiance(reference.normal, 1 + Number.EPSILON));
+refuses(() => projectIrradiance({ unit: "W/m²", value: -1 }, -1));
 
 // A bare meter and a coated face both receive the original normal irradiance.
 function meter(reading: IncidentLight, normal: Bearing) {
@@ -58,9 +63,10 @@ function meter(reading: IncidentLight, normal: Bearing) {
   for (const path of reading.paths) {
     check(path.normal.unit === "W/m²", "beam units");
     const cosine = bearingCosine(normal, path.towardSource);
-    const incident = path.normal.value * Math.max(0, cosine);
-    near(reflectAt(path.normal, cosine, 1.5).incident.value, incident);
-    sum += incident;
+    const incident = projectIrradiance(path.normal, cosine);
+    check(incident.unit === "W/m²", "face units");
+    near(reflectAt(path.normal, cosine, 1.5).incident.value, incident.value);
+    sum += incident.value;
   }
   return sum;
 }

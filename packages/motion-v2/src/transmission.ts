@@ -1,4 +1,5 @@
 import { captureQuantity, inUnit, type Quantity } from "./description.js";
+import { irradiance } from "./irradiance.js";
 
 function attenuate(entry: number, depth: number) {
   if (depth <= 1022 * Math.LN2) return entry * Math.exp(-depth);
@@ -14,10 +15,9 @@ export function transmit(
   distance: Quantity<"m">,
   absorption: Quantity<"1/m">,
 ): Quantity<"W/m²"> {
-  const entry = inUnit("W/m²", inside);
+  const entry = irradiance(inside);
   const length = inUnit("m", distance);
   const coefficient = inUnit("1/m", absorption);
-  if (entry < 0) throw RangeError("expected non-negative interior irradiance");
   if (length < 0) throw RangeError("expected non-negative interior distance");
   if (coefficient < 0) throw RangeError("expected non-negative absorption");
   return captureQuantity({

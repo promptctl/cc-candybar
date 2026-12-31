@@ -1,5 +1,6 @@
-import { inUnit, type Point, type Quantity, type Tick } from "./description.js";
+import type { Point, Quantity, Tick } from "./description.js";
 import { fieldContext, type Field } from "./field.js";
+import { irradiance } from "./irradiance.js";
 import { captureWorldPoint } from "./physical-point.js";
 import { rotatedOffset } from "./planar.js";
 import { inverseSquare } from "./radial-field.js";
@@ -91,8 +92,7 @@ function lampPaths(source: symbol, lamp: Lamp) {
     case "parallel": {
       const [x, y] = lamp.direction;
       checkBearing(x, y);
-      const value = inUnit("W/m²", lamp.normal);
-      if (value < 0) throw RangeError("expected non-negative irradiance");
+      const value = irradiance(lamp.normal);
       const path: IncidentPath = Object.freeze({
         kind: "parallel",
         towardSource: Object.freeze([-x, -y] as const),
