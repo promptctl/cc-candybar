@@ -1058,6 +1058,21 @@ selected coefficient. Repacking the coefficients and changing view gain
 leave the readings available at rest. Run the proof in a fresh install
 with `npm --prefix packages/motion-v2 test`.
 
+## Keep exposure with its view
+
+`example/exposure-view.ts` uses a retained accepted picture and a supplied
+presentation clock. A one-second flash raises that view's selected patch
+from .2 to .8. Its separate .2 reference darkens to .05, then recovers to
+.1 and .2 over the next two seconds. A delayed paint still accounts for
+both announced changes in the patch.
+
+`example/rapier-exposure-proof.ts` runs two independent windows above a
+resting native tile. It checks a missed flash, a failed paint, view
+replacement and a refused physical interval. An independent light meter
+stays at 4 W/m². The owed physical interval and its received strike match
+the unattended branch. Run the installed examples with
+`npm --prefix packages/motion-v2 test`.
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and
