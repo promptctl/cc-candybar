@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1434",
+      "ref": "refs/pull/1434/merge",
+      "sha": "9b23f809df4a56e64398d6dc331faa0813b162ab",
+      "timestamp": "2026-12-31T07:25:49.013Z",
+      "commits": [
+        {
+          "sha": "9b23f809df4a56e64398d6dc331faa0813b162ab",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:21:24-07:00",
+          "message": "Merge ac18d9961459ae966cb2752e53e5b29024320c1e into 06e95c61090fc91d941706b429a0deb361075d24\n"
+        },
+        {
+          "sha": "ac18d9961459ae966cb2752e53e5b29024320c1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:18:27-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-glass\n"
+        },
+        {
+          "sha": "2a53061636322306c1a16325d11ec47cc2c074a3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:18:16-07:00",
+          "message": "Keep each band reading with its accepted lamp sample across quiet intervals\n"
+        },
+        {
+          "sha": "cc061a48248c2f1a5f2eec9daa1a8a0ced6d7e2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:17:04-07:00",
+          "message": "Bind absorption to the placed material and reuse the printed band reader\n"
+        },
+        {
+          "sha": "d5647f7336b42451762ed3b611615957f373e819",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:11:11-07:00",
+          "message": "Measure glass absorption in physical path order independently of either eye\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "edd96ba7026777f409162513e3a73f7912573326",
