@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "06af0801d7570077ea3bd9da9423b68f1315dc2a",
+      "timestamp": "2026-12-31T05:14:18.111Z",
+      "commits": [
+        {
+          "sha": "06af0801d7570077ea3bd9da9423b68f1315dc2a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T05:10:03Z",
+          "message": "chore(release): set `package.json` to 1.434.0\n\n## [1.434.0](https://github.com/promptctl/cc-candybar/compare/v1.433.0...v1.434.0) (2026-12-31)\n\n### Features\n\n* **motion:** map measurements to linear colour and choose view encoding ([#1425](https://github.com/promptctl/cc-candybar/issues/1425)) ([ffb8ce6](https://github.com/promptctl/cc-candybar/commit/ffb8ce6d9c226981ce5870d7c9827d251a91ce23))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1427",
       "ref": "refs/pull/1427/merge",
       "sha": "458a601304b673f2f1cb4f2e9745888120b9c957",
@@ -84,21 +99,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T21:47:29-07:00",
           "message": "Measure a moving lamp at the accepted impact and scheduled decay instants\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
-      "timestamp": "2026-12-31T05:03:50.910Z",
-      "commits": [
-        {
-          "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:00:08-07:00",
-          "message": "feat(motion): map measurements to linear colour and choose view encoding (#1425)\n\n* feat(motion): map measurements to linear colour and choose view encoding\n\n* refactor(motion): share interpolation weights and preserve extreme readings\n\n* refactor(motion): retain the selected colour output type\n\n* style(motion): format colour transform overload"
         }
       ]
     },
