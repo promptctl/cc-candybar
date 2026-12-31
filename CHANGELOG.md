@@ -1,3 +1,9 @@
+## [1.431.1](https://github.com/promptctl/cc-candybar/compare/v1.431.0...v1.431.1) (2026-12-31)
+
+### Bug Fixes
+
+* **site:** consolidate CandyMotion study navigation ([#1421](https://github.com/promptctl/cc-candybar/issues/1421)) ([1e7882d](https://github.com/promptctl/cc-candybar/commit/1e7882d5e0e273434ee97083a1f2aa28a4968b9b))
+
 ## [1.431.0](https://github.com/promptctl/cc-candybar/compare/v1.430.0...v1.431.0) (2026-12-31)
 
 ### Features
