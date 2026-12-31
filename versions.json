@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "725240101cc0b220a0e8118377e3ae8c11901d1a",
-      "timestamp": "2026-12-31T06:59:31.770Z",
-      "commits": [
-        {
-          "sha": "725240101cc0b220a0e8118377e3ae8c11901d1a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:55:41-07:00",
-          "message": "feat(motion): fit shaped ink to terminal cells (#1431)\n\n* feat(motion): fit shaped ink to terminal cells\n\n* refactor(motion): resolve terminal sources from clipped ink\n\n* refactor(motion): isolate browser font type requirements\n\n* fix(motion): retain ligature shaping across logical cells\n\n* fix(motion): check bundled font probe output"
-        }
-      ]
-    },
-    {
       "version": "pr-1432",
       "ref": "refs/pull/1432/merge",
-      "sha": "d4ddbdb090e8a366d4194567d2a85db2fd237917",
-      "timestamp": "2026-12-31T06:55:50.376Z",
+      "sha": "004bfdd897a9cbb00559944d4cd51ef43f4cfbb4",
+      "timestamp": "2026-12-31T07:01:52.343Z",
       "commits": [
         {
-          "sha": "d4ddbdb090e8a366d4194567d2a85db2fd237917",
+          "sha": "004bfdd897a9cbb00559944d4cd51ef43f4cfbb4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:52:05-07:00",
-          "message": "Merge 34465c31f3829e4766f237be77a15e0c15f24129 into 8626df38930c0a470717324435fbaec43ef9c15e\n"
+          "timestamp": "2026-12-31T06:57:37Z",
+          "message": "Merge 59028ef824e2987ac72d456eeba42db72a228c69 into 725240101cc0b220a0e8118377e3ae8c11901d1a\n"
+        },
+        {
+          "sha": "59028ef824e2987ac72d456eeba42db72a228c69",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:57:01-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-apertures\n"
         },
         {
           "sha": "34465c31f3829e4766f237be77a15e0c15f24129",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T23:45:20-07:00",
           "message": "Resolve the aperture and shutter on each path to a light meter\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "725240101cc0b220a0e8118377e3ae8c11901d1a",
+      "timestamp": "2026-12-31T06:59:31.770Z",
+      "commits": [
+        {
+          "sha": "725240101cc0b220a0e8118377e3ae8c11901d1a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:55:41-07:00",
+          "message": "feat(motion): fit shaped ink to terminal cells (#1431)\n\n* feat(motion): fit shaped ink to terminal cells\n\n* refactor(motion): resolve terminal sources from clipped ink\n\n* refactor(motion): isolate browser font type requirements\n\n* fix(motion): retain ligature shaping across logical cells\n\n* fix(motion): check bundled font probe output"
         }
       ]
     },
