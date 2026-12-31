@@ -12,6 +12,7 @@ import {
   type Strike,
   type AssemblyInput,
   Actuation,
+  type AnyActuation,
   type Loads,
   type Forces,
 } from "./point-load.js";
@@ -233,7 +234,7 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly participated: (id: symbol) => boolean;
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
-  readonly applied: (actuation: Actuation) => boolean;
+  readonly applied: (actuation: AnyActuation) => boolean;
 }
 
 interface Configuration {
@@ -244,7 +245,7 @@ interface Configuration {
 }
 interface Observation {
   readonly contacts?: readonly Contact[];
-  readonly applied?: ReadonlySet<Actuation>;
+  readonly applied?: ReadonlySet<AnyActuation>;
   readonly participants?: Roster;
   readonly reception?: Received;
   readonly stock?: ReadonlyMap<StockDeparture, StockOffer>;

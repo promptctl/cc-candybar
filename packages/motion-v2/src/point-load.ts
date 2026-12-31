@@ -15,38 +15,41 @@ export type Strike = BodyImpulse & { readonly at: Point<"world"> };
 
 const firing = Symbol.for("@promptctl/candymotion/actuation");
 type Link = Pick<Connection, "id" | "key">;
+type ActuationEnd =
+  | { readonly kind: "release"; readonly link: Link }
+  | { readonly kind: "separate"; readonly split: Separation };
 // Identity belongs to this particular captured command. Two equal
 // firings can have independent physical and material consequences.
-export class Actuation {
+export class Actuation<Force extends BodyForce | undefined = BodyForce> {
   // Keep the identity on issued values across module copies. A spread or
   // Object.assign copy has no such identity and cannot bypass capture.
   readonly #issued = true;
   private get [firing]() {
     return this.#issued;
   }
-  static is(input: AssemblyInput): input is Actuation {
+  static is(input: AssemblyInput): input is AnyActuation {
     return firing in input && input[firing];
   }
-  readonly force: BodyForce | undefined;
-  readonly end?:
-    | { readonly kind: "release"; readonly link: Link }
-    | { readonly kind: "separate"; readonly split: Separation };
+  readonly force: Force;
+  readonly end?: ActuationEnd;
   get release() {
     return this.end?.kind === "release" ? this.end.link : undefined;
   }
-  constructor(force: BodyForce, end?: Actuation["end"]);
   constructor(
-    force: undefined,
-    end: Extract<Actuation["end"], { kind: "separate" }>,
-  );
-  constructor(force: BodyForce | undefined, end?: Actuation["end"]) {
+    force: Force,
+    end: Force extends undefined
+      ? Extract<ActuationEnd, { kind: "separate" }>
+      : ActuationEnd | undefined,
+  ) {
+    let captured: BodyForce | undefined;
     if (force) {
       const value = captureLoad(force);
       Object.freeze(value.target);
       if (value.at.frame !== "world") Object.freeze(value.at.frame);
       Object.freeze(value.at);
-      this.force = Object.freeze(value);
+      captured = Object.freeze(value);
     }
+    this.force = captured as Force;
     if (end?.kind === "release") {
       const { key, id } = end.link;
       this.end = Object.freeze({
@@ -61,7 +64,8 @@ export class Actuation {
     Object.freeze(this);
   }
 }
-export type AssemblyInput = BodyLoad | Actuation;
+export type AnyActuation = Actuation<BodyForce | undefined>;
+export type AssemblyInput = BodyLoad | AnyActuation;
 export function actuation(force: BodyForce, release?: Link): Actuation {
   return new Actuation(
     force,
@@ -69,12 +73,12 @@ export function actuation(force: BodyForce, release?: Link): Actuation {
   );
 }
 
-export function separating(split: Separation): Actuation;
+export function separating(split: Separation): Actuation<undefined>;
 export function separating(force: BodyForce, split: Separation): Actuation;
 export function separating(
   force: BodyForce | Separation,
   split?: Separation,
-): Actuation {
+): AnyActuation {
   return split
     ? new Actuation(force as BodyForce, { kind: "separate", split })
     : new Actuation(undefined, {
@@ -89,7 +93,9 @@ export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
 export function captureLoad(load: BodyLoad): BodyLoad;
-export function captureLoad(load: Actuation): Actuation;
+export function captureLoad<F extends BodyForce | undefined>(
+  load: Actuation<F>,
+): Actuation<F>;
 export function captureLoad(load: AssemblyInput): AssemblyInput;
 export function captureLoad(load: AssemblyInput): AssemblyInput {
   if (Actuation.is(load)) return load;
@@ -175,6 +181,19 @@ interface Destinations extends Pick<Roster, "canReceive" | "member"> {
   readonly get: (id: symbol) => Pose | undefined;
 }
 type FindLink = ((key: symbol) => Connection | undefined) | undefined;
+function loadOn(input: BodyLoad, pose: Pose) {
+  const { accepts: unit } = input.target;
+  const x = inUnit(unit, input.x),
+    y = inUnit(unit, input.y);
+  const arm = bodyArm(pose, input.at);
+  // Check authored terms without rounding the values used in the resultant.
+  finite(x);
+  finite(y);
+  finite(arm.x);
+  finite(arm.y);
+  finite(arm.x * y - arm.y * x);
+  return { unit, x, y, arm };
+}
 export function command(
   request: AssemblyInput,
   members: Destinations,
@@ -186,17 +205,14 @@ export function command(
   const split =
     selected?.end?.kind === "separate" ? selected.end.split : undefined;
   const id = input?.target.id ?? split?.carrier;
-  const accepts = input?.target.accepts ?? "N";
-  const dx = input ? inUnit(accepts, input.x) : 0;
-  const dy = input ? inUnit(accepts, input.y) : 0;
-  const at = input?.at;
+  const accepts = input?.target.accepts;
   if (!id) throw RangeError("expected a force or separation");
   const pose = members.get(id);
   if (
     !pose ||
     !members.canReceive(id, split?.division.source) ||
-    (!assembly && (at?.frame !== "world" || accepts !== "N s")) ||
-    (accepts !== "N s" && accepts !== "N")
+    (!assembly && (input?.at.frame !== "world" || accepts !== "N s")) ||
+    (input && accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
   if (split) {
@@ -205,7 +221,7 @@ export function command(
       if (members.member(part.key)) throw RangeError("occupied piece key");
   }
   let release: ConnectionId | undefined;
-  if (selected && (!assembly || accepts !== "N"))
+  if (selected && (!assembly || (input && accepts !== "N")))
     throw RangeError("expected an identified force");
   const link = selected?.release;
   if (link !== undefined) {
@@ -214,22 +230,12 @@ export function command(
       throw RangeError("expected a force on a live connection endpoint");
     release = live.id;
   }
-  const arm = at && bodyArm(pose, at);
-  // Range-check the authored terms, but round just the final result.
-  finite(dx);
-  finite(dy);
-  if (arm) {
-    finite(arm.x);
-    finite(arm.y);
-    finite(arm.x * dy - arm.y * dx);
-  }
   return {
     id,
     selected,
     split,
     release,
-    unit: accepts,
-    load: arm && { x: dx, y: dy, arm },
+    load: input && loadOn(input, pose),
   };
 }
 
@@ -240,15 +246,11 @@ export function combine(
   bodies: Pick<Roster, "require">,
 ) {
   let releases: Set<ConnectionId> | undefined;
-  let applied: Set<Actuation> | undefined;
+  let applied: Set<AnyActuation> | undefined;
   let splits: Map<BodyId, Separation> | undefined;
   const grouped = new Map<number, Batch>();
   for (const kick of batch) {
-    const { id, selected, release, unit, load } = command(
-      kick,
-      members,
-      assembly,
-    );
+    const { id, selected, release, load } = command(kick, members, assembly);
     const { handle } = bodies.require(id);
     if (selected) {
       if (applied?.has(selected)) throw RangeError("duplicate actuation");
@@ -265,7 +267,7 @@ export function combine(
     if (!load) continue;
     let perBody = grouped.get(handle);
     if (!perBody) grouped.set(handle, (perBody = {}));
-    (perBody[unit] ??= []).push(load);
+    (perBody[load.unit] ??= []).push(load);
   }
   const impulses: Array<BoundLoad<"N s">> = [];
   const forces: Array<BoundLoad<"N">> = [];

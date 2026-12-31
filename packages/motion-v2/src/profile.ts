@@ -230,7 +230,7 @@ export function plateCollider<S extends symbol>(
   ).collider;
 }
 
-function polygon(rapier: Dynamic, points: ReadonlyArray<R.Vector>) {
+function polygon(rapier: Dynamic, points: readonly R.Vector[]) {
   for (let i = 0; i < points.length; i++)
     checkTurn(
       points[i]!,

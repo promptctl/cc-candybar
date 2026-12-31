@@ -79,7 +79,7 @@ export function onCarrier<S extends symbol>(
 ) {
   const division =
     at === undefined
-      ? Division.require(source as Division<S>)
+      ? (source as Division<S>)
       : fracturePlate(source as Region<S>, at, layout);
   return division && new Separation(carrier, division);
 }
