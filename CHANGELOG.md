@@ -1,3 +1,10 @@
+## [1.450.2](https://github.com/promptctl/cc-candybar/compare/v1.450.1...v1.450.2) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** preserve accepted refits when capture reenters ([#1448](https://github.com/promptctl/cc-candybar/issues/1448)) ([ef672b2](https://github.com/promptctl/cc-candybar/commit/ef672b24f3b00660ed92f519609851b568f8aaf3))
+* **web:** use the production WebKit bar in the live demo ([#1452](https://github.com/promptctl/cc-candybar/issues/1452)) ([a96c53e](https://github.com/promptctl/cc-candybar/commit/a96c53efb811858f680466de93d57ffaa8ee7ec5))
+
 ## [1.450.1](https://github.com/promptctl/cc-candybar/compare/v1.450.0...v1.450.1) (2026-12-31)
 
 ### Bug Fixes
