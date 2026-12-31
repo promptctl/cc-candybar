@@ -14,6 +14,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import test from "node:test";
+import { verifyTerminalFont } from "./terminal-font.mjs";
 
 // [LAW:behavior-not-structure] Only the archive travels to the consumer.
 function install(cwd, packageDir) {
@@ -134,19 +135,27 @@ result(grains.dispose());
     "example/magnetic-field-view.ts",
     "example/nearest-view.ts",
     "example/ray-view.ts",
+    "example/terminal-browser.ts",
   ];
   run(
     cwd,
     files.filter((file) => !solvers.includes(file) && !browser.includes(file)),
     "ES2022",
   );
-  run(cwd, browser, "ES2022,DOM");
+  run(
+    cwd,
+    browser.filter((file) => file !== "example/terminal-browser.ts"),
+    "ES2022,DOM",
+  );
+  run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
+  verifyTerminalFont(cwd, (message) => t.diagnostic(message));
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
-    input: `import * as motion from "@promptctl/candymotion";
+    input: `import "./example/terminal-cells.js";
+import * as motion from "@promptctl/candymotion";
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";
 import assert from "node:assert/strict";
