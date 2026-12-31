@@ -39,8 +39,9 @@ export function beginRefit<Ink>(prior: Refitted<Ink>): PendingRefit<Ink> {
   });
 }
 
-/** Build a complete replacement before the caller publishes it. Capture owns
- * the lifetime of each ink value. An obsolete request never reads its input. */
+/** Calculate a replacement from a fit snapshot. Use liveRefit to publish to a
+ * layout that can change during traversal or ink capture. Capture owns the
+ * lifetime of each ink value. */
 export function finishRefit<Ink>(
   prior: Refitted<Ink>,
   request: symbol,
@@ -77,6 +78,32 @@ export function finishRefit<Ink>(
     }),
     departed: Object.freeze(departed),
   });
+}
+
+/** Own the accepted fit and its pending request for a live layout. */
+export function liveRefit<Ink>() {
+  let current = emptyFit<Ink>();
+  return {
+    read: () => current,
+    begin() {
+      const pending = beginRefit(current);
+      current = pending;
+      return pending.request;
+    },
+    finish(
+      request: symbol,
+      items: Iterable<FitItem<Ink>>,
+      capture: (ink: Ink) => Ink,
+    ): FitResult<Ink> {
+      const next = finishRefit(current, request, items, capture);
+      if (next.kind === "stale") return next;
+      // [LAW:no-ambient-temporal-coupling] Traversal and capture may publish
+      // another fit. Only the owner can accept the complete candidate.
+      if (current.request !== request) return { kind: "stale" };
+      current = next.fit;
+      return next;
+    },
+  };
 }
 
 /** Resolve a displayed placement only against the current accepted fit. */

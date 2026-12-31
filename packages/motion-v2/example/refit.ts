@@ -8,6 +8,7 @@ import {
   fitCells,
   installAction,
   livePlacement,
+  liveRefit,
   sampleInkPatch,
   whole,
   type CellGrid,
@@ -27,14 +28,15 @@ const world = createTimedWorld(Symbol("refit"), {
   value: 10,
 });
 const actionName = Symbol("wide action");
-const ids = Array.from({ length: 5 }, () => Symbol("source"));
-const spans: readonly TextSpan[] = [
-  { start: 0, end: 1, action: undefined },
-  { start: 1, end: 3, action: Symbol("accent") },
-  { start: 3, end: 4, action: Symbol("first A") },
-  { start: 4, end: 5, action: Symbol("second A") },
-  { start: 5, end: 6, action: actionName },
+const accentSource = Symbol("accent source");
+const spans: ReadonlyArray<TextSpan & { readonly source: symbol }> = [
+  { start: 0, end: 1, source: Symbol("space"), action: undefined },
+  { start: 1, end: 3, source: accentSource, action: Symbol("accent") },
+  { start: 3, end: 4, source: Symbol("first A"), action: Symbol("first A") },
+  { start: 4, end: 5, source: Symbol("second A"), action: Symbol("second A") },
+  { start: 5, end: 6, source: Symbol("wide"), action: actionName },
 ];
+const sources = new Map(spans.map((span) => [span.start, span.source]));
 const font = (name: string, fallback = "fallback"): TerminalFont => ({
   shape(_text, clusters) {
     return {
@@ -77,41 +79,31 @@ check(
     .requestedFont === "primary",
   "existing two-argument font call",
 );
-function textItems(g: CellGrid, face: TerminalFont): FitItem<PlacedCluster>[] {
+function textItems(
+  g: CellGrid,
+  face: TerminalFont,
+): Array<FitItem<PlacedCluster>> {
   const layout = fitCells(" e\u0301AA界", spans, g, face);
-  return layout.clusters.map((ink, i) => ({
-    source: ids[i]!,
-    destination: { x: ink.column * g.width, y: ink.row * g.height },
-    ink,
-  }));
+  return layout.clusters.map((ink) => {
+    const source = sources.get(ink.start);
+    check(source, "shaped ink has an authored source");
+    return {
+      source,
+      destination: { x: ink.column * g.width, y: ink.row * g.height },
+      ink,
+    };
+  });
 }
-const fitRef = result(
-  world.install({ id: Symbol(), initial: emptyFit<PlacedCluster>() }, (v) => v),
-);
-function begin() {
-  const next = beginRefit(result(world.read(fitRef)));
-  result(world.set(fitRef, next));
-  return next.request;
-}
-function finish(request: symbol, items: Iterable<FitItem<PlacedCluster>>) {
-  const next = finishRefit(
-    result(world.read(fitRef)),
-    request,
-    items,
-    (v) => v,
-  );
-  if (next.kind === "fitted") result(world.set(fitRef, next.fit));
-  return next;
-}
-const initial = finish(begin(), textItems(grid, font("primary")));
+const display = liveRefit<PlacedCluster>();
+const captureInk = (ink: PlacedCluster) => ink;
+const unwrapped = textItems(grid, font("primary"));
+const wrapped = textItems({ ...grid, columns: 5 }, font("primary"));
+const initial = display.finish(display.begin(), unwrapped, captureInk);
 check(initial.kind === "fitted", "initial fit");
 const wide = initial.fit.placements[4]!;
 const oldInk = wide.ink;
 check(wide.destination.x === 32 && wide.destination.y === 0, "initial wide");
-const moved = finish(
-  begin(),
-  textItems({ ...grid, columns: 5 }, font("primary")),
-);
+const moved = display.finish(display.begin(), wrapped, captureInk);
 check(moved.kind === "fitted", "wrapped fit");
 const survivor = livePlacement(moved.fit, wide.identity);
 check(
@@ -198,43 +190,121 @@ check(
   "RTL ligature retains artwork coordinates",
 );
 
+// Complete a replacement from inside a borrowed iterator and again from
+// inside the older fit's very last ink capture.
+const withoutAccent = wrapped.filter((item) => item.source !== accentSource);
+
+function* borrowDestinations(items: ReadonlyArray<FitItem<PlacedCluster>>) {
+  const destination = { x: 0, y: 0 };
+  for (const item of items) {
+    destination.x = item.destination.x;
+    destination.y = item.destination.y;
+    yield { ...item, destination };
+  }
+  destination.x = -1;
+  destination.y = -1;
+}
+
+function replaceDuringCompletion(during: "traversal" | "capture") {
+  const layout = liveRefit<PlacedCluster>();
+  const first = layout.finish(layout.begin(), unwrapped, captureInk);
+  check(first.kind === "fitted", "first complete reading");
+  const accent = first.fit.placements[1]!;
+  const wide = first.fit.placements[4]!;
+  const older = layout.begin();
+  let accepted: typeof first.fit | undefined;
+  function replace() {
+    const items =
+      during === "traversal"
+        ? borrowDestinations(withoutAccent)
+        : withoutAccent;
+    const next = layout.finish(layout.begin(), items, captureInk);
+    check(next.kind === "fitted", "replacement published");
+    check(next.departed[0] === accent, "departing accent snapshot");
+    accepted = next.fit;
+  }
+  function* borrowed() {
+    yield unwrapped[0]!;
+    if (during === "traversal") replace();
+    yield* unwrapped.slice(1);
+  }
+  const late = layout.finish(older, borrowed(), (ink) => {
+    if (during === "capture" && ink === wide.ink) replace();
+    return ink;
+  });
+  const current = layout.read();
+  const survivor = livePlacement(current, wide.identity);
+  check(
+    late.kind === "stale" &&
+      current === accepted &&
+      survivor?.destination.x === 0 &&
+      survivor.destination.y === 16 &&
+      !livePlacement(current, accent.identity) &&
+      accent.ink.patches.length > 0,
+    `late ${during} preserves accepted wrap and retirement`,
+  );
+}
+replaceDuringCompletion("traversal");
+replaceDuringCompletion("capture");
+
 // Command lifetime is independent of the previously captured ink.
+const accentAction = {
+  key: "accent",
+  name: "Inspect accent",
+  available: true,
+  effect: undefined,
+  edit: () => undefined,
+};
 const [command] = result(
-  world.edit((d) => [
-    installAction(d, {
-      key: "wide",
-      name: "Wide",
-      available: true,
-      effect: undefined,
-      edit() {},
-    }),
-  ]),
+  world.edit((d) => [installAction(d, accentAction)] as const),
 );
-check(command, "action");
 const host = actionHost(world, () => {});
-const older = begin(),
-  newer = begin();
-const prior = result(world.read(fitRef));
-result(world.withdraw(command));
+const older = display.begin();
+const prior = display.read().placements;
 function* broken(): Generator<FitItem<PlacedCluster>> {
   yield reversed[0]!;
   throw Error("second row failed");
 }
-let failed = false;
-try {
-  finish(newer, broken());
-} catch {
-  failed = true;
+function* superseded(): Generator<FitItem<PlacedCluster>> {
+  yield unwrapped[0]!;
+  const newer = display.begin();
+  const [replacement] = result(
+    world.edit((draft) => {
+      draft.withdraw(command);
+      return [
+        installAction(draft, { ...accentAction, name: "Inspect new accent" }),
+      ] as const;
+    }),
+  );
+  let failed = false;
+  try {
+    display.finish(newer, broken(), captureInk);
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== "second row failed")
+      throw error;
+    failed = true;
+  }
+  check(
+    failed &&
+      display.read().request === newer &&
+      display.read().placements === prior &&
+      host.command(command).kind === "refused" &&
+      host.command(replacement).kind === "completed",
+    "failed fit retains complete ink and only the new command can act",
+  );
+  yield* unwrapped.slice(1);
 }
 check(
-  failed &&
-    result(world.read(fitRef)) === prior &&
-    host.command(command).kind === "refused",
-  "failed fit retains complete ink and retires command",
+  display.finish(older, superseded(), captureInk).kind === "stale" &&
+    display.read().placements === prior,
+  "older completion cannot replace a failed newer request",
 );
-const repaired = finish(
+const newer = display.read().request;
+check(newer && newer !== older, "newer request remains eligible for repair");
+const repaired = display.finish(
   newer,
-  reversed.filter((item) => item.source !== ids[1]),
+  reversed.filter((item) => item.source !== accentSource),
+  captureInk,
 );
 check(
   repaired.kind === "fitted" && repaired.departed.length === 1,
@@ -242,7 +312,8 @@ check(
 );
 check(
   !livePlacement(repaired.fit, initial.fit.placements[1]!.identity) &&
-    repaired.departed[0]?.ink.patches.length,
+    repaired.departed[0]?.ink.patches.length &&
+    display.read() === repaired.fit,
   "retired ink remains readable",
 );
 let touched = false;
@@ -251,8 +322,19 @@ function* obsolete(): Generator<FitItem<PlacedCluster>> {
   yield reversed[0]!;
 }
 check(
-  finish(older, obsolete()).kind === "stale" && !touched,
-  "late result ignored",
+  display.finish(older, obsolete(), captureInk).kind === "stale" &&
+    display.finish(newer, obsolete(), captureInk).kind === "stale" &&
+    !touched &&
+    display.read() === repaired.fit,
+  "old and repeated repaired results ignored before traversal",
+);
+const returned = display.finish(display.begin(), wrapped, captureInk);
+check(returned.kind === "fitted", "current fit can publish after repair");
+check(
+  returned.fit.placements.some((item) => item.source === accentSource) &&
+    !livePlacement(returned.fit, initial.fit.placements[1]!.identity) &&
+    livePlacement(returned.fit, wide.identity)?.destination.y === 16,
+  "a reused source gets a fresh placement and the wide placement survives",
 );
 
 // Direct icon artwork uses the same placement contract, independently of URLs
