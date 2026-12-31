@@ -4,15 +4,29 @@
     {
       "version": "pr-1434",
       "ref": "refs/pull/1434/merge",
-      "sha": "6b3d38f7025ad3e6577fcb6b322b50fad16506f5",
-      "timestamp": "2026-12-31T07:29:40.507Z",
+      "sha": "194606b17a0eeace44964c8ff31d99ddf6685c2b",
+      "timestamp": "2026-12-31T07:33:20.417Z",
       "commits": [
         {
-          "sha": "6b3d38f7025ad3e6577fcb6b322b50fad16506f5",
+          "sha": "194606b17a0eeace44964c8ff31d99ddf6685c2b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T07:25:17Z",
-          "message": "Merge 70952277720ec4f2c3280989e801e5f569eba02d into edd96ba7026777f409162513e3a73f7912573326\n"
+          "timestamp": "2026-12-31T07:27:33Z",
+          "message": "Merge a7a82267b14932e140da040519df8f1b2b1a1116 into edd96ba7026777f409162513e3a73f7912573326\n"
+        },
+        {
+          "sha": "a7a82267b14932e140da040519df8f1b2b1a1116",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:27:01-07:00",
+          "message": "Validate absorption before packing can turn a missing reading into clear glass\n"
+        },
+        {
+          "sha": "8a8f2edfcb67fa5dbd91f2cf0ad540d840772a23",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:26:05-07:00",
+          "message": "Read declared bands once in the storage order of each filter\n"
         },
         {
           "sha": "70952277720ec4f2c3280989e801e5f569eba02d",
