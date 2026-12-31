@@ -1,5 +1,5 @@
 import type { Lifetime, Local, Reading, Reference } from "./access.js";
-import type { Edit } from "./declaration.js";
+import { useReading, type Edit } from "./declaration.js";
 import type { Outcome } from "./outcome.js";
 import { completed } from "./operation.js";
 
@@ -78,25 +78,66 @@ export function activate<W extends symbol>(
   input: ActionInput,
   effect: (name: string) => undefined,
 ): Activation {
-  const current = world.read(target);
-  if (!current.accepted) return { kind: "refused", input, outcome: current };
-  return perform(world, input, current.result, effect, (): [] => []);
+  return perform(world, target, input, effect, (): [] => []);
 }
 
-function perform<W extends symbol, Args extends unknown[]>(
+const invalidated = Object.freeze({
+  kind: "invalidated",
+  input: "pointer",
+} as const);
+
+function perform<
+  W extends symbol,
+  Args extends unknown[],
+  T extends Command<W, Args>,
+>(
   world: ActionWorld<W>,
+  target: Reading<W, T>,
   input: ActionInput,
-  action: Command<W, Args>,
   effect: (name: string) => undefined,
   args: () => Args,
+  compatible?: (action: T) => boolean,
+  active?: () => boolean,
 ): Activation {
-  if (!isAvailable(action)) return { kind: "unavailable", input };
-  const name = action.effect;
-  // Refuse a pending handler while its draft is still provisional.
+  if (active && !active()) return invalidated;
+  let name: string | undefined;
+  let declined: Activation | undefined;
+  function decline(result: Activation): never {
+    declined = result;
+    throw Error("command declined");
+  }
   const accepted = world.edit((draft) => {
-    completed(action.edit(draft, ...args()));
+    const check = draft[useReading](target, active);
+    const current = world.read(target);
+    if (!current.accepted)
+      decline({ kind: "refused", input, outcome: current });
+    check();
+    const action = current.result;
+    if (compatible && !compatible(action))
+      decline({
+        kind: "refused",
+        input,
+        outcome: {
+          accepted: false,
+          cause: "incompatible endpoint",
+          role: "argument contract",
+          target,
+          revision: current.revision,
+        },
+      });
+    const available = isAvailable(action);
+    check();
+    if (!available) decline({ kind: "unavailable", input });
+    const { edit, effect: plannedEffect } = action;
+    const argument = args();
+    check();
+    name = plannedEffect;
+    completed(Reflect.apply(edit, action, [draft, ...argument]));
   });
-  if (!accepted.accepted) return { kind: "refused", input, outcome: accepted };
+  if (!accepted.accepted)
+    return active && !active()
+      ? invalidated
+      : (declined ?? { kind: "refused", input, outcome: accepted });
   if (name !== undefined) {
     try {
       completed(effect(name));
@@ -152,17 +193,21 @@ export function installArgumentAction<W extends symbol, A>(
   );
 }
 
-type Deliver<W extends symbol> = (
+type Invoke<W extends symbol> = (
   world: ActionWorld<W>,
   effect: (name: string) => undefined,
 ) => Activation;
-const displayedAction = Symbol.for("@promptctl/candymotion/displayed-action");
 const commandAdmission = Symbol.for("@promptctl/candymotion/command-admission");
 const selectedAction = Symbol.for("@promptctl/candymotion/selected-action");
-const invalidated = Object.freeze({
-  kind: "invalidated",
-  input: "pointer",
-} as const);
+const displayedAction = Symbol.for("@promptctl/candymotion/displayed-action");
+const deliverAction = Symbol.for(
+  "@promptctl/candymotion/deliver-displayed-action",
+);
+type Deliver<W extends symbol> = (
+  world: ActionWorld<W>,
+  effect: (name: string) => undefined,
+  active?: () => boolean,
+) => Activation;
 
 // [LAW:types-are-the-program] A displayed command is issued for one
 // admission. A general callback can choose a different target on delivery.
@@ -170,13 +215,14 @@ class CapturedAction<W extends symbol> {
   declare private readonly issued: void;
   declare readonly [displayedAction]: true;
   declare readonly [commandAdmission]: Lifetime<W>;
+  declare readonly [deliverAction]: Deliver<W>;
+  readonly activate: Invoke<W>;
 
-  constructor(
-    target: Lifetime<W>,
-    readonly activate: Deliver<W>,
-  ) {
+  constructor(target: Lifetime<W>, deliver: Deliver<W>) {
     Object.defineProperty(this, displayedAction, { value: true });
     Object.defineProperty(this, commandAdmission, { value: target });
+    Object.defineProperty(this, deliverAction, { value: deliver });
+    this.activate = deliver;
     Object.freeze(this);
   }
 }
@@ -187,7 +233,7 @@ class SelectedAction<W extends symbol> {
 
   constructor(
     target: Lifetime<W>,
-    readonly activate: Deliver<W>,
+    readonly activate: Invoke<W>,
   ) {
     Object.defineProperty(this, selectedAction, { value: target });
     Object.freeze(this);
@@ -198,11 +244,11 @@ export type DisplayedAction<W extends symbol> = CapturedAction<W>;
 export type PickedAction<W extends symbol> = SelectedAction<W>;
 
 export function pickedAction<W extends symbol>(
-  displayed: DisplayedAction<W>,
-  isCurrent: () => boolean,
+  action: DisplayedAction<W>,
+  active: () => boolean,
 ): PickedAction<W> {
-  return new SelectedAction(displayed[commandAdmission], (world, effect) =>
-    isCurrent() ? displayed.activate(world, effect) : invalidated,
+  return new SelectedAction(action[commandAdmission], (world, effect) =>
+    action[deliverAction](world, effect, active),
   );
 }
 
@@ -220,8 +266,8 @@ export function displayCommand<W extends symbol>(
   target: ActionRef<W>,
 ): DisplayedAction<W> | undefined {
   if (!world.read(target).accepted) return;
-  return new CapturedAction(target, (live, effect) =>
-    activate(live, target, "pointer", effect),
+  return new CapturedAction(target, (live, effect, active) =>
+    perform(live, target, "pointer", effect, (): [] => [], undefined, active),
   );
 }
 
@@ -236,26 +282,17 @@ export function displayAction<W extends symbol, A>(
   const { contract } = displayed.result;
   const capture = contract.capture.bind(contract);
   const saved = capture(argument);
-  return new CapturedAction<W>(target, (live, effect) => {
-    const current = live.read(target);
-    if (!current.accepted)
-      return { kind: "refused", input: "pointer", outcome: current };
-    if (current.result.contract !== contract)
-      return {
-        kind: "refused",
-        input: "pointer",
-        outcome: {
-          accepted: false,
-          cause: "incompatible endpoint",
-          role: "argument contract",
-          target,
-          revision: current.revision,
-        },
-      };
-    return perform(live, "pointer", current.result, effect, (): [A] => [
-      capture(saved),
-    ]);
-  });
+  return new CapturedAction<W>(target, (live, effect, active) =>
+    perform(
+      live,
+      target,
+      "pointer",
+      effect,
+      (): [A] => [capture(saved)],
+      (current) => current.contract === contract,
+      active,
+    ),
+  );
 }
 
 export interface ActionPresentation {

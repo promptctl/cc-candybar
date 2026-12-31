@@ -4,7 +4,7 @@ import type { Seed } from "./continuation.js";
 import type { Due } from "./work.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
-import type { provision } from "./provision.js";
+import { Refusal, type provision } from "./provision.js";
 import {
   receivingOwner,
   type registry,
@@ -14,13 +14,14 @@ import {
 import type { Timing, Request } from "./schedule.js";
 import type { Interval } from "./description.js";
 import { additions } from "./additions.js";
-import type {
-  Edit,
-  EvolutionEdit,
-  TimedEdit,
-  Selection,
-  Bindings,
-  MaterialEdit,
+import {
+  useReading,
+  type Edit,
+  type EvolutionEdit,
+  type TimedEdit,
+  type Selection,
+  type Bindings,
+  type MaterialEdit,
 } from "./declaration.js";
 import type { requirements } from "./requirements.js";
 import { writes } from "./writes.js";
@@ -42,6 +43,10 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   const retiring = new Set<Lifetime<W>>();
   let removedBy: Map<Lifetime<W>, Lifetime<W>> | undefined;
   let repeated: Lifetime<W> | undefined;
+  let inputChecks: Array<() => undefined> | undefined;
+  function checkInputs() {
+    if (inputChecks) for (const check of inputChecks) check();
+  }
   const changes = writes(members, resources.checkActive, resources);
   let added = seed
     ? additions<W>(resources, timing, interval, seed)
@@ -71,6 +76,18 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         guard,
         scope && { kind: "consequence", owner: scope.owner },
       ),
+      [useReading](target, active) {
+        guard();
+        const prior = members.snapshot();
+        // [LAW:single-enforcer] The edit owns the accepted input it uses.
+        // Nested preparation may publish other revisions before this one.
+        function check(): undefined {
+          if (!prior.unchanged(target) || (active && !active()))
+            throw new Refusal(target, Error("edit input changed"));
+        }
+        (inputChecks ??= []).push(check);
+        return check;
+      },
       emitAt(tick, cause, payload) {
         return adding().emitAt(tick, cause, payload);
       },
@@ -260,6 +277,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     | { current: () => boolean; publish: (prior?: Resumed<W>) => void }
     | undefined;
   function checkMembership() {
+    checkInputs();
     const departing: ReadonlySet<object> = retiring;
     if (repeated)
       return { cause: "conflicting writes", target: repeated } as const;
@@ -306,6 +324,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       }),
     );
   const selection = changes.prepare(() => {
+    checkInputs();
     if (
       describe &&
       typeof describe !== "function" &&
