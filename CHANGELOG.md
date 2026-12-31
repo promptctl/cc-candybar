@@ -1,3 +1,9 @@
+## [1.437.0](https://github.com/promptctl/cc-candybar/compare/v1.436.0...v1.437.0) (2026-12-31)
+
+### Features
+
+* **motion:** separate visible glow from illumination ([#1428](https://github.com/promptctl/cc-candybar/issues/1428)) ([2c481da](https://github.com/promptctl/cc-candybar/commit/2c481da956c9bde4b46a102a0ec619b2c6613c1d))
+
 ## [1.436.0](https://github.com/promptctl/cc-candybar/compare/v1.435.0...v1.436.0) (2026-12-31)
 
 ### Features
