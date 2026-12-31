@@ -8,6 +8,7 @@ import {
   type Point,
 } from "@promptctl/candymotion";
 import {
+  actuation,
   assembly,
   captureLoad,
   loadRapier,
@@ -99,6 +100,15 @@ for (const invalid of [null, undefined, false]) {
     refused = true;
   }
   check(refused, "invalid prepared division is refused");
+}
+for (const release of [undefined, { id: Symbol(), key: Symbol() }]) {
+  let refused = false;
+  try {
+    Reflect.apply(actuation, undefined, [undefined, release]);
+  } catch {
+    refused = true;
+  }
+  check(refused, "ordinary actuation requires a force even when releasing");
 }
 result(world.time.advance(1));
 const accepted = read();

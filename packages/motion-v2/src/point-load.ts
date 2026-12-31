@@ -41,6 +41,10 @@ export class Actuation<Force extends BodyForce | undefined = BodyForce> {
       ? Extract<ActuationEnd, { kind: "separate" }>
       : ActuationEnd | undefined,
   ) {
+    // [LAW:types-are-the-program] Only a standalone separation may omit
+    // its load. Ordinary actuations and releases always carry a force.
+    if (force === undefined && end?.kind !== "separate")
+      throw RangeError("expected an identified force");
     let captured: BodyForce | undefined;
     if (force !== undefined) {
       const value = captureLoad(force);

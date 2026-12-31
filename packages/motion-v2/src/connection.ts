@@ -3,7 +3,6 @@ import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
 import { compare } from "./planar.js";
-import { locate } from "./region.js";
 import { Separation, type Destination } from "./separation.js";
 import { finite } from "./native.js";
 import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
@@ -136,17 +135,11 @@ export class Connections {
       const split = splits.get(p.frame.local);
       if (!split) return () => p;
       const follow = p.follows;
-      // [LAW:one-source-of-truth] A unique owner follows the material mark.
-      // Shared marks retain the author's explicit choice of this split.
-      const at = source.inPlate(split.carrier, p);
-      let part = follow?.split === split ? follow.part : undefined;
-      if (!part) {
-        const owners = split.division.parts.filter(({ region }) => {
-          const where = locate(region, at);
-          return where === "material" || where === "boundary";
-        });
-        if (owners.length === 1) part = owners[0]!.id;
-      }
+      // [LAW:one-source-of-truth] An explicit destination has already
+      // checked the pin's material point. Infer ownership only when needed.
+      const chosen = follow?.split === split ? follow : undefined;
+      const at = chosen?.at ?? source.inPlate(split.carrier, p);
+      const part = chosen?.part ?? split.owner(at);
       if (!part) throw RangeError("pin needs a surviving material point");
       const key = split.key(part);
       return (bodies: Roster) => {

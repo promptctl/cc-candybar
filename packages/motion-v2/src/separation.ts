@@ -52,6 +52,19 @@ export class Separation<S extends symbol = symbol> {
   key(id: RegionId) {
     return this.#part(id).key;
   }
+  // [LAW:one-source-of-truth] A shared boundary needs an explicit
+  // destination. Only a unique material owner can be selected automatically.
+  owner(point: Point<S>): RegionId | undefined {
+    const at = capturePoint(this.division.source.representation, point);
+    let owner: RegionId | undefined;
+    for (const { id, region } of this.division.parts) {
+      const where = locate(region, at);
+      if (where !== "boundary" && where !== "material") continue;
+      if (owner) return undefined;
+      owner = id;
+    }
+    return owner;
+  }
   destination(part: RegionId, point: Point<S>): Destination<S> {
     const { region } = this.#part(part);
     const at = capturePoint(region.representation, point);
