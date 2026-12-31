@@ -3,6 +3,7 @@ import {
   cone,
   rayToSquare,
   projectIrradiance,
+  sumIrradiance,
   type Bearing,
   type IncidentLight,
   type Point,
@@ -18,7 +19,7 @@ const halfWidth = { unit: "m", value: 2 } as const;
 export function throughShutter(
   { source, at, when, paths }: IncidentLight,
   screen: Screen,
-  aperture?: { readonly forward: Bearing; readonly minimum: number },
+  opening?: { readonly forward: Bearing; readonly minimum: number },
 ) {
   const rays = paths.map((path) => {
     const from =
@@ -26,33 +27,33 @@ export function throughShutter(
         ? path.from
         : rayToSquare(at, path.towardSource, halfWidth);
     const admitted =
-      !aperture ||
-      cone({ at: from, forward: aperture.forward }, aperture.minimum)(at);
+      !opening ||
+      cone({ at: from, forward: opening.forward }, opening.minimum)(at);
     const blockedBy = screen(from, at);
     return Object.freeze({ path, admitted, blockedBy });
   });
   return Object.freeze({ source, at, when, rays: Object.freeze(rays) });
 }
 
-export type Exposure = ReturnType<typeof throughShutter>;
+export type ScreenedLight = ReturnType<typeof throughShutter>;
 
-export function openRay(ray: Exposure["rays"][number]) {
+export function openRay(ray: ScreenedLight["rays"][number]) {
   return ray.admitted && ray.blockedBy === undefined;
 }
 
-export function readMeter(sample: Exposure, face: Bearing) {
-  let value = 0;
+export function readMeter(sample: ScreenedLight, face: Bearing) {
+  const terms = [];
   for (const ray of sample.rays) {
     if (!openRay(ray)) continue;
     const { normal, towardSource } = ray.path;
-    value += projectIrradiance(normal, bearingCosine(face, towardSource)).value;
+    terms.push(projectIrradiance(normal, bearingCosine(face, towardSource)));
   }
-  return { unit: "W/m²" as const, value };
+  return sumIrradiance(terms);
 }
 
 // The alignment gauge sees the admitted aperture identities even
 // without a coating or a declared surface normal.
-export function aligned(sample: Exposure) {
+export function aligned(sample: ScreenedLight) {
   return sample.rays.flatMap((ray) =>
     openRay(ray) && ray.path.kind === "finite" ? [ray.path.aperture] : [],
   );

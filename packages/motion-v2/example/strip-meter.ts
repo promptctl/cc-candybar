@@ -7,6 +7,7 @@ import {
   rayToSquare,
   Region,
   sampleField,
+  sumIrradiance,
   type Aperture,
   type IncidentLight,
   type Point,
@@ -15,7 +16,7 @@ import {
   throughShutter,
   aligned,
   readMeter,
-  type Exposure,
+  type ScreenedLight,
 } from "./shutter.js";
 import { stencil } from "./stencil.js";
 import { point, tick } from "./source-field.js";
@@ -53,7 +54,7 @@ const both = blade(0.49, 0.51, -0.5, 0.5);
 const beyond = blade(1.01, 1.02, -0.5, 0.5);
 const face = [-1, 0] as const;
 
-function expect(reading: Exposure, value: number, ...ends: symbol[]) {
+function expect(reading: ScreenedLight, value: number, ...ends: symbol[]) {
   const actual = readMeter(reading, face);
   check(actual.unit === "W/m²", "meter units");
   closeTo(actual.value, value, 1e-12);
@@ -64,6 +65,50 @@ function expect(reading: Exposure, value: number, ...ends: symbol[]) {
   );
 }
 const watts = (value: number) => ({ unit: "W/sr" as const, value });
+
+// The two dim paths together add one representable step to the bright path.
+const end = (value: number) => ({
+  id: Symbol("end"),
+  at: point(0, 0),
+  intensity: watts(value),
+});
+const a = end(2 ** 54),
+  b = end(2),
+  c = end(2);
+for (const apertures of [
+  [a, b, c],
+  [c, b, a],
+] as const) {
+  const light = incidentLight({ kind: "strip", id: strip, apertures });
+  const sample = sampleField(light, point(1, 0), now);
+  const clear = throughShutter(sample, () => undefined);
+  expect(clear, 2 ** 54 + 4, a.id, b.id, c.id);
+}
+
+function* borrowed() {
+  const row = { unit: "W/m²" as const, value: 3 };
+  yield row;
+  row.value = 2;
+  yield row;
+}
+check(sumIrradiance(borrowed()).value === 5, "lost borrowed measurement");
+const max = { unit: "W/m²" as const, value: Number.MAX_VALUE };
+for (const read of [
+  () => sumIrradiance([max, max]),
+  () => sumIrradiance([{ unit: "W/m²", value: -1 }]),
+  // @ts-expect-error Intensity has to become irradiance before addition.
+  () => sumIrradiance([watts(1)]),
+]) {
+  let failed = false;
+  try {
+    read();
+  } catch (error) {
+    if (!(error instanceof RangeError || error instanceof TypeError))
+      throw error;
+    failed = true;
+  }
+  check(failed, "invalid power accepted");
+}
 
 for (const offset of [0, 2 ** 56]) {
   const pose = { x: offset, y: offset, angle: 0 };
@@ -225,7 +270,7 @@ for (const idle of [0, 32, 64]) {
   const high = result(world.install({ id: shutter, initial: true }));
   const show = result(world.install({ id: Symbol("view"), initial: true }));
   let casts = 0;
-  const seen: Exposure[] = [];
+  const seen: ScreenedLight[] = [];
   const gauge = result(
     world.watch(
       [accepted(high)],
