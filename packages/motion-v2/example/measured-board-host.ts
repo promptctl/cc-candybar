@@ -14,8 +14,14 @@ export async function startMeasuredBoardHost(): Promise<void> {
     lastScene = -1,
     input = 0;
   let pendingResponses: number[] = [];
-  let pendingPhysical: number[] = [];
   const awaitingEligible: Array<{
+    readonly input: number;
+    readonly targetTick: number;
+  }> = [];
+  // [LAW:one-source-of-truth] A physical input earns submit.physical ONLY on
+  // the first submission whose sampled instant incorporates targetTick
+  // (sampleMs > (targetTick - 1) * 10), never on the earlier tick boundary.
+  const awaitingPhysicalDisplay: Array<{
     readonly input: number;
     readonly targetTick: number;
   }> = [];
@@ -128,9 +134,21 @@ export async function startMeasuredBoardHost(): Promise<void> {
         awaitingEligible.splice(i, 1);
         const delayMs = rate < 1 ? 10 / rate : 0;
         log("eligible", { input: item.input, delayMs }, hostMs);
-        pendingPhysical.push(item.input);
+        awaitingPhysicalDisplay.push(item);
       }
     }
+  }
+
+  function collectDisplayedPhysical(sampleMs: number): number[] {
+    const shown: number[] = [];
+    for (let i = awaitingPhysicalDisplay.length - 1; i >= 0; i--) {
+      const item = awaitingPhysicalDisplay[i]!;
+      if (sampleMs > (item.targetTick - 1) * 10) {
+        awaitingPhysicalDisplay.splice(i, 1);
+        shown.push(item.input);
+      }
+    }
+    return shown;
   }
 
   function submitPicture(simulationMs: number, hostMs: number) {
@@ -144,6 +162,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
     secondary?.request(image);
     mark(picture.scene);
     const submitMs = now();
+    const physical = collectDisplayedPhysical(simulationMs);
     log(
       "submit",
       {
@@ -152,12 +171,11 @@ export async function startMeasuredBoardHost(): Promise<void> {
         revision: picture.revision,
         tick: picture.tick,
         responses: pendingResponses,
-        physical: pendingPhysical,
+        physical,
       },
       submitMs,
     );
     pendingResponses = [];
-    pendingPhysical = [];
     return { scene: picture.scene, submitMs };
   }
 
@@ -278,8 +296,8 @@ export async function startMeasuredBoardHost(): Promise<void> {
     // completion settle cleanly across the window boundary before rest.
     await new Promise((r) => setTimeout(r, 120));
     board.rate(1);
-    if (awaitingEligible.length) {
-      const drained = board.advance(10);
+    if (awaitingEligible.length || awaitingPhysicalDisplay.length) {
+      const drained = board.advance(15);
       releaseEligible(drained.tick, now());
     }
     board.rest();

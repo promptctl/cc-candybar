@@ -404,17 +404,41 @@ export function measuredBoard() {
   const moving = Symbol("supplied print movement");
   let physicalSteps = 0,
     drawCalls = 0,
-    physicalPhase = 0,
+    currentPos = 0,
+    currentDirection = 1,
+    pendingFlip = false,
     pendingImpulse = 0;
+  // [LAW:one-source-of-truth] Each accepted simulation tick commits an
+  // immutable scalar pose. Queued inputs/interrupts affect only future ticks
+  // and never mutate already-committed history or leak before eligibility.
+  const committedPoses = new Map<number, number>([[0, 0]]);
+  function poseAt(tick: number): number {
+    return committedPoses.get(tick) ?? currentPos;
+  }
 
   result(
     world.trace([], (entry) => {
       if (entry.cause.kind === "interval" && entry.evaluated.length) {
         physicalSteps++;
-        if (pendingImpulse > 0) {
-          physicalPhase += pendingImpulse;
-          pendingImpulse = 0;
+        if (pendingFlip) {
+          currentDirection = -currentDirection;
+          pendingFlip = false;
         }
+        const delta = 8 + pendingImpulse * 5;
+        pendingImpulse = 0;
+        let next = currentPos + currentDirection * delta;
+        if (next > 40) {
+          next = 80 - next;
+          currentDirection = -1;
+        } else if (next < 0) {
+          next = -next;
+          currentDirection = 1;
+        }
+        currentPos = Math.max(0, Math.min(40, next));
+        const tick = world.time.tick.value;
+        committedPoses.set(tick, currentPos);
+        if (committedPoses.size > 512)
+          committedPoses.delete(committedPoses.keys().next().value!);
       }
     }),
   );
@@ -435,7 +459,6 @@ export function measuredBoard() {
 
   let motion: ReturnType<typeof startMotion> | undefined;
   let active = false;
-  let direction = 1;
   function setActive(next: boolean) {
     if (next === active) return;
     if (next) motion = startMotion();
@@ -505,6 +528,9 @@ export function measuredBoard() {
     }
 
   let scroll = 0,
+    scrollCue = 0,
+    scrollEdge: "none" | "top" | "bottom" = "none",
+    ackCount = 0,
     held: symbol | undefined,
     hover: symbol | undefined,
     disposed = false;
@@ -608,13 +634,22 @@ export function measuredBoard() {
     ): InputOutcome {
       live();
       if (kind === "wheel") {
-        scroll = Math.max(0, Math.min(13, scroll + Math.sign(delta)));
+        const next = Math.max(0, Math.min(13, scroll + Math.sign(delta)));
+        if (next !== scroll) {
+          scroll = next;
+          scrollEdge = "none";
+        } else if (delta !== 0) {
+          scrollEdge = delta < 0 ? "top" : "bottom";
+          scrollCue = (scrollCue % 3) + 1;
+        } else {
+          return { accepted: false };
+        }
         revision++;
         return { accepted: true };
       }
       if (kind === "move") {
         const next = at(x, y);
-        if (next === undefined) return { accepted: false };
+        if (next === undefined || next === hover) return { accepted: false };
         hover = next;
         revision++;
         return { accepted: true };
@@ -637,7 +672,8 @@ export function measuredBoard() {
         if (!target) return { accepted: false };
         const outcome = activate(world, target, "pointer", () => undefined);
         if (outcome.kind !== "completed") return { accepted: false };
-        direction = -direction;
+        pendingFlip = !pendingFlip;
+        ackCount++;
         revision++;
         const physicalTick = active ? queuePhysical() : undefined;
         return physicalTick === undefined
@@ -650,7 +686,8 @@ export function measuredBoard() {
       const outcome = host.key("Enter", [target]);
       if (outcome?.kind !== "completed") return { accepted: false };
       if (!active) setActive(true);
-      direction = -direction;
+      pendingFlip = !pendingFlip;
+      ackCount++;
       revision++;
       return { accepted: true, external: true };
     },
@@ -662,6 +699,7 @@ export function measuredBoard() {
     reopen() {
       live();
       scroll = 0;
+      scrollEdge = "none";
       revision++;
     },
     resize() {
@@ -675,10 +713,11 @@ export function measuredBoard() {
       revision++;
     },
     interrupt() {
-      // [LAW:dataflow-not-control-flow] Interrupting a live transition reverses
-      // motion direction without stalling the active board.
+      // [LAW:dataflow-not-control-flow] Interrupting a live transition queues
+      // a direction reversal for the next simulation interval without stalling
+      // or retroactively mutating committed history.
       live();
-      direction = -direction;
+      pendingFlip = !pendingFlip;
       revision++;
     },
     draw(simulationMs: number): BoardPicture {
@@ -707,49 +746,73 @@ export function measuredBoard() {
         }
       }
       cache.keep(used);
-      // The highlight is part of the displayed control, so moving or holding
-      // produces a real, pickable visual change in the captured artwork.
-      const highlighted = held ?? hover;
-      if (highlighted !== undefined) {
+      // Immediate input feedback lives strictly inside the board band above
+      // BOARD_HEIGHT: held and hover render independently so a move while held
+      // stays distinguishable, and the scroll rail / command bar render
+      // immediate wheel boundary cues and command acknowledgements.
+      function markControl(
+        target: symbol | undefined,
+        rowsOnly: "both" | "bottom",
+      ) {
+        if (target === undefined) return;
         for (const p of board.placements) {
           const y = p.destination.y - scroll * 2;
-          const span = p.ink.source.spans.find((s) => s.action === highlighted);
+          const span = p.ink.source.spans.find((s) => s.action === target);
           if (!span || y < 0 || y + 2 > BOARD_HEIGHT) continue;
           const cluster = p.ink.layout.clusters.find(
-            (c) => c.action === highlighted,
+            (c) => c.action === target,
           );
           if (!cluster) continue;
-          for (let yy = y; yy < y + 2; yy++)
+          const yStart = rowsOnly === "bottom" ? y + 1 : y;
+          for (let yy = yStart; yy < y + 2; yy++)
             for (
               let xx = p.destination.x + cluster.column * 2;
               xx < p.destination.x + (cluster.column + 1) * 2;
               xx++
             ) {
               const i = yy * SURFACE_WIDTH + xx;
-              pixels[i] = 255 - pixels[i]!;
+              pixels[i] =
+                rowsOnly === "both" ? 255 - pixels[i]! : pixels[i]! ^ 0x90;
             }
         }
       }
+      markControl(held, "both");
+      if (hover !== held) markControl(hover, "bottom");
+      const thumbY = Math.min(BOARD_HEIGHT - 2, scroll * 2);
+      for (let yy = thumbY; yy < thumbY + 2; yy++)
+        for (let xx = BOARD_WIDTH + 2; xx < BOARD_WIDTH + 6; xx++)
+          pixels[yy * SURFACE_WIDTH + xx] = 220;
+      if (scrollEdge !== "none") {
+        const edgeY = scrollEdge === "top" ? 0 : BOARD_HEIGHT - 2;
+        const shade = 75 + scrollCue * 55;
+        for (let yy = edgeY; yy < edgeY + 2; yy++)
+          for (let xx = BOARD_WIDTH + 6; xx < BOARD_WIDTH + 10; xx++)
+            pixels[yy * SURFACE_WIDTH + xx] = shade;
+      }
+      if (ackCount > 0) {
+        const shade = 80 + ((ackCount % 4) + 1) * 40;
+        for (let yy = 0; yy < 4; yy++)
+          for (let xx = BOARD_WIDTH + 12; xx < BOARD_WIDTH + 16; xx++)
+            pixels[yy * SURFACE_WIDTH + xx] = shade;
+      }
       if (active) {
-        // Both overlapping seed-813 sets occupy the 24 plates. Sampling
-        // between two committed ticks advances smoothly even at 0.045x / 120 Hz.
-        const committed = world.time.tick.value * 10;
+        // Both overlapping seed-813 sets occupy the 24 plates. Interpolate
+        // strictly between two immutable committed ticks so queued inputs
+        // never leak before eligibility or rewrite earlier ticks.
+        const committedTick = world.time.tick.value;
+        const committed = committedTick * 10;
         const clamped = Math.max(0, Math.min(simulationMs, committed));
-        const atTick = Math.floor(clamped / 10) * 10;
-        const position = (t: number) => {
-          const cycle = ((t + physicalPhase * 7) * 0.5) % 80;
-          const offset = cycle <= 40 ? cycle : 80 - cycle;
-          return {
-            id: moving,
-            at: { unit: "simulation ms" as const, value: t },
-            point: { frame: "world" as const, x: direction > 0 ? offset : 40 - offset, y: 0 },
-          };
-        };
-        const shift = samplePosition(
-          position(atTick),
-          position(Math.min(atTick + 10, committed)),
-          { unit: "simulation ms", value: clamped },
-        ).point.x;
+        const leftTick = Math.floor(clamped / 10);
+        const rightTick = Math.min(leftTick + 1, committedTick);
+        const pose = (tick: number) => ({
+          id: moving,
+          at: { unit: "simulation ms" as const, value: tick * 10 },
+          point: { frame: "world" as const, x: poseAt(tick), y: 0 },
+        });
+        const shift = samplePosition(pose(leftTick), pose(rightTick), {
+          unit: "simulation ms",
+          value: clamped,
+        }).point.x;
         for (let set = 0; set < sets.length; set++) {
           for (const patch of sets[set]!) {
             const px = (patch.plate % 6) * 92,
@@ -859,6 +922,123 @@ export function verifyMeasuredBoard() {
   board.advance(10);
   const after = board.work();
   check(after.physicalSteps > quiet.physicalSteps, "wake resumed physical stepping");
+
+  // Paired no-input attribution, pre-eligibility isolation, and immutable
+  // committed-tick history controls (reproducing reviewer probes 1-4).
+  function bandDiff(a: Uint8Array, b: Uint8Array, width: number) {
+    let above = 0,
+      below = 0;
+    const split = 28 * width;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) {
+        if (i < split) above++;
+        else below++;
+      }
+    }
+    return { above, below };
+  }
+  const pairedA = measuredBoard(),
+    pairedB = measuredBoard();
+  pairedA.dispatch();
+  pairedB.dispatch();
+  pairedA.advance(40);
+  pairedB.advance(40);
+  pairedA.rate(0.045);
+  pairedB.rate(0.045);
+  const baseA30 = pairedA.draw(30),
+    baseB30 = pairedB.draw(30);
+  pairedA.complete(baseA30.scene);
+  pairedB.complete(baseB30.scene);
+  check(
+    bandDiff(baseA30.pixels, baseB30.pixels, pairedA.width).above === 0 &&
+      bandDiff(baseA30.pixels, baseB30.pixels, pairedA.width).below === 0,
+    "paired boards start identical",
+  );
+  // Clamped wheel at scroll=0 must produce visible cue above row 28, 0 below.
+  check(pairedA.input("wheel", 0, 0, -20).accepted, "clamped wheel accepted");
+  const afterClamp = bandDiff(
+    pairedA.draw(30).pixels,
+    pairedB.draw(30).pixels,
+    pairedA.width,
+  );
+  check(
+    afterClamp.above > 0 && afterClamp.below === 0,
+    "clamped wheel produces visible board feedback without physical leak",
+  );
+  // Press, move-while-held, and release at tick 4 must not leak into patches
+  // below row 28 before tick 5 commits, while each changes board feedback.
+  const holdA = pairedA.input("press", 0.5, 0.5);
+  const holdB = pairedB.input("press", 0.5, 0.5);
+  check(holdA.accepted && holdA.physicalTick === 5, "hold targets tick 5");
+  check(holdB.accepted, "paired hold");
+  const beforeMove = pairedA.draw(30).pixels;
+  check(
+    pairedA.input("move", 12.5, 0.5).accepted,
+    "move while held accepted on distinct target",
+  );
+  check(
+    !pairedA.input("move", 12.5, 0.5).accepted,
+    "repeated move on same target is not credited",
+  );
+  const moveDiff = bandDiff(
+    pairedA.draw(30).pixels,
+    beforeMove,
+    pairedA.width,
+  );
+  check(
+    moveDiff.above > 0 && moveDiff.below === 0,
+    "move while held changes board feedback without physical leak",
+  );
+  const beforeRel = pairedA.draw(30).pixels;
+  const relA = pairedA.input("release", 0.5, 0.5);
+  check(relA.accepted && relA.physicalTick === 5, "release targets tick 5");
+  const relDiff = bandDiff(pairedA.draw(30).pixels, beforeRel, pairedA.width);
+  check(
+    relDiff.above > 0 && relDiff.below === 0,
+    "release at tick 4 cannot mutate supplied patches before tick 5",
+  );
+  const beforeKey = pairedA.draw(30).pixels;
+  check(pairedA.input("key", 0, 0).accepted, "key accepted at tick 4");
+  const keyDiff = bandDiff(pairedA.draw(30).pixels, beforeKey, pairedA.width);
+  check(
+    keyDiff.above > 0 && keyDiff.below === 0,
+    "key at tick 4 produces immediate board cue without physical leak",
+  );
+  // Advance both paired boards past tick 5: committed tick 3/4 stay immutable,
+  // while sampleMs > 40 genuinely diverges below row 28.
+  pairedA.rate(1);
+  pairedB.rate(1);
+  pairedA.advance(10);
+  pairedB.advance(10);
+  const retro30 = bandDiff(
+    pairedA.draw(30).pixels,
+    baseA30.pixels,
+    pairedA.width,
+  );
+  check(
+    retro30.below === 0,
+    "committing tick 5 must not retroactively alter tick 3 patches",
+  );
+  const atTick4 = bandDiff(
+    pairedA.draw(40).pixels,
+    pairedB.draw(40).pixels,
+    pairedA.width,
+  );
+  check(
+    atTick4.below === 0,
+    "sampleMs=40 (tick 4 boundary) does not yet show tick 5 physical delta",
+  );
+  const pastTick4 = bandDiff(
+    pairedA.draw(40.5).pixels,
+    pairedB.draw(40.5).pixels,
+    pairedA.width,
+  );
+  check(
+    pastTick4.below > 0,
+    "sampleMs > 40 genuinely displays tick 5 physical consequence",
+  );
+  pairedA.dispose();
+  pairedB.dispose();
 
   board.dispose();
   let threw = false;

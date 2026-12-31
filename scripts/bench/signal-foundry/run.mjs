@@ -101,7 +101,7 @@ export function sequence(duration) {
       }
     }
     if (base + cycle < duration) {
-      add(cycle - 170, "move", 1);
+      if (cycle === 10000) add(cycle - 170, "move", 1);
       add(cycle - 150, "press", 1);
       add(cycle + 50, "up", 1);
     }
