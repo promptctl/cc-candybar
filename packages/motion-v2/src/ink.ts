@@ -1,4 +1,4 @@
-import { linearRGB, type LinearRGB } from "./colour.js";
+import { linearRGB, readLinearRGB, type LinearRGB } from "./colour.js";
 
 // [LAW:one-type-per-behavior] Premultiplied channels already include opacity.
 export interface StraightInk {
@@ -59,7 +59,7 @@ export function premultipliedInk(
 function contribution(ink: Ink, coverage: number) {
   const kind = ink.kind;
   const opacity = fraction(ink.opacity);
-  const colour = captureColour(ink.colour);
+  const colour = readLinearRGB(ink.colour);
   if (kind === "straight") {
     const weight = coverage * opacity;
     return {
