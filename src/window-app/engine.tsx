@@ -1,4 +1,3 @@
-import { compareStructural } from "mobx";
 import { loadBarFonts } from "./fonts.js";
 import {
   switchName,
@@ -457,15 +456,9 @@ export function panelPage({
         sample,
         closed: () => events.signal.aborted,
         displayed: () => current,
-        // A hover can change just the pointer facts. Motion's frame
-        // input always draws, even if no pixels need updating.
         beforeFrame: (draw, next) =>
-          exposure.kind === "exposed" &&
-          !previewing &&
-          !command &&
-          live &&
-          !compareStructural(paint?.rows, next.view?.rows)
-            ? panel?.beforeRefit(draw)
+          exposure.kind === "exposed" && !previewing && !command && live
+            ? panel?.beforeRefit(draw, next.view?.rows)
             : undefined,
         display(next) {
           const previous = current;

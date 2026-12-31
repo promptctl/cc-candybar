@@ -1,3 +1,4 @@
+import { compareStructural } from "mobx";
 import {
   elements,
   elevation,
@@ -697,10 +698,12 @@ export function controls(
       } else layout.commit(null);
     },
     sample: world.beforeFrame,
-    beforeRefit(draw: () => void) {
-      return nodes.size && world.presentation.get().state === "current"
-        ? world.beforeFrame(draw)
-        : undefined;
+    beforeRefit(draw: () => void, rows: readonly PanelRow[] | undefined) {
+      if (!nodes.size || world.presentation.get().state !== "current") return;
+      // Re-seating a recoiling control changes its physical fit even when
+      // the label is identical. A pure hover over resting rows needs no paint.
+      if (!recoil && compareStructural(artwork.rows, rows)) return;
+      return world.beforeFrame(draw);
     },
     suspend() {
       suspended = true;
