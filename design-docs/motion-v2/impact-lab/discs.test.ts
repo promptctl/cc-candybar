@@ -205,11 +205,12 @@ function chain(source: Disc[], seconds: number, restitution: number) {
       )
     }
 
-    const compression = project(
-      row.map((d) => d.vx),
-      gaps.map((g) => g === 0),
-    )
-    const speeds = row.map((d, i) => compression[i] + restitution * (compression[i] - d.vx))
+    const touching = gaps.map((g) => g === 0)
+    const compression = project(row.map((d) => d.vx), touching)
+    const rebound = row.map((d, i) => compression[i] + restitution * (compression[i] - d.vx))
+    // A separating neighbor can become a closing one during rebound. Remove
+    // residual approach at this instant, without applying restitution twice.
+    const speeds = project(rebound, touching)
     if (row.some((d, i) => d.vx !== speeds[i])) {
       let momentum = 0
       const impulses = gaps.map((_, i) => (momentum += row[i].m * (row[i].vx - speeds[i])))
@@ -261,6 +262,20 @@ test(".1ov • a first collision creates a second sweep within the same step", (
     simultaneous.row.map((d) => d.vx),
     [-0.5, 0, 0.5],
   )
+})
+
+test(".1ov • a rebound can close a previously separating contact at the same instant", () => {
+  const bead = (x: number, v: number) => ({ ...disc(x, v), r: 0.125 })
+  const train = [bead(0, 5), bead(0.25, 0), bead(0.5, 1)]
+  const result = chain(train, 0.125, 1)
+  assert.deepEqual(result.events, [{ at: 0, impulses: [6, 2.5] }])
+  assert.deepEqual(
+    result.row.map((d) => d.vx),
+    [-1, 3.5, 3.5],
+  )
+  assert.equal(result.row[2].x - result.row[1].x, 0.25)
+  const kinetic = (row: Disc[]) => row.reduce((sum, d) => sum + (d.m * d.vx ** 2) / 2, 0)
+  assert.equal(kinetic(train) - kinetic(result.row), 0.25)
 })
 
 test(".1ov • a resting pair supports inward acceleration but releases the third bead", () => {
