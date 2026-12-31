@@ -1,3 +1,15 @@
+## [1.450.1](https://github.com/promptctl/cc-candybar/compare/v1.450.0...v1.450.1) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** refuse incomplete commands before accepting their effects ([#1446](https://github.com/promptctl/cc-candybar/issues/1446)) ([b108768](https://github.com/promptctl/cc-candybar/commit/b108768b535e522ecceac515bda413c7e4f75b87))
+
+## [1.450.0](https://github.com/promptctl/cc-candybar/compare/v1.449.3...v1.450.0) (2026-12-31)
+
+### Features
+
+* **motion-v2:** preview fractures from local strikes ([#1444](https://github.com/promptctl/cc-candybar/issues/1444)) ([6f7ddb9](https://github.com/promptctl/cc-candybar/commit/6f7ddb9c14ff66a66f30e210d8548e715cea192a))
+
 ## [1.449.3](https://github.com/promptctl/cc-candybar/compare/v1.449.2...v1.449.3) (2026-12-31)
 
 ### Bug Fixes

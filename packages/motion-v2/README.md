@@ -2775,8 +2775,10 @@ allocation. Retained ink still identifies the wide action after both faces retir
 
 An action is a live world admission. A host routes keyboard and accessibility
 input to that admission, and the engine can paint its name, availability, focus
-and completion on any number of patches. An external effect is attempted
-after the edit is accepted.
+and completion on any number of patches. A handler must finish its edit
+synchronously. Returning a promise refuses the entire edit, including writes
+before the first await. The host attempts an external effect once after
+acceptance. A failed effect leaves that edit in place.
 
 ```ts
 import { actionHost, createWorld, installAction } from "@promptctl/candymotion";
