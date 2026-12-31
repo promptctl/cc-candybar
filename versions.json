@@ -2,73 +2,45 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1431",
-      "ref": "refs/pull/1431/merge",
-      "sha": "be156a75f9007fe1dfbc9558560f4cb080f4eda6",
-      "timestamp": "2026-12-31T06:51:30.686Z",
+      "version": "pr-1432",
+      "ref": "refs/pull/1432/merge",
+      "sha": "d4ddbdb090e8a366d4194567d2a85db2fd237917",
+      "timestamp": "2026-12-31T06:55:50.376Z",
       "commits": [
         {
-          "sha": "be156a75f9007fe1dfbc9558560f4cb080f4eda6",
+          "sha": "d4ddbdb090e8a366d4194567d2a85db2fd237917",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:46:57Z",
-          "message": "Merge c018439e1e87a229ba82db5867436ef556ab286e into 8626df38930c0a470717324435fbaec43ef9c15e\n"
+          "timestamp": "2026-12-30T23:52:05-07:00",
+          "message": "Merge 34465c31f3829e4766f237be77a15e0c15f24129 into 8626df38930c0a470717324435fbaec43ef9c15e\n"
         },
         {
-          "sha": "c018439e1e87a229ba82db5867436ef556ab286e",
+          "sha": "34465c31f3829e4766f237be77a15e0c15f24129",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:46:44-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-cells\n"
+          "timestamp": "2026-12-30T23:49:28-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-apertures\n"
         },
         {
-          "sha": "5563dbaee7c44b5de9ad099a0a96bced68edc909",
+          "sha": "3017ebbb451a501a5d3d30435f53c0b845d78f14",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:38:51-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-cells\n"
+          "timestamp": "2026-12-30T23:49:12-07:00",
+          "message": "Sum measured light without losing dim paths when apertures are reordered\n"
         },
         {
-          "sha": "ec43bd8e70bad61e053392eaacc37865594dd5f7",
+          "sha": "6eaedce8e56fd95aed675f71ad4a5f26a32cee6d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:38:25-07:00",
-          "message": "fix(motion): check bundled font probe output\n"
+          "timestamp": "2026-12-30T23:48:06-07:00",
+          "message": "Keep parallel light on its original bearing up to the work area boundary\n"
         },
         {
-          "sha": "cb032c0e05a3e1cebaa0522e7fbf4ce0bb9b2a2b",
+          "sha": "cbbe6381bbe1af11367c353b4bf0a423742203d3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:30:48-07:00",
-          "message": "fix(motion): retain ligature shaping across logical cells\n"
-        },
-        {
-          "sha": "58f9cd8d5f3e12501eabe2ad5b07cebfb29687b2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:28:24-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-cells\n"
-        },
-        {
-          "sha": "f6c3758cf5169ca7e429a1042a60f661c4a8c3d5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:28:14-07:00",
-          "message": "refactor(motion): isolate browser font type requirements\n"
-        },
-        {
-          "sha": "ce2d60827bd58e037119ef505025e6621accf032",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:27:50-07:00",
-          "message": "refactor(motion): resolve terminal sources from clipped ink\n"
-        },
-        {
-          "sha": "b981226acbde7aa66dbf8cd29e0abdd4f6277515",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:27:13-07:00",
-          "message": "feat(motion): fit shaped ink to terminal cells\n"
+          "timestamp": "2026-12-30T23:45:20-07:00",
+          "message": "Resolve the aperture and shutter on each path to a light meter\n"
         }
       ]
     },
