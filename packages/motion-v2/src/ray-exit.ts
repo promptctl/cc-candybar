@@ -170,6 +170,28 @@ function boundary<S extends symbol>(
   ]);
 }
 
+// [LAW:one-source-of-truth] A strike can start on the rim. Follow only
+// material immediately adjacent to it, stopping before a gap or a rim run.
+export function materialBoundary<S extends symbol>(
+  region: Region<S>,
+  from: Point<NoInfer<S>>,
+  [x, y]: Direction,
+): RimPoint<S> | undefined {
+  const start = capturePoint(region.representation, from);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
+    throw new RangeError("expected a finite nonzero ray direction");
+  const [dx, dy] = components(x, y);
+  const query = line(start, dx, dy);
+  for (const interval of intervals(region, query, () => true)) {
+    const { right, inside } = interval;
+    if (right && !right[0].at[0]) continue;
+    if (!inside) return undefined;
+    if (right && "after" in interval && interval.after !== "material")
+      return boundary(query, right);
+  }
+  return undefined;
+}
+
 /** First departure from material within the closed reach, in frame units. */
 export function firstExit<S extends symbol>(
   region: Region<S>,

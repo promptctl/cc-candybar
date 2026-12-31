@@ -60,7 +60,7 @@ export {
   type Acceleration,
 } from "./trajectory.js";
 export * from "./grain-rows.js";
-export { dividePlate, type Division } from "./division.js";
+export { dividePlate, fracturePlate, type Division } from "./division.js";
 export * from "./tension.js";
 export { fixedMoment, inducedMoment } from "./magnetic-response.js";
 export { mapCut } from "./correspondence.js";
