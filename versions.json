@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
+      "timestamp": "2026-12-31T09:03:37.676Z",
+      "commits": [
+        {
+          "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T09:00:01Z",
+          "message": "chore(release): set `package.json` to 1.446.0\n\n## [1.446.0](https://github.com/promptctl/cc-candybar/compare/v1.445.0...v1.446.0) (2026-12-31)\n\n### Features\n\n* **motion:** project one measured print through independent exposures ([#1438](https://github.com/promptctl/cc-candybar/issues/1438)) ([a40c2f8](https://github.com/promptctl/cc-candybar/commit/a40c2f8d3fa5471e65656a30162f733549eda148))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1439",
       "ref": "refs/pull/1439/merge",
       "sha": "111a3f1d7565b267961174ebd107950444a28bef",
@@ -62,21 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:42:36-07:00",
           "message": "Track independent material gestures and grip lifetimes\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
-      "timestamp": "2026-12-31T08:53:38.369Z",
-      "commits": [
-        {
-          "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:49:50-07:00",
-          "message": "feat(motion): project one measured print through independent exposures (#1438)\n\n* Project a measured print into two independent exposures and read the installed canvas\n\n* Capture the fitted raster once for both windows and the retained proof\n\n* Keep camera work local and check the meter through sleep and reattachment\n\n* Keep a clipped mark subscribed and sample its actual backing pixel\n\n* Project and draw against the same integral backing dimensions"
         }
       ]
     },
