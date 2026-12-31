@@ -129,14 +129,28 @@ function faceAt(x: number, expected: symbol | undefined) {
     "displayed face",
   );
 }
+// A submitted picture owns the pose and mapping used to draw it.
+const mutableOrigin: [number, number, number] = [0, 0, 4];
+const mutableMapping = { x: 0, y: 0, scale: 1 };
+const captured = picture(view, mutableMapping, clip, projection, [
+  { ...layer(faceA, flat, a, 17), plane: { ...flat, origin: mutableOrigin } },
+]);
+mutableOrigin[0] = 100;
+mutableMapping.x = 100;
+surface.complete(surface.submit(captured));
+faceAt(100, faceA.id);
+surface.complete(surface.submit(first));
 faceAt(110, faceA.id);
 faceAt(123, faceB.id);
 faceAt(126, undefined);
 function fire(x: number, expected: number) {
   const hit = pick(x);
   check(hit.kind === "surface" && hit.action, "action at displayed point");
-  check(hit.action.activate(world, effect).kind === "completed" &&
-    result(world.read(value)) === expected, "displayed command");
+  check(
+    hit.action.activate(world, effect).kind === "completed" &&
+      result(world.read(value)) === expected,
+    "displayed command",
+  );
 }
 fire(110, 17);
 fire(123, 142);
