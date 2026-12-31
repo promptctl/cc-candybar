@@ -1,3 +1,9 @@
+## [1.449.3](https://github.com/promptctl/cc-candybar/compare/v1.449.2...v1.449.3) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** keep clipped ink and terminal actions aligned ([#1445](https://github.com/promptctl/cc-candybar/issues/1445)) ([99e1ff4](https://github.com/promptctl/cc-candybar/commit/99e1ff43a6851328af17a2125cd82df5caca7291))
+
 ## [1.449.2](https://github.com/promptctl/cc-candybar/compare/v1.449.1...v1.449.2) (2026-12-31)
 
 ### Bug Fixes
