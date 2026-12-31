@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "39136cf042584b9049585144d68decdd5120822c",
+      "timestamp": "2026-12-31T08:03:40.214Z",
+      "commits": [
+        {
+          "sha": "39136cf042584b9049585144d68decdd5120822c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:59:36-07:00",
+          "message": "feat(motion): refit surviving ink placements (#1435)\n\n* feat(motion): refit surviving ink placements\n\n* test(motion): preserve RTL ligature artwork on refit\n\n* refactor(motion): expose pending refit request\n\n* fix(motion): retain two-argument font shaping"
+        }
+      ]
+    },
+    {
       "version": "pr-1436",
       "ref": "refs/pull/1436/merge",
       "sha": "e8179605e5bf64c05020a1224320463fb34e9ec6",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T00:50:07-07:00",
           "message": "Measure separate directional responses on a surviving ink mark\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
-      "timestamp": "2026-12-31T07:55:23.062Z",
-      "commits": [
-        {
-          "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T07:50:55Z",
-          "message": "chore(release): set `package.json` to 1.442.0\n\n## [1.442.0](https://github.com/promptctl/cc-candybar/compare/v1.441.0...v1.442.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure glass transmission independently of camera visibility ([#1434](https://github.com/promptctl/cc-candybar/issues/1434)) ([4f5a50c](https://github.com/promptctl/cc-candybar/commit/4f5a50ccd351752ffd04ace3824a210bee16c7e2))\n"
         }
       ]
     },
