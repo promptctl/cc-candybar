@@ -7,6 +7,10 @@ import {
   picture,
   pictureSurface,
   Region,
+  linearRGB,
+  straightInk,
+  type LinearRGB,
+  type StraightInk,
   type ActionRef,
   type DisplayedAction,
   type LiveAction,
@@ -81,8 +85,18 @@ function slot(text = true) {
   const surface = pictureSurface<typeof view, typeof material, typeof scope>(
     view,
   );
-  let ink: Readonly<{ key: string; name: string | undefined }> | undefined;
-  function paint(target: ActionRef<typeof scope>) {
+  let ink:
+    | Readonly<{
+        key: string;
+        name: string | undefined;
+        paint: StraightInk;
+        picture: ReturnType<typeof surface.read>;
+      }>
+    | undefined;
+  function paint(
+    target: ActionRef<typeof scope>,
+    colour: LinearRGB = linearRGB(0, 0, 0),
+  ) {
     const presentation = host.presentation(target);
     check(presentation, "live presentation");
     const action: DisplayedAction<typeof scope> = {
@@ -117,6 +131,8 @@ function slot(text = true) {
     ink = Object.freeze({
       key: presentation.key,
       name: text ? presentation.name : undefined,
+      paint: straightInk(colour, 1),
+      picture: surface.read(),
     });
   }
   function pick() {
@@ -195,13 +211,30 @@ check(
 // Swatches have no text or scroll. A press follows the live swatch across reordering.
 const red = install("red", 300),
   blue = install("blue", 301);
+const redColour = linearRGB(1, 0, 0),
+  blueColour = linearRGB(0, 0, 1);
 const swatches = [slot(false), slot(false)];
-swatches[0]!.paint(red);
-swatches[1]!.paint(blue);
+swatches[0]!.paint(red, redColour);
+swatches[1]!.paint(blue, blueColour);
 check(swatches[0]!.ink()?.name === undefined, "unlabelled swatches");
+const redPrint = swatches[0]!.ink()!,
+  bluePrint = swatches[1]!.ink()!;
+check(
+  redPrint.paint.colour.r === 1 &&
+    bluePrint.paint.colour.b === 1 &&
+    redPrint.picture,
+  "distinct swatch ink",
+);
 const redPress = press(swatches[0]!);
-swatches[0]!.paint(blue);
-swatches[1]!.paint(red);
+swatches[0]!.paint(blue, blueColour);
+swatches[1]!.paint(red, redColour);
+check(
+  swatches[0]!.ink()?.paint.colour.b === 1 &&
+    swatches[1]!.ink()?.paint.colour.r === 1 &&
+    swatches[0]!.ink()?.name === undefined &&
+    swatches[1]!.ink()?.name === undefined,
+  "swatch colors reordered",
+);
 check(
   redPress()?.kind === "completed" && counts.get(300) === 1 && !counts.has(301),
   "surviving swatch follows its admission",
@@ -209,7 +242,13 @@ check(
 const replacedPress = press(swatches[1]!);
 retire(red);
 const replacement = install("red", 302);
-swatches[1]!.paint(replacement);
+swatches[1]!.paint(replacement, redColour);
+check(
+  swatches[1]!.ink()?.key === redPrint.key &&
+    swatches[1]!.ink()?.paint.colour.r === 1 &&
+    redPrint.paint.colour.r === 1,
+  "same red ink on a new admission",
+);
 check(
   replacedPress()?.kind === "refused" &&
     !counts.has(302) &&
