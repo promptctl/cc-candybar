@@ -1,5 +1,8 @@
 import {
   actionHost,
+  argumentContract,
+  installArgumentAction,
+  displayAction,
   createWorld,
   installAction,
   type LiveAction,
@@ -177,5 +180,74 @@ check(
     result(world.read(counter)) === 9 &&
     Number(attempts) === 4,
   "headless",
+);
+// A submitted action must finish synchronously. Refuse its staged prefix
+// even if the remainder tries to use the draft only after publication.
+const bad = {
+  ...command(10),
+  async edit(draft: Edit<typeof scope>) {
+    draft.set(counter, 10);
+    await Promise.resolve();
+    draft.set(counter, 11);
+  },
+};
+// @ts-expect-error A delayed handler cannot supply a synchronous command.
+result(world.set(replacement, bad));
+check(host.focus(replacement), "focus live command");
+const contract = argumentContract((arg: number) => arg);
+const [target] = result(
+  world.edit((d) => [
+    // @ts-expect-error The same return contract holds for displayed arguments.
+    installArgumentAction(d, { ...bad, contract }),
+  ]),
+);
+check(target, "displayed command");
+const pending = displayAction(world, target, 42);
+check(pending, "displayed argument");
+const revision = world.revision;
+const fromKeyboard = host.key("Enter", [replacement]);
+check(
+  fromKeyboard?.kind === "refused" &&
+    host.presentation(replacement)?.status === fromKeyboard,
+  "failed keyboard request",
+);
+check(
+  host.accessibility(replacement).kind === "refused",
+  "failed accessible request",
+);
+check(
+  pending.activate(world, () => {
+    attempts++;
+    return undefined;
+  }).kind === "refused",
+  "failed pointer request",
+);
+const invalidFlag = { ...command(12), available: "false" };
+check(
+  // @ts-expect-error A string cannot enable a disabled command.
+  !world.set(replacement, invalidFlag).accepted,
+  "invalid availability update",
+);
+check(
+  // @ts-expect-error Invalid availability at birth must fail as well.
+  !world.edit((d) => [installAction(d, invalidFlag)]).accepted,
+  "invalid availability install",
+);
+// @ts-expect-error Grouped edits cannot return a promise instead of bindings.
+check(!world.edit(bad.edit).accepted, "unresolved grouped edit");
+await Promise.resolve();
+check(
+  world.revision === revision &&
+    result(world.read(counter)) === 9 &&
+    Number(attempts) === 4,
+  "no prefix or external effect",
+);
+result(world.set(replacement, command(12)));
+fail = false;
+check(
+  host.key("Enter", [replacement])?.kind === "completed" &&
+    result(world.read(counter)) === 12 &&
+    Number(attempts) === 5,
+  "one corrected dispatch",
 );
 result(world.dispose());
