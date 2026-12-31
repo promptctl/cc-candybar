@@ -36,7 +36,7 @@ function check(ok: boolean, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
 
-function setup(scale: number) {
+function setup(scale: number, angle = 0) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
   const names = [Symbol("left"), Symbol("right")];
   const [state, port] = result(
@@ -45,8 +45,9 @@ function setup(scale: number) {
         gravity: { x: 0, y: 0 },
         bodies: names.map((id, i) => ({
           id,
-          x: (2 + 4 * i) * scale,
-          y: scale,
+          x: (2 + 4 * i * Math.cos(angle)) * scale,
+          y: (1 + 4 * i * Math.sin(angle)) * scale,
+          angle,
           shape: { kind: "plate" as const, region: pane, metresPerUnit: scale },
           motion: { kind: "dynamic" as const, density: 1, vx: 1 },
         })),
@@ -60,8 +61,8 @@ function setup(scale: number) {
   return { w, state, port, read, a, b, key };
 }
 
-function pinTrial(scale: number, shared: boolean) {
-  const { w, state, port, read, a, b, key } = setup(scale);
+function pinTrial(scale: number, shared: boolean, angle = 0) {
+  const { w, state, port, read, a, b, key } = setup(scale, angle);
   const marks = [at(4, shared ? 1 : 0.5), at(0, shared ? 1 : 0.5)];
   const frame = plateFrame(pane, scale);
   result(
@@ -200,6 +201,8 @@ function pinTrial(scale: number, shared: boolean) {
 pinTrial(1, false);
 pinTrial(0.5, false);
 pinTrial(1, true);
+pinTrial(0.5, false, 0.37);
+pinTrial(1, true, 0.37);
 
 // The solver may round these two anchors to the same native coordinate.
 // A pin still belongs to the material side selected by its exact stock mark.
