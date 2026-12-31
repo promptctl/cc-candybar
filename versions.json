@@ -2,52 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1452",
-      "ref": "refs/pull/1452/merge",
-      "sha": "9931212369d53dd8b96f5d94394f7ceefd17b48d",
-      "timestamp": "2026-12-31T14:03:12.515Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a96c53efb811858f680466de93d57ffaa8ee7ec5",
+      "timestamp": "2026-12-31T14:07:52.696Z",
       "commits": [
         {
-          "sha": "9931212369d53dd8b96f5d94394f7ceefd17b48d",
+          "sha": "a96c53efb811858f680466de93d57ffaa8ee7ec5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T13:51:42Z",
-          "message": "Merge 569b38c2646c639d92a87d4c556c6cda9a2d6572 into ef672b24f3b00660ed92f519609851b568f8aaf3\n"
-        },
-        {
-          "sha": "569b38c2646c639d92a87d4c556c6cda9a2d6572",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:51:39-07:00",
-          "message": "Merge branch 'main' into codex/shared-webkit-bar"
-        },
-        {
-          "sha": "041aa458e13b839d96ee455de1f52ffc66376a60",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:41:04-07:00",
-          "message": "fix(panel): keep a recoiling control live while it returns to rest\n"
-        },
-        {
-          "sha": "b3ada589ad65993ec63b3b272dc697f16c9bb94c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:38:15-07:00",
-          "message": "Merge branch 'main' into codex/shared-webkit-bar"
-        },
-        {
-          "sha": "f8039c1591779dd11489bbb41d609c62100198f5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:37:36-07:00",
-          "message": "fix(web): keep controls with the frame that presents them\n\nWait for xterm paint on both surfaces, give Inspect immediate ownership of presses and route Escape to the active dialog. Keep the current hit map until changed pixels draw and avoid unnecessary scroll paints.\n"
-        },
-        {
-          "sha": "ad2f8110f3432680a465ca702dbd8716c1743c25",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:31:48-07:00",
-          "message": "fix(web): use the production WebKit bar in the live demo\n\nShare the fitted panel view and production panel lifecycle across the native window, the guide and the interactive workspace. Reserve the active rows through Shatter, keep controls on their presented frame and use xterm for terminal output. Retire the guide’s extra painters.\n"
+          "timestamp": "2026-12-31T07:04:36-07:00",
+          "message": "fix(web): use the production WebKit bar in the live demo (#1452)\n\nRun the session replay and the interactive workspace through the existing WebKit panel and CandyMotion controls. Use the same Shatter transitions on startup and menus, preserve the space for departing rows, and attach input to the drawing that the visitor can see. Use xterm for both terminal previews and remove the website’s separate painter."
         }
       ]
     },
@@ -371,21 +336,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:40:19-07:00",
           "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ef672b24f3b00660ed92f519609851b568f8aaf3",
-      "timestamp": "2026-12-31T13:57:21.861Z",
-      "commits": [
-        {
-          "sha": "ef672b24f3b00660ed92f519609851b568f8aaf3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:50:46-07:00",
-          "message": "fix(motion-v2): preserve accepted refits when capture reenters (#1448)\n\n* build(motion-v2): allow parallel Signal Foundry delivery lanes\n\n* fix(motion-v2): guard live refit publication after capture\n\n* docs(motion-v2): distinguish live refit ownership from snapshots\n\n* test(motion-v2): keep retirement through failed refit recovery"
         }
       ]
     },
