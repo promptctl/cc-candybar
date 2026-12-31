@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
+      "timestamp": "2026-12-31T05:03:50.910Z",
+      "commits": [
+        {
+          "sha": "ffb8ce6d9c226981ce5870d7c9827d251a91ce23",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:00:08-07:00",
+          "message": "feat(motion): map measurements to linear colour and choose view encoding (#1425)\n\n* feat(motion): map measurements to linear colour and choose view encoding\n\n* refactor(motion): share interpolation weights and preserve extreme readings\n\n* refactor(motion): retain the selected colour output type\n\n* style(motion): format colour transform overload"
+        }
+      ]
+    },
+    {
       "version": "pr-1426",
       "ref": "refs/pull/1426/merge",
       "sha": "2138189c8a2c736772eabde088ee384f03a5ad91",
@@ -41,78 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T21:47:29-07:00",
           "message": "Measure a moving lamp at the accepted impact and scheduled decay instants\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1425",
-      "ref": "refs/pull/1425/merge",
-      "sha": "0b3f27391fccb5b574ca995ea90ebf4d558ef6b0",
-      "timestamp": "2026-12-31T04:57:18.802Z",
-      "commits": [
-        {
-          "sha": "0b3f27391fccb5b574ca995ea90ebf4d558ef6b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T04:53:33Z",
-          "message": "Merge 05e4fb2d560e5c83531589400306e27c4363051f into 610fa62ed24b8414954118b15e96c0a7aa99c190\n"
-        },
-        {
-          "sha": "05e4fb2d560e5c83531589400306e27c4363051f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:53:21-07:00",
-          "message": "style(motion): format colour transform overload\n"
-        },
-        {
-          "sha": "bffc871b38875f2b760488f0650607dc37c51b76",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:49:51-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-colour\n"
-        },
-        {
-          "sha": "f60bda55bf34ee9e60f3d5b5894d0ef9b190a827",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:49:07-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-colour\n"
-        },
-        {
-          "sha": "5eb825b5d2163eff9f7aa327dd92f90ec803380c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:49:04-07:00",
-          "message": "refactor(motion): retain the selected colour output type\n"
-        },
-        {
-          "sha": "3f31ae6ead55fbaaf72eb23e88fd8d89aea08e0c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:25:57-07:00",
-          "message": "refactor(motion): share interpolation weights and preserve extreme readings\n"
-        },
-        {
-          "sha": "a569ccb5febd346407ada988fd9abe892803daad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:22:40-07:00",
-          "message": "feat(motion): map measurements to linear colour and choose view encoding\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "610fa62ed24b8414954118b15e96c0a7aa99c190",
-      "timestamp": "2026-12-31T04:50:22.060Z",
-      "commits": [
-        {
-          "sha": "610fa62ed24b8414954118b15e96c0a7aa99c190",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T04:46:26Z",
-          "message": "chore(release): set `package.json` to 1.433.0\n\n## [1.433.0](https://github.com/promptctl/cc-candybar/compare/v1.432.0...v1.433.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure light from point, strip and parallel sources ([#1424](https://github.com/promptctl/cc-candybar/issues/1424)) ([70218da](https://github.com/promptctl/cc-candybar/commit/70218da3fa9d1d78d43579c7aafbb8e8840efc79))\n"
         }
       ]
     },
