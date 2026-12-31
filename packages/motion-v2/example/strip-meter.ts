@@ -4,6 +4,7 @@ import {
   incidentLight,
   materialFrame,
   parallelFan,
+  rayToSquare,
   Region,
   sampleField,
   type Aperture,
@@ -143,6 +144,46 @@ for (const offset of [0, 2 ** 56]) {
   expect(measure(parallel, blade(1, 1.1, -0.5, 0.5)), 8);
   expect(measure(parallel, beyond), 8);
   expect(measure(parallel, blade(-1.5, -1.1, -0.5, 0.5)), 8);
+
+  // The long edge is parallel to (4,3). Only a tilt towards the
+  // material should make this parallel beam hit the wedge.
+  const wedge = stencil(
+    shutter,
+    new Region(frame, [[local(0.25, 0.1875), local(1, 0.75), local(1, 0)]]),
+    local(0, 0),
+    1,
+  );
+  for (const y of [3 - 2 ** -51, 3, 3 + 2 ** -51]) {
+    const beam = sampleField(
+      incidentLight({
+        kind: "parallel",
+        id: strip,
+        direction: [-4, -y],
+        normal: { unit: "W/m²", value: 8 },
+      }),
+      at(0, 0),
+      now,
+    );
+    const result = measure(beam, wedge, { forward: [-4, -3], minimum: 0.9 });
+    const ray = result.rays[0]!;
+    check(
+      ray.admitted && ray.blockedBy === (y < 3 ? shutter : undefined),
+      "grazing direction changed",
+    );
+    closeTo(readMeter(result, [4, 3]).value, y < 3 ? 0 : 8, 1e-12);
+  }
+  for (const direction of [
+    [4, 3],
+    [4 * Number.MIN_VALUE, 3 * Number.MIN_VALUE],
+    [-3, 4],
+  ] as const) {
+    const end = rayToSquare(at(0, 0), direction, { unit: "m", value: 2 });
+    const p = layout.fromWorld(end, pose);
+    check(
+      direction[0] > 0 ? p.x === 2 && p.y === 1.5 : p.x === -1.5 && p.y === 2,
+      "wrong boundary of work area",
+    );
+  }
 
   // A finite fan uses the same angular decision and a strict outer edge.
   const fan = parallelFan(

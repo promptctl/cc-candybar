@@ -1,7 +1,7 @@
 import {
   bearingCosine,
   cone,
-  pointAlongBearing,
+  rayToSquare,
   projectIrradiance,
   type Bearing,
   type IncidentLight,
@@ -11,9 +11,9 @@ import {
 type Position = Point<"world">;
 type Screen = (from: Position, to: Position) => symbol | undefined;
 
-// All casters on this bench are within two metres of the detector.
+// The detector sits at the centre of a four-metre square bench.
 // A parallel beam has an upstream limit here, but no point of emission.
-const bench = { unit: "m", value: 2 } as const;
+const halfWidth = { unit: "m", value: 2 } as const;
 
 export function throughShutter(
   { source, at, when, paths }: IncidentLight,
@@ -24,7 +24,7 @@ export function throughShutter(
     const from =
       path.kind === "finite"
         ? path.from
-        : pointAlongBearing(at, path.towardSource, bench);
+        : rayToSquare(at, path.towardSource, halfWidth);
     const admitted =
       !aperture ||
       cone({ at: from, forward: aperture.forward }, aperture.minimum)(at);

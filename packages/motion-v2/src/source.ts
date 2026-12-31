@@ -3,7 +3,6 @@ import {
   components,
   insideCone,
   fraction,
-  projection,
   rootRatio,
   squaredLength,
 } from "./binary.js";
@@ -92,22 +91,23 @@ export function cone(
   return directionalDomain(source, minimumCosine).contains;
 }
 
-/** Locate a point a measured distance along a world bearing. */
-export function pointAlongBearing(
-  origin: Point<"world">,
+/** Intersect a ray from the centre of a world-axis square with its boundary. */
+export function rayToSquare(
+  centre: Point<"world">,
   direction: Bearing,
-  distance: Quantity<"m">,
+  halfWidth: Quantity<"m">,
 ): Point<"world"> {
-  const start = captureWorldPoint(origin);
+  const start = captureWorldPoint(centre);
   const [x, y] = readBearing(direction);
-  const length = inUnit("m", distance);
-  if (length < 0) throw RangeError("expected a non-negative distance");
-  const offset = {
-    frame: "world",
-    x: projection(length, 0, x, y),
-    y: projection(0, length, x, y),
-  };
-  return linearCombination("world", start, [1n, 1n], offset, [1n, 1n]);
+  const width = inUnit("m", halfWidth);
+  if (width <= 0) throw RangeError("expected a positive half-width");
+  // One scale for both coordinates keeps the ray on a grazing edge.
+  const [n, d] = fraction(width);
+  const [u, v] = fraction(Math.max(Math.abs(x), Math.abs(y)));
+  return linearCombination("world", start, [1n, 1n], { frame: "world", x, y }, [
+    n * v,
+    d * u,
+  ]);
 }
 
 export function directionalDomain(

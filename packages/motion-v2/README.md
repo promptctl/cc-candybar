@@ -1133,9 +1133,10 @@ each end of a strip and repeats the readings with packed storage.
 
 The [shutter](example/shutter.ts) tests each path's emission cone and
 checks the segment between its aperture and the receiver for opaque material.
-A parallel path has no aperture. Use `pointAlongBearing(at, towardSource, reach)`
-with a reach in metres covering the scene to locate the upstream end of
-the test segment. Keep the original irradiance of that parallel path.
+A parallel path has no aperture. For a square work area centred on the
+receiver, `rayToSquare(at, towardSource, halfWidth)` locates the upstream
+boundary along the original bearing. Give the half-width in metres and
+keep the original irradiance of the parallel path.
 
 The [strip meter](example/strip-meter.ts) receives 4.096 W/m² through an
 open shutter. Covering either end gives 2.048 W/m². The alignment gauge
