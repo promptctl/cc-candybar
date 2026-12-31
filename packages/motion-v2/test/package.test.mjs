@@ -139,6 +139,7 @@ result(grains.dispose());
     "example/proof-browser.ts",
     "example/raster-font.ts",
     "example/action-keyboard.ts",
+    "example/measured-board-host.ts",
   ];
   run(
     cwd,
@@ -173,7 +174,8 @@ result(grains.dispose());
 import "./example/recycled-queue.js";
 import "./example/presented-ink.js";
 import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
-console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates() }));
+import { verifyMeasuredBoard } from "./example/measured-board.js";
+console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates(), measuredBoard: verifyMeasuredBoard() }));
 import "./example/terminal-cells.js";
 import "./example/refit.js";
 import "./example/displayed-input.js";

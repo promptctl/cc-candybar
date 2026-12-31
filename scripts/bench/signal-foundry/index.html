@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Signal Foundry Measure</title>
+<style>
+  html, body { margin: 0; background: #171717; color: white; font: 14px system-ui; }
+  body { padding-left: 16px; }
+  canvas { display: block; }
+  #art, #mirror { width: 1104px; height: 312px; image-rendering: pixelated; }
+  #art { margin-top: 4px; }
+  #mirror[hidden] { display: none; }
+  #mirror { margin-top: 8px; }
+</style>
+<canvas id="marker" width="84" height="4"></canvas>
+<canvas id="art" width="552" height="156" tabindex="0" aria-label="Dispatch board"></canvas>
+<button id="rate">Change rate</button>
+<canvas id="mirror" width="552" height="156" aria-label="Second readout"></canvas>
+<script type="module" src="./board.js"></script>
