@@ -2,88 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1419",
-      "ref": "refs/pull/1419/merge",
-      "sha": "3a5b475ef7a8b65e0eb2945430e228eb83cb278a",
-      "timestamp": "2026-12-31T01:25:36.007Z",
-      "commits": [
-        {
-          "sha": "3a5b475ef7a8b65e0eb2945430e228eb83cb278a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:22:32Z",
-          "message": "Merge 1e820c27988d97c372a653f5784c99209109404e into d38b68fe6fa718b46f56f7adc212b6be0d5f14be\n"
-        },
-        {
-          "sha": "1e820c27988d97c372a653f5784c99209109404e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T18:20:59-07:00",
-          "message": "Repair one reserved goal and account for time before glazing\n"
-        },
-        {
-          "sha": "448f6c9fde1c3afe5033ff7c44ef7e2dd84c6957",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T18:11:56-07:00",
-          "message": "Keep displayed deliveries with the accepted interval\n"
-        },
-        {
-          "sha": "92f5649d420d8d82d86b17740593b468a326db89",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T18:08:13-07:00",
-          "message": "Use the simulation's absolute host deadline for the live sign\n"
-        },
-        {
-          "sha": "e136fcddda9e1d5a012d079884bac60d64288f01",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T18:05:34-07:00",
-          "message": "Run Glasswing with a live clock and independently metered windows\n"
-        },
-        {
-          "sha": "c2e57a6d15acb8fe5dcc8fe1165e2baddbb4b8e1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:54:25-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-installed-study\n"
-        },
-        {
-          "sha": "d591d1b70d86e364cf1c8287bb0b67d166e5aa1d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:54:05-07:00",
-          "message": "Select the wing's optical reading at publication\n"
-        },
-        {
-          "sha": "806d08931522412bdad07319e81fde0705d6b6cb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:51:20-07:00",
-          "message": "Keep the wing's arrival with its accepted physical interval\n"
-        },
-        {
-          "sha": "42b0722f34ca61535fbc6651aa3d3c82ade6e8de",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:45:49-07:00",
-          "message": "Build Glasswing from installed materials and one native sign controller\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "d38b68fe6fa718b46f56f7adc212b6be0d5f14be",
-      "timestamp": "2026-12-31T00:40:24.956Z",
+      "sha": "0c0436a28fc136c8df1366e4fe5415fabf21d591",
+      "timestamp": "2026-12-31T01:33:55.482Z",
       "commits": [
         {
-          "sha": "d38b68fe6fa718b46f56f7adc212b6be0d5f14be",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T00:36:19Z",
-          "message": "chore(release): set `package.json` to 1.430.0\n\n## [1.430.0](https://github.com/promptctl/cc-candybar/compare/v1.429.0...v1.430.0) (2026-12-31)\n\n### Features\n\n* **motion:** recover exposure in the selected view ([#1418](https://github.com/promptctl/cc-candybar/issues/1418)) ([0bb2897](https://github.com/promptctl/cc-candybar/commit/0bb28976adb7e41ece2cd04f91bbde5fd5bb9951))\n"
+          "sha": "0c0436a28fc136c8df1366e4fe5415fabf21d591",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T18:30:43-07:00",
+          "message": "feat(motion): run Glasswing from the installed public package (#1419)\n\n* Build Glasswing from installed materials and one native sign controller\n\n* Keep the wing's arrival with its accepted physical interval\n\n* Select the wing's optical reading at publication\n\n* Run Glasswing with a live clock and independently metered windows\n\n* Use the simulation's absolute host deadline for the live sign\n\n* Keep displayed deliveries with the accepted interval\n\n* Repair one reserved goal and account for time before glazing"
         }
       ]
     },
