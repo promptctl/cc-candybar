@@ -1,3 +1,9 @@
+## [1.449.2](https://github.com/promptctl/cc-candybar/compare/v1.449.1...v1.449.2) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** preserve stripe phase at placed and projected marks ([#1443](https://github.com/promptctl/cc-candybar/issues/1443)) ([b809dbb](https://github.com/promptctl/cc-candybar/commit/b809dbb8950b68aacf609ce3691ca61f2e2c61b0))
+
 ## [1.449.1](https://github.com/promptctl/cc-candybar/compare/v1.449.0...v1.449.1) (2026-12-31)
 
 ### Bug Fixes
