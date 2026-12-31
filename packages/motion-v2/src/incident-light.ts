@@ -3,7 +3,7 @@ import { fieldContext, type Field } from "./field.js";
 import { irradiance } from "./irradiance.js";
 import { captureWorldPoint } from "./physical-point.js";
 import { inverseSquare, radialPath } from "./radial-field.js";
-import { checkBearing, type Bearing } from "./source.js";
+import { readBearing, type Bearing } from "./source.js";
 
 /** A named point of emission. An aperture's intensity is its own share. */
 export interface Aperture {
@@ -88,8 +88,7 @@ function lampPaths(source: symbol, lamp: Lamp) {
       return fields;
     }
     case "parallel": {
-      const [x, y] = lamp.direction;
-      checkBearing(x, y);
+      const [x, y] = readBearing(lamp.direction);
       const value = irradiance(lamp.normal);
       const path: IncidentPath = Object.freeze({
         kind: "parallel",

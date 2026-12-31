@@ -56,6 +56,23 @@ const reference = {
   },
 };
 const beam = incidentLight(reference);
+function alternateStorage(x: number): Bearing {
+  return Object.assign([x, 0] as const, {
+    [Symbol.iterator]: () => [0, 1].values(),
+  });
+}
+function parallel(x: number) {
+  return incidentLight({
+    kind: "parallel",
+    id: reference.id,
+    normal: reference.normal,
+    direction: alternateStorage(x),
+  });
+}
+near(meter(sampleField(parallel(1), point(1, 0), when), [-1, 0]), 8);
+near(meter(sampleField(beam, point(1, 0), when), alternateStorage(-1)), 8);
+refuses(() => parallel(0));
+refuses(() => bearingCosine(alternateStorage(0), [1, 0]));
 near(projectIrradiance(reference.normal, 0.5).value, 4);
 near(projectIrradiance(reference.normal, -0.5).value, 0);
 refuses(() => projectIrradiance(reference.normal, 1 + Number.EPSILON));

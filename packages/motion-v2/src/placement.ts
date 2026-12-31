@@ -4,7 +4,7 @@ import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
 import { capture, linearCombination } from "./planar.js";
 import {
-  checkBearing,
+  readBearing,
   directionalSource,
   unitBearing,
   type DirectionalSource,
@@ -169,8 +169,7 @@ export function mountedSource<const P extends Centre & Orientation<symbol>>(
   requireLocal({ id }, at.frame);
   const axes = rotation(angle);
   const origin = translated({ x, y }, rotated(at, axes));
-  const [dx, dy] = source.forward;
-  checkBearing(dx, dy);
+  const [dx, dy] = readBearing(source.forward);
   const bearing = rotated({ x: dx, y: dy }, axes);
   const scale = Math.max(Math.abs(dx), Math.abs(dy));
   if (
