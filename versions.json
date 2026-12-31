@@ -2,88 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1439",
-      "ref": "refs/pull/1439/merge",
-      "sha": "457f35b55a0d9cbf4f552b37720b3fea74d9db2b",
-      "timestamp": "2026-12-31T09:05:40.121Z",
-      "commits": [
-        {
-          "sha": "457f35b55a0d9cbf4f552b37720b3fea74d9db2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T09:00:40Z",
-          "message": "Merge e95fa2afffa23cc36f64f83e8abbcf6d490750fa into b2ba5745d52a50a17897805feab52d6fc2ae1c47\n"
-        },
-        {
-          "sha": "e95fa2afffa23cc36f64f83e8abbcf6d490750fa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:00:27-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-gestures\n"
-        },
-        {
-          "sha": "bd59a9090abbd4a7ecaae8b977d8f87f2d9af510",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:51:38-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-gestures\n"
-        },
-        {
-          "sha": "46586a602cbd1e350bef8db93d2f211b2ad8e6d0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:51:36-07:00",
-          "message": "Retain the material frame type in borrowed-point controls\n"
-        },
-        {
-          "sha": "563096cff1aa18851a153c43f6d8809e9388c2b8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:49:13-07:00",
-          "message": "Check gesture ownership after capturing borrowed points\n"
-        },
-        {
-          "sha": "50e1bc6dd22224a9cef4d37c283e3872060e780b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:45:09-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-gestures\n"
-        },
-        {
-          "sha": "ff3fbadbbb91d2641cc1394806b6009029271992",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:44:45-07:00",
-          "message": "Measure the native peer point velocity at release\n"
-        },
-        {
-          "sha": "53bf4b753d6ed10935b24c5f21dc18e661bdf6ac",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:43:15-07:00",
-          "message": "Preserve captured anchors across interrupted correspondence\n"
-        },
-        {
-          "sha": "59dcf01ec61697672598ac2bc54407a93b474d1d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:42:36-07:00",
-          "message": "Track independent material gestures and grip lifetimes\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
-      "timestamp": "2026-12-31T09:03:37.676Z",
+      "sha": "e7d51e94085137b308a55b8bfdd55c994271d19d",
+      "timestamp": "2026-12-31T09:23:35.170Z",
       "commits": [
         {
-          "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
+          "sha": "e7d51e94085137b308a55b8bfdd55c994271d19d",
           "author_name": "semantic-release-bot",
           "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T09:00:01Z",
-          "message": "chore(release): set `package.json` to 1.446.0\n\n## [1.446.0](https://github.com/promptctl/cc-candybar/compare/v1.445.0...v1.446.0) (2026-12-31)\n\n### Features\n\n* **motion:** project one measured print through independent exposures ([#1438](https://github.com/promptctl/cc-candybar/issues/1438)) ([a40c2f8](https://github.com/promptctl/cc-candybar/commit/a40c2f8d3fa5471e65656a30162f733549eda148))\n"
+          "timestamp": "2026-12-31T09:19:46Z",
+          "message": "chore(release): set `package.json` to 1.447.0\n\n## [1.447.0](https://github.com/promptctl/cc-candybar/compare/v1.446.0...v1.447.0) (2026-12-31)\n\n### Features\n\n* **motion-v2:** hold moving material gestures independently ([#1439](https://github.com/promptctl/cc-candybar/issues/1439)) ([9aa7668](https://github.com/promptctl/cc-candybar/commit/9aa766829488fffaf2da503d3bbaa8572012aa2b))\n"
+        },
+        {
+          "sha": "9aa766829488fffaf2da503d3bbaa8572012aa2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:12:06-07:00",
+          "message": "feat(motion-v2): hold moving material gestures independently (#1439)\n\n* Track independent material gestures and grip lifetimes\n\n* Preserve captured anchors across interrupted correspondence\n\n* Measure the native peer point velocity at release\n\n* Check gesture ownership after capturing borrowed points\n\n* Retain the material frame type in borrowed-point controls"
         }
       ]
     },
