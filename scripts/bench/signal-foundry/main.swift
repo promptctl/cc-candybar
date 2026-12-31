@@ -70,6 +70,7 @@ private final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         config.height = Int(window.frame.height)
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(screen.maximumFramesPerSecond))
+        config.queueDepth = 8
         config.showsCursor = false
         let filter = SCContentFilter(display: display, including: [window])
         let capture = SCStream(filter: filter, configuration: config, delegate: self)

@@ -19,8 +19,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
     readonly input: number;
     readonly targetTick: number;
   }> = [];
-  let lastHost = 0,
-    lastAge = 0,
+  let lastAge = 0,
     rate = 1,
     phase = -1,
     rateStage = 0,
@@ -189,7 +188,6 @@ export async function startMeasuredBoardHost(): Promise<void> {
     }
     if (!activeStart) {
       activeStart = host;
-      lastHost = host;
       lastAge = 0;
       log("active", { name: "board", end: activeStart + duration }, activeStart);
       void flush().catch(console.error);
@@ -228,7 +226,6 @@ export async function startMeasuredBoardHost(): Promise<void> {
       step = board.advance(age - cursor);
       releaseEligible(step.tick, host);
     }
-    lastHost = host;
     lastAge = age;
 
     const period = duration < 300000 ? 2000 : 10000;
@@ -304,6 +301,8 @@ export async function startMeasuredBoardHost(): Promise<void> {
     }
     await calibrate();
     log("clockCheck", { offsetMs: offset, clockErrorMs: errorMs });
+    clearInterval(flushTimer);
+    clearInterval(pollTimer);
     secondary?.dispose();
     secondary = undefined;
     board.dispose();

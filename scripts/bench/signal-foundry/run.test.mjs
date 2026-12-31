@@ -220,6 +220,8 @@ test("loss of display targeting and RSS-only attribution cannot certify the capt
   );
   assert.equal(report.status, "unverified");
   assert.equal(report.certified, false);
+  assert.equal(report.calibrationStatus, "uncalibrated");
+  assert.equal(report.calibration, null);
   assert.ok(
     report.missing.includes("selected display and captured window disagree"),
   );

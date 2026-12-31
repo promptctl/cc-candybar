@@ -332,14 +332,19 @@ export function reduceCapture(events, config, missing) {
   const info = events.find((e) => e.kind === "captureStarted");
   const result = analyze(events, config);
   const extra = [...missing];
+  let invalidateCalibration = false;
   if (
     !info ||
     info.display !== config.environment?.screen?.id ||
     info.window !== config.environment?.dimensions?.id
-  )
+  ) {
     extra.push("selected display and captured window disagree");
-  if (config.mode === "fixed60" && !(Math.abs(info?.refreshHz - 60) <= 1))
+    invalidateCalibration = true;
+  }
+  if (config.mode === "fixed60" && !(Math.abs(info?.refreshHz - 60) <= 1)) {
     extra.push("fixed 60 Hz display mode unconfirmed");
+    invalidateCalibration = true;
+  }
   if (!events.some((e) => e.kind === "captureStopped"))
     extra.push("capture shutdown not observed");
   if (!events.some((e) => e.kind === "exit" && e.role === config.host))
@@ -348,7 +353,7 @@ export function reduceCapture(events, config, missing) {
     extra.push("first-picture locator not observed");
   if (events.some((e) => e.kind === "processMemory" && !e.gpuAttributed))
     extra.push("attributed GPU and shared WebKit memory");
-  return finalizeVerdict(result, extra);
+  return finalizeVerdict(result, extra, { invalidateCalibration });
 }
 
 // [LAW:one-way-deps] Pack and install @promptctl/candymotion into an isolated

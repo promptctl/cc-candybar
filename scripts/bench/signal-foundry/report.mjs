@@ -601,10 +601,16 @@ function measure(w, name, context) {
 // [LAW:single-enforcer] [LAW:no-silent-failure] Make it unrepresentable to
 // produce a certified or passing verdict when calibration or required evidence
 // is missing. Preserve measured failures separately from missing calibration.
-export function finalizeVerdict(result, extraMissing = []) {
+export function finalizeVerdict(
+  result,
+  extraMissing = [],
+  { invalidateCalibration = false } = {},
+) {
   const missing = [...new Set([...result.missing, ...extraMissing])];
   const calibrated =
-    result.calibrationStatus === "calibrated" && result.calibration !== null;
+    !invalidateCalibration &&
+    result.calibrationStatus === "calibrated" &&
+    result.calibration !== null;
   if (!calibrated && !missing.length) {
     missing.push("calibrated WindowServer capture and monotonic clock");
   }
@@ -615,6 +621,9 @@ export function finalizeVerdict(result, extraMissing = []) {
       certified: false,
       calibrationStatus: calibrated ? "calibrated" : "uncalibrated",
       calibration: calibrated ? result.calibration : null,
+      rawCalibration: calibrated
+        ? undefined
+        : result.rawCalibration ?? result.calibration ?? null,
       missing,
     });
   }

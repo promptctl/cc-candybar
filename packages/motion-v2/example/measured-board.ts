@@ -544,7 +544,9 @@ export function measuredBoard() {
   }
 
   function at(x: number, y: number): symbol | undefined {
-    if (!displayed) return undefined;
+    // [LAW:one-source-of-truth] Pointer picking uses the exact visible board
+    // clip [0, 260) x [0, 28) that draw() paints, never scrolled-out rows.
+    if (!displayed || x < 0 || x >= 260 || y < 0 || y >= 28) return undefined;
     for (const p of displayed.board.placements) {
       const hits = cellSourcesAt(
         p.ink.layout,
@@ -800,6 +802,10 @@ export function verifyMeasuredBoard() {
   board.complete(first.scene);
 
   // Now pointer resolves against the completed frame and holds across a refit.
+  check(
+    !board.input("press", 0.5, 40).accepted,
+    "press outside visible board clip must not hit scrolled-out rows",
+  );
   const press = board.input("press", 0.5, 0.5);
   check(press.accepted && press.physicalTick === 1, "displayed press accepted with next tick");
   board.refitLabel();
