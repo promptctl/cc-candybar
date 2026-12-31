@@ -360,6 +360,25 @@ const interrupted = surface.pick({
 });
 check(interrupted.kind === "miss", "mapping invalidated during input");
 faceAt(100, faceB.id);
+const interruptedWithSamePicture = surface.pick(
+  new Proxy(
+    { x: 100, y: 60 },
+    {
+      has(_desktop, property) {
+        if (property === "frame") {
+          surface.invalidate();
+          surface.complete(surface.submit(changedView));
+        }
+        return false;
+      },
+    },
+  ),
+);
+check(
+  interruptedWithSamePicture.kind === "miss",
+  "a new surface generation can display the same picture",
+);
+faceAt(100, faceB.id);
 check(
   // @ts-expect-error A backing or material point is not a desktop press.
   surface.pick({ frame, x: 100, y: 60 }).kind === "miss",

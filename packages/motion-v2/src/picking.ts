@@ -176,8 +176,8 @@ export function pictureSurface<
     },
     pick(desktop: DesktopPoint): PictureHit<R, W> {
       const shown = displayed;
-      if (!shown || "frame" in desktop) return { kind: "miss" };
       const at = generation;
+      if (!shown || "frame" in desktop) return { kind: "miss" };
       const { mapping, clip, projection, layers } = shown;
       const { x, y } = desktop;
       if (
