@@ -264,6 +264,39 @@ all equally near choices, or a missing result. Submission order gives
 no priority. See `example/perspective.ts` for two cameras, a turning sign,
 a shared depth and a provider that reuses its row.
 
+## Give a gauge two legends
+
+Keep the instrument reading and choose a ramp for each legend. The same
+25 occupies a quarter of one scale and half of the other.
+
+```ts
+import { colourRamp, colourTransform, linearRGB } from "@promptctl/candymotion";
+
+const scale = (limit: number) => colourRamp(
+  { at: 0, colour: linearRGB(0, 0, 0) },
+  { at: limit, colour: linearRGB(1, 1, 1) },
+);
+const reading = 25;
+const normal = scale(100)(reading);
+const detail = scale(50)(reading);
+if (normal.r !== .25 || detail.r !== .5) throw Error("scale");
+
+const window = colourTransform("srgb");
+if (window.convert(detail).g.toFixed(3) !== "0.735") throw Error("display");
+```
+
+Give both stops and the reading in the same units. The ramp captures
+the stop colours and interpolates between them in linear sRGB. Values
+outside the interval take the nearest end colour. A printer can supply
+fractional progress on [0,1] without installing an instrument.
+
+Select `"srgb-linear"` to retain linear channels or `"srgb"` to apply the
+[sRGB transfer function](https://www.w3.org/TR/css-color-4/#color-conversion-code)
+after mixing. An unavailable conversion returns the requested name in
+`unavailable`. Keep the linear sample for the next repaint. In
+`example/colour.ts`, switching one window leaves the other window and
+the instrument idle.
+
 ## Bind a property to geometry
 
 A corner describes one use of a point by a face. Here two faces share a point

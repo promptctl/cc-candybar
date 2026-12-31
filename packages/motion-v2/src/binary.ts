@@ -94,6 +94,27 @@ export function ratio(n: bigint, d: bigint) {
   return n < 0n ? -rounded(-n, d, 1) : rounded(n, d, 1);
 }
 
+/** A shared weight for samples strictly between two finite bounds. */
+export function interpolate(low: number, at: number, high: number) {
+  const left = at - low;
+  const right = high - at;
+  // Interpolate from the nearer end. Subtracting a rounded fraction
+  // from one could erase the contribution of the more distant end.
+  const t = Math.min(left, right) / (high - low);
+  return (a: number, b: number) => {
+    if (a === b) return a;
+    if (t >= 2 ** -1022 && ((a >= 0 && b >= 0) || (a <= 0 && b <= 0))) {
+      const value = left <= right ? a + (b - a) * t : b + (a - b) * t;
+      if (Math.abs(value) >= 2 ** -1022) return value;
+    }
+    // A span can overflow, a weight can underflow, or opposite signs
+    // can cancel. Round the combined numerator only after division.
+    const [lo, x, hi] = components3(low, at, high).vector;
+    const [u, v, scale] = components(a, b);
+    return ratio((hi - x) * u + (x - lo) * v, (hi - lo) * scale);
+  };
+}
+
 export function rootRatio(n: bigint, d: bigint) {
   return rounded(n, d, 2);
 }
