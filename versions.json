@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7cc7bda14d5333c8f762984e61f2327ffc96deea",
-      "timestamp": "2026-12-31T10:00:49.163Z",
+      "sha": "8f8f8f1390191d7c6f7e8fcc29ee77a67695562b",
+      "timestamp": "2026-12-31T10:07:44.531Z",
       "commits": [
         {
-          "sha": "7cc7bda14d5333c8f762984e61f2327ffc96deea",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:57:02-07:00",
-          "message": "feat(motion-v2): retain changed ink and sample committed presentation (#1441)\n\n* Retain painted resources and sample committed presentation positions\n\n* Release a resource created after cache disposal\n\n* Capture the sampled lifetime once and stop expired fades\n\n* Measure individual run tint and real wrapping token edits"
+          "sha": "8f8f8f1390191d7c6f7e8fcc29ee77a67695562b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T10:04:00Z",
+          "message": "chore(release): set `package.json` to 1.449.0\n\n## [1.449.0](https://github.com/promptctl/cc-candybar/compare/v1.448.0...v1.449.0) (2026-12-31)\n\n### Features\n\n* **motion-v2:** retain changed ink and sample committed presentation ([#1441](https://github.com/promptctl/cc-candybar/issues/1441)) ([7cc7bda](https://github.com/promptctl/cc-candybar/commit/7cc7bda14d5333c8f762984e61f2327ffc96deea))\n"
         }
       ]
     },
