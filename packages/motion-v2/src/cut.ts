@@ -2,14 +2,9 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { crossing, order, turn } from "./planar.js";
 import { rimEdges, type Region, type RimEdge } from "./region.js";
-import { partitionSeams } from "./seams.js";
+import { partitionSeams, type CutPart, type Seam } from "./seams.js";
 
-export type CutEdge<S extends symbol> = RimEdge<S>;
-
-export interface CutPart<S extends symbol> {
-  readonly region: Region<S>;
-  readonly newEdges: ReadonlyArray<CutEdge<S>>;
-}
+export type { CutEdge, CutPart } from "./seams.js";
 
 // [LAW:one-source-of-truth] A full line selects every material interval.
 // The same contour walker issues pieces for full lines and local strikes.
@@ -25,33 +20,52 @@ export function cut<S extends symbol>(
   const sign = order(axis, b, a);
   if (!sign) throw RangeError("a line requires distinct points");
   const along = (p: Point<S>, q: Point<S>) => sign * order(axis, p, q);
-  const changes = new Map<Point<S>, number>();
-  function wall(start: Point<S>, end: Point<S>, s: number, t: number) {
+  const changes = new Map<Point<S>, { balance: number; edges: RimEdge<S>[] }>();
+  function change(point: Point<S>, delta: number, edge: RimEdge<S>) {
+    const entry = changes.get(point);
+    if (!entry) changes.set(point, { balance: delta, edges: [edge] });
+    else {
+      entry.balance += delta;
+      if (!entry.edges.includes(edge)) entry.edges.push(edge);
+    }
+  }
+  function wall(
+    start: Point<S>,
+    end: Point<S>,
+    s: number,
+    t: number,
+    edge: RimEdge<S>,
+  ) {
     const positive = (s || t || along(end, start)) > 0;
     // A wall ending on the line opens a gap on its left side. An outgoing
     // wall closes it. Collinear walls span no missing material.
-    if (!s) changes.set(start, (changes.get(start) ?? 0) - Number(positive));
-    if (!t) changes.set(end, (changes.get(end) ?? 0) + Number(positive));
+    if (!s) change(start, -Number(positive), edge);
+    if (!t) change(end, Number(positive), edge);
   }
-  for (const { start: p, end: q } of rimEdges(region)) {
+  for (const edge of rimEdges(region)) {
+    const { start: p, end: q } = edge;
     const s = turn(a, b, p),
       t = turn(a, b, q);
     if (s * t < 0) {
       const at = crossing(a, b, p, q);
-      wall(p, at, s, 0);
-      wall(at, q, 0, t);
-    } else wall(p, q, s, t);
+      wall(p, at, s, 0, edge);
+      wall(at, q, 0, t, edge);
+    } else wall(p, q, s, t, edge);
   }
-  const seams: RimEdge<S>[] = [];
+  const seams: Seam<S>[] = [];
   let balance = 0,
     previous: Point<S> | undefined;
   for (const at of [...changes.keys()].sort(along)) {
     if (previous) {
       if (!along(previous, at))
         throw RangeError("indistinguishable cut points");
-      if (balance) seams.push({ start: previous, end: at });
+      if (balance)
+        seams.push({
+          start: { point: previous, edges: changes.get(previous)!.edges },
+          end: { point: at, edges: changes.get(at)!.edges },
+        });
     }
-    balance += changes.get(at)!;
+    balance += changes.get(at)!.balance;
     previous = at;
   }
   return partitionSeams(region, seams) ?? [{ region, newEdges: [] }];

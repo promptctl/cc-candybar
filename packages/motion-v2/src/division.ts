@@ -4,8 +4,15 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { compare, onWall, order, pointKey } from "./planar.js";
 import { captureDirection, materialBoundary } from "./ray-exit.js";
-import { boundaryNormal, locate, type Region, type RimEdge } from "./region.js";
-import { partitionSeams } from "./seams.js";
+import {
+  boundaryNormal,
+  locate,
+  rimEdges,
+  type Region,
+  type RimEdge,
+  type RimPoint,
+} from "./region.js";
+import { partitionSeams, type Seam, type SeamEnd } from "./seams.js";
 
 // Keep the complete partition with its source. A collection of individually
 // valid pieces could overlap, omit material or belong to a different cut.
@@ -165,18 +172,40 @@ export class Division<S extends symbol = symbol> {
     const [x, y] = axis ?? [0, 1];
     const forward = materialBoundary(source, mark, [x, y]);
     const backward = materialBoundary(source, mark, [-x, -y]);
-    let guides: RimEdge<S>[];
+    const origin: SeamEnd<S> = {
+      point: mark,
+      edges:
+        where === "boundary"
+          ? Array.from(rimEdges(source)).filter(({ start, end }) =>
+              onWall(start, end, mark),
+            )
+          : [],
+    };
+    const endpoint = (point: RimPoint<S>): SeamEnd<S> => ({
+      point,
+      edges: point.edges,
+    });
+    let seams: Seam<S>[];
     if (pattern?.kind === "cross") {
       const left = materialBoundary(source, mark, [-y, x]);
       const right = materialBoundary(source, mark, [y, -x]);
-      guides = [forward, left, backward, right].flatMap((end) =>
-        end ? [{ start: mark, end }] : [],
+      seams = [forward, left, backward, right].flatMap((end) =>
+        end ? [{ start: origin, end: endpoint(end) }] : [],
       );
     } else {
       if (!forward && !backward) return undefined;
-      guides = [{ start: backward ?? mark, end: forward ?? mark }];
+      seams = [
+        {
+          start: backward ? endpoint(backward) : origin,
+          end: forward ? endpoint(forward) : origin,
+        },
+      ];
     }
-    const parts = partitionSeams(source, guides);
+    const guides = seams.map(({ start, end }) => ({
+      start: start.point,
+      end: end.point,
+    }));
+    const parts = partitionSeams(source, seams);
     return parts && new Division(source, parts, guides);
   }
 

@@ -1,8 +1,24 @@
 import type { Point } from "./description.js";
-import type { CutPart } from "./cut.js";
 import { vertices } from "./arrangement.js";
-import { compare, onWall, order, turn } from "./planar.js";
+import { compare, order, turn } from "./planar.js";
 import { contains, Region, rimEdges, winding, type RimEdge } from "./region.js";
+
+export type CutEdge<S extends symbol> = RimEdge<S>;
+export interface CutPart<S extends symbol> {
+  readonly region: Region<S>;
+  readonly newEdges: ReadonlyArray<CutEdge<S>>;
+}
+
+// A selected endpoint carries the source walls it meets. Interior junctions
+// have no source walls. The contour walker need not rediscover incidence.
+export interface SeamEnd<S extends symbol> {
+  readonly point: Point<S>;
+  readonly edges: ReadonlyArray<RimEdge<S>>;
+}
+export interface Seam<S extends symbol> {
+  readonly start: SeamEnd<S>;
+  readonly end: SeamEnd<S>;
+}
 
 interface Edge<S extends symbol> {
   readonly start: Point<S>;
@@ -23,7 +39,7 @@ function angle<S extends symbol>(at: Point<S>, a: Point<S>, b: Point<S>) {
 /** Partition along finite seams whose ends lie on the rim or another seam. */
 export function partitionSeams<S extends symbol>(
   source: Region<S>,
-  seams: ReadonlyArray<RimEdge<S>>,
+  seams: ReadonlyArray<Seam<S>>,
 ): ReadonlyArray<CutPart<S>> | undefined {
   if (!seams.length) return undefined;
   const vertex = vertices<S>();
@@ -40,9 +56,16 @@ export function partitionSeams<S extends symbol>(
     if (next) next.push(edge);
     else outgoing.set(start, [edge]);
   }
-  const ends = seams.flatMap(({ start, end }) => [start, end]);
+  const splits = new Map<Point<S>, Point<S>[]>();
+  for (const seam of seams)
+    for (const { point, edges } of [seam.start, seam.end])
+      for (const { start } of edges) {
+        const points = splits.get(start);
+        if (points) points.push(point);
+        else splits.set(start, [point]);
+      }
   for (const { start, end } of rimEdges(source)) {
-    const marks = [start, end, ...ends.filter((p) => onWall(start, end, p))];
+    const marks = [start, end, ...(splits.get(start) ?? [])];
     const ordered = [...new Set(marks.map(intern))].sort(
       (a, b) => -compare(start, end) * compare(a, b),
     );
@@ -50,8 +73,8 @@ export function partitionSeams<S extends symbol>(
       add(ordered[i - 1]!, ordered[i]!, false);
   }
   for (const { start, end } of seams) {
-    add(start, end, true);
-    add(end, start, true);
+    add(start.point, end.point, true);
+    add(end.point, start.point, true);
   }
   for (const [at, candidates] of outgoing)
     candidates.sort((a, b) => angle(at, a.end, b.end));

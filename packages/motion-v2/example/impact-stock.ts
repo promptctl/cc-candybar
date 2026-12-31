@@ -78,6 +78,18 @@ check(
     vertical.parts.reduce((n, part) => n + part.newEdges.length, 0) === 2,
   "one seam has two directed walls",
 );
+const verticalWalls = vertical.parts.flatMap((part) => part.newEdges);
+check(
+  verticalWalls.some(
+    ({ start, end }) =>
+      start.x === 1 && start.y === 0 && end.x === 1 && end.y === 2,
+  ) &&
+    verticalWalls.some(
+      ({ start, end }) =>
+        start.x === 1 && start.y === 2 && end.x === 1 && end.y === 0,
+    ),
+  "the two walls oppose each other along the expected seam",
+);
 check(fracturePlate(pane, at(1, 3)) === undefined, "outside strike");
 const foreign = Symbol("other stock");
 let wrongFrame = false;
@@ -136,6 +148,16 @@ check(
   "inward rim strike",
 );
 check(
+  areas(requireValue(fracturePlate(pane, at(0, 0)))) === "2,6",
+  "a corner strike follows the inward bisector",
+);
+const cornerRays = requireValue(fracturePlate(pane, at(2, 1), cross(2, 1)));
+check(
+  cornerRays.seams.length === 4 &&
+    cornerRays.parts.reduce((sum, part) => sum + area(part.region), 0) === 8,
+  "a ray reaching a vertex splits both incident walls",
+);
+check(
   areas(requireValue(fracturePlate(pane, at(2, 1), through(1, 1)))) === "4,4",
   "rotated strike",
 );
@@ -145,6 +167,18 @@ const punched = new Region(stock, [
 ]);
 const pierced = requireValue(fracturePlate(punched, at(1, 1)));
 check(areas(pierced) === "2,5.5", "preserve a hole in the surviving piece");
+const reversedPunched = new Region(stock, [
+  rectangle(2, 0.75, 1, 0.5).reverse(),
+  rectangle(0, 0, 4, 2),
+]);
+const reversedPierce = requireValue(fracturePlate(reversedPunched, at(1, 1)));
+check(
+  areas(reversedPierce) === "2,5.5" &&
+    !reversedPierce.parts.some(
+      ({ region }) => locate(region, at(2.5, 1)) === "material",
+    ),
+  "reversed contours preserve the hole",
+);
 check(
   fracturePlate(punched, at(2.5, 1)) === undefined,
   "a strike in a hole misses",

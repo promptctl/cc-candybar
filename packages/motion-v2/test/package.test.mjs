@@ -147,6 +147,15 @@ result(grains.dispose());
     cwd,
     stdio: "inherit",
   });
+  execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("./cut-cost.mjs", import.meta.url)),
+      pkg,
+      join(cwd, "cut-cost"),
+    ],
+    { cwd, stdio: "inherit" },
+  );
   run(
     cwd,
     browser.filter((file) => file !== "example/terminal-browser.ts"),
