@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1433",
+      "ref": "refs/pull/1433/merge",
+      "sha": "90ba0b980a887cee918244af3f9921b96ea374e3",
+      "timestamp": "2026-12-31T07:11:57.157Z",
+      "commits": [
+        {
+          "sha": "90ba0b980a887cee918244af3f9921b96ea374e3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:07:57-07:00",
+          "message": "Merge 263b6e0807ebf15c1b36ff499985f578323f2296 into 293adc407a7d7b51ce830ccfeff287786e171513\n"
+        },
+        {
+          "sha": "263b6e0807ebf15c1b36ff499985f578323f2296",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:07:31-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-actions\n"
+        },
+        {
+          "sha": "0f24b1206ca60fab1f965dc2005bcf31852ef78e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:07:21-07:00",
+          "message": "refactor(motion): paint current action name and completion\n"
+        },
+        {
+          "sha": "d2ab996cea1f065b6218ffe209a6b662a37c9a1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:06:44-07:00",
+          "message": "refactor(motion): keep keyboard focus independent of canvas removal\n"
+        },
+        {
+          "sha": "3ca8490784a8fa1b4ba0589432b46da8a34636cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:06:11-07:00",
+          "message": "feat(motion): operate live actions without a picture\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "293adc407a7d7b51ce830ccfeff287786e171513",
