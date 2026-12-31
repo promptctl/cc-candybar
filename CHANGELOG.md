@@ -1,3 +1,9 @@
+## [1.433.0](https://github.com/promptctl/cc-candybar/compare/v1.432.0...v1.433.0) (2026-12-31)
+
+### Features
+
+* **motion:** measure light from point, strip and parallel sources ([#1424](https://github.com/promptctl/cc-candybar/issues/1424)) ([70218da](https://github.com/promptctl/cc-candybar/commit/70218da3fa9d1d78d43579c7aafbb8e8840efc79))
+
 ## [1.432.0](https://github.com/promptctl/cc-candybar/compare/v1.431.1...v1.432.0) (2026-12-31)
 
 ### Features
