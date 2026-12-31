@@ -1713,8 +1713,7 @@ rounding the reported time.
 
 Run `example/encounter-gauge.ts` for the moving pair at 40 ms and
 `example/light-curtain.ts` for the same query on an independently packed gate.
-The [interactive crossing study](https://promptctl.github.io/cc-candybar/main/studies/lantern/crossing.html)
-shows both endpoints and the local witnesses. An owner that acts on a forecast
+The gauge shows both endpoints and the local witnesses. An owner that acts on a forecast
 still needs to resolve its live participants and check the actual evolved pose.
 
 ## Receive a moving parcel
@@ -1734,10 +1733,10 @@ block an otherwise valid forecast. It leaves a measured miss and no new
 connection. Retrieve the matching result with `frame.reception(request)`.
 Release an accepted latch with its ordinary connection ID.
 
-Run `example/rapier-reception.ts` for the direct owner checks or open
-[Moving pickup](https://promptctl.github.io/cc-candybar/main/studies/lantern/pickup.html).
-The live study compares the wall, free flight, a successful latch and a
-refused attempt retried with a changed start impulse.
+Run `example/rapier-reception.ts` to compare the wall, free flight, a
+successful latch and a refused attempt retried with a changed start impulse.
+The [Lantern Relay press](https://promptctl.github.io/cc-candybar/main/studies/lantern/press.html)
+uses the pickup in a continuing production run.
 
 ## Collect a parcel or account for its exit
 
@@ -1753,9 +1752,7 @@ is in its body frame. Use `bodyPointVelocity` for a marked local or world point.
 Loads at that point use the same lever from the current mass centre, while
 `worldPoint` continues to place the mark from the material origin.
 
-Run `example/rapier-collection.ts` or open
-[Parcel collection](https://promptctl.github.io/cc-candybar/main/studies/lantern/collection.html)
-and compare the next strike at the new centre with a strike at the original
+Run `example/rapier-collection.ts` to compare the next strike at the new centre with a strike at the original
 mark. Try the interior meeting to see how the remaining rotation changes its
 lever.
 
@@ -1776,9 +1773,7 @@ the rounded display without changing the material point or its bearing.
 
 Run `example/lantern-path.ts` for the gauge and
 `example/lantern-inspection.ts` for the independently placed inspection
-label. In the [Path sampler](https://promptctl.github.io/cc-candybar/main/studies/lantern/path.html),
-move a mark along the 3 m route and compare its bearing at and around the
-2 m corner.
+label. Compare the mark's bearing at and around the 2 m corner of the 3 m route.
 
 ## Follow a closed rail
 
@@ -1791,9 +1786,8 @@ tangent and the matching planar left normal for an offset mark.
 A near-seam request keeps its selected side even when the result's
 displayed coordinates coincide with the seam. Reversing the traversal
 changes both directions while retaining the declared seam. Run
-`example/lantern-rail.ts` and `example/lantern-offset-head.ts`, or inspect
-both ends of the lap and the actual turn in the
-[Closed rail study](https://promptctl.github.io/cc-candybar/main/studies/lantern/rail.html).
+`example/lantern-rail.ts` and `example/lantern-offset-head.ts` to inspect
+both ends of the lap and the actual turn.
 
 ## Place marks at a chosen pitch
 
@@ -1809,8 +1803,6 @@ installed mark. Recomputing the spacing gives new placement suggestions.
 It does not change the identities assigned by the application. Run
 `example/lantern-pitch.ts` for a kept registration mark and
 `example/lantern-pitch-sensor.ts` for an independently placed detector.
-The [Spaced marks study](https://promptctl.github.io/cc-candybar/main/studies/lantern/pitch.html)
-compares a 3 m path, a closed lap and the alternative sensor placement.
 
 ## Appoint a front along connected material
 
