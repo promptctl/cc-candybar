@@ -31,5 +31,5 @@ const probe = readFileSync(
   "utf8",
 );
 const entry = join(scratch, "cut-cost-probe.mjs");
-writeFileSync(entry, probe.replaceAll("../src/", "./"));
+writeFileSync(entry, probe.replaceAll("../src/index.js", "./index.js"));
 execFileSync(process.execPath, [entry], { stdio: "inherit" });

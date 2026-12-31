@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { log } from "node:console";
-import { cut } from "../src/cut.js";
-import { area, Region } from "../src/region.js";
+// [LAW:one-way-deps] Typecheck the public entry before dist exists. The
+// runner redirects this import to the packed public entry in the probe copy.
+// eslint-disable-next-line zones/import-direction
+import { area, cut, Region } from "../src/index.js";
 
 // The test copies this probe next to the instrumented packed modules.
 const cost = { onWall: 0, turn: 0 };
@@ -10,7 +12,7 @@ const frame = Symbol("stock");
 /**
  * @param {number} x
  * @param {number} y
- * @returns {import("../src/description.js").Point<typeof frame>}
+ * @returns {import("../src/index.js").Point<typeof frame>}
  */
 const p = (x, y) => ({ frame, x, y });
 for (const n of [8, 16, 32]) {
