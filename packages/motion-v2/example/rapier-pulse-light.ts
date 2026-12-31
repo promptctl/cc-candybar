@@ -64,14 +64,27 @@ function impact(
   );
 }
 
-// An appointment names the interval start. Publish at the end of that step.
-function nextReading(when: Tick, start: number): Array<Need<never>> {
-  if (when.value >= start + 20) return [];
-  const end = when.value < start + 10 ? start + 10 : start + 20;
-  const cause = "measure flash";
-  return end === when.value + 1
-    ? [{ kind: "advance", cause }]
-    : [{ kind: "at", tick: tick(end - 1), cause }];
+// The meter asks for the midpoint and end, as well as any intervening motion.
+function flash(start: number, when: Tick) {
+  const half = 10;
+  const duration = 2 * half;
+  const age = when.value - start;
+  const intensity = {
+    unit: "W/sr" as const,
+    value: 8 * Math.max(0, 1 - age / duration),
+  };
+  const needs: Array<Need<never>> = [];
+  if (age < duration) {
+    // Appointments name the start of the step that publishes the reading.
+    const due = start + (age < half ? half : duration) - 1;
+    const cause = "measure flash";
+    needs.push(
+      due === when.value
+        ? { kind: "advance", cause }
+        : { kind: "at", tick: tick(due), cause },
+    );
+  }
+  return { intensity, needs };
 }
 
 function scene(bodies: readonly Body[], gravity = 0) {
@@ -108,31 +121,25 @@ function scene(bodies: readonly Body[], gravity = 0) {
     let evaluations = 0;
     type Inputs = readonly [SourcePlacement | undefined, Hit | undefined];
     const rule: Evolution<
-      number,
+      number | undefined,
       Inputs,
       readonly [LightReading | undefined],
       "onset"
     > = {
-      initial: -1,
+      initial: undefined,
       evolve(prior, [pose, hit], interval) {
         evaluations++;
         const when = interval.end;
         const onset = hit?.interval.end.value === when.value ? hit : undefined;
         const start = onset ? when.value : prior;
-        if (!pose || start < 0)
-          return { next: -1, output: [undefined], needs: [] };
-        const age = when.value - start;
-        const power = Math.max(0, 8 * (1 - age / 20));
-        const reading = read(
-          id,
-          mountedSource(pose, tip).at,
-          { unit: "W/sr", value: power },
-          when,
-        );
+        if (!pose || start === undefined)
+          return { next: undefined, output: [undefined], needs: [] };
+        const { intensity, needs } = flash(start, when);
+        const reading = read(id, mountedSource(pose, tip).at, intensity, when);
         return {
           next: start,
           output: [reading],
-          needs: nextReading(when, start),
+          needs,
           occurrences: onset ? [flashes.at(interval.step, "onset", onset)] : [],
         };
       },
