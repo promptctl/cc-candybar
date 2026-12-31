@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "06e95c61090fc91d941706b429a0deb361075d24",
-      "timestamp": "2026-12-31T07:15:49.768Z",
-      "commits": [
-        {
-          "sha": "06e95c61090fc91d941706b429a0deb361075d24",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T07:11:53Z",
-          "message": "chore(release): set `package.json` to 1.440.0\n\n## [1.440.0](https://github.com/promptctl/cc-candybar/compare/v1.439.0...v1.440.0) (2026-12-31)\n\n### Features\n\n* **motion:** fit shaped ink to terminal cells ([#1431](https://github.com/promptctl/cc-candybar/issues/1431)) ([7252401](https://github.com/promptctl/cc-candybar/commit/725240101cc0b220a0e8118377e3ae8c11901d1a))\n* **motion:** resolve shutter coverage per aperture ([#1432](https://github.com/promptctl/cc-candybar/issues/1432)) ([293adc4](https://github.com/promptctl/cc-candybar/commit/293adc407a7d7b51ce830ccfeff287786e171513))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1433",
       "ref": "refs/pull/1433/merge",
-      "sha": "90ba0b980a887cee918244af3f9921b96ea374e3",
-      "timestamp": "2026-12-31T07:11:57.157Z",
+      "sha": "7d0fe7bb9fae4373f02ed6096b75935cc08c3c02",
+      "timestamp": "2026-12-31T07:18:21.393Z",
       "commits": [
         {
-          "sha": "90ba0b980a887cee918244af3f9921b96ea374e3",
+          "sha": "7d0fe7bb9fae4373f02ed6096b75935cc08c3c02",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:07:57-07:00",
-          "message": "Merge 263b6e0807ebf15c1b36ff499985f578323f2296 into 293adc407a7d7b51ce830ccfeff287786e171513\n"
+          "timestamp": "2026-12-31T07:12:16Z",
+          "message": "Merge 07e23ef04c04273d1c2a31dd8fc0ff5f7a8c8a7a into 06e95c61090fc91d941706b429a0deb361075d24\n"
+        },
+        {
+          "sha": "07e23ef04c04273d1c2a31dd8fc0ff5f7a8c8a7a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:12:04-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-actions\n"
+        },
+        {
+          "sha": "85f2683fe9cbcc079f40e828d11e5214f96422c5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:12:02-07:00",
+          "message": "fix(motion): retain the authored action receiver\n"
         },
         {
           "sha": "263b6e0807ebf15c1b36ff499985f578323f2296",
@@ -56,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T00:06:11-07:00",
           "message": "feat(motion): operate live actions without a picture\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "06e95c61090fc91d941706b429a0deb361075d24",
+      "timestamp": "2026-12-31T07:15:49.768Z",
+      "commits": [
+        {
+          "sha": "06e95c61090fc91d941706b429a0deb361075d24",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T07:11:53Z",
+          "message": "chore(release): set `package.json` to 1.440.0\n\n## [1.440.0](https://github.com/promptctl/cc-candybar/compare/v1.439.0...v1.440.0) (2026-12-31)\n\n### Features\n\n* **motion:** fit shaped ink to terminal cells ([#1431](https://github.com/promptctl/cc-candybar/issues/1431)) ([7252401](https://github.com/promptctl/cc-candybar/commit/725240101cc0b220a0e8118377e3ae8c11901d1a))\n* **motion:** resolve shutter coverage per aperture ([#1432](https://github.com/promptctl/cc-candybar/issues/1432)) ([293adc4](https://github.com/promptctl/cc-candybar/commit/293adc407a7d7b51ce830ccfeff287786e171513))\n"
         }
       ]
     },
