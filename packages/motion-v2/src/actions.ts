@@ -1,3 +1,4 @@
+import { attempt } from "./provision.js";
 import type { Local, Reading, Reference } from "./access.js";
 import type { Edit } from "./declaration.js";
 import type { Outcome } from "./outcome.js";
@@ -18,13 +19,19 @@ export interface ActionWorld<W extends symbol> {
   edit(describe: (draft: Edit<W>) => undefined): Outcome<undefined>;
 }
 
+function availability(value: boolean) {
+  if (typeof value !== "boolean")
+    throw TypeError("expected action availability");
+  return value;
+}
+
 function captureAction<W extends symbol>(action: LiveAction<W>): LiveAction<W> {
   const { key, name, available, edit, effect } = action;
   // Capture the callable with its authoring receiver, including class-backed actions.
   return Object.freeze({
     key,
     name,
-    available,
+    available: availability(available),
     edit: edit.bind(action),
     effect,
   });
@@ -34,7 +41,7 @@ export function installAction<W extends symbol>(
   draft: Edit<W>,
   action: LiveAction<W>,
 ): Local<ActionRef<W>> {
-  const captured = captureAction(action);
+  const captured = attempt(action, () => captureAction(action));
   return draft.install<LiveAction<W>>(
     { id: Symbol(captured.key), initial: captured },
     captureAction<W>,
@@ -83,7 +90,10 @@ function perform<W extends symbol>(
   name: string | undefined,
   effect: (name: string) => undefined,
 ): Activation {
-  const accepted = world.edit(edit);
+  // Refuse a pending handler while its draft is still provisional.
+  const accepted = world.edit((draft) => {
+    attempt(edit, () => completed(edit(draft)));
+  });
   if (!accepted.accepted) return { kind: "refused", input, outcome: accepted };
   if (name !== undefined) {
     try {
@@ -134,13 +144,16 @@ export function installArgumentAction<W extends symbol, A>(
     return Object.freeze({
       contract,
       name,
-      available,
+      available: availability(available),
       effect,
       edit: edit.bind(next),
     });
   };
   return draft.install(
-    { id: Symbol(action.name), initial: capture(action) },
+    {
+      id: Symbol(action.name),
+      initial: attempt(action, () => capture(action)),
+    },
     capture,
   );
 }

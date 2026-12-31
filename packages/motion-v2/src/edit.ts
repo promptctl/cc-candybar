@@ -1,3 +1,4 @@
+import { completed } from "./operation.js";
 import { prepareFrontier, type Resumed } from "./frontier.js";
 import type { Seed } from "./continuation.js";
 import type { Due } from "./work.js";
@@ -192,7 +193,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       active = false;
     }
     return resources.prepare(target, () => {
-      if (!returned) {
+      if (!Array.isArray(returned)) {
+        completed(returned);
         added?.closeNames();
         return { outputs: undefined, cause: undefined } as const;
       }
