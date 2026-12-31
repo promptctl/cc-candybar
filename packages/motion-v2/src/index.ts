@@ -195,6 +195,13 @@ export {
   type DirectionalSource,
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
+export {
+  incidentLight,
+  type Aperture,
+  type IncidentLight,
+  type IncidentPath,
+  type Lamp,
+} from "./incident-light.js";
 export { reflectAt } from "./reflection.js";
 export { transmit } from "./transmission.js";
 export {
