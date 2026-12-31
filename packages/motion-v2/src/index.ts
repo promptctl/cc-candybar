@@ -212,7 +212,7 @@ export {
   type Lamp,
 } from "./incident-light.js";
 export { projectIrradiance, sumIrradiance } from "./irradiance.js";
-export { reflectAt } from "./reflection.js";
+export { reflectAt, reflectBand, type ReceivedBeam } from "./reflection.js";
 export { transmit } from "./transmission.js";
 export {
   placedVectorField,

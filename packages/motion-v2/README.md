@@ -1161,6 +1161,24 @@ The two 1 cm strips of the punched pane take (8, 8, 8) W/m² to (8, 4, 2)
 and then (8, 2, .5). Hiding a brass blade in one camera leaves the meter
 dark. Removing it from the optical path restores the filtered reading.
 
+## Follow reflected light on moving ink
+
+Pass a material normal, the coating's relative index and the received
+beams for **one band** to `reflectBand`. Each beam names a source and
+an aperture (use `undefined` for parallel light). Supply beam-normal
+irradiance after filtering. The operation projects once, evaluates the
+coating separately for each direction and adds the reflected contributions.
+An empty selection has no reading. A selected dark beam has a reading
+of zero with its source attached.
+
+The [coupon](example/ink-coupon.ts) measures 0.676747 W/m² for two
+8 W/m² beams at 0° and 60° on index-1.5 ink. One normal 16 W/m² beam
+gives 0.64 W/m². The [press](example/rapier-ink.ts) follows an original
+mark through a real split. Resolve its surviving face through the plate's
+division and look up that material in the accepted shares. Mount the normal
+on that share's body. Even at the same point, a fresh cut wall and an
+inherited printed face can have different coatings.
+
 ## Trigger a lamp from a solved contact
 
 In [the pulse example](example/rapier-pulse-light.ts) a sliding lamp strikes

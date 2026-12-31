@@ -1,6 +1,7 @@
 import { components, rootRatio, squaredLength } from "./binary.js";
 import { captureQuantity, type Quantity } from "./description.js";
-import { projectIrradiance } from "./irradiance.js";
+import { projectIrradiance, sumIrradiance } from "./irradiance.js";
+import { bearingCosine, readBearing, type Bearing } from "./source.js";
 
 // For a lower index, the sign of c² + n² − 1 decides whether a ray
 // refracts. Rounding the squares of .6 and .8 first loses the distinction.
@@ -51,5 +52,55 @@ export function reflectAt(
       unit: "W/m²",
       value: incident.value * reflectance,
     }),
+  });
+}
+
+/** One path after transmission, before projection onto the receiving face. */
+export interface ReceivedBeam {
+  readonly source: symbol;
+  /** Parallel light has no finite aperture. */
+  readonly aperture: symbol | undefined;
+  readonly towardSource: Bearing;
+  readonly normal: Quantity<"W/m²">;
+}
+
+/** One band at one material mark. Empty selection has no reading. */
+export function reflectBand(
+  face: Bearing,
+  relativeIndex: number,
+  beams: Iterable<ReceivedBeam>,
+) {
+  const normal = readBearing(face);
+  const selected = new Map<symbol, Set<symbol | undefined>>();
+  const contributions = [];
+  for (const beam of beams) {
+    const { source, aperture } = beam;
+    if (
+      typeof source !== "symbol" ||
+      (aperture !== undefined && typeof aperture !== "symbol")
+    )
+      throw TypeError("expected a light path identity");
+    let paths = selected.get(source);
+    if (!paths) selected.set(source, (paths = new Set()));
+    if (paths.has(aperture)) throw RangeError("repeated light path");
+    paths.add(aperture);
+    const towardSource = Object.freeze(readBearing(beam.towardSource));
+    const entry = captureQuantity(beam.normal);
+    const cosine = bearingCosine(normal, towardSource);
+    contributions.push(
+      Object.freeze({
+        source,
+        aperture,
+        towardSource,
+        normal: entry,
+        cosine,
+        ...reflectAt(entry, cosine, relativeIndex),
+      }),
+    );
+  }
+  if (!contributions.length) return;
+  return Object.freeze({
+    contributions: Object.freeze(contributions),
+    reflected: sumIrradiance(contributions.map((c) => c.reflected)),
   });
 }
