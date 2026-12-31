@@ -16,6 +16,9 @@ export interface Refitted<Ink> {
   readonly request: symbol | undefined;
   readonly placements: ReadonlyArray<Placement<Ink>>;
 }
+export interface PendingRefit<Ink> extends Refitted<Ink> {
+  readonly request: symbol;
+}
 export type FitResult<Ink> =
   | { readonly kind: "stale" }
   | {
@@ -29,7 +32,7 @@ export function emptyFit<Ink>(): Refitted<Ink> {
 }
 
 /** Begin work without replacing the last complete display. */
-export function beginRefit<Ink>(prior: Refitted<Ink>): Refitted<Ink> {
+export function beginRefit<Ink>(prior: Refitted<Ink>): PendingRefit<Ink> {
   return Object.freeze({
     request: Symbol("fit request"),
     placements: prior.placements,

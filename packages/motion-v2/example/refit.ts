@@ -72,9 +72,7 @@ const grid: CellGrid = {
   baseline: 12,
   cells: (c) => (c.text === "界" ? 2 : 1),
 };
-let fits = 0;
 function textItems(g: CellGrid, face: TerminalFont): FitItem<PlacedCluster>[] {
-  fits++;
   const layout = fitCells(" e\u0301AA界", spans, g, face);
   return layout.clusters.map((ink, i) => ({
     source: ids[i]!,
@@ -88,7 +86,7 @@ const fitRef = result(
 function begin() {
   const next = beginRefit(result(world.read(fitRef)));
   result(world.set(fitRef, next));
-  return next.request!;
+  return next.request;
 }
 function finish(request: symbol, items: Iterable<FitItem<PlacedCluster>>) {
   const next = finishRefit(
@@ -278,7 +276,7 @@ result(
       destination,
       (n: number) => {
         const started = beginRefit(emptyFit<typeof plate>());
-        const fit = finishRefit(started, started.request!, icons(n), (v) => v);
+        const fit = finishRefit(started, started.request, icons(n), (v) => v);
         if (fit.kind !== "fitted") throw Error("icon fit");
         return fit.fit.placements.find((p) => p.source === iconA)!.destination
           .x;
