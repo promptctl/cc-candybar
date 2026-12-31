@@ -1,3 +1,9 @@
+## [1.429.0](https://github.com/promptctl/cc-candybar/compare/v1.428.0...v1.429.0) (2026-12-31)
+
+### Features
+
+* **motion:** measure transmission through glass ([#1417](https://github.com/promptctl/cc-candybar/issues/1417)) ([dd74be7](https://github.com/promptctl/cc-candybar/commit/dd74be74aa5fb1f7ca43a8a94517c982177c8339))
+
 ## [1.428.0](https://github.com/promptctl/cc-candybar/compare/v1.427.0...v1.428.0) (2026-12-30)
 
 ### Features
