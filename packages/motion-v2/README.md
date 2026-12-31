@@ -2788,3 +2788,25 @@ if (counter.accepted) {
 
 See `example/action-life.ts` for retirement, key reuse, accessible activation
 and an external failure after acceptance.
+
+### Recover output after display loss
+
+Share a `displayDevice` across the surfaces that use the same backend.
+Concurrent `open` calls share acquisition. Each backend factory registers
+its resources with `defer` as it acquires them. Both callers receive the
+original cause if device acquisition fails. A surface failure ends its own
+output. Device loss ends every output from that acquisition. Report either
+loss through the corresponding factory's `lose`.
+
+Call `present` on a surface to prepare a captured picture and supply its
+native submission. The submission settles after the backend's last use.
+Until it presents successfully, `read` and `pick` use the last completed
+picture. When a surface ends, its hits expire immediately. Resources are
+released once its work settles. The `ended` result carries the cause of
+any loss. Reopen a surface and sample the current accepted reading for
+the new picture. A queued callback tied to a retired surface cannot
+produce a new submission.
+
+The installed test runs `example/display-recovery.ts` with one world and
+two independent worlds, both disposal orders, and a deterministic host
+clock for a delayed output handoff.
