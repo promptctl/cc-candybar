@@ -2,6 +2,7 @@ import {
   common,
   components,
   cross,
+  fraction,
   gcd,
   ratio,
   type Ratio,
@@ -22,6 +23,14 @@ type Place = Point<unknown> & {
 function retained(p: Place, x = p.x, y = p.y) {
   const data = p[precise];
   return data && x === data.x && y === data.y ? data : undefined;
+}
+// [LAW:locality-or-seam] One-axis consumers need neither the other coordinate
+// nor knowledge of how a constructed position stores its precision.
+export function abscissa(p: Place): Ratio {
+  const x = p.x;
+  if (!Number.isFinite(x)) throw RangeError("non-finite coordinate");
+  const data = p[precise];
+  return data && x === data.x ? [data.value[0], data.value[2]] : fraction(x);
 }
 // [LAW:one-source-of-truth] A constructed point may have no exact binary
 // coordinates. Keep the common denominator on that immutable value so a
