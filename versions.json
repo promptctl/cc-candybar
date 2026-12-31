@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1452",
+      "ref": "refs/pull/1452/merge",
+      "sha": "9931212369d53dd8b96f5d94394f7ceefd17b48d",
+      "timestamp": "2026-12-31T14:03:12.515Z",
+      "commits": [
+        {
+          "sha": "9931212369d53dd8b96f5d94394f7ceefd17b48d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T13:51:42Z",
+          "message": "Merge 569b38c2646c639d92a87d4c556c6cda9a2d6572 into ef672b24f3b00660ed92f519609851b568f8aaf3\n"
+        },
+        {
+          "sha": "569b38c2646c639d92a87d4c556c6cda9a2d6572",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:51:39-07:00",
+          "message": "Merge branch 'main' into codex/shared-webkit-bar"
+        },
+        {
+          "sha": "041aa458e13b839d96ee455de1f52ffc66376a60",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:41:04-07:00",
+          "message": "fix(panel): keep a recoiling control live while it returns to rest\n"
+        },
+        {
+          "sha": "b3ada589ad65993ec63b3b272dc697f16c9bb94c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:38:15-07:00",
+          "message": "Merge branch 'main' into codex/shared-webkit-bar"
+        },
+        {
+          "sha": "f8039c1591779dd11489bbb41d609c62100198f5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:37:36-07:00",
+          "message": "fix(web): keep controls with the frame that presents them\n\nWait for xterm paint on both surfaces, give Inspect immediate ownership of presses and route Escape to the active dialog. Keep the current hit map until changed pixels draw and avoid unnecessary scroll paints.\n"
+        },
+        {
+          "sha": "ad2f8110f3432680a465ca702dbd8716c1743c25",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:31:48-07:00",
+          "message": "fix(web): use the production WebKit bar in the live demo\n\nShare the fitted panel view and production panel lifecycle across the native window, the guide and the interactive workspace. Reserve the active rows through Shatter, keep controls on their presented frame and use xterm for terminal output. Retire the guide’s extra painters.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1451",
       "ref": "refs/pull/1451/merge",
       "sha": "f1e6882df96e9cb29fe3eaa4e6d9831db93638eb",
@@ -590,49 +640,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:40:19-07:00",
           "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1452",
-      "ref": "refs/pull/1452/merge",
-      "sha": "359d442520348a0394ea27c5dce8e5d2e8f95104",
-      "timestamp": "2026-12-31T13:52:48.926Z",
-      "commits": [
-        {
-          "sha": "359d442520348a0394ea27c5dce8e5d2e8f95104",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T13:41:32Z",
-          "message": "Merge 041aa458e13b839d96ee455de1f52ffc66376a60 into 586ea1fa1e32c49f133ad4bfa3e56458010d302c\n"
-        },
-        {
-          "sha": "041aa458e13b839d96ee455de1f52ffc66376a60",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:41:04-07:00",
-          "message": "fix(panel): keep a recoiling control live while it returns to rest\n"
-        },
-        {
-          "sha": "b3ada589ad65993ec63b3b272dc697f16c9bb94c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:38:15-07:00",
-          "message": "Merge branch 'main' into codex/shared-webkit-bar"
-        },
-        {
-          "sha": "f8039c1591779dd11489bbb41d609c62100198f5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:37:36-07:00",
-          "message": "fix(web): keep controls with the frame that presents them\n\nWait for xterm paint on both surfaces, give Inspect immediate ownership of presses and route Escape to the active dialog. Keep the current hit map until changed pixels draw and avoid unnecessary scroll paints.\n"
-        },
-        {
-          "sha": "ad2f8110f3432680a465ca702dbd8716c1743c25",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:31:48-07:00",
-          "message": "fix(web): use the production WebKit bar in the live demo\n\nShare the fitted panel view and production panel lifecycle across the native window, the guide and the interactive workspace. Reserve the active rows through Shatter, keep controls on their presented frame and use xterm for terminal output. Retire the guide’s extra painters.\n"
         }
       ]
     },
