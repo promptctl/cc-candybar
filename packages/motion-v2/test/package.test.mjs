@@ -84,7 +84,10 @@ test("a clean consumer can load the package and use its public types", (t) => {
   });
   writeFileSync(
     join(extension, "api.ts"),
-    'export {whole, portion, accepted, acceleratedFlight, ballistic} from "@promptctl/candymotion";',
+    `export {
+  whole, portion, accepted, acceleratedFlight, ballistic,
+  createWorld, actionHost, installAction,
+} from "@promptctl/candymotion";`,
   );
   // A downstream library must be able to publish its world’s inferred type.
   writeFileSync(
@@ -121,7 +124,57 @@ if(result(grains.read(flight)).velocity(grain)?.xPerSecond!==.01)
 result(grains.dispose());
 `,
   );
-  files.push("consumer.ts");
+  writeFileSync(
+    join(cwd, "action-copies.ts"),
+    `import { createWorld, actionHost, installAction, type Edit, type LiveAction } from "@promptctl/candymotion";
+import * as extension from "./extension/api.js";
+import { result } from "./example/result.js";
+if (createWorld === extension.createWorld) throw Error("expected independent packages");
+for (const [makeWorld, install, makeHost] of [
+  [createWorld, extension.installAction, extension.actionHost],
+  [extension.createWorld, installAction, actionHost],
+] as const) {
+  const scope = Symbol("remote command");
+  const world = makeWorld(scope);
+  const stock = result(world.install({ id: Symbol(), initial: 7 }));
+  const reason = Error("out of stock");
+  class Deliver {
+    readonly key = "parcel";
+    readonly name = "Send parcel";
+    readonly available = true;
+    readonly effect = "notify";
+    readonly #remaining = 6;
+    edit(d: Edit<typeof scope>): undefined {
+      d.set(stock, this.#remaining);
+      throw reason;
+    }
+  }
+  const [ref] = result(world.edit(d => [install(d, new Deliver())] as const));
+  const host = makeHost(world, () => { throw Error("unexpected effect"); });
+  const revision = world.revision;
+  host.key("Tab", [ref]);
+  const pressed = host.key("Enter", [ref]);
+  if (pressed?.kind !== "refused" || pressed.outcome.cause !== "provider refused" ||
+      pressed.outcome.error !== reason || host.presentation(ref)?.status !== pressed ||
+      result(world.read(stock)) !== 7 || world.revision !== revision)
+    throw Error("remote command did not return its refusal and roll back");
+
+  const malformed = { ...new Deliver(), edit: new Deliver().edit, available: "false" };
+  // @ts-expect-error Raw callers cannot activate with a malformed availability flag.
+  const refused = world.edit(d => [install(d, malformed)]);
+  if (refused.accepted || refused.cause !== "provider refused" || world.revision !== revision)
+    throw Error("malformed remote action was not refused at admission");
+  const [disabled] = result(world.edit(d => [d.install<LiveAction<typeof scope>>({
+    id: Symbol(), initial: malformed as unknown as LiveAction<typeof scope>,
+  }, value => value)] as const));
+  if (host.focus(disabled) || host.accessibility(disabled).kind !== "unavailable" ||
+      host.presentation(disabled)?.available !== false)
+    throw Error("disabled action appeared available");
+  result(world.dispose());
+}
+`,
+  );
+  files.push("consumer.ts", "action-copies.ts");
   const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
   const browser = [
     "example/assignment-view.ts",
