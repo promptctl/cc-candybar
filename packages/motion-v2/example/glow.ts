@@ -1,0 +1,46 @@
+import { linearRGB, type Aperture } from "@promptctl/candymotion";
+import { point, tick } from "./source-field.js";
+import { closeTo } from "./light-probe.js";
+import { coupon, glow } from "./tip-light.js";
+
+const tips = [
+  { id: Symbol("left"), y: 0, paint: linearRGB(1, 0.5, 0.25) },
+  { id: Symbol("right"), y: 3, paint: linearRGB(1, 0.5, 0.25) },
+] as const;
+
+function lamp(id: symbol, y: number, value: number) {
+  return {
+    id,
+    at: point(1, y),
+    intensity: { unit: "W/sr" as const, value },
+    get decoration(): never {
+      throw Error("meter read appearance");
+    },
+  };
+}
+
+for (const active of tips) {
+  const source = lamp(active.id, active.y, 8);
+  for (const tip of tips) {
+    const selected = tip.id === active.id ? source : undefined;
+    const light = coupon(selected, point(0, tip.y), [1, 0], tick(1));
+    if (tip === active) {
+      if (light?.source !== tip.id || light.incident.value !== 8)
+        throw Error("wrong source");
+      closeTo(light.reflected.value, 0.32, 1e-12);
+    } else if (light !== undefined) throw Error("paint cast light");
+    const pixel = glow(tip.paint, 0, 3);
+    closeTo(pixel.r, 1);
+    closeTo(pixel.g, 0.7353569830524495, 1e-12);
+    closeTo(pixel.b, 0.5370987304831942, 1e-12);
+  }
+}
+const left = tips[0];
+const dark: Aperture = lamp(left.id, left.y, 0);
+const reading = coupon(dark, point(0, left.y), [1, 0], tick(2));
+if (
+  reading?.source !== dark.id ||
+  reading.reflected.value !== 0 ||
+  coupon(undefined, point(0, left.y), [1, 0], tick(2)) !== undefined
+)
+  throw Error("lost selected zero");

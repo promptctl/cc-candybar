@@ -1144,6 +1144,20 @@ contact alive.
 power field. Turning the tip away removes the reading at a fixed position.
 Both examples run without a camera.
 
+## Give a tip a glow or a lamp
+
+[Two tips](example/glow.ts) have identical scene-linear colour. The presenter
+uses that colour to draw a bright centre and a halo. Select an 8 W/sr point
+lamp on one tip and its coated card reflects 0.32 W/m² at 1 m. Swap the
+selection and the reflection moves while the two centres stay the same
+colour. A selected lamp at zero intensity still has a source identity.
+
+In [the strike example](example/rapier-glow.ts) the camera can crop out a
+moving bulb while its card remains lit. An accepted impact switches off
+the bulb. The sign keeps glowing and changing its paint leaves the sleeping
+assembly and the meter alone. Run both installed examples with
+`npm --prefix packages/motion-v2 test` from the repository root.
+
 ## Measure reflection from a coated spot
 
 `reflectAt` takes beam-normal irradiance, the signed sourceward cosine,
