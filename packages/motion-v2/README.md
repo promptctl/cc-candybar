@@ -216,6 +216,52 @@ const wrongUnit: AppliedLoad<Choice> = { ...hit, target: { id: a, accepts: "N" }
 const wrongFrame: AppliedLoad<Choice> = { ...hit, target: { id: b, accepts: "N s" } };
 ```
 
+## Project a mark and find the face under it
+
+Give each view its own symbol. Its eye looks along +z in world metres,
+with +x to the right and +y up. Backing pixels start at the upper left
+and increase downwards. The right and bottom edges are outside the view.
+Projection clips points at or behind the eye. A pixel gives a ray, so
+you also need a surface to recover a mark.
+
+```ts
+import { perspective, Region, type Point, type Quantity, type SpatialPlane } from "@promptctl/candymotion";
+
+const windowId = Symbol("overview"), stock = Symbol("sign");
+const px = (value: number): Quantity<"px"> => ({ value, unit: "px" });
+const camera = perspective(windowId, [0, 0, 0], {
+  width: px(200), height: px(120), focalLength: px(100),
+});
+const pixel = camera.project([1, .5, 4]);
+if (!pixel || pixel.x !== 125 || pixel.y !== 47.5) throw Error("projection");
+const line = camera.ray(pixel)!;
+const plane: SpatialPlane<typeof stock> = {
+  frame: stock, origin: [0, 0, 4], u: [2, 0, 0], v: [1, 1, 0],
+};
+const mark = line.intersect(plane);
+if (!mark || mark.local.x !== .25 || mark.local.y !== .5) throw Error("ruler");
+
+const at = (x: number, y: number): Point<typeof stock> => ({ frame: stock, x, y });
+const region = new Region(stock, [[at(0,0), at(1,0), at(1,1), at(0,1)]]);
+const front = Symbol("printed side");
+const result = line.frontmost([{
+  plane, region, face: { representation: stock, domain: "face", id: front },
+}]);
+if (result.kind !== "unique" || result.value.face.id !== front) throw Error("face");
+```
+
+The two plane vectors give the world displacement for a unit step in
+each local direction. They can have different lengths and need not be
+perpendicular. `intersect` measures an unbounded plane. Parallel rays
+and intersections behind the eye give no point. Depth is measured
+along +z from the eye in metres.
+
+`frontmost` checks the supplied regions at the exact local intersections.
+Walls count and holes let a ray through. Read the nearest surface point,
+all equally near choices, or a missing result. Submission order gives
+no priority. See `example/perspective.ts` for two cameras, a turning sign,
+a shared depth and a provider that reuses its row.
+
 ## Bind a property to geometry
 
 A corner describes one use of a point by a face. Here two faces share a point
