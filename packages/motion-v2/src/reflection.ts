@@ -1,5 +1,6 @@
 import { components, rootRatio, squaredLength } from "./binary.js";
-import { captureQuantity, inUnit, type Quantity } from "./description.js";
+import { captureQuantity, type Quantity } from "./description.js";
+import { projectIrradiance } from "./irradiance.js";
 
 // For a lower index, the sign of c² + n² − 1 decides whether a ray
 // refracts. Rounding the squares of .6 and .8 first loses the distinction.
@@ -38,19 +39,17 @@ export function reflectAt(
   signedTowardSourceCosine: number,
   relativeIndex: number,
 ) {
-  const intensity = inUnit("W/m²", beam);
-  if (intensity < 0) throw RangeError("expected non-negative irradiance");
-  const cosine = signedTowardSourceCosine;
-  if (!Number.isFinite(cosine) || Math.abs(cosine) > 1)
-    throw RangeError("expected a cosine between -1 and 1");
+  const incident = projectIrradiance(beam, signedTowardSourceCosine);
   if (!Number.isFinite(relativeIndex) || relativeIndex <= 0)
     throw RangeError("expected a positive finite relative index");
 
-  const incident = cosine > 0 ? intensity * cosine : 0;
-  const reflectance = unpolarized(cosine, relativeIndex);
+  const reflectance = unpolarized(signedTowardSourceCosine, relativeIndex);
   return Object.freeze({
-    incident: captureQuantity({ unit: "W/m²", value: incident }),
+    incident,
     reflectance,
-    reflected: captureQuantity({ unit: "W/m²", value: incident * reflectance }),
+    reflected: captureQuantity({
+      unit: "W/m²",
+      value: incident.value * reflectance,
+    }),
   });
 }

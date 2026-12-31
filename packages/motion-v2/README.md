@@ -1062,6 +1062,40 @@ retirement. Retiring the receiving assembly cancels its pending host timer,
 and the independent field meter continues to publish readings.
 Run the installed proof with `npm --prefix packages/motion-v2 test`.
 
+## Measure a lamp at a world point
+
+`incidentLight` samples one spectral band. A point carries intensity in W/sr.
+A strip declares two or more named apertures, each with its own share of
+that intensity. A distant parallel beam takes its direction of travel
+and normal irradiance in W/m².
+
+```ts
+import {
+  bearingCosine, incidentLight, projectIrradiance, sampleField,
+} from "@promptctl/candymotion";
+
+const sun = incidentLight({
+  kind: "parallel", id: Symbol("daylight"), direction: [1, 0],
+  normal: { unit: "W/m²", value: 8 },
+});
+const reading = sampleField(sun, { frame: "world", x: 1, y: 0 },
+  { unit: "simulation tick", value: 5 });
+const meter = reading.paths.reduce((sum, path) => {
+  const cosine = bearingCosine([-1, 0], path.towardSource);
+  return sum + projectIrradiance(path.normal, cosine).value;
+}, 0);
+if (meter !== 8) throw Error("unexpected meter reading");
+```
+
+The reading keeps its source, world point and tick. Each finite path
+retains its origin and aperture identity. For a point, the aperture is
+the source itself. Sampling at an aperture's own origin is singular.
+The bearing points back toward the source. `projectIrradiance` gives
+the power per unit area on the meter, zero on the back. A coated receiver passes the
+original normal irradiance and signed cosine to `reflectAt`, which applies
+the projection once. `example/incident-light.ts` turns a meter to isolate
+each end of a strip and repeats the readings with packed storage.
+
 ## Measure reflection from a coated spot
 
 `reflectAt` takes beam-normal irradiance, the signed sourceward cosine,
