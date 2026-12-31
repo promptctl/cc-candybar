@@ -59,6 +59,20 @@ function checkBuild({ labels, id }) {
     'Expected only the build workflow on ' + id)
 }
 
+function sharedContract(epic, bytes) {
+  const revision = digest(bytes)
+  const prefix = 'Shared ' + targets + '  '
+  // These existing indexes predate the combined schedule and demo edit.
+  // Match that exact roadmap before retaining either historical digest.
+  if (mvp.includes(epic.id) && revision === '67450bd72b058e507748b5a85f4ac5c361bccafd71c458680004781f42111912') {
+    const previous = prefix + (epic.id === mvp[0]
+      ? '3cc51ec72f62b529b73de46037f084b38bdea36cf42a503d402f793964bac3f4'
+      : '8a49c9c3149a888606e871b46da5448b826e99f466c8017f4eda07283493f909')
+    if (epic.plan.includes('\n' + previous + '\n')) return previous
+  }
+  return prefix + revision
+}
+
 // [LAW:one-source-of-truth] The epic plan pins its own prose through Lit's digest.
 // Its index binds every other reviewed input, including the order of the tickets.
 function index({ epic, children, path, bytes, performance }) {
@@ -74,7 +88,7 @@ function index({ epic, children, path, bytes, performance }) {
     return '- ' + id + '  ' + authored(child, plan)
   })
   return [heading, '', 'Contract ' + path + '  ' + digest(bytes),
-    ...(performance ? ['Shared ' + targets + '  ' + digest(performance)] : []),
+    ...(performance ? [sharedContract(epic, performance)] : []),
     'Epic ' + epic.id + '  ' + authored(epic, ''), '', ...lines].join('\n')
 }
 

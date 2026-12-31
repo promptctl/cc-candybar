@@ -14,7 +14,7 @@ Use the previous implementation only during migration for a named behavioral que
 
 ## Lit evidence
 
-Run the repository’s `lit-workflow` skill for the current phase. Lit dependencies keep later epics off the ready list. Lit workflows print instructions. The commands below fail on missing or out-of-order evidence. A failed check stops the workflow. Raw Lit commands can bypass guidance. Reviewers still need to inspect the evidence and confirm Brandon’s decision.
+Run the repository’s `lit-workflow` skill for the current phase. Lit dependencies keep consumers off the ready list until their required capabilities ship. Lit workflows print instructions. The commands below fail on missing or out-of-order evidence. A failed check stops the workflow. Raw Lit commands can bypass guidance. Reviewers still need to inspect the evidence and confirm Brandon’s decision.
 
 **Specification.** Run `node scripts/check-motion.mjs` to check role and scenario coverage and compile the public examples without emitting code. It prints a revision covering the core design, model, participation, authoring examples and conformance. Record the following first lines in separate comments on `candybar-motion-contracts-21t5` using `lit comment add` with `--body-file -`. Substitute the actual revision and evidence. The comment body can carry further detail.
 
