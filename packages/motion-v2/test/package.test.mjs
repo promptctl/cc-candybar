@@ -158,6 +158,9 @@ result(grains.dispose());
     cwd,
     input: `import "./example/action-life.js";
 import "./example/recycled-queue.js";
+import "./example/presented-ink.js";
+import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
+console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates() }));
 import "./example/terminal-cells.js";
 import "./example/refit.js";
 import "./example/displayed-input.js";
