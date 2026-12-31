@@ -82,6 +82,7 @@ export { signedDistance, nearest, type Nearest } from "./rim.js";
 export {
   firstExit,
   materialSpans,
+  orderAlong,
   type MaterialExit,
   type MaterialSpan,
   type SpanEnd,
