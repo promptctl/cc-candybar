@@ -194,6 +194,14 @@ check(
   areas(requireValue(fracturePlate(pane, at(2, 1), through(1, 1)))) === "4,4",
   "rotated strike",
 );
+class CrossLayout {
+  static readonly kind = "cross";
+  static readonly direction = [1, 0] as const;
+}
+check(
+  areas(requireValue(fracturePlate(pane, at(1, 1), CrossLayout))) === "1,1,3,3",
+  "layout fields can be supplied by a callable provider",
+);
 const punched = new Region(stock, [
   rectangle(0, 0, 4, 2).reverse(),
   rectangle(2, 0.75, 1, 0.5),
@@ -279,6 +287,37 @@ check(
   owner(forkCross, at(3.5, 1.5)) === owner(forkCross, at(3.5, 2.5)),
   "radial rays leave the distant arm intact",
 );
+const notch = new Region(stock, [
+  [at(0, 0), at(6, 0), at(6, 4), at(4, 4), at(3, 2), at(2, 4), at(0, 4)],
+]);
+function coversCount(
+  division: Division<typeof stock>,
+  point: Point<typeof stock>,
+) {
+  return division.parts.filter(({ region }) => {
+    const where = locate(region, point);
+    return where === "boundary" || where === "material";
+  }).length;
+}
+for (const mark of [at(1, 2), at(3, 2)]) {
+  const tangent = requireValue(fracturePlate(notch, mark, through(1, 0)));
+  check(areas(tangent) === "5,5,12", "a tangent vertex separates three pieces");
+  check(tangent.seams.length === 2, "a through seam splits at the rim contact");
+  check(coversCount(tangent, at(3, 2)) === 3, "three pieces own the contact");
+}
+check(
+  areas(requireValue(fracturePlate(notch, at(1, 2), cross(1, 0)))) ===
+    "2,2,3,5,10",
+  "cross rays retain intermediate rim contacts",
+);
+const angled = new Region(stock, [[at(0, 0), at(4, 3), at(-1, 5.5)]]);
+const angledDefault = requireValue(fracturePlate(angled, at(2, 1.5)));
+for (const p of [at(0.5, 3.5), at(-1, 5.5)])
+  check(coversCount(angledDefault, p) === 2, "exact inward perpendicular");
+const triangle = new Region(stock, [[at(0, 0), at(5, 0), at(4, 3)]]);
+const bisected = requireValue(fracturePlate(triangle, at(0, 0)));
+for (const p of [at(3, 1), at(4.5, 1.5)])
+  check(coversCount(bisected, p) === 2, "exact equal-sided corner bisector");
 const star = requireValue(fracturePlate(pane, at(1, 1), cross(1, 0)));
 check(areas(star) === "1,1,3,3", "four-ray areas");
 check(star.seams.length === 4, "one identity per unique ray");
@@ -355,6 +394,59 @@ check(
 
 const front = { domain: "face" as const, representation: stock, id: Symbol() };
 const print = Symbol("print");
+const borrowed: Array<{ frame: typeof stock; x: number; y: number }> = [];
+class BorrowedRegion extends Region<typeof stock> {
+  override get contours() {
+    return super.contours.map((loop) =>
+      loop.map((point) => {
+        const copy = { ...point };
+        borrowed.push(copy);
+        return copy;
+      }),
+    );
+  }
+}
+const borrowedPane = new BorrowedRegion(stock, [rectangle(0, 0, 4, 2)]);
+const borrowedCuts = [
+  requireValue(fracturePlate(borrowedPane, at(2, 1), through(2, 1))),
+  requireValue(fracturePlate(borrowedPane, at(0, 0))),
+  dividePlate(borrowedPane, at(0, 0), at(4, 2)),
+  dividePlate(borrowedPane, at(0, 0), at(3, 1)),
+];
+let reused = 0;
+for (const point of borrowed)
+  if (point.x === 0 && point.y === 0 && Reflect.set(point, "x", 2.5)) reused++;
+check(reused > 0, "the provider reused its original coordinate buffers");
+for (const division of borrowedCuts) {
+  const ink = mapCut(front, print, division.parts);
+  const owners = ink.survivors({ face: front, local: at(0, 0) });
+  check(
+    owners.kind === "shared" && owners.choices.length === 2,
+    "owned endpoint survives provider reuse",
+  );
+  for (const choice of owners.choices) {
+    const source = ink.sourceAt(choice);
+    check(
+      !!source &&
+        source !== "new surface" &&
+        sameSurfacePoint(source, { face: front, local: at(0, 0) }),
+      "owned endpoints retain their source correspondence",
+    );
+  }
+  check(
+    division.seams.some(
+      ({ start, end }) =>
+        (start.x === 0 && start.y === 0) || (end.x === 0 && end.y === 0),
+    ),
+    "published seam retains its endpoint",
+  );
+}
+const obliqueInk = mapCut(front, print, borrowedCuts[3]!.parts);
+const exactMark = obliqueInk.survivors({ face: front, local: at(3, 1) });
+check(
+  exactMark.kind === "shared" && exactMark.choices.length === 2,
+  "owned intersections retain exact non-binary coordinates",
+);
 // The strike may be on the rim or in the interior. Neither the caller's
 // original point nor either published wall view may move the partition.
 for (const y of [0, 1]) {

@@ -3,9 +3,14 @@ import { regionId, type RegionId } from "./bonds.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { onWall, order, pointKey } from "./planar.js";
-import { captureDirection, materialBoundary } from "./ray-exit.js";
 import {
-  boundaryNormal,
+  captureDirection,
+  directionVector,
+  materialTrace,
+  type ExactDirection,
+} from "./ray-exit.js";
+import {
+  inwardDirection,
   locate,
   rimAt,
   type Region,
@@ -30,7 +35,10 @@ export interface FractureLayout {
 // explicit layout always supplies both a recognized pattern and a direction.
 function captureLayout(layout: FractureLayout | undefined) {
   if (layout === undefined) return undefined;
-  if (!layout || typeof layout !== "object")
+  if (
+    layout === null ||
+    (typeof layout !== "object" && typeof layout !== "function")
+  )
     throw RangeError("expected a through or cross fracture");
   const { kind, direction } = layout;
   if (kind !== "through" && kind !== "cross")
@@ -155,23 +163,6 @@ export class Division<S extends symbol = symbol> {
     const mark = capturePoint(source.representation, at);
     const where = locate(source, mark);
     if (where === "exterior" || where === "void") return undefined;
-    let axis = pattern?.direction;
-    if (!pattern && where === "boundary") {
-      const normal = boundaryNormal(source, mark);
-      if (normal.kind === "missing") throw RangeError("missing strike rim");
-      const normals =
-        normal.kind === "unique" ? [normal.value] : normal.choices;
-      let x = 0,
-        y = 0;
-      for (const n of normals) {
-        x -= n.x;
-        y -= n.y;
-      }
-      axis = [x, y];
-    }
-    const [x, y] = axis ?? [0, 1];
-    const forward = materialBoundary(source, mark, [x, y]);
-    const backward = materialBoundary(source, mark, [-x, -y]);
     const origin: SeamEnd<S> = {
       point: mark,
       edges: where === "boundary" ? Array.from(rimAt(source, mark)) : [],
@@ -180,26 +171,38 @@ export class Division<S extends symbol = symbol> {
       point,
       edges: point.edges,
     });
-    let seams: Array<Seam<S>>;
-    if (pattern?.kind === "cross") {
-      const left = materialBoundary(source, mark, [-y, x]);
-      const right = materialBoundary(source, mark, [y, -x]);
-      seams = [forward, left, backward, right].flatMap((end) =>
-        end ? [{ start: origin, end: endpoint(end) }] : [],
-      );
-    } else {
-      if (!forward && !backward) return undefined;
-      seams = [
-        {
-          start: backward ? endpoint(backward) : origin,
-          end: forward ? endpoint(forward) : origin,
-        },
-      ];
+    const axis = pattern
+      ? directionVector(pattern.direction)
+      : where === "boundary"
+        ? inwardDirection(origin.edges)
+        : ([0n, 1n] as const);
+    if (!axis) throw RangeError("missing strike rim");
+    const [x, y] = axis;
+    const trace = (direction: ExactDirection) =>
+      materialTrace(source, mark, direction).map(endpoint);
+    const seams: Array<Seam<S>> = [];
+    const guides: Array<RimEdge<S>> = [];
+    function chain(points: ReadonlyArray<SeamEnd<S>>) {
+      if (points.length < 2) return;
+      guides.push({ start: points[0]!.point, end: points.at(-1)!.point });
+      for (let i = 1; i < points.length; i++)
+        seams.push({ start: points[i - 1]!, end: points[i]! });
     }
-    const guides = seams.map(({ start, end }) => ({
-      start: start.point,
-      end: end.point,
-    }));
+    if (pattern?.kind === "cross") {
+      for (const direction of [axis, [-y, x], [-x, -y], [y, -x]] as const)
+        chain([origin, ...trace(direction)]);
+    } else {
+      const forward = trace(axis),
+        backward = trace([-x, -y]);
+      if (!forward.length && !backward.length) return undefined;
+      chain([
+        ...backward.reverse(),
+        ...(where === "boundary" || !forward.length || !backward.length
+          ? [origin]
+          : []),
+        ...forward,
+      ]);
+    }
     const parts = partitionSeams(source, seams);
     return parts && new Division(source, parts, guides);
   }

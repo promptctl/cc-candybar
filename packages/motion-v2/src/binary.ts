@@ -90,6 +90,18 @@ function integerRoot(squared: bigint) {
   return q;
 }
 
+/** Return the integer square root when it is exact, at any scale. */
+export function exactSquareRoot(n: bigint): bigint | undefined {
+  if (n < 0n) return undefined;
+  if (n < 2n) return n;
+  let root = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
+  while (true) {
+    const next = (root + n / root) >> 1n;
+    if (next >= root) return root * root === n ? root : undefined;
+    root = next;
+  }
+}
+
 export function ratio(n: bigint, d: bigint) {
   return n < 0n ? -rounded(-n, d, 1) : rounded(n, d, 1);
 }

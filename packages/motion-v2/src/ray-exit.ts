@@ -26,6 +26,7 @@ import {
 
 type Parameter = Ratio;
 type Direction = readonly [x: number, y: number];
+export type ExactDirection = readonly [x: bigint, y: bigint];
 
 /** Compare projected world positions in the direction from source to receiver. */
 export function orderAlong(from: Point<"world">, to: Point<"world">) {
@@ -94,9 +95,14 @@ export function captureDirection(direction: Direction): Direction {
 }
 
 function directedLine<S extends symbol>(from: Point<S>, direction: Direction) {
+  const [dx, dy] = directionVector(direction);
+  return line(from, dx, dy);
+}
+
+export function directionVector(direction: Direction): ExactDirection {
   const [x, y] = captureDirection(direction);
   const [dx, dy] = components(x, y);
-  return line(from, dx, dy);
+  return [dx, dy];
 }
 
 interface Event<S extends symbol> {
@@ -186,23 +192,25 @@ function boundary<S extends symbol>(
   ]);
 }
 
-// [LAW:one-source-of-truth] A strike can start on the rim. Follow only
-// material immediately adjacent to it, stopping before a gap or a rim run.
-export function materialBoundary<S extends symbol>(
+// [LAW:one-source-of-truth] Follow connected material and retain every rim
+// contact, including a tangent vertex. A gap or a rim run ends the ray.
+export function materialTrace<S extends symbol>(
   region: Region<S>,
   from: Point<NoInfer<S>>,
-  direction: Direction,
-): RimPoint<S> | undefined {
+  [dx, dy]: ExactDirection,
+): ReadonlyArray<RimPoint<S>> {
+  if (!dx && !dy) throw RangeError("expected a nonzero ray direction");
   const start = capturePoint(region.representation, from);
-  const query = directedLine(start, direction);
+  const query = line(start, dx, dy);
+  const contacts: Array<RimPoint<S>> = [];
   for (const interval of intervals(region, query, () => true)) {
     const { right, inside } = interval;
     if (right && !right[0].at[0]) continue;
-    if (!inside) return undefined;
-    if (right && "after" in interval && interval.after !== "material")
-      return boundary(query, right);
+    if (!inside || !right) break;
+    contacts.push(boundary(query, right));
+    if ("after" in interval && interval.after !== "material") break;
   }
-  return undefined;
+  return contacts;
 }
 
 /** First departure from material within the closed reach, in frame units. */

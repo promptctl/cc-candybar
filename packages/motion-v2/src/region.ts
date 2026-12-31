@@ -1,5 +1,14 @@
 import type { Point } from "./description.js";
-import { common, fraction, ratio, rootRatio, squaredLength } from "./binary.js";
+import {
+  common,
+  components,
+  exactSquareRoot,
+  fraction,
+  gcd,
+  ratio,
+  rootRatio,
+  squaredLength,
+} from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
@@ -10,6 +19,7 @@ import {
   order,
   compare,
   coordinates,
+  displacement,
   between,
   onWall,
   rangesApart,
@@ -179,6 +189,44 @@ export function* rimAt<R extends symbol>(
   const point = capturePoint(region.representation, at);
   for (const edge of rimEdges(region))
     if (onWall(edge.start, edge.end, point)) yield edge;
+}
+
+// [LAW:one-source-of-truth] Retain the exact inward perpendicular, or the
+// sum of unit normals at a corner when their lengths have a rational ratio.
+export function inwardDirection<R extends symbol>(
+  edges: ReadonlyArray<RimEdge<R>>,
+) {
+  const normals = edges.map(({ start, end }) => {
+    const [x, y] = displacement(coordinates(start), coordinates(end));
+    return [-y, x] as const;
+  });
+  const [a, b] = normals;
+  if (!a) return undefined;
+  if (!b) return a;
+  const aa = squaredLength(...a),
+    bb = squaredLength(...b);
+  const scale = gcd(aa, bb);
+  const ar = exactSquareRoot(aa / scale),
+    br = exactSquareRoot(bb / scale);
+  if (ar !== undefined && br !== undefined)
+    return [a[0] * br + b[0] * ar, a[1] * br + b[1] * ar] as const;
+
+  // Irrational length ratios need a rounded direction. Near opposing normals,
+  // use the perpendicular difference to avoid cancellation in their sum.
+  const unit = ([x, y]: readonly [bigint, bigint], length: bigint) => {
+    const component = (v: bigint) =>
+      (v < 0n ? -1 : 1) * rootRatio(v * v, length);
+    return [component(x), component(y)] as const;
+  };
+  const u = unit(a, aa),
+    v = unit(b, bb);
+  const dot = a[0] * b[0] + a[1] * b[1];
+  const cross = a[0] * b[1] - a[1] * b[0];
+  const sign = cross < 0n ? -1 : 1;
+  const x = dot < 0n ? -sign * (u[1] - v[1]) : u[0] + v[0];
+  const y = dot < 0n ? sign * (u[0] - v[0]) : u[1] + v[1];
+  const [dx, dy] = components(x, y);
+  return [dx, dy] as const;
 }
 
 export function locate<R extends symbol>(

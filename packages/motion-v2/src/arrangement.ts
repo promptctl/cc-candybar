@@ -1,4 +1,5 @@
 import type { Point } from "./description.js";
+import { capturePoint } from "./geometry.js";
 import {
   compare,
   crossing,
@@ -37,7 +38,10 @@ export function vertices<R extends symbol>() {
     const key = pointKey(point);
     const existing = byPoint.get(key);
     if (existing) return existing;
-    const vertex = { key: byPoint.size, point };
+    const vertex = {
+      key: byPoint.size,
+      point: capturePoint(point.frame, point),
+    };
     byPoint.set(key, vertex);
     return vertex;
   };
@@ -52,17 +56,14 @@ export function arrangeRims<R extends symbol>() {
       region: Region<R>,
       origin: (edge: RimEdge<R>) => O,
     ): ReadonlyArray<Wall<R, O>> {
-      return Array.from(
-        mappedRim(region, (point) => ({ point, vertex: intern(point) })),
-        ({ start, end }) => {
-          const edge = Object.freeze({ start: start.point, end: end.point });
-          return {
-            edge,
-            origin: origin(edge),
-            split: new Set([start.vertex, end.vertex]),
-          };
-        },
-      );
+      return Array.from(mappedRim(region, intern), ({ start, end }) => {
+        const edge = Object.freeze({ start: start.point, end: end.point });
+        return {
+          edge,
+          origin: origin(edge),
+          split: new Set([start, end]),
+        };
+      });
     },
     join<A, B>(left: Wall<R, A>, right: Wall<R, B>): boolean {
       const { start: a, end: b } = left.edge;
