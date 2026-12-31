@@ -537,8 +537,8 @@ async function mount(doc: Document) {
   function bindCanvasInput(canvas: HTMLCanvasElement, camera: CameraName) {
     let selectedBeforeDown: string | undefined;
     canvas.addEventListener("pointerdown", (event) => {
-      syncCanvasSize(canvas, camera);
-      transport.board.submitPicture(camera, true);
+      // [LAW:one-source-of-truth] Resolve pointer hits strictly against the
+      // completed picture currently displayed on this canvas, never a fresh submission.
       selectedBeforeDown = lastScene.selectedRouteId;
       highlightStartedAt = win.performance.now();
       transport.sync(() => {

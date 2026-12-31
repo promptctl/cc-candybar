@@ -171,6 +171,14 @@ test("§14.1 live hold, resize, stripe, refit, surviving vs recycled admission, 
       assert.equal(rearHit.kind, "rear-bay");
       assert.equal(rearHit.activation?.kind, "completed");
 
+      // Pending (uncompleted) picture must not alter hits on the currently displayed picture!
+      const displayedBeforeMove = projectCorner(board, "overview", firstA.routeId, 0, 0);
+      assert.equal(board.advance(2).accepted, true);
+      const pendingPic = board.submitPicture("overview", false);
+      const hitWhilePending = board.pick("overview", displayedBeforeMove);
+      assert.equal(hitWhilePending.kind, "surface");
+      assert.equal(board.completePicture("overview", pendingPic), true);
+
       // Focus first A and hold its corner in BOTH overview (pointer 1) and close-up detail (pointer 2)!
       assert.equal(board.selectRoute(firstA.routeId), true);
       board.submitPicture("detail", true);

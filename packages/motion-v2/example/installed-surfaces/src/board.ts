@@ -667,6 +667,41 @@ export function createFoundryBoard(
   // Build initial text fit / vector emblem and install live actions atomically.
   let lastActivation: string | undefined;
 
+  // [LAW:single-enforcer] One atomic transition releases the carrier's rail pin
+  // and appends its departure entry for keyboard, accessible, and pointer inputs.
+  function applyDispatchEdit(
+    draft: Parameters<LiveAction<WorldScope>["edit"]>[0],
+    runtime: CarrierRuntime<WorldScope>,
+    bay: string,
+    via: string,
+    handlerTag: string,
+  ): undefined {
+    if (runtime.status !== "waiting") return undefined;
+    const frame = unwrap(world.read(rigidState));
+    const pin = frame.connection(runtime.pinKey);
+    if (pin) {
+      draft.set(rigidState, { kind: "release", id: pin.id });
+    }
+    const prev = unwrap(world.read(ledgerState));
+    const entry: DispatchedEntry = Object.freeze({
+      sequence: prev.nextSequence,
+      routeId: runtime.spec.id,
+      key: runtime.spec.key,
+      label: runtime.spec.label.trim(),
+      destination: runtime.spec.destination,
+      bay,
+      tick: world.time.tick.value,
+      revision: world.revision + 1,
+      via,
+      handlerTag,
+    });
+    draft.set(ledgerState, {
+      dispatched: [...prev.dispatched, entry],
+      nextSequence: prev.nextSequence + 1,
+    });
+    return undefined;
+  }
+
   function makeLiveCommand(
     runtime: CarrierRuntime<WorldScope>,
     viaTag = "primary",
@@ -676,32 +711,14 @@ export function createFoundryBoard(
       name: commandProvider.commandName(runtime.spec),
       available: runtime.available && runtime.status === "waiting",
       effect: commandProvider.effectName(runtime.spec),
-      edit(draft) {
-        if (runtime.status !== "waiting") return undefined;
-        const frame = unwrap(world.read(rigidState));
-        const pin = frame.connection(runtime.pinKey);
-        if (pin) {
-          draft.set(rigidState, { kind: "release", id: pin.id });
-        }
-        const prev = unwrap(world.read(ledgerState));
-        const entry: DispatchedEntry = Object.freeze({
-          sequence: prev.nextSequence,
-          routeId: runtime.spec.id,
-          key: runtime.spec.key,
-          label: runtime.spec.label.trim(),
-          destination: runtime.spec.destination,
-          bay: runtime.spec.bay,
-          tick: world.time.tick.value,
-          revision: world.revision + 1,
-          via: viaTag,
-          handlerTag: runtime.handlerTag,
-        });
-        draft.set(ledgerState, {
-          dispatched: [...prev.dispatched, entry],
-          nextSequence: prev.nextSequence + 1,
-        });
-        return undefined;
-      },
+      edit: (draft) =>
+        applyDispatchEdit(
+          draft,
+          runtime,
+          runtime.spec.bay,
+          viaTag,
+          runtime.handlerTag,
+        ),
     };
   }
 
@@ -714,33 +731,32 @@ export function createFoundryBoard(
       name: commandProvider.commandName(runtime.spec),
       available: runtime.available && runtime.status === "waiting",
       effect: commandProvider.effectName(runtime.spec),
-      edit(draft, arg) {
-        if (runtime.status !== "waiting") return undefined;
-        const frame = unwrap(world.read(rigidState));
-        const pin = frame.connection(runtime.pinKey);
-        if (pin) {
-          draft.set(rigidState, { kind: "release", id: pin.id });
-        }
-        const prev = unwrap(world.read(ledgerState));
-        const entry: DispatchedEntry = Object.freeze({
-          sequence: prev.nextSequence,
-          routeId: runtime.spec.id,
-          key: runtime.spec.key,
-          label: runtime.spec.label.trim(),
-          destination: runtime.spec.destination,
-          bay: arg.bay,
-          tick: world.time.tick.value,
-          revision: world.revision + 1,
-          via: "pointer",
-          handlerTag,
-        });
-        draft.set(ledgerState, {
-          dispatched: [...prev.dispatched, entry],
-          nextSequence: prev.nextSequence + 1,
-        });
-        return undefined;
-      },
+      edit: (draft, arg) =>
+        applyDispatchEdit(draft, runtime, arg.bay, "pointer", handlerTag),
     };
+  }
+
+  function syncCarrierActions(
+    runtime: CarrierRuntime<WorldScope>,
+    viaTag?: string,
+  ) {
+    unwrap(
+      world.edit((d) => {
+        d.set(runtime.actionRef, makeLiveCommand(runtime, viaTag));
+        d.set(
+          runtime.argRef,
+          makeArgumentCommand(runtime, runtime.handlerTag),
+        );
+        return undefined;
+      }),
+    );
+  }
+
+  function materialStripe() {
+    return stripePhase(
+      { frame: cardFrame, x: stripeOriginX, y: 0 },
+      { unit: "m", value: 0.25 },
+    );
   }
 
   function fitCarrierInk(runtime: CarrierRuntime<WorldScope>): CellLayout | undefined {
@@ -981,11 +997,7 @@ export function createFoundryBoard(
         c.available = false;
         newlyDispatched = true;
         // Update live action availability to false once dispatched.
-        world.edit((d) => {
-          d.set(c.actionRef, makeLiveCommand(c));
-          d.set(c.argRef, makeArgumentCommand(c, c.handlerTag));
-          return undefined;
-        });
+        syncCarrierActions(c);
       }
     }
     if (newlyDispatched) {
@@ -1122,10 +1134,7 @@ export function createFoundryBoard(
   function read(): FoundryScene {
     const frame = unwrap(world.read(rigidState));
     const ledger = unwrap(world.read(ledgerState));
-    const matStripe = stripePhase(
-      { frame: cardFrame, x: stripeOriginX, y: 0 },
-      { unit: "m", value: 0.25 },
-    );
+    const matStripe = materialStripe();
     const worldStripe = stripePhase(
       { frame: "world", x: stripeOriginX, y: 0 },
       { unit: "m", value: 0.5 },
@@ -1350,10 +1359,7 @@ export function createFoundryBoard(
       }
       selectedRouteId = carrier.spec.id;
       host.focus(carrier.actionRef);
-      const matStripe = stripePhase(
-        { frame: cardFrame, x: stripeOriginX, y: 0 },
-        { unit: "m", value: 0.25 },
-      );
+      const matStripe = materialStripe();
       pickedMark = Object.freeze({
         routeId: carrier.spec.id,
         camera,
@@ -1481,13 +1487,7 @@ export function createFoundryBoard(
       const c = carriers.get(routeId);
       if (!c) throw Error(`unknown route ${routeId}`);
       c.handlerTag = nextHandlerTag;
-      unwrap(
-        world.edit((d) => {
-          d.set(c.actionRef, makeLiveCommand(c, nextHandlerTag));
-          d.set(c.argRef, makeArgumentCommand(c, nextHandlerTag));
-          return undefined;
-        }),
-      );
+      syncCarrierActions(c, nextHandlerTag);
     },
 
     /** Toggle command availability on a live admission. */
@@ -1495,13 +1495,7 @@ export function createFoundryBoard(
       const c = carriers.get(routeId);
       if (!c) throw Error(`unknown route ${routeId}`);
       c.available = available;
-      unwrap(
-        world.edit((d) => {
-          d.set(c.actionRef, makeLiveCommand(c));
-          d.set(c.argRef, makeArgumentCommand(c, c.handlerTag));
-          return undefined;
-        }),
-      );
+      syncCarrierActions(c);
     },
 
     /** Retire a route's original admissions and install fresh admissions with the SAME key & wording. */
