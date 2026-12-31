@@ -33,9 +33,10 @@ function trace(study) {
   return {
     samples: study
       .history()
-      .map(({ tick, revision, tiles, print, contacts }) => ({
+      .map(({ tick, revision, tiles, print, contacts, placed }) => ({
         tick,
         revision,
+        placed,
         poses: parts.map((part) => numericPose(tiles[part])),
         print,
         contacts: contacts.map((contact) => namedContact(contact, names)),
@@ -112,7 +113,10 @@ function checkReusedDescription(trial) {
   assert.equal(before.get(retired).vx, 0);
 }
 
-export function score(layout, { refuse = true, unrelated = 0 } = {}) {
+export function score(
+  layout,
+  { refuse = true, unrelated = 0, singleIntervals = false } = {},
+) {
   const trial = glasswing(fork, layout, unrelated);
   const start = trial.read();
   const work = trial.costs();
@@ -249,9 +253,13 @@ export function score(layout, { refuse = true, unrelated = 0 } = {}) {
     [["Clearance drive", 4]],
   );
   assert.ok(trial.read().tiles.wing.x > partial.tiles.wing.x);
-  result(trial.tick(179));
+  if (singleIntervals) {
+    for (let interval = 0; interval < 179; interval++) result(trial.tick(1));
+  } else result(trial.tick(179));
   const still = trial.read();
   assert.ok(still.sleeping && still.wingFits && !still.waiting);
+  assert.equal(still.arrivalTick, 115);
+  assert.equal(trial.history().find(({ placed }) => placed)?.tick, 115);
   assert.equal(trial.world.time.wake, undefined);
   assert.equal(trial.costs().native.joints, 0);
   assert.equal(trial.costs().native.bodies, 5 + unrelated);
@@ -333,6 +341,7 @@ export function score(layout, { refuse = true, unrelated = 0 } = {}) {
     beforeQuiet,
     finalWork,
     referenceScanRows,
+    arrivalTick: still.arrivalTick,
     arrival: numericPose(still.tiles.wing),
     strike: numericPose(final.tiles.wing),
     trial: {
@@ -376,7 +385,7 @@ test("the installed record and compacted rosters place the same 175 live claims"
 test("installed author preserves the full motion, markings and receipts through changed-goal recovery", async () => {
   const clean = score("record", { refuse: false });
   const base = score("record");
-  const repacked = score("packed");
+  const repacked = score("packed", { singleIntervals: true });
   assert.deepEqual(base.trace, clean.trace);
   assert.deepEqual(repacked.trace, base.trace);
   assert.ok(base.beforeQuiet.native.steps > clean.beforeQuiet.native.steps);
@@ -401,6 +410,7 @@ test("installed author preserves the full motion, markings and receipts through 
     record,
     packed,
     locality,
+    arrivalTick: repacked.arrivalTick,
     arrival: repacked.arrival,
     strike: repacked.strike,
     clean: { ...clean.trial, work: clean.finalWork },

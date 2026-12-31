@@ -2,6 +2,7 @@ import {
   accepted,
   claim,
   createTimedWorld,
+  current,
   fixedMoment,
   inducedMoment,
   placedVectorField,
@@ -159,6 +160,7 @@ export function glasswing(
     amperes,
     glazing,
     opening,
+    arrival,
     leftSeat,
     rightSeat,
     wingSeat,
@@ -187,6 +189,7 @@ export function glasswing(
             },
             (value) => value,
           ),
+          draft.install({ id: Symbol("Placed wing"), initial: false }),
           draft.slot({ id: Symbol("Left destination"), initial: -2 }),
           draft.slot({ id: Symbol("Right destination"), initial: 2 }),
           draft.slot({ id: Symbol("Wing destination"), initial: 0 }),
@@ -257,32 +260,54 @@ export function glasswing(
   const ready = accepted(opening, ({ reading }) => reading.clear);
   const wingX = accepted(state, (reading) => pose("wing", reading).x);
   const wingV = accepted(state, (reading) => pose("wing", reading).vx);
-  const [leftClaim, rightClaim, wingClaim, waiting] = result(
-    world.edit(
-      (draft) =>
+  const [leftClaim, rightClaim, wingClaim] = result(
+    world.edit((draft) => {
+      const claims = reserve(draft, false);
+      draft.derive(
+        arrival,
+        (done: boolean) => done,
+        [0, 1, 2],
         [
-          ...reserve(draft, false),
-          draft.connect(claimRoles, { piece: wingSlot, seat: wingSeat }),
-          draft.contribute(
-            port,
-            { source: openingSource, decide: () => "repeat" },
-            (value: number) => centreLoad(bodies.wing, "N", value),
-            [0, 1, 2],
-            [ready, wingX, wingV],
-            (clear, x, vx) => {
-              wingEvaluations++;
-              if (!clear) return skipContribution;
-              if (x < cutover) return 4;
-              return vx > 0.009 ? -4 : skipContribution;
-            },
-            captureLoad,
+          accepted(arrival),
+          ready,
+          current(
+            state,
+            (reading) => pose("wing", reading),
+            (a, b) =>
+              a.x === b.x &&
+              a.y === b.y &&
+              a.angle === b.angle &&
+              a.sleeping === b.sleeping,
           ),
-        ] as const,
-    ),
+        ],
+        (placed, clear, wing) =>
+          placed ||
+          (clear &&
+            wing.sleeping &&
+            glass.contains(wing, wingWidth, wingHeight)),
+      );
+      draft.contribute(
+        port,
+        { source: openingSource, decide: () => "repeat" },
+        (value: number) => centreLoad(bodies.wing, "N", value),
+        [0, 1, 2, 3],
+        [ready, wingX, wingV, accepted(arrival)],
+        (clear, x, vx, placed) => {
+          wingEvaluations++;
+          if (!clear || placed) return skipContribution;
+          if (x < cutover) return 4;
+          return vx > 0.009 ? -4 : skipContribution;
+        },
+        captureLoad,
+      );
+      return [
+        ...claims,
+        draft.connect(claimRoles, { piece: wingSlot, seat: wingSeat }),
+      ] as const;
+    }),
   );
   let reservations: readonly Lifetime<typeof scope>[] = [leftClaim, rightClaim];
   let drivers: readonly Lifetime<typeof scope>[] = [];
-  let wingDriving = true;
 
   const drive = accepted(amperes);
   const softX = accepted(state, (reading) => pose("soft", reading).x);
@@ -379,21 +404,29 @@ export function glasswing(
       contacts: source.contacts,
     });
   }
-  function mark(source: AssemblyFrame, kind: Glazing) {
+  function mark(source: AssemblyFrame, kind: Glazing, placed: boolean) {
     return owned({
       ...motion(source),
       print: glass.print(pose("fixed", source), kind),
+      placed,
     });
   }
   const history: Array<
     ReturnType<typeof mark> & { tick: number; revision: number }
   > = [];
+  let arrivalTick: number | undefined;
   result(
     world.watch(
-      [accepted(state, (value) => value, Object.is), accepted(glazing)],
+      [
+        accepted(state, (value) => value, Object.is),
+        accepted(glazing),
+        accepted(arrival),
+      ],
       mark,
-      ({ tick, revision, result: picture }) =>
-        history.push(owned({ ...picture, tick: tick.value, revision })),
+      ({ tick, revision, result: picture }) => {
+        if (picture.placed) arrivalTick ??= tick.value;
+        history.push(owned({ ...picture, tick: tick.value, revision }));
+      },
     ),
   );
   type Guard = Lifetime<typeof scope>;
@@ -469,16 +502,6 @@ export function glasswing(
         pending = undefined;
         reversed = true;
       }
-      const wing = pose("wing");
-      if (
-        wingDriving &&
-        result(world.read(opening)).reading.clear &&
-        wing.sleeping &&
-        glass.contains(wing, wingWidth, wingHeight)
-      ) {
-        result(world.withdraw(waiting));
-        wingDriving = false;
-      }
     }
     return report;
   }
@@ -535,7 +558,7 @@ export function glasswing(
     return handle(time.elapse(ms(0), 1));
   }
   function strike() {
-    if (wingDriving || !pose("wing").sleeping)
+    if (!result(world.read(arrival)) || !pose("wing").sleeping)
       throw Error("wait for the unforced wing to rest");
     return world.edit((draft) => {
       draft.submit(
@@ -580,7 +603,8 @@ export function glasswing(
       glass: glass.glass(kind),
       shutters,
       wingFits,
-      waiting: wingDriving,
+      waiting: !current.placed,
+      arrivalTick,
       wingPrint:
         shutters.reading.clear && wingFits
           ? glass.print(current.tiles.wing, kind)
