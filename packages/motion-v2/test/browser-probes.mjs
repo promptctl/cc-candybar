@@ -1,3 +1,4 @@
+import process from "node:process";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -57,15 +58,15 @@ export function verifyBrowserExamples(cwd, report) {
     write: false,
   }).outputFiles[0];
   assert.ok(keyboard);
-  const font = readFileSync(
-    join(cwd, "example/fonts/space-grotesk-latin.woff2"),
-  ).toString("base64");
+  const font = (name) =>
+    "data:font/woff2;base64," +
+    readFileSync(join(cwd, "example/fonts", name)).toString("base64");
   const page = join(cwd, "terminal-font.html");
   writeFileSync(
     page,
     `<!doctype html><meta charset="utf-8"><pre id="result">pending</pre>
 <script>${script}</script><script>${keyboard.text}</script><script>
-terminal.checkTerminalFont("data:font/woff2;base64,${font}",${JSON.stringify(trace)}).then(
+terminal.checkTerminalFont("${font("space-grotesk-latin.woff2")}", "${font("signal-jie.woff2")}",${JSON.stringify(trace)}).then(
   value => { value.keyboard=keyboard.checkActionKeyboard(); document.querySelector("#result").textContent=JSON.stringify(value); },
   error => { document.querySelector("#result").textContent="ERROR "+error.stack; }
 );
@@ -122,7 +123,12 @@ terminal.checkTerminalFont("data:font/woff2;base64,${font}",${JSON.stringify(tra
   }
   report("Installed print readback " + JSON.stringify(value.print));
   assert.equal(value.font, "Signal Space");
-  assert.equal(value.fallback, "sans-serif");
+  assert.equal(value.fallback, "Signal Jie");
+  assert.equal(value.wide.advance, 13);
+  assert.equal(value.wide.baseline, 12);
+  const { x, y, width, height } = value.wide.bounds;
+  assert.ok(x >= 32 && x <= 33 && x + width >= 45 && x + width <= 48);
+  assert.ok(y > 0 && y <= 2 && y + height >= 13 && y + height <= 16);
   assert.deepEqual(value.columns, [0, 1, 2, 3, 4]);
   assert.deepEqual(value.keyboard, {
     focus: true,

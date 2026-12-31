@@ -2740,8 +2740,10 @@ layout.clusters[0]?.column;
 
 See `example/terminal-cells.ts` for separate accent patches, source actions
 and a cut vector seal. `example/terminal-browser.ts` measures and rasterizes
-a bundled Space Grotesk face with an explicit CJK fallback. Its font license
-is in `example/fonts/SPACE-GROTESK-LICENSE`.
+Space Grotesk (see `example/fonts/SPACE-GROTESK-LICENSE`) and uses Signal
+Jie for 界. The original single-glyph fixture `example/fonts/signal-jie.woff2`
+embeds the project’s MIT license. At 12 px its advance is 13 px in a 16 px
+allocation. Retained ink still identifies the wide action after both faces retire.
 
 ### Operate a command without a picture
 
