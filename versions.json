@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1418",
+      "ref": "refs/pull/1418/merge",
+      "sha": "0f014bc0abcc9926e3f24310a66691b5353dd4b4",
+      "timestamp": "2026-12-31T00:19:21.075Z",
+      "commits": [
+        {
+          "sha": "0f014bc0abcc9926e3f24310a66691b5353dd4b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T17:16:21-07:00",
+          "message": "Merge 7c98a0e41f09a622494f8f9490cbd6acb4697efb into 4ac12cca2a900551a8b27b51ccc04343c9974c4b\n"
+        },
+        {
+          "sha": "7c98a0e41f09a622494f8f9490cbd6acb4697efb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T17:14:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-exposure\n"
+        },
+        {
+          "sha": "bfcc29b33e6cee20d08e76fb65d6a111b04e4448",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T17:14:32-07:00",
+          "message": "End presentation work when its accepted observer fails\n"
+        },
+        {
+          "sha": "a812a811d1fababc580f38fcc99ef05ead0a7aa0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T17:11:17-07:00",
+          "message": "Keep settled paintings independent of elapsed presentation time\n"
+        },
+        {
+          "sha": "39f6bdeefc52b8735a3bcc52b6936d38cff3872e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T17:08:21-07:00",
+          "message": "Adapt exposure on each window’s presentation clock\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "4ac12cca2a900551a8b27b51ccc04343c9974c4b",
