@@ -55,15 +55,30 @@ channels(compositeInk(black, [{ ...edge, ink: prepared }]).colour, 0.25, 0, 0);
 channels(compositeInk(blue, [{ ...edge, inside: false }]).colour, 0, 0, 0.5);
 channels(compositeInk(black, [full(transparent)]).colour, 0, 0, 0);
 
-// A fractional backing scale changes the sampled edge coverage.
-const coverageAt = (x: number) => Math.max(0, Math.min(1, x - 0.5));
-const stroke = (x: number, inside: boolean) => ({
-  ink: red,
-  coverage: coverageAt(x),
-  inside,
-});
-channels(compositeInk(black, [stroke(0, false)]).colour, 0, 0, 0);
-channels(compositeInk(black, [stroke(1, true)]).colour, 0.25, 0, 0);
+// The stroke is the half-plane y <= x in logical coordinates. A backing
+// pixel covers a square, so a diagonal through its centre covers half.
+const scale = 1.5;
+function stroke(pixelX: number, pixelY: number): InkSample {
+  const x = (pixelX + 0.5) / scale;
+  const y = (pixelY + 0.5) / scale;
+  const diagonal = (x - y) * scale;
+  const coverage =
+    diagonal <= -1
+      ? 0
+      : diagonal >= 1
+        ? 1
+        : diagonal < 0
+          ? (1 + diagonal) ** 2 / 2
+          : 1 - (1 - diagonal) ** 2 / 2;
+  const inside = x >= 2 / scale && x < 4 && y >= 0 && y < 4;
+  return { ink: red, coverage, inside };
+}
+const origin = stroke(0, 0);
+const diagonal = stroke(2, 2);
+check(!origin.inside && diagonal.inside && diagonal.coverage === 0.5, "clip");
+channels(compositeInk(black, [origin]).colour, 0, 0, 0);
+channels(compositeInk(black, [diagonal]).colour, 0.25, 0, 0);
+check(stroke(3, 2).coverage === 1 && stroke(2, 3).coverage === 0, "slope");
 const display = colourTransform("srgb").convert(
   compositeInk(black, [edge]).colour,
 );
