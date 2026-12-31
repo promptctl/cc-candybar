@@ -135,6 +135,15 @@ const mutableMapping = { x: 0, y: 0, scale: 1 };
 const captured = picture(view, mutableMapping, clip, projection, [
   { ...layer(faceA, flat, a, 17), plane: { ...flat, origin: mutableOrigin } },
 ]);
+let uncapturedRefused = false;
+try {
+  const { view: v, mapping, clip: c, projection: p, layers } = captured;
+  // @ts-expect-error A picture must capture its drawing inputs first.
+  surface.submit({ view: v, mapping, clip: c, projection: p, layers });
+} catch {
+  uncapturedRefused = true;
+}
+check(uncapturedRefused, "uncaptured pictures cannot be submitted");
 mutableOrigin[0] = 100;
 mutableMapping.x = 100;
 surface.complete(surface.submit(captured));

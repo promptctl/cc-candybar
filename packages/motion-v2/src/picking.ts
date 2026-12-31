@@ -24,7 +24,11 @@ export type HitRule<W extends symbol> =
 export type PictureLayer<R extends symbol, W extends symbol> = PlacedFace<R> & {
   readonly rule: HitRule<W>;
 };
+const capturedPicture: unique symbol = Symbol.for(
+  "@promptctl/candymotion/captured-picture",
+);
 export interface Picture<V extends symbol, R extends symbol, W extends symbol> {
+  readonly [capturedPicture]: true;
   readonly view: V;
   readonly mapping: DesktopMapping;
   readonly clip: Region<V>;
@@ -82,6 +86,7 @@ export function picture<V extends symbol, R extends symbol, W extends symbol>(
     );
   }
   return Object.freeze({
+    [capturedPicture]: true as const,
     view,
     mapping: Object.freeze({ x, y, scale }),
     clip,
@@ -117,7 +122,8 @@ export function pictureSurface<
       return displayed;
     },
     submit(next: Picture<V, R, W>) {
-      if (!live || next.view !== view) throw Error("inactive picture surface");
+      if (!live || next[capturedPicture] !== true || next.view !== view)
+        throw Error("inactive picture surface");
       const ticket = Symbol("submission");
       pending.set(ticket, next);
       return ticket;
