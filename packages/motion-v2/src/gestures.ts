@@ -70,13 +70,14 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
   }
   return {
     begin(view: symbol, pointer: number, at: SurfacePoint<R>, grip?: Grip) {
+      const anchor = capture(at);
       for (const item of held.values())
         if (item.view === view && item.pointer === pointer) return undefined;
       const id = Symbol("gesture");
       held.set(id, {
         view,
         pointer,
-        anchor: capture(at),
+        anchor,
         grip,
         moved: false,
       });
@@ -106,8 +107,9 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
           : matches.kind === "shared" && side !== undefined
             ? matches.choices.find((choice) => choice.face.id === side)
             : undefined;
-      if (!next) return end(id, "unmapped");
+      if (!next) return held.get(id) === item ? end(id, "unmapped") : undefined;
       const anchor = capture(next);
+      if (held.get(id) !== item) return undefined;
       held.set(id, { ...item, anchor });
       return anchor;
     },

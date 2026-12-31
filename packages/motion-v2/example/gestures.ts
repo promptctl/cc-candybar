@@ -135,3 +135,42 @@ check(
     Object.isFrozen(pointers.anchor(captured)!.face),
   "stable captured anchor",
 );
+
+// A borrowed point may end capture while its coordinates are being read.
+const duringRead = pointers.begin(a, 11, mark(0.5, 2));
+check(duringRead, "capture before borrowed correspondence");
+const borrowed = {
+  face: front,
+  local: {
+    frame: sheet,
+    get x() {
+      pointers.end(duringRead, "capture lost");
+      return 0.5;
+    },
+    y: 2,
+  },
+};
+check(
+  !pointers.rebind(duringRead, () => ({ kind: "unique", value: borrowed })) &&
+    !pointers.anchor(duringRead) &&
+    !pointers.end(duringRead, "up"),
+  "borrow cannot revive capture",
+);
+let nested: symbol | undefined;
+const competing = {
+  face: front,
+  local: {
+    frame: sheet,
+    get x() {
+      nested = pointers.begin(a, 12, mark(0.5, 2));
+      return 0.5;
+    },
+    y: 2,
+  },
+};
+check(
+  !pointers.begin(a, 12, competing) &&
+    nested &&
+    pointers.end(nested, "up")?.click,
+  "one capture per view and pointer even during borrowed reads",
+);
