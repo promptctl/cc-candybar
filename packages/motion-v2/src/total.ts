@@ -1,6 +1,6 @@
 import { scaledSum } from "./binary.js";
 
-// Reduce each component in a reproducible order before touching velocity.
+// Reduce terms in a reproducible order, independent of provider storage.
 // Retain small residuals even when two large terms cancel.
 export function total(terms: number[], divisor = 1, initial = 0) {
   let sum = 0,

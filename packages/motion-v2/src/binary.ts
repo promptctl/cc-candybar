@@ -162,21 +162,12 @@ export function squaredLength(x: bigint, y: bigint) {
 
 // Compare the signed cosine without rounding a normalized vector or
 // subtracting the original coordinates in floating point.
-export function insideCone(
-  x: number,
-  y: number,
-  dx: number,
-  dy: number,
-  minimum: number,
-) {
+export function insideCone(dx: number, dy: number, minimum: number) {
   const [a, b] = components(dx, dy);
   const [cutoff, scale] = fraction(minimum);
   const bearing = squaredLength(a, b);
-  return (u: number, v: number) => {
-    if (u === x && v === y) return false;
-    const shift = Math.max(bits(x), bits(y), bits(u), bits(v));
-    const p = integer(u, shift) - integer(x, shift);
-    const q = integer(v, shift) - integer(y, shift);
+  return (p: bigint, q: bigint) => {
+    if (!p && !q) return false;
     const dot = p * a + q * b;
     if (dot === 0n) return cutoff < 0n;
     if (dot > 0n !== cutoff >= 0n) return dot > 0n;

@@ -30,6 +30,15 @@ export function coordinates(p: Place): Coordinates {
   const { x, y } = p;
   return retained(p, x, y)?.value ?? components(x, y);
 }
+export function displacement(
+  [ox, oy, oz]: Coordinates,
+  [px, py, pz]: Coordinates,
+): Coordinates {
+  const scale = common(pz, oz);
+  const a = scale / pz;
+  const b = scale / oz;
+  return [px * a - ox * b, py * a - oy * b, scale];
+}
 export function capture<S>(frame: S, point: Place): Point<S> {
   const { x, y } = point;
   if (!Number.isFinite(x) || !Number.isFinite(y))
@@ -237,13 +246,7 @@ export function exactRotatedOffset<F>(
   { cos, sin }: { readonly cos: number; readonly sin: number },
   direction: "forward" | "inverse",
 ): Point<F> {
-  const [px, py, pz] = coordinates(point);
-  const [ox, oy, oz] = coordinates(origin);
-  const scale = common(pz, oz);
-  const pointFactor = scale / pz;
-  const originFactor = scale / oz;
-  const u = px * pointFactor - ox * originFactor;
-  const v = py * pointFactor - oy * originFactor;
+  const [u, v, scale] = displacement(coordinates(origin), coordinates(point));
   const [c, s, axesScale] = components(cos, sin);
   // The represented sine and cosine need not have unit length. Invert
   // the same basis so an endpoint on the rim stays on the rim.
