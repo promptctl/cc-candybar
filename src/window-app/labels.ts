@@ -1,6 +1,7 @@
 import type { ColorRange } from "@promptctl/motion";
 import { cellLen, graphemes } from "@promptctl/rich-js";
-import { paintOwner } from "../render/part.js";
+import { motionOf, paintOwner } from "../render/part.js";
+import { litColors } from "./reading-light.js";
 import {
   panelPart,
   isUnderlined,
@@ -32,8 +33,8 @@ type Defaults = Pick<CSSStyleDeclaration, "color" | "backgroundColor">;
 export function colors(
   run: PanelRun,
   defaults: Defaults = {
-    color: "CanvasText",
-    backgroundColor: "Canvas",
+    color: "var(--panel-ink)",
+    backgroundColor: "var(--panel-paper)",
   },
 ) {
   const { color, backgroundColor } = runColors(run, {
@@ -41,6 +42,17 @@ export function colors(
     background: defaults.backgroundColor,
   });
   const background = backgroundColor ?? defaults.backgroundColor;
+  const decoration = isUnderlined(run) ? run.underlineColor : undefined;
+  const light = motionOf(run)?.light;
+  if (
+    light &&
+    (light.kind === "flow" || light.fraction > 0) &&
+    run.fg &&
+    run.bg &&
+    !run.attrs.includes("dim") &&
+    !run.attrs.includes("conceal")
+  )
+    return { ...litColors(color, background), decoration };
   return {
     background,
     foreground: run.attrs.includes("conceal")
@@ -52,7 +64,7 @@ export function colors(
           defaults.backgroundColor +
           ")"
         : color,
-    decoration: isUnderlined(run) ? run.underlineColor : undefined,
+    decoration,
   };
 }
 
@@ -84,23 +96,26 @@ export function labels(
     const part = panelPart(run);
     const owner = part ? paintOwner(part) : "@row/" + row;
     let label = result.at(-1);
+    // Sampled ink can split runs and carries no bindings. A keyboard
+    // stop still ends at the original control's boundary.
+    if (runs === original) {
+      index = x;
+      offset = 0;
+    } else {
+      while (index < original.length) {
+        const width = cellLen(original[index]!.text);
+        if (offset < width) break;
+        offset -= width;
+        index++;
+      }
+    }
     if (
       terminal ||
       !label ||
       label.owner !== owner ||
+      original[label.index]?.binding !== original[index]?.binding ||
       !sameLabel(label.runs[0], run)
     ) {
-      if (runs === original) {
-        index = x;
-        offset = 0;
-      } else {
-        while (index < original.length) {
-          const width = cellLen(original[index]!.text);
-          if (offset < width) break;
-          offset -= width;
-          index++;
-        }
-      }
       label = {
         owner,
         runs: [run],

@@ -19,7 +19,11 @@ type Fit = ReturnType<ReturnType<typeof measureArt>>;
 
 // One WebGL context for the panel lifetime. Each pass releases its own
 // atlases and instance buffers when it finishes or is interrupted.
-export function shatterDisplay(bar: HTMLElement, clock: DisplayClock) {
+export function shatterDisplay(
+  bar: HTMLElement,
+  clock: DisplayClock,
+  now: () => number,
+) {
   const doc = bar.ownerDocument;
   const grid = contour(doc);
   const display = stage(doc.createElement("canvas"));
@@ -33,7 +37,6 @@ export function shatterDisplay(bar: HTMLElement, clock: DisplayClock) {
     previous: PanelArtwork,
     effect: {
       seed: number;
-      rate?: number;
       barRows?: readonly number[];
       layout?: "startup" | "menu";
       style?: ShatterStyle;
@@ -88,7 +91,7 @@ export function shatterDisplay(bar: HTMLElement, clock: DisplayClock) {
     }
     function animate(elapsedMs: number) {
       try {
-        if (draw((elapsedMs * (effect.rate ?? 1)) / 1000)) return;
+        if (draw(elapsedMs / 1000)) return;
       } catch (error) {
         return fail(error);
       }
@@ -124,6 +127,7 @@ export function shatterDisplay(bar: HTMLElement, clock: DisplayClock) {
           animate,
           fail,
           presenter?.submit,
+          now,
         );
       };
       // AppKit can order in the covered startup before WebKit is ready

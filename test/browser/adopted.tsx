@@ -4,14 +4,12 @@ import JSON5 from "json5";
 import { Service } from "../../examples/plugins/service/app.mjs";
 import { defaultProject } from "../../examples/plugins/service/projects.mjs";
 import type { Display, Guide } from "../../site/guide-api";
-import { responseMs } from "../../src/render/response";
 import { ROW_MARK } from "../../src/render/row-marks";
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
-import { WASH_MS } from "../../src/window-app/motion";
 import { truecolorOf } from "../helpers/truecolor";
 import { ADOPTED, fileOf, kitPlugin } from "./adoption";
 import { shownOf, until } from "./runner";
-import { lightOn, openStage } from "./stage";
+import { openReadings } from "./recovery";
 
 const read = async (path: string) => {
   const response = await fetch("./" + path);
@@ -74,8 +72,7 @@ export async function adopted(guide: Guide) {
     if (notices.length) throw Error(notices.join("\n"));
   };
 
-  const stage = openStage(guide);
-  const { turn, bar } = stage;
+  const stage = openReadings(guide);
   // Waits for the guide to draw a frame that shows every part, through
   // `draw`. A painter's failure ends the wait at once, and a wait the
   // test's end cuts off names what the bar showed last.
@@ -91,69 +88,25 @@ export async function adopted(guide: Guide) {
     return drawn!;
   };
   const render = () => guide.render({ width: 100, rows: 12 });
-  // Publishes a step's report and shows the frame that draws it, which every
-  // check of that observation reads.
   const publish = async (step: Step) => {
     const frame = await drawing(step(), render);
     if (!frame.window) throw Error("Expected the WebKit window renderer");
-    await stage.show(frame);
-    return frame;
+    return { frame, ...await stage.draw(frame) };
   };
-  // [LAW:dataflow-not-control-flow] A meter's fill glows for as long as it
-  // measures, so a change's light is on every other reading, as the frame
-  // tells them apart.
-  const changeLight = (frame: Display) => {
-    const meters = new Set(frame.fragments.flat().flatMap((part) => (part.reading?.motion?.light?.kind === "fill" ? [part.reading.key] : [])));
-    const { readings, elsewhere } = lightOn(bar());
-    return { readings: readings.filter((reading) => !meters.has(reading.key)), elsewhere };
-  };
-  const dark = (frame: Display, when: string) => {
-    const { readings, elsewhere } = changeLight(frame);
-    const lit = readings.filter((reading) => reading.points.length);
-    if (lit.length || elsewhere.length)
-      throw Error(`${when}: ${lit.map((r) => `${r.text.trim()} ${r.points.length} px`).join(", ") || "no reading"} lit, ${elsewhere.length} px elsewhere, on ${shownOf(frame)}`);
-  };
-  // The one reading whose label holds /health, the label the visitor reads.
-  const health = (frame: Display) => {
-    const found = changeLight(frame).readings.filter(({ text }) => text.includes("/health"));
-    if (found.length !== 1) throw Error(`${found.length} readings hold /health on ${shownOf(frame)}`);
-    return found[0]!;
-  };
-  const top = (frame: Display) => Math.min(...health(frame).spans.map((span) => span.getBoundingClientRect().top));
-  const half = WASH_MS / 2;
-  // A landing's recoil peaks halfway through its shift, its flash still bright.
-  const peak = responseMs.shift / 2;
-  const longest = Math.max(WASH_MS, responseMs.light, responseMs.shift);
 
-  // [LAW:one-type-per-behavior] One fresh bar under a config, through the
-  // same observations whichever config it is. It ends on the frame of the
-  // recovered outcome.
+  // [LAW:one-type-per-behavior] Exercise the same observations with the
+  // copied row, the guide example and the kit's own complete layout.
   const adopts = async (name: string, config: string, [first, again]: [Step, Step], [recovery, recovered]: [Step, Step]) => {
     stage.unmount();
     apply(config);
-    let frame = await publish(first);
-    await document.fonts.ready;
-    turn(half);
-    dark(frame, `${name}: the bar's first observation`);
-    // [LAW:verifiable-goals] The same bar draws this over the same display,
-    // so it is the reading's second observation, not a new baseline: a bar
-    // that lit every observation lights here.
-    frame = await publish(again);
-    turn(half);
-    dark(frame, `${name}: another observation of the same outcome`);
-    // A landing is a halo that reaches past its reading, so it is held to
-    // lighting /health, never to lighting only it.
-    const resting = top(frame);
-    frame = await publish(recovery);
-    turn(peak);
-    if (!health(frame).points.length) throw Error(`${name}: the recovery left /health dark on ${shownOf(frame)}`);
-    if (top(frame) === resting) throw Error(`${name}: the recovery left /health on its line`);
-    turn(longest);
-    dark(frame, `${name}: once the recovery's landing has played`);
-    frame = await publish(recovered);
-    turn(peak);
-    dark(frame, `${name}: another observation of the recovered outcome`);
-    return frame;
+    (await publish(first)).check(name + " on first observation", []);
+    (await publish(again)).check(name + " on the same outcome", []);
+    const landing = await publish(recovery);
+    const lit = landing.recoil(name, true);
+    landing.check(name + " on recovery", [...lit.keys()].filter(key => ["health", "tests", "boot"].includes(key)), lit);
+    const repeat = await publish(recovered);
+    repeat.check(name + " on a repeat after recovery", []);
+    return repeat.frame;
   };
 
   try {
