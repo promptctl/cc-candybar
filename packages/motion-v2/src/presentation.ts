@@ -8,8 +8,8 @@ export interface CommittedPosition {
   readonly point: Point<"world">;
 }
 
-function capturePosition(p: CommittedPosition): CommittedPosition {
-  const { id, at, point } = p;
+function capturePosition(p: CommittedPosition, id = p.id): CommittedPosition {
+  const { at, point } = p;
   const time = inUnit("simulation ms", at);
   const { frame, x, y } = point;
   if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
@@ -29,8 +29,10 @@ export function samplePosition(
 ): CommittedPosition {
   const end = capturePosition(after);
   const requested = inUnit("simulation ms", at);
-  if (!before || before.id !== end.id) return end;
-  const start = capturePosition(before);
+  if (!before) return end;
+  const previousId = before.id;
+  if (previousId !== end.id) return end;
+  const start = capturePosition(before, previousId);
   if (start.at.value > end.at.value)
     throw RangeError("reversed committed positions");
   if (requested >= end.at.value || start.at.value === end.at.value) return end;

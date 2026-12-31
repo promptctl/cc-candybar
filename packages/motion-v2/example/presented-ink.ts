@@ -242,3 +242,40 @@ try {
   closed = true;
 }
 check(closed && discarded.join() === "1,2", "dispose during resource creation");
+
+let reads = 0;
+const borrowedStart = {
+  get id() {
+    reads++;
+    return id;
+  },
+  at: sim(0),
+  point: { frame: "world" as const, x: 0, y: 0 },
+};
+const captured = samplePosition(borrowedStart, end, sim(5));
+borrowedStart.point.x = 100;
+check(
+  reads === 1 && near(captured.point.x, 0.005),
+  "one lifetime reading and detached sample",
+);
+check(
+  samplePosition(start, end, sim(-1)).at.value === 0 &&
+    samplePosition(start, end, sim(21)).at.value === 20,
+  "no extrapolation",
+);
+let reversed = false;
+try {
+  samplePosition(end, start, sim(5));
+} catch {
+  reversed = true;
+}
+check(reversed, "reversed committed positions");
+const expired = presenter(schedule, (age: number) => {
+  if (fadeAt(host(age), host(200)).active)
+    throw Error("expired fade scheduled more work");
+});
+expired.request(200);
+const scheduled = callbacks.length;
+callbacks.at(-1)!();
+check(callbacks.length === scheduled, "expired fade stays quiet");
+expired.dispose();
