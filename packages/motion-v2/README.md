@@ -256,8 +256,10 @@ perpendicular. `intersect` measures an unbounded plane. Parallel rays
 and intersections behind the eye give no point. Depth is measured
 along +z from the eye in metres.
 
-`frontmost` checks the supplied regions at the exact local intersections.
-Walls count and holes let a ray through. Read the nearest surface point,
+`frontmost` accepts faces from different local frames together. Each face,
+plane and region must agree on their frame. The ray tests each region at
+the exact local intersection. Walls count and holes let a ray through.
+Read the nearest surface point in its own frame,
 all equally near choices, or a missing result. Submission order gives
 no priority. See `example/perspective.ts` for two cameras, a turning sign,
 a shared depth and a provider that reuses its row.

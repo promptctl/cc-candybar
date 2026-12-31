@@ -1,6 +1,8 @@
 import {
   perspective,
   Region,
+  type FaceHit,
+  type Matches,
   type PlacedFace,
   type Point,
   type SpatialPlane,
@@ -63,6 +65,15 @@ function measure(
   }
 }
 measure([2, 0, 4], 150, 125, 60, flat, 2, 0);
+// A provider can iterate in a different order. XYZ names the three slots.
+const borrowed = Object.assign([2, 0, 4] as const, {
+  *[Symbol.iterator]() {
+    yield 1;
+    yield 0;
+    yield 4;
+  },
+});
+measure(borrowed, 150, 125, 60, flat, 2, 0);
 const far: SpatialPlane<typeof frame> = { ...flat, origin: [0, 0, 8] };
 measure([2, 0, 8], 125, 112.5, 60, far, 2, 0);
 measure([2, 1, 8], 125, 112.5, 47.5, far, 2, 1);
@@ -176,11 +187,32 @@ for (const dx of [-(2 ** -58), 0, 2 ** -58]) {
   );
   choose(shifted, 125, dx < 0 ? fixed : turning);
 }
+// Two stocks can use the same face key. Each has its own local ruler.
+const other = Symbol("other stock");
+const label: PlacedFace<typeof other> = {
+  face: { ...back.face, representation: other },
+  plane: { ...near, frame: other, u: [0.5, 0, 0] },
+  region: new Region(other, [
+    square(1).map(({ x, y }) => ({ frame: other, x, y })),
+  ]),
+};
+const mixed: Matches<FaceHit<typeof frame | typeof other>> = a
+  .ray(pixel(110))!
+  .frontmost([back, label]);
+check(
+  mixed.kind === "unique" &&
+    mixed.value.face.representation === other &&
+    mixed.value.local.frame === other &&
+    mixed.value.local.x === 0.4,
+  "pick in the winning stock's units",
+);
 refuses(() => {
-  const other = Symbol("other");
-  // @ts-expect-error The plane cannot reinterpret a different face's local coordinates.
-  const wrong: Card = { ...back, plane: { ...flat, frame: other } };
-  straight.frontmost([wrong]);
+  // @ts-expect-error A different stock's plane cannot position this face.
+  straight.frontmost([{ ...back, plane: label.plane }]);
+});
+refuses(() => {
+  // @ts-expect-error Each outline must belong to its own face even in a mixed list.
+  straight.frontmost([label, { ...back, region: label.region }]);
 });
 
 // The author can lend one changing row. The query retains the face chosen

@@ -47,13 +47,16 @@ export type FaceHit<R extends symbol> = SurfacePoint<R> & {
   readonly depth: Quantity<"m">;
 };
 
+type FrameOf<F extends PlacedFace<symbol>> = F["face"]["representation"];
+
 export interface Sightline {
   readonly intersect: <R extends symbol>(
     plane: SpatialPlane<R>,
   ) => PlaneHit<R> | undefined;
-  readonly frontmost: <R extends symbol>(
-    faces: Iterable<PlacedFace<R>>,
-  ) => Matches<FaceHit<R>>;
+  // Infer each row before requiring its plane and outline to agree with its face.
+  readonly frontmost: <const F extends PlacedFace<symbol>>(
+    faces: Iterable<F & PlacedFace<FrameOf<F>>>,
+  ) => Matches<FaceHit<FrameOf<F>>>;
 }
 
 export interface Viewport {
@@ -70,7 +73,9 @@ export interface Perspective<V extends symbol> {
 type Scaled = ReturnType<typeof components3>;
 
 function spatial(position: XYZ): Scaled {
-  const [x, y, z] = position;
+  const x = position[0],
+    y = position[1],
+    z = position[2];
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
     throw RangeError("expected finite spatial coordinates");
   return components3(x, y, z);
@@ -148,9 +153,12 @@ function sightline(eye: Scaled, direction: Vector): Sightline {
     frontmost<R extends symbol>(
       faces: Iterable<PlacedFace<R>>,
     ): Matches<FaceHit<R>> {
-      let nearest: Ratio | undefined;
-      let winner: SurfacePoint<R> | undefined;
-      const ties: Array<SurfacePoint<R>> = [];
+      let front:
+        | {
+            distance: Ratio;
+            points: [SurfacePoint<R>, ...Array<SurfacePoint<R>>];
+          }
+        | undefined;
       for (const entry of faces) {
         const face = captureFace<R>(entry.face);
         const region = entry.region;
@@ -158,23 +166,20 @@ function sightline(eye: Scaled, direction: Vector): Sightline {
           throw RangeError("region belongs to another face representation");
         const hit = crossing(eye, direction, entry.plane, face.representation);
         if (!hit) continue;
-        const order = nearest ? compareRatios(hit.distance, nearest) : -1;
+        const order = front ? compareRatios(hit.distance, front.distance) : -1;
         if (order > 0) continue;
         if (!covers(region, hit.local)) continue;
         const point: SurfacePoint<R> = { face, local: hit.local };
-        if (order === 0) ties.push(point);
-        else {
-          nearest = hit.distance;
-          winner = point;
-          ties.length = 0;
-        }
+        if (front && order === 0) front.points.push(point);
+        else front = { distance: hit.distance, points: [point] };
       }
-      if (!winner || !nearest) return { kind: "missing" };
+      if (!front) return { kind: "missing" };
+      const metres = depth(front.distance);
       const at = (point: SurfacePoint<R>): FaceHit<R> => ({
         ...point,
-        depth: depth(nearest),
+        depth: metres,
       });
-      const [second, ...others] = ties;
+      const [winner, second, ...others] = front.points;
       return second
         ? {
             kind: "shared",
