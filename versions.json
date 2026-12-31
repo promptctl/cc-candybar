@@ -2,66 +2,45 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1436",
-      "ref": "refs/pull/1436/merge",
-      "sha": "6e68d5439783cfc58ab61ccf36cbb1efdb3ca0d8",
-      "timestamp": "2026-12-31T08:15:34.279Z",
+      "version": "pr-1437",
+      "ref": "refs/pull/1437/merge",
+      "sha": "1c478c344a359435f0d88f4613446f5447f93093",
+      "timestamp": "2026-12-31T08:17:32.592Z",
       "commits": [
         {
-          "sha": "6e68d5439783cfc58ab61ccf36cbb1efdb3ca0d8",
+          "sha": "1c478c344a359435f0d88f4613446f5447f93093",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T08:10:09Z",
-          "message": "Merge 1e9b608bffa0d435e8a9b21dbfbb9a1bd3a3a474 into c3433c2a03da03cc381c05815b29174862e49481\n"
+          "timestamp": "2026-12-31T01:13:13-07:00",
+          "message": "Merge a4ba11a40592388de0e81295e76a2dcf839ae8fc into c3433c2a03da03cc381c05815b29174862e49481\n"
         },
         {
-          "sha": "1e9b608bffa0d435e8a9b21dbfbb9a1bd3a3a474",
+          "sha": "a4ba11a40592388de0e81295e76a2dcf839ae8fc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:09:58-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-ink\n"
+          "timestamp": "2026-12-31T01:13:01-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-picking\n"
         },
         {
-          "sha": "216b21ca280adc475d91df694d28c7eac028188a",
+          "sha": "b9cddc17054e33968e61349be70c5a97cd7f712a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:04:04-07:00",
-          "message": "Capture incident paths before a field can reuse its aperture row\n"
+          "timestamp": "2026-12-31T01:12:44-07:00",
+          "message": "refactor(motion): require captured pictures for submission\n"
         },
         {
-          "sha": "24704191db6db735aa958c2b94b73db8b7537706",
+          "sha": "8e98c78a1ce5f02140e20399cf28972a71f277fa",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:01:02-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-ink\n"
+          "timestamp": "2026-12-31T01:12:04-07:00",
+          "message": "test(motion): retain submitted picture transforms\n"
         },
         {
-          "sha": "c49fb6d564a6b7a3044d254dd152e27943c58305",
+          "sha": "27b383ecb6c510abf0125b2e6704c96ed7a44929",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:56:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-ink\n"
-        },
-        {
-          "sha": "6f458c9970463feccfdbfcda25c776bf87c80be5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:55:52-07:00",
-          "message": "Bind retained illumination to the accepted surface and its assigned body\n"
-        },
-        {
-          "sha": "1d0824f4cc4736fe2bb91755d6cad9c5d36d7ff7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:54:31-07:00",
-          "message": "Keep each received spectrum on one exact material point and accepted tick\n"
-        },
-        {
-          "sha": "8b1eeb08ffdcb9a3d1e15fbb95a7ddc7d31b9a8d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:50:07-07:00",
-          "message": "Measure separate directional responses on a surviving ink mark\n"
+          "timestamp": "2026-12-31T01:11:11-07:00",
+          "message": "feat(motion): resolve displayed hits to live admissions\n"
         }
       ]
     },
