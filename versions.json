@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2c481da956c9bde4b46a102a0ec619b2c6613c1d",
+      "timestamp": "2026-12-31T06:03:49.264Z",
+      "commits": [
+        {
+          "sha": "2c481da956c9bde4b46a102a0ec619b2c6613c1d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:59:58-07:00",
+          "message": "feat(motion): separate visible glow from illumination (#1428)\n\n* Separate a tip’s visible glow from the light measured at a coated card\n\n* Share point incidence while leaving projection with each receiver\n\n* Capture a linear glow profile only when its paint changes"
+        }
+      ]
+    },
+    {
       "version": "pr-1429",
       "ref": "refs/pull/1429/merge",
       "sha": "493800a4d1ddfcf25e5b87e286308ead831fc4af",
@@ -48,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:50:03-07:00",
           "message": "feat(motion): anchor repeating stripes in a chosen frame\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2fe3af21e7625127b93cab24bbc7224574d86add",
-      "timestamp": "2026-12-31T05:55:53.139Z",
-      "commits": [
-        {
-          "sha": "2fe3af21e7625127b93cab24bbc7224574d86add",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T05:52:05Z",
-          "message": "chore(release): set `package.json` to 1.436.0\n\n## [1.436.0](https://github.com/promptctl/cc-candybar/compare/v1.435.0...v1.436.0) (2026-12-31)\n\n### Features\n\n* **motion:** composite clipped linear ink in declared order ([#1427](https://github.com/promptctl/cc-candybar/issues/1427)) ([93169e4](https://github.com/promptctl/cc-candybar/commit/93169e4b5337725549bebe8c571165c454739575))\n"
         }
       ]
     },
