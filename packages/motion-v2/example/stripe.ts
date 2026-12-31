@@ -128,3 +128,18 @@ if (false) {
   // @ts-expect-error A view pixel cannot be read as world metres.
   global(pixel(1, 2));
 }
+
+function refuses(action: () => unknown) {
+  try {
+    action();
+  } catch (error) {
+    if (error instanceof RangeError) return;
+    throw error;
+  }
+  throw Error("expected stripe refusal");
+}
+refuses(() => stripePhase(world(0), metre(0)));
+refuses(() => stripePhase(world(0), px(1)));
+refuses(() => global(world(Infinity)));
+refuses(() => global({ ...world(0), x: "1" as unknown as number }));
+refuses(() => global(pixel(1, 2) as unknown as Point<"world">));

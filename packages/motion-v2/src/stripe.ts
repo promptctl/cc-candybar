@@ -20,7 +20,10 @@ export function stripePhase<F>(
   return (at) => {
     // [LAW:locality-or-seam] The author chooses the frame for each stripe.
     if (at.frame !== frame) throw RangeError("foreign stripe frame");
-    const distance = at.x - start;
+    const x = at.x;
+    if (!Number.isFinite(x))
+      throw RangeError("expected a finite stripe coordinate");
+    const distance = x - start;
     if (!Number.isFinite(distance))
       throw RangeError("expected a finite stripe distance");
     const remainder = distance % value;
