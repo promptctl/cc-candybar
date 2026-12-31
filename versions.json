@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1427",
+      "ref": "refs/pull/1427/merge",
+      "sha": "6e3863050503b8e82bdbb38cd551f6df9d3f7838",
+      "timestamp": "2026-12-31T05:18:25.119Z",
+      "commits": [
+        {
+          "sha": "6e3863050503b8e82bdbb38cd551f6df9d3f7838",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:12:14Z",
+          "message": "Merge cf911c3d0f6ba743384daf5a50b80c7596a514fd into 06af0801d7570077ea3bd9da9423b68f1315dc2a\n"
+        },
+        {
+          "sha": "cf911c3d0f6ba743384daf5a50b80c7596a514fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:12:03-07:00",
+          "message": "test(motion): sample a clipped diagonal at fractional scale\n"
+        },
+        {
+          "sha": "80f7ec879b6faf7712ef686f81f00a7c119cab67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:08:47-07:00",
+          "message": "refactor(motion): share linear sample validation\n"
+        },
+        {
+          "sha": "7c4f3c3c102629a49915433456efec936496cd48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:06:30-07:00",
+          "message": "refactor(motion): read linear samples without freezing each layer\n"
+        },
+        {
+          "sha": "340449a3a505a1a6f5416ae4f0aa02fc69fddd58",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:05:55-07:00",
+          "message": "feat(motion): composite clipped linear ink in declared order\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1426",
       "ref": "refs/pull/1426/merge",
       "sha": "392cc5ff4f301544dc3c70aff9668c94d96e38d4",
@@ -70,42 +113,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-31T05:10:03Z",
           "message": "chore(release): set `package.json` to 1.434.0\n\n## [1.434.0](https://github.com/promptctl/cc-candybar/compare/v1.433.0...v1.434.0) (2026-12-31)\n\n### Features\n\n* **motion:** map measurements to linear colour and choose view encoding ([#1425](https://github.com/promptctl/cc-candybar/issues/1425)) ([ffb8ce6](https://github.com/promptctl/cc-candybar/commit/ffb8ce6d9c226981ce5870d7c9827d251a91ce23))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1427",
-      "ref": "refs/pull/1427/merge",
-      "sha": "458a601304b673f2f1cb4f2e9745888120b9c957",
-      "timestamp": "2026-12-31T05:12:39.213Z",
-      "commits": [
-        {
-          "sha": "458a601304b673f2f1cb4f2e9745888120b9c957",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:09:33-07:00",
-          "message": "Merge 80f7ec879b6faf7712ef686f81f00a7c119cab67 into ffb8ce6d9c226981ce5870d7c9827d251a91ce23\n"
-        },
-        {
-          "sha": "80f7ec879b6faf7712ef686f81f00a7c119cab67",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:08:47-07:00",
-          "message": "refactor(motion): share linear sample validation\n"
-        },
-        {
-          "sha": "7c4f3c3c102629a49915433456efec936496cd48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:06:30-07:00",
-          "message": "refactor(motion): read linear samples without freezing each layer\n"
-        },
-        {
-          "sha": "340449a3a505a1a6f5416ae4f0aa02fc69fddd58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:05:55-07:00",
-          "message": "feat(motion): composite clipped linear ink in declared order\n"
         }
       ]
     },
