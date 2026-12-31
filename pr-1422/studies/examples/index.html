@@ -1,4 +1,4 @@
-<!-- cc-candybar:page 7e136dc429a95513faff48981906be88f9bf6b44 studies/examples/index.html -->
+<!-- cc-candybar:page 3390b5a4e046a348e34a2fbea919cba85d9f1e38 studies/examples/index.html -->
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
@@ -237,9 +237,8 @@
         >CandyMotion
       </div>
       <div class="actions">
-        <a href="./">Box</a><a href="?part">Cut piece</a
-        ><a href="?study">Marked plate</a><a href="duet.html">Sun &amp; Tide</a
-        ><a href="comets.html">Twin Comets</a>
+        <a href="./index.html">Box</a><a href="?part">Cut piece</a
+        ><a href="?study">Marked plate</a><a href="?study&amp;ink=red">Red ink</a>
       </div>
       <span class="mono">Rapier 2D &nbsp; / &nbsp; 10 ms step</span>
     </header>
@@ -282,19 +281,19 @@
     <p role="alert" id="error"></p>
   </main>
   <script type="module">
-    import { onDemand } from "./app/host.js?v=7e136dc429a9";
+    import { onDemand } from "./app/host.js?v=3390b5a4e046";
     import {
       installation,
       stage,
       flight,
       loadRapier,
-    } from "./app/rapier-stage.js?v=7e136dc429a9";
-    import { presenter, repaint } from "./app/rapier-view.js?v=7e136dc429a9";
+    } from "./app/rapier-stage.js?v=3390b5a4e046";
+    import { presenter, repaint } from "./app/rapier-view.js?v=3390b5a4e046";
     const find = (id) => document.getElementById(id);
     async function example() {
       const options = new URLSearchParams(location.search);
       if (options.has("study")) {
-        const { study, impacts } = await import("./app/rapier-study.js?v=7e136dc429a9");
+        const { study, impacts } = await import("./app/rapier-study.js?v=3390b5a4e046");
         const ink = options.get("ink") === "red" ? "#b92542" : "#005b80";
         return {
           title: "Marked plate",
@@ -306,7 +305,7 @@
         };
       }
       if (options.has("part")) {
-        const { drop, impacts } = await import("./app/rapier-part.js?v=7e136dc429a9");
+        const { drop, impacts } = await import("./app/rapier-part.js?v=3390b5a4e046");
         return {
           title: "Cut piece",
           caption:
