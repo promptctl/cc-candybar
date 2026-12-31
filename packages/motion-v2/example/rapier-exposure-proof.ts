@@ -36,10 +36,15 @@ function near(actual: number, expected: number) {
 
 class Frames implements PresentationClock {
   #instant = 0;
+  #reads = 0;
   #id = 0;
   #queue = new Map<number, () => void>();
   now() {
+    this.#reads++;
     return this.#instant;
+  }
+  get reads() {
+    return this.#reads;
   }
   request(paint: () => void) {
     const id = ++this.#id;
@@ -199,7 +204,7 @@ function run(mode: Mode) {
       },
     };
   }
-  function open(clock: Frames, history: Paint[]) {
+  function open(clock: PresentationClock, history: Paint[]) {
     return exposureView(
       observe,
       (picture, exposure) => history.push({ picture, exposure }),
@@ -220,11 +225,23 @@ function run(mode: Mode) {
     const clock = new Frames();
     const a: Paint[] = [],
       b: Paint[] = [];
-    const first = open(clock, a),
-      second = open(clock, b);
+    const first = open(clock, a);
+    const second = open(
+      {
+        request: (paint) => clock.request(paint),
+        now() {
+          throw Error("a neutral view selected elapsed presentation time");
+        },
+      },
+      b,
+    );
     clock.paintAt(0);
     restPaint(shown(a), 0.2);
     restPaint(shown(b), 0.2);
+    check(
+      clock.reads === 0,
+      "an initial neutral draw selected presentation time",
+    );
     first.flash();
     if (omitFlash) {
       clock.paintAt(1250);
@@ -248,9 +265,16 @@ function run(mode: Mode) {
     clock.paintAt(3800);
     check(a.length === final, "settled exposure redrew without a request");
     // A visible change outside the metered patch can ask for its own redraw.
+    const afterRecovery = clock.reads;
+    first.resize();
     second.resize();
     clock.paintAt(3800);
+    restPaint(shown(a), 0.2);
     restPaint(shown(b), 0.2);
+    check(
+      clock.reads === afterRecovery,
+      "a neutral resize selected presentation time",
+    );
     check(
       b.length > 1 && Number(clock.pending) === 0,
       "independent repaint did not settle",

@@ -20,19 +20,24 @@ interface Flash {
 
 const gray = 0.2;
 const bright = 0.8;
+const darkTarget = Math.log2(gray / bright);
+const neutral: Exposure = Object.freeze({
+  stops: 0,
+  measured: gray,
+  reference: gray,
+});
 
-function adapt(stops: number, measured: number, seconds: number) {
-  const target = Math.log2(gray / measured);
+function adapt(stops: number, target: number, seconds: number) {
   return Math.max(stops - 2 * seconds, Math.min(target, stops + seconds));
 }
 
 // Integrate from the announced change instants. A paint can miss the
 // entire bright span and still land at the correct point in recovery.
-function exposureAt(flash: Flash | undefined, now: number): Exposure {
-  if (!flash) return { stops: 0, measured: gray, reference: gray };
+function exposureAt(flash: Flash, now: number): Exposure {
   const seconds = (now - flash.start) / 1000;
-  const darkened = adapt(flash.initialStops, bright, Math.min(seconds, 1));
-  const stops = seconds < 1 ? darkened : adapt(darkened, gray, seconds - 1);
+  const darkened = adapt(flash.initialStops, darkTarget, Math.min(seconds, 1));
+  const stops =
+    seconds < 1 ? darkened : adapt(darkened, neutral.stops, seconds - 1);
   return {
     stops,
     measured: seconds < 1 ? bright : gray,
@@ -80,7 +85,7 @@ export function exposureView<T extends object>(
     cancel = undefined;
     if (!latest) return;
     try {
-      const exposure = exposureAt(flash, clock.now());
+      const exposure = flash ? exposureAt(flash, clock.now()) : neutral;
       if (exposure.measured === gray && exposure.stops === 0) flash = undefined;
       draw(latest, exposure);
       if (flash) request();
@@ -103,7 +108,10 @@ export function exposureView<T extends object>(
     flash() {
       if (!reader) return;
       const start = clock.now();
-      flash = { start, initialStops: exposureAt(flash, start).stops };
+      flash = {
+        start,
+        initialStops: flash ? exposureAt(flash, start).stops : neutral.stops,
+      };
       request();
     },
     resize: request,
