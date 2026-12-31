@@ -111,6 +111,12 @@ TypeScript 5.9.3 with strict NodeNext and `noUncheckedIndexedAccess` accepted th
 
 ## Night Shift
 
+**Night Shift** at `studies/night-shift/`. Reveal a train number on the dark departure board. Move the inspection lamp across the type and turn the brass shutter. Watch the pool of light slide across the letters, then change the angle to hide or reveal a different part of the number. Strike the clapper to send a flash across the moving type. Use CandyMotion’s moving sources, occlusion and transmission to light the actual lettering. Let the visitor see how changing the glass colours the light.
+
+### Installed verification
+
+Keep the demo usable without a test script. Put the deliberate veto and retry, alternate source storage, camera loss, shadow budgets and calibrated measurements in the installed tests and performance report.
+
 An independent author installs the packed public package and the pinned JavaScript Rapier fork. Use a clapper with a mounted tip and a live hinged shutter. An inspection lamp travels along Lantern Relay’s rail. Fitted old type separates through the delivered plate operation. A mark on one real moving piece carries the accepted light, and a second bright piece carries only paint. The author supplies composition, fixture choices and controls. CandyMotion supplies the geometry, motion, light evaluation, drawing and observation. Repeat with a curved rail, an offset aperture and a packed source provider. Record each board’s own predicted headless trace first.
 
 1. **Strike and refuse.** Set up a contact due in interval two. Supply 25 ms for 10 ms steps at 1×. A required endpoint vetoes the second interval after the real solve, proposed pulse and resulting meter reading. Keep the first accepted pose and meter, zero new hits or pulses from the veto, one owed step and 5 ms remainder. No view sees the proposal. Move the shutter into the upper path in an accepted edit, remove the veto and pay the owed interval with zero added time. One committed hit starts one pulse with the new shadow. Compare with an uninterrupted run given the same intervening edit. Refuse an invalid pane edit separately before any optical work.
@@ -122,4 +128,4 @@ The [world model](MODEL.md#observation-and-effects), [field and operation roles]
 
 ## Public delivery
 
-Publish **Night Shift** as the tranche's one catalogue entry at `studies/night-shift/`. The live board exposes strike, retry, shutter, lamp, glass, exposure, budget, rate and view controls, with the compared lighting measurements and their inputs in the study. Use the installed trials to verify the individual operations. Follow [public delivery](EVOLUTION.md#public-delivery) for the board and its evidence in the preview and production guides before closing the tranche.
+Follow [Public delivery](EVOLUTION.md#public-delivery) for the live board. Use the lamp and shutter from the preview and production guides and verify the changing light on the type at both widths.

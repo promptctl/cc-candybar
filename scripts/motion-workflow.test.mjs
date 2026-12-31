@@ -436,14 +436,24 @@ test('the independent reviewer judges both passes before a motion merge', () => 
   }
 })
 
-test('capability tickets verify the installed result and each tranche delivers one public study', () => {
+test('each tranche delivers one live library demo and keeps verification in installed tests', () => {
   const labels = ['motion-v2', 'motion-build']
   const plan = preview(labels, 'plan').text
-  assert.match(plan, /one integrated public study for the tranche/)
-  assert.match(plan, /On a capability ticket, specify the reproducible installed examples and tests/)
-  assert.match(preview(labels, 'review').text, /When .example. ships or changes the tranche study,.*GitHub Pages preview/)
-  const { text } = preview(labels, 'merge')
-  assert.match(text, /Verify the delivered result for .example. through its documented entry point after merge/)
-  assert.match(text, /When .example. ships or changes the tranche study, run .node scripts\/check-motion-pages\.mjs/)
-  assert.match(text, /The tranche stays open until its integrated study passes those checks in production/)
+  assert.match(plan, /one public demo per tranche/)
+  assert.match(plan, /visitor['’]s goal.*action.*visible result.*second choice.*changes the outcome/)
+  assert.match(plan, /public library operations/)
+  assert.match(plan, /fault injection.*diagnostics.*separate tests/)
+  assert.match(plan, /capability ticket.*reproducible installed examples and tests/)
+
+  const review = preview(labels, 'review').text
+  assert.match(review, /When `example` ships or changes the tranche demo.*guide.*GitHub Pages preview.*before approving/)
+  assert.match(review, /first-time visitor.*action.*vary the input.*visible result changes.*public library/)
+  assert.match(review, /failure and recovery.*separately.*installed tests/)
+
+  const delivery = preview(labels, 'merge').text
+  assert.match(delivery, /Verify the delivered result for `example`.*documented entry point after merge/)
+  assert.match(delivery, /When `example` ships or changes the tranche demo.*node scripts\/check-motion-pages\.mjs <merged-sha> <public-route>/)
+  assert.match(delivery, /guide on production.*desktop and phone/)
+  assert.match(delivery, /action.*second choice.*record both visible results.*deployed SHA.*public link/)
+  assert.match(delivery, /tranche stays open until.*demo passes.*in production/)
 })

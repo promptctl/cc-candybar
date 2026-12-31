@@ -68,7 +68,7 @@ Repeat E05 reversing unrelated storage order, then replace a control under the s
 
 ### E08 · Explain a result from the original input
 
-Trace a menu presentation to a user edit, then trace a similar change from a due appointment. In the fracture study follow the actual strike through support, damage, remapped material and received light. Show command, quantity, frame, measured reaction, historical evidence and current authority separately. Surface missing measurements as unavailable. Closing inspection cannot change any body, event, response or deadline.
+Trace a menu presentation to a user edit, then trace a similar change from a due appointment. Use a separate author inspection tool to follow the actual strike through support, damage, remapped material and received light. Show command, quantity, frame, measured reaction, historical evidence and current authority separately. Surface missing measurements as unavailable. Closing inspection cannot change any body, event, response or deadline.
 
 ### E09 · Attribute physical and display costs to affected work
 
@@ -98,11 +98,15 @@ Keep [Shatter](../../test/browser/shatter.ts) independently playable with editab
 
 Install the product tarball and engine from a clean environment. Remove old motion modules from the trial. Verify a real conversation update, fitting, input and an interrupted lit transition, then a second independent consumer with an altered provider. Scope the [shipping fidelity check](../../test/integration/process/shatter-fidelity.test.ts) to its original route and prove the separately selected V2 path runs entirely through the engine. Trace all changed effects through engine-owned inputs and draws. Require normal package installation, working fallback and a tested recovery from a failed upgrade without corrupting existing preferences.
 
-Apply the [entire numeric gate](MVP.md#visible-performance) with lighting on to all three loads. Publish input scripts, environment, raw traces, slow-path diagnostics, refusal evidence, native results and the complete per-feature manifest tied to that exact build. Open the integrated Candybar study from the production guide on desktop and phone. Exercise the live bar, its menus, progressive fracture and Shatter, and inspect the performance report from the study. Publish the verified release through the normal workflow and check the registry build through a fresh install. Leave the MVP open on a single unsupported product case, unverified visible budget or missing public experience.
+Apply the [entire numeric gate](MVP.md#visible-performance) with lighting on to all three loads. Publish input scripts, environment, raw traces, slow-path diagnostics, refusal evidence, native results and the complete per-feature manifest tied to that exact build. Verify the public demo through the production guide. Publish the measurements as a separate release report. Publish the verified release through the normal workflow and check the registry build through a fresh install. Leave the MVP open on a single unsupported product case, unverified visible budget or missing public experience.
 
 ## Review and public delivery
 
-Use E05 first, then A01, A02, A03 and A12, then V05, V06, X32, X27, X28, X30, E06, E08 and E09, then the four product tickets in order. Verify each capability through installed examples and tests. The product tickets together deliver one integrated catalogue entry at `studies/candybar/`. From it, exercise the live V2 bar and menus and both independent V2 fracture playgrounds, and read the report for the measured release. Apply [Public delivery](EVOLUTION.md#public-delivery) to that study with all of its product journeys.
+Use E05 first, then A01, A02, A03 and A12, then V05, V06, X32, X27, X28, X30, E06, E08 and E09, then the four product tickets in order. Verify each capability through installed examples and tests. The product tickets together deliver one public demo.
+
+**Candybar** at `studies/candybar/`. Make the bar your own using sample session data. Open a menu, edit a label or theme and interrupt the transition with another choice. In the fracture playgrounds, dent the lettering with a light blow, break it with a stronger one or change the text and watch Shatter rebuild it. Drive the live bar, menus, editor, progressive fracture and Shatter through the public engine. Keep both playgrounds directly playable from the same entry.
+
+Keep the demo usable without a test script. Publish the performance report and raw evidence separately with the measured release. Run scripted journeys, failure recovery and timing comparisons outside the visitor experience. Follow [Public delivery](EVOLUTION.md#public-delivery) for all three journeys.
 
 Use MODEL layout, displayed input, clock and observation, PARTICIPATION host and presenter, and CONFORMANCE menu, inspection and replay. Supply the displayed reference and issued action to the engine. Keep the external result separate from command acceptance. A proposed boundary check follows.
 
