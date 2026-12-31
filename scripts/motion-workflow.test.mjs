@@ -299,6 +299,24 @@ test('each proposal stage requires the exact held draft and matching evidence', 
   assert.throws(() => checkCandidate(tranche, 'candidate', state, design(epic.plan, 3)), /needs-design/)
 })
 
+test('Signal Foundry schedules parallel work without changing the approved behaviors', () => {
+  const { epic, first, second, tranche, state } = proposal()
+  epic.id = 'candybar-signal-foundry-qrnd'
+  first.parent = second.parent = epic.id
+  epic.plan = checkCandidate(tranche, 'index', state)
+  const approved = design(epic.plan)
+  const ticket = reviewed(first.plan)
+  first.lane = 'candymotion-retained'
+  second.lane = 'candymotion-display'
+  const start = () => implementationPlan(tranche, approved, first.id, ticket, 'A')
+  assert.equal(start(), first.plan)
+  second.lane = 'elsewhere'
+  assert.throws(start, /Wrong parent or lane/)
+  second.lane = 'candymotion-display'
+  second.plan += '\nBehavior: Replace a promise'
+  assert.throws(start, /contents changed/)
+})
+
 test('lifting the hold and approving a child cannot bypass the current parent decision', () => {
   const { epic, tranche, first } = proposal()
   first.labels.pop()
