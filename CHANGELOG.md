@@ -1,3 +1,9 @@
+## [1.448.0](https://github.com/promptctl/cc-candybar/compare/v1.447.0...v1.448.0) (2026-12-31)
+
+### Features
+
+* **motion-v2:** preserve held queue admissions across slot reuse ([#1440](https://github.com/promptctl/cc-candybar/issues/1440)) ([70cd8b6](https://github.com/promptctl/cc-candybar/commit/70cd8b67be75a7e1b6a6d48cc147076cf1acb010))
+
 ## [1.447.0](https://github.com/promptctl/cc-candybar/compare/v1.446.0...v1.447.0) (2026-12-31)
 
 ### Features
