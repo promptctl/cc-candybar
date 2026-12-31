@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4f5a50ccd351752ffd04ace3824a210bee16c7e2",
-      "timestamp": "2026-12-31T07:45:24.504Z",
+      "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
+      "timestamp": "2026-12-31T07:55:23.062Z",
       "commits": [
         {
-          "sha": "4f5a50ccd351752ffd04ace3824a210bee16c7e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:41:54-07:00",
-          "message": "feat(motion): measure glass transmission independently of camera visibility (#1434)\n\n* Measure glass absorption in physical path order independently of either eye\n\n* Bind absorption to the placed material and reuse the printed band reader\n\n* Keep each band reading with its accepted lamp sample across quiet intervals\n\n* Read declared bands once in the storage order of each filter\n\n* Validate absorption before packing can turn a missing reading into clear glass"
+          "sha": "b1239bde1031e1346ef546a04bb1d8f57ddba950",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T07:50:55Z",
+          "message": "chore(release): set `package.json` to 1.442.0\n\n## [1.442.0](https://github.com/promptctl/cc-candybar/compare/v1.441.0...v1.442.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure glass transmission independently of camera visibility ([#1434](https://github.com/promptctl/cc-candybar/issues/1434)) ([4f5a50c](https://github.com/promptctl/cc-candybar/commit/4f5a50ccd351752ffd04ace3824a210bee16c7e2))\n"
         }
       ]
     },
