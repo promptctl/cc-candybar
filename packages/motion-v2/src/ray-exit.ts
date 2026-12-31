@@ -84,9 +84,10 @@ function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
 }
 
 export function captureDirection(direction: Direction): Direction {
-  if (!Array.isArray(direction) || direction.length !== 2)
+  if (direction == null)
     throw new RangeError("expected a finite nonzero ray direction");
-  const [x, y] = direction;
+  const x = direction[0],
+    y = direction[1];
   if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
     throw new RangeError("expected a finite nonzero ray direction");
   return [x, y];

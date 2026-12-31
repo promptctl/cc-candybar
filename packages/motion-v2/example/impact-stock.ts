@@ -1,6 +1,7 @@
 import {
   area,
   dividePlate,
+  firstExit,
   fracturePlate,
   locate,
   mapCut,
@@ -67,7 +68,26 @@ check(
     horizontal.parts.find((p) => area(p.region) === 2)!.id,
   "horizontal ownership",
 );
+check(
+  owner(engraved, at(3, 0.25)) ===
+    engraved.parts.find((p) => area(p.region) === 2)!.id,
+  "the engraved line owns the same material side",
+);
+check(
+  vertical.seams.length === 1 &&
+    vertical.parts.reduce((n, part) => n + part.newEdges.length, 0) === 2,
+  "one seam has two directed walls",
+);
 check(fracturePlate(pane, at(1, 3)) === undefined, "outside strike");
+const foreign = Symbol("other stock");
+let wrongFrame = false;
+try {
+  // @ts-expect-error A strike must use the stock's material frame.
+  fracturePlate(pane, { frame: foreign, x: 1, y: 1 });
+} catch (error) {
+  wrongFrame = error instanceof RangeError;
+}
+check(wrongFrame, "foreign material frame is rejected");
 for (const invalid of [
   null,
   {},
@@ -75,7 +95,7 @@ for (const invalid of [
   { kind: "through", direction: null },
   { kind: "through", direction: [0, 0] },
   { kind: "cross", direction: [1, NaN] },
-  { kind: "through", direction: [1, 0, 1] },
+  { kind: "through", direction: [1] },
   { kind: "unknown", direction: [1, 0] },
 ]) {
   let rejected = false;
@@ -86,6 +106,31 @@ for (const invalid of [
   }
   check(rejected, "malformed explicit layouts are rejected");
 }
+for (const direction of [new Float64Array([1, 0]), { 0: 1, 1: 0 }])
+  check(
+    Reflect.apply(firstExit, undefined, [pane, at(1, 1), direction, 5])
+      ?.distance === 3,
+    "ray directions use their indexed components",
+  );
+let xReads = 0,
+  yReads = 0;
+const cursor = {
+  get 0() {
+    xReads++;
+    return 1;
+  },
+  get 1() {
+    yReads++;
+    return 0;
+  },
+};
+check(
+  Reflect.apply(firstExit, undefined, [pane, at(1, 1), cursor, 5])?.distance ===
+    3 &&
+    xReads === 1 &&
+    yReads === 1,
+  "read each direction component once",
+);
 check(
   areas(requireValue(fracturePlate(pane, at(1, 0)))) === "2,6",
   "inward rim strike",
@@ -103,6 +148,23 @@ check(areas(pierced) === "2,5.5", "preserve a hole in the surviving piece");
 check(
   fracturePlate(punched, at(2.5, 1)) === undefined,
   "a strike in a hole misses",
+);
+let slitRefused = false;
+try {
+  fracturePlate(punched, at(1, 1), through(1, 0));
+} catch (error) {
+  slitRefused = error instanceof RangeError;
+}
+check(
+  slitRefused && area(punched) === 7.5,
+  "a slit refuses without changing stock",
+);
+const distant = 2 ** 54;
+const farPane = new Region(stock, [rectangle(distant, distant, 16, 8)]);
+check(
+  areas(requireValue(fracturePlate(farPane, at(distant + 4, distant + 4)))) ===
+    "32,96",
+  "exact local strike at a distant placement",
 );
 const fullLine = dividePlate(punched, at(0, 1), at(4, 1));
 check(fullLine.seams.length === 2, "a full line skips the hole");
@@ -237,6 +299,11 @@ for (const y of [0, 1]) {
   const issued = requireValue(fracturePlate(pane, mark, cross(1, 0)));
   const ink = mapCut(front, print, issued.parts);
   const before = ink.survivors({ face: front, local: at(1, y) });
+  const expectedOwners = y === 0 ? 2 : 4;
+  check(
+    before.kind === "shared" && before.choices.length === expectedOwners,
+    "the strike begins with all expected owners",
+  );
   mark.x = 3.25;
   for (const seam of issued.seams) {
     check(!Reflect.set(seam.start, "x", 3.25), "immutable seam start");
@@ -247,7 +314,8 @@ for (const y of [0, 1]) {
       check(!Reflect.set(edge.start, "x", 3.25), "immutable directed wall");
       check(!Reflect.set(edge.end, "y", 0.5), "immutable directed wall end");
     }
-  const after = mapCut(front, print, issued.parts).survivors({
+  const remapped = mapCut(front, print, issued.parts);
+  const after = remapped.survivors({
     face: front,
     local: at(1, y),
   });
@@ -257,6 +325,26 @@ for (const y of [0, 1]) {
       before.choices.length === after.choices.length,
     "published correspondence remains shared after attempted edits",
   );
+  for (const choice of after.choices) {
+    const original = remapped.sourceAt(choice);
+    check(
+      !!original &&
+        original !== "new surface" &&
+        sameSurfacePoint(original, { face: front, local: at(1, y) }),
+      "each surviving front retains its original mark",
+    );
+  }
+  check(
+    ink.pieces.reduce((count, part) => count + part.walls.length, 0) ===
+      issued.seams.length * 2,
+    "both directed wall views remain available",
+  );
+  for (const part of ink.pieces)
+    for (const wall of part.walls)
+      check(
+        ink.sourceAt({ face: wall.face, local: wall.start }) === "new surface",
+        "published walls retain their new-surface provenance",
+      );
 }
 const mapping = mapCut(front, print, vertical.parts, () => ({
   frame: print,
