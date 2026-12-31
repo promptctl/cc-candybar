@@ -7,6 +7,7 @@ export async function checkTerminalFont(
   fallbackUrl: string,
   projections: Projections,
 ) {
+  const { document, FontFace } = globalThis;
   const face = new FontFace(latinFace, `url(${url})`);
   const fallback = new FontFace(wideFace, `url(${fallbackUrl})`);
   await Promise.all([face.load(), fallback.load()]);

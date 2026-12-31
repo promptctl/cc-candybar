@@ -12,7 +12,7 @@ export const wideFace = "Signal Jie";
 // [LAW:one-way-deps] Canvas supplies font measurements and raster ink to the
 // headless layout. The layout owns cell allocation and source correspondence.
 export function rasterFont(size: number): TerminalFont {
-  const canvas = document.createElement("canvas");
+  const canvas = globalThis.document.createElement("canvas");
   canvas.width = 64;
   canvas.height = 48;
   const ctx = canvas.getContext("2d");

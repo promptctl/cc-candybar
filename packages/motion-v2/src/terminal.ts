@@ -6,7 +6,7 @@ import {
   order,
   turn,
 } from "./planar.js";
-import { completed } from "./operation.js";
+import { observeRejectedPromise } from "./operation.js";
 import type { Span } from "./coverage.js";
 
 // [LAW:types-are-the-program] A source span owns its action; ink never does.
@@ -198,6 +198,49 @@ function bounds(patches: readonly FontPatch[]): InkBounds | undefined {
     : Object.freeze({ x, y, width: right - x, height: bottom - y });
 }
 
+// Only this boundary knows the provider's storage lifetime. A usable
+// synchronous run may carry unrelated metadata, including a "then" property.
+function captureRun(shaped: FontRun) {
+  if (!("clusters" in shaped)) {
+    observeRejectedPromise(shaped);
+    throw TypeError("expected a synchronous font run");
+  }
+  const requestedFont = shaped.requestedFont,
+    ascent = finite(shaped.ascent),
+    descent = finite(shaped.descent);
+  if (ascent < 0 || descent < 0) throw RangeError("negative font metrics");
+  const byStart = new Map<number, ShapedCluster>();
+  // Consume each provider row before advancing a potentially borrowed iterator.
+  for (const g of shaped.clusters) {
+    const { start, end, font: face, advance, patches } = g;
+    if (byStart.has(start) || !Number.isFinite(advance) || advance < 0)
+      throw RangeError("invalid shaped cluster");
+    const owned: FontPatch[] = [];
+    const length = patches.length;
+    if (!Number.isSafeInteger(length) || length < 0)
+      throw RangeError("invalid patch count");
+    for (let index = 0; index < length; index++) {
+      const { artwork, vertices } = patches[index]!;
+      owned.push({
+        artwork,
+        vertices: [
+          vertex(vertices[0]),
+          vertex(vertices[1]),
+          vertex(vertices[2]),
+        ],
+      });
+    }
+    byStart.set(start, {
+      start,
+      end,
+      font: face,
+      advance,
+      patches: owned,
+    });
+  }
+  return { requestedFont, ascent, descent, byStart };
+}
+
 /** Lay out logical graphemes on cells. Pixel ink is clipped to its allocation. */
 export function fitCells(
   text: string,
@@ -244,39 +287,9 @@ export function fitCells(
   if (cursor !== text.length || i !== clusters.length)
     throw RangeError("semantic spans must cover the text");
   const direction = grid.direction ?? "left-to-right";
-  const shaped = font.shape(text, clusters, direction);
-  if ("then" in shaped && typeof shaped.then === "function") completed(shaped);
-  const requestedFont = shaped.requestedFont,
-    ascent = finite(shaped.ascent),
-    descent = finite(shaped.descent);
-  if (ascent < 0 || descent < 0) throw RangeError("negative font metrics");
-  const byStart = new Map<number, ShapedCluster>();
-  // Consume each provider row before advancing a potentially borrowed iterator.
-  for (const g of shaped.clusters) {
-    const { start, end, font: face, advance, patches } = g;
-    if (byStart.has(start) || !Number.isFinite(advance) || advance < 0)
-      throw RangeError("invalid shaped cluster");
-    const owned: FontPatch[] = [];
-    const length = patches.length;
-    for (let index = 0; index < length; index++) {
-      const { artwork, vertices } = patches[index]!;
-      owned.push({
-        artwork,
-        vertices: [
-          vertex(vertices[0]),
-          vertex(vertices[1]),
-          vertex(vertices[2]),
-        ],
-      });
-    }
-    byStart.set(start, {
-      start,
-      end,
-      font: face,
-      advance,
-      patches: owned,
-    });
-  }
+  const { requestedFont, ascent, descent, byStart } = captureRun(
+    font.shape(text, clusters, direction),
+  );
   let column = 0,
     row = 0;
   const allocations = clusters.map((c) => {

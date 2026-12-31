@@ -14,7 +14,7 @@ import {
   type SurfacePoint,
   type CellGrid,
 } from "@promptctl/candymotion";
-import { at, front, mark, plate } from "./plate.js";
+import { at, front, type mark, plate } from "./plate.js";
 import { lettering } from "./ink.js";
 
 function check(value: unknown, message: string): asserts value {
@@ -317,3 +317,16 @@ try {
   refused = true;
 }
 check(refused, "a missing patch is not a blank");
+
+let asyncRefused = false;
+try {
+  fitCells("fi", ligatureSpans, grid, {
+    // @ts-expect-error Synchronous fitting cannot retain a pending run.
+    async shape() {
+      throw Error("late font failure");
+    },
+  });
+} catch (error) {
+  asyncRefused = error instanceof TypeError;
+}
+check(asyncRefused, "a pending font cannot publish a fit");
