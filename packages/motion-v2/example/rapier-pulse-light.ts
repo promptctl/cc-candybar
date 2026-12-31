@@ -10,13 +10,8 @@ import {
   type Need,
   type Tick,
 } from "@promptctl/candymotion";
-import {
-  assembly,
-  contactOf,
-  type Body,
-  type BodyId,
-  type Contact,
-} from "@promptctl/candymotion/rapier";
+import { assembly, contactOf, type Body } from "@promptctl/candymotion/rapier";
+import { floor, shoe, impact, type Hit } from "./rapier-striker.js";
 import { R } from "./rapier-load.js";
 import { nativeCost, counted } from "./rapier-counters.js";
 import { ms, step } from "./drive.js";
@@ -30,39 +25,7 @@ import {
 import { meter, closeTo, type LightReading } from "./light-probe.js";
 import { result } from "./result.js";
 
-type Hit = Extract<Contact, { kind: "solved" }>;
 const flashes = measurements({ exact: (hit: Hit) => hit });
-const shoe = (x: number, vx: number): Body => ({
-  id: Symbol("lamp"),
-  x,
-  y: 0.54,
-  friction: 0,
-  shape: { kind: "box", halfWidth: 1, halfHeight: 0.5 },
-  motion: { kind: "dynamic", density: 1, vx, vy: -4 },
-});
-const floor: Body = {
-  id: Symbol("support"),
-  x: 0,
-  y: -0.5,
-  friction: 0,
-  shape: { kind: "box", halfWidth: 10, halfHeight: 0.5 },
-  motion: { kind: "fixed" },
-};
-
-function impact(
-  contacts: readonly Contact[],
-  a: BodyId,
-  b: BodyId,
-  minimum: number,
-) {
-  return contacts.find(
-    (hit): hit is Hit =>
-      hit.kind === "solved" &&
-      hit.began &&
-      ((hit.from === a && hit.to === b) || (hit.to === a && hit.from === b)) &&
-      Math.hypot(hit.impulse.x, hit.impulse.y) >= minimum,
-  );
-}
 
 // The meter asks for the midpoint and end, as well as any intervening motion.
 function flash(start: number, when: Tick) {
