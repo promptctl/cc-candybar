@@ -12,6 +12,7 @@ import {
 import {
   capturePhysicalPoint,
   captureWorldPoint,
+  withMaterialPoint,
   type LocalFrame,
 } from "./physical-point.js";
 
@@ -51,7 +52,14 @@ export function plateFrame<S extends symbol>(
   region: Region<S>,
   metresPerUnit: number,
 ) {
-  return materialFrame(centroid(region), metresPerUnit);
+  const frame = materialFrame(centroid(region), metresPerUnit);
+  return {
+    ...frame,
+    on<Id extends symbol>(id: Id, at: Point<S>) {
+      const mark = capturePoint(region.representation, at);
+      return withMaterialPoint(frame.on(id, mark), region, metresPerUnit, mark);
+    },
+  };
 }
 
 // A captured body origin and a length conversion suffice for a mark.
@@ -85,15 +93,6 @@ export function materialFrame<S extends symbol>(
   }
   function on<Id extends symbol>(id: Id, at: Point<S>) {
     return project({ local: id } as const, at);
-  }
-  // [LAW:one-source-of-truth] Invert the same conversion used by on(),
-  // retaining exact offsets even when the displayed coordinates coincide.
-  function fromOn<Id extends symbol>(
-    id: Id,
-    point: Point<{ readonly local: Id }>,
-  ) {
-    if (point.frame.local !== id) throw RangeError("foreign body coordinates");
-    return inMaterial(capture(coordinates, point));
   }
   function material(point: Point<typeof coordinates>): Point<S> {
     if (point.frame !== coordinates)
@@ -131,7 +130,7 @@ export function materialFrame<S extends symbol>(
       spin,
     };
   }
-  return { local, metres, material, world, fromWorld, motion, on, fromOn };
+  return { local, metres, material, world, fromWorld, motion, on };
 }
 
 export interface Placement extends Centre {

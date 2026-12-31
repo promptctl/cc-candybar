@@ -2,7 +2,6 @@ import { Admissions } from "./admissions.js";
 import type { BoxShape } from "./box.js";
 import { plateFrame } from "./placement.js";
 import type { Point } from "./description.js";
-import type { LocalFrame } from "./physical-point.js";
 import { sameRegion, type Region } from "./region.js";
 
 export interface Plate {
@@ -89,12 +88,6 @@ export class Roster {
     const plate = this.plate(id);
     if (!plate) throw RangeError("expected a live plate");
     return plateFrame(plate.region, plate.metresPerUnit).on(id, at);
-  }
-
-  inPlate(id: BodyId, at: Point<LocalFrame<BodyId>>) {
-    const plate = this.plate(id);
-    if (!plate) throw RangeError("expected a live plate");
-    return plateFrame(plate.region, plate.metresPerUnit).fromOn(id, at);
   }
 
   add(body: Member) {

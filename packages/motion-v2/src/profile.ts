@@ -99,9 +99,12 @@ function cuboids<S extends symbol>(
 }
 
 // Check the signed double area in the solver's own arithmetic.
-function checkTurn(p: R.Vector, q: R.Vector, r: R.Vector) {
+function nativeTurn(p: R.Vector, q: R.Vector, r: R.Vector) {
   const cross = (x: number, y: number) => finite(finite(x) * finite(y));
-  positive(cross(q.x - p.x, r.y - p.y) - cross(q.y - p.y, r.x - p.x));
+  return finite(cross(q.x - p.x, r.y - p.y) - cross(q.y - p.y, r.x - p.x));
+}
+function checkTurn(p: R.Vector, q: R.Vector, r: R.Vector) {
+  positive(nativeTurn(p, q, r));
 }
 
 export interface Scale<S extends symbol> {
@@ -225,18 +228,25 @@ export function plateCollider<S extends symbol>(
     rapier,
     region,
     material,
-    seam &&
-      ((metres) => cutShape(rapier, region, metres, seam, seams.length > 1)),
+    seam && ((metres) => cutShape(rapier, region, metres, seams)),
   ).collider;
 }
 
-function polygon(rapier: Dynamic, points: readonly R.Vector[]) {
-  for (let i = 0; i < points.length; i++)
-    checkTurn(
-      points[i]!,
-      points[(i + 1) % points.length]!,
-      points[(i + 2) % points.length]!,
-    );
+function polygon(
+  rapier: Dynamic,
+  points: readonly R.Vector[],
+  corners?: readonly boolean[],
+) {
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]!,
+      q = points[(i + 1) % points.length]!,
+      r = points[(i + 2) % points.length]!;
+    if (finite(p.x) === finite(q.x) && finite(p.y) === finite(q.y))
+      return undefined;
+    // [LAW:parse-dont-validate] A shared collinear vertex is intentional.
+    // A positive corner lost in native arithmetic makes the shape unusable.
+    if ((corners?.[i] ?? true) && nativeTurn(p, q, r) <= 0) return undefined;
+  }
   if (points.length === 3)
     return new rapier.Triangle(points[0]!, points[1]!, points[2]!);
   const shape = new rapier.ConvexPolygon(
@@ -244,9 +254,25 @@ function polygon(rapier: Dynamic, points: readonly R.Vector[]) {
     true,
   );
   const raw = shape.intoRaw();
-  if (!raw) throw RangeError("unsupported convex plate");
+  if (!raw) return undefined;
   raw.free();
   return shape;
+}
+
+function compound(
+  rapier: Dynamic,
+  shapes: Array<R.Triangle | R.ConvexPolygon>,
+  angle = 0,
+) {
+  return {
+    shape: new rapier.Compound(
+      shapes,
+      shapes.map(() => ({ x: 0, y: 0 })),
+      shapes.map(() => 0),
+      rapier.CompoundFlags.FIX_INTERNAL_EDGES,
+    ),
+    angle,
+  };
 }
 
 // With cuboids the coincident face is already intact. On any other cut,
@@ -257,13 +283,12 @@ function cutShape<S extends symbol>(
   rapier: Dynamic,
   region: Region<S>,
   metres: (p: Point<S>) => Point<unknown>,
-  seam: CutEdge<S>,
-  multiple: boolean,
+  seams: ReadonlyArray<CutEdge<S>>,
 ) {
   // A convex piece has one boundary, however many fresh walls it carries.
   // Keep that boundary intact so no seam is privileged by the native shape.
   const [outline] = region.contours;
-  if (multiple && region.contours.length === 1 && outline) {
+  if (seams.length > 1 && region.contours.length === 1 && outline) {
     const corners = outline.map((p, i) => ({
       point: p,
       turn: turn(
@@ -279,17 +304,10 @@ function cutShape<S extends symbol>(
           .filter((corner) => corner.turn > 0)
           .map(({ point }) => metres(point)),
       );
-      return {
-        shape: new rapier.Compound(
-          [shape],
-          [{ x: 0, y: 0 }],
-          [0],
-          rapier.CompoundFlags.FIX_INTERNAL_EDGES,
-        ),
-        angle: 0,
-      };
+      if (shape) return compound(rapier, [shape]);
     }
   }
+  const seam = seams[0]!;
   const sweep = across(seam.start, seam.end);
   const sheet = new Region(
     sweep.frame,
@@ -307,14 +325,14 @@ function cutShape<S extends symbol>(
     slot,
     sheet.contours.map((loop) => loop.map(local)),
   );
-  const shapes = Array.from(partition(sheet).convex, (cell) =>
-    polygon(rapier, cell.map(local)),
-  );
-  const shape = new rapier.Compound(
-    shapes,
-    shapes.map(() => ({ x: 0, y: 0 })),
-    shapes.map(() => 0),
-    rapier.CompoundFlags.FIX_INTERNAL_EDGES,
-  );
-  return { shape, angle: sweep.angle };
+  const shapes = Array.from(partition(sheet).convex, (cell) => {
+    const corners = cell.map(
+      (p, i) =>
+        turn(p, cell[(i + 1) % cell.length]!, cell[(i + 2) % cell.length]!) > 0,
+    );
+    const shape = polygon(rapier, cell.map(local), corners);
+    if (!shape) throw RangeError("unsupported convex plate");
+    return shape;
+  });
+  return compound(rapier, shapes, sweep.angle);
 }

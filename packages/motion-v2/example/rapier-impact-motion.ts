@@ -14,6 +14,7 @@ import {
   loadRapier,
   onCarrier,
   separating,
+  type AssemblyInput,
 } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
 
@@ -57,6 +58,16 @@ const ids = names.map((name) => read().member(name)!);
 const direct = onCarrier(ids[0]!, pane, at(1, 1));
 check(!!direct, "default mark binds directly");
 const splits = [direct, onCarrier(ids[1]!, cross), onCarrier(ids[3]!, cross)];
+const free = separating(direct);
+function loadFreeSplit(input: AssemblyInput) {
+  return "force" in input && input.force === undefined
+    ? input.end.split
+    : undefined;
+}
+check(
+  captureLoad(free).end.split === direct && loadFreeSplit(free) === direct,
+  "the load-free public type always carries its separation",
+);
 const actions = splits.map((split) => separating(split));
 result(
   world.edit((d) => {

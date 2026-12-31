@@ -68,7 +68,9 @@ export class Actuation<Force extends BodyForce | undefined = BodyForce> {
     Object.freeze(this);
   }
 }
-export type AnyActuation = Actuation<BodyForce | undefined>;
+type SeparateEnd = Extract<ActuationEnd, { kind: "separate" }>;
+type LoadFreeSeparation = Actuation<undefined> & { readonly end: SeparateEnd };
+export type AnyActuation = Actuation | LoadFreeSeparation;
 export type AssemblyInput = BodyLoad | AnyActuation;
 export function actuation(force: BodyForce, release?: Link): Actuation {
   return new Actuation(
@@ -77,7 +79,7 @@ export function actuation(force: BodyForce, release?: Link): Actuation {
   );
 }
 
-export function separating(split: Separation): Actuation<undefined>;
+export function separating(split: Separation): LoadFreeSeparation;
 export function separating(force: BodyForce, split: Separation): Actuation;
 export function separating(
   force: BodyForce | Separation,
@@ -89,7 +91,7 @@ export function separating(
     return new Actuation(undefined, {
       kind: "separate",
       split: Separation.require(force as Separation),
-    });
+    }) as LoadFreeSeparation;
   if (force === undefined || split === undefined)
     throw RangeError("expected an identified force and separation");
   return new Actuation(force as BodyForce, { kind: "separate", split });
@@ -101,6 +103,8 @@ export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
 export function captureLoad(load: BodyLoad): BodyLoad;
+export function captureLoad(load: LoadFreeSeparation): LoadFreeSeparation;
+export function captureLoad(load: Actuation): Actuation;
 export function captureLoad<F extends BodyForce | undefined>(
   load: Actuation<F>,
 ): Actuation<F>;

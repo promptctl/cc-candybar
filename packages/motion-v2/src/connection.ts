@@ -5,7 +5,12 @@ import type { BodyId, Roster } from "./roster.js";
 import { compare } from "./planar.js";
 import { Separation, type Destination } from "./separation.js";
 import { finite } from "./native.js";
-import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
+import {
+  capturePhysicalPoint,
+  materialPoint,
+  type LocalFrame,
+} from "./physical-point.js";
+import { sameRegion } from "./region.js";
 
 declare const admitted: unique symbol;
 export interface ConnectionIdentity<S extends symbol = symbol> {
@@ -138,7 +143,17 @@ export class Connections {
       // [LAW:one-source-of-truth] An explicit destination has already
       // checked the pin's material point. Infer ownership only when needed.
       const chosen = follow?.split === split ? follow : undefined;
-      const at = chosen?.at ?? source.inPlate(split.carrier, p);
+      const mark = materialPoint(p);
+      const plate = source.plate(split.carrier);
+      const at =
+        chosen?.at ??
+        (mark &&
+        plate &&
+        mark.scale === plate.metresPerUnit &&
+        sameRegion(mark.region, plate.region)
+          ? mark.at
+          : undefined);
+      if (!at) throw RangeError("pin needs a surviving material point");
       const part = chosen?.part ?? split.owner(at);
       if (!part) throw RangeError("pin needs a surviving material point");
       const key = split.key(part);

@@ -239,6 +239,109 @@ for (const side of [-1, 1]) {
   result(w.dispose());
 }
 
+// A body offset alone cannot identify material. Equal projected coordinates
+// from another stock frame or scale cannot identify it either.
+for (const declaration of [
+  "body",
+  "foreign",
+  "scale",
+  "other split",
+  "stock",
+] as const) {
+  const { w, state, port, read, a, b, key } = setup(1);
+  const mark = at(2, 1);
+  const simple = fracturePlate(pane, at(1, 1));
+  check(!!simple, "simple split");
+  const split = onCarrier(a, simple);
+  const foreign = Symbol("foreign");
+  const foreignPane = new Region(foreign, [
+    [
+      { frame: foreign, x: 0, y: 0 },
+      { frame: foreign, x: 4, y: 0 },
+      { frame: foreign, x: 4, y: 2 },
+      { frame: foreign, x: 0, y: 2 },
+    ],
+  ]);
+  const point =
+    declaration === "stock"
+      ? plateFrame(pane, 1).on(a, mark)
+      : declaration === "foreign"
+        ? plateFrame(foreignPane, 1).on(a, { frame: foreign, x: 2, y: 1 })
+        : declaration === "scale"
+          ? plateFrame(pane, 2).on(a, mark)
+          : { frame: { local: a }, x: 0, y: 0 };
+  result(
+    w.set(state, {
+      kind: "pin",
+      key,
+      contacts: false,
+      a: point,
+      b: { frame: { local: b }, x: -4, y: 0 },
+    }),
+  );
+  const pin = read().connection(key)!;
+  const owner = simple.parts.find(
+    ({ region }) => locate(region, mark) === "material",
+  )!;
+  if (declaration === "other split") {
+    const other = onCarrier(a, simple);
+    result(
+      w.set(state, {
+        kind: "follow",
+        id: pin.id,
+        split: other,
+        part: owner.id,
+        at: mark,
+      }),
+    );
+  }
+  result(
+    w.edit((d) => d.submit(port, "break", separating(split), captureLoad)),
+  );
+  const before = read(),
+    revision = w.revision;
+  const attempt = w.time.elapse(ms(13));
+  if (declaration !== "stock") {
+    check(
+      !attempt.accepted &&
+        read() === before &&
+        w.revision === revision &&
+        w.time.backlog === 1 &&
+        w.time.remainder.decimal === "3",
+      "unassociated anchor leaves time and donor intact",
+    );
+    result(
+      w.set(state, {
+        kind: "follow",
+        id: pin.id,
+        split,
+        part: owner.id,
+        at: mark,
+      }),
+    );
+    result(w.time.elapse(ms(0)));
+  } else result(attempt);
+  const child = read().member(split.key(owner.id))!;
+  check(
+    read().connection(key)?.a.frame.local === child,
+    "the declared material is retained",
+  );
+  const second = onCarrier(child, owner.region, at(3, 1));
+  check(!!second, "second cut");
+  result(
+    w.edit((d) => d.submit(port, "second", separating(second), captureLoad)),
+  );
+  result(w.time.advance(1));
+  const link = read().connection(key)!;
+  check(
+    link.id === pin.id &&
+      !read().get(child) &&
+      !!read().get(link.a.frame.local),
+    "material association survives a second cut",
+  );
+  result(w.dispose());
+}
+
 // A fixed joint cannot be silently converted into a pin or discarded.
 {
   const { w, state, port, read, a, b, key } = setup(1);
