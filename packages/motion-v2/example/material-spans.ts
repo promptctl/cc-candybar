@@ -137,6 +137,56 @@ for (const scale of [2 ** -600, 2 ** 600]) {
   );
 }
 const { shape, at } = pane(frame);
+// Translate distant artwork back to the origin. Both local endpoints
+// display the same x, but the original and returned world positions differ.
+{
+  const far = 2 ** 56;
+  const layout = materialFrame(at(0, 0), 1);
+  const sheet = pane(frame, { offset: far }).shape;
+  const pose = { x: -far, y: -far, angle: 0 };
+  const from = layout.fromWorld(point(-1, 2), pose);
+  const to = layout.fromWorld(point(5, 2), pose);
+  const spans = materialSpans(sheet, from, to);
+  same(
+    spans.map((s) => [
+      layout.world(s.start, pose).x,
+      layout.world(s.end, pose).x,
+      s.length,
+    ]),
+    [
+      [0, 1, 1],
+      [3, 4, 1],
+    ],
+  );
+  function panePoint(x: number, y: number) {
+    return layout.fromWorld(point(x, y), pose);
+  }
+  const square = new Region(frame, [
+    [panePoint(0, 0), panePoint(2, 0), panePoint(2, 2), panePoint(0, 2)],
+  ]);
+  same(
+    materialSpans(square, panePoint(-1, 1), panePoint(3, 1)).map(
+      (s) => s.length,
+    ),
+    [2],
+  );
+}
+// A receiver on a rotating shutter's rim has no material in front of it.
+for (const scale of [1, 0.01]) {
+  const layout = materialFrame(at(0, 0), scale);
+  const blade = new Region(frame, [[at(1, 0), at(2, 0), at(2, 2), at(1, 2)]]);
+  for (const angle of [0.3, 1]) {
+    const pose = { x: 4, y: 2, angle };
+    const q = (x: number) =>
+      layout.fromWorld(layout.world(at(x, 1), pose), pose);
+    same(locate(blade, q(1)), "boundary");
+    same(materialSpans(blade, q(0), q(1)), []);
+    same(
+      materialSpans(blade, q(0), q(3)).map((s) => s.length),
+      [1],
+    );
+  }
+}
 same(
   materialSpans(shape, at(-1e300, 2), at(1e300, 2)).map((s) => s.length),
   [1, 1],

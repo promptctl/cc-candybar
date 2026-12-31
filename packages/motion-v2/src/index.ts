@@ -237,6 +237,7 @@ export {
   plateFrame,
   pointVelocity,
   worldPoint,
+  type Placement,
   type Velocity,
   type RigidMotion,
 } from "./placement.js";
