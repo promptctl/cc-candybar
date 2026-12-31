@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "0c0436a28fc136c8df1366e4fe5415fabf21d591",
-      "timestamp": "2026-12-31T01:33:55.482Z",
+      "sha": "ea685797924a7d0d5832d3c477f6ae9df3dbf4cb",
+      "timestamp": "2026-12-31T01:42:15.782Z",
       "commits": [
         {
-          "sha": "0c0436a28fc136c8df1366e4fe5415fabf21d591",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T18:30:43-07:00",
-          "message": "feat(motion): run Glasswing from the installed public package (#1419)\n\n* Build Glasswing from installed materials and one native sign controller\n\n* Keep the wing's arrival with its accepted physical interval\n\n* Select the wing's optical reading at publication\n\n* Run Glasswing with a live clock and independently metered windows\n\n* Use the simulation's absolute host deadline for the live sign\n\n* Keep displayed deliveries with the accepted interval\n\n* Repair one reserved goal and account for time before glazing"
+          "sha": "ea685797924a7d0d5832d3c477f6ae9df3dbf4cb",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T01:38:36Z",
+          "message": "chore(release): set `package.json` to 1.431.0\n\n## [1.431.0](https://github.com/promptctl/cc-candybar/compare/v1.430.0...v1.431.0) (2026-12-31)\n\n### Features\n\n* **motion:** run Glasswing from the installed public package ([#1419](https://github.com/promptctl/cc-candybar/issues/1419)) ([0c0436a](https://github.com/promptctl/cc-candybar/commit/0c0436a28fc136c8df1366e4fe5415fabf21d591))\n"
         }
       ]
     },
