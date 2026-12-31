@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "040c4b12326c14925d8fd2ab26c9ab1d1455d01e",
+      "timestamp": "2026-12-31T12:10:13.488Z",
+      "commits": [
+        {
+          "sha": "040c4b12326c14925d8fd2ab26c9ab1d1455d01e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T12:04:31Z",
+          "message": "chore(release): set `package.json` to 1.449.1\n\n## [1.449.1](https://github.com/promptctl/cc-candybar/compare/v1.449.0...v1.449.1) (2026-12-31)\n\n### Bug Fixes\n\n* **motion-v2:** preserve light under partial coverage ([#1442](https://github.com/promptctl/cc-candybar/issues/1442)) ([b684a1a](https://github.com/promptctl/cc-candybar/commit/b684a1ac51e0a6f31b3cf1ba13b918581a1d0bb2))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1443",
       "ref": "refs/pull/1443/merge",
       "sha": "c8a4b32a672d6ac064b53a4a00f41fd110369b62",
@@ -34,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T04:58:16-07:00",
           "message": "fix(motion-v2): preserve stripe positions through exact placement\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b684a1ac51e0a6f31b3cf1ba13b918581a1d0bb2",
-      "timestamp": "2026-12-31T12:00:54.235Z",
-      "commits": [
-        {
-          "sha": "b684a1ac51e0a6f31b3cf1ba13b918581a1d0bb2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T04:57:04-07:00",
-          "message": "fix(motion-v2): preserve light under partial coverage (#1442)\n\n* fix(motion-v2): preserve faint light through fractional coverage\n\n* refactor(motion-v2): apply coverage in one linear colour path\n\n* refactor(motion-v2): share the transparent ink invariant at input and output"
         }
       ]
     },
