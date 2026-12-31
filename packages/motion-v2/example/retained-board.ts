@@ -375,7 +375,7 @@ function upload(image: RasterInk, counts: Work) {
   counts.uploadedBytes += texture.byteLength;
   return texture;
 }
-function release(image: RasterUpload, counts: Work) {
+function release(image: RasterUpload, counts: Work): undefined {
   check(image.live, "repeated release");
   image.dispose();
   check(!image.live, "upload still resident");
@@ -715,7 +715,7 @@ export function runRetainedBoard() {
     "full refit control",
   );
   function reference(x: number, y: number, inset: number) {
-    if (x < inset || x >= width || y < 0 || y >= height) return;
+    if (x < inset || x >= width || y < 0 || y >= height) return undefined;
     let found: symbol | undefined;
     for (const row of fresh)
       for (const cluster of row.layout.clusters)

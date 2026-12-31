@@ -2765,7 +2765,10 @@ Use one `rasterSurface` per view. Each `RasterUpload` copies a byte plane
 and its integer local bounds. A `retained` cache can own those uploads by
 source and revision. Include every paint input in that revision. Call
 `keep` with the remaining keys and release each departed upload with
-`dispose`. A picture can still be displayed after its uploads retire.
+`dispose`. Releases run synchronously. If one release fails, the cache
+finishes the other releases and reports the failure. Revising a handle
+in place requires its entry to survive the update. A picture can still
+be displayed after its uploads retire.
 
 Supply layers to `rasterPicture` in back-to-front order. The upload and
 its ordered target regions share a destination. The integer clip uses

@@ -1,4 +1,5 @@
 import {
+  RasterUpload,
   materialFrame,
   retained,
   samplePosition,
@@ -109,9 +110,107 @@ for (const close of [true, false]) {
 
 // An author can revise a texture without changing the device handle.
 const updated = new Uint8Array([1]);
-const cache = retained<symbol, number, Uint8Array>((handle) => handle.fill(0));
+const cache = retained<symbol, number, Uint8Array>((handle) => {
+  handle.fill(0);
+});
 cache.get(id, 1, () => updated);
 const same = cache.get(id, 2, () => updated.fill(2));
 check(same[0] === 2, "the replacement is still the current handle");
 cache.dispose();
 check(updated[0] === 0, "the last reference releases the handle");
+
+// An update in place may lose its entry while a replacement is prepared.
+// The newer entry owns its own upload and a retired one has no owner left.
+function upload() {
+  return new RasterUpload({
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array([40]),
+  });
+}
+for (const operation of ["prune", "close", "replace"] as const) {
+  const released: symbol[] = [];
+  const textures = retained<symbol, number, RasterUpload>((texture) => {
+    released.push(texture.id);
+    check(texture.live, "retired twice");
+    texture.dispose();
+  });
+  const previous = textures.get(id, 1, upload);
+  check(
+    textures.get(id, 2, () => previous) === previous && previous.live,
+    "ordinary in-place update",
+  );
+  let refused = false;
+  let successor: RasterUpload | undefined;
+  try {
+    textures.get(id, 3, () => {
+      if (operation === "prune") textures.keep([]);
+      if (operation === "close") textures.dispose();
+      if (operation === "replace") successor = textures.get(id, 4, upload);
+      return previous;
+    });
+  } catch {
+    refused = true;
+  }
+  check(
+    refused &&
+      !previous.live &&
+      released.length === 1 &&
+      released[0] === previous.id,
+    "stale in-place upload escaped",
+  );
+  if (operation === "replace") {
+    const current = textures.get(id, 4, upload);
+    check(current === successor && current.live, "lost the newer upload");
+  }
+  textures.dispose();
+  check(
+    released.slice().length === (operation === "replace" ? 2 : 1),
+    "wrong release count",
+  );
+}
+
+// The direct JS consumer gets a synchronous error for the invalid provider.
+// The rejected promise must also be observed after this code returns.
+for (const operation of ["keep", "dispose", "replace", "abandoned"] as const) {
+  const started: number[] = [];
+  // @ts-expect-error Cleanup must finish synchronously.
+  const invalid = retained<symbol, number, number>(async (value) => {
+    started.push(value);
+    await Promise.resolve();
+    if (value === 1) throw Error("delayed failure");
+  });
+  let failure: unknown;
+  try {
+    if (operation === "abandoned") {
+      invalid.get(id, 1, () => {
+        invalid.dispose();
+        return 1;
+      });
+    } else {
+      invalid.get(id, 1, () => 1);
+      if (operation === "replace") invalid.get(id, 2, () => 2);
+      else {
+        invalid.get(Symbol(), 1, () => 2);
+        if (operation === "dispose") invalid.dispose();
+        else invalid.keep([]);
+      }
+    }
+  } catch (error) {
+    failure = error;
+  }
+  if (operation === "replace" || operation === "abandoned")
+    check(
+      failure instanceof TypeError && started.join() === "1",
+      "missing replacement error",
+    );
+  else
+    check(
+      failure instanceof AggregateError &&
+        failure.errors.length === 2 &&
+        started.join() === "1,2",
+      "late release stranded a peer",
+    );
+}

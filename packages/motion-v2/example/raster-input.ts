@@ -1,10 +1,17 @@
 import {
+  argumentContract,
+  createWorld,
+  displayAction,
+  installArgumentAction,
+  type ArgumentAction,
+  type DisplayedAction,
   RasterUpload,
   rasterPicture,
   rasterSurface,
   Region,
   type RasterLayer,
 } from "@promptctl/candymotion";
+import { result } from "./result.js";
 
 function check(ok: unknown, reason: string): asserts ok {
   if (!ok) throw Error(reason);
@@ -190,3 +197,123 @@ check(
 );
 c.dispose();
 texture.dispose();
+
+// The admission is fixed at capture. Only the handler of that admission
+// may change while a press is held.
+const scope = Symbol("two printed commands");
+const world = createWorld(scope);
+const chosen = result(world.install({ id: Symbol(), initial: 0 }));
+const contract = argumentContract((n: number) => n);
+function handler(offset: number): ArgumentAction<typeof scope, number> {
+  return {
+    name: "reserve",
+    available: true,
+    effect: undefined,
+    contract,
+    edit(d, n) {
+      d.set(chosen, offset + n);
+    },
+  };
+}
+const [first, second] = result(
+  world.edit(
+    (d) =>
+      [
+        installArgumentAction(d, handler(10)),
+        installArgumentAction(d, handler(20)),
+      ] as const,
+  ),
+);
+const rule = {
+  kind: "surface" as const,
+  action: displayAction(world, first, 1)!,
+};
+const mark = new RasterUpload({
+  x: 0,
+  y: 0,
+  width: 1,
+  height: 1,
+  pixels: Uint8Array.of(200),
+});
+const shape = cap(0, 1);
+function command(selected: {
+  kind: "surface";
+  action: DisplayedAction<typeof scope>;
+}) {
+  return rasterPicture<typeof window, typeof scope>(
+    window,
+    { x: 0, y: 0, scale: 1 },
+    size,
+    [
+      {
+        ink: mark,
+        destination: { x: 0, y: 0 },
+        blend: "over",
+        targets: [{ id, region: shape, rule: selected }],
+      },
+    ],
+  );
+}
+const selected = command(rule);
+const buttons = rasterSurface<typeof window, typeof scope>(window);
+const press = { x: 0.5, y: 0.5 };
+check(buttons.complete(buttons.submit(selected)), "initial command");
+const held = buttons.pick(press);
+check(held.kind === "surface" && held.action, "hold first command");
+for (const candidate of [{ activate: rule.action.activate }, held.action]) {
+  let refused = false;
+  try {
+    // @ts-expect-error Neither a copied callback nor a held press can issue a command.
+    command({ kind: "surface", action: candidate });
+  } catch {
+    refused = true;
+  }
+  check(refused, "an unissued command entered a picture");
+}
+rule.action = displayAction(world, second, 2)!;
+result(world.set(first, handler(30)));
+check(
+  held.action.activate(world, () => undefined).kind === "completed" &&
+    result(world.read(chosen)) === 31,
+  "held press retargeted",
+);
+result(world.set(chosen, 0));
+const again = buttons.pick(press);
+check(
+  again.kind === "surface" &&
+    again.action?.activate(world, () => undefined).kind === "completed" &&
+    result(world.read(chosen)) === 31,
+  "new press retargeted",
+);
+
+for (const end of ["invalidate", "dispose"] as const) {
+  const waiting = buttons.submit(selected);
+  let refused = false;
+  try {
+    buttons.submit(
+      new Proxy(selected, {
+        get(target, key, receiver) {
+          if (key === "view") buttons[end]();
+          return Reflect.get(target, key, receiver);
+        },
+      }),
+    );
+  } catch {
+    refused = true;
+  }
+  check(
+    refused &&
+      !buttons.complete(waiting) &&
+      !buttons.read() &&
+      buttons.pick(press).kind === "miss" &&
+      held.action.activate(world, () => undefined).kind === "invalidated",
+    "submission crossed a surface lifetime",
+  );
+  if (end === "invalidate")
+    check(
+      buttons.complete(buttons.submit(selected)),
+      "live view could not recover",
+    );
+}
+mark.dispose();
+result(world.dispose());
