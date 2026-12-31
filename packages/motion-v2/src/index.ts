@@ -79,7 +79,13 @@ export {
   type RimPoint,
 } from "./region.js";
 export { signedDistance, nearest, type Nearest } from "./rim.js";
-export { firstExit, type MaterialExit } from "./ray-exit.js";
+export {
+  firstExit,
+  materialSpans,
+  type MaterialExit,
+  type MaterialSpan,
+  type SpanEnd,
+} from "./ray-exit.js";
 export * from "./perspective.js";
 export * from "./colour.js";
 export {

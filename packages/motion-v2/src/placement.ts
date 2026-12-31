@@ -2,14 +2,18 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { centroid, type Region } from "./region.js";
 import { fraction } from "./binary.js";
-import { capture, linearCombination } from "./planar.js";
+import { capture, linearCombination, rotatedOffset } from "./planar.js";
 import {
   readBearing,
   directionalSource,
   unitBearing,
   type DirectionalSource,
 } from "./source.js";
-import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
+import {
+  capturePhysicalPoint,
+  captureWorldPoint,
+  type LocalFrame,
+} from "./physical-point.js";
 
 export function rotation(angle: number) {
   if (!Number.isFinite(angle)) throw RangeError("expected a finite pose angle");
@@ -92,11 +96,20 @@ export function materialFrame<S extends symbol>(
       [1n, 1n],
     );
   }
-  function world(
-    at: Point<S>,
-    pose: { readonly x: number; readonly y: number; readonly angle: number },
-  ): Point<"world"> {
+  function world(at: Point<S>, pose: Placement): Point<"world"> {
     return placed(pose, metres(at));
+  }
+  function fromWorld(at: Point<"world">, { x, y, angle }: Placement) {
+    if (!Number.isFinite(x) || !Number.isFinite(y))
+      throw RangeError("expected a finite pose position");
+    const { cos, sin } = rotation(angle);
+    const offset = rotatedOffset(
+      coordinates,
+      { frame: "world", x, y },
+      captureWorldPoint(at),
+      { cos, sin: -sin },
+    );
+    return material(offset);
   }
   // Change the centre used to describe a rigid motion. Work with a
   // relative arm before adding the position of the carrier in the world.
@@ -113,12 +126,13 @@ export function materialFrame<S extends symbol>(
       spin,
     };
   }
-  return { local, metres, material, world, motion, on };
+  return { local, metres, material, world, fromWorld, motion, on };
 }
 
-export interface RigidMotion extends Centre, Motion {
+export interface Placement extends Centre {
   readonly angle: number;
 }
+export interface RigidMotion extends Placement, Motion {}
 interface Centre {
   readonly x: number;
   readonly y: number;

@@ -1,0 +1,287 @@
+import {
+  accepted,
+  createTimedWorld,
+  firstExit,
+  locate,
+  materialFrame,
+  materialSpans,
+  Region,
+  uniteRegions,
+  type Point,
+  type MaterialSpan,
+} from "@promptctl/candymotion";
+import { pane, packedRegion } from "./glasswing-pane.js";
+import { result } from "./result.js";
+import { step } from "./drive.js";
+import { point } from "./source-field.js";
+import { coupon } from "./tip-light.js";
+import { closeTo } from "./light-probe.js";
+
+const frame = Symbol("stencil");
+function same(actual: unknown, expected: unknown) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected))
+    throw Error(
+      `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+    );
+}
+function rejects(run: () => unknown) {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof RangeError) return;
+    throw error;
+  }
+  throw Error("accepted invalid geometry");
+}
+
+for (const offset of [0, 2 ** 56])
+  for (const reverse of [false, true]) {
+    const { shape, at, local } = pane(frame, { offset, reverse });
+    // Assemble the solid square along either diagonal. The beam crosses
+    // either internal edge, yet both assemblies have one continuous span.
+    const corners = [at(0, 0), at(4, 0), at(4, 4), at(0, 4)];
+    if (reverse) corners.push(corners.shift()!);
+    const a = new Region(frame, [corners.slice(0, 3)]);
+    const b = new Region(frame, [[corners[2]!, corners[3]!, corners[0]!]]);
+    const solid = uniteRegions(a, b).region;
+    same(
+      materialSpans(solid, at(-1, 2), at(5, 2)).map((s) => s.length),
+      [4],
+    );
+    function cross(from: number, y: number, to: number) {
+      return materialSpans(shape, at(from, y), at(to, y)).map(
+        ({ start, end, length }) => {
+          for (const p of [start, end]) {
+            if (locate(shape, p) !== (p.edges.length ? "boundary" : "material"))
+              throw Error("wrong endpoint");
+            for (const edge of p.edges)
+              if (
+                !shape.contours.some((loop) =>
+                  loop.some(
+                    (a, i) =>
+                      a === edge.start &&
+                      loop[(i + 1) % loop.length] === edge.end,
+                  ),
+                )
+              )
+                throw Error("unrelated edge");
+          }
+          return [
+            local(start)[0],
+            local(end)[0],
+            length,
+            start.edges.length,
+            end.edges.length,
+          ];
+        },
+      );
+    }
+    same(cross(-1, 2, 5), [
+      [0, 1, 1, 1, 1],
+      [3, 4, 1, 1, 1],
+    ]);
+    same(cross(5, 2, -1), [
+      [4, 3, 1, 1, 1],
+      [1, 0, 1, 1, 1],
+    ]);
+    same(cross(-1, 0.5, 5), [[0, 4, 4, 1, 1]]);
+    same(cross(2, 2, 5), [[3, 4, 1, 1, 1]]);
+    same(cross(0.5, 2, 0.75), [[0.5, 0.75, 0.25, 0, 0]]);
+    same(cross(0.25, 1, 5), [
+      [0.25, 1, 0.75, 0, 2],
+      [3, 4, 1, 2, 1],
+    ]);
+    same(firstExit(shape, at(0.25, 1), [1, 0], 4)?.distance, 3.75);
+    same(cross(0.5, 1, 3.5), [
+      [0.5, 1, 0.5, 0, 2],
+      [3, 3.5, 0.5, 2, 0],
+    ]);
+    same(cross(2, 1, 4), [[3, 4, 1, 2, 1]]);
+    same(cross(3, 1, 1), []);
+    same(cross(-1, 0, 5), []);
+    same(cross(-1, 2, 0), []);
+    same(cross(1, 2, 2), []);
+    same(cross(0.5, 0.5, 0.5), []);
+    same(materialSpans(shape, at(-1, 1), at(1, -1)), []);
+    same(
+      materialSpans(shape, at(0, 0), at(4, 4)).map((s) => [
+        s.start.edges.length,
+        s.end.edges.length,
+        s.length,
+      ]),
+      [
+        [2, 2, Math.SQRT2],
+        [2, 2, Math.SQRT2],
+      ],
+    );
+
+    const placement = materialFrame(at(0, 0), 0.01);
+    const pose = { x: 0, y: 0, angle: Math.PI / 2 };
+    const through = materialSpans(
+      shape,
+      placement.fromWorld(point(-0.02, -0.01), pose),
+      placement.fromWorld(point(-0.02, 0.05), pose),
+    );
+    same(
+      through.map((s) => s.length * 0.01),
+      [0.01, 0.01],
+    );
+    same(placement.world(through[1]!.start, pose), point(-0.02, 0.03));
+  }
+
+for (const scale of [2 ** -600, 2 ** 600]) {
+  const { shape, at } = pane(frame, { scale });
+  same(
+    materialSpans(shape, at(-1, 2), at(5, 2)).map((s) => s.length),
+    [scale, scale],
+  );
+}
+const { shape, at } = pane(frame);
+same(
+  materialSpans(shape, at(-1e300, 2), at(1e300, 2)).map((s) => s.length),
+  [1, 1],
+);
+const foreign = {
+  frame: Symbol("wrong"),
+  get x(): never {
+    throw Error("read foreign coordinate");
+  },
+  y: 2,
+};
+rejects(() => materialSpans<symbol>(shape, at(-1, 2), foreign));
+rejects(() => materialSpans(shape, at(-1, 2), { frame, x: NaN, y: 2 }));
+function typeCheck() {
+  // @ts-expect-error A world receiver needs a placement into this caster first.
+  materialSpans(shape, at(0, 2), point(5, 2));
+}
+void typeCheck;
+
+// The sensor uses an independently placed blade and reads the same intervals
+// as the letter, with no ink or viewing data in the path query.
+const blade = packedRegion(
+  frame,
+  at,
+  [[0, -0.125, 0.125, -0.125, 0.125, 0.125, 0, 0.125]],
+  false,
+);
+const mount = materialFrame(at(0, 0), 1);
+interface Reading {
+  readonly caster: symbol;
+  readonly spans: ReadonlyArray<MaterialSpan<typeof frame>>;
+}
+function sensor(id: symbol, x: number, y: number, beamY: number): Reading {
+  const pose = { x, y, angle: 0 };
+  const local = (u: number) => mount.fromWorld(point(u, beamY), pose);
+  return { caster: id, spans: materialSpans(blade, local(0), local(2)) };
+}
+
+for (const others of [0, 32, 64]) {
+  const world = createTimedWorld(Symbol(), step);
+  let visits = 0;
+  const stations = Array.from({ length: others + 1 }, () => {
+    const id = Symbol("blade");
+    const placement = result(
+      world.install({ id, initial: point(1, -1) }, (p) => {
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y))
+          throw RangeError("invalid placement");
+        return Object.freeze(point(p.x, p.y));
+      }),
+    );
+    const sample = (p: Point<"world">) => {
+      visits++;
+      return [sensor(id, p.x, p.y, 0), sensor(id, p.x, p.y, 1)] as const;
+    };
+    const history: Array<ReturnType<typeof sample>> = [];
+    const eye = result(
+      world.watch(
+        [
+          accepted(
+            placement,
+            (v) => v,
+            (a, b) => a.x === b.x && a.y === b.y,
+          ),
+        ],
+        sample,
+        ({ result: pair }) => history.push(pair),
+      ),
+    );
+    return {
+      id,
+      placement,
+      history,
+      eye,
+      scan: () => sample(result(world.read(placement))),
+    };
+  });
+  const target = stations[0]!;
+  const show = result(
+    world.install({ id: Symbol("visible to camera"), initial: true }),
+  );
+  const visible: boolean[] = [];
+  const camera = result(
+    world.watch(
+      [accepted(show)],
+      (v) => v,
+      ({ result: v }) => visible.push(v),
+    ),
+  );
+  const move = (x: number, y: number) =>
+    result(world.set(target.placement, point(x, y)));
+  visits = 0;
+  move(1, 0);
+  const intercepted = target.history[1]![0];
+  if (
+    intercepted.caster !== target.id ||
+    intercepted.spans[0]?.length !== 0.125
+  )
+    throw Error("missed blade");
+  move(1, 0);
+  result(world.set(show, false));
+  same(visible, [true, false]);
+  if (camera.failure || target.history.at(-1)?.[0] !== intercepted)
+    throw Error("camera affected casting");
+  const rev = world.revision;
+  if (
+    world.set(target.placement, point(NaN, 0)).accepted ||
+    world.revision !== rev
+  )
+    throw Error("accepted malformed move");
+  same([visits, target.history.length], [1, 2]);
+  move(1, 0.5);
+  move(3, 0);
+  same(
+    target.history.map((readings) => readings.map((r) => r.spans.length)),
+    [
+      [0, 0],
+      [1, 0],
+      [0, 0],
+      [0, 0],
+    ],
+  );
+  same(visits, 3);
+  for (const [i, pair] of target.history.entries()) {
+    for (const [y, reading] of pair.entries()) {
+      const lamp = reading.spans.length
+        ? undefined
+        : {
+            id: Symbol("beam"),
+            at: point(0, y),
+            intensity: { unit: "W/sr" as const, value: 32 },
+          };
+      const light = coupon(lamp, point(2, y), [-1, 0], world.time.tick);
+      closeTo(
+        light?.reflected.value ?? 0,
+        i === 1 && y === 0 ? 0 : 0.32,
+        1e-12,
+      );
+    }
+  }
+  visits = 0;
+  for (const station of stations) {
+    if (station.eye.failure) throw Error("lost sensor");
+    same(station.scan(), station.history.at(-1));
+  }
+  same(visits, others + 1);
+  if (world.time.wake) throw Error("view or sensor scheduled work");
+  result(world.dispose());
+}

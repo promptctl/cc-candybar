@@ -33,23 +33,11 @@ export interface MaterialExit<S extends symbol> {
 
 // [LAW:one-source-of-truth] Exact ray parameters order both point crossings
 // and collinear runs. Use a length only at the caller's reach boundary.
-function ray<S extends symbol>(
-  from: Point<S>,
-  direction: Direction,
-  reach: number,
-) {
-  const x = direction[0],
-    y = direction[1];
-  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
-    throw new RangeError("expected a finite nonzero ray direction");
-  if (!Number.isFinite(reach) || !(reach > 0))
-    throw new RangeError("expected a finite positive ray reach");
-  const [dx, dy] = components(x, y);
+function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
   const length = squaredLength(dx, dy);
   const [ox, oy, oz] = coordinates(from);
-  const [radius, units] = fraction(reach);
-  const limit = radius * radius * length;
   return {
+    length,
     project(point: Point<S>) {
       const [x, y, z] = coordinates(point);
       const u = x * oz - ox * z;
@@ -60,9 +48,6 @@ function ray<S extends symbol>(
         across: dx * v - dy * u,
         scale: z * oz,
       };
-    },
-    reaches([n, d]: Parameter) {
-      return n > 0n && (n * units) ** 2n <= d * d * limit;
     },
     at([n, d]: Parameter) {
       const denom = d * length;
@@ -87,7 +72,7 @@ interface Event<S extends symbol> {
 
 function* encounters<S extends symbol>(
   region: Region<S>,
-  project: ReturnType<typeof ray<S>>["project"],
+  project: ReturnType<typeof line<S>>["project"],
 ): IterableIterator<Event<S>> {
   for (const { start: a, end: b } of mappedRim(region, project)) {
     if (a.across * b.across > 0n) continue;
@@ -124,6 +109,39 @@ function* coincident<S extends symbol>(events: ReadonlyArray<Event<S>>) {
   if (group) yield group;
 }
 
+// Apply the entire set of incident edges before classifying the next interval.
+function* crossings<S extends symbol>(
+  region: Region<S>,
+  query: ReturnType<typeof line<S>>,
+  include: (p: Parameter) => boolean,
+  material: boolean,
+) {
+  const events: Array<Event<S>> = [];
+  for (const event of encounters(region, query.project))
+    if (include(event.at)) events.push(event);
+  events.sort((a, b) => compareRatios(a.at, b.at));
+  let onRim = 0;
+  for (const group of coincident(events)) {
+    for (const { kind } of group) {
+      if (kind === "crossing") material = !material;
+      else if (kind === "start run") onRim++;
+      else if (kind === "end run") onRim--;
+    }
+    const after = onRim ? "rim" : material ? "material" : "outside";
+    yield { at: group[0].at, group, after };
+  }
+}
+
+function boundary<S extends symbol>(
+  query: ReturnType<typeof line<S>>,
+  [first, ...rest]: [Event<S>, ...Array<Event<S>>],
+) {
+  return rimPoint(query.at(first.at), [
+    first.edge,
+    ...rest.map(({ edge }) => edge),
+  ]);
+}
+
 /** First departure from material within the closed reach, in frame units. */
 export function firstExit<S extends symbol>(
   region: Region<S>,
@@ -134,29 +152,81 @@ export function firstExit<S extends symbol>(
   const start = capturePoint(region.representation, from);
   if (locate(region, start) !== "material")
     throw new RangeError("a material exit requires an interior start");
-  const query = ray(start, direction, reach);
-  const events: Array<Event<S>> = [];
-  for (const event of encounters(region, query.project))
-    if (query.reaches(event.at)) events.push(event);
-  events.sort((a, b) => compareRatios(a.at, b.at));
-  let material = true;
-  let onRim = 0;
-  for (const group of coincident(events)) {
-    for (const { kind } of group) {
-      if (kind === "crossing") material = !material;
-      else if (kind === "start run") onRim++;
-      else if (kind === "end run") onRim--;
-    }
-    if (material || onRim) continue;
-    const [first, ...rest] = group;
-    const edges: [RimEdge<S>, ...Array<RimEdge<S>>] = [
-      first.edge,
-      ...rest.map(({ edge }) => edge),
-    ];
+  const x = direction[0],
+    y = direction[1];
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
+    throw new RangeError("expected a finite nonzero ray direction");
+  if (!Number.isFinite(reach) || !(reach > 0))
+    throw new RangeError("expected a finite positive ray reach");
+  const [dx, dy] = components(x, y);
+  const query = line(start, dx, dy);
+  const [radius, units] = fraction(reach);
+  const limit = radius * radius * query.length;
+  const reaches = ([n, d]: Parameter) =>
+    n > 0n && (n * units) ** 2n <= d * d * limit;
+  for (const { at, group, after } of crossings(region, query, reaches, true)) {
+    if (after !== "outside") continue;
     return Object.freeze({
-      distance: query.distance(first.at),
-      point: rimPoint(query.at(first.at), edges),
+      distance: query.distance(at),
+      point: boundary(query, group),
     });
   }
   return undefined;
+}
+
+export type SpanEnd<S extends symbol> =
+  | RimPoint<S>
+  | (Point<S> & { readonly edges: readonly [] });
+export interface MaterialSpan<S extends symbol> {
+  readonly start: SpanEnd<S>;
+  readonly end: SpanEnd<S>;
+  readonly length: number;
+}
+
+function interior<S extends symbol>(p: Point<S>): SpanEnd<S> {
+  return Object.freeze({ ...p, edges: Object.freeze([] as const) });
+}
+
+/** Positive interior intervals of the open segment, ordered from source to receiver. */
+export function materialSpans<S extends symbol>(
+  region: Region<S>,
+  from: Point<NoInfer<S>>,
+  to: Point<NoInfer<S>>,
+): ReadonlyArray<MaterialSpan<S>> {
+  const start = capturePoint(region.representation, from);
+  const end = capturePoint(region.representation, to);
+  const [ax, ay, az] = coordinates(start);
+  const [bx, by, bz] = coordinates(end);
+  const dx = bx * az - ax * bz,
+    dy = by * az - ay * bz;
+  if (!dx && !dy) return Object.freeze([]);
+  const query = line(start, dx, dy);
+  const limit: Parameter = [query.length, az * bz];
+  const spans: Array<MaterialSpan<S>> = [];
+  let entry = interior(start);
+  let first: Parameter = [0n, 1n];
+  let inside = false;
+  function finish([n, d]: Parameter, exit: SpanEnd<S>) {
+    const [u, v] = first;
+    const length = query.distance([n * v - u * d, d * v]);
+    spans.push(Object.freeze({ start: entry, end: exit, length }));
+  }
+  // Earlier crossings establish the state at the source even inside a hole
+  // or partway along a collinear wall. Clip before forming a distance.
+  for (const { at, group, after } of crossings(
+    region,
+    query,
+    (p) => compareRatios(p, limit) <= 0,
+    false,
+  )) {
+    if (at[0] >= 0n && (inside || after === "material")) {
+      const point = boundary(query, group);
+      if (inside && at[0] > 0n) finish(at, point);
+      entry = point;
+      first = at;
+    }
+    inside = after === "material";
+  }
+  if (inside && compareRatios(first, limit) < 0) finish(limit, interior(end));
+  return Object.freeze(spans);
 }

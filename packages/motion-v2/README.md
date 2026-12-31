@@ -1757,6 +1757,25 @@ Run the installed `example/ray-exit.ts` or open
 [Glasswing · First exit](https://promptctl.github.io/cc-candybar/main/studies/glasswing/ray.html)
 to vary reach and compare the open, solid and stepped panes.
 
+## Measure the material between two points
+
+`materialSpans(region, from, to)` returns the positive-length interior
+intervals in travel order. Each span has a `length` in material units and
+two points, `start` and `end`. A point on the rim lists the incident
+`edges`. A segment endpoint clipped inside the pane has an empty list.
+An isolated touch, travel along a rim or a zero-length segment adds no
+material. Reversing the endpoints reverses the travel order.
+
+For a mounted pane, use `materialFrame(origin, metresPerUnit).fromWorld(point, pose)`
+to place each end of the beam in material coordinates. Multiply the
+returned lengths by the same metres per unit. Keep the returned points
+when querying the rim again so that exact intersections survive.
+
+The [installed stencil example](example/material-spans.ts) follows a ray
+along an opening. The first departure is 3.75 units away, but only 1.75
+units of the path are in glass. A separate moving blade blocks one of two
+light paths even while the camera hides it.
+
 ## Locate material in a flat part
 
 In `example/region.ts`, construct `new Region(frame, contours)` directly
