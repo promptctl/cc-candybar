@@ -6,7 +6,7 @@ import { finite, positive, inertial } from "./native.js";
 
 import { Region, plateMass } from "./region.js";
 import type { CutEdge } from "./cut.js";
-import { order, across } from "./planar.js";
+import { order, across, turn } from "./planar.js";
 import { partition } from "./triangles.js";
 
 type Shapes = Pick<
@@ -218,14 +218,35 @@ export function plateCollider<S extends symbol>(
   rapier: Dynamic,
   region: Region<S>,
   material: Omit<Material<S>, "origin">,
-  seam?: CutEdge<S>,
+  seams: ReadonlyArray<CutEdge<S>> = [],
 ) {
+  const seam = seams[0];
   return massive(
     rapier,
     region,
     material,
-    seam && ((metres) => cutShape(rapier, region, metres, seam)),
+    seam &&
+      ((metres) => cutShape(rapier, region, metres, seam, seams.length > 1)),
   ).collider;
+}
+
+function polygon(rapier: Dynamic, points: ReadonlyArray<R.Vector>) {
+  for (let i = 0; i < points.length; i++)
+    checkTurn(
+      points[i]!,
+      points[(i + 1) % points.length]!,
+      points[(i + 2) % points.length]!,
+    );
+  if (points.length === 3)
+    return new rapier.Triangle(points[0]!, points[1]!, points[2]!);
+  const shape = new rapier.ConvexPolygon(
+    Float32Array.from(points.flatMap((p) => [p.x, p.y])),
+    true,
+  );
+  const raw = shape.intoRaw();
+  if (!raw) throw RangeError("unsupported convex plate");
+  raw.free();
+  return shape;
 }
 
 // With cuboids the coincident face is already intact. On any other cut,
@@ -237,7 +258,38 @@ function cutShape<S extends symbol>(
   region: Region<S>,
   metres: (p: Point<S>) => Point<unknown>,
   seam: CutEdge<S>,
+  multiple: boolean,
 ) {
+  // A convex piece has one boundary, however many fresh walls it carries.
+  // Keep that boundary intact so no seam is privileged by the native shape.
+  const [outline] = region.contours;
+  if (multiple && region.contours.length === 1 && outline) {
+    const corners = outline.map((p, i) => ({
+      point: p,
+      turn: turn(
+        outline[(i + outline.length - 1) % outline.length]!,
+        p,
+        outline[(i + 1) % outline.length]!,
+      ),
+    }));
+    if (corners.every((corner) => corner.turn >= 0)) {
+      const shape = polygon(
+        rapier,
+        corners
+          .filter((corner) => corner.turn > 0)
+          .map(({ point }) => metres(point)),
+      );
+      return {
+        shape: new rapier.Compound(
+          [shape],
+          [{ x: 0, y: 0 }],
+          [0],
+          rapier.CompoundFlags.FIX_INTERNAL_EDGES,
+        ),
+        angle: 0,
+      };
+    }
+  }
   const sweep = across(seam.start, seam.end);
   const sheet = new Region(
     sweep.frame,
@@ -255,27 +307,9 @@ function cutShape<S extends symbol>(
     slot,
     sheet.contours.map((loop) => loop.map(local)),
   );
-  const shapes = Array.from(partition(sheet).convex, (cell) => {
-    const points = cell.map(local);
-    for (let i = 0; i < points.length; i++) {
-      const a = points[i]!,
-        b = points[(i + 1) % points.length]!,
-        c = points[(i + 2) % points.length]!;
-      checkTurn(a, b, c);
-    }
-    if (points.length === 3)
-      return new rapier.Triangle(points[0]!, points[1]!, points[2]!);
-    const cellShape = new rapier.ConvexPolygon(
-      Float32Array.from(points.flatMap((p) => [p.x, p.y])),
-      true,
-    );
-    // The JS constructor defers validation until native conversion. Very
-    // flat cells can have positive area yet no supported native polygon.
-    const raw = cellShape.intoRaw();
-    if (!raw) throw RangeError("unsupported convex strip");
-    raw.free();
-    return cellShape;
-  });
+  const shapes = Array.from(partition(sheet).convex, (cell) =>
+    polygon(rapier, cell.map(local)),
+  );
   const shape = new rapier.Compound(
     shapes,
     shapes.map(() => ({ x: 0, y: 0 })),

@@ -2254,6 +2254,13 @@ halves centred 7/6 m either side of the old centre. Their opposite
 1 m/s components account for 14 kg·m²/s of angular momentum. Try the
 quarter-turn and unequal beam examples without installing Rapier.
 
+For a live plate, `onCarrier(id, region, mark)` binds the default fracture
+directly. Use `onCarrier(id, division)` to reuse a prepared pattern, then
+submit `separating(split)` to the assembly. Each installation gets its own
+child lives. The children inherit the solved parent's motion at their own
+centres. `example/rapier-impact-motion.ts` checks the handoff against an
+intact moving peer and tests opening and closure at every rotated seam.
+
 ### Break a moving plate under load
 
 Run `npm run demo` in this package and open

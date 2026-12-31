@@ -496,7 +496,11 @@ function configured(
   return desc;
 }
 
-function dynamicPlate(rapier: Fork, plate: Plate, seam?: CutEdge<symbol>) {
+function dynamicPlate(
+  rapier: Fork,
+  plate: Plate,
+  seams: ReadonlyArray<CutEdge<symbol>> = [],
+) {
   const { region, metresPerUnit, density } = plate;
   return configured(
     rapier,
@@ -504,7 +508,7 @@ function dynamicPlate(rapier: Fork, plate: Plate, seam?: CutEdge<symbol>) {
       rapier,
       region,
       { metresPerUnit, kilogramsPerSquareMetre: density },
-      seam,
+      seams,
     ),
     plate,
   );
@@ -564,7 +568,7 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
         key,
         plate,
         centre: centroid(region),
-        desc: dynamicPlate(rapier, plate, newEdges[0]),
+        desc: dynamicPlate(rapier, plate, newEdges),
       };
     },
   );
@@ -1194,7 +1198,7 @@ function participant<Kick extends AssemblyCommand>(
               ? input.donor
               : Actuation.is(input)
                 ? input.end?.kind === "separate"
-                  ? input.force.target.id
+                  ? input.end.split.carrier
                   : (input.release?.id ?? input)
                 : undefined
       : undefined,

@@ -27,19 +27,26 @@ export class Actuation {
   static is(input: AssemblyInput): input is Actuation {
     return firing in input && input[firing];
   }
-  readonly force: BodyForce;
+  readonly force: BodyForce | undefined;
   readonly end?:
     | { readonly kind: "release"; readonly link: Link }
     | { readonly kind: "separate"; readonly split: Separation };
   get release() {
     return this.end?.kind === "release" ? this.end.link : undefined;
   }
-  constructor(force: BodyForce, end?: Actuation["end"]) {
-    const value = captureLoad(force);
-    Object.freeze(value.target);
-    if (value.at.frame !== "world") Object.freeze(value.at.frame);
-    Object.freeze(value.at);
-    this.force = Object.freeze(value);
+  constructor(force: BodyForce, end?: Actuation["end"]);
+  constructor(
+    force: undefined,
+    end: Extract<Actuation["end"], { kind: "separate" }>,
+  );
+  constructor(force: BodyForce | undefined, end?: Actuation["end"]) {
+    if (force) {
+      const value = captureLoad(force);
+      Object.freeze(value.target);
+      if (value.at.frame !== "world") Object.freeze(value.at.frame);
+      Object.freeze(value.at);
+      this.force = Object.freeze(value);
+    }
     if (end?.kind === "release") {
       const { key, id } = end.link;
       this.end = Object.freeze({
@@ -62,8 +69,18 @@ export function actuation(force: BodyForce, release?: Link): Actuation {
   );
 }
 
-export function separating(force: BodyForce, split: Separation): Actuation {
-  return new Actuation(force, { kind: "separate", split });
+export function separating(split: Separation): Actuation;
+export function separating(force: BodyForce, split: Separation): Actuation;
+export function separating(
+  force: BodyForce | Separation,
+  split?: Separation,
+): Actuation {
+  return split
+    ? new Actuation(force as BodyForce, { kind: "separate", split })
+    : new Actuation(undefined, {
+        kind: "separate",
+        split: Separation.require(force as Separation),
+      });
 }
 
 // Retain only the data declared by the load contract. In particular
@@ -166,17 +183,19 @@ export function command(
   const issued = Actuation.is(request);
   const selected = issued ? request : undefined;
   const input = issued ? request.force : request;
-  const { id, accepts } = input.target;
-  const dx = inUnit(accepts, input.x),
-    dy = inUnit(accepts, input.y);
-  const at = input.at;
   const split =
     selected?.end?.kind === "separate" ? selected.end.split : undefined;
+  const id = input?.target.id ?? split?.carrier;
+  const accepts = input?.target.accepts ?? "N";
+  const dx = input ? inUnit(accepts, input.x) : 0;
+  const dy = input ? inUnit(accepts, input.y) : 0;
+  const at = input?.at;
+  if (!id) throw RangeError("expected a force or separation");
   const pose = members.get(id);
   if (
     !pose ||
     !members.canReceive(id, split?.division.source) ||
-    (!assembly && (at.frame !== "world" || accepts !== "N s")) ||
+    (!assembly && (at?.frame !== "world" || accepts !== "N s")) ||
     (accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
@@ -195,20 +214,22 @@ export function command(
       throw RangeError("expected a force on a live connection endpoint");
     release = live.id;
   }
-  const arm = bodyArm(pose, at);
+  const arm = at && bodyArm(pose, at);
   // Range-check the authored terms, but round just the final result.
   finite(dx);
   finite(dy);
-  finite(arm.x);
-  finite(arm.y);
-  finite(arm.x * dy - arm.y * dx);
+  if (arm) {
+    finite(arm.x);
+    finite(arm.y);
+    finite(arm.x * dy - arm.y * dx);
+  }
   return {
     id,
     selected,
     split,
     release,
     unit: accepts,
-    load: { x: dx, y: dy, arm },
+    load: arm && { x: dx, y: dy, arm },
   };
 }
 
@@ -241,6 +262,7 @@ export function combine(
       if (releases?.has(release)) throw RangeError("conflicting releases");
       (releases ??= new Set()).add(release);
     }
+    if (!load) continue;
     let perBody = grouped.get(handle);
     if (!perBody) grouped.set(handle, (perBody = {}));
     (perBody[unit] ??= []).push(load);

@@ -2,7 +2,8 @@ import type { CutPart } from "./cut.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { compareContours, locate } from "./region.js";
-import { Division } from "./division.js";
+import { Division, fracturePlate, type FractureLayout } from "./division.js";
+import type { Region } from "./region.js";
 import type { BodyId } from "./roster.js";
 import type { RegionId } from "./bonds.js";
 
@@ -63,6 +64,22 @@ export class Separation<S extends symbol = symbol> {
 export function onCarrier<S extends symbol>(
   carrier: BodyId,
   division: Division<S>,
+): Separation<S>;
+export function onCarrier<S extends symbol>(
+  carrier: BodyId,
+  source: Region<S>,
+  at: Point<NoInfer<S>>,
+  layout?: FractureLayout,
+): Separation<S> | undefined;
+export function onCarrier<S extends symbol>(
+  carrier: BodyId,
+  source: Division<S> | Region<S>,
+  at?: Point<NoInfer<S>>,
+  layout?: FractureLayout,
 ) {
-  return new Separation(carrier, division);
+  const division =
+    at === undefined
+      ? Division.require(source as Division<S>)
+      : fracturePlate(source as Region<S>, at, layout);
+  return division && new Separation(carrier, division);
 }
