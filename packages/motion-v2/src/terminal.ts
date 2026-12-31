@@ -29,15 +29,23 @@ export interface FontRun {
   readonly descent: number;
   readonly clusters: readonly ShapedCluster[];
 }
+export type TextDirection = "left-to-right" | "right-to-left";
 export interface TerminalFont {
-  /** The full text supplies context for shaping each logical cluster. */
-  shape(text: string, clusters: readonly TextCluster[]): FontRun;
+  /** The full text supplies context for shaping each logical cluster.
+   * An omitted direction means left-to-right. */
+  shape(
+    text: string,
+    clusters: readonly TextCluster[],
+    direction?: TextDirection,
+  ): FontRun;
 }
 export interface CellGrid {
   readonly columns: number;
   readonly width: number;
   readonly height: number;
   readonly baseline: number;
+  readonly direction?: TextDirection;
+  readonly wrap?: boolean;
   readonly cells: (cluster: TextCluster) => number;
 }
 export interface InkBounds {
@@ -217,7 +225,8 @@ export function fitCells(
   }
   if (cursor !== text.length || i !== clusters.length)
     throw RangeError("semantic spans must cover the text");
-  const shaped = font.shape(text, clusters);
+  const direction = grid.direction ?? "left-to-right";
+  const shaped = font.shape(text, clusters, direction);
   const requestedFont = shaped.requestedFont,
     ascent = finite(shaped.ascent),
     descent = finite(shaped.descent);
@@ -249,10 +258,14 @@ export function fitCells(
     const count = integer(grid.cells(c));
     if (count > columns) throw RangeError("cluster exceeds row");
     if (column + count > columns) {
+      if (grid.wrap === false)
+        throw RangeError("text exceeds the unwrapped row");
       column = 0;
       row++;
     }
-    const allocation = { ...c, column, row, columns: count };
+    const visualColumn =
+      direction === "right-to-left" ? columns - column - count : column;
+    const allocation = { ...c, column: visualColumn, row, columns: count };
     column += count;
     return allocation;
   });
@@ -279,9 +292,19 @@ export function fitCells(
         line = y + baseline;
       // A ligature spans logical cells. Clip each cell from the same shaped
       // artwork, preserving the source action even across a line break.
+      const inkOffset =
+        direction === "right-to-left" ? count - offset - c.columns : offset;
       const patches = Object.freeze(
         g.patches.flatMap((p) =>
-          clipped(p, x, y, c.columns * width, height, line, x - offset * width),
+          clipped(
+            p,
+            x,
+            y,
+            c.columns * width,
+            height,
+            line,
+            x - inkOffset * width,
+          ),
         ),
       );
       placed.push(
