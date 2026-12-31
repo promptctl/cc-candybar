@@ -61,12 +61,11 @@ function contribution(ink: Ink, coverage: number) {
   const opacity = fraction(ink.opacity);
   const colour = readLinearRGB(ink.colour);
   if (kind === "straight") {
-    const weight = coverage * opacity;
     return {
-      r: colour.r * weight,
-      g: colour.g * weight,
-      b: colour.b * weight,
-      opacity: weight,
+      r: colour.r * opacity * coverage,
+      g: colour.g * opacity * coverage,
+      b: colour.b * opacity * coverage,
+      opacity: opacity * coverage,
     };
   }
   if (kind !== "premultiplied") throw TypeError("unknown ink convention");
