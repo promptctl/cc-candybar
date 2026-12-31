@@ -119,3 +119,19 @@ check(
   "independent annotation cancellation",
 );
 check(annotations.end(two, "up")?.click === false, "drag is not a click");
+
+// A provider can end capture during correspondence lookup. It cannot revive it.
+const interrupted = pointers.begin(a, 9, mark(0.5, 2));
+check(interrupted, "interrupted capture");
+const attempt = pointers.rebind(interrupted, (anchor) => {
+  pointers.end(interrupted, "capture lost");
+  return { kind: "unique", value: anchor };
+});
+check(!attempt && !pointers.anchor(interrupted), "no resurrected gesture");
+const captured = pointers.begin(a, 10, mark(0.5, 2));
+check(
+  captured &&
+    Object.isFrozen(pointers.anchor(captured)!.local) &&
+    Object.isFrozen(pointers.anchor(captured)!.face),
+  "stable captured anchor",
+);

@@ -48,6 +48,12 @@ export interface Gestures<R extends symbol, Grip> {
  * Ending a gesture returns the connection to be released in a world edit. */
 export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
   const held = new Map<GestureId, Held<R, Grip>>();
+  function capture(at: SurfacePoint<R>): SurfacePoint<R> {
+    const point = captureSurfacePoint(at);
+    Object.freeze(point.face);
+    Object.freeze(point.local);
+    return Object.freeze(point);
+  }
   function end(
     id: GestureId,
     reason: GestureEndReason,
@@ -70,7 +76,7 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
       held.set(id, {
         view,
         pointer,
-        anchor: captureSurfacePoint(at),
+        anchor: capture(at),
         grip,
         moved: false,
       });
@@ -93,6 +99,7 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
       const item = held.get(id);
       if (!item) return undefined;
       const matches = resolve(item.anchor);
+      if (held.get(id) !== item) return undefined;
       const next =
         matches.kind === "unique"
           ? matches.value
@@ -100,7 +107,7 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
             ? matches.choices.find((choice) => choice.face.id === side)
             : undefined;
       if (!next) return end(id, "unmapped");
-      const anchor = captureSurfacePoint(next);
+      const anchor = capture(next);
       held.set(id, { ...item, anchor });
       return anchor;
     },
