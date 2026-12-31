@@ -4,14 +4,17 @@ import type { Edit } from "./declaration.js";
 import type { Outcome } from "./outcome.js";
 import { completed } from "./operation.js";
 
-// [LAW:types-are-the-program] The reference identifies an admission. A key
-// names the author's command and can be reused after that admission retires.
-export interface LiveAction<W extends symbol> {
-  readonly key: string;
+interface Command<W extends symbol, Args extends unknown[]> {
   readonly name: string;
   readonly available: boolean;
-  readonly edit: (draft: Edit<W>) => undefined;
+  readonly edit: (draft: Edit<W>, ...args: Args) => undefined;
   readonly effect: string | undefined;
+}
+
+// [LAW:types-are-the-program] The reference identifies an admission. A key
+// names the author's command and can be reused after that admission retires.
+export interface LiveAction<W extends symbol> extends Command<W, []> {
+  readonly key: string;
 }
 export type ActionRef<W extends symbol> = Reference<W, LiveAction<W>>;
 export interface ActionWorld<W extends symbol> {
@@ -19,22 +22,18 @@ export interface ActionWorld<W extends symbol> {
   edit(describe: (draft: Edit<W>) => undefined): Outcome<undefined>;
 }
 
-function availability(value: boolean) {
-  if (typeof value !== "boolean")
+function command<W extends symbol, Args extends unknown[]>(
+  action: Command<W, Args>,
+): Command<W, Args> {
+  const { name, available, edit, effect } = action;
+  if (typeof available !== "boolean")
     throw TypeError("expected action availability");
-  return value;
+  // Capture the callable with its authoring receiver, including class-backed actions.
+  return { name, available, edit: edit.bind(action), effect };
 }
 
 function captureAction<W extends symbol>(action: LiveAction<W>): LiveAction<W> {
-  const { key, name, available, edit, effect } = action;
-  // Capture the callable with its authoring receiver, including class-backed actions.
-  return Object.freeze({
-    key,
-    name,
-    available: availability(available),
-    edit: edit.bind(action),
-    effect,
-  });
+  return Object.freeze({ key: action.key, ...command(action) });
 }
 
 export function installAction<W extends symbol>(
@@ -119,12 +118,8 @@ export function argumentContract<A>(
 ): ArgumentContract<A> {
   return Object.freeze({ capture });
 }
-export interface ArgumentAction<W extends symbol, A> {
+export interface ArgumentAction<W extends symbol, A> extends Command<W, [A]> {
   readonly contract: ArgumentContract<A>;
-  readonly name: string;
-  readonly available: boolean;
-  readonly effect: string | undefined;
-  readonly edit: (draft: Edit<W>, argument: A) => undefined;
 }
 export type ArgumentActionRef<W extends symbol, A> = Reference<
   W,
@@ -136,24 +131,18 @@ export function installArgumentAction<W extends symbol, A>(
   draft: Edit<W>,
   action: ArgumentAction<W, A>,
 ): Local<ArgumentActionRef<W, A>> {
-  const contract = action.contract;
+  const initial = attempt(action, () =>
+    Object.freeze({ contract: action.contract, ...command(action) }),
+  );
+  const original = initial.contract;
   const capture = (next: ArgumentAction<W, A>) => {
-    if (next.contract !== contract)
+    const contract = next.contract;
+    if (contract !== original)
       throw Error("retire the incompatible action admission");
-    const { name, available, effect, edit } = next;
-    return Object.freeze({
-      contract,
-      name,
-      available: availability(available),
-      effect,
-      edit: edit.bind(next),
-    });
+    return Object.freeze({ contract, ...command(next) });
   };
-  return draft.install(
-    {
-      id: Symbol(action.name),
-      initial: attempt(action, () => capture(action)),
-    },
+  return draft.install<ArgumentAction<W, A>>(
+    { id: Symbol(initial.name), initial },
     capture,
   );
 }
