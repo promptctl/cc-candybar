@@ -69,6 +69,14 @@ for (const [name, source] of copies) {
   } else copyFileSync(source, output(name));
 }
 
+for (const entry of retained) {
+  if (!("redirect" in entry)) continue;
+  const target = path.posix.relative(path.posix.dirname(entry.href), entry.redirect).replaceAll("&", "&amp;");
+  writeFileSync(output(entry.href), `<!doctype html><html lang="en"><meta charset="utf-8">
+<title>CandyMotion study</title><meta http-equiv="refresh" content="0;url=${target}">
+<a href="${target}">Open the study</a></html>`);
+}
+
 const template = readFileSync("site/layout.html", "utf8");
 writeFileSync(output("studies.html"), studyPage(template, tag, groups, "./"));
 // Only the assembled version contains every producer's HTML, including

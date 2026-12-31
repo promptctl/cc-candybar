@@ -31,13 +31,26 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(catalogue).toContain('href="./shatter.html"');
   expect(catalogue).toContain('href="./release.html"');
   for (const study of [
-    "studies/interactions/view/live.html", "studies/interactions/view/index.html",
-    "studies/interactions/view/index.html?scene=star", "studies/interactions/view/index.html?scene=joint",
-    "studies/examples/index.html?study", "studies/examples/index.html?study&amp;ink=red",
-    "studies/examples/index.html?part", "studies/examples/index.html",
-    "studies/examples/comets.html", "studies/examples/duet.html", "studies/examples/press.html",
-    "photon-wheel.html", "split-star.html", "landscape/index.html",
-  ]) expect(catalogue).toContain(`href="https://promptctl.github.io/cc-candybar/main/${study}"`);
+    "studies/lantern/press.html",
+    "studies/glasswing/index.html",
+    "studies/interactions/view/live.html",
+    "studies/examples/index.html",
+    "photon-wheel.html",
+    "split-star.html",
+    "landscape/index.html",
+  ])
+    expect(catalogue).toContain(
+      `href="https://promptctl.github.io/cc-candybar/main/${study}"`,
+    );
+  for (const retiredLink of [
+    "studies/examples/index.html?study",
+    "studies/examples/comets.html",
+    "studies/interactions/view/index.html",
+    "studies/lantern/pickup.html",
+  ])
+    expect(catalogue).not.toContain(
+      `href="https://promptctl.github.io/cc-candybar/main/${retiredLink}"`,
+    );
   // [LAW:verifiable-goals] Each public entry to the study must reach the
   // page whose assets were built for this revision.
   expect(deployed("index.html")).toContain('href="./shatter.html"');
