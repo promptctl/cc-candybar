@@ -510,3 +510,61 @@ function run(mode: Mode) {
 const clean = run("clean");
 same(run("refused"), clean, "retry changed the unattended physical trace");
 same(run("two windows"), clean, "exposure changed the accepted physical trace");
+
+// A view's selection can fail before its deferred paint runs.
+const failureWorld = createTimedWorld(Symbol("Selected picture failure"), step);
+const selected = result(failureWorld.install({ id: Symbol(), initial: 1 }));
+const painting = new Frames();
+const sourceFault = Error("The close-up picture is unavailable");
+function viewWithSelection(drawn: number[], refusePicture: boolean) {
+  const picture = (choice: number) => {
+    if (refusePicture && choice === 2) throw sourceFault;
+    return Object.freeze({ choice });
+  };
+  return exposureView<ReturnType<typeof picture>>(
+    (show) =>
+      result(
+        failureWorld.watch([accepted(selected)], picture, ({ result }) =>
+          show(result),
+        ),
+      ),
+    ({ choice }) => drawn.push(choice),
+    painting,
+  );
+}
+const selectedA: number[] = [],
+  selectedB: number[] = [];
+const sourceA = viewWithSelection(selectedA, true);
+const sourceB = viewWithSelection(selectedB, false);
+painting.paintAt(0);
+sourceA.flash();
+result(failureWorld.set(selected, 2));
+painting.paintAt(250);
+same(selectedA, [1], "a faulted source repainted its old picture");
+same(selectedB, [1, 2], "a peer's source fault blocked the accepted picture");
+check(
+  sourceA.failure?.error === sourceFault &&
+    !sourceB.failure &&
+    painting.pending === 0,
+  "source fault left a pending exposure paint",
+);
+sourceA.resize();
+check(painting.pending === 0, "a stopped source scheduled another paint");
+
+const refusedOpen = exposureView(
+  () => {
+    throw sourceFault;
+  },
+  () => {
+    throw Error("painted a refused view");
+  },
+  painting,
+);
+check(
+  refusedOpen.failure?.error === sourceFault && painting.pending === 0,
+  "failed observation attached a view",
+);
+sourceA.dispose();
+sourceB.dispose();
+refusedOpen.dispose();
+result(failureWorld.dispose());

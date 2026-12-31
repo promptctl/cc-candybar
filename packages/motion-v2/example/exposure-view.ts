@@ -55,16 +55,17 @@ export function exposureView<T extends object>(
   let flash: Flash | undefined;
   let cancel: (() => void) | undefined;
   let failure: Subscription["failure"];
-  let reader: Subscription | undefined;
+  let reader: Subscription | "opening" | undefined = "opening";
 
   function dispose() {
     const pending = cancel;
+    const attached = reader;
+    reader = undefined;
     cancel = undefined;
     flash = undefined;
     latest = undefined;
-    reader?.unsubscribe();
-    reader = undefined;
     pending?.();
+    if (attached !== "opening") attached?.unsubscribe();
   }
 
   function fail(error: unknown) {
@@ -72,8 +73,16 @@ export function exposureView<T extends object>(
     dispose();
   }
 
+  function observing() {
+    if (!reader || reader === "opening") return false;
+    const stopped = reader.failure;
+    if (!stopped) return true;
+    fail(stopped.error);
+    return false;
+  }
+
   function request() {
-    if (!reader || !latest || cancel) return;
+    if (!latest || !observing() || cancel) return;
     try {
       cancel = clock.request(paint);
     } catch (error) {
@@ -83,7 +92,7 @@ export function exposureView<T extends object>(
 
   function paint() {
     cancel = undefined;
-    if (!latest) return;
+    if (!latest || !observing()) return;
     try {
       const exposure = flash ? exposureAt(flash, clock.now()) : neutral;
       if (exposure.measured === gray && exposure.stops === 0) flash = undefined;
@@ -94,19 +103,24 @@ export function exposureView<T extends object>(
     }
   }
 
-  reader = observe((picture) => {
-    latest = picture;
+  try {
+    reader = observe((picture) => {
+      if (!reader) return;
+      latest = picture;
+      request();
+    });
+    // A subscription can supply its initial picture before it returns.
     request();
-  });
-  // A subscription can supply its initial picture before it returns.
-  request();
+  } catch (error) {
+    fail(error);
+  }
 
   return {
     get failure() {
-      return failure ?? reader?.failure;
+      return failure ?? (reader === "opening" ? undefined : reader?.failure);
     },
     flash() {
-      if (!reader) return;
+      if (!observing()) return;
       const start = clock.now();
       flash = {
         start,
