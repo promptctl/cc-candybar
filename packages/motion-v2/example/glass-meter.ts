@@ -203,6 +203,13 @@ function refuses(run: () => unknown) {
   throw Error("invalid filter accepted");
 }
 refuses(() => captureBands(recordRows({ ...rates, [amber]: -1 })));
+for (const value of [null, false, "2"]) {
+  const invalid = { ...rates, [amber]: value };
+  refuses(() => captureBands(Reflect.apply(recordRows, undefined, [invalid])));
+  refuses(() =>
+    captureBands(Reflect.apply(packedRows, undefined, [storage, invalid])),
+  );
+}
 const first = place(left, pose, tint);
 refuses(() => gauge(illumination(pose), [first, first]));
 // The identical brass outline can carry a glass prescription instead.

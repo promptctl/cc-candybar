@@ -9,6 +9,12 @@ export type Rates = Readonly<Record<Band, number>>;
 export interface BandRows {
   absorption(band: Band): Quantity<"1/m">;
 }
+
+function coefficient(value: number) {
+  if (!Number.isFinite(value) || value < 0)
+    throw RangeError("expected a finite nonnegative coefficient in 1/m");
+  return value;
+}
 export function recordRows(values: Rates): BandRows {
   const copy = {
     [clear]: values[clear],
@@ -22,10 +28,11 @@ export function packedRows(order: readonly Band[], values: Rates): BandRows {
   const numbers = new Float64Array(order.length);
   for (let i = 0; i < numbers.length; i++) {
     const band = order[i];
-    if (band === undefined || slots.has(band))
+    if (band === undefined || !bands.includes(band) || slots.has(band))
       throw RangeError("expected distinct packed bands");
     slots.set(band, i);
-    numbers[i] = values[band];
+    // A typed array would silently store a missing null rate as clear glass.
+    numbers[i] = coefficient(values[band]);
   }
   const row = { unit: "1/m" as const, value: 0 };
   return {
@@ -43,9 +50,8 @@ export type BandTable = Readonly<Record<Band, Quantity<"1/m">>>;
 export function captureBands(source: BandRows): BandTable {
   function take(band: Band) {
     const { unit, value } = source.absorption(band);
-    if (unit !== "1/m" || !Number.isFinite(value) || value < 0)
-      throw RangeError("expected a finite nonnegative coefficient in 1/m");
-    return Object.freeze({ unit, value });
+    if (unit !== "1/m") throw RangeError("expected absorption in 1/m");
+    return Object.freeze({ unit, value: coefficient(value) });
   }
   return Object.freeze({
     [clear]: take(clear),
