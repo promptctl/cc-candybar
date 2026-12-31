@@ -95,12 +95,11 @@ export function liveRefit<Ink>() {
       items: Iterable<FitItem<Ink>>,
       capture: (ink: Ink) => Ink,
     ): FitResult<Ink> {
-      const prior = current;
-      const next = finishRefit(prior, request, items, capture);
+      const next = finishRefit(current, request, items, capture);
       if (next.kind === "stale") return next;
       // [LAW:no-ambient-temporal-coupling] Traversal and capture may publish
       // another fit. Only the owner can accept the complete candidate.
-      if (current !== prior) return { kind: "stale" };
+      if (current.request !== request) return { kind: "stale" };
       current = next.fit;
       return next;
     },

@@ -2765,8 +2765,8 @@ For changing layouts, give each layout its own `liveRefit<Ink>()`. Call
 `begin()` to issue a request, then deliver the items and an ink capture function
 to `finish(request, items, capture)`. `read().placements` holds the previous
 complete fit during preparation and after a failure. A current request can be
-retried after failure. If traversal or capture accepts a newer fit, the older
-completion returns `stale` and leaves that publication in place.
+retried after failure. After traversal and capture, `finish` publishes only if
+its request is still current. A superseded completion returns `stale`.
 
 Source symbols carry placement identity through changes in destination. A
 removed source ends that placement's lifetime. Its captured ink remains
