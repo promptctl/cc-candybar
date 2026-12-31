@@ -1,5 +1,6 @@
 import {
   orderAlong,
+  captureIncidentLight,
   transmit,
   type IncidentPath,
   type IncidentLight,
@@ -84,7 +85,11 @@ function passage(normal: Power, hits: readonly Crossing[], band: Band) {
 }
 
 // Each aperture samples the same placed casters from its own origin.
-export function throughGlass(light: IncidentLight, casters: readonly Caster[]) {
+export function throughGlass(
+  sample: IncidentLight,
+  casters: readonly Caster[],
+) {
+  const light = captureIncidentLight(sample);
   return Object.freeze(
     light.paths.map((path) => {
       const hits = crossings(path, light.at, casters);
