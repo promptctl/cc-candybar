@@ -1,5 +1,14 @@
 import type { Point } from "./description.js";
-import { common, fraction, ratio, rootRatio, squaredLength } from "./binary.js";
+import {
+  common,
+  exactSquareRoot,
+  fraction,
+  gcd,
+  ratio,
+  rootRatio,
+  squareRoot,
+  squaredLength,
+} from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
@@ -10,6 +19,7 @@ import {
   order,
   compare,
   coordinates,
+  displacement,
   between,
   onWall,
   rangesApart,
@@ -144,7 +154,7 @@ export class Region<R extends symbol> implements Selection<R, "shape"> {
     source: Iterable<Iterable<Point<NoInfer<R>>>>,
   ) {
     const loops = Array.from(source, (loop) =>
-      Array.from(loop, (p) => Object.freeze(capturePoint(representation, p))),
+      Array.from(loop, (p) => capturePoint(representation, p)),
     );
     check(loops);
     const ordered = loops.map((loop) => Object.freeze(orient(loop, loops)));
@@ -169,6 +179,51 @@ export function* mappedRim<R extends symbol, V>(
 
 export function rimEdges<R extends symbol>(region: Region<R>) {
   return mappedRim(region, (point) => point);
+}
+
+/** The source walls incident to a material point, including both at a corner. */
+export function* rimAt<R extends symbol>(
+  region: Region<R>,
+  at: Point<NoInfer<R>>,
+) {
+  const point = capturePoint(region.representation, at);
+  for (const edge of rimEdges(region))
+    if (onWall(edge.start, edge.end, point)) yield edge;
+}
+
+// [LAW:one-source-of-truth] The incident walls own the directions. Only the
+// relative length weight needs rounding when their ratio is irrational.
+export function inwardDirection<R extends symbol>(
+  edges: ReadonlyArray<RimEdge<R>>,
+) {
+  const normals = edges.map(({ start, end }) => {
+    const [x, y] = displacement(coordinates(start), coordinates(end));
+    return [-y, x] as const;
+  });
+  const [a, b] = normals;
+  if (!a) return undefined;
+  if (!b) return a;
+  const aa = squaredLength(...a),
+    bb = squaredLength(...b);
+  const scale = gcd(aa, bb);
+  const ar = exactSquareRoot(aa / scale),
+    br = exactSquareRoot(bb / scale);
+  if (ar !== undefined && br !== undefined)
+    return [a[0] * br + b[0] * ar, a[1] * br + b[1] * ar] as const;
+
+  // The positive weights have at least 64 fractional bits. Multiplying the
+  // original normals retains their exact directions even for a narrow corner.
+  const aw = squareRoot((aa / scale) << 128n),
+    bw = squareRoot((bb / scale) << 128n);
+  const dot = a[0] * b[0] + a[1] * b[1];
+  if (dot >= 0n) return [a[0] * bw + b[0] * aw, a[1] * bw + b[1] * aw] as const;
+
+  // For opposing normals, rotate their weighted difference. This points into
+  // both walls for every positive weight and avoids subtracting near equals.
+  const x = a[0] * bw - b[0] * aw;
+  const y = a[1] * bw - b[1] * aw;
+  const sign = a[0] * b[1] - a[1] * b[0] < 0n ? -1n : 1n;
+  return [-sign * y, sign * x] as const;
 }
 
 export function locate<R extends symbol>(
@@ -204,11 +259,9 @@ export function boundaryNormal<R extends symbol>(
   at: Point<NoInfer<R>>,
 ): Matches<Normal<R>> {
   const frame = region.representation;
-  const p = capturePoint(frame, at);
   let first: RimEdge<R> | undefined;
-  for (const edge of rimEdges(region)) {
+  for (const edge of rimAt(region, at)) {
     const { start: a, end: b } = edge;
-    if (!onWall(a, b, p)) continue;
     if (!first) first = edge;
     else if (turn(first.start, first.end, a) || turn(first.start, first.end, b))
       return {

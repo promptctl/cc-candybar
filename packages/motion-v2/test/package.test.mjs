@@ -145,6 +145,19 @@ result(grains.dispose());
     files.filter((file) => !solvers.includes(file) && !browser.includes(file)),
     "ES2022",
   );
+  execFileSync(process.execPath, ["example/impact-stock.js"], {
+    cwd,
+    stdio: "inherit",
+  });
+  execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("./cut-cost.mjs", import.meta.url)),
+      pkg,
+      join(cwd, "cut-cost"),
+    ],
+    { cwd, stdio: "inherit" },
+  );
   run(
     cwd,
     browser.filter((file) => file !== "example/terminal-browser.ts"),
