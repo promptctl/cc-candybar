@@ -1,5 +1,6 @@
 import {
   fitCells,
+  cellSourcesAt,
   sampleInkPatch,
   cut,
   mapCut,
@@ -116,6 +117,11 @@ check(
     b.action === second &&
     a.action !== b.action,
   "distinct actions after reordered shaping",
+);
+check(
+  cellSourcesAt(layout, 18, 4)[0]?.action === first &&
+    cellSourcesAt(layout, 26, 4)[0]?.action === second,
+  "ink lookup preserves the two source actions after reordered shaping",
 );
 check(
   wideCell?.column === 4 &&

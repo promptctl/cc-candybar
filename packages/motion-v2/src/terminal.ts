@@ -281,6 +281,8 @@ export function fitCells(
 
 /** Interpolate the artwork coordinates of a particular triangle, including its edges. */
 export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
+  finite(x);
+  finite(y);
   const [a, b, c] = patch.vertices,
     p = { x, y, u: 0, v: 0 },
     d = cross(a, b, c);
@@ -294,4 +296,30 @@ export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
     u: u * a.u + v * b.u + w * c.u,
     v: u * a.v + v * b.v + w * c.v,
   });
+}
+
+/** Find the logical sources of ink at a displayed pixel. Shared edges can
+ * belong to more than one cluster, and a cluster can contain many patches. */
+export function cellSourcesAt(
+  layout: CellLayout,
+  x: number,
+  y: number,
+): readonly TextSpan[] {
+  finite(x);
+  finite(y);
+  const sources: TextSpan[] = [];
+  for (const cluster of layout.clusters) {
+    const b = cluster.bounds;
+    if (!b || x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height)
+      continue;
+    if (cluster.patches.some((p) => sampleInkPatch(p, x, y)))
+      sources.push(
+        Object.freeze({
+          start: cluster.start,
+          end: cluster.end,
+          action: cluster.action,
+        }),
+      );
+  }
+  return Object.freeze(sources);
 }
