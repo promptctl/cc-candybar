@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b736452a9d9ad2f74db20b18b4625a92b2e2c107",
+      "timestamp": "2026-12-31T06:30:55.863Z",
+      "commits": [
+        {
+          "sha": "b736452a9d9ad2f74db20b18b4625a92b2e2c107",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T06:26:21Z",
+          "message": "chore(release): set `package.json` to 1.438.0\n\n## [1.438.0](https://github.com/promptctl/cc-candybar/compare/v1.437.0...v1.438.0) (2026-12-31)\n\n### Features\n\n* **motion:** anchor stripes in material world and screen space ([#1429](https://github.com/promptctl/cc-candybar/issues/1429)) ([22d4776](https://github.com/promptctl/cc-candybar/commit/22d477622f459d5c7d1cfb04c5889adfc3e8c363))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1430",
       "ref": "refs/pull/1430/merge",
       "sha": "9dab2a19fed6157829ce15e09bdbc2ef84875ad7",
@@ -55,21 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T23:07:03-07:00",
           "message": "Trace the material crossed by a finite beam through a placed pane\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "22d477622f459d5c7d1cfb04c5889adfc3e8c363",
-      "timestamp": "2026-12-31T06:20:17.890Z",
-      "commits": [
-        {
-          "sha": "22d477622f459d5c7d1cfb04c5889adfc3e8c363",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:16:20-07:00",
-          "message": "feat(motion): anchor stripes in material world and screen space (#1429)\n\n* feat(motion): anchor repeating stripes in a chosen frame\n\n* refactor(motion): validate stripe coordinates before arithmetic\n\n* refactor(motion): preserve stripe phase at distant origins\n\n* fix(motion): preserve the side of a stripe seam"
         }
       ]
     },
