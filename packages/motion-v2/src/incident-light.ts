@@ -47,6 +47,46 @@ export interface IncidentLight {
   readonly paths: readonly IncidentPath[];
 }
 
+function capturePath(path: IncidentPath): IncidentPath {
+  const kind = path.kind;
+  const towardSource = Object.freeze(readBearing(path.towardSource));
+  const normal = Object.freeze({
+    unit: "W/m²" as const,
+    value: irradiance(path.normal),
+  });
+  switch (kind) {
+    case "parallel":
+      return Object.freeze({ kind, towardSource, normal });
+    case "finite": {
+      const aperture = path.aperture;
+      if (typeof aperture !== "symbol")
+        throw RangeError("expected an aperture identity");
+      const from = Object.freeze(captureWorldPoint(path.from));
+      return Object.freeze({ kind, aperture, from, towardSource, normal });
+    }
+    default:
+      throw RangeError("unknown incident path");
+  }
+}
+
+/** Detach a measured field before the provider reuses an aperture row. */
+export function captureIncidentLight(sample: IncidentLight): IncidentLight {
+  const source = sample.source;
+  if (typeof source !== "symbol") throw RangeError("expected a lamp identity");
+  const { at, when } = fieldContext(sample.at, sample.when);
+  const rows = sample.paths;
+  const count = rows.length;
+  if (!Number.isSafeInteger(count) || count < 0)
+    throw RangeError("invalid path count");
+  const paths: IncidentPath[] = [];
+  for (let i = 0; i < count; i++) {
+    const path = rows[i];
+    if (!path) throw RangeError("missing incident path");
+    paths.push(capturePath(path));
+  }
+  return Object.freeze({ source, at, when, paths: Object.freeze(paths) });
+}
+
 function apertureField(
   id: symbol,
   aperture: Pick<Aperture, "at" | "intensity">,

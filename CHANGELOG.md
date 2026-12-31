@@ -1,3 +1,57 @@
+## [1.449.3](https://github.com/promptctl/cc-candybar/compare/v1.449.2...v1.449.3) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** keep clipped ink and terminal actions aligned ([#1445](https://github.com/promptctl/cc-candybar/issues/1445)) ([99e1ff4](https://github.com/promptctl/cc-candybar/commit/99e1ff43a6851328af17a2125cd82df5caca7291))
+
+## [1.449.2](https://github.com/promptctl/cc-candybar/compare/v1.449.1...v1.449.2) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** preserve stripe phase at placed and projected marks ([#1443](https://github.com/promptctl/cc-candybar/issues/1443)) ([b809dbb](https://github.com/promptctl/cc-candybar/commit/b809dbb8950b68aacf609ce3691ca61f2e2c61b0))
+
+## [1.449.1](https://github.com/promptctl/cc-candybar/compare/v1.449.0...v1.449.1) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** preserve light under partial coverage ([#1442](https://github.com/promptctl/cc-candybar/issues/1442)) ([b684a1a](https://github.com/promptctl/cc-candybar/commit/b684a1ac51e0a6f31b3cf1ba13b918581a1d0bb2))
+
+## [1.449.0](https://github.com/promptctl/cc-candybar/compare/v1.448.0...v1.449.0) (2026-12-31)
+
+### Features
+
+* **motion-v2:** retain changed ink and sample committed presentation ([#1441](https://github.com/promptctl/cc-candybar/issues/1441)) ([7cc7bda](https://github.com/promptctl/cc-candybar/commit/7cc7bda14d5333c8f762984e61f2327ffc96deea))
+
+## [1.448.0](https://github.com/promptctl/cc-candybar/compare/v1.447.0...v1.448.0) (2026-12-31)
+
+### Features
+
+* **motion-v2:** preserve held queue admissions across slot reuse ([#1440](https://github.com/promptctl/cc-candybar/issues/1440)) ([70cd8b6](https://github.com/promptctl/cc-candybar/commit/70cd8b67be75a7e1b6a6d48cc147076cf1acb010))
+
+## [1.447.0](https://github.com/promptctl/cc-candybar/compare/v1.446.0...v1.447.0) (2026-12-31)
+
+### Features
+
+* **motion-v2:** hold moving material gestures independently ([#1439](https://github.com/promptctl/cc-candybar/issues/1439)) ([9aa7668](https://github.com/promptctl/cc-candybar/commit/9aa766829488fffaf2da503d3bbaa8572012aa2b))
+
+## [1.446.0](https://github.com/promptctl/cc-candybar/compare/v1.445.0...v1.446.0) (2026-12-31)
+
+### Features
+
+* **motion:** project one measured print through independent exposures ([#1438](https://github.com/promptctl/cc-candybar/issues/1438)) ([a40c2f8](https://github.com/promptctl/cc-candybar/commit/a40c2f8d3fa5471e65656a30162f733549eda148))
+
+## [1.445.0](https://github.com/promptctl/cc-candybar/compare/v1.444.0...v1.445.0) (2026-12-31)
+
+### Features
+
+* **motion:** resolve displayed hits to live admissions ([#1437](https://github.com/promptctl/cc-candybar/issues/1437)) ([37f3c7d](https://github.com/promptctl/cc-candybar/commit/37f3c7db22d88410e182f8e5a7c1ba6004ddbabc))
+
+## [1.444.0](https://github.com/promptctl/cc-candybar/compare/v1.443.0...v1.444.0) (2026-12-31)
+
+### Features
+
+* **motion:** follow directional reflections on surviving print ([#1436](https://github.com/promptctl/cc-candybar/issues/1436)) ([09ee9de](https://github.com/promptctl/cc-candybar/commit/09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec))
+
 ## [1.443.0](https://github.com/promptctl/cc-candybar/compare/v1.442.0...v1.443.0) (2026-12-31)
 
 ### Features

@@ -4,6 +4,7 @@ import {
   createTimedWorld,
   cut,
   mapCut,
+  materialFrame,
   perspective,
   stripePhase,
   whole,
@@ -60,6 +61,60 @@ check(
 );
 // A second independent tile shares the same world stripe.
 check(global(world(1.25)) === global(world(0.25)), "tile continuity");
+
+// Two tiles meet at a half-band. Identity placement cannot change the ink.
+const tile = materialFrame(at(0, 0), 1);
+const placed = (x: number) => tile.world(at(x, 0), { x: 0, y: 0, angle: 0 });
+for (const origin of [world(0.8), placed(0.8)]) {
+  const band = stripePhase(origin, metre(1));
+  check(
+    band(world(0.3)) < 0.5 && band(world(0.3)) === band(placed(0.3)),
+    "plain and placed marks agree at a colour boundary",
+  );
+}
+
+const stock = materialFrame(at(2 ** 56, 2 ** 56), 1);
+const offset = (x: number) => stock.material(stock.local(x, 0));
+const print = stripePhase(offset(0.25), metre(1));
+check(offset(0).x === offset(3.5).x, "rounded material marks coincide");
+check(print(offset(0)) === 0.75 && print(offset(3.5)) === 0.25, "print origin");
+check(material(offset(0.5)) === 0.5, "plain origin and constructed mark");
+check(print(at(0, 0)) === 0.75, "constructed origin and plain mark");
+const distant = { x: 2 ** 56, y: 0, angle: 0 };
+check(
+  global(stock.world(offset(3.5), distant)) === 0.5,
+  "survey at the placed mark",
+);
+check(
+  print({ ...offset(0.5), x: 1 }) === 0.75,
+  "edited x replaces its construction",
+);
+function borrowed(x: number): Point<"world"> {
+  let read = false;
+  return {
+    frame: "world",
+    get x() {
+      if (read) throw Error("stripe reread x");
+      read = true;
+      return x;
+    },
+    get y(): never {
+      throw Error("stripe read y");
+    },
+  };
+}
+check(
+  stripePhase(borrowed(1.25), metre(1))(borrowed(0.5)) === 0.25,
+  "one-axis survey",
+);
+
+// The projection separates these points by exactly one stripe at depth 3.
+const p = camera(0).project([10, 0, 3])!;
+const q = camera(0).project([13, 0, 3])!;
+check(
+  stripePhase(p, px(8))(q) === 0 && stripePhase(q, px(8))(p) === 0,
+  "projected seam in either direction",
+);
 
 const parts = cut(plate, at(2, 0), at(2, 4));
 const localFrame = Symbol("pieces");
@@ -133,10 +188,6 @@ check(
   "paint only",
 );
 result(worldTime.dispose());
-if (false) {
-  // @ts-expect-error A view pixel cannot be read as world metres.
-  global(pixel(1, 2));
-}
 
 function refuses(action: () => unknown) {
   try {
@@ -151,4 +202,7 @@ refuses(() => stripePhase(world(0), metre(0)));
 refuses(() => stripePhase(world(0), px(1)));
 refuses(() => global(world(Infinity)));
 refuses(() => global({ ...world(0), x: "1" as unknown as number }));
-refuses(() => global(pixel(1, 2) as unknown as Point<"world">));
+refuses(() => {
+  // @ts-expect-error A view pixel cannot be read as world metres.
+  global(pixel(1, 2));
+});

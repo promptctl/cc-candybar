@@ -52,6 +52,34 @@ const edge = { ink: red, coverage: 0.5, inside: true };
 channels(compositeInk(black, [edge]).colour, 0.25, 0, 0);
 const prepared = premultipliedInk(linearRGB(0.5, 0, 0), 0.5);
 channels(compositeInk(black, [{ ...edge, ink: prepared }]).colour, 0.25, 0, 0);
+// Half a subnormal opacity may round to zero while its light is measurable.
+const faint = straightInk(linearRGB(Number.MAX_VALUE, 0, 0), Number.MIN_VALUE);
+const faintRed = Number.MAX_VALUE * Number.MIN_VALUE;
+const faintPrint = premultipliedInk(
+  linearRGB(faintRed, 0, 0),
+  Number.MIN_VALUE,
+);
+for (const ink of [faint, faintPrint]) {
+  const sample = { ...edge, ink };
+  check(
+    compositeInk(black, [sample]).colour.r === faintRed / 2,
+    "preserve the covered contribution",
+  );
+  refuses(() => compositeInk(transparent, [sample]));
+}
+const solidBlue = straightInk(linearRGB(0, 0, 1), 1);
+for (const ink of [
+  straightInk(linearRGB(2 ** 1022, 0, 0), 3 * Number.MIN_VALUE),
+  premultipliedInk(linearRGB(3 * 2 ** -52, 0, 0), 3 * Number.MIN_VALUE),
+]) {
+  const pixel = compositeInk(solidBlue, [{ ...edge, ink }]);
+  check(
+    pixel.colour.r === 3 * 2 ** -53 &&
+      pixel.colour.b === 1 &&
+      pixel.opacity === 1,
+    "coverage applies to the premultiplied channels",
+  );
+}
 channels(compositeInk(blue, [{ ...edge, inside: false }]).colour, 0, 0, 0.5);
 channels(compositeInk(black, [full(transparent)]).colour, 0, 0, 0);
 
@@ -104,11 +132,13 @@ function* borrowed(): Iterable<InkSample> {
   yield cursor;
 }
 channels(compositeInk(black, borrowed()).colour, 0.5, 0, 0.25);
-refuses(() => straightInk(display as unknown as LinearRGB, 0.5));
+refuses(() => {
+  // @ts-expect-error Encoded output is not linear paint.
+  straightInk(display, 1);
+});
 refuses(() => straightInk(linearRGB(1, 0, 0), -1));
 refuses(() => compositeInk(black, [{ ...edge, coverage: 2 }]));
 refuses(() => premultipliedInk(linearRGB(1, 0, 0), 0));
-if (false) {
-  // @ts-expect-error Encoded output is not linear paint.
-  straightInk(display, 1);
-}
+refuses(() =>
+  compositeInk(black, [{ ...edge, ink: { ...prepared, opacity: 0 } }]),
+);

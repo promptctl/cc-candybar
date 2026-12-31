@@ -136,6 +136,8 @@ result(grains.dispose());
     "example/nearest-view.ts",
     "example/ray-view.ts",
     "example/terminal-browser.ts",
+    "example/proof-browser.ts",
+    "example/raster-font.ts",
     "example/action-keyboard.ts",
   ];
   run(
@@ -162,15 +164,19 @@ result(grains.dispose());
     "ES2022,DOM",
   );
   run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
-  verifyBrowserExamples(cwd, (message) => t.diagnostic(message));
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `import "./example/action-life.js";
+import "./example/recycled-queue.js";
+import "./example/presented-ink.js";
+import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
+console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates() }));
 import "./example/terminal-cells.js";
 import "./example/refit.js";
+import "./example/displayed-input.js";
 import * as motion from "@promptctl/candymotion";
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";
@@ -315,12 +321,14 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  verifyBrowserExamples(cwd, (message) => t.diagnostic(message));
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `
 import assert from "node:assert/strict";
 import { ballistic, skipContribution, stockedFlight } from "@promptctl/candymotion";
 import { loadRapier, offerStockToGrains } from "@promptctl/candymotion/rapier";
+import "./example/rapier-gesture.js";
 import { grainScene } from "./example/rapier-lantern-grains.js";
 import { offerStockToGrains as extendStock } from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
 import { captureStockBirth } from "./extension/node_modules/@promptctl/candymotion/dist/index.js";

@@ -32,7 +32,10 @@ export function completed(result: unknown) {
 export function observeRejectedPromise(result: unknown) {
   try {
     Promise.prototype.then.call(result).catch(() => undefined);
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs

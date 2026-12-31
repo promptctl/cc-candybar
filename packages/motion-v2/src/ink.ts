@@ -40,42 +40,44 @@ export function straightInk(colour: LinearRGB, opacity: number): StraightInk {
   });
 }
 
+function premultipliedOpacity(
+  colour: ReturnType<typeof readLinearRGB>,
+  opacity: number,
+) {
+  const alpha = fraction(opacity);
+  if (!alpha && (colour.r || colour.g || colour.b))
+    throw RangeError("transparent premultiplied ink must have zero channels");
+  return alpha;
+}
+
 export function premultipliedInk(
   colour: LinearRGB,
   opacity: number,
 ): PremultipliedInk {
   const captured = captureColour(colour);
-  const alpha = fraction(opacity);
-  if (!alpha && (captured.r || captured.g || captured.b))
-    throw RangeError("transparent premultiplied ink must have zero channels");
   return Object.freeze({
     kind: "premultiplied",
     colour: captured,
-    opacity: alpha,
+    opacity: premultipliedOpacity(captured, opacity),
   });
 }
 
 // [LAW:parse-dont-validate] Convert each authored convention to one representation.
 function contribution(ink: Ink, coverage: number) {
   const kind = ink.kind;
-  const opacity = fraction(ink.opacity);
+  if (kind !== "straight" && kind !== "premultiplied")
+    throw TypeError("unknown ink convention");
   const colour = readLinearRGB(ink.colour);
-  if (kind === "straight") {
-    const weight = coverage * opacity;
-    return {
-      r: colour.r * weight,
-      g: colour.g * weight,
-      b: colour.b * weight,
-      opacity: weight,
-    };
-  }
-  if (kind !== "premultiplied") throw TypeError("unknown ink convention");
-  if (!opacity && (colour.r || colour.g || colour.b))
-    throw RangeError("transparent premultiplied ink must have zero channels");
+  const opacity =
+    kind === "straight"
+      ? fraction(ink.opacity)
+      : premultipliedOpacity(colour, ink.opacity);
+  // Rounding the covered opacity first can erase a finite light contribution.
+  const scale = kind === "straight" ? opacity : 1;
   return {
-    r: colour.r * coverage,
-    g: colour.g * coverage,
-    b: colour.b * coverage,
+    r: colour.r * scale * coverage,
+    g: colour.g * scale * coverage,
+    b: colour.b * scale * coverage,
     opacity: coverage * opacity,
   };
 }

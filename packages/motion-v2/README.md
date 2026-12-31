@@ -1175,6 +1175,32 @@ The two 1 cm strips of the punched pane take (8, 8, 8) W/m² to (8, 4, 2)
 and then (8, 2, .5). Hiding a brass blade in one camera leaves the meter
 dark. Removing it from the optical path restores the filtered reading.
 
+## Follow reflected light on moving ink
+
+Pass a material normal, the coating's relative index and the received
+beams for **one band** to `reflectBand`. Each beam names a source and
+an aperture (use `undefined` for parallel light). Supply beam-normal
+irradiance after filtering. The operation projects once, evaluates the
+coating separately for each direction and adds the reflected contributions.
+An empty selection has no reading. A selected dark beam has a reading
+of zero with its source attached.
+
+The [coupon](example/ink-coupon.ts) measures 0.676747 W/m² for two
+8 W/m² beams at 0° and 60° on index-1.5 ink. One normal 16 W/m² beam
+gives 0.64 W/m². The [press](example/rapier-ink.ts) follows an original
+mark through a real split. Resolve its surviving face through the plate's
+division and look up that material in the accepted shares. Mount the normal
+on that share's body. Even at the same point, a fresh cut wall and an
+inherited printed face can have different coatings.
+
+For a moving receiver, [sample its lamps](example/lit-mark.ts) at the
+same world point and accepted tick. Use `sameWorldPoint` when comparing
+locations. Two nearby marks can have identical displayed coordinates
+after a large translation and still retain distinct material offsets.
+If a field lends a row until the next aperture lookup, call
+`captureIncidentLight` on its response before measuring multiple bands.
+It captures directions, powers, origins and identities in index order.
+
 ## Trigger a lamp from a solved contact
 
 In [the pulse example](example/rapier-pulse-light.ts) a sliding lamp strikes
@@ -2645,6 +2671,9 @@ velocity. See `example/point-speed.ts` and `example/rapier-speed.ts`.
 Use `straightInk` for an unscaled linear colour and `premultipliedInk`
 for channels that already include opacity. `compositeInk` reads samples
 from back to front. Each sample supplies its own coverage and clip result.
+Coverage scales the premultiplied channels and opacity separately. If the
+final opacity rounds to zero while a colour channel remains nonzero, the
+operation rejects that unrepresentable transparent result.
 The returned colour is premultiplied by the returned opacity. For an opaque
 ground it can be encoded directly for display.
 
@@ -2660,12 +2689,29 @@ if (edge.colour.r !== 0.25 || edge.opacity !== 1) throw Error("edge");
 See `example/composite-ink.ts` for reversed layers, transparent grounds,
 clipping and equivalent premultiplied samples.
 
+### Print the same measured ink in two windows
+
+`example/rapier-proof-sheet.ts` mounts a mark on a moving plate and reads
+one meter from its solved pose. Each window selects that reading and its
+own camera and exposure. In `example/ink-exposure.ts`, two lamps contribute
+one scene-linear red unit each. This print author adds them, applies the
+window gain and maps the result with `x / (1 + x)`. Red is ⅔ at neutral
+exposure and ½ one stop down. Lowering the gain leaves the meter at 2.
+
+`example/proof-browser.ts` uses the same fitted ink for both projections.
+It composites coverage in linear light and encodes the opaque result with
+`colourTransform("srgb")`. After the live type changes, the proof can still
+draw the original opening. Run `npm --prefix packages/motion-v2 test` with
+Chrome available to see the measured bytes in the installed print readback.
+
 ### Anchor a repeating stripe
 
 `stripePhase` returns a repeating phase in [0, 1) along the x axis of
 the supplied frame. Give a period in that frame's units. Use a world
 point for a continuous grid, a projected pixel for a screen stripe, or
-the original material point for a stripe carried through a cut.
+the original material point for a stripe carried through a cut. Pass the
+points from placement or projection directly. Rebuilding them from the
+displayed numbers can lose a fractional offset at a stripe boundary.
 
 ```ts
 import { stripePhase, type Point } from "@promptctl/candymotion";
@@ -2708,8 +2754,10 @@ layout.clusters[0]?.column;
 
 See `example/terminal-cells.ts` for separate accent patches, source actions
 and a cut vector seal. `example/terminal-browser.ts` measures and rasterizes
-a bundled Space Grotesk face with an explicit CJK fallback. Its font license
-is in `example/fonts/SPACE-GROTESK-LICENSE`.
+Space Grotesk (see `example/fonts/SPACE-GROTESK-LICENSE`) and uses Signal
+Jie for 界. The original single-glyph fixture `example/fonts/signal-jie.woff2`
+embeds the project’s MIT license. At 12 px its advance is 13 px in a 16 px
+allocation. Retained ink still identifies the wide action after both faces retire.
 
 ### Operate a command without a picture
 

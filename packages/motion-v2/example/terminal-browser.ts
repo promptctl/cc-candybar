@@ -1,65 +1,19 @@
-import {
-  fitCells,
-  type FontPatch,
-  type TerminalFont,
-  type InkVertex,
-} from "@promptctl/candymotion";
+import { cellSourcesAt, fitCells } from "@promptctl/candymotion";
+import { checkProof, type Projections } from "./proof-browser.js";
+import { latinFace, rasterFont, wideFace } from "./raster-font.js";
 
-// [LAW:one-way-deps] Canvas supplies font measurements and raster ink to the
-// headless layout. The layout owns cell allocation and source correspondence.
-export async function checkTerminalFont(url: string) {
-  const face = new FontFace("Signal Space", `url(${url})`);
-  await face.load();
+export async function checkTerminalFont(
+  url: string,
+  fallbackUrl: string,
+  projections: Projections,
+) {
+  const { document, FontFace } = globalThis;
+  const face = new FontFace(latinFace, `url(${url})`);
+  const fallback = new FontFace(wideFace, `url(${fallbackUrl})`);
+  await Promise.all([face.load(), fallback.load()]);
   document.fonts.add(face);
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 48;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw Error("canvas unavailable");
-  const font: TerminalFont = {
-    shape(_text, clusters) {
-      const shaped = clusters.map(({ start, end, text }) => {
-        // The bundled Latin face has no CJK glyph. Record the selected fallback.
-        const family = text === "界" ? "sans-serif" : '"Signal Space"';
-        ctx.font = `12px ${family}`;
-        ctx.textBaseline = "alphabetic";
-        const metric = ctx.measureText(text);
-        ctx.clearRect(0, 0, 64, 48);
-        ctx.fillText(text, 8, 24);
-        const pixels = ctx.getImageData(0, 0, 64, 48).data;
-        const patches: FontPatch[] = [];
-        const point = (x: number, y: number): InkVertex => ({
-          x: x - 8,
-          y: y - 24,
-          u: x - 8,
-          v: y - 24,
-        });
-        for (let y = 0; y < 48; y++)
-          for (let x = 0; x < 64; x++) {
-            const alpha = pixels[(y * 64 + x) * 4 + 3]!;
-            if (!alpha) continue;
-            const a = point(x, y),
-              b = point(x + 1, y),
-              c = point(x + 1, y + 1),
-              d = point(x, y + 1);
-            const artwork = `coverage:${alpha}`;
-            patches.push(
-              { artwork, vertices: [a, b, c] },
-              { artwork, vertices: [a, c, d] },
-            );
-          }
-        return { start, end, font: family, advance: metric.width, patches };
-      });
-      ctx.font = '12px "Signal Space"';
-      const metrics = ctx.measureText("Mg");
-      return {
-        requestedFont: "Signal Space",
-        ascent: metrics.fontBoundingBoxAscent,
-        descent: metrics.fontBoundingBoxDescent,
-        clusters: shaped,
-      };
-    },
-  };
+  document.fonts.add(fallback);
+  const font = rasterFont(12);
   const text = " e\u0301AA界",
     actions = [Symbol("accent"), Symbol("A1"), Symbol("A2"), Symbol("wide")];
   const layout = fitCells(
@@ -80,7 +34,20 @@ export async function checkTerminalFont(url: string) {
     },
     font,
   );
-  document.fonts.delete(face);
+  const typeface = rasterFont(28);
+  let fits = 0;
+  const print = checkProof(
+    {
+      shape(...args) {
+        fits++;
+        return typeface.shape(...args);
+      },
+    },
+    projections,
+  );
+  if (fits !== 2) throw Error("repaint requested a new fit");
+  if (!document.fonts.delete(face) || !document.fonts.delete(fallback))
+    throw Error("font retirement");
   const [blank, accent, a, b, wide] = layout.clusters;
   if (
     blank?.bounds ||
@@ -88,16 +55,38 @@ export async function checkTerminalFont(url: string) {
     !a?.bounds ||
     !b?.bounds ||
     a.action === b.action ||
-    wide?.font !== "sans-serif" ||
+    accent.font !== layout.requestedFont ||
+    accent.start !== 1 ||
+    accent.end !== 3 ||
+    wide?.font !== wideFace ||
+    wide.columns !== 2 ||
     wide.column !== 4 ||
     !wide.bounds ||
     !(layout.ascent > 0) ||
     !(accent.advance > 0)
   )
     throw Error("font layout");
+  // [LAW:behavior-not-structure] After retirement, find the crossbar of 界,
+  // the gap below it and the right leg in the retained ink.
+  const bar = cellSourcesAt(layout, 38.5, 4.5)[0];
+  if (
+    !bar ||
+    bar.action !== actions[3] ||
+    bar.start !== 5 ||
+    bar.end !== 6 ||
+    cellSourcesAt(layout, 38.5, 11.5).length ||
+    cellSourcesAt(layout, 40.5, 11.5)[0]?.action !== actions[3]
+  )
+    throw Error("missing retained 界 ink or source");
   return {
+    print,
     font: layout.requestedFont,
     fallback: wide.font,
+    wide: {
+      advance: wide.advance,
+      baseline: wide.baseline,
+      bounds: wide.bounds,
+    },
     ascent: layout.ascent,
     advance: accent.advance,
     bounds: accent.bounds,
