@@ -44,7 +44,7 @@ interface Placement extends Extent, DestinationPoint {
   readonly resource: symbol;
   readonly blend: RasterLayer<symbol>["blend"];
 }
-interface Drawn<W extends symbol> extends Placement {
+interface HitLayer<W extends symbol> extends Extent, DestinationPoint {
   readonly targets: ReadonlyArray<RasterTarget<W>>;
 }
 
@@ -169,7 +169,8 @@ class CapturedRaster<V extends symbol, W extends symbol> {
     readonly width: number,
     readonly height: number,
     readonly pixels: () => Uint8Array,
-    readonly layers: ReadonlyArray<Drawn<W>>,
+    readonly painted: readonly Placement[],
+    readonly layers: ReadonlyArray<HitLayer<W>>,
     readonly damage: InkBounds | undefined,
     readonly batches: number,
     readonly copiedBytes: number,
@@ -198,7 +199,8 @@ export function rasterPicture<V extends symbol, W extends symbol>(
   if (basis && (!basis[captured] || basis.view !== view))
     throw Error("foreign raster basis");
   const whole = { left: 0, top: 0, right: width, bottom: height };
-  const visible: Array<{ ink: RasterUpload; layer: Drawn<W> }> = [];
+  const visible: Array<{ ink: RasterUpload; layer: Placement }> = [];
+  const hitLayers: Array<HitLayer<W>> = [];
   for (const { ink, destination, blend, clip, targets } of layers) {
     const { x, y } = destination;
     const {
@@ -214,15 +216,15 @@ export function rasterPicture<V extends symbol, W extends symbol>(
     )
       throw RangeError("invalid raster layer");
     if (!ink.live) throw Error("released raster ink");
-    const ox = x + ink.x,
-      oy = y + ink.y;
-    const extent = intersection(whole, {
-      left: Math.max(cx, ox),
-      top: Math.max(cy, oy),
-      right: Math.min(cx + cw, ox + ink.width),
-      bottom: Math.min(cy + ch, oy + ink.height),
+    // [LAW:one-source-of-truth] Clip bounds govern hit visibility independently
+    // of tight ink bounds; ink bounds govern damage and blitting alone.
+    const clipExtent = intersection(whole, {
+      left: cx,
+      top: cy,
+      right: cx + cw,
+      bottom: cy + ch,
     });
-    if (!extent) continue;
+    if (!clipExtent) continue;
     const hit: Array<RasterTarget<W>> = [];
     for (const { id, region, rule } of targets) {
       if (typeof id !== "symbol")
@@ -231,22 +233,40 @@ export function rasterPicture<V extends symbol, W extends symbol>(
       if (choice.kind !== "pass")
         hit.push(Object.freeze({ id, region, rule: choice }));
     }
+    if (hit.length)
+      hitLayers.push(
+        Object.freeze({
+          ...clipExtent,
+          x,
+          y,
+          targets: Object.freeze(hit),
+        }),
+      );
+    const ox = x + ink.x,
+      oy = y + ink.y;
+    const inkExtent = intersection(clipExtent, {
+      left: ox,
+      top: oy,
+      right: ox + ink.width,
+      bottom: oy + ink.height,
+    });
+    if (!inkExtent) continue;
     visible.push({
       ink,
       layer: Object.freeze({
-        ...extent,
+        ...inkExtent,
         x,
         y,
         blend,
         resource: ink.id,
-        targets: Object.freeze(hit),
       }),
     });
   }
-  const drawn = Object.freeze(visible.map(({ layer }) => layer));
+  const painted = Object.freeze(visible.map(({ layer }) => layer));
+  const drawnHits = Object.freeze(hitLayers);
   const previous =
     basis?.width === width && basis.height === height ? basis : undefined;
-  const area = previous ? changed(previous.layers, drawn) : whole;
+  const area = previous ? changed(previous.painted, painted) : whole;
   if (!area && previous)
     return new CapturedRaster(
       view,
@@ -254,7 +274,8 @@ export function rasterPicture<V extends symbol, W extends symbol>(
       width,
       height,
       previous.pixels,
-      drawn,
+      painted,
+      drawnHits,
       undefined,
       0,
       0,
@@ -280,7 +301,8 @@ export function rasterPicture<V extends symbol, W extends symbol>(
     width,
     height,
     () => output.slice(),
-    drawn,
+    painted,
+    drawnHits,
     area &&
       Object.freeze({
         x: area.left,
@@ -310,8 +332,8 @@ export function rasterSurface<V extends symbol, W extends symbol>(view: V) {
     view,
     (next) => next[captured] === true,
     ({ layers }, { x, y }, guard) => {
-      // [LAW:one-source-of-truth] Reuse the blit's actual clipped extent and
-      // origin. Within a sampled pixel, two presses can hit different glyphs.
+      // [LAW:one-source-of-truth] Gate picks by the layer's clipped extent,
+      // not tight ink bounds, while resolving continuous target geometry.
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i]!;
         if (
