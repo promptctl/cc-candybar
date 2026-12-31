@@ -1,5 +1,6 @@
 import {
   area,
+  cut,
   dividePlate,
   firstExit,
   fracturePlate,
@@ -7,6 +8,7 @@ import {
   mapCut,
   Region,
   sameSurfacePoint,
+  sameRegion,
   type Division,
   type Point,
 } from "@promptctl/candymotion";
@@ -45,6 +47,37 @@ function owner(division: Division<typeof stock>, point: Point<typeof stock>) {
 }
 
 const pane = new Region(stock, [rectangle(0, 0, 4, 2)]);
+// A provider can return fresh point objects for each traversal.
+class CopiedRegion extends Region<typeof stock> {
+  override get contours() {
+    return Object.freeze(
+      super.contours.map((loop) =>
+        Object.freeze(loop.map((point) => Object.freeze({ ...point }))),
+      ),
+    );
+  }
+}
+const copiedPane = new CopiedRegion(stock, [rectangle(0, 0, 4, 2)]);
+check(sameRegion(pane, copiedPane), "copied storage describes the same stock");
+check(
+  cut(copiedPane, at(1, 0), at(1, 2))
+    .map(({ region }) => area(region))
+    .sort((a, b) => a - b)
+    .join() === "2,6",
+  "full cuts use exact incidence across provider reads",
+);
+check(
+  areas(requireValue(fracturePlate(copiedPane, at(1, 1)))) === "2,6" &&
+    areas(
+      requireValue(
+        fracturePlate(copiedPane, at(1, 1), {
+          kind: "cross",
+          direction: [1, 0],
+        }),
+      ),
+    ) === "1,1,3,3",
+  "local fractures use exact incidence across provider reads",
+);
 const vertical = requireValue(fracturePlate(pane, at(1, 1)));
 const moved = requireValue(fracturePlate(pane, at(1.5, 1)));
 const through = (x: number, y: number) =>

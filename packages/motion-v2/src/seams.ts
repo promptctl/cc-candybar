@@ -60,12 +60,13 @@ export function partitionSeams<S extends symbol>(
   for (const seam of seams)
     for (const { point, edges } of [seam.start, seam.end])
       for (const { start } of edges) {
-        const points = splits.get(start);
+        const key = intern(start);
+        const points = splits.get(key);
         if (points) points.push(point);
-        else splits.set(start, [point]);
+        else splits.set(key, [point]);
       }
   for (const { start, end } of rimEdges(source)) {
-    const marks = [start, end, ...(splits.get(start) ?? [])];
+    const marks = [start, end, ...(splits.get(intern(start)) ?? [])];
     const ordered = [...new Set(marks.map(intern))].sort(
       (a, b) => -compare(start, end) * compare(a, b),
     );
