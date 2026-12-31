@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1441",
-      "ref": "refs/pull/1441/merge",
-      "sha": "f45733203207fa05fb67f360ad9856a06f09a00c",
-      "timestamp": "2026-12-31T09:54:00.544Z",
-      "commits": [
-        {
-          "sha": "f45733203207fa05fb67f360ad9856a06f09a00c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:51:03-07:00",
-          "message": "Merge d050f6643a986232f3c59902202e64f4589ebd39 into 4a5d9b805531d4237d7632778f469f399ad1e929\n"
-        },
-        {
-          "sha": "d050f6643a986232f3c59902202e64f4589ebd39",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:50:41-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-repaint\n"
-        },
-        {
-          "sha": "f8c8095143b72e1036a789613a0b53d7c0bd682b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:50:39-07:00",
-          "message": "Measure individual run tint and real wrapping token edits\n"
-        },
-        {
-          "sha": "0546aacc35cd6f3b7e55fe25d3e18da2bf54cf00",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:44:58-07:00",
-          "message": "Capture the sampled lifetime once and stop expired fades\n"
-        },
-        {
-          "sha": "e8b8089ac1d0c13ab23cb4d19cc6aa921407f14e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:44:34-07:00",
-          "message": "Release a resource created after cache disposal\n"
-        },
-        {
-          "sha": "1bbd7425ddb0bf54c3b2dc57e04d4fa14fd35899",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:44:18-07:00",
-          "message": "Retain painted resources and sample committed presentation positions\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4a5d9b805531d4237d7632778f469f399ad1e929",
-      "timestamp": "2026-12-31T09:47:12.185Z",
+      "sha": "7cc7bda14d5333c8f762984e61f2327ffc96deea",
+      "timestamp": "2026-12-31T10:00:49.163Z",
       "commits": [
         {
-          "sha": "4a5d9b805531d4237d7632778f469f399ad1e929",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T09:43:25Z",
-          "message": "chore(release): set `package.json` to 1.448.0\n\n## [1.448.0](https://github.com/promptctl/cc-candybar/compare/v1.447.0...v1.448.0) (2026-12-31)\n\n### Features\n\n* **motion-v2:** preserve held queue admissions across slot reuse ([#1440](https://github.com/promptctl/cc-candybar/issues/1440)) ([70cd8b6](https://github.com/promptctl/cc-candybar/commit/70cd8b67be75a7e1b6a6d48cc147076cf1acb010))\n"
+          "sha": "7cc7bda14d5333c8f762984e61f2327ffc96deea",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:57:02-07:00",
+          "message": "feat(motion-v2): retain changed ink and sample committed presentation (#1441)\n\n* Retain painted resources and sample committed presentation positions\n\n* Release a resource created after cache disposal\n\n* Capture the sampled lifetime once and stop expired fades\n\n* Measure individual run tint and real wrapping token edits"
         }
       ]
     },
