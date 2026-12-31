@@ -139,7 +139,7 @@ check(
 // A borrowed point may end capture while its coordinates are being read.
 const duringRead = pointers.begin(a, 11, mark(0.5, 2));
 check(duringRead, "capture before borrowed correspondence");
-const borrowed = {
+const borrowed: ReturnType<typeof mark> = {
   face: front,
   local: {
     frame: sheet,
@@ -157,7 +157,7 @@ check(
   "borrow cannot revive capture",
 );
 let nested: symbol | undefined;
-const competing = {
+const competing: ReturnType<typeof mark> = {
   face: front,
   local: {
     frame: sheet,
