@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec",
+      "timestamp": "2026-12-31T08:21:20.830Z",
+      "commits": [
+        {
+          "sha": "09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:17:17-07:00",
+          "message": "feat(motion): follow directional reflections on surviving print (#1436)\n\n* Measure separate directional responses on a surviving ink mark\n\n* Keep each received spectrum on one exact material point and accepted tick\n\n* Bind retained illumination to the accepted surface and its assigned body\n\n* Capture incident paths before a field can reuse its aperture row"
+        }
+      ]
+    },
+    {
       "version": "pr-1437",
       "ref": "refs/pull/1437/merge",
       "sha": "1c478c344a359435f0d88f4613446f5447f93093",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:11:11-07:00",
           "message": "feat(motion): resolve displayed hits to live admissions\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c3433c2a03da03cc381c05815b29174862e49481",
-      "timestamp": "2026-12-31T08:12:49.405Z",
-      "commits": [
-        {
-          "sha": "c3433c2a03da03cc381c05815b29174862e49481",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T08:08:56Z",
-          "message": "chore(release): set `package.json` to 1.443.0\n\n## [1.443.0](https://github.com/promptctl/cc-candybar/compare/v1.442.0...v1.443.0) (2026-12-31)\n\n### Features\n\n* **motion:** refit surviving ink placements ([#1435](https://github.com/promptctl/cc-candybar/issues/1435)) ([39136cf](https://github.com/promptctl/cc-candybar/commit/39136cf042584b9049585144d68decdd5120822c))\n"
         }
       ]
     },
