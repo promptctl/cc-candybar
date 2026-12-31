@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1431",
+      "ref": "refs/pull/1431/merge",
+      "sha": "bdcf78fb3c8d9bab4d2eb0cf753b95b969e2edeb",
+      "timestamp": "2026-12-31T06:33:24.275Z",
+      "commits": [
+        {
+          "sha": "bdcf78fb3c8d9bab4d2eb0cf753b95b969e2edeb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:28:37-07:00",
+          "message": "Merge 58f9cd8d5f3e12501eabe2ad5b07cebfb29687b2 into b736452a9d9ad2f74db20b18b4625a92b2e2c107\n"
+        },
+        {
+          "sha": "58f9cd8d5f3e12501eabe2ad5b07cebfb29687b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:28:24-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-cells\n"
+        },
+        {
+          "sha": "f6c3758cf5169ca7e429a1042a60f661c4a8c3d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:28:14-07:00",
+          "message": "refactor(motion): isolate browser font type requirements\n"
+        },
+        {
+          "sha": "ce2d60827bd58e037119ef505025e6621accf032",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:27:50-07:00",
+          "message": "refactor(motion): resolve terminal sources from clipped ink\n"
+        },
+        {
+          "sha": "b981226acbde7aa66dbf8cd29e0abdd4f6277515",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:27:13-07:00",
+          "message": "feat(motion): fit shaped ink to terminal cells\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1430",
       "ref": "refs/pull/1430/merge",
       "sha": "50a43e77fe035fb481e67e3693769237e851d623",
