@@ -10,7 +10,7 @@ import { deployment, pageStamp, versionAssets, tag } from "./asset-version.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { buildStudyClients } from "./study-clients.mjs";
 import { studyPage } from "./documents.mjs";
-import { studies, retainedStudies, studyFile, checkStudies, comparisonFiles } from "./studies.mjs";
+import { studies, retainedStudies, studyFile, checkStudies, comparisonFiles, glasswingFiles } from "./studies.mjs";
 
 const destination = process.argv[2];
 if (!destination || process.argv.length !== 3) throw new Error("Usage: node site/publish-studies.mjs <version>");
@@ -25,7 +25,7 @@ const entries = [...listed, ...retained];
 
 // The guide and explorer already occupy their version-relative destinations.
 // Place each additional artifact once even if it has multiple deep links.
-const copies = new Map();
+const copies = new Map(Object.entries(glasswingFiles));
 for (const { artifact, href } of entries)
   if (artifact) copies.set(studyFile(href), artifact);
 for (const file of comparisonFiles)
@@ -34,6 +34,7 @@ for (const file of comparisonFiles)
 // Generate each comparison and take only its published inputs.
 run("npm", "--prefix", "packages/motion-v2", "run", "study");
 run("npm", "--prefix", "packages/motion-v2", "run", "lantern");
+run("npm", "--prefix", "packages/motion-v2", "run", "glasswing");
 const lantern = "packages/motion-v2/example/installed-lantern/";
 copies.set("studies/lantern/app/study.css", lantern + "view/study.css");
 copies.set("studies/lantern/app/press-comparisons.json", lantern + "evidence/press-comparisons.json");

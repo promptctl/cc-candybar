@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10151d" />
+    <title>Glasswing · CandyMotion</title>
+    <link rel="stylesheet" href="./app/study.css" />
+    <script type="module" src="./app/live-display.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="../../studies.html" class="back"
+        ><span aria-hidden="true">←</span> Studies</a
+      >
+      <div class="title">
+        <span aria-hidden="true">✦</span> Glasswing
+        <span aria-hidden="true">✦</span>
+      </div>
+      <span class="issue">CandyMotion <b>03</b></span>
+    </header>
+    <main>
+      <h1 class="visually-hidden">Glasswing, a kinetic stained-glass sign</h1>
+      <p id="loading" role="status">Warming up the marquee…</p>
+      <noscript>Enable JavaScript to operate the live sign.</noscript>
+      <div id="console" inert>
+        <div class="windows">
+          <section class="balcony" aria-labelledby="balcony-title">
+            <div class="bar">
+              <h2 id="balcony-title">Balcony</h2>
+              <span class="stamp" id="balcony-stamp"></span>
+              <button
+                class="toggle"
+                id="balcony-toggle"
+                aria-pressed="true"
+                aria-label="Balcony view"
+              >
+                Detach
+              </button>
+            </div>
+            <div id="balcony" class="screen"></div>
+            <div class="key">
+              <span>Fixed magnet</span><span>Soft magnet</span><span>Brass</span
+              ><span>Wing</span>
+            </div>
+          </section>
+          <section class="closeup" aria-labelledby="closeup-title">
+            <div class="bar">
+              <h2 id="closeup-title">Close-up</h2>
+              <span class="stamp" id="closeup-stamp"></span>
+              <button
+                class="toggle"
+                id="closeup-toggle"
+                aria-pressed="true"
+                aria-label="Close-up view"
+              >
+                Detach
+              </button>
+            </div>
+            <div id="closeup" class="screen"></div>
+            <div class="local">
+              <span>Gray <b id="reference">—</b></span>
+              <span><b id="gain">—</b> stops</span>
+              <button id="flash">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="m11 1-8 11h6l-1 7 9-12h-6z" /></svg
+                >Flash
+              </button>
+            </div>
+            <dl class="meters">
+              <div>
+                <dt>Light path</dt>
+                <dd><span id="length">—</span> cm</dd>
+              </div>
+              <div>
+                <dt>Transmitted</dt>
+                <dd><span id="transmitted">—</span> W/m²</dd>
+              </div>
+              <div>
+                <dt>Reflected</dt>
+                <dd><span id="reflected">—</span> W/m²</dd>
+              </div>
+            </dl>
+            <button id="join">Join glass</button>
+          </section>
+        </div>
+        <section class="controls" aria-label="Operate the sign">
+          <div class="cue-bar" role="status">
+            <span id="phase">Ready</span>
+            <p id="cue">Start the sign to energize the coil.</p>
+            <button id="retry" hidden>Retry</button>
+          </div>
+          <div class="deck">
+            <div class="transport">
+              <button id="play">Play</button>
+              <button id="step">Step</button>
+              <label
+                ><span class="visually-hidden">Playback speed</span>
+                <select id="rate">
+                  <option value="1">1×</option>
+                  <option value="0.045">0.045×</option>
+                </select>
+              </label>
+            </div>
+            <div class="cues">
+              <button id="reverse">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M2 6h15l-4-4m5 12H3l4 4" /></svg
+                >Reverse
+              </button>
+              <button id="left">Open left</button>
+              <button id="right">Open right</button>
+              <button id="strike">Strike</button>
+            </div>
+            <button id="reset">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3 3v5h5M3 8a7 7 0 1 1 0 5" /></svg
+              >Reset
+            </button>
+          </div>
+        </section>
+        <div class="strip">
+          <span>Tick <b id="tick">0</b></span>
+          <span>Coil <b id="amps">0</b> A</span>
+          <span>Blocked <b id="area">1</b> m²</span>
+          <span>Wing <b id="wing">waiting</b></span>
+          <label
+            >Storage
+            <select id="layout">
+              <option value="record">Records</option>
+              <option value="packed">Packed</option>
+            </select></label
+          >
+        </div>
+        <details>
+          <summary>Read the instruments</summary>
+          <div class="notes">
+            <div>
+              <h3>Behind the glass</h3>
+              <p>
+                The lamp inside the pane starts at 8 W/m². Each centimetre
+                halves its power per area. Join glass to move the inner edge.
+                The gold beam ends at the first opening, and the white ring
+                marks the selected nearest point.
+              </p>
+              <p id="rim"></p>
+            </div>
+            <div>
+              <h3>Two cameras, one sign</h3>
+              <p>
+                The varnish spot travels on the coral magnet. Its reflected
+                power depends on its tilt. Flash brightens the round meter in
+                the close-up for one second. Watch the square gray patch recover
+                while the balcony holds steady.
+              </p>
+              <p id="varnish"></p>
+            </div>
+            <div>
+              <h3>Inside the machine</h3>
+              <p>
+                The ivory tracks show four moving pieces. The shutters govern
+                permission to enter. The waiting wing lights the eyes once it
+                fits. Strike it after it settles to send it into the bumper.
+                Changing storage restarts the sign.
+              </p>
+              <p>
+                Revision <b id="revision">0</b> · Native steps
+                <b id="native">0</b> · Owed <b id="owed">0</b> · Paints
+                <b id="draws">0</b>
+              </p>
+              <p id="loads"></p>
+            </div>
+          </div>
+          <div class="reports">
+            <a href="./app/glasswing-comparisons.json"
+              >Installation comparisons (JSON)</a
+            >
+            <a href="./app/glasswing-live.json">Live run transcript (JSON)</a>
+          </div>
+        </details>
+      </div>
+    </main>
+  </body>
+</html>

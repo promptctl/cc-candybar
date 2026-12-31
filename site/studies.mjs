@@ -64,6 +64,11 @@ export function studies(landscape) {
     {
       id: "tranche-3", topic: "CandyMotion · Tranche 3", title: "Glasswing",
       entries: [{
+        ...page("packages/motion-v2/example/installed-glasswing/view/index.html", "studies/glasswing/index.html",
+          "Glasswing", "Reverse the coils, open the shutters and flash one window to see how its view recovers."),
+        entryPoint: "packages/motion-v2/example/installed-glasswing/src/live-display.ts",
+      }],
+      retained: [{
         ...page("packages/motion-v2/example/glasswing/nearest.html", "studies/glasswing/nearest.html",
           "Glasswing · Nearest rim", "Move the probe across the rim, then reverse the source rows and compare the highlighted ties."),
         entryPoint: "packages/motion-v2/example/nearest-view.ts",
@@ -146,6 +151,13 @@ export function studies(landscape) {
 
 export const retainedStudies = groups => groups.flatMap(section => section.retained ?? []);
 
+const glasswing = "packages/motion-v2/example/installed-glasswing/";
+export const glasswingFiles = {
+  "studies/glasswing/app/study.css": glasswing + "view/study.css",
+  "studies/glasswing/app/glasswing-comparisons.json": glasswing + "evidence/glasswing-comparisons.json",
+  "studies/glasswing/app/glasswing-live.json": glasswing + "evidence/glasswing-live.json",
+};
+
 export const comparisonFiles = ["view/study.css", "evidence/display.json", "evidence/rigid-controls.json"];
 
 // Every checked-in browser page must be registered or have another purpose.
@@ -168,6 +180,7 @@ export function checkStudies(entries, tracked, read, deployment, retained = []) 
   const files = new Set([
     "studies.html",
     ...inventory.map(({ href }) => studyFile(href)),
+    ...Object.keys(glasswingFiles),
     ...comparisonFiles.map(name => "studies/interactions/" + name),
     // Browser console probes are entry points with no importing HTML.
     ...["screen", "windows", "print"].map(name => `studies/examples/app/rapier-${name}.js`),

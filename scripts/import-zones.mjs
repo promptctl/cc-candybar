@@ -167,9 +167,11 @@ const claudeTyped = "Hooks wiring typed against the declarations Claude Code gen
 const packedExamples = "packages/motion-v2/example/";
 const installedStudy = packedExamples + "installed-study/";
 const installedLantern = packedExamples + "installed-lantern/";
+const installedGlasswing = packedExamples + "installed-glasswing/";
 const exemptions = {
   [installedStudy]: "The installed consumer test builds the study project with DOM and Disposable declarations and runs its headless entry.",
   [installedLantern]: "The installed package test builds the live Lantern author and runs its mechanical and transport proofs.",
+  [installedGlasswing]: "The installed package test builds the Glasswing author and runs its sign score and live transport comparisons.",
   [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "jest.config.js": jestConfig,
@@ -206,6 +208,8 @@ export const coverageOf = (file) =>
     if (!file.startsWith(row)) return false;
     if (row === installedLantern)
       return /^(?:src\/[^/]+\.ts|(?:headless|mechanical)\.test\.mjs)$/.test(file.slice(row.length));
+    if (row === installedGlasswing)
+      return /^(?:src\/(?:formation|live-display|live|marquee|parts|study)\.ts|comparison\.mjs|(?:headless|live)\.test\.mjs)$/.test(file.slice(row.length));
     if (row === installedStudy)
       return /^(?:src\/[^/]+\.ts|headless\.test\.mjs)$/.test(file.slice(row.length));
     return row !== packedExamples || /^[^/]+\.ts$/.test(file.slice(row.length));
