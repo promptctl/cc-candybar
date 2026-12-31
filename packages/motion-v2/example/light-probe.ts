@@ -1,5 +1,6 @@
 import {
   bearingCosine,
+  captureWorldPoint,
   incidentLight,
   projectIrradiance,
   sampleField,
@@ -10,21 +11,24 @@ import {
 } from "@promptctl/candymotion";
 
 export function meter(at: Point<"world">, face: Bearing) {
+  const position = captureWorldPoint(at);
+  const normal: Bearing = [face[0], face[1]];
   return (
     id: symbol,
     tip: Point<"world">,
-    intensity: Quantity<"W/sr">,
+    { unit, value }: Quantity<"W/sr">,
     when: Tick,
   ) => {
+    const intensity = Object.freeze({ unit, value });
     const lamp = incidentLight({ kind: "point", id, at: tip, intensity });
-    const sample = sampleField(lamp, at, when);
+    const sample = sampleField(lamp, position, when);
     const path = sample.paths[0]!;
-    const cosine = bearingCosine(face, path.towardSource);
+    const cosine = bearingCosine(normal, path.towardSource);
     return Object.freeze({
       when: sample.when,
       source: sample.source,
       distance: Math.hypot(...path.towardSource),
-      power: intensity.value,
+      intensity,
       irradiance: projectIrradiance(path.normal, cosine),
     });
   };

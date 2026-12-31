@@ -273,7 +273,8 @@ function slide(reverse: boolean, refuse: boolean, rate: number) {
       reading !== lamp.read() ||
       reading.when.value !== k ||
       reading.source !== lamp.id ||
-      reading.power !== p ||
+      reading.intensity.unit !== "W/sr" ||
+      reading.intensity.value !== p ||
       reading.irradiance.unit !== "W/m²"
     )
       throw Error("wrong measurement instant");
@@ -298,7 +299,7 @@ function slide(reverse: boolean, refuse: boolean, rate: number) {
   result(w.dispose());
   if (
     saved.when.value !== 22 ||
-    seen[0]?.power !== 8 ||
+    seen[0]?.intensity.value !== 8 ||
     flashes.read(event) !== hit
   )
     throw Error("lost stored evidence");
@@ -377,7 +378,7 @@ for (const reverse of [false, true]) {
     if (
       lamp.count() !== before + 1 ||
       lamp.read()?.when.value !== when ||
-      lamp.read()?.power !== power
+      lamp.read()?.intensity.value !== power
     )
       throw Error("missed scheduled reading");
   }

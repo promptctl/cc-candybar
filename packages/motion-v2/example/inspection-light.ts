@@ -10,7 +10,7 @@ import {
 import { step } from "./drive.js";
 import { closeTo, meter } from "./light-probe.js";
 import { result } from "./result.js";
-import { point } from "./source-field.js";
+import { point, tick } from "./source-field.js";
 
 const probe = point(0, 0);
 const read = meter(probe, [1, 1]);
@@ -84,3 +84,30 @@ function inspect(packed: boolean) {
 }
 inspect(false);
 inspect(true);
+
+// A fixture may reuse the setup rows and lend one field reading at a time.
+{
+  const at = { frame: "world" as const, x: 0, y: 0 };
+  const normal: [number, number] = [1, 0];
+  const measure = meter(at, normal);
+  at.x = 3;
+  normal[0] = -1;
+  let samples = 0;
+  const reading = measure(
+    Symbol(),
+    point(2, 0),
+    {
+      unit: "W/sr",
+      get value() {
+        return ++samples === 1 ? 8 : 0;
+      },
+    },
+    tick(2),
+  );
+  if (
+    samples !== 1 ||
+    reading.intensity.value !== 8 ||
+    reading.irradiance.value !== 2
+  )
+    throw Error("borrowed data changed the measurement");
+}
