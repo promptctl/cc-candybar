@@ -166,6 +166,8 @@ export function score(
   );
   assert.equal(loads(forward, brass).length, 0);
   const preReverse = trial.read();
+  assert.equal(preReverse.wingFits, false);
+  assert.equal(trial.costs().geometry.geometry, work.geometry.geometry);
   close(preReverse.tiles.fixed.vx, 0.515, 3e-7);
   assert.deepEqual(preReverse.tiles.wing, start.tiles.wing);
   assert.equal(preReverse.tiles.brass.vx, start.tiles.brass.vx);
@@ -305,6 +307,12 @@ export function score(
   assert.equal(trial.world.time.wake, undefined);
   assert.ok(joined.wingPrint);
   const beforeQuiet = trial.costs();
+  for (let poll = 0; poll < 20; poll++) {
+    const view = trial.read();
+    assert.equal(view.wingFits, true);
+    assert.equal(view.wingPrint, joined.wingPrint);
+  }
+  assert.deepEqual(trial.costs(), beforeQuiet);
   const quiet = trial.tick(360_000);
   result(quiet);
   assert.equal(quiet.transfers.length, 0);
@@ -326,6 +334,8 @@ export function score(
   );
   const final = trial.read();
   assert.equal(final.tiles.wing.id, still.tiles.wing.id);
+  assert.deepEqual(final.wingPrint.original, joined.wingPrint.original);
+  assert.notDeepEqual(final.wingPrint.at, joined.wingPrint.at);
   close(final.tiles.wing.vx, 0.5);
   close(final.tiles.wing.x - still.tiles.wing.x, 0.005);
   const finalWork = trial.costs();

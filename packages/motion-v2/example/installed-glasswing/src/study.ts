@@ -48,6 +48,10 @@ type Magnet = "fixed" | "soft";
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
 type Edit = TimedEdit<typeof scope>;
 type Aperture = ReturnType<ReturnType<typeof signParts>["aperture"]>;
+type Placement = Pick<
+  NonNullable<ReturnType<AssemblyFrame["get"]>>,
+  "id" | "x" | "y" | "angle"
+>;
 const pieces = ["fixed", "soft", "brass", "wing"] as const;
 const claimRoles = [claim("piece"), claim("seat")] as const;
 function tickAt(value: number): Tick {
@@ -118,6 +122,10 @@ function tile(
       vx,
     },
   };
+}
+
+function samePlacement(a: Placement, b: Placement) {
+  return a.id === b.id && a.x === b.x && a.y === b.y && a.angle === b.angle;
 }
 
 function owned<P extends object>(value: P) {
@@ -258,8 +266,9 @@ export function glasswing(
   let softEvaluations = 0;
   let steeringEvaluations = 0;
   const ready = accepted(opening, ({ reading }) => reading.clear);
-  const wingX = accepted(state, (reading) => pose("wing", reading).x);
-  const wingV = accepted(state, (reading) => pose("wing", reading).vx);
+  const wingPose = (source: AssemblyFrame) => pose("wing", source);
+  const wingX = accepted(state, (reading) => wingPose(reading).x);
+  const wingV = accepted(state, (reading) => wingPose(reading).vx);
   const [leftClaim, rightClaim, wingClaim] = result(
     world.edit((draft) => {
       const claims = reserve(draft, false);
@@ -272,12 +281,8 @@ export function glasswing(
           ready,
           current(
             state,
-            (reading) => pose("wing", reading),
-            (a, b) =>
-              a.x === b.x &&
-              a.y === b.y &&
-              a.angle === b.angle &&
-              a.sleeping === b.sleeping,
+            wingPose,
+            (a, b) => samePlacement(a, b) && a.sleeping === b.sleeping,
           ),
         ],
         (placed, clear, wing) =>
@@ -405,9 +410,10 @@ export function glasswing(
     });
   }
   function mark(source: AssemblyFrame, kind: Glazing, placed: boolean) {
+    const sample = motion(source);
     return owned({
-      ...motion(source),
-      print: glass.print(pose("fixed", source), kind),
+      ...sample,
+      print: glass.print(sample.tiles.fixed, kind),
       placed,
     });
   }
@@ -429,6 +435,24 @@ export function glasswing(
       },
     ),
   );
+  function innerSurface(wing: Placement, clear: boolean, kind: Glazing) {
+    const wingFits = glass.contains(wing, wingWidth, wingHeight);
+    return owned({
+      wingFits,
+      wingPrint: clear && wingFits ? glass.print(wing, kind) : undefined,
+    });
+  }
+  let surface: ReturnType<typeof innerSurface> | undefined;
+  const surfaceWatch = result(
+    world.watch(
+      [accepted(state, wingPose, samePlacement), ready, accepted(glazing)],
+      innerSurface,
+      ({ result: observed }) => {
+        surface = observed;
+      },
+    ),
+  );
+
   type Guard = Lifetime<typeof scope>;
   type Change =
     | { kind: "reversal"; guard: Guard; corrected: boolean }
@@ -583,7 +607,8 @@ export function glasswing(
   }
   function read() {
     const recorded = history.at(-1);
-    if (!recorded) throw Error("missing accepted view of the sign");
+    if (surfaceWatch.failure) throw surfaceWatch.failure.error;
+    if (!recorded || !surface) throw Error("missing accepted view of the sign");
     const current = {
       ...recorded,
       tick: time.tick.value,
@@ -592,7 +617,6 @@ export function glasswing(
     const amps = result(world.read(amperes));
     const kind = result(world.read(glazing));
     const shutters = result(world.read(opening));
-    const wingFits = glass.contains(current.tiles.wing, wingWidth, wingHeight);
     return owned({
       ...current,
       amps,
@@ -602,13 +626,9 @@ export function glasswing(
       }),
       glass: glass.glass(kind),
       shutters,
-      wingFits,
+      ...surface,
       waiting: !current.placed,
       arrivalTick,
-      wingPrint:
-        shutters.reading.clear && wingFits
-          ? glass.print(current.tiles.wing, kind)
-          : undefined,
       reversed,
       pending: pending?.kind,
       proposedX,
