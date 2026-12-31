@@ -77,9 +77,10 @@ export function onCarrier<S extends symbol>(
   at?: Point<NoInfer<S>>,
   layout?: FractureLayout,
 ) {
-  const division =
-    at === undefined
-      ? (source as Division<S>)
-      : fracturePlate(source as Region<S>, at, layout);
+  // [LAW:single-enforcer] Prepared patterns are always validated by
+  // Separation. Only a geometric strike can miss the material.
+  if (arguments.length === 2)
+    return new Separation(carrier, source as Division<S>);
+  const division = fracturePlate(source as Region<S>, at!, layout);
   return division && new Separation(carrier, division);
 }

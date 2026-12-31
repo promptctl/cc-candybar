@@ -42,7 +42,7 @@ export class Actuation<Force extends BodyForce | undefined = BodyForce> {
       : ActuationEnd | undefined,
   ) {
     let captured: BodyForce | undefined;
-    if (force) {
+    if (force !== undefined) {
       const value = captureLoad(force);
       Object.freeze(value.target);
       if (value.at.frame !== "world") Object.freeze(value.at.frame);
@@ -79,12 +79,16 @@ export function separating(
   force: BodyForce | Separation,
   split?: Separation,
 ): AnyActuation {
-  return split
-    ? new Actuation(force as BodyForce, { kind: "separate", split })
-    : new Actuation(undefined, {
-        kind: "separate",
-        split: Separation.require(force as Separation),
-      });
+  // [LAW:types-are-the-program] The call shape selects the load-free form.
+  // A supplied invalid force must never become an unforced separation.
+  if (arguments.length === 1)
+    return new Actuation(undefined, {
+      kind: "separate",
+      split: Separation.require(force as Separation),
+    });
+  if (force === undefined || split === undefined)
+    throw RangeError("expected an identified force and separation");
+  return new Actuation(force as BodyForce, { kind: "separate", split });
 }
 
 // Retain only the data declared by the load contract. In particular
@@ -204,7 +208,7 @@ export function command(
   const input = issued ? request.force : request;
   const split =
     selected?.end?.kind === "separate" ? selected.end.split : undefined;
-  const id = input?.target.id ?? split?.carrier;
+  const id = input ? input.target.id : split?.carrier;
   const accepts = input?.target.accepts;
   if (!id) throw RangeError("expected a force or separation");
   const pose = members.get(id);

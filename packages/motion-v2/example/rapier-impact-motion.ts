@@ -67,6 +67,39 @@ const conflicting = world.edit((d) =>
   d.submit(port, "duplicate", separating(direct), captureLoad),
 );
 check(!conflicting.accepted, "duplicate donor is refused before solving");
+// A malformed supplied load must not be reinterpreted as a load-free break.
+const spare = onCarrier(ids[2]!, cross);
+const force = {
+  target: { id: ids[2]!, accepts: "N" },
+  at: { frame: "world", x: 202, y: 1 },
+  x: { unit: "N", value: 0 },
+  y: { unit: "N", value: 0 },
+};
+for (const invalid of [
+  null,
+  undefined,
+  { ...force, target: { accepts: "N" } },
+  { ...force, target: { id: ids[2]! } },
+]) {
+  let refused = false;
+  try {
+    const action = Reflect.apply(separating, undefined, [invalid, spare]);
+    refused = !world.edit((d) => d.submit(port, "invalid", action, captureLoad))
+      .accepted;
+  } catch {
+    refused = true;
+  }
+  check(refused, "invalid supplied force is refused");
+}
+for (const invalid of [null, undefined, false]) {
+  let refused = false;
+  try {
+    Reflect.apply(onCarrier, undefined, [ids[2]!, invalid]);
+  } catch {
+    refused = true;
+  }
+  check(refused, "invalid prepared division is refused");
+}
 result(world.time.advance(1));
 const accepted = read();
 const reference = accepted.get(ids[2]!)!;
