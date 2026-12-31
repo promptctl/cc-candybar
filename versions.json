@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "70218da3fa9d1d78d43579c7aafbb8e8840efc79",
-      "timestamp": "2026-12-31T04:40:15.504Z",
+      "sha": "610fa62ed24b8414954118b15e96c0a7aa99c190",
+      "timestamp": "2026-12-31T04:50:22.060Z",
       "commits": [
         {
-          "sha": "70218da3fa9d1d78d43579c7aafbb8e8840efc79",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:36:50-07:00",
-          "message": "feat(motion): measure light from point, strip and parallel sources (#1424)\n\n* Sample directional light paths from named apertures and distant beams\n\n* Share one front-face projection between bare meters and coated surfaces\n\n* Measure one displacement for scalar fields and incident light paths\n\n* Read bearings from the declared coordinate slots"
+          "sha": "610fa62ed24b8414954118b15e96c0a7aa99c190",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T04:46:26Z",
+          "message": "chore(release): set `package.json` to 1.433.0\n\n## [1.433.0](https://github.com/promptctl/cc-candybar/compare/v1.432.0...v1.433.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure light from point, strip and parallel sources ([#1424](https://github.com/promptctl/cc-candybar/issues/1424)) ([70218da](https://github.com/promptctl/cc-candybar/commit/70218da3fa9d1d78d43579c7aafbb8e8840efc79))\n"
         }
       ]
     },
