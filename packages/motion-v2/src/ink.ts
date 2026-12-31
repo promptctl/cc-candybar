@@ -60,21 +60,20 @@ function contribution(ink: Ink, coverage: number) {
   const kind = ink.kind;
   const opacity = fraction(ink.opacity);
   const colour = readLinearRGB(ink.colour);
-  if (kind === "straight") {
-    return {
-      r: colour.r * opacity * coverage,
-      g: colour.g * opacity * coverage,
-      b: colour.b * opacity * coverage,
-      opacity: opacity * coverage,
-    };
-  }
-  if (kind !== "premultiplied") throw TypeError("unknown ink convention");
-  if (!opacity && (colour.r || colour.g || colour.b))
+  if (kind !== "straight" && kind !== "premultiplied")
+    throw TypeError("unknown ink convention");
+  if (
+    kind === "premultiplied" &&
+    !opacity &&
+    (colour.r || colour.g || colour.b)
+  )
     throw RangeError("transparent premultiplied ink must have zero channels");
+  // Rounding the covered opacity first can erase a finite light contribution.
+  const scale = kind === "straight" ? opacity : 1;
   return {
-    r: colour.r * coverage,
-    g: colour.g * coverage,
-    b: colour.b * coverage,
+    r: colour.r * scale * coverage,
+    g: colour.g * scale * coverage,
+    b: colour.b * scale * coverage,
     opacity: coverage * opacity,
   };
 }
