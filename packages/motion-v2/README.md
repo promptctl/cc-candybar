@@ -2842,3 +2842,40 @@ An argument contract must produce a detached copy or immutable value, including
 when called with an already captured argument. Use a new action admission for
 a different contract. See `example/displayed-input.ts` for the same held action
 through redraw, a changed handler, and surface loss.
+
+### Recover output after display loss
+
+Share a `displayDevice` across the surfaces that use the same backend.
+Concurrent `open` calls share acquisition. Each backend factory registers
+its resources with `defer` as it acquires them. Both callers receive the
+original cause if device acquisition fails. A surface failure ends its own
+output. Device loss ends every output from that acquisition. Report either
+loss through the corresponding factory's `lose`.
+
+Give `open` a fresh tracker factory such as `() => pictureSurface(view)`.
+Call `present` to prepare a captured picture and supply its native
+submission. The backend calls `report.displayed()` when the frame actually
+appears, or `report.discard()` when it will not appear. It returns
+`{ lastUse }` to hold resources through the last backend use. For a
+synchronous paint, call `report.displayed()` after the paint and return
+`{ lastUse: undefined }`.
+
+`read` and `pick` follow the actual display reports. `present` resolves
+after the backend's last use and the display outcome. Its boolean tells
+whether the frame ever held displayed authority. When a surface ends,
+its hits expire immediately and pending frames lose their display
+authority. Reopen a surface and sample the current accepted reading for
+the new picture. Observe `ended` for the cause of a loss.
+
+Custom trackers receive an `active` predicate in `pick`. Use it when
+resolving the query and again when delivering any retained action.
+Device loss ends every affected surface before tracker cleanup begins.
+
+The installed test runs `example/display-recovery.ts` with one world and
+two independent worlds, both disposal orders, and a deterministic host
+clock for a delayed output handoff.
+
+The installed `example/retained-display-recovery.ts` composes the same
+device with both projected and retained raster output. A held raster press
+refuses during device-wide teardown while the old upload remains live
+through its final backend use.

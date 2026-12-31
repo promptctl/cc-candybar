@@ -291,3 +291,4 @@ export * from "./retained.js";
 export * from "./presentation.js";
 
 export * from "./raster.js";
+export * from "./display-device.js";

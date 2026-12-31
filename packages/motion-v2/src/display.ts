@@ -89,16 +89,21 @@ export function completedSurface<
       displayed = next;
       return true;
     },
-    pick(desktop: DesktopPoint): Hit | { readonly kind: "miss" } {
+    pick(
+      desktop: DesktopPoint,
+      active?: () => boolean,
+    ): Hit | { readonly kind: "miss" } {
       const at = generation;
       const frame = displayed;
-      if (!at || !frame || "frame" in desktop) return { kind: "miss" };
+      const valid = () => (active?.() ?? true) && generation === at;
+      if (!at || !frame || "frame" in desktop || !valid())
+        return { kind: "miss" };
       const { x, y } = desktop;
       const { mapping } = frame;
       if (
         !Number.isFinite(x) ||
         !Number.isFinite(y) ||
-        at !== generation ||
+        !valid() ||
         frame !== displayed
       )
         return { kind: "miss" };
@@ -112,11 +117,9 @@ export function completedSurface<
       const result = resolve(
         frame,
         pixel,
-        (action) => action && pickedAction(action, () => generation === at),
+        (action) => action && pickedAction(action, valid),
       );
-      return at === generation && frame === displayed
-        ? result
-        : { kind: "miss" };
+      return valid() && frame === displayed ? result : { kind: "miss" };
     },
     invalidate() {
       if (generation) reset(Symbol("surface generation"));
