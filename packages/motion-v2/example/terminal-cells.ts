@@ -330,3 +330,30 @@ try {
   asyncRefused = error instanceof TypeError;
 }
 check(asyncRefused, "a pending font cannot publish a fit");
+
+const run = ligature.shape("fi", [
+  { start: 0, end: 1, text: "f" },
+  { start: 1, end: 2, text: "i" },
+]);
+let pendingRefused = false;
+try {
+  fitCells("fi", ligatureSpans, grid, {
+    shape: () =>
+      Object.assign(Promise.reject(Error("pending with metrics")), run),
+  });
+} catch (error) {
+  pendingRefused = error instanceof TypeError;
+}
+check(pendingRefused, "metrics cannot turn pending work into a fit");
+const supplied = fitCells("fi", ligatureSpans, grid, {
+  shape: () => ({
+    ...run,
+    get then(): never {
+      throw Error("unrelated metadata");
+    },
+  }),
+});
+check(
+  cellSourcesAt(supplied, 2, 4)[0]?.action === first,
+  "synchronous provider owns its unrelated fields",
+);

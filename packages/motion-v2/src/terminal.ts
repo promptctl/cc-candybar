@@ -201,10 +201,8 @@ function bounds(patches: readonly FontPatch[]): InkBounds | undefined {
 // Only this boundary knows the provider's storage lifetime. A usable
 // synchronous run may carry unrelated metadata, including a "then" property.
 function captureRun(shaped: FontRun) {
-  if (!("clusters" in shaped)) {
-    observeRejectedPromise(shaped);
+  if (observeRejectedPromise(shaped))
     throw TypeError("expected a synchronous font run");
-  }
   const requestedFont = shaped.requestedFont,
     ascent = finite(shaped.ascent),
     descent = finite(shaped.descent);
