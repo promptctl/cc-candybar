@@ -10,10 +10,14 @@ import {
   flight,
   installArgumentAction,
   picture,
+  pictureSurface,
   presenter,
   type DisplayFrame,
+  type DisplayReport,
   type DisplayResources,
   type DisplaySurface,
+  type Picture,
+  type PictureHit,
   type Quantity,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
@@ -195,7 +199,7 @@ function stage<W extends symbol>(scope: W) {
       );
     },
     press<V extends symbol, Target>(
-      output: DisplaySurface<V, typeof card, W, Target>,
+      output: Projected<V, W, Target>,
       x: number,
     ) {
       const hit = output.pick({ x, y: 60 });
@@ -216,6 +220,47 @@ interface Device {
 interface Target extends Device {
   readonly loseSurface: DisplayResources["lose"];
 }
+type Projected<
+  V extends symbol,
+  W extends symbol,
+  Native = Target,
+> = DisplaySurface<
+  Picture<V, typeof card, W>,
+  PictureHit<typeof card, W>,
+  Native
+>;
+
+function heldFrame<V extends symbol, W extends symbol, Native>(
+  surface: Projected<V, W, Native>,
+  picture: Picture<V, typeof card, W>,
+) {
+  const started = gate();
+  const finished = gate();
+  let target!: Native;
+  let report!: DisplayReport;
+  const presented = surface.present((using) => {
+    target = using;
+    return {
+      picture,
+      submit(presentation) {
+        report = presentation;
+        started.open();
+        return { lastUse: finished.until };
+      },
+    };
+  });
+  return {
+    started: started.until,
+    finished,
+    presented,
+    get target() {
+      return target;
+    },
+    get report() {
+      return report;
+    },
+  };
+}
 
 async function recovery(twoWorlds: boolean, reverse: boolean) {
   const left = stage(Symbol("first world"));
@@ -228,9 +273,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const acquisitionStarted = gate();
   const refuseAcquisition = gate();
   let attempts = 0;
-  let reentrant:
-    | Promise<DisplaySurface<symbol, typeof card, symbol, Target>>
-    | undefined;
+  let reentrant: Promise<Projected<symbol, symbol>> | undefined;
   const shared = displayDevice(
     async ({ defer, lose }): Promise<Device> => {
       const id = ++attempts;
@@ -254,8 +297,8 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const viewA = Symbol("left surface");
   const viewB = Symbol("right surface");
   const open = <V extends symbol>(view: V, name: string) =>
-    shared.open<V, typeof card, symbol, Target>(
-      view,
+    shared.open(
+      () => pictureSurface<V, typeof card, symbol>(view),
       (device, { defer, lose }) => {
         defer(() => {
           released.push(`${name} ${device.id}`);
@@ -283,10 +326,12 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     board: Board,
     view: V,
     x = board.read(),
-  ): DisplayFrame<V, typeof card, symbol> => ({
+  ): DisplayFrame<Picture<V, typeof card, symbol>> => ({
     picture: board.capture(view, x),
-    submit() {
+    submit(report) {
       board.draws.push(x);
+      report.displayed();
+      return { lastUse: undefined };
     },
   });
   check(await a.present(() => draw(left, viewA)), "first left output");
@@ -302,12 +347,15 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const surfaceFailure = Error("cannot attach another surface");
   equal(
     await refused(
-      shared.open(Symbol("bad fixture"), (_, { defer }) => {
-        defer(() => {
-          released.push("partial surface");
-        });
-        throw surfaceFailure;
-      }),
+      shared.open(
+        () => pictureSurface(Symbol("bad fixture")),
+        (_, { defer }) => {
+          defer(() => {
+            released.push("partial surface");
+          });
+          throw surfaceFailure;
+        },
+      ),
     ),
     surfaceFailure,
     "surface acquisition lost its own cause",
@@ -356,38 +404,9 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   });
   equal(failedObserver.failure?.error, badDraw, "observer failure missing");
 
-  function leaveSubmitted<V extends symbol>(
-    surface: DisplaySurface<V, typeof card, symbol, Target>,
-    board: Board,
-    view: V,
-  ) {
-    const started = gate();
-    const finished = gate();
-    let target!: Target;
-    const drawn = draw(board, view, board.read() + 120);
-    const presented = surface.present((using) => {
-      target = using;
-      return {
-        picture: drawn.picture,
-        submit() {
-          started.open();
-          return finished.until;
-        },
-      };
-    });
-    return {
-      started,
-      finished,
-      presented,
-      get target() {
-        return target;
-      },
-    };
-  }
-
-  const oldA = leaveSubmitted(a, left, viewA);
-  const oldB = leaveSubmitted(b, right, viewB);
-  await Promise.all([oldA.started.until, oldB.started.until]);
+  const oldA = heldFrame(a, left.capture(viewA, 120));
+  const oldB = heldFrame(b, right.capture(viewB, 120));
+  await Promise.all([oldA.started, oldB.started]);
   equal(b.read()?.mapping.x, 0, "uncompleted submission changed input mapping");
   equal(oldA.target.id, oldB.target.id, "surfaces use different devices");
   oldA.target.loseSurface(surfaceFailure);
@@ -436,6 +455,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
       picture: previous.picture,
       submit() {
         obsoleteSubmissions++;
+        return { lastUse: undefined };
       },
     };
   });
@@ -457,6 +477,11 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   check(await newA.present(() => draw(left, viewA)), "left recovery refused");
   check(await newB.present(() => draw(right, viewB)), "right recovery refused");
   for (const old of reverse ? [oldB, oldA] : [oldA, oldB]) {
+    equal(
+      old.report.displayed(),
+      false,
+      "lost output accepted a late display report",
+    );
     old.finished.open();
     equal(await old.presented, false, "completed obsolete submission");
     check(
@@ -509,8 +534,8 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   equal(right.dispatched, 60, "new press used the old displayed mark");
   equal(right.effects, 2, "new press did not deliver exactly once");
 
-  const unfinished = leaveSubmitted(newB, right, viewB);
-  await unfinished.started.until;
+  const unfinished = heldFrame(newB, right.capture(viewB, 120));
+  await unfinished.started;
   for (const surface of reverse ? [newB, newA] : [newA, newB])
     surface.dispose();
   for (const board of reverse ? [...boards].reverse() : boards) board.dispose();
@@ -544,6 +569,129 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   );
 }
 
+async function displayOrder() {
+  const world = Symbol("display order");
+  const view = Symbol("overlapping submissions");
+  const board = stage(world);
+  const released: string[] = [];
+  const shared = displayDevice(
+    ({ defer }) => {
+      defer(() => {
+        released.push("device");
+      });
+    },
+    () => {},
+  );
+  const surface = await shared.open(
+    () => pictureSurface<typeof view, typeof card, typeof world>(view),
+    (_, { defer }) => {
+      defer(() => {
+        released.push("surface");
+      });
+    },
+  );
+  const frame = (x: number) => heldFrame(surface, board.capture(view, x));
+  const a = frame(0);
+  const b = frame(60);
+  await Promise.all([a.started, b.started]);
+  equal(a.report.displayed(), true, "actual first display was refused");
+  equal(
+    board.press(surface, 100)(),
+    "completed",
+    "first display had no hit during native use",
+  );
+  equal(board.dispatched, 0, "first displayed hit used a different mark");
+  equal(b.report.displayed(), true, "actual second display was refused");
+  b.finished.open();
+  equal(await b.presented, true, "completed display outcome missing");
+  equal(
+    a.report.displayed(),
+    false,
+    "duplicate display report revived an old ticket",
+  );
+  a.finished.open();
+  equal(await a.presented, true, "first display was lost during final use");
+  equal(
+    board.press(surface, 100)(),
+    undefined,
+    "old last-use settlement restored its hit",
+  );
+  equal(
+    board.press(surface, 160)(),
+    "completed",
+    "newer display lost its active hit",
+  );
+  equal(board.dispatched, 60, "newer displayed hit used a different mark");
+
+  const delayed = frame(0);
+  const immediate = frame(120);
+  await Promise.all([delayed.started, immediate.started]);
+  delayed.finished.open();
+  await delayed.finished.until;
+  equal(
+    immediate.report.displayed(),
+    true,
+    "second presentation order refused",
+  );
+  immediate.finished.open();
+  equal(await immediate.presented, true, "immediate display outcome missing");
+  equal(
+    surface.read()?.mapping.x,
+    120,
+    "report order did not set the visible picture",
+  );
+  equal(
+    delayed.report.displayed(),
+    true,
+    "later presentation refused after backend release",
+  );
+  equal(await delayed.presented, true, "delayed display outcome missing");
+  equal(
+    surface.read()?.mapping.x,
+    0,
+    "genuinely later presentation was ignored",
+  );
+
+  const dropped = frame(90);
+  await dropped.started;
+  equal(dropped.report.discard(), true, "discard refused a pending frame");
+  equal(
+    dropped.report.displayed(),
+    false,
+    "discarded frame could still be displayed",
+  );
+  dropped.finished.open();
+  equal(
+    await dropped.presented,
+    false,
+    "discarded frame reported as displayed",
+  );
+  equal(surface.read()?.mapping.x, 0, "discard changed the current picture");
+
+  const unreported = frame(50);
+  await unreported.started;
+  unreported.finished.open();
+  await unreported.finished.until;
+  surface.dispose();
+  equal(
+    released.join(),
+    "surface,device",
+    "pending display held released backend resources",
+  );
+  equal(
+    await unreported.presented,
+    false,
+    "retired pending display never settled",
+  );
+  equal(
+    unreported.report.displayed(),
+    false,
+    "late report reached a retired surface",
+  );
+  equal(board.effects, 2, "reports replayed a live command");
+  board.dispose();
+}
+
 async function hostHandoff() {
   const host = scheduleFrames();
   const originalStart = 3000 - 25;
@@ -562,7 +710,10 @@ async function hostHandoff() {
     paints.push({ age, opacity: fadeAt(hostMs(age), hostMs(1000)).opacity });
   });
   const handoff = refused(
-    preferred.open(Symbol("preferred"), () => undefined),
+    preferred.open(
+      () => pictureSurface(Symbol("preferred")),
+      () => undefined,
+    ),
   ).then(() => fallback.request(originalStart));
   equal(host.pending.size, 0, "handed off before refusal");
   now = 3500;
@@ -608,4 +759,5 @@ async function hostHandoff() {
 
 await recovery(false, false);
 await recovery(true, true);
+await displayOrder();
 await hostHandoff();

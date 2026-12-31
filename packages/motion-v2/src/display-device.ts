@@ -1,4 +1,3 @@
-import { pictureSurface, type Picture, type PictureHit } from "./picking.js";
 import { completed } from "./operation.js";
 
 type Release = () => undefined;
@@ -15,30 +14,38 @@ export type DisplayEnd =
   | { readonly kind: "disposed" }
   | { readonly kind: "device" | "surface"; readonly cause: unknown };
 
-export interface DisplayFrame<
-  V extends symbol,
-  R extends symbol,
-  W extends symbol,
-> {
-  readonly picture: Picture<V, R, W>;
-  /** Fulfill on presentation, or reject on failure. Settle only after the backend's last use. */
-  submit(): Later<void>;
+/** A fresh tracker for one view's completed output and displayed input. */
+export interface DisplayOutput<Picture, Hit> {
+  read(): Picture | undefined;
+  pick(desktop: { readonly x: number; readonly y: number }): Hit;
+  submit(picture: Picture): symbol;
+  complete(ticket: symbol): boolean;
+  discard(ticket: symbol): boolean;
+  /** Synchronously invalidate the picture, pending tickets and held hits. */
+  dispose(): void;
 }
 
-export interface DisplaySurface<
-  V extends symbol,
-  R extends symbol,
-  W extends symbol,
-  Target,
+/** Report the actual outcome of this frame once. */
+export interface DisplayReport {
+  displayed(): boolean;
+  discard(): boolean;
+}
+
+export interface DisplayFrame<Picture> {
+  readonly picture: Picture;
+  /** Report display or discard separately from the backend's last use. */
+  submit(report: DisplayReport): { readonly lastUse: Later<void> };
+}
+
+export interface DisplaySurface<Picture, Hit, Target> extends Pick<
+  DisplayOutput<Picture, Hit>,
+  "read" | "pick" | "dispose"
 > {
   readonly ended: Promise<DisplayEnd>;
-  /** Prepare privately. Resolve false if the surface ends before display. */
+  /** Wait for the display outcome and last use. Resolve false if the frame never displayed. */
   present(
-    prepare: (target: Target) => Later<DisplayFrame<V, R, W>>,
+    prepare: (target: Target) => Later<DisplayFrame<Picture>>,
   ): Promise<boolean>;
-  read(): Picture<V, R, W> | undefined;
-  pick(desktop: { readonly x: number; readonly y: number }): PictureHit<R, W>;
-  dispose(): void;
 }
 
 /**
@@ -97,15 +104,19 @@ export function displayDevice<Device>(
 ) {
   let current: Generation<Device> | undefined;
 
+  function report(error: unknown) {
+    try {
+      reportCleanup(error);
+    } catch {
+      // Reporting cannot interrupt the remaining releases.
+    }
+  }
+
   function release(dispose: Release) {
     try {
       completed(dispose());
     } catch (error) {
-      try {
-        reportCleanup(error);
-      } catch {
-        // Reporting cannot interrupt the remaining releases.
-      }
+      report(error);
     }
   }
 
@@ -147,16 +158,18 @@ export function displayDevice<Device>(
   }
 
   return {
-    open<V extends symbol, R extends symbol, W extends symbol, Target>(
-      view: V,
+    async open<Picture, Hit, Target>(
+      makeOutput: () => DisplayOutput<Picture, Hit>,
       acquireSurface: (
         device: Device,
         resources: DisplayResources,
       ) => Later<Target>,
-    ): Promise<DisplaySurface<V, R, W, Target>> {
+    ): Promise<DisplaySurface<Picture, Hit, Target>> {
+      const output = makeOutput();
       const generation = device();
       const scope = resourceScope(release);
-      const output = pictureSurface<V, R, W>(view);
+      // Only waiters for an unreported display outcome need a loss notification.
+      const awaitingDisplay = new Set<() => void>();
       let notify!: (reason: DisplayEnd) => void;
       const ended = new Promise<DisplayEnd>((resolve) => {
         notify = resolve;
@@ -165,9 +178,17 @@ export function displayDevice<Device>(
       function invalidate(reason: DisplayEnd) {
         const drain = scope.retire(reason);
         if (!drain) return;
-        output.dispose();
         generation.surfaces.delete(invalidate);
+        for (const abandon of awaitingDisplay) abandon();
         notify(reason);
+        try {
+          completed(output.dispose());
+        } catch (error) {
+          return () => {
+            report(error);
+            drain();
+          };
+        }
         return drain;
       }
 
@@ -185,7 +206,35 @@ export function displayDevice<Device>(
         if (scope.end) refuseOpen(scope.end);
       }
 
-      async function connect(): Promise<DisplaySurface<V, R, W, Target>> {
+      function track(ticket: symbol) {
+        let settle!: (shown: boolean) => void;
+        const outcome = new Promise<boolean>((resolve) => {
+          settle = resolve;
+        });
+        function finish(shown: boolean) {
+          awaitingDisplay.delete(abandon);
+          settle(shown);
+        }
+        function abandon() {
+          finish(false);
+        }
+        const publication: DisplayReport = {
+          displayed() {
+            if (scope.end || !output.complete(ticket)) return false;
+            finish(true);
+            return true;
+          },
+          discard() {
+            if (scope.end || !output.discard(ticket)) return false;
+            abandon();
+            return true;
+          },
+        };
+        awaitingDisplay.add(abandon);
+        return { outcome, publication };
+      }
+
+      async function connect(): Promise<DisplaySurface<Picture, Hit, Target>> {
         const value = await generation.ready;
         requireSurface();
         scope.defer(generation.scope.use());
@@ -198,8 +247,12 @@ export function displayDevice<Device>(
           requireSurface();
           return {
             ended,
-            read: output.read,
-            pick: output.pick,
+            read() {
+              return output.read();
+            },
+            pick(desktop) {
+              return output.pick(desktop);
+            },
             async present(prepare) {
               if (scope.end) return false;
               const done = scope.use();
@@ -209,14 +262,17 @@ export function displayDevice<Device>(
                 const { picture, submit } = frame;
                 if (scope.end) return false;
                 const ticket = output.submit(picture);
-                if (scope.end) return false;
-                try {
-                  await submit.call(frame);
-                } catch (cause) {
-                  lose(cause);
+                if (scope.end) {
+                  output.discard(ticket);
                   return false;
                 }
-                return output.complete(ticket);
+                const { outcome, publication } = track(ticket);
+                try {
+                  await submit.call(frame, publication).lastUse;
+                } catch (cause) {
+                  lose(cause);
+                }
+                return outcome;
               } catch (cause) {
                 if (scope.end) return false;
                 throw cause;

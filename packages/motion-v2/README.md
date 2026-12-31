@@ -2798,14 +2798,20 @@ original cause if device acquisition fails. A surface failure ends its own
 output. Device loss ends every output from that acquisition. Report either
 loss through the corresponding factory's `lose`.
 
-Call `present` on a surface to prepare a captured picture and supply its
-native submission. The submission settles after the backend's last use.
-Until it presents successfully, `read` and `pick` use the last completed
-picture. When a surface ends, its hits expire immediately. Resources are
-released once its work settles. The `ended` result carries the cause of
-any loss. Reopen a surface and sample the current accepted reading for
-the new picture. A queued callback tied to a retired surface cannot
-produce a new submission.
+Give `open` a fresh tracker factory such as `() => pictureSurface(view)`.
+Call `present` to prepare a captured picture and supply its native
+submission. The backend calls `report.displayed()` when the frame actually
+appears, or `report.discard()` when it will not appear. It returns
+`{ lastUse }` to hold resources through the last backend use. For a
+synchronous paint, call `report.displayed()` after the paint and return
+`{ lastUse: undefined }`.
+
+`read` and `pick` follow the actual display reports. `present` resolves
+after the backend's last use and the display outcome. Its boolean tells
+whether the frame ever held displayed authority. When a surface ends,
+its hits expire immediately and pending frames lose their display
+authority. Reopen a surface and sample the current accepted reading for
+the new picture. Observe `ended` for the cause of a loss.
 
 The installed test runs `example/display-recovery.ts` with one world and
 two independent worlds, both disposal orders, and a deterministic host

@@ -148,6 +148,9 @@ export function pictureSurface<
       pending.set(ticket, next);
       return ticket;
     },
+    discard(ticket: symbol) {
+      return pending.delete(ticket);
+    },
     complete(ticket: symbol) {
       const next = pending.get(ticket);
       if (!live || !next) return false;
