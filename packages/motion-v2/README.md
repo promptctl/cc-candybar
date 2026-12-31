@@ -2805,3 +2805,8 @@ An argument contract must produce a detached copy or immutable value, including
 when called with an already captured argument. Use a new action admission for
 a different contract. See `example/displayed-input.ts` for the same held action
 through redraw, a changed handler, and surface loss.
+
+Deliver a picked action with `actionHost.pointer` to retain its completion
+status alongside keyboard and accessible activation. The host gets the command
+admission from the pick. See `example/recycled-queue.ts` for a held press across
+row reuse and reporting an external failure after the dispatch commits.

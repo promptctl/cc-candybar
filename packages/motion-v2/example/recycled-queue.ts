@@ -290,6 +290,15 @@ check(
   press(swatches[1]!)()?.kind === "completed" && counts.get(302) === 1,
   "new swatch",
 );
+const selectedSwatch = swatches[1]!.pick().action;
+const swatchStatus = host.presentation(replacement)?.status;
+swatches[1]!.surface.invalidate();
+check(
+  host.pointer(selectedSwatch).kind === "invalidated" &&
+    host.presentation(replacement)?.status === swatchStatus &&
+    Number(counts.get(302)) === 1,
+  "a lost output cannot dispatch or change live command status",
+);
 const pending = press(slots[0]!);
 for (const s of [...slots, ...swatches]) s.dispose();
 check(pending() === undefined, "disposed view ends its held press");
