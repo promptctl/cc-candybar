@@ -1,5 +1,6 @@
 import {
   isDisplayedAction,
+  pickedAction,
   type DisplayedAction,
   type PickedAction,
 } from "./actions.js";
@@ -205,26 +206,14 @@ export function pictureSurface<
       const layer = layers.find((l) => l.face.id === front.value.face.id)!;
       if (layer.rule.kind === "block")
         return { kind: "blocked", hit: front.value };
-      if (layer.rule.kind === "surface")
+      if (layer.rule.kind === "surface") {
+        const { action } = layer.rule;
         return {
           kind: "surface",
           hit: front.value,
-          action:
-            layer.rule.action &&
-            (() => {
-              const action = layer.rule.action;
-              return Object.freeze({
-                activate(world, effect) {
-                  return live && generation === at
-                    ? action.activate(world, effect)
-                    : {
-                        kind: "invalidated" as const,
-                        input: "pointer" as const,
-                      };
-                },
-              } satisfies PickedAction<W>);
-            })(),
+          action: action && pickedAction(action, () => generation === at),
         };
+      }
       return { kind: "miss" };
     },
     invalidate,

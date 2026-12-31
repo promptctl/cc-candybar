@@ -1,4 +1,4 @@
-import type { Local, Reading, Reference } from "./access.js";
+import type { Lifetime, Local, Reading, Reference } from "./access.js";
 import type { Edit } from "./declaration.js";
 import type { Outcome } from "./outcome.js";
 import { completed } from "./operation.js";
@@ -152,34 +152,62 @@ export function installArgumentAction<W extends symbol, A>(
   );
 }
 
-export interface PickedAction<W extends symbol> {
-  readonly activate: (
-    world: ActionWorld<W>,
-    effect: (name: string) => undefined,
-  ) => Activation;
-}
-
+type Deliver<W extends symbol> = (
+  world: ActionWorld<W>,
+  effect: (name: string) => undefined,
+) => Activation;
 const displayedAction = Symbol.for("@promptctl/candymotion/displayed-action");
+const selectedAction = Symbol.for("@promptctl/candymotion/selected-action");
+const invalidated = Object.freeze({
+  kind: "invalidated",
+  input: "pointer",
+} as const);
 
 // [LAW:types-are-the-program] A displayed command is issued for one
 // admission. A general callback can choose a different target on delivery.
-class CapturedAction<W extends symbol> implements PickedAction<W> {
+class CapturedAction<W extends symbol> {
   declare private readonly issued: void;
-  declare readonly [displayedAction]: true;
+  declare readonly [displayedAction]: Lifetime<W>;
 
-  constructor(readonly activate: PickedAction<W>["activate"]) {
-    Object.defineProperty(this, displayedAction, { value: true });
+  constructor(
+    target: Lifetime<W>,
+    readonly activate: Deliver<W>,
+  ) {
+    Object.defineProperty(this, displayedAction, { value: target });
+    Object.freeze(this);
+  }
+}
+
+class SelectedAction<W extends symbol> {
+  declare private readonly issued: void;
+  declare readonly [selectedAction]: Lifetime<W>;
+
+  constructor(
+    target: Lifetime<W>,
+    readonly activate: Deliver<W>,
+  ) {
+    Object.defineProperty(this, selectedAction, { value: target });
     Object.freeze(this);
   }
 }
 
 export type DisplayedAction<W extends symbol> = CapturedAction<W>;
+export type PickedAction<W extends symbol> = SelectedAction<W>;
+
+export function pickedAction<W extends symbol>(
+  displayed: DisplayedAction<W>,
+  isCurrent: () => boolean,
+): PickedAction<W> {
+  return new SelectedAction(displayed[displayedAction], (world, effect) =>
+    isCurrent() ? displayed.activate(world, effect) : invalidated,
+  );
+}
 
 export function isDisplayedAction(action: unknown): boolean {
   return (
     typeof action === "object" &&
     action !== null &&
-    (action as Partial<DisplayedAction<symbol>>)[displayedAction] === true
+    (action as Partial<DisplayedAction<symbol>>)[displayedAction] !== undefined
   );
 }
 
@@ -189,7 +217,7 @@ export function displayCommand<W extends symbol>(
   target: ActionRef<W>,
 ): DisplayedAction<W> | undefined {
   if (world.read(target).accepted)
-    return new CapturedAction((live, effect) =>
+    return new CapturedAction(target, (live, effect) =>
       activate(live, target, "pointer", effect),
     );
 }
@@ -205,7 +233,7 @@ export function displayAction<W extends symbol, A>(
   const { contract } = displayed.result;
   const capture = contract.capture.bind(contract);
   const saved = capture(argument);
-  return new CapturedAction<W>((live, effect) => {
+  return new CapturedAction<W>(target, (live, effect) => {
     const current = live.read(target);
     if (!current.accepted)
       return { kind: "refused", input: "pointer", outcome: current };
@@ -259,15 +287,18 @@ export function actionHost<W extends symbol>(
   effect: (name: string) => undefined,
 ) {
   let focus: ActionRef<W> | undefined;
-  const status = new WeakMap<ActionRef<W>, Activation>();
+  const status = new WeakMap<Lifetime<W>, Activation>();
   function available(target: ActionRef<W>) {
     const reading = world.read(target);
     return reading.accepted && isAvailable(reading.result);
   }
-  function invoke(target: ActionRef<W>, input: ActionInput) {
-    const result = Object.freeze(activate(world, target, input, effect));
-    status.set(target, result);
+  function remember(target: Lifetime<W>, result: Activation) {
+    Object.freeze(result);
+    if (result.kind !== "invalidated") status.set(target, result);
     return result;
+  }
+  function invoke(target: ActionRef<W>, input: ActionInput) {
+    return remember(target, activate(world, target, input, effect));
   }
   return {
     focus(target: ActionRef<W> | undefined) {
@@ -293,6 +324,12 @@ export function actionHost<W extends symbol>(
     },
     command(target: ActionRef<W>) {
       return invoke(target, "command");
+    },
+    pointer(press: PickedAction<W>): Activation {
+      const target = press[selectedAction];
+      return target
+        ? remember(target, press.activate(world, effect))
+        : invalidated;
     },
     presentation(target: ActionRef<W>) {
       return actionPresentation(world, target, focus, status.get(target));
