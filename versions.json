@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1423",
+      "ref": "refs/pull/1423/merge",
+      "sha": "4dc3ce58d05356f1c0907afcf80db107128808a0",
+      "timestamp": "2026-12-31T03:10:13.800Z",
+      "commits": [
+        {
+          "sha": "4dc3ce58d05356f1c0907afcf80db107128808a0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T20:06:42-07:00",
+          "message": "Merge c02564e2f597389a2faa4a4f2885eeaa37bff456 into ce102317aee9de430e52f6a9deb3e21a440d59cd\n"
+        },
+        {
+          "sha": "c02564e2f597389a2faa4a4f2885eeaa37bff456",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T20:06:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-projection\n"
+        },
+        {
+          "sha": "d9a0e9e934ed8092465f0ef9a7c5041be12eb272",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T19:47:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-projection\n"
+        },
+        {
+          "sha": "b255f4588f61dcbcd2531332f7686f0bd972308f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T19:46:56-07:00",
+          "message": "refactor(motion): preserve each face frame across mixed selections\n"
+        },
+        {
+          "sha": "dc49c0dcd6bf592242a53488e922952829077534",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T19:42:14-07:00",
+          "message": "refactor(motion): share exact coordinates and finite face coverage\n"
+        },
+        {
+          "sha": "0fb4a557a8ffffa906fbfa1455e43f8ea90550ce",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T19:37:21-07:00",
+          "message": "feat(motion): project marks and resolve the nearest covered face\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ce102317aee9de430e52f6a9deb3e21a440d59cd",
