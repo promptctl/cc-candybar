@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "45e64338808beeccf8cf40a56b15eb0da94ded80",
-      "timestamp": "2026-12-31T06:12:47.118Z",
-      "commits": [
-        {
-          "sha": "45e64338808beeccf8cf40a56b15eb0da94ded80",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T06:07:17Z",
-          "message": "chore(release): set `package.json` to 1.437.0\n\n## [1.437.0](https://github.com/promptctl/cc-candybar/compare/v1.436.0...v1.437.0) (2026-12-31)\n\n### Features\n\n* **motion:** separate visible glow from illumination ([#1428](https://github.com/promptctl/cc-candybar/issues/1428)) ([2c481da](https://github.com/promptctl/cc-candybar/commit/2c481da956c9bde4b46a102a0ec619b2c6613c1d))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1429",
       "ref": "refs/pull/1429/merge",
-      "sha": "d8da53cca0e85325a03a24607ab84e96c1371375",
-      "timestamp": "2026-12-31T06:06:49.934Z",
+      "sha": "ae2d26cee6ca7261cabfb21d75ffceb5e94a98db",
+      "timestamp": "2026-12-31T06:13:31.573Z",
       "commits": [
         {
-          "sha": "d8da53cca0e85325a03a24607ab84e96c1371375",
+          "sha": "ae2d26cee6ca7261cabfb21d75ffceb5e94a98db",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:01:37Z",
-          "message": "Merge f46a079e1e5dcc2f4e2f387d5da3b9bbc85343dd into 2c481da956c9bde4b46a102a0ec619b2c6613c1d\n"
+          "timestamp": "2026-12-31T06:08:02Z",
+          "message": "Merge 3da50a6ae896efca66afbf55a66ed82550ba3239 into 45e64338808beeccf8cf40a56b15eb0da94ded80\n"
+        },
+        {
+          "sha": "3da50a6ae896efca66afbf55a66ed82550ba3239",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T23:07:49-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-pattern\n"
         },
         {
           "sha": "f46a079e1e5dcc2f4e2f387d5da3b9bbc85343dd",
@@ -70,6 +62,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:50:03-07:00",
           "message": "feat(motion): anchor repeating stripes in a chosen frame\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "45e64338808beeccf8cf40a56b15eb0da94ded80",
+      "timestamp": "2026-12-31T06:12:47.118Z",
+      "commits": [
+        {
+          "sha": "45e64338808beeccf8cf40a56b15eb0da94ded80",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T06:07:17Z",
+          "message": "chore(release): set `package.json` to 1.437.0\n\n## [1.437.0](https://github.com/promptctl/cc-candybar/compare/v1.436.0...v1.437.0) (2026-12-31)\n\n### Features\n\n* **motion:** separate visible glow from illumination ([#1428](https://github.com/promptctl/cc-candybar/issues/1428)) ([2c481da](https://github.com/promptctl/cc-candybar/commit/2c481da956c9bde4b46a102a0ec619b2c6613c1d))\n"
         }
       ]
     },
