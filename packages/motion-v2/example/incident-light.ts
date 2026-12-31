@@ -1,8 +1,12 @@
 import {
+  accepted,
   bearingCosine,
   createTimedWorld,
   incidentLight,
+  inverseSquare,
+  materialFrame,
   projectIrradiance,
+  radialField,
   reflectAt,
   sampleField,
   type Aperture,
@@ -135,9 +139,31 @@ function inspect(
 
 const upper = { id: top, at: point(0, 0.75), intensity: watts(4) };
 const lower = { id: bottom, at: point(0, -0.75), intensity: watts(4) };
-const world = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
-const revision = world.revision;
-inspect([upper, lower], 0, 0);
+const { field: installed } = inspect([upper, lower], 0, 0);
+
+// This metre drawing shares the world's axes and origin. Preserve its
+// constructed points when declaring their world coordinates.
+const sheet = materialFrame({ frame: Symbol(), x: 2 ** 56, y: 0 }, 1);
+const far = (x: number): Point<"world"> => ({
+  ...sheet.material(sheet.local(x, 0)),
+  frame: "world",
+});
+const origin = far(0);
+const probe = far(1);
+check(
+  probe.x === origin.x,
+  "control must lose separation on plain subtraction",
+);
+const scalar = radialField(origin, inverseSquare(watts(8)));
+const spot = incidentLight({
+  kind: "point",
+  id: Symbol(),
+  at: origin,
+  intensity: watts(8),
+});
+near(sampleField(scalar, probe, when).value, 8);
+near(meter(sampleField(spot, probe, when), [-1, 0]), 8);
+refuses(() => sampleField(scalar, origin, when));
 
 // The backing store lends one position for both selected rows. Move the
 // top aperture to the far end and supply the selected rows in reverse.
@@ -172,10 +198,34 @@ for (const unrelated of [0, 32, 64]) {
   near(meter(sampleField(field, point(17, -8), when), [-1, 0]), 4.096);
   check(visits === 2, "only the selected origins should be borrowed once");
 }
-check(
-  world.time.wake === undefined && world.revision === revision,
-  "meter woke physics",
+// A live observer samples the accepted probe. Moving it changes its reading
+// without requesting physical work or changing the source.
+const world = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+const position = world.install({ id: Symbol(), initial: 1 });
+check(position.accepted, "install distance");
+const revision = world.revision;
+const seen: number[] = [];
+const observer = world.watch(
+  [accepted(position.result, (x) => x)],
+  (x) => point(x, 0),
+  ({ result: at, tick }) =>
+    seen.push(meter(sampleField(installed, at, tick), [-1, 0])),
 );
+check(observer.accepted && world.revision === revision, "attach meter");
+check(world.set(position.result, 2).accepted, "move meter");
+const quiet = world.time.advance(360_000);
+check(
+  quiet.accepted &&
+    !quiet.transfers.length &&
+    !world.time.wake &&
+    world.revision === revision + 1 &&
+    seen.length === 2 &&
+    !observer.result.failure,
+  "meter woke physics or missed a reading",
+);
+near(seen[0]!, 4.096);
+near(seen[1]!, 1.6417826675183251);
+observer.result.unsubscribe();
 check(world.dispose().accepted, "world disposal");
 
 refuses(() =>

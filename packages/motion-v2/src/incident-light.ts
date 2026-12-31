@@ -2,8 +2,7 @@ import type { Point, Quantity, Tick } from "./description.js";
 import { fieldContext, type Field } from "./field.js";
 import { irradiance } from "./irradiance.js";
 import { captureWorldPoint } from "./physical-point.js";
-import { rotatedOffset } from "./planar.js";
-import { inverseSquare } from "./radial-field.js";
+import { inverseSquare, radialPath } from "./radial-field.js";
 import { checkBearing, type Bearing } from "./source.js";
 
 /** A named point of emission. An aperture's intensity is its own share. */
@@ -55,14 +54,13 @@ function apertureField(
   const from = Object.freeze(captureWorldPoint(aperture.at));
   const law = inverseSquare(aperture.intensity);
   return (at: Point<"world">, when: Tick): IncidentPath => {
-    const { x, y } = rotatedOffset("world", at, from, { cos: 1, sin: 0 });
-    const normal = law({ unit: "m", value: Math.hypot(x, y) }, when);
+    const { x, y, distance } = radialPath(at, from);
     return Object.freeze({
       kind: "finite",
       aperture: id,
       from,
       towardSource: Object.freeze([x, y] as const),
-      normal: Object.freeze(normal),
+      normal: Object.freeze(law(distance, when)),
     });
   };
 }
