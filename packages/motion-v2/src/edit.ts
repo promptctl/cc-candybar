@@ -186,13 +186,16 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       if (!active) throw Error("edit already submitted");
       resources.checkActive();
     }
-    let returned;
-    try {
-      returned = action(guard);
-    } finally {
-      active = false;
-    }
+    // [LAW:single-enforcer] The world that owns the proposal attributes
+    // declaration failures, including those from independently loaded authors.
     return resources.prepare(target, () => {
+      let returned;
+      try {
+        returned = action(guard);
+      } finally {
+        active = false;
+      }
+      resources.checkActive();
       if (!Array.isArray(returned)) {
         completed(returned);
         added?.closeNames();
@@ -246,7 +249,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
           ...edit,
           ...materialChanges.commands(owner, guard, scope.withdrawals, edit),
         };
-        return resources.prepare(owner, () => resolve(draft));
+        return resolve(draft);
       });
       if (issue.cause) return issue;
       if (issue.outputs)

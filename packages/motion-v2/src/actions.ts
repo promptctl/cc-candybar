@@ -1,4 +1,3 @@
-import { attempt } from "./provision.js";
 import type { Local, Reading, Reference } from "./access.js";
 import type { Edit } from "./declaration.js";
 import type { Outcome } from "./outcome.js";
@@ -22,6 +21,10 @@ export interface ActionWorld<W extends symbol> {
   edit(describe: (draft: Edit<W>) => undefined): Outcome<undefined>;
 }
 
+function isAvailable(action: { readonly available: boolean }) {
+  return action.available === true;
+}
+
 function command<W extends symbol, Args extends unknown[]>(
   action: Command<W, Args>,
 ): Command<W, Args> {
@@ -40,7 +43,7 @@ export function installAction<W extends symbol>(
   draft: Edit<W>,
   action: LiveAction<W>,
 ): Local<ActionRef<W>> {
-  const captured = attempt(action, () => captureAction(action));
+  const captured = captureAction(action);
   return draft.install<LiveAction<W>>(
     { id: Symbol(captured.key), initial: captured },
     captureAction<W>,
@@ -87,11 +90,11 @@ function perform<W extends symbol, Args extends unknown[]>(
   effect: (name: string) => undefined,
   ...args: Args
 ): Activation {
-  if (action.available !== true) return { kind: "unavailable", input };
+  if (!isAvailable(action)) return { kind: "unavailable", input };
   const name = action.effect;
   // Refuse a pending handler while its draft is still provisional.
   const accepted = world.edit((draft) => {
-    attempt(action, () => completed(action.edit(draft, ...args)));
+    completed(action.edit(draft, ...args));
   });
   if (!accepted.accepted) return { kind: "refused", input, outcome: accepted };
   if (name !== undefined) {
@@ -131,9 +134,10 @@ export function installArgumentAction<W extends symbol, A>(
   draft: Edit<W>,
   action: ArgumentAction<W, A>,
 ): Local<ArgumentActionRef<W, A>> {
-  const initial = attempt(action, () =>
-    Object.freeze({ contract: action.contract, ...command(action) }),
-  );
+  const initial = Object.freeze({
+    contract: action.contract,
+    ...command(action),
+  });
   const original = initial.contract;
   const capture = (next: ArgumentAction<W, A>) => {
     const contract = next.contract;
@@ -191,11 +195,11 @@ export function actionPresentation<W extends symbol>(
 ): ActionPresentation | undefined {
   const current = world.read(target);
   if (!current.accepted) return undefined;
-  const { key, name, available } = current.result;
+  const { key, name } = current.result;
   return Object.freeze({
     key,
     name,
-    available,
+    available: isAvailable(current.result),
     focused: focus === target,
     status,
   });
@@ -210,7 +214,7 @@ export function actionHost<W extends symbol>(
   const status = new WeakMap<ActionRef<W>, Activation>();
   function available(target: ActionRef<W>) {
     const reading = world.read(target);
-    return reading.accepted && reading.result.available === true;
+    return reading.accepted && isAvailable(reading.result);
   }
   function invoke(target: ActionRef<W>, input: ActionInput) {
     const result = Object.freeze(activate(world, target, input, effect));
