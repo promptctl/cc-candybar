@@ -1,3 +1,9 @@
+## [1.438.0](https://github.com/promptctl/cc-candybar/compare/v1.437.0...v1.438.0) (2026-12-31)
+
+### Features
+
+* **motion:** anchor stripes in material world and screen space ([#1429](https://github.com/promptctl/cc-candybar/issues/1429)) ([22d4776](https://github.com/promptctl/cc-candybar/commit/22d477622f459d5c7d1cfb04c5889adfc3e8c363))
+
 ## [1.437.0](https://github.com/promptctl/cc-candybar/compare/v1.436.0...v1.437.0) (2026-12-31)
 
 ### Features
