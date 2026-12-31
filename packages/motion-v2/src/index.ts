@@ -81,6 +81,7 @@ export {
 export { signedDistance, nearest, type Nearest } from "./rim.js";
 export { firstExit, type MaterialExit } from "./ray-exit.js";
 export * from "./perspective.js";
+export * from "./colour.js";
 export {
   polyline,
   closedPolyline,
