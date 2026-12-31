@@ -319,9 +319,11 @@ function controls(
     }),
     "secondary view removed during submission",
   );
-  const rest = rows("rest")[0];
+  const rests = rows("rest");
+  const rest = rests[0];
   need(
-    rest &&
+    rests.length === 1 &&
+      rest &&
       rest.ms >= windows.at(-1)?.end &&
       rest.quietSimulationMs >= 3600000 &&
       typeof rest.wakeVerified === "boolean",

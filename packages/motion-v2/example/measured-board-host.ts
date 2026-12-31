@@ -274,9 +274,14 @@ export async function startMeasuredBoardHost(): Promise<void> {
 
   async function finish() {
     if (!board) return;
-    // Let any final active-window input/external completion settle after end.
+    // Let any final active-window input, tick eligibility and external
+    // completion settle cleanly across the window boundary before rest.
     await new Promise((r) => setTimeout(r, 120));
     board.rate(1);
+    if (awaitingEligible.length) {
+      const drained = board.advance(10);
+      releaseEligible(drained.tick, now());
+    }
     board.rest();
     const before = board.work();
     board.advance(3600000);

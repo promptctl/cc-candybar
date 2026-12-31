@@ -443,3 +443,19 @@ test("measured memory, idle and wake violations remain separate from missing evi
   assert.ok(r.failures.includes("rest performed recurring work"));
   assert.ok(r.failures.includes("first relevant input did not wake"));
 });
+
+test("a duplicate rest record cannot conceal recurring work or certify rest", () => {
+  const r = modify((events) => {
+    events.push({
+      kind: "rest",
+      ms: end + 5,
+      quietSimulationMs: 3600000,
+      physicalSteps: 4,
+      recurringDraws: 2,
+      wakeVerified: false,
+    });
+  }, "fixed60");
+  assert.equal(r.status, "unverified");
+  assert.equal(r.certified, false);
+  assert.ok(r.missing.includes("one-hour quiet and wake control"));
+});

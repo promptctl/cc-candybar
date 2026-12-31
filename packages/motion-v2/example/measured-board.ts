@@ -519,8 +519,10 @@ export function measuredBoard() {
   // picture reported by the display boundary. Keyboard actions stay live
   // through the world's admitted commands without a picture.
   let displayed: { board: Refitted<BoardInk>; scroll: number } | undefined;
-  const width = 552,
-    height = 156;
+  const SURFACE_WIDTH = 552,
+    SURFACE_HEIGHT = 156,
+    BOARD_WIDTH = 260,
+    BOARD_HEIGHT = 28;
 
   function live() {
     if (disposed) throw Error("board disposed");
@@ -545,8 +547,15 @@ export function measuredBoard() {
 
   function at(x: number, y: number): symbol | undefined {
     // [LAW:one-source-of-truth] Pointer picking uses the exact visible board
-    // clip [0, 260) x [0, 28) that draw() paints, never scrolled-out rows.
-    if (!displayed || x < 0 || x >= 260 || y < 0 || y >= 28) return undefined;
+    // clip [0, BOARD_WIDTH) x [0, BOARD_HEIGHT) painted by draw().
+    if (
+      !displayed ||
+      x < 0 ||
+      x >= BOARD_WIDTH ||
+      y < 0 ||
+      y >= BOARD_HEIGHT
+    )
+      return undefined;
     for (const p of displayed.board.placements) {
       const hits = cellSourcesAt(
         p.ink.layout,
@@ -564,8 +573,8 @@ export function measuredBoard() {
   }
 
   return {
-    width,
-    height,
+    width: SURFACE_WIDTH,
+    height: SURFACE_HEIGHT,
     complete(presentedScene: number) {
       live();
       const snapshot = submitted.get(presentedScene);
@@ -675,18 +684,26 @@ export function measuredBoard() {
     draw(simulationMs: number): BoardPicture {
       live();
       drawCalls++;
-      const pixels = new Uint8Array(width * height);
+      const pixels = new Uint8Array(SURFACE_WIDTH * SURFACE_HEIGHT);
       const used: symbol[] = [];
       for (const p of board.placements) {
         const y = p.destination.y - scroll * 2;
-        if (y >= 28 || y + 4 <= 0) continue;
+        if (y >= BOARD_HEIGHT || y + 4 <= 0) continue;
         for (const run of p.ink.source.runs) {
           used.push(run.identity);
           const image = cache.get(run.identity, `${run.revision}/4`, () => {
             counts.rebuilt++;
             return upload(raster(p.ink.layout, run, 200, counts), counts);
           });
-          blit(pixels, width, 28, image, p.destination.x, y, counts);
+          blit(
+            pixels,
+            SURFACE_WIDTH,
+            BOARD_HEIGHT,
+            image,
+            p.destination.x,
+            y,
+            counts,
+          );
         }
       }
       cache.keep(used);
@@ -697,7 +714,7 @@ export function measuredBoard() {
         for (const p of board.placements) {
           const y = p.destination.y - scroll * 2;
           const span = p.ink.source.spans.find((s) => s.action === highlighted);
-          if (!span || y < 0 || y + 2 > 28) continue;
+          if (!span || y < 0 || y + 2 > BOARD_HEIGHT) continue;
           const cluster = p.ink.layout.clusters.find(
             (c) => c.action === highlighted,
           );
@@ -708,7 +725,7 @@ export function measuredBoard() {
               xx < p.destination.x + (cluster.column + 1) * 2;
               xx++
             ) {
-              const i = yy * width + xx;
+              const i = yy * SURFACE_WIDTH + xx;
               pixels[i] = 255 - pixels[i]!;
             }
         }
@@ -736,7 +753,7 @@ export function measuredBoard() {
         for (let set = 0; set < sets.length; set++) {
           for (const patch of sets[set]!) {
             const px = (patch.plate % 6) * 92,
-              py = 28 + Math.floor(patch.plate / 6) * 32;
+              py = BOARD_HEIGHT + Math.floor(patch.plate / 6) * 32;
             const image = prints.get(patch.identity, 0, () => {
               counts.rebuilt++;
               return upload(rasterPrint(patch, counts), counts);
@@ -745,7 +762,7 @@ export function measuredBoard() {
               0,
               Math.min(87, patch.x + (set ? shift * 0.5 : -shift * 0.5)),
             );
-            blitPrint(pixels, width, image, px, py, x, patch.y, counts);
+            blitPrint(pixels, SURFACE_WIDTH, image, px, py, x, patch.y, counts);
           }
         }
       } else {
