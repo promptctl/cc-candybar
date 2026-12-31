@@ -4,15 +4,22 @@
     {
       "version": "pr-1424",
       "ref": "refs/pull/1424/merge",
-      "sha": "1ab8c50268dc15e116f913d207328025085bc423",
-      "timestamp": "2026-12-31T04:28:00.397Z",
+      "sha": "42126c34d66dc7c7fb031f90b66512e5e8f1c71f",
+      "timestamp": "2026-12-31T04:33:38.829Z",
       "commits": [
         {
-          "sha": "1ab8c50268dc15e116f913d207328025085bc423",
+          "sha": "42126c34d66dc7c7fb031f90b66512e5e8f1c71f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:24:44-07:00",
-          "message": "Merge 01c3be6a7f8389fe883aef3e21aa592ea334716d into 1a11daad2ebfa1d371826ecc35624e43e2bea00a\n"
+          "timestamp": "2026-12-31T04:30:03Z",
+          "message": "Merge 141dc3b7bddd3f9e731c90c2ea02e3e71a65b983 into 1a11daad2ebfa1d371826ecc35624e43e2bea00a\n"
+        },
+        {
+          "sha": "141dc3b7bddd3f9e731c90c2ea02e3e71a65b983",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:29:17-07:00",
+          "message": "Read bearings from the declared coordinate slots\n"
         },
         {
           "sha": "01c3be6a7f8389fe883aef3e21aa592ea334716d",
