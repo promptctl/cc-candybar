@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1432",
-      "ref": "refs/pull/1432/merge",
-      "sha": "004bfdd897a9cbb00559944d4cd51ef43f4cfbb4",
-      "timestamp": "2026-12-31T07:01:52.343Z",
-      "commits": [
-        {
-          "sha": "004bfdd897a9cbb00559944d4cd51ef43f4cfbb4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:57:37Z",
-          "message": "Merge 59028ef824e2987ac72d456eeba42db72a228c69 into 725240101cc0b220a0e8118377e3ae8c11901d1a\n"
-        },
-        {
-          "sha": "59028ef824e2987ac72d456eeba42db72a228c69",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:57:01-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-apertures\n"
-        },
-        {
-          "sha": "34465c31f3829e4766f237be77a15e0c15f24129",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:49:28-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-apertures\n"
-        },
-        {
-          "sha": "3017ebbb451a501a5d3d30435f53c0b845d78f14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:49:12-07:00",
-          "message": "Sum measured light without losing dim paths when apertures are reordered\n"
-        },
-        {
-          "sha": "6eaedce8e56fd95aed675f71ad4a5f26a32cee6d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:48:06-07:00",
-          "message": "Keep parallel light on its original bearing up to the work area boundary\n"
-        },
-        {
-          "sha": "cbbe6381bbe1af11367c353b4bf0a423742203d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:45:20-07:00",
-          "message": "Resolve the aperture and shutter on each path to a light meter\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "725240101cc0b220a0e8118377e3ae8c11901d1a",
-      "timestamp": "2026-12-31T06:59:31.770Z",
+      "sha": "293adc407a7d7b51ce830ccfeff287786e171513",
+      "timestamp": "2026-12-31T07:07:44.951Z",
       "commits": [
         {
-          "sha": "725240101cc0b220a0e8118377e3ae8c11901d1a",
+          "sha": "293adc407a7d7b51ce830ccfeff287786e171513",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T23:55:41-07:00",
-          "message": "feat(motion): fit shaped ink to terminal cells (#1431)\n\n* feat(motion): fit shaped ink to terminal cells\n\n* refactor(motion): resolve terminal sources from clipped ink\n\n* refactor(motion): isolate browser font type requirements\n\n* fix(motion): retain ligature shaping across logical cells\n\n* fix(motion): check bundled font probe output"
+          "timestamp": "2026-12-31T00:03:27-07:00",
+          "message": "feat(motion): resolve shutter coverage per aperture (#1432)\n\n* Resolve the aperture and shutter on each path to a light meter\n\n* Keep parallel light on its original bearing up to the work area boundary\n\n* Sum measured light without losing dim paths when apertures are reordered"
         }
       ]
     },
