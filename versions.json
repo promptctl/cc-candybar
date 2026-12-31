@@ -2,73 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1438",
-      "ref": "refs/pull/1438/merge",
-      "sha": "7b19576bf8cbe35647ddfc1aa67e78ff09a0b305",
-      "timestamp": "2026-12-31T08:50:52.322Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
+      "timestamp": "2026-12-31T08:53:38.369Z",
       "commits": [
         {
-          "sha": "7b19576bf8cbe35647ddfc1aa67e78ff09a0b305",
+          "sha": "a40c2f8d3fa5471e65656a30162f733549eda148",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T08:42:17Z",
-          "message": "Merge 7b57d5b6fe336345670fe3d91ee060bcb6d6caa0 into 974b24eddfd185f33d30b3e722688cb19011d871\n"
-        },
-        {
-          "sha": "7b57d5b6fe336345670fe3d91ee060bcb6d6caa0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:42:01-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-exposures\n"
-        },
-        {
-          "sha": "4675318afb7d711b9f060ae6003bc0b5b4ab11bb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:37:36-07:00",
-          "message": "Project and draw against the same integral backing dimensions\n"
-        },
-        {
-          "sha": "67c36376f69f6fb9daa309c63f58475fdf925690",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:36:43-07:00",
-          "message": "Keep a clipped mark subscribed and sample its actual backing pixel\n"
-        },
-        {
-          "sha": "fd2c1dfc480be895ef2512210701c07038f8139a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:35:07-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-exposures\n"
-        },
-        {
-          "sha": "e1e1083c973518265eee03f3807a5f6d34c1b7f0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:30:08-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-exposures\n"
-        },
-        {
-          "sha": "76c08cd60209488d9f46d781c6f5f05d5442e9c1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:29:54-07:00",
-          "message": "Keep camera work local and check the meter through sleep and reattachment\n"
-        },
-        {
-          "sha": "9d43cd808a4cc62cb63c9a1205cedb921e6277d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:29:04-07:00",
-          "message": "Capture the fitted raster once for both windows and the retained proof\n"
-        },
-        {
-          "sha": "90ecb553892f29f5934809bc1a1a3a864b3e0fcf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:26:27-07:00",
-          "message": "Project a measured print into two independent exposures and read the installed canvas\n"
+          "timestamp": "2026-12-31T01:49:50-07:00",
+          "message": "feat(motion): project one measured print through independent exposures (#1438)\n\n* Project a measured print into two independent exposures and read the installed canvas\n\n* Capture the fitted raster once for both windows and the retained proof\n\n* Keep camera work local and check the meter through sleep and reattachment\n\n* Keep a clipped mark subscribed and sample its actual backing pixel\n\n* Project and draw against the same integral backing dimensions"
         }
       ]
     },
@@ -112,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:42:36-07:00",
           "message": "Track independent material gestures and grip lifetimes\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "974b24eddfd185f33d30b3e722688cb19011d871",
-      "timestamp": "2026-12-31T08:44:47.618Z",
-      "commits": [
-        {
-          "sha": "974b24eddfd185f33d30b3e722688cb19011d871",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T08:41:12Z",
-          "message": "chore(release): set `package.json` to 1.445.0\n\n## [1.445.0](https://github.com/promptctl/cc-candybar/compare/v1.444.0...v1.445.0) (2026-12-31)\n\n### Features\n\n* **motion:** resolve displayed hits to live admissions ([#1437](https://github.com/promptctl/cc-candybar/issues/1437)) ([37f3c7d](https://github.com/promptctl/cc-candybar/commit/37f3c7db22d88410e182f8e5a7c1ba6004ddbabc))\n"
         }
       ]
     },
