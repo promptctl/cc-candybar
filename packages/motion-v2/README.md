@@ -1073,6 +1073,22 @@ stays at 4 W/m². The owed physical interval and its received strike match
 the unattended branch. Run the installed examples with
 `npm --prefix packages/motion-v2 test`.
 
+## Reform the Glasswing sign
+
+The installed Glasswing author measures the real aperture, rim origins,
+transmitted band and carried varnish mark. One native assembly moves
+three tiles and a fourth waiting wing. A coil pulse and steering each
+keep their own delivery record. One shutter opening still leaves the
+wing blocked. The accepted last opening lets it approach, brake and
+rest contained in the destination. After an hour of quiet time a strike
+moves the same free wing on its first eligible interval.
+
+Run `npm --prefix packages/motion-v2 run glasswing` for the headless
+score and its comparison evidence. The clean installed package test
+also compares record and relocated packed materials, a refused reversal
+retried with a changed goal, the 200-piece formation and the separate
+bounds on exact continuation.
+
 ## Set falloff and reach independently
 
 `radialField` measures distance from a world point and hands metres and

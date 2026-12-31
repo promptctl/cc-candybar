@@ -429,6 +429,11 @@ try {
       files: ["mechanical.test.mjs", "headless.test.mjs"],
       evidenceFile: "press-comparisons.json",
     },
+    {
+      folder: "installed-glasswing",
+      files: ["headless.test.mjs"],
+      evidenceFile: "glasswing-comparisons.json",
+    },
   ];
   for (const { folder, files, evidenceFile } of installed) {
     const study = join(cwd, "example", folder);
