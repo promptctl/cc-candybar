@@ -1,4 +1,4 @@
-import { ColorSpec, RichText, Segment, Style } from "@promptctl/rich-js";
+import { getThemePalette, RichText, Segment, Style } from "@promptctl/rich-js";
 import { effectsUrl, VERB_COPY, VERB_SET_STATE } from "../../src/click/wire";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { DISCLOSURE_GLYPH_CLOSE } from "../../src/config/glyph-library";
@@ -98,7 +98,7 @@ test("named style overlays keep the original safe href and a held placement carr
       preset: "test",
       segment: "menu",
       effect: "none",
-      ground: ColorSpec.parse("#000000").getTruecolor(),
+      palette: getThemePalette("nord")!,
       leftEndcap: "bar", rightEndcap: "bar",
     },
   });

@@ -22,6 +22,7 @@ import {
   confined,
   layered,
   type ColorRgba,
+  type Palette,
   type Effect,
   type EffectFrame as CellFrame,
   type LoopName,
@@ -50,17 +51,16 @@ import type {
 } from "./frame-memory.js";
 
 // [LAW:types-are-the-program] The placement a laid cell belongs to, its
-// `effect` setting and its ground: what a laid cell demands of its row
+// `effect` setting and palette: what a laid cell demands of its row
 // (`LaidCell.placement`). Its id keys the clock of the placement's own effect
 // and of its fade; its effect is the bar's (`FOLLOW_BAR`) or its own — `none`
-// included, a still cell on a moving bar; its ground is what it fades in from.
+// included, a still cell on a moving bar; its palette supplies its fade ground.
 export interface CellPlacement extends PlacementEndcaps, PlacementIdentity {
   readonly motion?: WebMotion;
   readonly effect: PlacementEffect;
-  // [LAW:one-source-of-truth] The placement's palette's `background`
-  // (`groundOf`): the stand-in its `bg: "none"` cells' `{{ bgOf }}` answers
-  // with for the terminal ground the detached daemon cannot see.
-  readonly ground: ColorRgba;
+  // [LAW:one-source-of-truth] Every cell of the placement draws from this
+  // palette, including semantic text and the background used for fades.
+  readonly palette: Palette;
   readonly light?: ColorRgba | undefined;
 }
 

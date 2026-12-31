@@ -1676,7 +1676,7 @@ export function drawDsl(
   // `drawClock.heard()` so clock reads inside the panel bound `templateUntil`,
   // `nextChange`, and `standIn`'s own deadline + pending set.
   const evaluatedPanel = (():
-    | Omit<EvaluatedPanel, "headerRows" | "headerNextChange">
+    | Omit<EvaluatedPanel, "headerRows" | "headerNextChange" | "palette">
     | undefined => {
     const segName = selection.viewingPanel?.segment;
     if (
@@ -1834,15 +1834,17 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        fittedPaint
-          ? fittedRuns(
-              items,
-              clock,
-              transitions,
-              trace,
-              kind === "menu" ? line.row : undefined,
-            )
-          : undefined,
+        fittedRuns(
+          items,
+          fittedPaint
+            ? {
+                clock,
+                transitions,
+                trace,
+                menuRow: kind === "menu" ? line.row : undefined,
+              }
+            : undefined,
+        ),
       );
       return {
         ...drawn,
@@ -1884,7 +1886,10 @@ export function drawDsl(
         STILL,
         false,
         at,
-        fittedPaint ? fittedRuns(items, clock, transitions, trace) : undefined,
+        fittedRuns(
+          items,
+          fittedPaint ? { clock, transitions, trace } : undefined,
+        ),
       );
       return {
         rows: drawn.lines.map((runs) => ({ kind, runs })),
@@ -1945,6 +1950,7 @@ export function drawDsl(
       ? undefined
       : {
           ...evaluatedPanel,
+          palette,
           headerRows: panelHeader.rows,
           headerNextChange: panelHeader.nextChange,
         };

@@ -30,7 +30,7 @@ import { bindView } from "../../src/dsl/parts";
 import { NOTHING_READ } from "../../src/dsl/view-source";
 import { drawDsl, registerDslConfig } from "../../src/dsl/render";
 import type { ContextualLauncher } from "../../src/proc/launcher";
-import { Style, RichText } from "@promptctl/rich-js";
+import { Style, RichText, getThemePalette } from "@promptctl/rich-js";
 import {
   panelCopyKey,
   panelLinesFromFragments,
@@ -345,6 +345,7 @@ describe("general-purpose textPanel `view` actions", () => {
       trigger: "trigger",
       content: drawn.panel!.content,
       style: drawn.panel!.style,
+      palette: drawn.panel!.palette,
       scroll: MANUAL_SCROLL,
       sessionId: sid,
       by: "request",
@@ -387,6 +388,7 @@ describe("general-purpose textPanel `view` actions", () => {
           trigger: null,
           content: fallbackDrawn.panel!.content,
           style: fallbackDrawn.panel!.style,
+          palette: fallbackDrawn.panel!.palette,
           scroll: MANUAL_SCROLL,
           sessionId: sid,
           by: "request",
@@ -482,6 +484,7 @@ describe("general-purpose textPanel `view` actions", () => {
         trigger: open.trigger,
         content,
         style,
+        palette: getThemePalette("nord")!,
         scroll: open.scroll,
         sessionId: sid,
         by: "request",

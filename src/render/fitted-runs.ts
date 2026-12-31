@@ -7,7 +7,8 @@ import {
   type RowItem,
   type RowName,
 } from "./effect.js";
-import { runOf } from "./frame.js";
+import { runOf, runOnPalette } from "./frame.js";
+import { isErrorRed } from "./segment-color.js";
 
 // [LAW:parse-dont-validate] rich-js describes the two edges independently.
 // Its strip supplies both for a separator, one for an endcap. A foreign
@@ -29,12 +30,18 @@ function joinPart(
 // [LAW:single-enforcer] Resolve the fitted owner's identity while the
 // original anchors are still present. Samples use the same lookup. A link
 // may stop halfway through a placement or span several of them.
+interface PublishedParts {
+  readonly clock: FrameClock;
+  readonly transitions: boolean;
+  readonly trace?: (
+    id: string,
+  ) => Readonly<Record<symbol, unknown>> | undefined;
+  readonly menuRow?: RowName;
+}
+
 export function fittedRuns(
   items: readonly RowItem[],
-  clock: FrameClock,
-  transitions: boolean,
-  trace?: (id: string) => Readonly<Record<symbol, unknown>> | undefined,
-  menuRow?: RowName,
+  published?: PublishedParts,
 ): typeof runOf {
   const owners = new Map(
     items.map(({ owner, placement }) => {
@@ -42,36 +49,51 @@ export function fittedRuns(
       // [LAW:one-source-of-truth] Decorative flow follows the same speed and
       // phase as rich-js. An observed result still ages in real time.
       const flow =
-        reading?.light?.kind === "flow"
-          ? { at: animationAt(clock), speed: clock.timeline.rate }
+        published && reading?.light?.kind === "flow"
+          ? {
+              at: animationAt(published.clock),
+              speed: published.clock.timeline.rate,
+            }
           : undefined;
-      const part: Part = {
+      const part: Part | undefined = published && {
         kind: "body",
         key: placementKeyScope(placement),
-        menuRow,
-        motion: reading && { ...reading, transitions, clock: flow },
+        menuRow: published.menuRow,
+        motion: reading && {
+          ...reading,
+          transitions: published.transitions,
+          clock: flow,
+        },
       };
-      const metadata = {
-        ...trace?.(placement.id),
-        [partKey]: part,
-      };
-      return [owner as object, metadata] as const;
+      const metadata =
+        part && published
+          ? { ...published.trace?.(placement.id), [partKey]: part }
+          : undefined;
+      return [owner as object, { placement, metadata }] as const;
     }),
   );
   function key(owner: object): string {
     const item = owners.get(owner);
     if (!item)
       throw new Error("The join refers to a cell outside its fitted strip");
-    return item[partKey].key;
+    return placementKeyScope(item.placement);
   }
   return (segment, depth) => {
-    const run = runOf(segment, depth);
     const anchor = segment.style?.anchor;
     for (let a = anchor; a; a = a.inner) {
       const item = owners.get(a.owner);
-      if (item) return { ...run, ...item };
+      if (item)
+        return {
+          ...runOnPalette(segment, depth, item.placement.palette),
+          ...item.metadata,
+        };
     }
     const join = joinOwners(anchor);
-    return join ? { ...run, [partKey]: joinPart(join, key) } : run;
+    // Semantic text must be painted by its placement. An unowned fragment
+    // has no current palette and cannot safely use its cached foreground.
+    if (segment.style && isErrorRed(segment.style))
+      throw new Error("Semantic text has no fitted placement");
+    const run = runOf(segment, depth);
+    return join && published ? { ...run, [partKey]: joinPart(join, key) } : run;
   };
 }

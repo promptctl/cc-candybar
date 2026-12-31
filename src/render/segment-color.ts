@@ -37,23 +37,23 @@ import {
 } from "./active-segment.js";
 import { resolvedStyle } from "./rich-theme.js";
 
-const ERROR_RED = Symbol("error red palette");
+const ERROR_RED = Symbol("error red text");
 
-export function errorRedPalette(style: Style): Palette | undefined {
+export function isErrorRed(style: Style): boolean {
   return (
-    style.meta && (Reflect.get(style.meta, ERROR_RED) as Palette | undefined)
+    style.meta !== undefined && Reflect.get(style.meta, ERROR_RED) === true
   );
 }
 
-// [LAW:single-enforcer] Select the close mark's red on the background the
-// effects actually paint. The marker travels with the glyph's style.
+// [LAW:one-source-of-truth] Text carries the intent, and its placement supplies
+// the palette. Select red on the background the effects actually paint.
 export function drawnErrorRed(
   style: Style,
+  palette: Palette,
   ground: ColorSpec | undefined,
   depth: ColorDepth,
 ): ColorSpec | undefined {
-  const palette = errorRedPalette(style);
-  if (palette === undefined) return undefined;
+  if (!isErrorRed(style)) return undefined;
   const background =
     ground?.getTruecolor(undefined, false) ??
     DEFAULT_TERMINAL_THEME.backgroundColor;
@@ -152,7 +152,7 @@ export function segmentColorFuncs(ref: ActiveSegmentRef): FuncMap {
         style: resolvedStyle(text.style).add(
           new Style({
             color: errorRed(palette, ground, ref.drawnAt()).hex,
-            meta: { [ERROR_RED]: palette },
+            meta: { [ERROR_RED]: true },
           }),
         ),
       });

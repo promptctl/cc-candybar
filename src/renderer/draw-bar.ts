@@ -1171,6 +1171,7 @@ export function drawRender(
           trigger: openPanel.trigger,
           content: result.panel.content,
           style: result.panel.style,
+          palette: result.panel.palette,
           scroll: openPanel.scroll,
           sessionId,
           by: drawing.by,

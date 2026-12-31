@@ -430,7 +430,7 @@ export function returnedBy(
       : {
           own,
           opened: deeper.length > 0,
-          ground: placement.ground,
+          ground: groundOf(placement.palette),
           observation,
         },
     deeper,
@@ -929,7 +929,7 @@ function drawSegment(
       seam: node.shownSettings[QUALIFIED_LOOK.seam],
       leftEndcap: node.shownSettings.leftEndcap,
       rightEndcap: node.shownSettings.rightEndcap,
-      ground: groundOf(palette),
+      palette,
     };
     const layoutOf = (baseStyle: Style, disclosure?: Disclosure) =>
       ({
@@ -1274,7 +1274,7 @@ function brokenSegment(
           placement: {
             ...node.placement,
             effect: FOLLOW_BAR,
-            ground: groundOf(ctx.palette),
+            palette: ctx.palette,
             leftEndcap: FOLLOW_BAR,
             rightEndcap: FOLLOW_BAR,
           },
