@@ -3,14 +3,17 @@ import type { Edit } from "./declaration.js";
 import type { Outcome } from "./outcome.js";
 import { completed } from "./operation.js";
 
-// [LAW:types-are-the-program] The reference identifies an admission. A key
-// names the author's command and can be reused after that admission retires.
-export interface LiveAction<W extends symbol> {
-  readonly key: string;
+interface Command<W extends symbol, Args extends unknown[]> {
   readonly name: string;
   readonly available: boolean;
-  readonly edit: (draft: Edit<W>) => undefined;
+  readonly edit: (draft: Edit<W>, ...args: Args) => undefined;
   readonly effect: string | undefined;
+}
+
+// [LAW:types-are-the-program] The reference identifies an admission. A key
+// names the author's command and can be reused after that admission retires.
+export interface LiveAction<W extends symbol> extends Command<W, []> {
+  readonly key: string;
 }
 export type ActionRef<W extends symbol> = Reference<W, LiveAction<W>>;
 export interface ActionWorld<W extends symbol> {
@@ -18,16 +21,22 @@ export interface ActionWorld<W extends symbol> {
   edit(describe: (draft: Edit<W>) => undefined): Outcome<undefined>;
 }
 
-function captureAction<W extends symbol>(action: LiveAction<W>): LiveAction<W> {
-  const { key, name, available, edit, effect } = action;
+function isAvailable(action: { readonly available: boolean }) {
+  return action.available === true;
+}
+
+function command<W extends symbol, Args extends unknown[]>(
+  action: Command<W, Args>,
+): Command<W, Args> {
+  const { name, available, edit, effect } = action;
+  if (typeof available !== "boolean")
+    throw TypeError("expected action availability");
   // Capture the callable with its authoring receiver, including class-backed actions.
-  return Object.freeze({
-    key,
-    name,
-    available,
-    edit: edit.bind(action),
-    effect,
-  });
+  return { name, available, edit: edit.bind(action), effect };
+}
+
+function captureAction<W extends symbol>(action: LiveAction<W>): LiveAction<W> {
+  return Object.freeze({ key: action.key, ...command(action) });
 }
 
 export function installAction<W extends symbol>(
@@ -71,19 +80,22 @@ export function activate<W extends symbol>(
 ): Activation {
   const current = world.read(target);
   if (!current.accepted) return { kind: "refused", input, outcome: current };
-  const action = current.result;
-  if (!action.available) return { kind: "unavailable", input };
-  return perform(world, input, action.edit, action.effect, effect);
+  return perform(world, input, current.result, effect);
 }
 
-function perform<W extends symbol>(
+function perform<W extends symbol, Args extends unknown[]>(
   world: ActionWorld<W>,
   input: ActionInput,
-  edit: (draft: Edit<W>) => undefined,
-  name: string | undefined,
+  action: Command<W, Args>,
   effect: (name: string) => undefined,
+  ...args: Args
 ): Activation {
-  const accepted = world.edit(edit);
+  if (!isAvailable(action)) return { kind: "unavailable", input };
+  const name = action.effect;
+  // Refuse a pending handler while its draft is still provisional.
+  const accepted = world.edit((draft) => {
+    completed(action.edit(draft, ...args));
+  });
   if (!accepted.accepted) return { kind: "refused", input, outcome: accepted };
   if (name !== undefined) {
     try {
@@ -109,12 +121,8 @@ export function argumentContract<A>(
 ): ArgumentContract<A> {
   return Object.freeze({ capture });
 }
-export interface ArgumentAction<W extends symbol, A> {
+export interface ArgumentAction<W extends symbol, A> extends Command<W, [A]> {
   readonly contract: ArgumentContract<A>;
-  readonly name: string;
-  readonly available: boolean;
-  readonly effect: string | undefined;
-  readonly edit: (draft: Edit<W>, argument: A) => undefined;
 }
 export type ArgumentActionRef<W extends symbol, A> = Reference<
   W,
@@ -126,21 +134,19 @@ export function installArgumentAction<W extends symbol, A>(
   draft: Edit<W>,
   action: ArgumentAction<W, A>,
 ): Local<ArgumentActionRef<W, A>> {
-  const contract = action.contract;
+  const initial = Object.freeze({
+    contract: action.contract,
+    ...command(action),
+  });
+  const original = initial.contract;
   const capture = (next: ArgumentAction<W, A>) => {
-    if (next.contract !== contract)
+    const contract = next.contract;
+    if (contract !== original)
       throw Error("retire the incompatible action admission");
-    const { name, available, effect, edit } = next;
-    return Object.freeze({
-      contract,
-      name,
-      available,
-      effect,
-      edit: edit.bind(next),
-    });
+    return Object.freeze({ contract, ...command(next) });
   };
-  return draft.install(
-    { id: Symbol(action.name), initial: capture(action) },
+  return draft.install<ArgumentAction<W, A>>(
+    { id: Symbol(initial.name), initial },
     capture,
   );
 }
@@ -168,15 +174,7 @@ export function displayAction<W extends symbol, A>(
       const current = live.read(target);
       if (!current.accepted)
         return { kind: "refused", input: "pointer", outcome: current };
-      const action = current.result;
-      if (!action.available) return { kind: "unavailable", input: "pointer" };
-      return perform(
-        live,
-        "pointer",
-        (draft) => action.edit(draft, saved),
-        action.effect,
-        effect,
-      );
+      return perform(live, "pointer", current.result, effect, saved);
     },
   });
 }
@@ -197,11 +195,11 @@ export function actionPresentation<W extends symbol>(
 ): ActionPresentation | undefined {
   const current = world.read(target);
   if (!current.accepted) return undefined;
-  const { key, name, available } = current.result;
+  const { key, name } = current.result;
   return Object.freeze({
     key,
     name,
-    available,
+    available: isAvailable(current.result),
     focused: focus === target,
     status,
   });
@@ -216,7 +214,7 @@ export function actionHost<W extends symbol>(
   const status = new WeakMap<ActionRef<W>, Activation>();
   function available(target: ActionRef<W>) {
     const reading = world.read(target);
-    return reading.accepted && reading.result.available;
+    return reading.accepted && isAvailable(reading.result);
   }
   function invoke(target: ActionRef<W>, input: ActionInput) {
     const result = Object.freeze(activate(world, target, input, effect));
