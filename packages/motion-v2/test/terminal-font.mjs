@@ -19,13 +19,15 @@ export function verifyTerminalFont(cwd, report) {
     );
     return;
   }
-  const script = buildSync({
+  const output = buildSync({
     entryPoints: [join(cwd, "example/terminal-browser.js")],
     bundle: true,
     format: "iife",
     globalName: "terminal",
     write: false,
-  }).outputFiles[0].text;
+  }).outputFiles[0];
+  assert.ok(output);
+  const script = output.text;
   const font = readFileSync(
     join(cwd, "example/fonts/space-grotesk-latin.woff2"),
   ).toString("base64");
