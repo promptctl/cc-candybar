@@ -1,3 +1,10 @@
+## [1.440.0](https://github.com/promptctl/cc-candybar/compare/v1.439.0...v1.440.0) (2026-12-31)
+
+### Features
+
+* **motion:** fit shaped ink to terminal cells ([#1431](https://github.com/promptctl/cc-candybar/issues/1431)) ([7252401](https://github.com/promptctl/cc-candybar/commit/725240101cc0b220a0e8118377e3ae8c11901d1a))
+* **motion:** resolve shutter coverage per aperture ([#1432](https://github.com/promptctl/cc-candybar/issues/1432)) ([293adc4](https://github.com/promptctl/cc-candybar/commit/293adc407a7d7b51ce830ccfeff287786e171513))
+
 ## [1.439.0](https://github.com/promptctl/cc-candybar/compare/v1.438.0...v1.439.0) (2026-12-31)
 
 ### Features
