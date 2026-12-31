@@ -136,6 +136,8 @@ result(grains.dispose());
     "example/nearest-view.ts",
     "example/ray-view.ts",
     "example/terminal-browser.ts",
+    "example/proof-browser.ts",
+    "example/raster-font.ts",
     "example/action-keyboard.ts",
   ];
   run(
@@ -149,7 +151,6 @@ result(grains.dispose());
     "ES2022,DOM",
   );
   run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
-  verifyBrowserExamples(cwd, (message) => t.diagnostic(message));
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
@@ -303,6 +304,7 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  verifyBrowserExamples(cwd, (message) => t.diagnostic(message));
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `
