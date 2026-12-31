@@ -1,5 +1,6 @@
 import {
   isDisplayedAction,
+  pickedAction,
   type DisplayedAction,
   type PickedAction,
 } from "./actions.js";
@@ -111,15 +112,7 @@ export function completedSurface<
       const result = resolve(
         frame,
         pixel,
-        (action) =>
-          action &&
-          Object.freeze({
-            activate(world, effect) {
-              return generation === at
-                ? action.activate(world, effect)
-                : { kind: "invalidated" as const, input: "pointer" as const };
-            },
-          } satisfies PickedAction<W>),
+        (action) => action && pickedAction(action, () => generation === at),
       );
       return at === generation && frame === displayed
         ? result

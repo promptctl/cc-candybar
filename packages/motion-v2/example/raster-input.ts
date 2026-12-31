@@ -203,7 +203,11 @@ texture.dispose();
 const scope = Symbol("two printed commands");
 const world = createWorld(scope);
 const chosen = result(world.install({ id: Symbol(), initial: 0 }));
-const contract = argumentContract((n: number) => n);
+let duringCopy: (() => void) | undefined;
+const contract = argumentContract((n: number) => {
+  duringCopy?.();
+  return n;
+});
 function handler(offset: number): ArgumentAction<typeof scope, number> {
   return {
     name: "reserve",
@@ -284,6 +288,29 @@ check(
     again.action?.activate(world, () => undefined).kind === "completed" &&
     result(world.read(chosen)) === 31,
   "new press retargeted",
+);
+
+// Re-completing the same bitmap cannot revive an input from a lost view.
+result(world.set(chosen, 0));
+const revision = world.revision;
+duringCopy = () => {
+  buttons.invalidate();
+  check(buttons.complete(buttons.submit(selected)), "restore during copy");
+};
+const interrupted = held.action.activate(world, () => undefined);
+duringCopy = undefined;
+check(
+  interrupted.kind === "invalidated" &&
+    world.revision === revision &&
+    result(world.read(chosen)) === 0,
+  "view retired during argument copy",
+);
+const restored = buttons.pick(press);
+check(
+  restored.kind === "surface" &&
+    restored.action?.activate(world, () => undefined).kind === "completed" &&
+    result(world.read(chosen)) === 31,
+  "a fresh press in the restored view can activate",
 );
 
 for (const end of ["invalidate", "dispose"] as const) {
