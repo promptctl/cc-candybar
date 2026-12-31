@@ -201,6 +201,41 @@ pinTrial(1, false);
 pinTrial(0.5, false);
 pinTrial(1, true);
 
+// The solver may round these two anchors to the same native coordinate.
+// A pin still belongs to the material side selected by its exact stock mark.
+for (const side of [-1, 1]) {
+  const { w, state, port, read, a, b, key } = setup(1);
+  const mark = at(1 + side * Number.EPSILON, 0.5);
+  const owner = division.parts.find(
+    ({ region }) => locate(region, mark) === "material",
+  );
+  check(!!owner, "the near-seam mark has a unique owner");
+  const split = onCarrier(a, division);
+  const anchor = plateFrame(pane, 1).on(a, mark);
+  result(
+    w.set(state, {
+      kind: "pin",
+      key,
+      contacts: false,
+      a: { frame: { local: b }, x: anchor.x - 4, y: anchor.y },
+      b: anchor,
+    }),
+  );
+  const pin = read().connection(key)!;
+  result(
+    w.edit((d) => d.submit(port, "break", separating(split), captureLoad)),
+  );
+  result(w.time.advance(1));
+  const link = read().connection(key)!;
+  check(
+    link.id === pin.id &&
+      link.a.frame.local === b &&
+      link.b.frame.local === read().member(split.key(owner.id)),
+    "exact mark selects the right child at a single departing end",
+  );
+  result(w.dispose());
+}
+
 // A fixed joint cannot be silently converted into a pin or discarded.
 {
   const { w, state, port, read, a, b, key } = setup(1);
