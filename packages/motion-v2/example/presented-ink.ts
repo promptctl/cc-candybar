@@ -1,3 +1,4 @@
+import "./retained-lifetime.js";
 import {
   fadeAt,
   createTimedWorld,

@@ -1,4 +1,7 @@
 import { inUnit, type Point, type Quantity, type Step } from "./description.js";
+import { captureWorldPoint } from "./physical-point.js";
+import { pointAlong } from "./planar.js";
+import { components3 } from "./binary.js";
 import type { Elapsed } from "./clock.js";
 
 /** A position from a committed simulation result, in world metres. */
@@ -11,13 +14,10 @@ export interface CommittedPosition {
 function capturePosition(p: CommittedPosition, id = p.id): CommittedPosition {
   const { at, point } = p;
   const time = inUnit("simulation ms", at);
-  const { frame, x, y } = point;
-  if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-    throw RangeError("invalid committed position");
   return Object.freeze({
     id,
     at: Object.freeze({ unit: "simulation ms", value: time }),
-    point: Object.freeze({ frame, x, y }),
+    point: captureWorldPoint(point),
   });
 }
 
@@ -37,13 +37,15 @@ export function samplePosition(
     throw RangeError("reversed committed positions");
   if (requested >= end.at.value || start.at.value === end.at.value) return end;
   if (requested <= start.at.value) return start;
-  const t = (requested - start.at.value) / (end.at.value - start.at.value);
-  const x = start.point.x * (1 - t) + end.point.x * t;
-  const y = start.point.y * (1 - t) + end.point.y * t;
+  const [from, instant, to] = components3(
+    start.at.value,
+    requested,
+    end.at.value,
+  ).vector;
   return capturePosition({
     id: end.id,
     at: { unit: "simulation ms", value: requested },
-    point: { frame: "world", x, y },
+    point: pointAlong(start.point, end.point, [instant - from, to - from]),
   });
 }
 

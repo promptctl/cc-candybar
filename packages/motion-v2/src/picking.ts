@@ -9,24 +9,18 @@ import {
 } from "./perspective.js";
 import { captureFace, type Matches } from "./geometry.js";
 import { covers, type Region } from "./region.js";
-import type { Point } from "./description.js";
-
-export interface DesktopMapping {
-  readonly x: number;
-  readonly y: number;
-  readonly scale: number;
-}
+import {
+  completedSurface,
+  desktopMapping,
+  captureRule,
+  type DesktopMapping,
+  type HitRule,
+} from "./display.js";
+export type { DesktopMapping, HitRule } from "./display.js";
 export interface PictureCamera {
   readonly eye: XYZ;
   readonly viewport: Viewport;
 }
-export type HitRule<W extends symbol> =
-  | { readonly kind: "pass" }
-  | { readonly kind: "block" }
-  | {
-      readonly kind: "surface";
-      readonly action: DisplayedAction<W> | undefined;
-    };
 export type PictureLayer<R extends symbol, W extends symbol> = PlacedFace<R> & {
   readonly rule: HitRule<W>;
 };
@@ -71,13 +65,8 @@ export function picture<V extends symbol, R extends symbol, W extends symbol>(
   camera: PictureCamera,
   layers: Iterable<PictureLayer<R, W>>,
 ): Picture<V, R, W> {
-  const { x, y, scale } = mapping;
-  if (
-    clip.representation !== view ||
-    ![x, y, scale].every(Number.isFinite) ||
-    scale <= 0
-  )
-    throw RangeError("invalid picture mapping");
+  const desktop = desktopMapping(mapping);
+  if (clip.representation !== view) throw RangeError("invalid picture clip");
   const seen = new Set<symbol>();
   const captured: Array<PictureLayer<R, W>> = [];
   for (const layer of layers) {
@@ -99,13 +88,13 @@ export function picture<V extends symbol, R extends symbol, W extends symbol>(
         face,
         plane,
         region: layer.region,
-        rule: Object.freeze({ ...layer.rule }),
+        rule: captureRule(layer.rule),
       }) as PictureLayer<R, W>,
     );
   }
   return new CapturedPicture(
     view,
-    Object.freeze({ x, y, scale }),
+    desktop,
     clip,
     Object.freeze(perspective(view, camera.eye, camera.viewport)),
     Object.freeze(captured),
@@ -128,44 +117,10 @@ export function pictureSurface<
   R extends symbol,
   W extends symbol,
 >(view: V) {
-  const pending = new Map<symbol, Picture<V, R, W>>();
-  let displayed: Picture<V, R, W> | undefined;
-  let live = true;
-  let generation = Symbol("surface generation");
-  function invalidate() {
-    generation = Symbol("surface generation");
-    displayed = undefined;
-    pending.clear();
-  }
-  return {
-    read() {
-      return displayed;
-    },
-    submit(next: Picture<V, R, W>) {
-      if (!live || next[capturedPicture] !== true || next.view !== view)
-        throw Error("inactive picture surface");
-      const ticket = Symbol("submission");
-      pending.set(ticket, next);
-      return ticket;
-    },
-    complete(ticket: symbol) {
-      const next = pending.get(ticket);
-      if (!live || !next) return false;
-      pending.delete(ticket);
-      displayed = next;
-      return true;
-    },
-    pick(desktop: {
-      readonly x: number;
-      readonly y: number;
-    }): PictureHit<R, W> {
-      if (!live || !displayed) return { kind: "miss" };
-      const { mapping, clip, projection, layers } = displayed;
-      const pixel: Point<V> = {
-        frame: view,
-        x: (desktop.x - mapping.x) * mapping.scale,
-        y: (desktop.y - mapping.y) * mapping.scale,
-      };
+  return completedSurface<V, W, Picture<V, R, W>, PictureHit<R, W>>(
+    view,
+    (next) => next[capturedPicture] === true,
+    ({ clip, projection, layers }, pixel, guard) => {
       if (!covers(clip, pixel)) return { kind: "miss" };
       const ray = projection.ray(pixel);
       if (!ray) return { kind: "miss" };
@@ -181,29 +136,9 @@ export function pictureSurface<
         return {
           kind: "surface",
           hit: front.value,
-          action:
-            layer.rule.action &&
-            (() => {
-              const action = layer.rule.action;
-              const at = generation;
-              return Object.freeze({
-                activate(world, effect) {
-                  return live && generation === at
-                    ? action.activate(world, effect)
-                    : {
-                        kind: "invalidated" as const,
-                        input: "pointer" as const,
-                      };
-                },
-              } satisfies DisplayedAction<W>);
-            })(),
+          action: guard(layer.rule.action),
         };
       return { kind: "miss" };
     },
-    invalidate,
-    dispose() {
-      live = false;
-      invalidate();
-    },
-  };
+  );
 }

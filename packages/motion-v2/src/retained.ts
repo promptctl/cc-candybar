@@ -11,11 +11,25 @@ export function retained<K extends symbol, Revision, Value>(
 ): Retained<K, Revision, Value> {
   const entries = new Map<K, { revision: Revision; value: Value }>();
   let live = true;
-  function remove(key: K) {
-    const entry = entries.get(key);
-    if (!entry) return;
-    entries.delete(key);
-    release(entry.value);
+  // Detach the whole selection before a disposer can change the cache.
+  function removeExcept(wanted: ReadonlySet<K>) {
+    const removed: Value[] = [];
+    for (const [key, entry] of entries)
+      if (!wanted.has(key)) {
+        entries.delete(key);
+        removed.push(entry.value);
+      }
+    const errors: unknown[] = [];
+    for (const value of removed) {
+      try {
+        release(value);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length === 1) throw errors[0];
+    if (errors.length)
+      throw new AggregateError(errors, "retained resource cleanup failed");
   }
   return {
     get(key, revision, create) {
@@ -28,21 +42,22 @@ export function retained<K extends symbol, Revision, Value>(
         release(value);
         throw Error("retained resources disposed");
       }
-      // Creation may have changed the cache. Release the current owner once.
       const current = entries.get(key);
-      entries.set(key, { revision, value });
+      const replacement = { revision, value };
+      entries.set(key, replacement);
       if (current) release(current.value);
+      // Reentrant cleanup can retire or replace the just-created upload.
+      if (entries.get(key) !== replacement)
+        throw Error("retained resource superseded");
       return value;
     },
     keep(keys) {
-      if (!live) return;
-      const wanted = new Set(keys);
-      for (const key of entries.keys()) if (!wanted.has(key)) remove(key);
+      if (live) removeExcept(new Set(keys));
     },
     dispose() {
       if (!live) return;
       live = false;
-      for (const key of entries.keys()) remove(key);
+      removeExcept(new Set());
     },
   };
 }

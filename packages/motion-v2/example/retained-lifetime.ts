@@ -1,0 +1,108 @@
+import {
+  materialFrame,
+  retained,
+  samplePosition,
+  sameWorldPoint,
+  stripePhase,
+  type CommittedPosition,
+} from "@promptctl/candymotion";
+
+function check(ok: unknown, reason: string): asserts ok {
+  if (!ok) throw Error(reason);
+}
+
+const time = (value: number) => ({ unit: "simulation ms" as const, value });
+const id = Symbol("lit stripe");
+function committed(x: number, t: number): CommittedPosition {
+  return { id, at: time(t), point: { frame: "world", x, y: 0 } };
+}
+const band = stripePhase(committed(0, 0).point, { unit: "m", value: 1 });
+const still = samplePosition(committed(7, 0), committed(7, 20), time(1));
+check(
+  still.point.x === 7 && band(still.point) === 0,
+  "stationary stripe crossed a seam",
+);
+
+const frame = Symbol("sheet"),
+  stock = materialFrame({ frame, x: 0, y: 0 }, 1);
+const point = (x: number) =>
+  stock.world({ frame, x, y: 0 }, { x: 2 ** 56, y: 0, angle: 0 });
+const from = { id, point: point(0.25), at: time(0) };
+const to = { id, point: point(0.75), at: time(20) };
+check(
+  from.point.x === to.point.x && !sameWorldPoint(from.point, to.point),
+  "distinct retained positions",
+);
+for (const [t, x] of [
+  [5, 0.375],
+  [15, 0.625],
+] as const) {
+  const sample = samplePosition(from, to, time(t));
+  check(
+    sameWorldPoint(sample.point, point(x)) &&
+      sample.at.value === t &&
+      band(sample.point) === x,
+    "lost retained offset",
+  );
+}
+const other = Symbol("new admission");
+const changed = samplePosition(from, { ...to, id: other }, time(5));
+check(
+  changed.id === other &&
+    changed.at.value === 20 &&
+    sameWorldPoint(changed.point, to.point),
+  "new admission on the same row",
+);
+
+// [LAW:no-ambient-temporal-coupling] The previous resource is still live at
+// upload. Its release can end the next resource before the caller receives it.
+for (const operation of ["close", "prune", "replace"] as const) {
+  const key = Symbol(),
+    released: number[] = [];
+  const cache = retained<symbol, number, number>((n) => {
+    released.push(n);
+    if (n !== 1) return;
+    if (operation === "close") cache.dispose();
+    if (operation === "prune") cache.keep([]);
+    if (operation === "replace") cache.get(key, 3, () => 3);
+  });
+  cache.get(key, 1, () => 1);
+  let refused = false;
+  try {
+    cache.get(key, 2, () => 2);
+  } catch {
+    refused = true;
+  }
+  check(refused && released.join() === "1,2", "a released upload escaped");
+  if (operation === "replace")
+    check(cache.get(key, 3, () => 4) === 3, "lost replacement");
+  cache.dispose();
+  check(
+    released.join() === (operation === "replace" ? "1,2,3" : "1,2"),
+    "duplicate release",
+  );
+}
+
+for (const close of [true, false]) {
+  const failure = Error("first release failed");
+  const released: number[] = [];
+  const cache = retained<symbol, number, number>((n) => {
+    released.push(n);
+    if (n === 1) throw failure;
+  });
+  cache.get(Symbol(), 1, () => 1);
+  cache.get(Symbol(), 1, () => 2);
+  let reported: unknown;
+  try {
+    if (close) cache.dispose();
+    else cache.keep([]);
+  } catch (error) {
+    reported = error;
+  }
+  check(
+    reported === failure && released.join() === "1,2",
+    "failure stranded a peer",
+  );
+  cache.dispose();
+  check(released.length === 2, "retried a finished release");
+}
