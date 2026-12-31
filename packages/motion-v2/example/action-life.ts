@@ -3,6 +3,7 @@ import {
   createWorld,
   installAction,
   type LiveAction,
+  type Edit,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 
@@ -38,10 +39,12 @@ const host = actionHost(world, (name) => {
   }
 });
 host.key("Tab", [control]);
+let reducedMotion = false;
 for (const patchCount of [1, 100, 0]) {
+  reducedMotion = patchCount === 0;
   // The picture can change shape or disappear without creating new actions.
   const picture = Array.from({ length: patchCount }, (_, i) => ({
-    x: i + patchCount + 0.5,
+    x: i + (reducedMotion ? 0 : patchCount) + 0.5,
     action: control,
   }));
   const view = host.presentation(control);
@@ -54,6 +57,7 @@ for (const patchCount of [1, 100, 0]) {
     "picture admission",
   );
 }
+check(reducedMotion, "reduced-motion view");
 check(
   host.key("Enter", [control])?.kind === "completed" &&
     result(world.read(counter)) === 1 &&
@@ -129,6 +133,28 @@ check(invalid, "installed invalid command");
 check(
   host.command(invalid).kind === "refused" && Number(attempts) === 4,
   "rejected edit has no external effect",
+);
+
+// A class-backed action keeps its private receiver when the method is captured.
+class PrivateAction implements LiveAction<typeof scope> {
+  readonly key = "private";
+  readonly name = "Private action";
+  readonly available = true;
+  readonly effect = undefined;
+  readonly #value = 7;
+  edit(draft: Edit<typeof scope>): undefined {
+    draft.set(counter, this.#value);
+    return undefined;
+  }
+}
+const [privateAction] = result(
+  world.edit((d) => [installAction(d, new PrivateAction())]),
+);
+check(privateAction, "installed class action");
+check(
+  host.command(privateAction).kind === "completed" &&
+    result(world.read(counter)) === 7,
+  "class-backed action",
 );
 
 // A headless command can edit without a drawing, focus or platform effect.

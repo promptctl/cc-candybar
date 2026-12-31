@@ -20,7 +20,14 @@ export interface ActionWorld<W extends symbol> {
 
 function captureAction<W extends symbol>(action: LiveAction<W>): LiveAction<W> {
   const { key, name, available, edit, effect } = action;
-  return Object.freeze({ key, name, available, edit, effect });
+  // Capture the callable with its authoring receiver, including class-backed actions.
+  return Object.freeze({
+    key,
+    name,
+    available,
+    edit: edit.bind(action),
+    effect,
+  });
 }
 
 export function installAction<W extends symbol>(
