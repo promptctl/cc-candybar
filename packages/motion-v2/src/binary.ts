@@ -90,16 +90,23 @@ function integerRoot(squared: bigint) {
   return q;
 }
 
-/** Return the integer square root when it is exact, at any scale. */
-export function exactSquareRoot(n: bigint): bigint | undefined {
-  if (n < 0n) return undefined;
+/** The greatest integer whose square does not exceed n. */
+export function squareRoot(n: bigint): bigint {
+  if (n < 0n) throw RangeError("expected a nonnegative square");
   if (n < 2n) return n;
   let root = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
   while (true) {
     const next = (root + n / root) >> 1n;
-    if (next >= root) return root * root === n ? root : undefined;
+    if (next >= root) return root;
     root = next;
   }
+}
+
+/** Return the integer square root when it is exact, at any scale. */
+export function exactSquareRoot(n: bigint): bigint | undefined {
+  if (n < 0n) return undefined;
+  const root = squareRoot(n);
+  return root * root === n ? root : undefined;
 }
 
 export function ratio(n: bigint, d: bigint) {

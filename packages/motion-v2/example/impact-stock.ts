@@ -447,6 +447,25 @@ check(
   exactMark.kind === "shared" && exactMark.choices.length === 2,
   "owned intersections retain exact non-binary coordinates",
 );
+// A narrow corner still has two positive pieces. The diagonal example also
+// checks the bisector theorem, which independent component rounding violates.
+for (const [a, b, c] of [
+  [at(-1, -1), at(0, 0), at(0, 2 ** -54)],
+  [at(0, 0), at(1, 1), at(1, 1 + Number.EPSILON)],
+] as const) {
+  for (const contour of [
+    [a, b, c],
+    [c, b, a],
+  ]) {
+    const triangle = new Region(stock, [contour]);
+    const split = requireValue(fracturePlate(triangle, a));
+    const halves = split.parts.map(({ region }) => area(region));
+    check(
+      halves.length === 2 && Math.abs(halves[0]! / halves[1]! - 1) < 1e-14,
+      "a narrow corner retains its inward bisector",
+    );
+  }
+}
 // The strike may be on the rim or in the interior. Neither the caller's
 // original point nor either published wall view may move the partition.
 for (const y of [0, 1]) {
@@ -455,7 +474,9 @@ for (const y of [0, 1]) {
     x: 1,
     y,
   };
-  const issued = requireValue(fracturePlate(pane, mark, cross(1, 0)));
+  const issued = requireValue(
+    fracturePlate(pane, mark, y === 0 ? undefined : cross(1, 0)),
+  );
   const ink = mapCut(front, print, issued.parts);
   const before = ink.survivors({ face: front, local: at(1, y) });
   const expectedOwners = y === 0 ? 2 : 4;
@@ -472,6 +493,11 @@ for (const y of [0, 1]) {
     for (const edge of part.newEdges) {
       check(!Reflect.set(edge.start, "x", 3.25), "immutable directed wall");
       check(!Reflect.set(edge.end, "y", 0.5), "immutable directed wall end");
+    }
+  for (const part of ink.pieces)
+    for (const wall of part.walls) {
+      check(!Reflect.set(wall.start, "x", 3.25), "immutable mapped wall start");
+      check(!Reflect.set(wall.end, "y", 0.5), "immutable mapped wall end");
     }
   const remapped = mapCut(front, print, issued.parts);
   const after = remapped.survivors({

@@ -1,12 +1,12 @@
 import type { Point } from "./description.js";
 import {
   common,
-  components,
   exactSquareRoot,
   fraction,
   gcd,
   ratio,
   rootRatio,
+  squareRoot,
   squaredLength,
 } from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
@@ -191,8 +191,8 @@ export function* rimAt<R extends symbol>(
     if (onWall(edge.start, edge.end, point)) yield edge;
 }
 
-// [LAW:one-source-of-truth] Retain the exact inward perpendicular, or the
-// sum of unit normals at a corner when their lengths have a rational ratio.
+// [LAW:one-source-of-truth] The incident walls own the directions. Only the
+// relative length weight needs rounding when their ratio is irrational.
 export function inwardDirection<R extends symbol>(
   edges: ReadonlyArray<RimEdge<R>>,
 ) {
@@ -211,22 +211,19 @@ export function inwardDirection<R extends symbol>(
   if (ar !== undefined && br !== undefined)
     return [a[0] * br + b[0] * ar, a[1] * br + b[1] * ar] as const;
 
-  // Irrational length ratios need a rounded direction. Near opposing normals,
-  // use the perpendicular difference to avoid cancellation in their sum.
-  const unit = ([x, y]: readonly [bigint, bigint], length: bigint) => {
-    const component = (v: bigint) =>
-      (v < 0n ? -1 : 1) * rootRatio(v * v, length);
-    return [component(x), component(y)] as const;
-  };
-  const u = unit(a, aa),
-    v = unit(b, bb);
+  // The positive weights have at least 64 fractional bits. Multiplying the
+  // original normals retains their exact directions even for a narrow corner.
+  const aw = squareRoot((aa / scale) << 128n),
+    bw = squareRoot((bb / scale) << 128n);
   const dot = a[0] * b[0] + a[1] * b[1];
-  const cross = a[0] * b[1] - a[1] * b[0];
-  const sign = cross < 0n ? -1 : 1;
-  const x = dot < 0n ? -sign * (u[1] - v[1]) : u[0] + v[0];
-  const y = dot < 0n ? sign * (u[0] - v[0]) : u[1] + v[1];
-  const [dx, dy] = components(x, y);
-  return [dx, dy] as const;
+  if (dot >= 0n) return [a[0] * bw + b[0] * aw, a[1] * bw + b[1] * aw] as const;
+
+  // For opposing normals, rotate their weighted difference. This points into
+  // both walls for every positive weight and avoids subtracting near equals.
+  const x = a[0] * bw - b[0] * aw;
+  const y = a[1] * bw - b[1] * aw;
+  const sign = a[0] * b[1] - a[1] * b[0] < 0n ? -1n : 1n;
+  return [-sign * y, sign * x] as const;
 }
 
 export function locate<R extends symbol>(
