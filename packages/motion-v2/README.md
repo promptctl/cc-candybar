@@ -282,7 +282,6 @@ const detail = scale(50)(reading);
 if (normal.r !== .25 || detail.r !== .5) throw Error("scale");
 
 const window = colourTransform("srgb");
-if (!window.convert) throw Error(window.unavailable);
 if (window.convert(detail).g.toFixed(3) !== "0.735") throw Error("display");
 ```
 

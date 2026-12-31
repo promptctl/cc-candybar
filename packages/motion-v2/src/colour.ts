@@ -2,7 +2,8 @@ import { interpolate } from "./binary.js";
 import type { Operation } from "./description.js";
 
 // [LAW:types-are-the-program] Only linear samples can be mixed or encoded.
-export interface RGB<Space extends "srgb-linear" | "srgb"> {
+type ColourSpace = "srgb-linear" | "srgb";
+export interface RGB<Space extends ColourSpace = ColourSpace> {
   readonly space: Space;
   readonly r: number;
   readonly g: number;
@@ -11,15 +12,24 @@ export interface RGB<Space extends "srgb-linear" | "srgb"> {
 
 export type LinearRGB = RGB<"srgb-linear">;
 
-export function linearRGB(r: number, g: number, b: number): LinearRGB {
+function finite(r: number, g: number, b: number) {
   if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b))
     throw RangeError("expected finite linear channels");
+}
+
+export function linearRGB(r: number, g: number, b: number): LinearRGB {
+  finite(r, g, b);
   return Object.freeze({ space: "srgb-linear", r, g, b });
 }
 
-function capture(sample: LinearRGB) {
+function read(sample: LinearRGB) {
   if (sample.space !== "srgb-linear") throw TypeError("expected linear sRGB");
-  return linearRGB(sample.r, sample.g, sample.b);
+  return sample;
+}
+
+function capture(sample: LinearRGB) {
+  const { r, g, b } = read(sample);
+  return linearRGB(r, g, b);
 }
 
 export interface ColourStop {
@@ -58,7 +68,8 @@ function encode(x: number) {
 }
 
 function srgb(sample: LinearRGB): RGB<"srgb"> {
-  const { r, g, b } = capture(sample);
+  const { r, g, b } = read(sample);
+  finite(r, g, b);
   return Object.freeze({
     space: "srgb",
     r: encode(r),
@@ -67,9 +78,18 @@ function srgb(sample: LinearRGB): RGB<"srgb"> {
   });
 }
 
-/** Select the transform once per view. An unknown request has no fallback. */
+const linear = Object.freeze({ space: "srgb-linear", convert: capture });
+const encoded = Object.freeze({ space: "srgb", convert: srgb });
+
+/** A built-in choice always has its declared output. A host name may be unavailable. */
+export function colourTransform(space: typeof linear.space): typeof linear;
+export function colourTransform(space: typeof encoded.space): typeof encoded;
+export function colourTransform(space: string):
+  | typeof linear
+  | typeof encoded
+  | { readonly unavailable: string };
 export function colourTransform(space: string) {
-  if (space === "srgb-linear") return { space, convert: capture } as const;
-  if (space === "srgb") return { space, convert: srgb } as const;
-  return { unavailable: space } as const;
+  if (space === linear.space) return linear;
+  if (space === encoded.space) return encoded;
+  return { unavailable: space };
 }

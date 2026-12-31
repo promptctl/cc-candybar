@@ -13,7 +13,7 @@ function check(ok: unknown, what: string): asserts ok {
   if (!ok) throw Error(what);
 }
 
-function channels(paint: RGB<"srgb-linear" | "srgb">, r: number, g = r, b = r) {
+function channels(paint: RGB, r: number, g = r, b = r) {
   for (const [actual, expected] of [
     [paint.r, r],
     [paint.g, g],
@@ -31,14 +31,13 @@ const scale = (low: number, high: number) =>
   colourRamp({ at: low, colour: black }, { at: high, colour: white });
 const gauge = scale(0, 100);
 const narrow = scale(0, 50);
-const output = colourTransform("srgb");
-check(output.space === "srgb", "missing sRGB");
-const encode = output.convert;
+const encode = colourTransform("srgb").convert;
+const retain = colourTransform("srgb-linear").convert;
 const quarter = 0.5370987304831942;
 const half = 0.7353569830524495;
 channels(gauge(25), 0.25);
 channels(narrow(25), 0.5);
-channels(encode(gauge(25)), quarter);
+channels(encode(retain(gauge(25))), quarter);
 channels(encode(narrow(25)), half);
 channels(encode(linearRGB(0.001, 0.25, 0.5)), 0.01292, quarter, half);
 channels(encode(gauge(-2)), 0);
@@ -93,7 +92,7 @@ function refuses(action: () => unknown) {
 refuses(() => scale(1, 1));
 refuses(() => gauge(NaN));
 refuses(() => linearRGB(0, Infinity, 0));
-const encoded = encode(gauge(25));
+const encoded: RGB<"srgb"> = encode(gauge(25));
 refuses(() => {
   // @ts-expect-error An encoded display sample cannot be encoded again.
   encode(encoded);
@@ -127,11 +126,9 @@ result(
 result(world.time.advance(1));
 
 function legend() {
-  const initial = colourTransform("srgb-linear");
-  check(initial.convert, "missing linear output");
-  let convert = initial.convert;
+  let convert: (value: typeof black) => RGB = retain;
   const samples: number[] = [];
-  const paints: Array<RGB<"srgb-linear" | "srgb">> = [];
+  const paints: RGB[] = [];
   let retained = black;
   const repaint = () => paints.push(convert(retained));
   const subscription = result(
@@ -151,7 +148,7 @@ function legend() {
     subscription,
     show(space: string) {
       const next = colourTransform(space);
-      if (!next.convert) return next.unavailable;
+      if ("unavailable" in next) return next.unavailable;
       convert = next.convert;
       repaint();
     },
