@@ -234,3 +234,12 @@ export {
   type Velocity,
   type RigidMotion,
 } from "./placement.js";
+export {
+  compositeInk,
+  straightInk,
+  premultipliedInk,
+  type Ink,
+  type InkSample,
+  type StraightInk,
+  type PremultipliedInk,
+} from "./ink.js";
