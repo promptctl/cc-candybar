@@ -23,9 +23,13 @@ for (const [signature, counter] of [
 }
 writeFileSync(planar, source);
 globalThis.cutCost = { onWall: 0, turn: 0 };
+// [LAW:one-way-deps] These modules are the instrumented copy of the packed
+// package in the test's temporary directory, outside the repository zones.
+// eslint-disable-next-line zones/import-direction
 const { Region, area } = await import(
   pathToFileURL(resolve(scratch, "region.js"))
 );
+// eslint-disable-next-line zones/import-direction
 const { cut } = await import(pathToFileURL(resolve(scratch, "cut.js")));
 const frame = Symbol("stock");
 const p = (x, y) => ({ frame, x, y });

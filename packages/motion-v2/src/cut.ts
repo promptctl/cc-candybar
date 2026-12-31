@@ -20,7 +20,10 @@ export function cut<S extends symbol>(
   const sign = order(axis, b, a);
   if (!sign) throw RangeError("a line requires distinct points");
   const along = (p: Point<S>, q: Point<S>) => sign * order(axis, p, q);
-  const changes = new Map<Point<S>, { balance: number; edges: RimEdge<S>[] }>();
+  const changes = new Map<
+    Point<S>,
+    { balance: number; edges: Array<RimEdge<S>> }
+  >();
   function change(point: Point<S>, delta: number, edge: RimEdge<S>) {
     const entry = changes.get(point);
     if (!entry) changes.set(point, { balance: delta, edges: [edge] });
@@ -52,7 +55,7 @@ export function cut<S extends symbol>(
       wall(at, q, 0, t, edge);
     } else wall(p, q, s, t, edge);
   }
-  const seams: Seam<S>[] = [];
+  const seams: Array<Seam<S>> = [];
   let balance = 0,
     previous: Point<S> | undefined;
   for (const at of [...changes.keys()].sort(along)) {

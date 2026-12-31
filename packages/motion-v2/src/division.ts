@@ -2,7 +2,7 @@ import { cut, type CutPart } from "./cut.js";
 import { regionId, type RegionId } from "./bonds.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { compare, onWall, order, pointKey } from "./planar.js";
+import { onWall, order, pointKey } from "./planar.js";
 import { captureDirection, materialBoundary } from "./ray-exit.js";
 import {
   boundaryNormal,
@@ -21,10 +21,10 @@ type Piece<S extends symbol> = CutPart<S> & {
   readonly id: RegionId;
 };
 
-export type FractureLayout = {
+export interface FractureLayout {
   readonly kind: "through" | "cross";
   readonly direction: readonly [number, number];
-};
+}
 
 // [LAW:parse-dont-validate] An omitted layout selects the default. An
 // explicit layout always supplies both a recognized pattern and a direction.
@@ -53,7 +53,7 @@ function pairedSeams<S extends symbol>(
 ): ReadonlyArray<DivisionSeam<S>> {
   type Side = RimEdge<S> & { readonly owner: RegionId };
   const pending = new Map<string, Side>();
-  const paired: { seam: DivisionSeam<S>; guide: number }[] = [];
+  const paired: Array<{ seam: DivisionSeam<S>; guide: number }> = [];
   const complete = new Set<string>();
   for (const { id, newEdges } of parts)
     for (const { start, end } of newEdges) {
@@ -180,7 +180,7 @@ export class Division<S extends symbol = symbol> {
       point,
       edges: point.edges,
     });
-    let seams: Seam<S>[];
+    let seams: Array<Seam<S>>;
     if (pattern?.kind === "cross") {
       const left = materialBoundary(source, mark, [-y, x]);
       const right = materialBoundary(source, mark, [y, -x]);

@@ -174,6 +174,7 @@ const exemptions = {
   [installedGlasswing]: "The installed package test builds the Glasswing author and runs its sign score and live transport comparisons.",
   [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
+  "design-docs/motion-v2/impact-lab/": "The standalone Impact Lab trials build against a historical packed package through impact-lab/check.sh.",
   "jest.config.js": jestConfig,
   "jest.worker.config.js": jestConfig,
   "jest.unit.config.js": jestConfig,

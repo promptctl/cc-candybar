@@ -44,8 +44,8 @@ export function partitionSeams<S extends symbol>(
   if (!seams.length) return undefined;
   const vertex = vertices<S>();
   const intern = (point: Point<S>) => vertex(point).point;
-  const edges: Edge<S>[] = [];
-  const outgoing = new Map<Point<S>, Edge<S>[]>();
+  const edges: Array<Edge<S>> = [];
+  const outgoing = new Map<Point<S>, Array<Edge<S>>>();
   function add(a: Point<S>, b: Point<S>, fresh: boolean) {
     const start = intern(a),
       end = intern(b);
@@ -56,7 +56,7 @@ export function partitionSeams<S extends symbol>(
     if (next) next.push(edge);
     else outgoing.set(start, [edge]);
   }
-  const splits = new Map<Point<S>, Point<S>[]>();
+  const splits = new Map<Point<S>, Array<Point<S>>>();
   for (const seam of seams)
     for (const { point, edges } of [seam.start, seam.end])
       for (const { start } of edges) {
@@ -98,10 +98,10 @@ export function partitionSeams<S extends symbol>(
     return next;
   }
   const seen = new Set<Edge<S>>();
-  const loops: Edge<S>[][] = [];
+  const loops: Array<Array<Edge<S>>> = [];
   for (const first of edges) {
     if (seen.has(first)) continue;
-    const loop: Edge<S>[] = [];
+    const loop: Array<Edge<S>> = [];
     const vertices = new Set<Point<S>>();
     let edge = first;
     do {
@@ -117,8 +117,9 @@ export function partitionSeams<S extends symbol>(
     loops.push(loop);
   }
 
-  const outer: { loop: Edge<S>[]; holes: Edge<S>[][] }[] = [];
-  const holes: Edge<S>[][] = [];
+  const outer: Array<{ loop: Array<Edge<S>>; holes: Array<Array<Edge<S>>> }> =
+    [];
+  const holes: Array<Array<Edge<S>>> = [];
   for (const loop of loops) {
     if (winding(loop.map((edge) => edge.start)).ccw)
       outer.push({ loop, holes: [] });
