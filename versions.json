@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b108768b535e522ecceac515bda413c7e4f75b87",
+      "timestamp": "2026-12-31T13:27:10.800Z",
+      "commits": [
+        {
+          "sha": "b108768b535e522ecceac515bda413c7e4f75b87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:23:15-07:00",
+          "message": "fix(motion-v2): refuse incomplete commands before accepting their effects (#1446)\n\n* fix(motion-v2): refuse pending action edits before publishing effects\n\n* refactor(motion-v2): capture one command contract for both input paths\n\n* refactor(motion-v2): resolve command availability with its provisional edit\n\n* build(motion-v2): allow parallel Signal Foundry delivery lanes\n\n* fix(motion-v2): return command refusals from the host edit"
+        }
+      ]
+    },
+    {
       "version": "pr-1449",
       "ref": "refs/pull/1449/merge",
       "sha": "f26a401ee2d8f6c4ea8d2058e63e25ec6a078f83",
@@ -275,21 +290,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:50:49-07:00",
           "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "31b5dba97704d87dbd1e0325bb01618c34a2f8a0",
-      "timestamp": "2026-12-31T13:13:21.728Z",
-      "commits": [
-        {
-          "sha": "31b5dba97704d87dbd1e0325bb01618c34a2f8a0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:09:50-07:00",
-          "message": "docs(motion): index the Impact Lab tranche and capability order (#1447)"
         }
       ]
     },
