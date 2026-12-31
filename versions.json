@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1424",
-      "ref": "refs/pull/1424/merge",
-      "sha": "42126c34d66dc7c7fb031f90b66512e5e8f1c71f",
-      "timestamp": "2026-12-31T04:33:38.829Z",
-      "commits": [
-        {
-          "sha": "42126c34d66dc7c7fb031f90b66512e5e8f1c71f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T04:30:03Z",
-          "message": "Merge 141dc3b7bddd3f9e731c90c2ea02e3e71a65b983 into 1a11daad2ebfa1d371826ecc35624e43e2bea00a\n"
-        },
-        {
-          "sha": "141dc3b7bddd3f9e731c90c2ea02e3e71a65b983",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:29:17-07:00",
-          "message": "Read bearings from the declared coordinate slots\n"
-        },
-        {
-          "sha": "01c3be6a7f8389fe883aef3e21aa592ea334716d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T21:24:21-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-sources\n"
-        },
-        {
-          "sha": "95a784e099cc9cf344decaca4a3849f11040b3c9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:25:53-07:00",
-          "message": "Measure one displacement for scalar fields and incident light paths\n"
-        },
-        {
-          "sha": "7aeac2368c35190541b58a0b472a8afef7f6d9a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:24:07-07:00",
-          "message": "Share one front-face projection between bare meters and coated surfaces\n"
-        },
-        {
-          "sha": "ade8b6377ee53eb6d7de1bf390316fe6870fa070",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:18:57-07:00",
-          "message": "Sample directional light paths from named apertures and distant beams\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1a11daad2ebfa1d371826ecc35624e43e2bea00a",
-      "timestamp": "2026-12-31T03:25:28.467Z",
+      "sha": "70218da3fa9d1d78d43579c7aafbb8e8840efc79",
+      "timestamp": "2026-12-31T04:40:15.504Z",
       "commits": [
         {
-          "sha": "1a11daad2ebfa1d371826ecc35624e43e2bea00a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T03:22:02Z",
-          "message": "chore(release): set `package.json` to 1.432.0\n\n## [1.432.0](https://github.com/promptctl/cc-candybar/compare/v1.431.1...v1.432.0) (2026-12-31)\n\n### Features\n\n* **motion:** project world marks and pick the nearest covered face ([#1423](https://github.com/promptctl/cc-candybar/issues/1423)) ([eef7ea0](https://github.com/promptctl/cc-candybar/commit/eef7ea0e95a9b9c0b857c1558a38175bccdf5c28))\n"
+          "sha": "70218da3fa9d1d78d43579c7aafbb8e8840efc79",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:36:50-07:00",
+          "message": "feat(motion): measure light from point, strip and parallel sources (#1424)\n\n* Sample directional light paths from named apertures and distant beams\n\n* Share one front-face projection between bare meters and coated surfaces\n\n* Measure one displacement for scalar fields and incident light paths\n\n* Read bearings from the declared coordinate slots"
         }
       ]
     },
