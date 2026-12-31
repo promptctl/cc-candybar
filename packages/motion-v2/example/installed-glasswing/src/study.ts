@@ -279,18 +279,17 @@ export function glasswing(
     ),
   );
   const slot = { fixed: fixedSlot, soft: softSlot };
-  function seatFor(piece: Magnet, exchanged: boolean) {
-    return (piece === "fixed") !== exchanged ? leftSeat : rightSeat;
-  }
-  function reserve(draft: Edit, exchanged: boolean) {
+  const initialSeats = { fixed: leftSeat, soft: rightSeat };
+  const swappedSeats = { fixed: rightSeat, soft: leftSeat };
+  function reserve(draft: Edit, seats: typeof initialSeats) {
     return [
       draft.connect(claimRoles, {
         piece: fixedSlot,
-        seat: seatFor("fixed", exchanged),
+        seat: seats.fixed,
       }),
       draft.connect(claimRoles, {
         piece: softSlot,
-        seat: seatFor("soft", exchanged),
+        seat: seats.soft,
       }),
     ] as const;
   }
@@ -304,7 +303,7 @@ export function glasswing(
   const wingV = accepted(state, (reading) => wingPose(reading).vx);
   const [leftClaim, rightClaim, wingClaim] = result(
     world.edit((draft) => {
-      const claims = reserve(draft, false);
+      const claims = reserve(draft, initialSeats);
       draft.derive(
         arrival,
         (done: boolean) => done,
@@ -344,9 +343,6 @@ export function glasswing(
       ] as const;
     }),
   );
-  let reservations: readonly Lifetime<typeof scope>[] = [leftClaim, rightClaim];
-  let drivers: readonly Lifetime<typeof scope>[] = [];
-
   const drive = accepted(amperes);
   const softX = accepted(state, (reading) => pose("soft", reading).x);
   const onReturn = accepted(
@@ -390,8 +386,7 @@ export function glasswing(
     }),
   );
 
-  function steer(draft: Edit, piece: Magnet, exchanged: boolean) {
-    const goal = seatFor(piece, exchanged);
+  function steer(draft: Edit, piece: Magnet, goal: typeof leftSeat) {
     return draft.contribute(
       port,
       { source: `Steer ${piece}`, decide: () => "repeat" },
@@ -418,18 +413,6 @@ export function glasswing(
       },
       captureLoad,
     );
-  }
-  function goals(draft: Edit, exchanged: boolean) {
-    for (const owner of [...reservations, ...drivers]) draft.withdraw(owner);
-    return [
-      ...reserve(draft, exchanged),
-      steer(draft, "fixed", exchanged),
-      steer(draft, "soft", exchanged),
-    ] as const;
-  }
-  function acceptGoals(owners: readonly Lifetime<typeof scope>[]) {
-    reservations = owners.slice(0, 2);
-    drivers = owners.slice(2, 4);
   }
   function motion(source: AssemblyFrame) {
     return owned({
@@ -516,39 +499,43 @@ export function glasswing(
     if (reversed || pending) throw Error("the reverse cue is already armed");
     const { x, vx } = pose("fixed");
     const ballisticX = x + vx * second;
-    const [a, b, steerA, steerB, guard] = result(
+    const [guard] = result(
       world.edit((draft) => {
         draft.set(amperes, -2);
-        return [
-          ...goals(draft, true),
-          draft.connect(
-            [
-              {
-                role: "proposal",
-                accepts(reading: AssemblyFrame) {
-                  inspectedX = pose("fixed", reading).x;
-                  return inspectedX <= ballisticX;
-                },
+        draft.withdraw(leftClaim);
+        draft.withdraw(rightClaim);
+        reserve(draft, swappedSeats);
+        steer(draft, "fixed", swappedSeats.fixed);
+        steer(draft, "soft", swappedSeats.soft);
+        draft.queue(
+          tickAt(time.tick.value + 5),
+          "Turn off coil",
+          amperes,
+          () => 0,
+        );
+        const guard = draft.connect(
+          [
+            {
+              role: "proposal",
+              accepts(reading: AssemblyFrame) {
+                inspectedX = pose("fixed", reading).x;
+                return inspectedX <= ballisticX;
               },
-            ] as const,
-            { proposal: state },
-          ),
-          draft.queue(
-            tickAt(time.tick.value + 5),
-            "Turn off coil",
-            amperes,
-            () => 0,
-          ),
-        ] as const;
+            },
+          ] as const,
+          { proposal: state },
+        );
+        return [guard] as const;
       }),
     );
-    acceptGoals([a, b, steerA, steerB]);
     pending = { kind: "reversal", guard, corrected: false };
   }
   function correctGoal() {
     if (pending?.kind !== "reversal" || pending.corrected)
       throw Error("no uncorrected reversal");
-    acceptGoals(result(world.edit((draft) => goals(draft, false))));
+    // The issued right seat still belongs to the fixed tile after the
+    // exchange. Move just its coordinate; the other route stays live.
+    result(world.set(swappedSeats.fixed, -1));
     pending = { ...pending, corrected: true };
   }
   function handle(report: Advance) {

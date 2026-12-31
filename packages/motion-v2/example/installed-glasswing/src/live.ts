@@ -139,6 +139,11 @@ export function liveSign(
     through = now;
     return span;
   }
+  function account() {
+    if (playback.running) advance(elapsed());
+    else if (waiting("strike") || waiting("done"))
+      result(study.advance(elapsed()));
+  }
   function disarm() {
     const stop = cancel;
     cancel = undefined;
@@ -254,22 +259,20 @@ export function liveSign(
     },
     joinGlass() {
       update(() => {
-        if (playback.running) advance(elapsed());
+        account();
         result(study.joinGlass());
       });
     },
     setRate(value: number) {
       update(() => {
-        if (playback.running) advance(elapsed());
-        else if (waiting("strike")) result(study.advance(elapsed()));
+        account();
         result(study.rate(value));
       });
     },
     strike() {
       if (!waiting("strike")) return;
       update(() => {
-        // The free wing is asleep. Its quiet time belongs to this same world.
-        result(study.advance(elapsed()));
+        account();
         result(study.strike());
         run("done");
       });

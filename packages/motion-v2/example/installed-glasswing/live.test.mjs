@@ -213,6 +213,11 @@ function play(rate, mode, layout) {
   advanceTo(live, host, "left", true);
   const corrected = sample();
   assert.equal(corrected.tick, 4);
+  assert.deepEqual(corrected.goals, {
+    fixed: -1,
+    soft: refused.scene.goals.soft,
+  });
+  assert.equal(corrected.amps, refused.scene.amps);
   assert.ok(Math.abs(rejectedX - corrected.tiles.fixed.x - 0.00025) < 8e-9);
   live.openLeft();
   advanceTo(live, host, "right", true);
@@ -567,4 +572,48 @@ test("delivery readings belong to the accepted tick, including reopened windows"
   ]);
   assert.ok(stepping.dispose().accepted);
   transport.dispose();
+});
+
+test("a glaze edit after an unattended hour records the current boundary", () => {
+  const host = clock();
+  const study = glasswing(fork);
+  const live = liveSign(study, host.host);
+  live.play(true);
+  advanceTo(live, host, "reverse", false);
+  live.reverse();
+  advanceTo(live, host, "retry-reversal", false);
+  live.retry();
+  live.openLeft();
+  advanceTo(live, host, "right", false);
+  live.openRight();
+  live.retry();
+  const rested = advanceTo(live, host, "strike", false);
+  host.jumpTo(host.at() + hour);
+  live.joinGlass();
+  const reworked = live.status();
+  assert.equal(reworked.tick, rested.tick + 360_000);
+  assert.equal(reworked.nativeSteps, rested.nativeSteps);
+  assert.equal(reworked.scene.glass.kind, "joined");
+  assert.equal(reworked.scene.tiles.wing, rested.scene.tiles.wing);
+  assert.equal(host.measure().timers, 0);
+  const mark = study.history().at(-1);
+  assert.equal(mark.tick, reworked.tick);
+  assert.equal(mark.revision, reworked.revision);
+  assert.deepEqual(mark.print.original, rested.scene.print.original);
+
+  live.strike();
+  assert.equal(live.status().tick, reworked.tick);
+  nextSample(live, host);
+  assert.equal(live.status().tick, reworked.tick + 1);
+  assert.equal(live.status().scene.tiles.wing.id, rested.scene.tiles.wing.id);
+  assert.equal(live.status().scene.tiles.wing.vx, 0.5);
+  live.dispose();
+
+  const paused = liveSign(glasswing(fork), host.host);
+  host.jumpTo(host.at() + hour);
+  paused.joinGlass();
+  assert.equal(paused.status().tick, 0);
+  assert.equal(paused.status().nativeSteps, 0);
+  assert.equal(paused.status().scene.glass.kind, "joined");
+  paused.dispose();
 });

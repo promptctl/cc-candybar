@@ -27,6 +27,18 @@ function loads(report, piece) {
   );
 }
 
+function reservations(trial) {
+  const { connections, work } = result(trial.world.inspect());
+  return {
+    claims: connections.filter(
+      ({ role }) => role === "piece" || role === "seat",
+    ),
+    senders: work
+      .filter(({ kind }) => kind === "contribution")
+      .map(({ owner }) => owner),
+  };
+}
+
 function checkReusedDescription(trial) {
   const { world, state, port } = trial;
   const description = Symbol("A reused author description");
@@ -132,6 +144,7 @@ export function score(
   assert.deepEqual(preReverse.goals, { fixed: -2, soft: 2 });
   trial.reverse();
   const held = trial.read();
+  const heldReservations = reservations(trial);
   assert.deepEqual(held.goals, { fixed: 2, soft: -2 });
   assert.equal(held.amps, -2);
   assert.equal(held.tiles.fixed, preReverse.tiles.fixed);
@@ -162,7 +175,9 @@ export function score(
   assert.equal(retry.completed, 1);
   assert.equal(trial.read().remainder, "5");
   const after = trial.read();
-  assert.deepEqual(after.goals, { fixed: -2, soft: 2 });
+  assert.deepEqual(after.goals, { fixed: -1, soft: held.goals.soft });
+  assert.deepEqual(reservations(trial), heldReservations);
+  assert.equal(after.amps, held.amps);
   if (refuse) close(after.proposedX - after.tiles.fixed.x, 0.00025, 8e-9);
   assert.deepEqual(
     loads(retry, fixed).map(({ source, amount }) => [source, amount.x.value]),
@@ -176,6 +191,7 @@ export function score(
     softLoads.map(({ source }) => source),
     ["Induced coil", "Steer soft"],
   );
+  assert.equal(softLoads[1].amount.x.value, -4);
   close(
     softLoads[0].amount.x.value,
     12.5 * (0.2 + 0.4 * preReverse.tiles.soft.x) * 0.4,
