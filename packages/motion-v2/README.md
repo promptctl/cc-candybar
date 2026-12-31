@@ -2681,3 +2681,33 @@ See `example/terminal-cells.ts` for separate accent patches, source actions
 and a cut vector seal. `example/terminal-browser.ts` measures and rasterizes
 a bundled Space Grotesk face with an explicit CJK fallback. Its font license
 is in `example/fonts/SPACE-GROTESK-LICENSE`.
+
+### Operate a command without a picture
+
+An action is a live world admission. A host routes keyboard and accessibility
+input to that admission, and the engine can paint its name, availability, focus
+and completion on any number of patches. An external effect is attempted
+after the edit is accepted.
+
+```ts
+import { actionHost, createWorld, installAction } from "@promptctl/candymotion";
+
+const world = createWorld(Symbol("queue"));
+const counter = world.install({ id: Symbol(), initial: 0 });
+if (counter.accepted) {
+  const count = counter.result;
+  const installed = world.edit(d => [installAction(d, {
+    key: "send", name: "Send", available: true, effect: undefined,
+    edit: draft => { draft.set(count, 1); },
+  })]);
+  if (installed.accepted) {
+    const action = installed.result[0];
+    const host = actionHost(world, () => {});
+    host.key("Tab", [action]);
+    host.key("Enter", [action]);
+  }
+}
+```
+
+See `example/action-life.ts` for retirement, key reuse, accessible activation
+and an external failure after acceptance.
