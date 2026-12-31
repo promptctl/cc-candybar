@@ -104,10 +104,7 @@ export function rayToSquare(
   // One scale for both coordinates keeps the ray on a grazing edge.
   const [n, d] = fraction(width);
   const [u, v] = fraction(Math.max(Math.abs(x), Math.abs(y)));
-  return linearCombination("world", start, [1n, 1n], { frame: "world", x, y }, [
-    n * v,
-    d * u,
-  ]);
+  return linearCombination("world", start, [1n, 1n], { x, y }, [n * v, d * u]);
 }
 
 export function directionalDomain(

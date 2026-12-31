@@ -6,6 +6,9 @@ import {
   type InkVertex,
 } from "@promptctl/candymotion";
 
+export const latinFace = "Signal Space";
+export const wideFace = "Signal Jie";
+
 // [LAW:one-way-deps] Canvas supplies font measurements and raster ink to the
 // headless layout. The layout owns cell allocation and source correspondence.
 export function rasterFont(size: number): TerminalFont {
@@ -18,8 +21,8 @@ export function rasterFont(size: number): TerminalFont {
     shape(_text, clusters) {
       const shaped = clusters.map(({ start, end, text }) => {
         // The bundled Latin face has no CJK glyph. Record the selected fallback.
-        const family = text === "界" ? "sans-serif" : '"Signal Space"';
-        ctx.font = `${size}px ${family}`;
+        const family = text === "界" ? wideFace : latinFace;
+        ctx.font = `${size}px "${family}"`;
         ctx.textBaseline = "alphabetic";
         const metric = ctx.measureText(text);
         ctx.clearRect(0, 0, 64, 48);
@@ -48,10 +51,10 @@ export function rasterFont(size: number): TerminalFont {
           }
         return { start, end, font: family, advance: metric.width, patches };
       });
-      ctx.font = `${size}px "Signal Space"`;
+      ctx.font = `${size}px "${latinFace}"`;
       const metrics = ctx.measureText("Mg");
       return {
-        requestedFont: "Signal Space",
+        requestedFont: latinFace,
         ascent: metrics.fontBoundingBoxAscent,
         descent: metrics.fontBoundingBoxDescent,
         clusters: shaped,

@@ -263,3 +263,57 @@ for (const columns of [1, 2]) {
     "second ligature cell",
   );
 }
+
+function withInk(patches: readonly FontPatch[]) {
+  return fitCells("fi", ligatureSpans, grid, {
+    shape: (...args) => {
+      const run = ligature.shape(...args);
+      return { ...run, clusters: [{ ...run.clusters[0]!, patches }] };
+    },
+  });
+}
+function atEdge(patch: FontPatch, x: number, y: number, hits: number) {
+  const fitted = withInk([patch]);
+  const sources = cellSourcesAt(fitted, x, y);
+  check(sources.length === hits, "source count at ink edge");
+  for (const [index, cluster] of fitted.clusters.entries()) {
+    const painted = cluster.patches.some((p) => sampleInkPatch(p, x, y));
+    check(painted === index < hits, "direct patch at ink edge");
+    if (painted)
+      check(
+        sources[index]?.action === ligatureSpans[index]!.action,
+        "ink owner",
+      );
+  }
+}
+// The top of this slope at the split is exactly 4/5, between adjacent doubles.
+for (const reverse of [false, true]) {
+  const slope = (b: InkVertex, c: InkVertex) =>
+    tri("joint", v(0, -12), reverse ? c : b, reverse ? b : c);
+  const cap = slope(v(9, -12), v(4, -8));
+  atEdge(cap, 8, 0.7999999999999999, 2);
+  atEdge(cap, 8, 0.8, 0);
+  atEdge(slope(v(13, -12), v(3.8125, -4)), 8, 2, 2);
+}
+const narrow = tri("edge", v(0.4, -12), v(1.7, -12), v(1.7, -11));
+atEdge(narrow, 1.7, 0.5, 1);
+let reads = 0;
+const borrowed: FontPatch = {
+  artwork: narrow.artwork,
+  get vertices() {
+    if (++reads > 1) throw Error("borrow read twice");
+    return narrow.vertices;
+  },
+};
+const authored = Object.assign([borrowed], { map: () => [] });
+check(
+  cellSourcesAt(withInk(authored), 1, 0.25)[0]?.action === first && reads === 1,
+  "capture the declared patch once",
+);
+let refused = false;
+try {
+  withInk(new Array<FontPatch>(1));
+} catch {
+  refused = true;
+}
+check(refused, "a missing patch is not a blank");

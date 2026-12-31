@@ -13,7 +13,7 @@ import type { Point } from "./description.js";
 // [LAW:one-source-of-truth] A provider and a reader may use different
 // package instances. Carry the value through ordinary point copies.
 const precise = Symbol.for("@promptctl/candymotion/point");
-type Place = Point<unknown> & {
+type Place = Pick<Point<unknown>, "x" | "y"> & {
   readonly [precise]?: {
     readonly x: number;
     readonly y: number;

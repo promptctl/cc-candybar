@@ -1,3 +1,6 @@
+import { fraction, ratio, cross, type Triple } from "./binary.js";
+import { coordinates, linearCombination, order, turn } from "./planar.js";
+import { completed } from "./operation.js";
 import type { Span } from "./coverage.js";
 
 // [LAW:types-are-the-program] A source span owns its action; ink never does.
@@ -99,14 +102,25 @@ function vertex(p: InkVertex): InkVertex {
     v: finite(p.v),
   });
 }
-function mix(a: InkVertex, b: InkVertex, t: number): InkVertex {
-  const n = (x: number, y: number) => x + (y - x) * t;
-  return vertex({
-    x: n(a.x, b.x),
-    y: n(a.y, b.y),
-    u: n(a.u, b.u),
-    v: n(a.v, b.v),
-  });
+// Use one fraction of the original edge for both ink and position. Keep the
+// constructed position so later clips and samples see the same boundary.
+function intersection(
+  a: InkVertex,
+  b: InkVertex,
+  axis: "x" | "y",
+  edge: number,
+): InkVertex {
+  const k = axis === "x" ? 0 : 1;
+  const [n, d] = fraction(edge);
+  const start = coordinates(a),
+    end = coordinates(b);
+  const left = (end[k] * d - n * end[2]) * start[2];
+  const right = (n * start[2] - start[k] * d) * end[2];
+  const total = left + right;
+  const blend = (p: { x: number; y: number }, q: { x: number; y: number }) =>
+    linearCombination(undefined, p, [left, total], q, [right, total]);
+  const uv = blend({ x: a.u, y: a.v }, { x: b.u, y: b.v });
+  return Object.freeze({ ...blend(a, b), u: uv.x, v: uv.y });
 }
 // [LAW:locality-or-seam] Clip positions and their artwork coordinates together.
 function clip(
@@ -117,18 +131,16 @@ function clip(
 ) {
   const out: InkVertex[] = [];
   if (!poly.length) return out;
+  const wall = { x: edge, y: edge };
   let a = poly[poly.length - 1]!;
   for (const b of poly) {
-    const da = sign * (a[axis] - edge),
-      db = sign * (b[axis] - edge);
-    if (da < 0 !== db < 0) out.push(mix(a, b, da / (da - db)));
+    const da = sign * order(axis, a, wall),
+      db = sign * order(axis, b, wall);
+    if (da * db < 0) out.push(intersection(a, b, axis, edge));
     if (db >= 0) out.push(b);
     a = b;
   }
   return out;
-}
-function cross(a: InkVertex, b: InkVertex, c: InkVertex) {
-  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 function clipped(
   patch: FontPatch,
@@ -153,7 +165,7 @@ function clipped(
     const a = poly[0]!,
       b = poly[i]!,
       c = poly[i + 1]!;
-    if (cross(a, b, c))
+    if (turn(a, b, c))
       out.push(
         Object.freeze({
           artwork: patch.artwork,
@@ -227,6 +239,7 @@ export function fitCells(
     throw RangeError("semantic spans must cover the text");
   const direction = grid.direction ?? "left-to-right";
   const shaped = font.shape(text, clusters, direction);
+  if ("then" in shaped && typeof shaped.then === "function") completed(shaped);
   const requestedFont = shaped.requestedFont,
     ascent = finite(shaped.ascent),
     descent = finite(shaped.descent);
@@ -237,19 +250,25 @@ export function fitCells(
     const { start, end, font: face, advance, patches } = g;
     if (byStart.has(start) || !Number.isFinite(advance) || advance < 0)
       throw RangeError("invalid shaped cluster");
+    const owned: FontPatch[] = [];
+    const length = patches.length;
+    for (let index = 0; index < length; index++) {
+      const { artwork, vertices } = patches[index]!;
+      owned.push({
+        artwork,
+        vertices: [
+          vertex(vertices[0]),
+          vertex(vertices[1]),
+          vertex(vertices[2]),
+        ],
+      });
+    }
     byStart.set(start, {
       start,
       end,
       font: face,
       advance,
-      patches: patches.map((p) => ({
-        artwork: p.artwork,
-        vertices: [
-          vertex(p.vertices[0]),
-          vertex(p.vertices[1]),
-          vertex(p.vertices[2]),
-        ],
-      })),
+      patches: owned,
     });
   }
   let column = 0,
@@ -333,18 +352,30 @@ export function fitCells(
   });
 }
 
+function determinant(a: Triple, b: Triple, c: Triple) {
+  const [x, y, z] = cross(a, b);
+  return x * c[0] + y * c[1] + z * c[2];
+}
+
 /** Interpolate the artwork coordinates of a particular triangle, including its edges. */
 export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
-  finite(x);
-  finite(y);
-  const [a, b, c] = patch.vertices,
-    p = { x, y, u: 0, v: 0 },
-    d = cross(a, b, c);
-  if (!d) return undefined;
-  const u = cross(p, b, c) / d,
-    v = cross(a, p, c) / d,
-    w = cross(a, b, p) / d;
-  if (u < 0 || v < 0 || w < 0) return undefined;
+  const [a, b, c] = patch.vertices;
+  const point = { x: finite(x), y: finite(y) };
+  const A = coordinates(a),
+    B = coordinates(b),
+    C = coordinates(c),
+    P = coordinates(point);
+  const total = determinant(A, B, C) * P[2];
+  if (!total) return undefined;
+  const weights = [
+    determinant(P, B, C) * A[2],
+    determinant(A, P, C) * B[2],
+    determinant(A, B, P) * C[2],
+  ] as const;
+  if (weights.some((w) => (total < 0n ? w > 0n : w < 0n))) return undefined;
+  const [u, v, w] = weights.map((value) =>
+    total < 0n ? ratio(-value, -total) : ratio(value, total),
+  ) as [number, number, number];
   return Object.freeze({
     artwork: patch.artwork,
     u: u * a.u + v * b.u + w * c.u,
@@ -364,7 +395,9 @@ export function cellSourcesAt(
   const sources: TextSpan[] = [];
   for (const cluster of layout.clusters) {
     const b = cluster.bounds;
-    if (!b || x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height)
+    // Compare extents using the same subtraction that measured them. Adding
+    // a rounded width back to its origin can exclude the actual endpoint.
+    if (!b || x < b.x || x - b.x > b.width || y < b.y || y - b.y > b.height)
       continue;
     if (cluster.patches.some((p) => sampleInkPatch(p, x, y)))
       sources.push(
