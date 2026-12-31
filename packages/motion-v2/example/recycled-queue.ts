@@ -63,7 +63,7 @@ const region = new Region(material, [
     { frame: material, x: -1, y: 1 },
   ],
 ]);
-function slot() {
+function slot(text = true) {
   const view = Symbol("paint slot");
   const face: Face<typeof material> = {
     representation: material,
@@ -81,7 +81,10 @@ function slot() {
   const surface = pictureSurface<typeof view, typeof material, typeof scope>(
     view,
   );
+  let ink: Readonly<{ key: string; name: string | undefined }> | undefined;
   function paint(target: ActionRef<typeof scope>) {
+    const presentation = host.presentation(target);
+    check(presentation, "live presentation");
     const action: DisplayedAction<typeof scope> = {
       activate(w, e) {
         return activate(w, target, "pointer", e);
@@ -111,13 +114,27 @@ function slot() {
       ],
     );
     check(surface.complete(surface.submit(image)), "paint completed");
+    ink = Object.freeze({
+      key: presentation.key,
+      name: text ? presentation.name : undefined,
+    });
   }
   function pick() {
     const hit = surface.pick({ x: 100, y: 100 });
     check(hit.kind === "surface" && hit.action, "displayed action");
     return { point: hit.hit, action: hit.action };
   }
-  return { view, surface, paint, pick };
+  return {
+    view,
+    surface,
+    paint,
+    pick,
+    ink: () => ink,
+    dispose() {
+      surface.dispose();
+      ink = undefined;
+    },
+  };
 }
 const pointers = gestures<typeof material>();
 function press(s: ReturnType<typeof slot>) {
@@ -131,18 +148,24 @@ function press(s: ReturnType<typeof slot>) {
 }
 
 const queue = Array.from({ length: 200 }, (_, n) => install(String(n), n));
-const slots = Array.from({ length: 5 }, slot);
+const slots = Array.from({ length: 5 }, () => slot());
 function scroll(start: number) {
   slots.forEach((s, i) => s.paint(queue[start + i]!));
 }
 scroll(0);
 const originalPrint = slots[1]!.surface.read()!;
+const originalInk = slots[1]!.ink()!;
 const held = press(slots[1]!);
 check(live.size === 200 && slots.length === 5, "initial registrations");
 scroll(100);
 retire(queue[1]!);
 queue[1] = install("1", 201);
 scroll(0);
+check(
+  slots[1]!.ink()?.key === originalInk.key &&
+    slots[1]!.ink()?.name === originalInk.name,
+  "same key and wording at the same bounds",
+);
 check(
   held()?.kind === "refused" &&
     !counts.has(1) &&
@@ -171,9 +194,10 @@ check(
 // Swatches have no text or scroll. A press follows the live swatch across reordering.
 const red = install("red", 300),
   blue = install("blue", 301);
-const swatches = [slot(), slot()];
+const swatches = [slot(false), slot(false)];
 swatches[0]!.paint(red);
 swatches[1]!.paint(blue);
+check(swatches[0]!.ink()?.name === undefined, "unlabelled swatches");
 const redPress = press(swatches[0]!);
 swatches[0]!.paint(blue);
 swatches[1]!.paint(red);
@@ -195,11 +219,11 @@ check(
   press(swatches[1]!)()?.kind === "completed" && counts.get(302) === 1,
   "new swatch",
 );
-for (const s of [...slots, ...swatches]) s.surface.dispose();
+for (const s of [...slots, ...swatches]) s.dispose();
 for (const ref of [...live]) retire(ref);
 check(
   Number(live.size) === 0 &&
-    slots.every((s) => !s.surface.read()) &&
+    slots.every((s) => !s.surface.read() && !s.ink()) &&
     originalPrint.layers.length === 1,
   "retained ink survives disposal without live registrations",
 );
