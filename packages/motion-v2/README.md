@@ -1129,6 +1129,23 @@ original normal irradiance and signed cosine to `reflectAt`, which applies
 the projection once. `example/incident-light.ts` turns a meter to isolate
 each end of a strip and repeats the readings with packed storage.
 
+## Mask the ends of a strip independently
+
+The [shutter](example/shutter.ts) tests each path's emission cone and
+checks the segment between its aperture and the receiver for opaque material.
+A parallel path has no aperture. For a square work area centred on the
+receiver, `rayToSquare(at, towardSource, halfWidth)` locates the upstream
+boundary along the original bearing. Give the half-width in metres and
+keep the original irradiance of the parallel path.
+
+The [strip meter](example/strip-meter.ts) receives 4.096 W/m² through an
+open shutter. Covering either end gives 2.048 W/m². The alignment gauge
+identifies which aperture still reaches it without needing the meter's
+surface normal. An obstruction behind the meter leaves both ends visible.
+Apply `sumIrradiance` to the projected contributions in one band.
+It preserves small contributions alongside a bright one when the
+provider changes the order of its rows.
+
 ## Trigger a lamp from a solved contact
 
 In [the pulse example](example/rapier-pulse-light.ts) a sliding lamp strikes

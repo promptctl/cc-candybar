@@ -9,6 +9,7 @@ import {
   radialField,
   reflectAt,
   sampleField,
+  sumIrradiance,
   type Aperture,
   type Bearing,
   type IncidentLight,
@@ -80,16 +81,16 @@ refuses(() => projectIrradiance({ unit: "W/m²", value: -1 }, -1));
 
 // A bare meter and a coated face both receive the original normal irradiance.
 function meter(reading: IncidentLight, normal: Bearing) {
-  let sum = 0;
+  const terms = [];
   for (const path of reading.paths) {
     check(path.normal.unit === "W/m²", "beam units");
     const cosine = bearingCosine(normal, path.towardSource);
     const incident = projectIrradiance(path.normal, cosine);
     check(incident.unit === "W/m²", "face units");
     near(reflectAt(path.normal, cosine, 1.5).incident.value, incident.value);
-    sum += incident.value;
+    terms.push(incident);
   }
-  return sum;
+  return sumIrradiance(terms).value;
 }
 
 function from(reading: IncidentLight, id: symbol) {
