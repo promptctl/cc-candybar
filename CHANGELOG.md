@@ -1,3 +1,9 @@
+## [1.439.0](https://github.com/promptctl/cc-candybar/compare/v1.438.0...v1.439.0) (2026-12-31)
+
+### Features
+
+* **motion:** measure finite beam paths through placed material ([#1430](https://github.com/promptctl/cc-candybar/issues/1430)) ([bfd7dff](https://github.com/promptctl/cc-candybar/commit/bfd7dffecb9a5831a02cc035663d882209972dd8))
+
 ## [1.438.0](https://github.com/promptctl/cc-candybar/compare/v1.437.0...v1.438.0) (2026-12-31)
 
 ### Features
