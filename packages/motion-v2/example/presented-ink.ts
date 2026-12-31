@@ -231,7 +231,9 @@ check(refused && retryDraws.join() === "2", "retry failed host schedule");
 retry.dispose();
 
 const discarded: number[] = [];
-const closing = retained<symbol, number, number>((n) => discarded.push(n));
+const closing = retained<symbol, number, number>((n) => {
+  discarded.push(n);
+});
 const closingKey = Symbol();
 closing.get(closingKey, 1, () => 1);
 let closed = false;

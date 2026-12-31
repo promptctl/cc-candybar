@@ -53,7 +53,9 @@ function intersection(a: Extent, b: Extent): Extent | undefined {
     top = Math.max(a.top, b.top);
   const right = Math.min(a.right, b.right),
     bottom = Math.min(a.bottom, b.bottom);
-  if (left < right && top < bottom) return { left, top, right, bottom };
+  return left < right && top < bottom
+    ? { left, top, right, bottom }
+    : undefined;
 }
 
 function changed(before: readonly Placement[], after: readonly Placement[]) {
@@ -87,7 +89,7 @@ function changed(before: readonly Placement[], after: readonly Placement[]) {
     if (a) include(a);
     if (b) include(b);
   }
-  if (left < right) return { left, top, right, bottom };
+  return left < right ? { left, top, right, bottom } : undefined;
 }
 
 function size(width: number, height: number) {

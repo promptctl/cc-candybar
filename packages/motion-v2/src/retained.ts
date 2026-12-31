@@ -1,3 +1,5 @@
+import { completed } from "./operation.js";
+
 /** Retain work by source identity and the revision of its actual inputs.
  * Each key owns its resource. A revision may reuse it in place or supply a
  * replacement before the previous resource is released. */
@@ -8,10 +10,14 @@ export interface Retained<K extends symbol, Revision, Value> {
 }
 
 export function retained<K extends symbol, Revision, Value>(
-  release: (value: Value) => void,
+  release: (value: Value) => undefined,
 ): Retained<K, Revision, Value> {
   const entries = new Map<K, { revision: Revision; value: Value }>();
   let live = true;
+  // [LAW:single-enforcer] Synchronous release completion is enforced at one boundary.
+  function releaseValue(value: Value) {
+    completed(release(value));
+  }
   // Detach the whole selection before a disposer can change the cache.
   function removeExcept(wanted: ReadonlySet<K>) {
     const removed: Value[] = [];
@@ -23,7 +29,7 @@ export function retained<K extends symbol, Revision, Value>(
     const errors: unknown[] = [];
     for (const value of removed) {
       try {
-        release(value);
+        releaseValue(value);
       } catch (error) {
         errors.push(error);
       }
@@ -40,13 +46,14 @@ export function retained<K extends symbol, Revision, Value>(
         return previous.value;
       const value = create();
       if (!live) {
-        release(value);
+        releaseValue(value);
         throw Error("retained resources disposed");
       }
       const current = entries.get(key);
       const replacement = { revision, value };
       entries.set(key, replacement);
-      if (current && !Object.is(current.value, value)) release(current.value);
+      if (current && !Object.is(current.value, value))
+        releaseValue(current.value);
       // Reentrant cleanup can retire or replace the just-created upload.
       if (entries.get(key) !== replacement)
         throw Error("retained resource superseded");

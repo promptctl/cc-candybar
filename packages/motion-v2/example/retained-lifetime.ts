@@ -109,9 +109,92 @@ for (const close of [true, false]) {
 
 // An author can revise a texture without changing the device handle.
 const updated = new Uint8Array([1]);
-const cache = retained<symbol, number, Uint8Array>((handle) => handle.fill(0));
+const cache = retained<symbol, number, Uint8Array>((handle) => {
+  handle.fill(0);
+});
 cache.get(id, 1, () => updated);
 const same = cache.get(id, 2, () => updated.fill(2));
 check(same[0] === 2, "the replacement is still the current handle");
 cache.dispose();
 check(updated[0] === 0, "the last reference releases the handle");
+
+// Synchronous release is enforced at both the type and JavaScript boundaries.
+retained<symbol, number, string>(
+  // @ts-expect-error Retained resource cleanup must complete synchronously.
+  async (value) => {
+    await Promise.resolve(value);
+    throw Error("cleanup");
+  },
+);
+for (const close of [true, false]) {
+  const released: number[] = [];
+  const asyncRelease = async (n: number) => {
+    released.push(n);
+    if (n === 1) {
+      await Promise.resolve(n);
+      throw Error("async cleanup failed");
+    }
+  };
+  const asyncCache = retained<symbol, number, number>(
+    asyncRelease as unknown as (value: number) => undefined,
+  );
+  asyncCache.get(Symbol(), 1, () => 1);
+  asyncCache.get(Symbol(), 1, () => 2);
+  let reported: unknown;
+  try {
+    if (close) asyncCache.dispose();
+    else asyncCache.keep([]);
+  } catch (error) {
+    reported = error;
+  }
+  check(
+    reported instanceof AggregateError &&
+      reported.errors.length === 2 &&
+      reported.errors.every((e) => e instanceof TypeError) &&
+      released.join() === "1,2",
+    "async disposer must reject synchronously and still release peers",
+  );
+  asyncCache.dispose();
+  check(released.length === 2, "retried an async release");
+}
+{
+  const released: number[] = [];
+  const mixed = retained<symbol, number, number>(((n: number) => {
+    released.push(n);
+    if (n === 1)
+      return Promise.resolve(n).then(() => {
+        throw Error("async peer cleanup failed");
+      });
+    return undefined;
+  }) as unknown as (value: number) => undefined);
+  mixed.get(Symbol(), 1, () => 1);
+  mixed.get(Symbol(), 1, () => 2);
+  let reported: unknown;
+  try {
+    mixed.dispose();
+  } catch (error) {
+    reported = error;
+  }
+  check(
+    reported instanceof TypeError && released.join() === "1,2",
+    "single async disposer must throw TypeError and still release synchronous peer",
+  );
+}
+{
+  const key = Symbol();
+  const asyncReplace = retained<symbol, number, number>((async (n: number) => {
+    await Promise.resolve(n);
+    throw Error("async replace cleanup failed");
+  }) as unknown as (value: number) => undefined);
+  asyncReplace.get(key, 1, () => 1);
+  let reported: unknown;
+  try {
+    asyncReplace.get(key, 2, () => 2);
+  } catch (error) {
+    reported = error;
+  }
+  check(
+    reported instanceof TypeError,
+    "async replacement release must throw TypeError",
+  );
+}
