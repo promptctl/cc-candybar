@@ -4,15 +4,22 @@
     {
       "version": "pr-1419",
       "ref": "refs/pull/1419/merge",
-      "sha": "66ad21b5d83fa577e50d5363de3c571be4f918bf",
-      "timestamp": "2026-12-31T01:16:42.002Z",
+      "sha": "3a5b475ef7a8b65e0eb2945430e228eb83cb278a",
+      "timestamp": "2026-12-31T01:25:36.007Z",
       "commits": [
         {
-          "sha": "66ad21b5d83fa577e50d5363de3c571be4f918bf",
+          "sha": "3a5b475ef7a8b65e0eb2945430e228eb83cb278a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T18:13:29-07:00",
-          "message": "Merge 448f6c9fde1c3afe5033ff7c44ef7e2dd84c6957 into d38b68fe6fa718b46f56f7adc212b6be0d5f14be\n"
+          "timestamp": "2026-12-31T01:22:32Z",
+          "message": "Merge 1e820c27988d97c372a653f5784c99209109404e into d38b68fe6fa718b46f56f7adc212b6be0d5f14be\n"
+        },
+        {
+          "sha": "1e820c27988d97c372a653f5784c99209109404e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T18:20:59-07:00",
+          "message": "Repair one reserved goal and account for time before glazing\n"
         },
         {
           "sha": "448f6c9fde1c3afe5033ff7c44ef7e2dd84c6957",
