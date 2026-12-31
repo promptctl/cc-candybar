@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1428",
+      "ref": "refs/pull/1428/merge",
+      "sha": "1d5f77ccda605e4953ea85a3e76ad2ce9d12ea11",
+      "timestamp": "2026-12-31T05:42:52.596Z",
+      "commits": [
+        {
+          "sha": "1d5f77ccda605e4953ea85a3e76ad2ce9d12ea11",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:39:24-07:00",
+          "message": "Merge 341c151d4fbf1a8631da144d95a170cef463bab0 into b9fa567e9c9215179a689115932cd5befb91ae5b\n"
+        },
+        {
+          "sha": "341c151d4fbf1a8631da144d95a170cef463bab0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:36:27-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-glow\n"
+        },
+        {
+          "sha": "34f5f4ec946cd43baeab5b8aafbf1195a39b5b20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:36:11-07:00",
+          "message": "Capture a linear glow profile only when its paint changes\n"
+        },
+        {
+          "sha": "136d28b5eb4c4fe0ecc476ecd21c212ed8856058",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:31:30-07:00",
+          "message": "Share point incidence while leaving projection with each receiver\n"
+        },
+        {
+          "sha": "8e0d625813def52e5bbd115486aa7d77177db588",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:30:08-07:00",
+          "message": "Separate a tip’s visible glow from the light measured at a coated card\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1427",
       "ref": "refs/pull/1427/merge",
       "sha": "5c56c1fd7ecc58f9e1c67e033e92c9c1ef8afd4a",
