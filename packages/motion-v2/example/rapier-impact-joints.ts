@@ -342,6 +342,57 @@ for (const declaration of [
   result(w.dispose());
 }
 
+// Capture reads a supplied coordinate once, then checks the material mark
+// against that snapshot. A changed projection must not retain the mark.
+for (const projection of ["stable", "recycled", "changed"] as const) {
+  const { w, state, port, read, a, b, key } = setup(1);
+  const declared = plateFrame(pane, 1).on(a, at(1.5, 1));
+  let reads = 0;
+  const supplied =
+    projection === "changed"
+      ? { ...declared, x: declared.x + 0.25 }
+      : {
+          ...declared,
+          get x() {
+            reads++;
+            return declared.x + (projection === "recycled" && reads > 1 ? 1 : 0);
+          },
+        };
+  result(
+    w.set(state, {
+      kind: "pin",
+      key,
+      contacts: false,
+      a: supplied,
+      b: { frame: { local: b }, x: -4, y: 0 },
+    }),
+  );
+  check(projection === "changed" || reads === 1, "read the provider once");
+  const pin = read().connection(key)!;
+  const simple = fracturePlate(pane, at(1, 1));
+  check(!!simple, "simple split");
+  const split = onCarrier(a, simple);
+  result(
+    w.edit((d) => d.submit(port, "break", separating(split), captureLoad)),
+  );
+  const attempt = w.time.elapse(ms(13));
+  if (projection === "changed") {
+    check(!attempt.accepted, "a changed projection loses its material mark");
+    result(w.set(state, { kind: "release", id: pin.id }));
+    result(w.time.elapse(ms(0)));
+  } else {
+    result(attempt);
+    const owner = simple.parts.find(
+      ({ region }) => locate(region, at(1.5, 1)) === "material",
+    )!;
+    check(
+      read().connection(key)?.a.frame.local === read().member(split.key(owner.id)),
+      "the captured material mark follows its owner",
+    );
+  }
+  result(w.dispose());
+}
+
 // A fixed joint cannot be silently converted into a pin or discarded.
 {
   const { w, state, port, read, a, b, key } = setup(1);
