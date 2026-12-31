@@ -8,6 +8,7 @@ import {
   fitCells,
   installAction,
   livePlacement,
+  sampleInkPatch,
   whole,
   type CellGrid,
   type FitItem,
@@ -149,6 +150,50 @@ try {
   nowrapFailed = true;
 }
 check(nowrapFailed, "unwrapped constraint");
+
+// One shaped glyph can cover two logical sources. In RTL, the first source
+// occupies the right cell and samples the right half of the shared artwork.
+const ligature: TerminalFont = {
+  shape: () => ({
+    requestedFont: "ligature",
+    ascent: 10,
+    descent: 2,
+    clusters: [
+      {
+        start: 0,
+        end: 2,
+        font: "ligature",
+        advance: 16,
+        patches: [
+          {
+            artwork: "fi",
+            vertices: [
+              { x: 0, y: -9, u: 0, v: 0 },
+              { x: 16, y: -9, u: 1, v: 0 },
+              { x: 0, y: 2, u: 0, v: 1 },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
+};
+const joined = fitCells(
+  "fi",
+  [
+    { start: 0, end: 1, action: spans[2]!.action },
+    { start: 1, end: 2, action: spans[3]!.action },
+  ],
+  { ...grid, direction: "right-to-left" },
+  ligature,
+);
+const rightPatch = joined.clusters[0]!.patches[0]!;
+check(
+  joined.clusters[0]!.column === 5 &&
+    joined.clusters[1]!.column === 4 &&
+    (sampleInkPatch(rightPatch, 40.5, 3.5)?.u ?? 0) > 0.5,
+  "RTL ligature retains artwork coordinates",
+);
 
 // Command lifetime is independent of the previously captured ink.
 const [command] = result(
