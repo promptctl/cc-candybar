@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "93169e4b5337725549bebe8c571165c454739575",
+      "timestamp": "2026-12-31T05:47:38.619Z",
+      "commits": [
+        {
+          "sha": "93169e4b5337725549bebe8c571165c454739575",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:43:47-07:00",
+          "message": "feat(motion): composite clipped linear ink in declared order (#1427)\n\n* feat(motion): composite clipped linear ink in declared order\n\n* refactor(motion): read linear samples without freezing each layer\n\n* refactor(motion): share linear sample validation\n\n* test(motion): sample a clipped diagonal at fractional scale"
+        }
+      ]
+    },
+    {
       "version": "pr-1428",
       "ref": "refs/pull/1428/merge",
       "sha": "1d5f77ccda605e4953ea85a3e76ad2ce9d12ea11",
@@ -41,85 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:30:08-07:00",
           "message": "Separate a tip’s visible glow from the light measured at a coated card\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1427",
-      "ref": "refs/pull/1427/merge",
-      "sha": "5c56c1fd7ecc58f9e1c67e033e92c9c1ef8afd4a",
-      "timestamp": "2026-12-31T05:40:15.927Z",
-      "commits": [
-        {
-          "sha": "5c56c1fd7ecc58f9e1c67e033e92c9c1ef8afd4a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:36:37Z",
-          "message": "Merge 1d78747d9ab4046474e9ff6b38799962a245ce88 into b9fa567e9c9215179a689115932cd5befb91ae5b\n"
-        },
-        {
-          "sha": "1d78747d9ab4046474e9ff6b38799962a245ce88",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:36:24-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-composite\n"
-        },
-        {
-          "sha": "25743e88edff9dd9d8cfa14617975460a86f31b7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:29:55-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-composite\n"
-        },
-        {
-          "sha": "f6834d17aa322f52baecaf45264d7ba623076858",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:21:00-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-composite\n"
-        },
-        {
-          "sha": "cf911c3d0f6ba743384daf5a50b80c7596a514fd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:12:03-07:00",
-          "message": "test(motion): sample a clipped diagonal at fractional scale\n"
-        },
-        {
-          "sha": "80f7ec879b6faf7712ef686f81f00a7c119cab67",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:08:47-07:00",
-          "message": "refactor(motion): share linear sample validation\n"
-        },
-        {
-          "sha": "7c4f3c3c102629a49915433456efec936496cd48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:06:30-07:00",
-          "message": "refactor(motion): read linear samples without freezing each layer\n"
-        },
-        {
-          "sha": "340449a3a505a1a6f5416ae4f0aa02fc69fddd58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:05:55-07:00",
-          "message": "feat(motion): composite clipped linear ink in declared order\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b9fa567e9c9215179a689115932cd5befb91ae5b",
-      "timestamp": "2026-12-31T05:35:46.952Z",
-      "commits": [
-        {
-          "sha": "b9fa567e9c9215179a689115932cd5befb91ae5b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T05:30:42Z",
-          "message": "chore(release): set `package.json` to 1.435.0\n\n## [1.435.0](https://github.com/promptctl/cc-candybar/compare/v1.434.0...v1.435.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure one light pulse at an accepted impact ([#1426](https://github.com/promptctl/cc-candybar/issues/1426)) ([d3c735a](https://github.com/promptctl/cc-candybar/commit/d3c735ad4f7c8a63e2a2fdca394e7c8149903938))\n"
         }
       ]
     },
