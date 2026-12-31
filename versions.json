@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "31b5dba97704d87dbd1e0325bb01618c34a2f8a0",
+      "timestamp": "2026-12-31T13:13:21.728Z",
+      "commits": [
+        {
+          "sha": "31b5dba97704d87dbd1e0325bb01618c34a2f8a0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:09:50-07:00",
+          "message": "docs(motion): index the Impact Lab tranche and capability order (#1447)"
+        }
+      ]
+    },
+    {
       "version": "pr-1448",
       "ref": "refs/pull/1448/merge",
       "sha": "e87a4e4f3f166363df85b99de91ef12888d0cc7c",
@@ -48,35 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:50:49-07:00",
           "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1447",
-      "ref": "refs/pull/1447/merge",
-      "sha": "2430c792c36e120ef62e9811027ad0630a96afa9",
-      "timestamp": "2026-12-31T13:05:57.567Z",
-      "commits": [
-        {
-          "sha": "2430c792c36e120ef62e9811027ad0630a96afa9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T13:01:41Z",
-          "message": "Merge 25ae754ae54ae67f0e818de75fa61f877fb2f737 into 5fcf24c96a020322b935da37dee59b8818d0783f\n"
-        },
-        {
-          "sha": "25ae754ae54ae67f0e818de75fa61f877fb2f737",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:01:38-07:00",
-          "message": "Merge branch 'main' into docs/impact-lab-index-81wd"
-        },
-        {
-          "sha": "910130a3cb3a90498888973d60b540cc6dbeff06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:55:48-07:00",
-          "message": "docs(motion): index the Impact Lab tranche and capability order"
         }
       ]
     },
@@ -148,21 +134,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:40:19-07:00",
           "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5fcf24c96a020322b935da37dee59b8818d0783f",
-      "timestamp": "2026-12-31T13:00:38.807Z",
-      "commits": [
-        {
-          "sha": "5fcf24c96a020322b935da37dee59b8818d0783f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T12:57:01Z",
-          "message": "chore(release): set `package.json` to 1.450.0\n\n## [1.450.0](https://github.com/promptctl/cc-candybar/compare/v1.449.3...v1.450.0) (2026-12-31)\n\n### Features\n\n* **motion-v2:** preview fractures from local strikes ([#1444](https://github.com/promptctl/cc-candybar/issues/1444)) ([6f7ddb9](https://github.com/promptctl/cc-candybar/commit/6f7ddb9c14ff66a66f30e210d8548e715cea192a))\n"
         }
       ]
     },
