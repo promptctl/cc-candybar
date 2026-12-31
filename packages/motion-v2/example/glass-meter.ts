@@ -32,9 +32,35 @@ function check(ok: unknown, reason: string): asserts ok {
 
 const half = Math.LN2 / 0.01;
 const rates = { [clear]: 0, [amber]: half, [blue]: 2 * half };
-const tint = captureBands(recordRows(rates));
+class Glass {
+  get [clear]() {
+    return 0;
+  }
+  get [amber]() {
+    return half;
+  }
+  get [blue]() {
+    return 2 * half;
+  }
+}
+const tint = captureBands(recordRows(new Glass()));
+const decorated = {
+  ...rates,
+  get paint(): never {
+    throw Error("coating read a display property");
+  },
+};
+const printed = captureBands(recordRows(decorated));
+// A provider may enumerate the same bands in a different order from storage.
+const storage = Object.assign([blue, clear, amber] as const, {
+  *[Symbol.iterator]() {
+    yield clear;
+    yield amber;
+    yield blue;
+  },
+});
 const darker = captureBands(
-  packedRows([blue, clear, amber], {
+  packedRows(storage, {
     [clear]: 0,
     [amber]: 2 * half,
     [blue]: 4 * half,
@@ -144,7 +170,7 @@ for (const placed of [pose, { x: 2 ** 56, y: 2 ** 56, angle: 0.3 }]) {
       closeTo(hit.distance.value, 0.01, 1e-14);
     }
     expect(
-      gauge(light, [place(right, placed, tint), place(left, placed, tint)]),
+      gauge(light, [place(right, placed, printed), place(left, placed, tint)]),
       [8, 2, 0.5],
       ...(reverse ? [b, a] : [a, b]),
     );

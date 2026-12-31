@@ -10,12 +10,23 @@ export interface BandRows {
   absorption(band: Band): Quantity<"1/m">;
 }
 export function recordRows(values: Rates): BandRows {
-  const copy = { ...values };
+  const copy = {
+    [clear]: values[clear],
+    [amber]: values[amber],
+    [blue]: values[blue],
+  };
   return { absorption: (band) => ({ unit: "1/m", value: copy[band] }) };
 }
 export function packedRows(order: readonly Band[], values: Rates): BandRows {
-  const slots = new Map(order.map((band, i) => [band, i]));
-  const numbers = Float64Array.from(order, (band) => values[band]);
+  const slots = new Map<Band, number>();
+  const numbers = new Float64Array(order.length);
+  for (let i = 0; i < numbers.length; i++) {
+    const band = order[i];
+    if (band === undefined || slots.has(band))
+      throw RangeError("expected distinct packed bands");
+    slots.set(band, i);
+    numbers[i] = values[band];
+  }
   const row = { unit: "1/m" as const, value: 0 };
   return {
     absorption(band) {
