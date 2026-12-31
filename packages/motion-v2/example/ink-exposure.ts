@@ -86,11 +86,10 @@ export function projectPrint(
     focalLength: px(16),
   });
   const { x, y } = reading.mark.at;
-  const origin = camera.project([x, y, 1])!;
+  const origin = camera.project([x, y, 1]);
   return {
     ...expose(reading.scene, stops),
-    x: origin.x,
-    y: origin.y,
+    origin: origin ? { x: origin.x, y: origin.y } : null,
     width: width.value,
     height: height.value,
     scale,

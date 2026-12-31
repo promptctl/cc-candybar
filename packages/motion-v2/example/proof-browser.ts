@@ -39,8 +39,11 @@ function paint(
   opacity = 1,
 ) {
   const { width, height, scale, clipRight, mapped } = projection;
-  const x0 = Math.round(projection.x) - (side * scale) / 2,
-    y0 = Math.round(projection.y) - (side * scale) / 2;
+  const { origin } = projection;
+  const offset = origin && {
+    x: Math.round(origin.x) - (side * scale) / 2,
+    y: Math.round(origin.y) - (side * scale) / 2,
+  };
   const ground = straightInk(background, 1),
     ink = straightInk(mapped, opacity);
   context.canvas.width = width;
@@ -48,12 +51,13 @@ function paint(
   const image = context.createImageData(width, height);
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
-      const u = Math.floor((x - x0) / scale),
-        v = Math.floor((y - y0) / scale);
-      const coverage =
-        u >= 0 && v >= 0 && u < side && v < side
-          ? pixels[v * side + u]! / 255
-          : 0;
+      let coverage = 0;
+      if (offset) {
+        const u = Math.floor((x - offset.x) / scale),
+          v = Math.floor((y - offset.y) / scale);
+        if (u >= 0 && v >= 0 && u < side && v < side)
+          coverage = pixels[v * side + u]! / 255;
+      }
       const composed = compositeInk(ground, [
         { ink, coverage, inside: x < clipRight },
       ]);
@@ -62,9 +66,13 @@ function paint(
     }
   context.putImageData(image, 0, 0);
   return (index: number) => {
-    const x = x0 + (index % side) * scale;
-    const y = y0 + Math.floor(index / side) * scale;
-    return Array.from(context.getImageData(x, y, 1, 1).data);
+    // No ink in the viewport. Probe the cleared surface instead.
+    const x = offset ? offset.x + (index % side) * scale : width / 2;
+    const y = offset ? offset.y + Math.floor(index / side) * scale : height / 2;
+    // The first integer sample in the tile is at or above its lower edge.
+    return Array.from(
+      context.getImageData(Math.ceil(x), Math.ceil(y), 1, 1).data,
+    );
   };
 }
 
@@ -120,7 +128,7 @@ export function checkProof(font: TerminalFont, { left, right }: Projections) {
     right.map((view) => covers(b, view)),
   ];
   const edges = [black, white].map((ground) => {
-    const read = paint(a, held.ink, left[1]!, ground, 0.5);
+    const read = paint(a, held.ink, left[5]!, ground, 0.5);
     return { edge: read(edge), counter: read(counter) };
   });
 

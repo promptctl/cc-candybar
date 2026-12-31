@@ -128,33 +128,39 @@ function trial(views: boolean, spectra: () => Iterable<Spectrum>) {
     a.set({ ...dim, clipRight: 20 });
     a.set(dim);
     a.set({ ...dim, pan: 0.25 });
+    a.set({ ...dim, pan: 0.25, scale: 1.25 });
+    a.set({ ...dim, pan: 4 });
     a.set({ ...dim, pan: 0.25, scale: 2 });
     check(
-      left.length === 6 &&
+      left.length === 8 &&
         right.length === 1 &&
         !first.failure &&
         !other.failure &&
-        left[3]!.x === 44 &&
-        left[4]!.x === 40 &&
-        left[5]!.x === 80,
+        left[3]!.origin?.x === 44 &&
+        left[4]!.origin?.x === 40 &&
+        left[5]!.origin?.x === 50 &&
+        left[6]!.origin === null &&
+        left[7]!.origin?.x === 80,
       "independent crop, pan and backing scale",
     );
     first.unsubscribe();
     return () => {
       check(
-        left.length === 6 && right.length === 2 && !other.failure,
+        left.length === 8 && right.length === 2 && !other.failure,
         "detached draw",
       );
       const reattached = a.attach(),
         last = left.at(-1)!;
       check(
         !reattached.failure &&
-          left.length === 7 &&
+          left.length === 9 &&
           last.revision === w.revision &&
           last.tick === w.time.tick.value &&
           last.revision === right[1]!.revision &&
-          Math.abs(last.x - 88) < 1e-4 &&
-          Math.abs(right[1]!.x - 48) < 1e-4,
+          last.origin &&
+          right[1]!.origin &&
+          Math.abs(last.origin.x - 88) < 1e-4 &&
+          Math.abs(right[1]!.origin.x - 48) < 1e-4,
         "reattachment",
       );
       reattached.unsubscribe();
