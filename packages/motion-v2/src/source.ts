@@ -1,11 +1,13 @@
-import type { Point } from "./description.js";
+import { inUnit, type Point, type Quantity } from "./description.js";
 import {
   components,
   insideCone,
-  insideRadius,
+  fraction,
+  projection,
   rootRatio,
   squaredLength,
 } from "./binary.js";
+import { coordinates, displacement, linearCombination } from "./planar.js";
 import {
   capturePhysicalPoint,
   captureWorldPoint,
@@ -90,6 +92,24 @@ export function cone(
   return directionalDomain(source, minimumCosine).contains;
 }
 
+/** Locate a point a measured distance along a world bearing. */
+export function pointAlongBearing(
+  origin: Point<"world">,
+  direction: Bearing,
+  distance: Quantity<"m">,
+): Point<"world"> {
+  const start = captureWorldPoint(origin);
+  const [x, y] = readBearing(direction);
+  const length = inUnit("m", distance);
+  if (length < 0) throw RangeError("expected a non-negative distance");
+  const offset = {
+    frame: "world",
+    x: projection(length, 0, x, y),
+    y: projection(0, length, x, y),
+  };
+  return linearCombination("world", start, [1n, 1n], offset, [1n, 1n]);
+}
+
 export function directionalDomain(
   source: DirectionalSource<"world">,
   minimumCosine: number,
@@ -100,16 +120,22 @@ export function directionalDomain(
     throw RangeError("expected a cone cosine between -1 and 1");
   const forward = readBearing(source.forward);
   const [dx, dy] = forward;
-  const inCone = insideCone(at.x, at.y, dx, dy, minimumCosine);
+  const inCone = insideCone(dx, dy, minimumCosine);
+  const origin = coordinates(at);
+  const reach = radius === undefined ? undefined : fraction(radius);
   return {
     forward,
-    contains({ frame, x, y }: Point<"world">) {
-      if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-        throw RangeError("expected a finite world probe");
-      const inReach =
-        radius === undefined ||
-        (radius > 0 && insideRadius(x, y, at.x, at.y, radius));
-      return inReach && inCone(x, y);
+    contains(probe: Point<"world">) {
+      const [x, y, scale] = displacement(
+        origin,
+        coordinates(captureWorldPoint(probe)),
+      );
+      if (
+        reach &&
+        squaredLength(x, y) * reach[1] ** 2n >= (reach[0] * scale) ** 2n
+      )
+        return false;
+      return inCone(x, y);
     },
   };
 }

@@ -197,6 +197,7 @@ export {
   cone,
   directionalSource,
   sameBearingDirection,
+  pointAlongBearing,
   unitBearing,
   type Bearing,
   type DirectionalSource,
