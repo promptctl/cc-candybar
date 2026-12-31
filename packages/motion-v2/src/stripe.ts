@@ -21,30 +21,13 @@ export function stripePhase<F>(
   )
     throw RangeError("expected a finite origin and positive stripe period");
 
-  const originRemainder = typeof start === "number" ? start % value : undefined;
-  const exactOrigin = typeof start === "number" ? fraction(start) : start;
   const [periodTop, periodBottom] = fraction(value);
   return (at) => {
     // [LAW:locality-or-seam] The author chooses the frame for each stripe.
     if (at.frame !== frame) throw RangeError("foreign stripe frame");
-    const x = abscissa(at);
-    // Reduce before subtracting so a distant coordinate cannot erase the
-    // origin's fractional phase.
-    if (typeof x === "number" && originRemainder !== undefined) {
-      const distance = (x % value) - originRemainder;
-      // Inside one period the sign chooses the wrap. At the period itself
-      // rounding could have hidden a remainder on either side.
-      if (Math.abs(distance) < value) {
-        const phase = distance / value;
-        return distance < 0 ? Math.min(lastPhase, 1 + phase) : phase + 0;
-      }
-    }
-    // A projected or material point can lie on the other side of a seam
-    // from its rounded x. Reduce its exact displacement before rounding.
-    const [offset, scale] = subtractRatios(
-      typeof x === "number" ? fraction(x) : x,
-      exactOrigin,
-    );
+    // Reduce the exact displacement before rounding. Subtracting rounded
+    // remainders can move even a plain mark across a colour boundary.
+    const [offset, scale] = subtractRatios(abscissa(at), start);
     const denominator = scale * periodTop;
     const numerator = offset * periodBottom;
     const residue = ((numerator % denominator) + denominator) % denominator;

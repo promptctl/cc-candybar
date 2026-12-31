@@ -62,6 +62,17 @@ check(
 // A second independent tile shares the same world stripe.
 check(global(world(1.25)) === global(world(0.25)), "tile continuity");
 
+// Two tiles meet at a half-band. Identity placement cannot change the ink.
+const tile = materialFrame(at(0, 0), 1);
+const placed = (x: number) => tile.world(at(x, 0), { x: 0, y: 0, angle: 0 });
+for (const origin of [world(0.8), placed(0.8)]) {
+  const band = stripePhase(origin, metre(1));
+  check(
+    band(world(0.3)) < 0.5 && band(world(0.3)) === band(placed(0.3)),
+    "plain and placed marks agree at a colour boundary",
+  );
+}
+
 const stock = materialFrame(at(2 ** 56, 2 ** 56), 1);
 const offset = (x: number) => stock.material(stock.local(x, 0));
 const print = stripePhase(offset(0.25), metre(1));
