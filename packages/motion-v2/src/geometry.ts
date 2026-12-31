@@ -91,7 +91,7 @@ export function captureFace<R extends symbol>(
     throw new RangeError("expected an identified face");
   if (expected !== undefined && representation !== expected)
     throw new RangeError("face belongs to another representation");
-  return { representation, domain, id };
+  return Object.freeze({ representation, domain, id });
 }
 
 export function captureSurfacePoint<R extends symbol>(
@@ -100,7 +100,10 @@ export function captureSurfacePoint<R extends symbol>(
 ): SurfacePoint<R> {
   // A packed cursor can move to another row on the very next lookup.
   const face = captureFace<R>(at.face, expected);
-  return { face, local: capturePoint(face.representation, at.local) };
+  return Object.freeze({
+    face,
+    local: capturePoint(face.representation, at.local),
+  });
 }
 
 // [LAW:one-source-of-truth] Exact coordinates can differ even when their
@@ -117,6 +120,44 @@ export function sameSurfacePoint<A extends symbol, B extends symbol>(
     left.face.id === right.face.id &&
     compare(left.local, right.local) === 0
   );
+}
+
+// [LAW:single-enforcer] Capture each borrowed candidate once so correspondence
+// resolution never depends on list order or re-reading mutable getters.
+export function selectSurfacePoint<R extends symbol>(
+  matches: Matches<SurfacePoint<R>>,
+  choice?: symbol | Face<NoInfer<R>>,
+): SurfacePoint<R> | undefined {
+  const picked =
+    choice === undefined || typeof choice === "symbol"
+      ? choice
+      : captureFace<R>(choice);
+  if (!matches || typeof matches !== "object")
+    throw RangeError("invalid correspondence match");
+  const kind = matches.kind;
+  if (kind === "missing") return undefined;
+  if (kind === "unique") return captureSurfacePoint<R>(matches.value);
+  if (kind !== "shared") throw RangeError("invalid correspondence match");
+  if (picked === undefined) return undefined;
+  const targetId = typeof picked === "symbol" ? picked : picked.id;
+  const targetRep =
+    typeof picked === "symbol" ? undefined : picked.representation;
+  let selected: SurfacePoint<R> | undefined;
+  for (const entry of matches.choices) {
+    const face = captureFace<R>(entry.face);
+    if (
+      face.id !== targetId ||
+      (targetRep !== undefined && face.representation !== targetRep)
+    )
+      continue;
+    const candidate = Object.freeze({
+      face,
+      local: capturePoint(face.representation, entry.local),
+    });
+    if (!selected) selected = candidate;
+    else if (!sameSurfacePoint(selected, candidate)) return undefined;
+  }
+  return selected;
 }
 
 // [LAW:one-source-of-truth] Both queries use the same face coverage and translation.

@@ -12,6 +12,7 @@ import {
   pictureSurface,
   pointVelocity,
   Region,
+  selectSurfacePoint,
   type CellGrid,
   type Face,
   type FitItem,
@@ -21,6 +22,7 @@ import {
   type TextSpan,
 } from "@promptctl/candymotion";
 import { at, front, mark, plate, sheet } from "./plate.js";
+import { support } from "./anchor.js";
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
@@ -430,7 +432,81 @@ for (const [firstMark, secondMark] of [
       pointers.anchor(lineGesture),
     "two distinct local marks on one named face cancel in both orders",
   );
+  // The same canonical selection rule rejects ambiguous choices in support() too.
+  const heldSupport = support(
+    ringPick.hit,
+    { survivors: () => ({ kind: "shared", choices: [firstMark, secondMark] }) },
+    front,
+  );
+  check(
+    !heldSupport.split &&
+      selectSurfacePoint(
+        { kind: "shared", choices: [firstMark, secondMark] },
+        front,
+      ) === undefined,
+    "shared selection rejects ambiguous local marks across all consumers",
+  );
 }
+
+// Same face ID across two representations is ambiguous by symbol alone,
+// and uniquely resolved when the caller supplies the identified Face.
+const sharedFaceId = Symbol("shared face id");
+const faceOnCard: Face<typeof cardFrame> = {
+  representation: cardFrame,
+  domain: "face",
+  id: sharedFaceId,
+};
+const faceOnLine: Face<typeof lineFrame> = {
+  representation: lineFrame,
+  domain: "face",
+  id: sharedFaceId,
+};
+const crossRepChoices = [
+  { face: faceOnCard, local: { frame: cardFrame, x: 0.5, y: 0 } },
+  { face: faceOnLine, local: { frame: lineFrame, x: 6, y: 8 } },
+] as const;
+const bySymbolOnly = pointers.begin(viewRing, 14, ringPick.hit);
+check(bySymbolOnly, "cross-rep symbol capture");
+const crossRepCancelled = pointers.rebind(
+  bySymbolOnly,
+  () => ({ kind: "shared", choices: crossRepChoices }),
+  sharedFaceId,
+);
+check(
+  crossRepCancelled &&
+    "reason" in crossRepCancelled &&
+    crossRepCancelled.reason === "unmapped" &&
+    !crossRepCancelled.click,
+  "symbol alone cancels when two representations share a face id",
+);
+let activeSideFace: Face<typeof cardFrame | typeof lineFrame> = faceOnCard;
+const borrowedSideFace: Face<typeof cardFrame | typeof lineFrame> = {
+  get representation() {
+    return activeSideFace.representation;
+  },
+  domain: "face",
+  get id() {
+    return activeSideFace.id;
+  },
+} as Face<typeof cardFrame | typeof lineFrame>;
+const byFaceChoice = pointers.begin(viewRing, 15, ringPick.hit);
+check(byFaceChoice, "cross-rep face capture");
+const crossRepResolved = pointers.rebind(
+  byFaceChoice,
+  () => {
+    activeSideFace = faceOnLine;
+    return { kind: "shared", choices: crossRepChoices };
+  },
+  borrowedSideFace,
+);
+check(
+  crossRepResolved &&
+    "face" in crossRepResolved &&
+    crossRepResolved.face.representation === cardFrame &&
+    crossRepResolved.local.x === 0.5,
+  "borrowed Face choice is captured before resolve and disambiguates representation",
+);
+check(pointers.end(byFaceChoice, "up")?.click, "cleanup face choice gesture");
 
 // A single borrowed selection must be read once and stay on the chosen face.
 const otherFace: Face<typeof sheet> = {
