@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "d3c735ad4f7c8a63e2a2fdca394e7c8149903938",
-      "timestamp": "2026-12-31T05:26:45.178Z",
-      "commits": [
-        {
-          "sha": "d3c735ad4f7c8a63e2a2fdca394e7c8149903938",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T22:22:35-07:00",
-          "message": "feat(motion): measure one light pulse at an accepted impact (#1426)\n\n* Measure a moving lamp at the accepted impact and scheduled decay instants\n\n* Keep the pulse sampling deadlines with its intensity curve\n\n* Read the source intensity once and keep it with the meter result"
-        }
-      ]
-    },
-    {
       "version": "pr-1427",
       "ref": "refs/pull/1427/merge",
-      "sha": "10646e85cdd178fe2b814cb9bcd00cc44d68037a",
-      "timestamp": "2026-12-31T05:25:04.165Z",
+      "sha": "cd4f664bb87243b7c46b152a1c0b4eca774a3ab6",
+      "timestamp": "2026-12-31T05:33:33.583Z",
       "commits": [
         {
-          "sha": "10646e85cdd178fe2b814cb9bcd00cc44d68037a",
+          "sha": "cd4f664bb87243b7c46b152a1c0b4eca774a3ab6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:21:15Z",
-          "message": "Merge f6834d17aa322f52baecaf45264d7ba623076858 into 06af0801d7570077ea3bd9da9423b68f1315dc2a\n"
+          "timestamp": "2026-12-31T05:30:13Z",
+          "message": "Merge 25743e88edff9dd9d8cfa14617975460a86f31b7 into d3c735ad4f7c8a63e2a2fdca394e7c8149903938\n"
+        },
+        {
+          "sha": "25743e88edff9dd9d8cfa14617975460a86f31b7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:29:55-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-composite\n"
         },
         {
           "sha": "f6834d17aa322f52baecaf45264d7ba623076858",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-30T22:05:55-07:00",
           "message": "feat(motion): composite clipped linear ink in declared order\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "d3c735ad4f7c8a63e2a2fdca394e7c8149903938",
+      "timestamp": "2026-12-31T05:26:45.178Z",
+      "commits": [
+        {
+          "sha": "d3c735ad4f7c8a63e2a2fdca394e7c8149903938",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:22:35-07:00",
+          "message": "feat(motion): measure one light pulse at an accepted impact (#1426)\n\n* Measure a moving lamp at the accepted impact and scheduled decay instants\n\n* Keep the pulse sampling deadlines with its intensity curve\n\n* Read the source intensity once and keep it with the meter result"
         }
       ]
     },
