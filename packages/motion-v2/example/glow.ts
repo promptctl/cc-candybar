@@ -1,6 +1,6 @@
 import { linearRGB, type Aperture } from "@promptctl/candymotion";
 import { point, tick } from "./source-field.js";
-import { closeTo } from "./light-probe.js";
+import { closeTo, meter } from "./light-probe.js";
 import { coupon, glow } from "./tip-light.js";
 
 const tips = [
@@ -44,3 +44,14 @@ if (
   coupon(undefined, point(0, left.y), [1, 0], tick(2)) !== undefined
 )
   throw Error("lost selected zero");
+
+// Turning just the card to 60° halves the incident light once. The
+// coating still needs the direction as well as the beam-normal value.
+const beam = lamp(left.id, left.y, 8);
+const normal = [1, Math.sqrt(3)] as const;
+const spot = point(0, left.y);
+const measured = meter(spot, normal)(beam.id, beam.at, beam.intensity, tick(3));
+const tilted = coupon(beam, spot, normal, tick(3))!;
+closeTo(measured.irradiance.value, 4, 1e-12);
+closeTo(tilted.incident.value, measured.irradiance.value, 1e-12);
+closeTo(tilted.reflected.value, 0.356746851208851, 1e-12);

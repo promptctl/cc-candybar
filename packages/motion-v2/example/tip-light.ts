@@ -1,16 +1,14 @@
 import {
-  bearingCosine,
   colourTransform,
-  incidentLight,
   linearRGB,
   reflectAt,
-  sampleField,
   type Aperture,
   type Bearing,
   type LinearRGB,
   type Point,
   type Tick,
 } from "@promptctl/candymotion";
+import { fromPoint } from "./light-probe.js";
 
 // A coated black spot can be read even when nobody is looking at the tip.
 export function coupon(
@@ -20,19 +18,11 @@ export function coupon(
   when: Tick,
 ) {
   if (lamp === undefined) return;
-  const field = incidentLight({
-    kind: "point",
-    id: lamp.id,
-    at: lamp.at,
-    intensity: lamp.intensity,
-  });
-  const light = sampleField(field, at, when);
-  const path = light.paths[0]!;
-  const cosine = bearingCosine(face, path.towardSource);
+  const light = fromPoint(lamp, at, face, when);
   return Object.freeze({
     source: light.source,
     when: light.when,
-    ...reflectAt(path.normal, cosine, 1.5),
+    ...reflectAt(light.path.normal, light.cosine, 1.5),
   });
 }
 
