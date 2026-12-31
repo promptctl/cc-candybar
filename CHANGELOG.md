@@ -1,3 +1,9 @@
+## [1.444.0](https://github.com/promptctl/cc-candybar/compare/v1.443.0...v1.444.0) (2026-12-31)
+
+### Features
+
+* **motion:** follow directional reflections on surviving print ([#1436](https://github.com/promptctl/cc-candybar/issues/1436)) ([09ee9de](https://github.com/promptctl/cc-candybar/commit/09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec))
+
 ## [1.443.0](https://github.com/promptctl/cc-candybar/compare/v1.442.0...v1.443.0) (2026-12-31)
 
 ### Features
