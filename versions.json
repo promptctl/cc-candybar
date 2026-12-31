@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1426",
+      "ref": "refs/pull/1426/merge",
+      "sha": "2138189c8a2c736772eabde088ee384f03a5ad91",
+      "timestamp": "2026-12-31T04:57:48.247Z",
+      "commits": [
+        {
+          "sha": "2138189c8a2c736772eabde088ee384f03a5ad91",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:54:14-07:00",
+          "message": "Merge 3e4aff5faf16ebec768af3d8c804d093839808f9 into 610fa62ed24b8414954118b15e96c0a7aa99c190\n"
+        },
+        {
+          "sha": "3e4aff5faf16ebec768af3d8c804d093839808f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:53:32-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-pulse\n"
+        },
+        {
+          "sha": "0f21921b46a06c9ca3cc8c65c276375d3995f2e9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:51:24-07:00",
+          "message": "Read the source intensity once and keep it with the meter result\n"
+        },
+        {
+          "sha": "f661c1bef561cf5eb328923b3420a163e94c89b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:48:39-07:00",
+          "message": "Keep the pulse sampling deadlines with its intensity curve\n"
+        },
+        {
+          "sha": "593276e27b4e30cb22f2af3ee0e0473c8d8e4944",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:47:29-07:00",
+          "message": "Measure a moving lamp at the accepted impact and scheduled decay instants\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1425",
       "ref": "refs/pull/1425/merge",
       "sha": "0b3f27391fccb5b574ca995ea90ebf4d558ef6b0",
