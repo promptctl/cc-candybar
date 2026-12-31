@@ -72,7 +72,6 @@ function encode(x: number) {
 
 function srgb(sample: LinearRGB): RGB<"srgb"> {
   const { r, g, b } = readLinearRGB(sample);
-  finite(r, g, b);
   return Object.freeze({
     space: "srgb",
     r: encode(r),

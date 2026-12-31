@@ -28,8 +28,8 @@ function fraction(value: number) {
 }
 
 function captureColour(colour: LinearRGB) {
-  if (colour.space !== "srgb-linear") throw TypeError("expected linear sRGB");
-  return linearRGB(colour.r, colour.g, colour.b);
+  const { r, g, b } = readLinearRGB(colour);
+  return linearRGB(r, g, b);
 }
 
 export function straightInk(colour: LinearRGB, opacity: number): StraightInk {
