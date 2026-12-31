@@ -179,6 +179,17 @@ export function locate<R extends symbol>(
   return coverage(region.contours, p);
 }
 
+// A finite front includes its rim, even when the neighbouring face also
+// owns that point. No finite region extends to an overflowing construction.
+export function covers<R extends symbol>(
+  region: Region<R>,
+  at: Point<NoInfer<R>>,
+) {
+  if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) return false;
+  const where = locate(region, at);
+  return where === "material" || where === "boundary";
+}
+
 export interface Normal<R extends symbol> {
   readonly frame: R;
   readonly x: number;

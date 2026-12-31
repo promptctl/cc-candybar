@@ -1,4 +1,12 @@
-import { common, components, gcd, ratio, type Ratio } from "./binary.js";
+import {
+  common,
+  components,
+  cross,
+  gcd,
+  ratio,
+  type Ratio,
+  type Triple as Coordinates,
+} from "./binary.js";
 import type { Point } from "./description.js";
 
 // [LAW:one-source-of-truth] A provider and a reader may use different
@@ -18,8 +26,6 @@ function retained(p: Place, x = p.x, y = p.y) {
 // [LAW:one-source-of-truth] A constructed point may have no exact binary
 // coordinates. Keep the common denominator on that immutable value so a
 // later cut, query or measurement still sees the intersection it came from.
-type Coordinates = readonly [bigint, bigint, bigint];
-
 export function coordinates(p: Place): Coordinates {
   const { x, y } = p;
   return retained(p, x, y)?.value ?? components(x, y);
@@ -83,9 +89,6 @@ export function compare(a: Place, b: Place) {
 
 // Lines and points both use homogeneous coordinates. The cross product
 // joins two points into a line or intersects two lines at a point.
-function cross([x, y, z]: Coordinates, [u, v, w]: Coordinates): Coordinates {
-  return [y * w - z * v, z * u - x * w, x * v - y * u];
-}
 const line = (a: Place, b: Place) => cross(coordinates(a), coordinates(b));
 
 // The first two line coefficients form its left normal. Divide by

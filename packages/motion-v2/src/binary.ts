@@ -48,6 +48,20 @@ export function components(x: number, y: number) {
   return [integer(x, shift), integer(y, shift), 1n << BigInt(shift)] as const;
 }
 
+export type Triple = readonly [bigint, bigint, bigint];
+
+export function components3(x: number, y: number, z: number) {
+  const shift = Math.max(bits(x), bits(y), bits(z));
+  return {
+    vector: [integer(x, shift), integer(y, shift), integer(z, shift)] as const,
+    scale: 1n << BigInt(shift),
+  };
+}
+
+export function cross([x, y, z]: Triple, [u, v, w]: Triple): Triple {
+  return [y * w - z * v, z * u - x * w, x * v - y * u];
+}
+
 // A finite quotient can have two operands larger than Number.MAX_VALUE.
 // Scale the result to at most 53 significant bits and round the ratio
 // or its square root once, using the exact midpoint and ties to even.
