@@ -26,8 +26,15 @@ export function checkActionKeyboard() {
   const root = document.createElement("div");
   const button = document.createElement("button");
   const canvas = document.createElement("canvas");
-  button.textContent = "Send to queue";
-  root.append(canvas, button);
+  const status = document.createElement("output");
+  function paint() {
+    const view = host.presentation(action!);
+    button.textContent = view?.name ?? "";
+    button.disabled = !view?.available;
+    status.textContent = view?.status?.kind ?? "";
+  }
+  paint();
+  root.append(canvas, button, status);
   document.body.append(root);
   const keys = (event: KeyboardEvent) => {
     if (
@@ -45,13 +52,16 @@ export function checkActionKeyboard() {
     ) {
       event.preventDefault();
       host.key(event.key, [action]);
+      paint();
     }
   };
   const click = () => {
     host.accessibility(action);
+    paint();
   };
   const focus = () => {
     host.focus(action);
+    paint();
   };
   const blur = () => {
     host.focus(undefined);
@@ -92,7 +102,7 @@ export function checkActionKeyboard() {
     result(
       world.set(action, {
         key: "send",
-        name: "Send to queue",
+        name: "Send revised",
         available: true,
         effect: "notify",
         edit(draft) {
@@ -100,8 +110,14 @@ export function checkActionKeyboard() {
         },
       }),
     );
+    paint();
+    if (button.textContent !== "Send revised") throw Error("current name");
     button.click();
-    if (result(world.read(count)) !== 2 || Number(effects) !== 2)
+    if (
+      result(world.read(count)) !== 2 ||
+      Number(effects) !== 2 ||
+      status.textContent !== "completed"
+    )
       throw Error("accessible activation");
     return { focus: true, keyboard: 1, accessibility: 1 };
   } finally {
