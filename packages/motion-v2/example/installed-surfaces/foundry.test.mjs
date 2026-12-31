@@ -222,9 +222,15 @@ test("§14.1 live hold, resize, stripe, refit, surviving vs recycled admission, 
       const updatedTag = variant === "text" ? "foundry-dispatch-v2" : "emblem-sort-v2";
       board.replaceCommandHandler(firstA.routeId, updatedTag);
 
-      // Refit another row during the hold — surviving held carrier keeps its placement identity!
+      // Refit another row during the hold — surviving held carrier and refitted row keep their placement identities!
       if (variant === "text") {
-        board.refitRowLabel(thirdRoute.routeId, " e\u0301 · R2");
+        const thirdIdentityBefore = board
+          .read()
+          .carriers.find((c) => c.routeId === thirdRoute.routeId).placementIdentity;
+        const refitted = board.refitRowLabel(thirdRoute.routeId, " e\u0301·R2");
+        assert.ok(refitted, "refitRowLabel must return the surviving placement");
+        assert.equal(refitted.identity, thirdIdentityBefore);
+        assert.equal(refitted.ink.routeId, thirdRoute.routeId);
       }
       const heldIdentityAfter = board
         .read()
@@ -306,6 +312,44 @@ test("§14.1 live hold, resize, stripe, refit, surviving vs recycled admission, 
     }
   }
   evidence.checks.check1 = "passed";
+});
+
+test("§14.1b reentrant activation inside onEffect refuses duplicate dispatch while adjacent A dispatches cleanly", () => {
+  let effectCalls = 0;
+  let reentrantResult;
+  let board;
+  board = createFoundryBoard(fork, {
+    variant: "text",
+    onEffect(_effectName, routeId) {
+      effectCalls++;
+      if (effectCalls === 1) {
+        reentrantResult = board.dispatchAccessible(routeId);
+      }
+    },
+  });
+  try {
+    assert.equal(board.selectRoute("route-a-north"), true);
+    const first = board.dispatchSelected();
+    assert.equal(first?.kind, "completed");
+    assert.equal(reentrantResult?.kind, "unavailable");
+    assert.equal(effectCalls, 1);
+    const afterFirst = board.read();
+    assert.equal(afterFirst.ledger.length, 1);
+    assert.equal(afterFirst.ledger[0].sequence, 1);
+    assert.equal(afterFirst.ledger[0].routeId, "route-a-north");
+
+    // Adjacent identical "A" route still dispatches cleanly as sequence 2!
+    assert.equal(board.selectRoute("route-a-east"), true);
+    const second = board.dispatchSelected();
+    assert.equal(second?.kind, "completed");
+    assert.equal(effectCalls, 2);
+    const afterSecond = board.read();
+    assert.equal(afterSecond.ledger.length, 2);
+    assert.equal(afterSecond.ledger[1].sequence, 2);
+    assert.equal(afterSecond.ledger[1].routeId, "route-a-east");
+  } finally {
+    board.dispose();
+  }
 });
 
 test("§14.2 late Rapier refusal at 25 ms, zero-time retry with changed input vs uninterrupted run, interrupted fit & device handoff, retained print through disposal, and continuation", () => {

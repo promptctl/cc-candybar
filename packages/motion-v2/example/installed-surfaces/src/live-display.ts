@@ -423,9 +423,14 @@ async function mount(doc: Document) {
   let lastScene = transport.read();
   let stopObserve: (() => void) | undefined;
 
-  function syncCanvasSize(canvas: HTMLCanvasElement, camera: CameraName) {
+  const lastCanvasSize = new Map<
+    CameraName,
+    { readonly w: number; readonly h: number; readonly left: number; readonly top: number; readonly dpr: number }
+  >();
+
+  function syncCanvasSize(canvas: HTMLCanvasElement, camera: CameraName): boolean {
     const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!rect.width || !rect.height) return false;
     const dpr = Math.min(2, win.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(rect.width * dpr));
     const h = Math.max(1, Math.round(rect.height * dpr));
@@ -433,6 +438,18 @@ async function mount(doc: Document) {
       canvas.width = w;
       canvas.height = h;
     }
+    const prev = lastCanvasSize.get(camera);
+    if (
+      prev &&
+      prev.w === w &&
+      prev.h === h &&
+      prev.left === rect.left &&
+      prev.top === rect.top &&
+      prev.dpr === dpr
+    ) {
+      return false;
+    }
+    lastCanvasSize.set(camera, { w, h, left: rect.left, top: rect.top, dpr });
     // Keep focal length proportional to canvas width so all 5 swinging tags stay cleanly framed on phone & desktop.
     const focal = camera === "overview" ? Math.min(w * 0.86, h * 1.45) : Math.min(w * 2.1, h * 2.4);
     transport.board.resize(
@@ -440,16 +457,18 @@ async function mount(doc: Document) {
       { width: px(w), height: px(h), focalLength: px(focal) },
       { x: rect.left, y: rect.top, scale: dpr },
     );
+    return true;
   }
 
-  // Independent presenter per camera (V12 coalescing).
+  // Independent presenter per camera (V12 coalescing, one submission per painted frame).
   const scheduleFrame = (draw: () => void) => {
     const id = win.requestAnimationFrame(draw);
     return () => win.cancelAnimationFrame(id);
   };
   const overviewPresenter = presenter<FoundryScene>(scheduleFrame, (scene) => {
-    syncCanvasSize(overviewCanvas, "overview");
-    transport.board.submitPicture("overview", true);
+    if (!syncCanvasSize(overviewCanvas, "overview")) {
+      transport.board.submitPicture("overview", true);
+    }
     const fade = transport.board.highlightOpacity(
       Math.max(0, win.performance.now() - highlightStartedAt),
       450,
@@ -457,8 +476,9 @@ async function mount(doc: Document) {
     drawScene(overviewCanvas, "overview", transport.board, scene, fade.opacity);
   });
   const detailPresenter = presenter<FoundryScene>(scheduleFrame, (scene) => {
-    syncCanvasSize(detailCanvas, "detail");
-    transport.board.submitPicture("detail", true);
+    if (!syncCanvasSize(detailCanvas, "detail")) {
+      transport.board.submitPicture("detail", true);
+    }
     const fade = transport.board.highlightOpacity(
       Math.max(0, win.performance.now() - highlightStartedAt),
       450,
@@ -604,6 +624,7 @@ async function mount(doc: Document) {
   resetBtn.onclick = () => {
     stopObserve?.();
     transport.dispose();
+    lastCanvasSize.clear();
     highlightStartedAt = win.performance.now();
     transport = openBoard();
     bindTransport();

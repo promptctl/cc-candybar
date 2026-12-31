@@ -667,8 +667,10 @@ export function createFoundryBoard(
   // Build initial text fit / vector emblem and install live actions atomically.
   let lastActivation: string | undefined;
 
-  // [LAW:single-enforcer] One atomic transition releases the carrier's rail pin
-  // and appends its departure entry for keyboard, accessible, and pointer inputs.
+  // [LAW:single-enforcer] One atomic transition checks accepted ledger state,
+  // releases the carrier's rail pin, appends the departure entry, and marks
+  // both live admissions unavailable in the same world edit so reentrant
+  // activations inside onEffect immediately see available === false.
   function applyDispatchEdit(
     draft: Parameters<LiveAction<WorldScope>["edit"]>[0],
     runtime: CarrierRuntime<WorldScope>,
@@ -676,13 +678,15 @@ export function createFoundryBoard(
     via: string,
     handlerTag: string,
   ): undefined {
-    if (runtime.status !== "waiting") return undefined;
+    const prev = unwrap(world.read(ledgerState));
+    if (prev.dispatched.some((e) => e.routeId === runtime.spec.id)) {
+      throw Error(`carrier already dispatched: ${runtime.spec.id}`);
+    }
     const frame = unwrap(world.read(rigidState));
     const pin = frame.connection(runtime.pinKey);
     if (pin) {
       draft.set(rigidState, { kind: "release", id: pin.id });
     }
-    const prev = unwrap(world.read(ledgerState));
     const entry: DispatchedEntry = Object.freeze({
       sequence: prev.nextSequence,
       routeId: runtime.spec.id,
@@ -699,17 +703,21 @@ export function createFoundryBoard(
       dispatched: [...prev.dispatched, entry],
       nextSequence: prev.nextSequence + 1,
     });
+    draft.set(runtime.actionRef, makeLiveCommand(runtime, via, false));
+    draft.set(runtime.argRef, makeArgumentCommand(runtime, handlerTag, false));
     return undefined;
   }
 
   function makeLiveCommand(
     runtime: CarrierRuntime<WorldScope>,
     viaTag = "primary",
+    availableOverride?: boolean,
   ): LiveAction<WorldScope> {
     return {
       key: runtime.spec.key,
       name: commandProvider.commandName(runtime.spec),
-      available: runtime.available && runtime.status === "waiting",
+      available:
+        availableOverride ?? (runtime.available && runtime.status === "waiting"),
       effect: commandProvider.effectName(runtime.spec),
       edit: (draft) =>
         applyDispatchEdit(
@@ -725,11 +733,13 @@ export function createFoundryBoard(
   function makeArgumentCommand(
     runtime: CarrierRuntime<WorldScope>,
     handlerTag: string,
+    availableOverride?: boolean,
   ): ArgumentAction<WorldScope, DispatchArgument> {
     return {
       contract: dispatchContract,
       name: commandProvider.commandName(runtime.spec),
-      available: runtime.available && runtime.status === "waiting",
+      available:
+        availableOverride ?? (runtime.available && runtime.status === "waiting"),
       effect: commandProvider.effectName(runtime.spec),
       edit: (draft, arg) =>
         applyDispatchEdit(draft, runtime, arg.bay, "pointer", handlerTag),
@@ -996,8 +1006,6 @@ export function createFoundryBoard(
         c.status = "dispatched";
         c.available = false;
         newlyDispatched = true;
-        // Update live action availability to false once dispatched.
-        syncCarrierActions(c);
       }
     }
     if (newlyDispatched) {
@@ -1521,11 +1529,15 @@ export function createFoundryBoard(
     refitRowLabel(routeId: string, newLabel: string) {
       const c = carriers.get(routeId);
       if (!c) throw Error(`unknown route ${routeId}`);
+      const prior = currentFit.placements.find((p) => p.source === c.source);
       c.spec = Object.freeze({ ...c.spec, label: newLabel });
       c.layout = fitCarrierInk(c);
       c.layoutRevision++;
       publishQueueFit();
-      return livePlacement(currentFit, c.source);
+      const identity =
+        prior?.identity ??
+        currentFit.placements.find((p) => p.source === c.source)?.identity;
+      return identity ? livePlacement(currentFit, identity) : undefined;
     },
 
     /** Admitted physical impulse on a carrier (used for zero-time retry comparison & quiet wake strike). */
