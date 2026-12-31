@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "70cd8b67be75a7e1b6a6d48cc147076cf1acb010",
-      "timestamp": "2026-12-31T09:36:45.290Z",
+      "sha": "4a5d9b805531d4237d7632778f469f399ad1e929",
+      "timestamp": "2026-12-31T09:47:12.185Z",
       "commits": [
         {
-          "sha": "70cd8b67be75a7e1b6a6d48cc147076cf1acb010",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T02:33:47-07:00",
-          "message": "feat(motion-v2): preserve held queue admissions across slot reuse (#1440)\n\n* Exercise recycled queue and swatch admissions with public operations\n\n* Retain the printed labels independently of queue admissions\n\n* End held queue input when its view is disposed\n\n* Capture distinct swatch ink in the palette control"
+          "sha": "4a5d9b805531d4237d7632778f469f399ad1e929",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T09:43:25Z",
+          "message": "chore(release): set `package.json` to 1.448.0\n\n## [1.448.0](https://github.com/promptctl/cc-candybar/compare/v1.447.0...v1.448.0) (2026-12-31)\n\n### Features\n\n* **motion-v2:** preserve held queue admissions across slot reuse ([#1440](https://github.com/promptctl/cc-candybar/issues/1440)) ([70cd8b6](https://github.com/promptctl/cc-candybar/commit/70cd8b67be75a7e1b6a6d48cc147076cf1acb010))\n"
         }
       ]
     },
