@@ -15,7 +15,7 @@ export function verifyBrowserExamples(cwd, report) {
   ].find((path) => path && existsSync(path));
   if (!chrome) {
     report(
-      "Chrome unavailable; run the bundled terminal-browser example with CANDYMOTION_CHROME set.",
+      "Chrome unavailable; set CANDYMOTION_CHROME to run the font and keyboard browser probes.",
     );
     return;
   }
@@ -74,7 +74,7 @@ terminal.checkTerminalFont("data:font/woff2;base64,${font}").then(
   const result = html.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];
   assert.ok(
     result && result.startsWith("{"),
-    "real font probe failed: " + result,
+    "browser examples failed: " + result,
   );
   const value = JSON.parse(result);
   assert.equal(value.font, "Signal Space");

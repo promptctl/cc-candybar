@@ -75,6 +75,11 @@ export function checkActionKeyboard() {
       throw Error("focus");
     for (let i = 0; i < 100; i++) canvas.getContext("2d")?.fillRect(i, 0, 1, 1);
     canvas.remove();
+    if (
+      document.activeElement !== button ||
+      !host.presentation(action)?.focused
+    )
+      throw Error("removing the picture changed focus");
     button.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Enter",
