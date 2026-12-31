@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1427",
+      "ref": "refs/pull/1427/merge",
+      "sha": "458a601304b673f2f1cb4f2e9745888120b9c957",
+      "timestamp": "2026-12-31T05:12:39.213Z",
+      "commits": [
+        {
+          "sha": "458a601304b673f2f1cb4f2e9745888120b9c957",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:09:33-07:00",
+          "message": "Merge 80f7ec879b6faf7712ef686f81f00a7c119cab67 into ffb8ce6d9c226981ce5870d7c9827d251a91ce23\n"
+        },
+        {
+          "sha": "80f7ec879b6faf7712ef686f81f00a7c119cab67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:08:47-07:00",
+          "message": "refactor(motion): share linear sample validation\n"
+        },
+        {
+          "sha": "7c4f3c3c102629a49915433456efec936496cd48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:06:30-07:00",
+          "message": "refactor(motion): read linear samples without freezing each layer\n"
+        },
+        {
+          "sha": "340449a3a505a1a6f5416ae4f0aa02fc69fddd58",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T22:05:55-07:00",
+          "message": "feat(motion): composite clipped linear ink in declared order\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1426",
       "ref": "refs/pull/1426/merge",
       "sha": "b5b5196fa48ae9a97b6d5c478e3770a1a2fb27f2",
