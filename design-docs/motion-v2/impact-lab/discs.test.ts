@@ -169,3 +169,110 @@ test(".1ov • independent outputs share one accepted solve and receipt", () => 
   close(value(w.read(right)).x, 0.55)
   value(w.dispose())
 })
+
+// [LAW:decomposition] On a line, discs retain spatial order. Only adjacent
+// discs can meet first. This gives an independent reference for the event
+// loop, with exact binary fixtures and no 2D broad-phase implementation.
+function chain(source: Disc[], seconds: number, restitution: number) {
+  let row = source.toSorted((a, b) => a.x - b.x)
+  const events: { at: number; impulses: number[] }[] = []
+  let time = 0
+  for (;;) {
+    const gaps = row.slice(1).map((b, i) => b.x - row[i].x - b.r - row[i].r)
+    if (gaps.some((d) => d < 0)) throw RangeError("overlapping chain")
+
+    // The nonnegative normal solve for a chain is mass-weighted isotonic
+    // regression. Pool approaching blocks and leave separating blocks free.
+    function project(input: number[], closed: boolean[]) {
+      const blocks: { mass: number; mean: number; first: number }[] = []
+      for (const [i, d] of row.entries()) {
+        let right = { mass: d.m, mean: input[i], first: i }
+        while (closed[right.first - 1]) {
+          const left = blocks.at(-1)!
+          if (left.mean <= right.mean) break
+          blocks.pop()
+          const mass = left.mass + right.mass
+          right = {
+            mass,
+            first: left.first,
+            mean: (left.mass * left.mean + right.mass * right.mean) / mass,
+          }
+        }
+        blocks.push(right)
+      }
+      return blocks.flatMap(({ mean, first }, i) =>
+        Array<number>((blocks[i + 1]?.first ?? row.length) - first).fill(mean),
+      )
+    }
+
+    const compression = project(
+      row.map((d) => d.vx),
+      gaps.map((g) => g === 0),
+    )
+    const speeds = row.map((d, i) => compression[i] + restitution * (compression[i] - d.vx))
+    if (row.some((d, i) => d.vx !== speeds[i])) {
+      let momentum = 0
+      const impulses = gaps.map((_, i) => (momentum += row[i].m * (row[i].vx - speeds[i])))
+      events.push({ at: time, impulses })
+      row = row.map((d, i) => ({ ...d, vx: speeds[i] }))
+    }
+    if (time === seconds) return { row, events }
+    // A closed pair accelerated inward needs support even with zero speed.
+    // Re-evaluate from the prescribed accelerations after each event.
+    const acceleration = project(
+      row.map((d) => d.ax),
+      gaps.map((g, i) => g === 0 && speeds[i] === speeds[i + 1]),
+    )
+    let step = seconds - time
+    for (const [i, gap] of gaps.entries()) {
+      const u = speeds[i + 1] - speeds[i],
+        a = acceleration[i + 1] - acceleration[i]
+      for (const t of roots([gap, u, a / 2], step)) if (u + a * t < 0) step = Math.min(step, t)
+    }
+    if (!(time + step > time)) throw RangeError("no representable progress")
+    row = row.map((d, i) => {
+      const end = travel({ ...d, ax: acceleration[i] }, step)
+      return { ...end, ax: d.ax }
+    })
+    time += step
+  }
+}
+
+test(".1ov • a first collision creates a second sweep within the same step", () => {
+  const bead = (x: number, v: number) => ({ ...disc(x, v), r: 0.125 })
+  const train = [bead(0, 4), bead(0.5, 0), bead(1, 0)]
+  const finish = chain(train, 0.1875, 1)
+  assert.deepEqual(finish.events, [
+    { at: 0.0625, impulses: [4, 0] },
+    { at: 0.125, impulses: [0, 4] },
+  ])
+  assert.deepEqual(
+    finish.row.map((d) => [d.x, d.vx]),
+    [
+      [0.25, 0],
+      [0.75, 0],
+      [1.25, 4],
+    ],
+  )
+  assert.deepEqual(chain(train.toReversed(), 0.1875, 1), finish)
+  const simultaneous = chain([bead(0, 1), bead(1, -1), bead(0.5, 0)], 0.375, 0.5)
+  assert.deepEqual(simultaneous.events, [{ at: 0.25, impulses: [1.5, 1.5] }])
+  assert.deepEqual(
+    simultaneous.row.map((d) => d.vx),
+    [-0.5, 0, 0.5],
+  )
+})
+
+test(".1ov • a resting pair supports inward acceleration but releases the third bead", () => {
+  const driven = (x: number, ax: number) => ({ ...disc(x, 0), ax, r: 0.125 })
+  const result = chain([driven(0, 2), driven(0.25, 0), driven(0.5, 3)], 0.5, 0.5)
+  assert.deepEqual(result.events, [])
+  assert.deepEqual(
+    result.row.map((d) => [d.x, d.vx]),
+    [
+      [0.125, 0.5],
+      [0.375, 0.5],
+      [0.875, 1.5],
+    ],
+  )
+})
