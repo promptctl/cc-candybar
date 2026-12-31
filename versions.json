@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1442",
+      "ref": "refs/pull/1442/merge",
+      "sha": "5c35999b0ff875d8e7a07b16e93a58bc5aa5ddba",
+      "timestamp": "2026-12-31T11:50:45.757Z",
+      "commits": [
+        {
+          "sha": "5c35999b0ff875d8e7a07b16e93a58bc5aa5ddba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:47:36-07:00",
+          "message": "Merge c50b3e71007b168fdaea381769f413f8c570b8de into 8f8f8f1390191d7c6f7e8fcc29ee77a67695562b\n"
+        },
+        {
+          "sha": "c50b3e71007b168fdaea381769f413f8c570b8de",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:46:44-07:00",
+          "message": "refactor(motion-v2): share the transparent ink invariant at input and output\n"
+        },
+        {
+          "sha": "f57aa5afe9193c2d88c44763c859cd0c1422f42b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:45:18-07:00",
+          "message": "refactor(motion-v2): apply coverage in one linear colour path\n"
+        },
+        {
+          "sha": "f2f279f118ae4d6d7c46e509da559df64cd2e8b9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:44:40-07:00",
+          "message": "fix(motion-v2): preserve faint light through fractional coverage\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8f8f8f1390191d7c6f7e8fcc29ee77a67695562b",
