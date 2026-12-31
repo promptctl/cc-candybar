@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "6f7ddb9c14ff66a66f30e210d8548e715cea192a",
+      "timestamp": "2026-12-31T12:56:37.446Z",
+      "commits": [
+        {
+          "sha": "6f7ddb9c14ff66a66f30e210d8548e715cea192a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:48:28-07:00",
+          "message": "feat(motion-v2): preview fractures from local strikes (#1444)\n\n* docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n\n* docs(motion): exercise successive impacts and sustained contact in Impact Lab\n\n* docs(motion): resolve approach induced by a simultaneous rebound\n\n* feat(motion): preview a local strike as a complete stock division\n\n* refactor(motion): share exact ray direction validation and document stock previews\n\n* style(motion): align stock seam implementation with package conventions\n\n* feat(motion): issue directed seams for local four-ray fractures\n\n* fix(motion): capture immutable fracture geometry and share contour walks\n\n* test(motion): challenge fracture ownership and ray providers\n\n* fix(motion): carry rim incidence through fracture partitions\n\n* refactor(motion): share source rim incidence queries\n\n* fix(motion): match copied rim points by exact coordinates\n\n* chore(motion): include fracture trials in source checks\n\n* fix(motion): retain fracture rim contacts and exact directions\n\n* fix(motion): preserve narrow fracture bisectors and trace cost probes\n\n* fix(motion): trace the public entry in the cost probe"
+        }
+      ]
+    },
+    {
       "version": "pr-1446",
       "ref": "refs/pull/1446/merge",
       "sha": "51622bf269d002ab5ade335718049e03192f6e60",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:40:19-07:00",
           "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2c158cf7404e1192ec893a66845f9b45c378e9b6",
-      "timestamp": "2026-12-31T12:50:11.865Z",
-      "commits": [
-        {
-          "sha": "2c158cf7404e1192ec893a66845f9b45c378e9b6",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T12:46:54Z",
-          "message": "chore(release): set `package.json` to 1.449.3\n\n## [1.449.3](https://github.com/promptctl/cc-candybar/compare/v1.449.2...v1.449.3) (2026-12-31)\n\n### Bug Fixes\n\n* **motion-v2:** keep clipped ink and terminal actions aligned ([#1445](https://github.com/promptctl/cc-candybar/issues/1445)) ([99e1ff4](https://github.com/promptctl/cc-candybar/commit/99e1ff43a6851328af17a2125cd82df5caca7291))\n"
         }
       ]
     },
