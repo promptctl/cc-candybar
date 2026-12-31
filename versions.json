@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "eef7ea0e95a9b9c0b857c1558a38175bccdf5c28",
-      "timestamp": "2026-12-31T03:17:40.728Z",
+      "sha": "1a11daad2ebfa1d371826ecc35624e43e2bea00a",
+      "timestamp": "2026-12-31T03:25:28.467Z",
       "commits": [
         {
-          "sha": "eef7ea0e95a9b9c0b857c1558a38175bccdf5c28",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T20:13:57-07:00",
-          "message": "feat(motion): project world marks and pick the nearest covered face (#1423)\n\n* feat(motion): project marks and resolve the nearest covered face\n\n* refactor(motion): share exact coordinates and finite face coverage\n\n* refactor(motion): preserve each face frame across mixed selections"
+          "sha": "1a11daad2ebfa1d371826ecc35624e43e2bea00a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T03:22:02Z",
+          "message": "chore(release): set `package.json` to 1.432.0\n\n## [1.432.0](https://github.com/promptctl/cc-candybar/compare/v1.431.1...v1.432.0) (2026-12-31)\n\n### Features\n\n* **motion:** project world marks and pick the nearest covered face ([#1423](https://github.com/promptctl/cc-candybar/issues/1423)) ([eef7ea0](https://github.com/promptctl/cc-candybar/commit/eef7ea0e95a9b9c0b857c1558a38175bccdf5c28))\n"
         }
       ]
     },
