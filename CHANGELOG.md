@@ -1,3 +1,9 @@
+## [1.441.0](https://github.com/promptctl/cc-candybar/compare/v1.440.0...v1.441.0) (2026-12-31)
+
+### Features
+
+* **motion:** operate live actions without a picture ([#1433](https://github.com/promptctl/cc-candybar/issues/1433)) ([edd96ba](https://github.com/promptctl/cc-candybar/commit/edd96ba7026777f409162513e3a73f7912573326))
+
 ## [1.440.0](https://github.com/promptctl/cc-candybar/compare/v1.439.0...v1.440.0) (2026-12-31)
 
 ### Features
