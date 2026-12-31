@@ -1,0 +1,295 @@
+import {
+  argumentContract,
+  createWorld,
+  displayAction,
+  installArgumentAction,
+  perspective,
+  picture,
+  pictureSurface,
+  Region,
+  type ArgumentAction,
+  type ArgumentActionRef,
+  type PictureLayer,
+  type Quantity,
+  type SpatialPlane,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+function check(value: unknown, message: string): asserts value {
+  if (!value) throw Error(message);
+}
+const scope = Symbol("input"),
+  view = Symbol("view"),
+  frame = Symbol("card");
+const world = createWorld(scope);
+const value = result(world.install({ id: Symbol(), initial: 0 }));
+const contract = argumentContract((a: { readonly n: number }) =>
+  Object.freeze({ n: a.n }),
+);
+function handler(
+  offset: number,
+): ArgumentAction<typeof scope, { readonly n: number }> {
+  return {
+    contract,
+    name: "send",
+    available: true,
+    effect: "sent",
+    edit(draft, arg) {
+      draft.set(value, arg.n + offset);
+    },
+  };
+}
+const [a, b] = result(
+  world.edit((d) => [
+    installArgumentAction(d, handler(0)),
+    installArgumentAction(d, handler(100)),
+  ]),
+);
+check(a && b, "installed actions");
+function shown(
+  target: ArgumentActionRef<typeof scope, { readonly n: number }>,
+  n: number,
+) {
+  const action = displayAction(world, target, { n });
+  check(action, "display action");
+  return action;
+}
+let effects = 0;
+const effect = () => {
+  effects++;
+  return undefined;
+};
+const px = (value: number): Quantity<"px"> => ({ unit: "px", value });
+const projection = perspective(view, [0, 0, 0], {
+  width: px(200),
+  height: px(120),
+  focalLength: px(100),
+});
+const corners = <R extends symbol>(
+  f: R,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) => [
+  { frame: f, x, y },
+  { frame: f, x: x + w, y },
+  { frame: f, x: x + w, y: y + h },
+  { frame: f, x, y: y + h },
+];
+const clip = new Region(view, [corners(view, 0, 0, 200, 120)]);
+const card = new Region(frame, [corners(frame, -1, -1, 2, 2)]);
+const flat: SpatialPlane<typeof frame> = {
+  frame,
+  origin: [0, 0, 4],
+  u: [1, 0, 0],
+  v: [0, 1, 0],
+};
+const tilt = (s: number): SpatialPlane<typeof frame> => ({
+  ...flat,
+  u: [Math.SQRT1_2, 0, s * Math.SQRT1_2],
+});
+const faceA = {
+  id: Symbol("A"),
+  representation: frame,
+  domain: "face",
+} as const;
+const faceB = {
+  id: Symbol("B"),
+  representation: frame,
+  domain: "face",
+} as const;
+type Layer = PictureLayer<typeof frame, typeof scope>;
+const layer = (
+  face: typeof faceA,
+  plane: SpatialPlane<typeof frame>,
+  target: typeof a,
+  n: number,
+): Layer => ({
+  face,
+  plane,
+  region: card,
+  rule: { kind: "surface", action: shown(target, n) },
+});
+const make = (layers: readonly Layer[], x = 0, y = 0, scale = 1) =>
+  picture(view, { x, y, scale }, clip, projection, layers);
+const surface = pictureSurface<typeof view, typeof frame, typeof scope>(view);
+const first = make([layer(faceA, tilt(-1), a, 17), layer(faceB, flat, b, 42)]);
+const second = make([layer(faceA, tilt(1), a, 17), layer(faceB, flat, b, 42)]);
+check(surface.complete(surface.submit(first)), "first displayed");
+check(surface.read()?.layers.length === 2, "drawable completed picture");
+const delayed = surface.submit(second);
+const pick = (x: number, y = 60) => surface.pick({ x, y });
+function faceAt(x: number, expected: symbol | undefined) {
+  const hit = pick(x);
+  check(
+    expected === undefined
+      ? hit.kind === "miss"
+      : hit.kind === "surface" && hit.hit.face.id === expected,
+    "displayed face",
+  );
+}
+faceAt(110, faceA.id);
+faceAt(123, faceB.id);
+faceAt(126, undefined);
+function fire(x: number, expected: number) {
+  const hit = pick(x);
+  check(hit.kind === "surface" && hit.action, "action at displayed point");
+  check(hit.action.activate(world, effect).kind === "completed" &&
+    result(world.read(value)) === expected, "displayed command");
+}
+fire(110, 17);
+fire(123, 142);
+check(surface.complete(delayed), "second displayed");
+faceAt(110, faceB.id);
+fire(110, 142);
+check(Number(effects) === 3, "one effect per displayed command");
+effects = 0;
+
+// Input is mapped and captured before a new window position or scale arrives.
+const small = new Region(frame, [corners(frame, -0.2, -0.2, 0.4, 0.4)]);
+const deskPlane = { ...flat, origin: [-2.4, 0, 4] as const };
+const desktop = make(
+  [
+    {
+      face: faceA,
+      plane: deskPlane,
+      region: small,
+      rule: { kind: "surface", action: shown(a, 17) },
+    },
+  ],
+  100,
+  0,
+  2,
+);
+surface.complete(surface.submit(desktop));
+const held = surface.pick({ x: 120, y: 30 });
+check(held.kind === "surface" && held.action, "desktop hit at backing x40");
+const mutable = { n: 42 };
+const later = displayAction(world, a, mutable)!;
+mutable.n = 999;
+result(world.set(a, handler(1)));
+surface.complete(
+  surface.submit(
+    make(
+      [
+        {
+          face: faceA,
+          plane: flat,
+          region: card,
+          rule: { kind: "surface", action: later },
+        },
+      ],
+      140,
+      15,
+      1,
+    ),
+  ),
+);
+check(
+  held.action.activate(world, effect).kind === "completed" &&
+    result(world.read(value)) === 18 &&
+    Number(effects) === 1,
+  "held argument and current handler",
+);
+check(
+  later.activate(world, effect).kind === "completed" &&
+    result(world.read(value)) === 43 &&
+    Number(effects) === 2,
+  "new argument captured",
+);
+result(world.set(a, { ...handler(2), available: false }));
+check(
+  held.action.activate(world, effect).kind === "unavailable" &&
+    Number(effects) === 2,
+  "disabled",
+);
+result(world.set(a, handler(3)));
+const incompatible = argumentContract((a: { readonly n: number }) =>
+  Object.freeze({ n: a.n }),
+);
+check(
+  !world.set(a, { ...handler(4), contract: incompatible }).accepted,
+  "a live admission cannot change its argument contract",
+);
+
+// A different contract needs a new admission. Returning to the first contract
+// cannot revive either old picture.
+const other = argumentContract((s: string) => s);
+const [replacement] = result(
+  world.edit((d) => {
+    d.withdraw(a);
+    return [
+      installArgumentAction(d, {
+        contract: other,
+        name: "send",
+        available: true,
+        effect: "sent",
+        edit(draft, _s) {
+          draft.set(value, 500);
+        },
+      }),
+    ];
+  }),
+);
+check(replacement, "replacement");
+const [restored] = result(
+  world.edit((d) => {
+    d.withdraw(replacement);
+    return [installArgumentAction(d, handler(4))];
+  }),
+);
+check(
+  restored &&
+    held.action.activate(world, effect).kind === "refused" &&
+    later.activate(world, effect).kind === "refused" &&
+    Number(effects) === 2,
+  "old admission cannot revive",
+);
+check(
+  shown(restored, 10).activate(world, effect).kind === "completed" &&
+    result(world.read(value)) === 14 &&
+    Number(effects) === 3,
+  "new admission",
+);
+
+const perforated = new Region(frame, [
+  corners(frame, -1, -1, 2, 2),
+  corners(frame, -0.25, -0.25, 0.5, 0.5),
+]);
+const mask = {
+  id: Symbol("mask"),
+  representation: frame,
+  domain: "face",
+} as const;
+const near = { ...flat, origin: [0, 0, 2] as const };
+const back: Layer = layer(faceB, flat, b, 42);
+const masked = (kind: "pass" | "block") =>
+  make([back, { face: mask, plane: near, region: perforated, rule: { kind } }]);
+surface.complete(surface.submit(masked("pass")));
+faceAt(100, faceB.id);
+faceAt(120, faceB.id);
+surface.complete(surface.submit(masked("block")));
+faceAt(100, faceB.id);
+check(pick(120).kind === "blocked", "explicit blocker");
+surface.complete(
+  surface.submit(
+    make([
+      back,
+      { face: mask, plane: near, region: card, rule: { kind: "pass" } },
+    ]),
+  ),
+);
+faceAt(100, faceB.id);
+surface.complete(
+  surface.submit(
+    make([
+      back,
+      { face: mask, plane: flat, region: card, rule: { kind: "block" } },
+    ]),
+  ),
+);
+check(pick(100).kind === "tie", "equal depth has explicit tie");
+surface.dispose();
+check(pick(100).kind === "miss" && !surface.complete(delayed), "disposed view");
+result(world.dispose());
