@@ -2633,3 +2633,34 @@ if (phase(mark) !== 0.75) throw Error("phase");
 ```
 
 See `example/stripe.ts` for translation, camera pan and cut correspondence.
+
+### Fit ink to terminal cells
+
+`fitCells` allocates graphemes to a cell grid while retaining UTF-16 source
+ranges and actions. A font service receives the full text and returns measured
+advances and ink patches. The layout clips those patches to the allocation
+and preserves their artwork coordinates. Blank cells still have an allocation.
+
+```ts
+import { fitCells, type TerminalFont } from "@promptctl/candymotion";
+
+const font: TerminalFont = {
+  shape: (_text, clusters) => ({
+    requestedFont: "space",
+    ascent: 10,
+    descent: 3,
+    clusters: clusters.map(c => ({
+      start: c.start, end: c.end, font: "space", advance: 8, patches: [],
+    })),
+  }),
+};
+const layout = fitCells(" ", [{ start: 0, end: 1, action: undefined }], {
+  columns: 6, width: 8, height: 16, baseline: 12, cells: () => 1,
+}, font);
+layout.clusters[0]?.column;
+```
+
+See `example/terminal-cells.ts` for separate accent patches, source actions
+and a cut vector seal. `example/terminal-browser.ts` measures and rasterizes
+a bundled Space Grotesk face with an explicit CJK fallback. Its font license
+is in `example/fonts/SPACE-GROTESK-LICENSE`.
