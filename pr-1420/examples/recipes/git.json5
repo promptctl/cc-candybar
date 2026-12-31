@@ -1,0 +1,8 @@
+// Keep the branch and upstream visible while you check the size of a change.
+{
+  globals: { palette: 'gruvbox' },
+  root: { rows: {
+    identity: { h: ['directory', 'gitaculous'] },
+    status: { h: ['model', 'metrics', 'activity'] },
+  } },
+}

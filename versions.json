@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1420",
+      "ref": "refs/pull/1420/merge",
+      "sha": "5689bcb3cd76fb090deabc426d70b60aa81e998d",
+      "timestamp": "2026-12-31T01:52:58.906Z",
+      "commits": [
+        {
+          "sha": "5689bcb3cd76fb090deabc426d70b60aa81e998d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T18:48:40-07:00",
+          "message": "Merge 87daef7bb07ca1f607b692a156bb0f54a5d35978 into ea685797924a7d0d5832d3c477f6ae9df3dbf4cb\n"
+        },
+        {
+          "sha": "87daef7bb07ca1f607b692a156bb0f54a5d35978",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T18:48:06-07:00",
+          "message": "docs(motion): prepare Signal Foundry and require playable library demos\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ea685797924a7d0d5832d3c477f6ae9df3dbf4cb",
