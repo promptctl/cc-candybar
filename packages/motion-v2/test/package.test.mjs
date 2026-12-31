@@ -87,6 +87,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     `export {
   whole, portion, accepted, acceleratedFlight, ballistic,
   createWorld, actionHost, installAction,
+  displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
   );
   // A downstream library must be able to publish its world’s inferred type.
@@ -126,16 +127,15 @@ result(grains.dispose());
   );
   writeFileSync(
     join(cwd, "action-copies.ts"),
-    `import { createWorld, actionHost, installAction, type Edit, type LiveAction } from "@promptctl/candymotion";
+    `import type { Edit, LiveAction } from "@promptctl/candymotion";
+import * as home from "@promptctl/candymotion";
 import * as extension from "./extension/api.js";
 import { result } from "./example/result.js";
-if (createWorld === extension.createWorld) throw Error("expected independent packages");
-for (const [makeWorld, install, makeHost] of [
-  [createWorld, extension.installAction, extension.actionHost],
-  [extension.createWorld, installAction, actionHost],
-] as const) {
+if (home.createWorld === extension.createWorld) throw Error("expected independent packages");
+for (const [hostAPI, author] of [[home, extension], [extension, home]] as const) {
   const scope = Symbol("remote command");
-  const world = makeWorld(scope);
+  const world = hostAPI.createWorld(scope);
+  const { installAction: install, actionHost: makeHost } = author;
   const stock = result(world.install({ id: Symbol(), initial: 7 }));
   const reason = Error("out of stock");
   class Deliver {
@@ -170,6 +170,33 @@ for (const [makeWorld, install, makeHost] of [
   if (host.focus(disabled) || host.accessibility(disabled).kind !== "unavailable" ||
       host.presentation(disabled)?.available !== false)
     throw Error("disabled action appeared available");
+
+  const [dispatch] = result(world.edit(d => [install(d, {
+    key: "approved", name: "Send", available: true, effect: undefined,
+    edit(next) { next.set(stock, 6); },
+  })] as const));
+  const view = Symbol("view"), face = Symbol("face");
+  const square = <F extends symbol>(frame: F, x: number, y: number, side: number) =>
+    new hostAPI.Region(frame, [[
+      {frame,x,y}, {frame,x:x+side,y}, {frame,x:x+side,y:y+side}, {frame,x,y:y+side},
+    ]]);
+  const px = (value: number) => ({unit:"px" as const,value});
+  const capture = hostAPI.picture<typeof view, typeof face, typeof scope>(
+    view, {x:0,y:0,scale:1}, square(view,0,0,20),
+    {eye:[0,0,0], viewport:{width:px(20),height:px(20),focalLength:px(10)}},
+    [{
+      face: {id:Symbol(), representation:face, domain:"face"},
+      region: square(face,-1,-1,2),
+      plane: {frame:face,origin:[0,0,4],u:[1,0,0],v:[0,1,0]},
+      rule: {kind:"surface",action:author.displayCommand(world, dispatch)},
+    }],
+  );
+  const surface = author.pictureSurface<typeof view, typeof face, typeof scope>(view);
+  surface.complete(surface.submit(capture));
+  const hit = surface.pick({x:10,y:10});
+  if (hit.kind !== "surface" || hit.action?.activate(world, () => undefined).kind !== "completed" ||
+      result(world.read(stock)) !== 6) throw Error("remote picture lost the issued command");
+  surface.dispose();
   result(world.dispose());
 }
 `,
