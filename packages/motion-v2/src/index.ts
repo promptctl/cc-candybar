@@ -205,6 +205,7 @@ export {
 } from "./source.js";
 export { sampleField, type Field } from "./field.js";
 export {
+  captureIncidentLight,
   incidentLight,
   type Aperture,
   type IncidentLight,
@@ -212,7 +213,7 @@ export {
   type Lamp,
 } from "./incident-light.js";
 export { projectIrradiance, sumIrradiance } from "./irradiance.js";
-export { reflectAt } from "./reflection.js";
+export { reflectAt, reflectBand, type ReceivedBeam } from "./reflection.js";
 export { transmit } from "./transmission.js";
 export {
   placedVectorField,
@@ -232,7 +233,7 @@ export {
 } from "./radial-field.js";
 export { parallelFan } from "./fan.js";
 export { captureTick } from "./description.js";
-export { captureWorldPoint } from "./physical-point.js";
+export { captureWorldPoint, sameWorldPoint } from "./physical-point.js";
 export {
   materialFrame,
   mountedSource,

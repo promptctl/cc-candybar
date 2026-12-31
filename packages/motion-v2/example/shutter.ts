@@ -1,5 +1,6 @@
 import {
   bearingCosine,
+  captureIncidentLight,
   cone,
   rayToSquare,
   projectIrradiance,
@@ -24,10 +25,11 @@ export function upstream(path: IncidentPath, at: Position) {
 }
 
 export function throughShutter(
-  { source, at, when, paths }: IncidentLight,
+  sample: IncidentLight,
   screen: Screen,
   opening?: { readonly forward: Bearing; readonly minimum: number },
 ) {
+  const { source, at, when, paths } = captureIncidentLight(sample);
   const rays = paths.map((path) => {
     const from = upstream(path, at);
     const admitted =
