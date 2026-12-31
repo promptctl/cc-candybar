@@ -1,3 +1,9 @@
+## [1.447.0](https://github.com/promptctl/cc-candybar/compare/v1.446.0...v1.447.0) (2026-12-31)
+
+### Features
+
+* **motion-v2:** hold moving material gestures independently ([#1439](https://github.com/promptctl/cc-candybar/issues/1439)) ([9aa7668](https://github.com/promptctl/cc-candybar/commit/9aa766829488fffaf2da503d3bbaa8572012aa2b))
+
 ## [1.446.0](https://github.com/promptctl/cc-candybar/compare/v1.445.0...v1.446.0) (2026-12-31)
 
 ### Features
