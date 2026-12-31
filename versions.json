@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1418",
-      "ref": "refs/pull/1418/merge",
-      "sha": "e0183725b4e563f54abf1b61e2924b4c3dda3ee7",
-      "timestamp": "2026-12-31T00:25:53.380Z",
-      "commits": [
-        {
-          "sha": "e0183725b4e563f54abf1b61e2924b4c3dda3ee7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:22:30Z",
-          "message": "Merge e8af10c286f5f7418caa932d44a159be34b488c9 into 4ac12cca2a900551a8b27b51ccc04343c9974c4b\n"
-        },
-        {
-          "sha": "e8af10c286f5f7418caa932d44a159be34b488c9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:20:36-07:00",
-          "message": "Refuse asynchronous paints at the view boundary\n"
-        },
-        {
-          "sha": "7c98a0e41f09a622494f8f9490cbd6acb4697efb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:14:46-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/glasswing-exposure\n"
-        },
-        {
-          "sha": "bfcc29b33e6cee20d08e76fb65d6a111b04e4448",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:14:32-07:00",
-          "message": "End presentation work when its accepted observer fails\n"
-        },
-        {
-          "sha": "a812a811d1fababc580f38fcc99ef05ead0a7aa0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:11:17-07:00",
-          "message": "Keep settled paintings independent of elapsed presentation time\n"
-        },
-        {
-          "sha": "39f6bdeefc52b8735a3bcc52b6936d38cff3872e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:08:21-07:00",
-          "message": "Adapt exposure on each window’s presentation clock\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4ac12cca2a900551a8b27b51ccc04343c9974c4b",
-      "timestamp": "2026-12-31T00:13:53.153Z",
+      "sha": "0bb28976adb7e41ece2cd04f91bbde5fd5bb9951",
+      "timestamp": "2026-12-31T00:33:05.489Z",
       "commits": [
         {
-          "sha": "4ac12cca2a900551a8b27b51ccc04343c9974c4b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T00:08:35Z",
-          "message": "chore(release): set `package.json` to 1.429.0\n\n## [1.429.0](https://github.com/promptctl/cc-candybar/compare/v1.428.0...v1.429.0) (2026-12-31)\n\n### Features\n\n* **motion:** measure transmission through glass ([#1417](https://github.com/promptctl/cc-candybar/issues/1417)) ([dd74be7](https://github.com/promptctl/cc-candybar/commit/dd74be74aa5fb1f7ca43a8a94517c982177c8339))\n"
+          "sha": "0bb28976adb7e41ece2cd04f91bbde5fd5bb9951",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T17:29:25-07:00",
+          "message": "feat(motion): recover exposure in the selected view (#1418)\n\n* Adapt exposure on each window’s presentation clock\n\n* Keep settled paintings independent of elapsed presentation time\n\n* End presentation work when its accepted observer fails\n\n* Refuse asynchronous paints at the view boundary"
         }
       ]
     },
