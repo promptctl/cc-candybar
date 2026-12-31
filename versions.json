@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a96c53efb811858f680466de93d57ffaa8ee7ec5",
-      "timestamp": "2026-12-31T14:07:52.696Z",
+      "sha": "10975f5316750ad532e909b62575a728388d6c16",
+      "timestamp": "2026-12-31T14:17:23.243Z",
       "commits": [
         {
-          "sha": "a96c53efb811858f680466de93d57ffaa8ee7ec5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T07:04:36-07:00",
-          "message": "fix(web): use the production WebKit bar in the live demo (#1452)\n\nRun the session replay and the interactive workspace through the existing WebKit panel and CandyMotion controls. Use the same Shatter transitions on startup and menus, preserve the space for departing rows, and attach input to the drawing that the visitor can see. Use xterm for both terminal previews and remove the website’s separate painter."
+          "sha": "10975f5316750ad532e909b62575a728388d6c16",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T14:13:49Z",
+          "message": "chore(release): set `package.json` to 1.450.2\n\n## [1.450.2](https://github.com/promptctl/cc-candybar/compare/v1.450.1...v1.450.2) (2026-12-31)\n\n### Bug Fixes\n\n* **motion-v2:** preserve accepted refits when capture reenters ([#1448](https://github.com/promptctl/cc-candybar/issues/1448)) ([ef672b2](https://github.com/promptctl/cc-candybar/commit/ef672b24f3b00660ed92f519609851b568f8aaf3))\n* **web:** use the production WebKit bar in the live demo ([#1452](https://github.com/promptctl/cc-candybar/issues/1452)) ([a96c53e](https://github.com/promptctl/cc-candybar/commit/a96c53efb811858f680466de93d57ffaa8ee7ec5))\n"
         }
       ]
     },
