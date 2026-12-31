@@ -159,6 +159,7 @@ result(grains.dispose());
     input: `import "./example/action-life.js";
 import "./example/terminal-cells.js";
 import "./example/refit.js";
+import "./example/displayed-input.js";
 import * as motion from "@promptctl/candymotion";
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";

@@ -41,8 +41,9 @@ export function installAction<W extends symbol>(
   );
 }
 
-export type ActionInput = "keyboard" | "accessibility" | "command";
+export type ActionInput = "keyboard" | "accessibility" | "command" | "pointer";
 export type Activation =
+  | { readonly kind: "invalidated"; readonly input: "pointer" }
   | { readonly kind: "unavailable"; readonly input: ActionInput }
   | {
       readonly kind: "refused";
@@ -72,11 +73,21 @@ export function activate<W extends symbol>(
   if (!current.accepted) return { kind: "refused", input, outcome: current };
   const action = current.result;
   if (!action.available) return { kind: "unavailable", input };
-  const accepted = world.edit(action.edit);
+  return perform(world, input, action.edit, action.effect, effect);
+}
+
+function perform<W extends symbol>(
+  world: ActionWorld<W>,
+  input: ActionInput,
+  edit: (draft: Edit<W>) => undefined,
+  name: string | undefined,
+  effect: (name: string) => undefined,
+): Activation {
+  const accepted = world.edit(edit);
   if (!accepted.accepted) return { kind: "refused", input, outcome: accepted };
-  if (action.effect !== undefined) {
+  if (name !== undefined) {
     try {
-      completed(effect(action.effect));
+      completed(effect(name));
     } catch (error) {
       return {
         kind: "effect failed",
@@ -87,6 +98,87 @@ export function activate<W extends symbol>(
     }
   }
   return { kind: "completed", input, revision: accepted.revision };
+}
+
+/** A contract identifies the argument a compatible replacement can accept. */
+export interface ArgumentContract<A> {
+  readonly capture: (argument: A) => A;
+}
+export function argumentContract<A>(
+  capture: (argument: A) => A,
+): ArgumentContract<A> {
+  return Object.freeze({ capture });
+}
+export interface ArgumentAction<W extends symbol, A> {
+  readonly contract: ArgumentContract<A>;
+  readonly name: string;
+  readonly available: boolean;
+  readonly effect: string | undefined;
+  readonly edit: (draft: Edit<W>, argument: A) => undefined;
+}
+export type ArgumentActionRef<W extends symbol, A> = Reference<
+  W,
+  ArgumentAction<W, A>
+>;
+
+/** Changing contracts requires retiring this admission and installing another. */
+export function installArgumentAction<W extends symbol, A>(
+  draft: Edit<W>,
+  action: ArgumentAction<W, A>,
+): Local<ArgumentActionRef<W, A>> {
+  const contract = action.contract;
+  const capture = (next: ArgumentAction<W, A>) => {
+    if (next.contract !== contract)
+      throw Error("retire the incompatible action admission");
+    const { name, available, effect, edit } = next;
+    return Object.freeze({
+      contract,
+      name,
+      available,
+      effect,
+      edit: edit.bind(next),
+    });
+  };
+  return draft.install(
+    { id: Symbol(action.name), initial: capture(action) },
+    capture,
+  );
+}
+
+export interface DisplayedAction<W extends symbol> {
+  readonly activate: (
+    world: ActionWorld<W>,
+    effect: (name: string) => undefined,
+  ) => Activation;
+}
+/** Capture the argument with the picture. Resolve the handler only on delivery. */
+export function displayAction<W extends symbol, A>(
+  world: ActionWorld<W>,
+  target: ArgumentActionRef<W, A>,
+  argument: A,
+): DisplayedAction<W> | undefined {
+  const displayed = world.read(target);
+  if (!displayed.accepted) return;
+  const saved = displayed.result.contract.capture(argument);
+  return Object.freeze({
+    activate(
+      live: ActionWorld<W>,
+      effect: (name: string) => undefined,
+    ): Activation {
+      const current = live.read(target);
+      if (!current.accepted)
+        return { kind: "refused", input: "pointer", outcome: current };
+      const action = current.result;
+      if (!action.available) return { kind: "unavailable", input: "pointer" };
+      return perform(
+        live,
+        "pointer",
+        (draft) => action.edit(draft, saved),
+        action.effect,
+        effect,
+      );
+    },
+  });
 }
 
 export interface ActionPresentation {
