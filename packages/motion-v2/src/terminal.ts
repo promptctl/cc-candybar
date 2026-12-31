@@ -1,5 +1,11 @@
-import { fraction, ratio, cross, type Triple } from "./binary.js";
-import { coordinates, linearCombination, order, turn } from "./planar.js";
+import { fraction } from "./binary.js";
+import {
+  barycentric,
+  coordinates,
+  linearCombination,
+  order,
+  turn,
+} from "./planar.js";
 import { completed } from "./operation.js";
 import type { Span } from "./coverage.js";
 
@@ -352,30 +358,13 @@ export function fitCells(
   });
 }
 
-function determinant(a: Triple, b: Triple, c: Triple) {
-  const [x, y, z] = cross(a, b);
-  return x * c[0] + y * c[1] + z * c[2];
-}
-
 /** Interpolate the artwork coordinates of a particular triangle, including its edges. */
 export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
   const [a, b, c] = patch.vertices;
   const point = { x: finite(x), y: finite(y) };
-  const A = coordinates(a),
-    B = coordinates(b),
-    C = coordinates(c),
-    P = coordinates(point);
-  const total = determinant(A, B, C) * P[2];
-  if (!total) return undefined;
-  const weights = [
-    determinant(P, B, C) * A[2],
-    determinant(A, P, C) * B[2],
-    determinant(A, B, P) * C[2],
-  ] as const;
-  if (weights.some((w) => (total < 0n ? w > 0n : w < 0n))) return undefined;
-  const [u, v, w] = weights.map((value) =>
-    total < 0n ? ratio(-value, -total) : ratio(value, total),
-  ) as [number, number, number];
+  const weights = barycentric(a, b, c, point);
+  if (!weights) return undefined;
+  const [u, v, w] = weights;
   return Object.freeze({
     artwork: patch.artwork,
     u: u * a.u + v * b.u + w * c.u,

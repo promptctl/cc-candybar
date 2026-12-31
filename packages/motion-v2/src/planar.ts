@@ -144,6 +144,61 @@ export function across(a: Place, b: Place) {
   };
 }
 
+// For 8 fractional bits and at most 16 whole bits, edge differences
+// take 25 significant bits, products 50 and their difference at most 51.
+// All three edge tests are exact here. No snapping or tolerance is involved.
+function onGrid(p: Place) {
+  return (
+    !p[precise] &&
+    Math.abs(p.x) <= 65536 &&
+    Math.abs(p.y) <= 65536 &&
+    Number.isInteger(p.x * 256) &&
+    Number.isInteger(p.y * 256)
+  );
+}
+function signedArea(a: Place, b: Place, c: Place) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+function determinant(a: Coordinates, b: Coordinates, c: Coordinates) {
+  const [x, y, z] = cross(a, b);
+  return x * c[0] + y * c[1] + z * c[2];
+}
+
+/** Area coordinates inside a closed triangle, including shared edges. */
+export function barycentric(
+  a: Place,
+  b: Place,
+  c: Place,
+  p: Place,
+): readonly [number, number, number] | undefined {
+  if (onGrid(a) && onGrid(b) && onGrid(c) && onGrid(p)) {
+    const total = signedArea(a, b, c);
+    if (!total) return;
+    const u = signedArea(p, b, c) / total,
+      v = signedArea(a, p, c) / total,
+      w = signedArea(a, b, p) / total;
+    if (u < 0 || v < 0 || w < 0) return;
+    return [u, v, w];
+  }
+  // Each homogeneous determinant omits one denominator. Restore that
+  // factor before comparing signs or dividing by the total area.
+  const A = coordinates(a),
+    B = coordinates(b),
+    C = coordinates(c),
+    P = coordinates(p);
+  const total = determinant(A, B, C) * P[2];
+  if (!total) return;
+  const u = determinant(P, B, C) * A[2],
+    v = determinant(A, P, C) * B[2],
+    w = determinant(A, B, P) * C[2];
+  if (total < 0n) {
+    if (u > 0n || v > 0n || w > 0n) return;
+    return [ratio(-u, -total), ratio(-v, -total), ratio(-w, -total)];
+  }
+  if (u < 0n || v < 0n || w < 0n) return;
+  return [ratio(u, total), ratio(v, total), ratio(w, total)];
+}
+
 export function turn(a: Place, b: Place, p: Place) {
   if (!order("x", a, b)) return order("x", a, p) * order("y", b, a);
   if (!order("y", a, b)) return order("y", p, a) * order("x", b, a);
