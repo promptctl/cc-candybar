@@ -1,3 +1,9 @@
+## [1.449.1](https://github.com/promptctl/cc-candybar/compare/v1.449.0...v1.449.1) (2026-12-31)
+
+### Bug Fixes
+
+* **motion-v2:** preserve light under partial coverage ([#1442](https://github.com/promptctl/cc-candybar/issues/1442)) ([b684a1a](https://github.com/promptctl/cc-candybar/commit/b684a1ac51e0a6f31b3cf1ba13b918581a1d0bb2))
+
 ## [1.449.0](https://github.com/promptctl/cc-candybar/compare/v1.448.0...v1.449.0) (2026-12-31)
 
 ### Features
