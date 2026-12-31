@@ -64,13 +64,16 @@ export function presenter<Scene>(
       }
       const ticket: { scene: Scene; cancel?: () => void } = { scene };
       pending = ticket;
+      let drawn = false;
       try {
         const cancel = schedule(() => {
           if (!live || pending !== ticket) return;
           pending = undefined;
+          drawn = true;
           draw(ticket.scene);
         });
         if (pending === ticket) ticket.cancel = cancel;
+        else if (!drawn) cancel();
       } catch (error) {
         if (pending === ticket) pending = undefined;
         throw error;
