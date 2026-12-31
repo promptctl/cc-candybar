@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "586ea1fa1e32c49f133ad4bfa3e56458010d302c",
+      "timestamp": "2026-12-31T13:38:52.721Z",
+      "commits": [
+        {
+          "sha": "586ea1fa1e32c49f133ad4bfa3e56458010d302c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T13:32:58Z",
+          "message": "chore(release): set `package.json` to 1.450.1\n\n## [1.450.1](https://github.com/promptctl/cc-candybar/compare/v1.450.0...v1.450.1) (2026-12-31)\n\n### Bug Fixes\n\n* **motion-v2:** refuse incomplete commands before accepting their effects ([#1446](https://github.com/promptctl/cc-candybar/issues/1446)) ([b108768](https://github.com/promptctl/cc-candybar/commit/b108768b535e522ecceac515bda413c7e4f75b87))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1449",
       "ref": "refs/pull/1449/merge",
       "sha": "2e9899859bfee16611404804fbcc9e023580e5f6",
@@ -429,21 +444,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:40:19-07:00",
           "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b108768b535e522ecceac515bda413c7e4f75b87",
-      "timestamp": "2026-12-31T13:27:10.800Z",
-      "commits": [
-        {
-          "sha": "b108768b535e522ecceac515bda413c7e4f75b87",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:23:15-07:00",
-          "message": "fix(motion-v2): refuse incomplete commands before accepting their effects (#1446)\n\n* fix(motion-v2): refuse pending action edits before publishing effects\n\n* refactor(motion-v2): capture one command contract for both input paths\n\n* refactor(motion-v2): resolve command availability with its provisional edit\n\n* build(motion-v2): allow parallel Signal Foundry delivery lanes\n\n* fix(motion-v2): return command refusals from the host edit"
         }
       ]
     },
