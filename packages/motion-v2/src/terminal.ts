@@ -54,6 +54,11 @@ export interface PlacedCluster extends Span {
   readonly columns: number;
   readonly baseline: number;
   readonly advance: number;
+  readonly shaping: {
+    readonly start: number;
+    readonly end: number;
+    readonly advance: number;
+  };
   readonly font: string;
   readonly bounds: InkBounds | undefined;
   readonly patches: readonly FontPatch[];
@@ -124,9 +129,10 @@ function clipped(
   w: number,
   h: number,
   baseline: number,
+  origin: number,
 ) {
   let poly = patch.vertices.map((p) =>
-    vertex({ ...p, x: p.x + x, y: p.y + baseline }),
+    vertex({ ...p, x: p.x + origin, y: p.y + baseline }),
   );
   poly = clip(
     clip(clip(clip(poly, "x", x, 1), "x", x + w, -1), "y", y, 1),
@@ -237,40 +243,65 @@ export function fitCells(
       })),
     });
   }
-  if (byStart.size !== clusters.length)
-    throw RangeError("incomplete shaped text");
   let column = 0,
     row = 0;
-  const placed = clusters.map((c) => {
-    const g = byStart.get(c.start);
-    if (!g || g.end !== c.end) throw RangeError("foreign shaped cluster");
+  const allocations = clusters.map((c) => {
     const count = integer(grid.cells(c));
     if (count > columns) throw RangeError("cluster exceeds row");
     if (column + count > columns) {
       column = 0;
       row++;
     }
-    const x = column * width,
-      y = row * height,
-      line = y + baseline;
-    const patches = Object.freeze(
-      g.patches.flatMap((p) => clipped(p, x, y, count * width, height, line)),
-    );
-    const result = Object.freeze({
-      ...c,
-      action: actions.get(c.start),
-      column,
-      row,
-      columns: count,
-      baseline: line,
-      advance: g.advance,
-      font: g.font,
-      bounds: bounds(patches),
-      patches,
-    });
+    const allocation = { ...c, column, row, columns: count };
     column += count;
-    return result;
+    return allocation;
   });
+  const placed: PlacedCluster[] = [];
+  let used = 0;
+  for (let first = 0; first < allocations.length; ) {
+    const start = allocations[first]!.start;
+    const g = byStart.get(start);
+    if (!g || !Number.isSafeInteger(g.end) || g.end <= start)
+      throw RangeError("foreign shaped cluster");
+    let last = first,
+      count = 0;
+    while (last < allocations.length && allocations[last]!.end <= g.end) {
+      count += allocations[last++]!.columns;
+    }
+    if (last === first || allocations[last - 1]!.end !== g.end)
+      throw RangeError("shaped cluster splits a grapheme");
+    const shaping = Object.freeze({ start, end: g.end, advance: g.advance });
+    let offset = 0;
+    for (let j = first; j < last; j++) {
+      const c = allocations[j]!;
+      const x = c.column * width,
+        y = c.row * height,
+        line = y + baseline;
+      // A ligature spans logical cells. Clip each cell from the same shaped
+      // artwork, preserving the source action even across a line break.
+      const patches = Object.freeze(
+        g.patches.flatMap((p) =>
+          clipped(p, x, y, c.columns * width, height, line, x - offset * width),
+        ),
+      );
+      placed.push(
+        Object.freeze({
+          ...c,
+          action: actions.get(c.start),
+          baseline: line,
+          advance: g.advance * (c.columns / count),
+          shaping,
+          font: g.font,
+          bounds: bounds(patches),
+          patches,
+        }),
+      );
+      offset += c.columns;
+    }
+    used++;
+    first = last;
+  }
+  if (used !== byStart.size) throw RangeError("foreign shaped cluster");
   return Object.freeze({
     requestedFont,
     ascent,

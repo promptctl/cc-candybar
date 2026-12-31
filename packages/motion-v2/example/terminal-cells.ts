@@ -219,3 +219,47 @@ check(
     e.patches.length > 0,
   "retained artwork",
 );
+
+// A single shaped ligature can cover two logical cells with different actions.
+const ligature: TerminalFont = {
+  shape: (_text, clusters) => ({
+    requestedFont: "ligature",
+    ascent: 10,
+    descent: 2,
+    clusters: [
+      {
+        start: clusters[0]!.start,
+        end: clusters[1]!.end,
+        font: "ligature",
+        advance: 12,
+        patches: [tri("joined", v(0, -10), v(16, -10), v(0, 2))],
+      },
+    ],
+  }),
+};
+const ligatureSpans = [
+  { start: 0, end: 1, action: first },
+  { start: 1, end: 2, action: second },
+];
+for (const columns of [1, 2]) {
+  const joined = fitCells("fi", ligatureSpans, { ...grid, columns }, ligature);
+  const [f, i] = joined.clusters;
+  check(
+    f?.shaping.end === 2 &&
+      f.shaping.advance === 12 &&
+      f.advance === 6 &&
+      i?.shaping.start === 0 &&
+      i.advance === 6 &&
+      i.action === second,
+    "ligature metrics",
+  );
+  check(
+    cellSourcesAt(joined, 2, 4)[0]?.action === first,
+    "first ligature cell",
+  );
+  check(
+    cellSourcesAt(joined, columns === 1 ? 1 : 9, columns === 1 ? 18 : 3)[0]
+      ?.action === second,
+    "second ligature cell",
+  );
+}
