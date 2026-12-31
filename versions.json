@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1424",
+      "ref": "refs/pull/1424/merge",
+      "sha": "1ab8c50268dc15e116f913d207328025085bc423",
+      "timestamp": "2026-12-31T04:28:00.397Z",
+      "commits": [
+        {
+          "sha": "1ab8c50268dc15e116f913d207328025085bc423",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:24:44-07:00",
+          "message": "Merge 01c3be6a7f8389fe883aef3e21aa592ea334716d into 1a11daad2ebfa1d371826ecc35624e43e2bea00a\n"
+        },
+        {
+          "sha": "01c3be6a7f8389fe883aef3e21aa592ea334716d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T21:24:21-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-sources\n"
+        },
+        {
+          "sha": "95a784e099cc9cf344decaca4a3849f11040b3c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T20:25:53-07:00",
+          "message": "Measure one displacement for scalar fields and incident light paths\n"
+        },
+        {
+          "sha": "7aeac2368c35190541b58a0b472a8afef7f6d9a5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T20:24:07-07:00",
+          "message": "Share one front-face projection between bare meters and coated surfaces\n"
+        },
+        {
+          "sha": "ade8b6377ee53eb6d7de1bf390316fe6870fa070",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T20:18:57-07:00",
+          "message": "Sample directional light paths from named apertures and distant beams\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "1a11daad2ebfa1d371826ecc35624e43e2bea00a",
