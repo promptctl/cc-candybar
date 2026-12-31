@@ -209,14 +209,17 @@ export function displayDevice<Device>(
                 const { picture, submit } = frame;
                 if (scope.end) return false;
                 const ticket = output.submit(picture);
+                if (scope.end) return false;
                 try {
                   await submit.call(frame);
                 } catch (cause) {
-                  if (scope.end) return false;
                   lose(cause);
-                  throw cause;
+                  return false;
                 }
                 return output.complete(ticket);
+              } catch (cause) {
+                if (scope.end) return false;
+                throw cause;
               } finally {
                 done();
               }

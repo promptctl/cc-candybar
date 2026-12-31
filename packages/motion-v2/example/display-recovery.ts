@@ -293,6 +293,11 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   check(await b.present(() => draw(right, viewB)), "first right output");
   const pressA = left.press(a, 100);
   const pressB = right.press(b, 100);
+  const rightDraws = right.draws.length;
+  // @ts-expect-error A picture from the other view has a different mapping authority.
+  const foreign = a.present(() => draw(right, viewB));
+  check((await refused(foreign)) instanceof Error, "foreign picture accepted");
+  equal(right.draws.length, rightDraws, "foreign picture reached submission");
 
   const surfaceFailure = Error("cannot attach another surface");
   equal(
@@ -309,6 +314,28 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   );
   equal(released.at(-1), "partial surface", "partial surface escaped cleanup");
   equal(attempts, 2, "surface acquisition changed the shared device");
+  const viewFault = Symbol("failing surface");
+  const faulting = await open(viewFault, "F");
+  equal(
+    await faulting.present(() => ({
+      picture: left.capture(viewFault, 0),
+      submit() {
+        throw surfaceFailure;
+      },
+    })),
+    false,
+    "failed submission changed displayed output",
+  );
+  const fault = await faulting.ended;
+  check(
+    fault.kind === "surface" && fault.cause === surfaceFailure,
+    "failed submission lost its cause",
+  );
+  equal(
+    released.at(-1),
+    "F 2",
+    "failed submission did not clean up its surface",
+  );
   const badDraw = Error("view cannot prepare its paint");
   equal(
     await refused(
@@ -324,6 +351,10 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     await b.present(() => draw(right, viewB)),
     "throwing draw blocked peer",
   );
+  const failedObserver = left.observe(() => {
+    throw badDraw;
+  });
+  equal(failedObserver.failure?.error, badDraw, "observer failure missing");
 
   function leaveSubmitted<V extends symbol>(
     surface: DisplaySurface<V, typeof card, symbol, Target>,
@@ -333,7 +364,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     const started = gate();
     const finished = gate();
     let target!: Target;
-    const drawn = draw(board, view);
+    const drawn = draw(board, view, board.read() + 120);
     const presented = surface.present((using) => {
       target = using;
       return {
@@ -357,6 +388,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const oldA = leaveSubmitted(a, left, viewA);
   const oldB = leaveSubmitted(b, right, viewB);
   await Promise.all([oldA.started.until, oldB.started.until]);
+  equal(b.read()?.mapping.x, 0, "uncompleted submission changed input mapping");
   equal(oldA.target.id, oldB.target.id, "surfaces use different devices");
   oldA.target.loseSurface(surfaceFailure);
   const lossA = await a.ended;
@@ -391,6 +423,11 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   const lost = Error("device lost during drawing");
   const finishOldDraw = gate();
   let obsoleteSubmissions = 0;
+  const rejectOldDraw = gate();
+  const rejectedDraw = b.present(async () => {
+    await rejectOldDraw.until;
+    throw Error("old backend aborted preparation");
+  });
   const oldDraw = b.present(async (target) => {
     const previous = draw(right, viewB);
     target.lose(lost);
@@ -408,6 +445,7 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   equal(pressB(), "invalidated", "device loss retained press authority");
   equal(host.pending.size, 0, "old generation left a timer armed");
   for (const board of boards) {
+    board.set(30);
     board.set(60);
     board.step();
     equal(board.tick(), 3, "presentation interrupted independent time");
@@ -418,8 +456,6 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   equal(attempts, 3, "recovery did not share a new device");
   check(await newA.present(() => draw(left, viewA)), "left recovery refused");
   check(await newB.present(() => draw(right, viewB)), "right recovery refused");
-  a.dispose();
-  b.dispose();
   for (const old of reverse ? [oldB, oldA] : [oldA, oldB]) {
     old.finished.open();
     equal(await old.presented, false, "completed obsolete submission");
@@ -430,6 +466,12 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
   }
   queued();
   equal(queuedDraws, 0, "canceled host callback ran after replacement");
+  rejectOldDraw.open();
+  equal(
+    await rejectedDraw,
+    false,
+    "aborted preparation reported on the retired output",
+  );
   finishOldDraw.open();
   equal(await oldDraw, false, "obsolete draw supplied a fresh submission");
   equal(
@@ -446,6 +488,15 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     newB.read()?.mapping.x,
     60,
     "late output changed the recovered mapping",
+  );
+  equal(
+    right.draws.at(-1),
+    60,
+    "backend did not paint the latest accepted mark",
+  );
+  check(
+    !right.draws.includes(30),
+    "reattachment replayed an intermediate edit",
   );
   equal(right.press(newB, 100)(), undefined, "old centre is still interactive");
   equal(pressB(), "invalidated", "recovery reactivated the old hit");
@@ -464,6 +515,14 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     surface.dispose();
   for (const board of reverse ? [...boards].reverse() : boards) board.dispose();
   check(
+    released.includes("A 3"),
+    "idle surface resources held by a peer's work",
+  );
+  check(
+    !released.includes("B 3"),
+    "retired surface freed its active submission",
+  );
+  check(
     !released.includes("adapter 3"),
     "disposing worlds freed the active submission",
   );
@@ -473,7 +532,11 @@ async function recovery(twoWorlds: boolean, reverse: boolean) {
     false,
     "retired view displayed its pending submission",
   );
-  equal(released.at(-1), "adapter 3", "final device release missing");
+  equal(
+    released.slice(-3).join(),
+    "B 3,pipeline 3,adapter 3",
+    "final use must release its surface before the shared device",
+  );
   equal(
     new Set(released).size,
     released.length,
