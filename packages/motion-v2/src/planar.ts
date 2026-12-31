@@ -43,9 +43,18 @@ export function capture<S>(frame: S, point: Place): Point<S> {
   const { x, y } = point;
   if (!Number.isFinite(x) || !Number.isFinite(y))
     throw new RangeError("non-finite coordinate");
-  const record = retained(point, x, y);
+  const precisePoint = retained(point, x, y);
+  const record =
+    precisePoint &&
+    (Object.isFrozen(precisePoint) && Object.isFrozen(precisePoint.value)
+      ? precisePoint
+      : Object.freeze({
+          x,
+          y,
+          value: Object.freeze([...precisePoint.value] as const),
+        }));
   const result = record ? { frame, x, y, [precise]: record } : { frame, x, y };
-  return result;
+  return Object.freeze(result);
 }
 function reduced(x: bigint, y: bigint, z: bigint): Coordinates {
   const factor = gcd(gcd(x, y), z) * (z < 0n ? -1n : 1n);

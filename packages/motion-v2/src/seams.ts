@@ -1,6 +1,7 @@
 import type { Point } from "./description.js";
 import type { CutPart } from "./cut.js";
-import { compare, onWall, order, pointKey, turn } from "./planar.js";
+import { vertices } from "./arrangement.js";
+import { compare, onWall, order, turn } from "./planar.js";
 import { contains, Region, rimEdges, winding, type RimEdge } from "./region.js";
 
 interface Edge<S extends symbol> {
@@ -25,14 +26,8 @@ export function partitionSeams<S extends symbol>(
   seams: ReadonlyArray<RimEdge<S>>,
 ): ReadonlyArray<CutPart<S>> | undefined {
   if (!seams.length) return undefined;
-  const points = new Map<string, Point<S>>();
-  function intern(point: Point<S>) {
-    const key = pointKey(point);
-    const existing = points.get(key);
-    if (existing) return existing;
-    points.set(key, point);
-    return point;
-  }
+  const vertex = vertices<S>();
+  const intern = (point: Point<S>) => vertex(point).point;
   const edges: Edge<S>[] = [];
   const outgoing = new Map<Point<S>, Edge<S>[]>();
   function add(a: Point<S>, b: Point<S>, fresh: boolean) {
@@ -48,9 +43,9 @@ export function partitionSeams<S extends symbol>(
   const ends = seams.flatMap(({ start, end }) => [start, end]);
   for (const { start, end } of rimEdges(source)) {
     const marks = [start, end, ...ends.filter((p) => onWall(start, end, p))];
-    const ordered = [
-      ...new Map(marks.map((p) => [pointKey(p), p])).values(),
-    ].sort((a, b) => -compare(start, end) * compare(a, b));
+    const ordered = [...new Set(marks.map(intern))].sort(
+      (a, b) => -compare(start, end) * compare(a, b),
+    );
     for (let i = 1; i < ordered.length; i++)
       add(ordered[i - 1]!, ordered[i]!, false);
   }
@@ -87,13 +82,14 @@ export function partitionSeams<S extends symbol>(
     let edge = first;
     do {
       if (seen.has(edge) || vertices.has(edge.start))
-        throw RangeError("seam requires a touching contour");
+        throw RangeError("cut result requires non-touching simple contours");
       seen.add(edge);
       vertices.add(edge.start);
       loop.push(edge);
       edge = successor(edge);
     } while (edge !== first);
-    if (loop.length < 3) throw RangeError("seam requires a touching contour");
+    if (loop.length < 3)
+      throw RangeError("cut result requires non-touching simple contours");
     loops.push(loop);
   }
 
@@ -125,14 +121,20 @@ export function partitionSeams<S extends symbol>(
   return outer.map(({ loop, holes }): CutPart<S> => {
     const directed = [loop, ...holes];
     const fresh = directed.flatMap((rim) => rim.filter((edge) => edge.fresh));
-    return {
-      region: new Region(
-        source.representation,
-        directed.map((rim) => rim.map((edge) => edge.start)),
-      ),
-      newEdges: Object.freeze(
-        fresh.map(({ start, end }) => Object.freeze({ start, end })),
-      ),
-    };
+    try {
+      return {
+        region: new Region(
+          source.representation,
+          directed.map((rim) => rim.map((edge) => edge.start)),
+        ),
+        newEdges: Object.freeze(
+          fresh.map(({ start, end }) => Object.freeze({ start, end })),
+        ),
+      };
+    } catch (cause) {
+      throw new RangeError("cut result requires non-touching simple contours", {
+        cause,
+      });
+    }
   });
 }

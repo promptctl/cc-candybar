@@ -144,7 +144,7 @@ export class Region<R extends symbol> implements Selection<R, "shape"> {
     source: Iterable<Iterable<Point<NoInfer<R>>>>,
   ) {
     const loops = Array.from(source, (loop) =>
-      Array.from(loop, (p) => Object.freeze(capturePoint(representation, p))),
+      Array.from(loop, (p) => capturePoint(representation, p)),
     );
     check(loops);
     const ordered = loops.map((loop) => Object.freeze(orient(loop, loops)));

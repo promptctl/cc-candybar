@@ -53,7 +53,7 @@ export class Separation<S extends symbol = symbol> {
   }
   destination(part: RegionId, point: Point<S>): Destination<S> {
     const { region } = this.#part(part);
-    const at = Object.freeze(capturePoint(region.representation, point));
+    const at = capturePoint(region.representation, point);
     const where = locate(region, at);
     if (where !== "boundary" && where !== "material")
       throw RangeError("point outside successor");

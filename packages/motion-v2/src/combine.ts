@@ -198,7 +198,7 @@ function correspondence<R extends symbol>(
     region,
     rim,
     originsAt(point: Point<R>) {
-      const at = Object.freeze(capturePoint(region.representation, point));
+      const at = capturePoint(region.representation, point);
       const seen = new Set<RimOrigin<R>>();
       for (const { origins } of covering(at))
         for (const origin of origins) seen.add(origin);

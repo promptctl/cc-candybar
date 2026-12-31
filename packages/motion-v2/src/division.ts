@@ -3,7 +3,7 @@ import { regionId, type RegionId } from "./bonds.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { compare, onWall, order, pointKey } from "./planar.js";
-import { materialBoundary } from "./ray-exit.js";
+import { captureDirection, materialBoundary } from "./ray-exit.js";
 import { boundaryNormal, locate, type Region, type RimEdge } from "./region.js";
 import { partitionSeams } from "./seams.js";
 
@@ -18,6 +18,18 @@ export type FractureLayout = {
   readonly kind: "through" | "cross";
   readonly direction: readonly [number, number];
 };
+
+// [LAW:parse-dont-validate] An omitted layout selects the default. An
+// explicit layout always supplies both a recognized pattern and a direction.
+function captureLayout(layout: FractureLayout | undefined) {
+  if (layout === undefined) return undefined;
+  if (!layout || typeof layout !== "object")
+    throw RangeError("expected a through or cross fracture");
+  const { kind, direction } = layout;
+  if (kind !== "through" && kind !== "cross")
+    throw RangeError("expected a through or cross fracture");
+  return { kind, direction: captureDirection(direction) };
+}
 
 /** A directed fresh wall, with the material on its left and right. */
 export interface DivisionSeam<S extends symbol> extends RimEdge<S> {
@@ -132,11 +144,12 @@ export class Division<S extends symbol = symbol> {
     at: Point<S>,
     layout?: FractureLayout,
   ) {
+    const pattern = captureLayout(layout);
     const mark = capturePoint(source.representation, at);
     const where = locate(source, mark);
     if (where === "exterior" || where === "void") return undefined;
-    let axis = layout?.direction;
-    if (!layout && where === "boundary") {
+    let axis = pattern?.direction;
+    if (!pattern && where === "boundary") {
       const normal = boundaryNormal(source, mark);
       if (normal.kind === "missing") throw RangeError("missing strike rim");
       const normals =
@@ -150,12 +163,10 @@ export class Division<S extends symbol = symbol> {
       axis = [x, y];
     }
     const [x, y] = axis ?? [0, 1];
-    if (layout && layout.kind !== "through" && layout.kind !== "cross")
-      throw RangeError("expected a through or cross fracture");
     const forward = materialBoundary(source, mark, [x, y]);
     const backward = materialBoundary(source, mark, [-x, -y]);
     let guides: RimEdge<S>[];
-    if (layout?.kind === "cross") {
+    if (pattern?.kind === "cross") {
       const left = materialBoundary(source, mark, [-y, x]);
       const right = materialBoundary(source, mark, [y, -x]);
       guides = [forward, left, backward, right].flatMap((end) =>

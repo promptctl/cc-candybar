@@ -68,6 +68,24 @@ check(
   "horizontal ownership",
 );
 check(fracturePlate(pane, at(1, 3)) === undefined, "outside strike");
+for (const invalid of [
+  null,
+  {},
+  { kind: "cross" },
+  { kind: "through", direction: null },
+  { kind: "through", direction: [0, 0] },
+  { kind: "cross", direction: [1, NaN] },
+  { kind: "through", direction: [1, 0, 1] },
+  { kind: "unknown", direction: [1, 0] },
+]) {
+  let rejected = false;
+  try {
+    Reflect.apply(fracturePlate, undefined, [pane, at(2, 1), invalid]);
+  } catch (error) {
+    rejected = error instanceof RangeError;
+  }
+  check(rejected, "malformed explicit layouts are rejected");
+}
 check(
   areas(requireValue(fracturePlate(pane, at(1, 0)))) === "2,6",
   "inward rim strike",
@@ -179,8 +197,23 @@ for (const seam of star.seams) {
   );
 }
 const rotated = requireValue(fracturePlate(pane, at(1.5, 1), cross(2, 1)));
-for (const point of [at(0.1, 0.1), at(1.25, 0.75), at(2, 0.5), at(3, 1.25)])
-  owner(rotated, point);
+const quadrants = new Set<symbol>();
+for (const u of [-1, 1])
+  for (const v of [-1, 1]) {
+    // Positive and negative coordinates in the authored orthogonal basis.
+    const point = (scale: number) =>
+      at(1.5 + ((2 * u - v) * scale) / 8, 1 + ((u + 2 * v) * scale) / 8);
+    const first = owner(rotated, point(1));
+    check(first === owner(rotated, point(2)), "rotated quadrant ownership");
+    quadrants.add(first);
+  }
+check(quadrants.size === 4, "four distinct rotated quadrants");
+check(
+  star.seams
+    .map(({ end }) => [Math.sign(end.x - 1), Math.sign(end.y - 1)].join())
+    .join(";") === "1,0;0,1;-1,0;0,-1",
+  "seams retain authored ray order",
+);
 const quadrantHole = new Region(stock, [
   rectangle(0, 0, 4, 2).reverse(),
   rectangle(2, 1.25, 0.5, 0.5),
@@ -193,6 +226,38 @@ check(
 
 const front = { domain: "face" as const, representation: stock, id: Symbol() };
 const print = Symbol("print");
+// The strike may be on the rim or in the interior. Neither the caller's
+// original point nor either published wall view may move the partition.
+for (const y of [0, 1]) {
+  const mark: { frame: typeof stock; x: number; y: number } = {
+    frame: stock,
+    x: 1,
+    y,
+  };
+  const issued = requireValue(fracturePlate(pane, mark, cross(1, 0)));
+  const ink = mapCut(front, print, issued.parts);
+  const before = ink.survivors({ face: front, local: at(1, y) });
+  mark.x = 3.25;
+  for (const seam of issued.seams) {
+    check(!Reflect.set(seam.start, "x", 3.25), "immutable seam start");
+    check(!Reflect.set(seam.end, "y", 0.5), "immutable seam end");
+  }
+  for (const part of issued.parts)
+    for (const edge of part.newEdges) {
+      check(!Reflect.set(edge.start, "x", 3.25), "immutable directed wall");
+      check(!Reflect.set(edge.end, "y", 0.5), "immutable directed wall end");
+    }
+  const after = mapCut(front, print, issued.parts).survivors({
+    face: front,
+    local: at(1, y),
+  });
+  check(
+    before.kind === "shared" &&
+      after.kind === "shared" &&
+      before.choices.length === after.choices.length,
+    "published correspondence remains shared after attempted edits",
+  );
+}
 const mapping = mapCut(front, print, vertical.parts, () => ({
   frame: print,
   x: 2 ** 54,

@@ -83,9 +83,17 @@ function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
   };
 }
 
-function directedLine<S extends symbol>(from: Point<S>, [x, y]: Direction) {
+export function captureDirection(direction: Direction): Direction {
+  if (!Array.isArray(direction) || direction.length !== 2)
+    throw new RangeError("expected a finite nonzero ray direction");
+  const [x, y] = direction;
   if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
     throw new RangeError("expected a finite nonzero ray direction");
+  return [x, y];
+}
+
+function directedLine<S extends symbol>(from: Point<S>, direction: Direction) {
+  const [x, y] = captureDirection(direction);
   const [dx, dy] = components(x, y);
   return line(from, dx, dy);
 }

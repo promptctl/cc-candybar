@@ -8,7 +8,7 @@ import {
 } from "./planar.js";
 import { locate, mappedRim, type Region, type RimEdge } from "./region.js";
 
-interface Vertex<R extends symbol> {
+export interface Vertex<R extends symbol> {
   readonly key: number;
   readonly point: Point<R>;
 }
@@ -29,18 +29,23 @@ export interface OrientedOrigin<O> {
   readonly forward: boolean;
 }
 
-// [LAW:one-source-of-truth] All selected outlines share exact vertices
-// while each wall retains the caller's original source.
-export function arrangeRims<R extends symbol>() {
+// [LAW:one-source-of-truth] Contour walks and arrangements agree on when
+// independently constructed points denote the same material vertex.
+export function vertices<R extends symbol>() {
   const byPoint = new Map<string, Vertex<R>>();
-  function intern(point: Point<R>) {
+  return (point: Point<R>) => {
     const key = pointKey(point);
     const existing = byPoint.get(key);
     if (existing) return existing;
     const vertex = { key: byPoint.size, point };
     byPoint.set(key, vertex);
     return vertex;
-  }
+  };
+}
+
+// Each wall retains the caller's original source.
+export function arrangeRims<R extends symbol>() {
+  const intern = vertices<R>();
 
   return {
     capture<O>(
