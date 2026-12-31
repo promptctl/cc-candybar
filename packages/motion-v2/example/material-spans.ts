@@ -2,12 +2,15 @@ import {
   accepted,
   captureWorldPoint,
   createTimedWorld,
+  directionalSource,
   firstExit,
   locate,
   materialFrame,
   materialSpans,
+  mountedSource,
   Region,
   uniteRegions,
+  worldPoint,
   type Point,
 } from "@promptctl/candymotion";
 import { pane, packedRegion } from "./glasswing-pane.js";
@@ -173,16 +176,32 @@ const { shape, at } = pane(frame);
     [2],
   );
 }
+{
+  const scale = Number.MAX_VALUE;
+  const layout = materialFrame(at(0, 0), scale);
+  const pose = { x: -scale, y: 0, angle: 0 };
+  same(layout.world(at(2, 0), pose).x, scale);
+  same(layout.fromWorld(point(scale, 0), pose).x, 2);
+  rejects(() => layout.metres(at(2, 0)));
+}
 // A receiver on a rotating shutter's rim has no material in front of it.
 for (const scale of [1, 0.01]) {
   const layout = materialFrame(at(0, 0), scale);
   const blade = new Region(frame, [[at(1, 0), at(2, 0), at(2, 2), at(1, 2)]]);
   for (const angle of [0.3, 1]) {
-    const pose = { x: 4, y: 2, angle };
+    const pose = { id: Symbol("mount"), x: 4, y: 2, angle };
     const q = (x: number) =>
       layout.fromWorld(layout.world(at(x, 1), pose), pose);
     same(locate(blade, q(1)), "boundary");
     same(materialSpans(blade, q(0), q(1)), []);
+    const mark = layout.on(pose.id, at(2, 1));
+    const tip = directionalSource(mark, [1, 0]);
+    for (const end of [worldPoint(pose, mark), mountedSource(pose, tip).at]) {
+      const rim = layout.fromWorld(end, pose);
+      same(locate(blade, rim), "boundary");
+      same(materialSpans(blade, q(3), rim), []);
+      same(materialSpans(blade, rim, q(3)), []);
+    }
     same(
       materialSpans(blade, q(0), q(3)).map((s) => s.length),
       [1],

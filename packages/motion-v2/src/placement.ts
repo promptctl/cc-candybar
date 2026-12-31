@@ -1,7 +1,7 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { centroid, type Region } from "./region.js";
-import { fraction } from "./binary.js";
+import { fraction, type Ratio } from "./binary.js";
 import { capture, linearCombination, exactRotatedOffset } from "./planar.js";
 import {
   readBearing,
@@ -72,6 +72,7 @@ export function materialFrame<S extends symbol>(
     throw RangeError("expected positive metres per unit");
   const zero = capture(frame, origin);
   const toMetres = fraction(scale);
+  const units = { zero, toMetres };
   const [top, bottom] = toMetres;
   const fromMetres = [bottom, top] as const;
   const toOrigin = [-top, bottom] as const;
@@ -88,35 +89,23 @@ export function materialFrame<S extends symbol>(
   function material(point: Point<typeof coordinates>): Point<S> {
     if (point.frame !== coordinates)
       throw RangeError("foreign body coordinates");
-    return linearCombination(
-      frame,
-      capture(coordinates, point),
-      fromMetres,
-      zero,
-      [1n, 1n],
-    );
+    return inMaterial(capture(coordinates, point));
   }
-  function world(at: Point<S>, { x, y, angle }: Placement): Point<"world"> {
-    const centre = captureWorldPoint({ frame: "world", x, y });
-    const arm = exactRotatedOffset(
-      "world",
-      local(0, 0),
-      metres(at),
-      rotation(angle),
-      "forward",
-    );
-    return linearCombination("world", centre, [1n, 1n], arm, [1n, 1n]);
+  function inMaterial(offset: Point<typeof coordinates>): Point<S> {
+    return linearCombination(frame, offset, fromMetres, zero, [1n, 1n]);
   }
-  function fromWorld(at: Point<"world">, { x, y, angle }: Placement) {
-    const centre = captureWorldPoint({ frame: "world", x, y });
+  function world(at: Point<S>, pose: Placement): Point<"world"> {
+    return placed(pose, capturePoint(frame, at), rotation(pose.angle), units);
+  }
+  function fromWorld(at: Point<"world">, pose: Placement) {
     const offset = exactRotatedOffset(
       coordinates,
-      centre,
+      worldCentre(pose),
       captureWorldPoint(at),
-      rotation(angle),
+      rotation(pose.angle),
       "inverse",
     );
-    return material(offset);
+    return inMaterial(offset);
   }
   // Change the centre used to describe a rigid motion. Work with a
   // relative arm before adding the position of the carrier in the world.
@@ -153,15 +142,34 @@ interface Motion {
   readonly vy: number;
   readonly spin: number;
 }
-function placed(
-  origin: Centre & { readonly angle: number },
-  point: Centre,
-): Point<"world"> {
-  return translated(origin, rotated(point, rotation(origin.angle)));
+function worldCentre({ x, y }: Centre) {
+  return captureWorldPoint({ frame: "world", x, y });
 }
 
-function translated(origin: Centre, arm: Centre): Point<"world"> {
-  return { frame: "world", x: origin.x + arm.x, y: origin.y + arm.y };
+// The same mark can be a material point, a body attachment or a lamp.
+// Preserve its exact position whichever role supplied it.
+function placed(
+  origin: Centre,
+  point: Point<unknown>,
+  axes: ReturnType<typeof rotation>,
+  units?: { zero: Point<unknown>; toMetres: Ratio },
+): Point<"world"> {
+  // Keep the offset exact until after scale and translation. Only the
+  // requested result needs to fit in the destination coordinates.
+  const arm = exactRotatedOffset(
+    "world",
+    units?.zero ?? { frame: point.frame, x: 0, y: 0 },
+    point,
+    axes,
+    "forward",
+  );
+  return linearCombination(
+    "world",
+    worldCentre(origin),
+    [1n, 1n],
+    arm,
+    units?.toMetres ?? [1n, 1n],
+  );
 }
 
 function requireLocal(
@@ -176,20 +184,19 @@ export function worldPoint<const P extends Centre & Orientation<symbol>>(
   pose: P,
   point: Point<LocalFrame<NoInfer<P["id"]>>>,
 ): Point<"world"> {
-  requireLocal(pose, point.frame);
-  return placed(pose, point);
+  const frame = point.frame;
+  requireLocal(pose, frame);
+  return placed(pose, capture(frame, point), rotation(pose.angle));
 }
 
 export function mountedSource<const P extends Centre & Orientation<symbol>>(
   { id, x, y, angle }: P,
   source: DirectionalSource<LocalFrame<NoInfer<P["id"]>>>,
 ): DirectionalSource<"world"> {
-  if (!Number.isFinite(x) || !Number.isFinite(y))
-    throw RangeError("expected a finite pose position");
   const at = capturePhysicalPoint(source.at);
   requireLocal({ id }, at.frame);
   const axes = rotation(angle);
-  const origin = translated({ x, y }, rotated(at, axes));
+  const origin = placed({ x, y }, at, axes);
   const [dx, dy] = readBearing(source.forward);
   const bearing = rotated({ x: dx, y: dy }, axes);
   const scale = Math.max(Math.abs(dx), Math.abs(dy));
