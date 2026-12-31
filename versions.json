@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1435",
+      "ref": "refs/pull/1435/merge",
+      "sha": "ff7bfa28fe0beeaec325860e57840fd8962bdf93",
+      "timestamp": "2026-12-31T07:38:05.351Z",
+      "commits": [
+        {
+          "sha": "ff7bfa28fe0beeaec325860e57840fd8962bdf93",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:33:19-07:00",
+          "message": "Merge 2f8f98a8f506f129a0d6e31e4d2f57037e436449 into ef762e29ec354bb56179088a4650435dd3579b39\n"
+        },
+        {
+          "sha": "2f8f98a8f506f129a0d6e31e4d2f57037e436449",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:33:10-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-refit\n"
+        },
+        {
+          "sha": "a0b9b6d559d2332875870bea5b20ace1c8139403",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:33:01-07:00",
+          "message": "refactor(motion): expose pending refit request\n"
+        },
+        {
+          "sha": "907b0abdb48db1e303fcca0fbc9ff37626cdabc1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:32:32-07:00",
+          "message": "test(motion): preserve RTL ligature artwork on refit\n"
+        },
+        {
+          "sha": "29b0f3207ab625d44346213dd0cc1c4b3393e47c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:31:53-07:00",
+          "message": "feat(motion): refit surviving ink placements\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1434",
       "ref": "refs/pull/1434/merge",
       "sha": "9e9fb574cbe954ddda56089a9f8b572f7fe76761",
