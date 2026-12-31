@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
-      "timestamp": "2026-12-31T09:03:37.676Z",
-      "commits": [
-        {
-          "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-31T09:00:01Z",
-          "message": "chore(release): set `package.json` to 1.446.0\n\n## [1.446.0](https://github.com/promptctl/cc-candybar/compare/v1.445.0...v1.446.0) (2026-12-31)\n\n### Features\n\n* **motion:** project one measured print through independent exposures ([#1438](https://github.com/promptctl/cc-candybar/issues/1438)) ([a40c2f8](https://github.com/promptctl/cc-candybar/commit/a40c2f8d3fa5471e65656a30162f733549eda148))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1439",
       "ref": "refs/pull/1439/merge",
-      "sha": "111a3f1d7565b267961174ebd107950444a28bef",
-      "timestamp": "2026-12-31T08:58:42.362Z",
+      "sha": "457f35b55a0d9cbf4f552b37720b3fea74d9db2b",
+      "timestamp": "2026-12-31T09:05:40.121Z",
       "commits": [
         {
-          "sha": "111a3f1d7565b267961174ebd107950444a28bef",
+          "sha": "457f35b55a0d9cbf4f552b37720b3fea74d9db2b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T08:51:49Z",
-          "message": "Merge bd59a9090abbd4a7ecaae8b977d8f87f2d9af510 into a40c2f8d3fa5471e65656a30162f733549eda148\n"
+          "timestamp": "2026-12-31T09:00:40Z",
+          "message": "Merge e95fa2afffa23cc36f64f83e8abbcf6d490750fa into b2ba5745d52a50a17897805feab52d6fc2ae1c47\n"
+        },
+        {
+          "sha": "e95fa2afffa23cc36f64f83e8abbcf6d490750fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:00:27-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-gestures\n"
         },
         {
           "sha": "bd59a9090abbd4a7ecaae8b977d8f87f2d9af510",
@@ -77,6 +69,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:42:36-07:00",
           "message": "Track independent material gestures and grip lifetimes\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
+      "timestamp": "2026-12-31T09:03:37.676Z",
+      "commits": [
+        {
+          "sha": "b2ba5745d52a50a17897805feab52d6fc2ae1c47",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T09:00:01Z",
+          "message": "chore(release): set `package.json` to 1.446.0\n\n## [1.446.0](https://github.com/promptctl/cc-candybar/compare/v1.445.0...v1.446.0) (2026-12-31)\n\n### Features\n\n* **motion:** project one measured print through independent exposures ([#1438](https://github.com/promptctl/cc-candybar/issues/1438)) ([a40c2f8](https://github.com/promptctl/cc-candybar/commit/a40c2f8d3fa5471e65656a30162f733549eda148))\n"
         }
       ]
     },
