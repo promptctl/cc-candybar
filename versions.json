@@ -2,87 +2,206 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1454",
-      "ref": "refs/pull/1454/merge",
-      "sha": "bfaa0d13f650e2c2c73231ea557a375dca324ce6",
-      "timestamp": "2026-12-31T13:50:58.583Z",
+      "version": "pr-1455",
+      "ref": "refs/pull/1455/merge",
+      "sha": "a64c839770ee2a1d8a23a3ac18da454d2ebb0b94",
+      "timestamp": "2026-12-31T13:51:54.846Z",
       "commits": [
         {
-          "sha": "bfaa0d13f650e2c2c73231ea557a375dca324ce6",
+          "sha": "a64c839770ee2a1d8a23a3ac18da454d2ebb0b94",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:34:26-07:00",
-          "message": "Merge da882ed155476f8bff919046ad7bfef2666b8443 into 586ea1fa1e32c49f133ad4bfa3e56458010d302c\n"
+          "timestamp": "2026-12-31T06:39:10-07:00",
+          "message": "Merge 84cfc47902f30eb9e26caeecb36e157ec565c84d into 586ea1fa1e32c49f133ad4bfa3e56458010d302c\n"
         },
         {
-          "sha": "da882ed155476f8bff919046ad7bfef2666b8443",
+          "sha": "84cfc47902f30eb9e26caeecb36e157ec565c84d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:33:22-07:00",
-          "message": "fix(motion-v2): guard reentrant retained creation and submit invalidation\n"
+          "timestamp": "2026-12-31T06:33:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         },
         {
-          "sha": "64b3b2d06f3b77d59614bdab1602dbad087cdcf0",
+          "sha": "f5f00f5eb4053ae96db07a9e8ff67e30e66b870c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:30:42-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into work-6pd\n"
+          "timestamp": "2026-12-31T06:28:33-07:00",
+          "message": "fix(motion): reuse validated pin destinations\n"
         },
         {
-          "sha": "01b796776d73c4adeff2e7899249f25654bb0ac6",
+          "sha": "3fdbf96e0fce71bc665e220e8522786114558f4f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:30:40-07:00",
-          "message": "fix(motion-v2): decouple raster hit clip extent from tight ink bounds\n"
+          "timestamp": "2026-12-31T06:27:20-07:00",
+          "message": "test(motion): exercise rotated linked fractures\n"
         },
         {
-          "sha": "976a61bd0ca7ca53db4262c8d6d97b63e3723fbf",
+          "sha": "0b60e358ee82fffd220800d39cc3a93ca7cf2bb8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:23:11-07:00",
-          "message": "fix(motion-v2): enforce synchronous retained release and explicit raster returns\n"
+          "timestamp": "2026-12-31T06:23:26-07:00",
+          "message": "fix(motion): keep plate frame declarations portable\n"
         },
         {
-          "sha": "4c765106edc01fb834f83651c6a23be587091b2e",
+          "sha": "585ab0d54a527771275004c237b14446b3502082",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:11:23-07:00",
-          "message": "feat(motion-v2): redraw intersecting ink from retained uploads\n"
+          "timestamp": "2026-12-31T06:21:58-07:00",
+          "message": "test(motion): check exact ownership at a single departing pin\n"
         },
         {
-          "sha": "e5cb34fe4c27ad62248fc080eafa5d24c2ca7cf1",
+          "sha": "4745b8b2817cc738fc4faf4176f3b64cd59d4e09",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:10:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-retained-ink\n"
+          "timestamp": "2026-12-31T06:20:55-07:00",
+          "message": "docs(motion): limit fracture example notes to relevant changes\n"
         },
         {
-          "sha": "4afeceead75296dff7011a04ae4cd989b6fc9e6f",
+          "sha": "6a44c73fee80839b51c07870f5e44f89c9b1a5d0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:07:45-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-retained-ink\n"
+          "timestamp": "2026-12-31T06:20:39-07:00",
+          "message": "feat(motion): retain pins on surviving fracture material\n"
         },
         {
-          "sha": "6b49d1484bfdbe4c7c31852cf0430aafcf584912",
+          "sha": "bca5e362adacfd44961e76512f406931bc14f140",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:06:04-07:00",
-          "message": "fix(motion-v2): preserve revised handles and local hit coordinates\n"
+          "timestamp": "2026-12-31T06:14:53-07:00",
+          "message": "fix(motion): reject malformed separation inputs\n"
         },
         {
-          "sha": "910a0fca2cfa3c24efb545e7b266d8cab8b0d183",
+          "sha": "369d022f6158721eb9e576642b6850d579801d00",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:01:44-07:00",
-          "message": "fix(motion-v2): resolve submitted raster ink through the completed surface\n"
+          "timestamp": "2026-12-31T06:05:56-07:00",
+          "message": "refactor(motion): preserve force-bearing actuation types\n"
         },
         {
-          "sha": "8f913eaf1a40abc1fbedf029987d10dd0f19f696",
+          "sha": "8ca621d7b5c5a8654fbaec8e84be458d3eeb340f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:50:49-07:00",
-          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
+          "timestamp": "2026-12-31T06:00:07-07:00",
+          "message": "feat(motion): apply a live fracture without a dummy load\n"
+        },
+        {
+          "sha": "cc0dc871732b7736eb5e66f58e188667dde643b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:48:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
+        },
+        {
+          "sha": "63d083636857121a004d385955bb9a7d4fe3bbe9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:42:19-07:00",
+          "message": "fix(motion): trace the public entry in the cost probe\n"
+        },
+        {
+          "sha": "da8b07b8f83d6a8a6530b8f60a1d38b6662f0936",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:36:50-07:00",
+          "message": "fix(motion): preserve narrow fracture bisectors and trace cost probes\n"
+        },
+        {
+          "sha": "ecabaee66791f0d47d01a95d7f2b14482f99ce50",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:27:19-07:00",
+          "message": "fix(motion): retain fracture rim contacts and exact directions\n"
+        },
+        {
+          "sha": "7644ed08f40bbd3e5928c234f84f2b6f96203b33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:20:32-07:00",
+          "message": "chore(motion): include fracture trials in source checks\n"
+        },
+        {
+          "sha": "18bb7baabd58d48602ec71bf1e027096c788eead",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:14:20-07:00",
+          "message": "fix(motion): match copied rim points by exact coordinates\n"
+        },
+        {
+          "sha": "a49577448d45096e12fac66439190dd2a9f8c196",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:12:30-07:00",
+          "message": "refactor(motion): share source rim incidence queries\n"
+        },
+        {
+          "sha": "444008697dc9c85cdd6deb1e55b60bf5c9c8f088",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:11:22-07:00",
+          "message": "fix(motion): carry rim incidence through fracture partitions\n"
+        },
+        {
+          "sha": "05044ab0d04dc1c19383708b5d1114238c81ba70",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:06:04-07:00",
+          "message": "test(motion): challenge fracture ownership and ray providers\n"
+        },
+        {
+          "sha": "e090a227502896f9d913722ba2171cdb02c443c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:03:34-07:00",
+          "message": "fix(motion): capture immutable fracture geometry and share contour walks\n"
+        },
+        {
+          "sha": "6f564b2c953ef95f5743d4f2cf5d8293a94384c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:56:58-07:00",
+          "message": "feat(motion): issue directed seams for local four-ray fractures\n"
+        },
+        {
+          "sha": "2166c2b60ce863396b7abc648738d474b33a3363",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:53:49-07:00",
+          "message": "style(motion): align stock seam implementation with package conventions\n"
+        },
+        {
+          "sha": "a164498f853d9fb3d479473c22e65014b268041a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:53:07-07:00",
+          "message": "refactor(motion): share exact ray direction validation and document stock previews\n"
+        },
+        {
+          "sha": "fd77415e1ccf2453552c5627dcd3437cd3508392",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T04:51:37-07:00",
+          "message": "feat(motion): preview a local strike as a complete stock division\n"
+        },
+        {
+          "sha": "4fdde2f1df290b9d2741263ddaaea064f5a1bdb3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:32:57-07:00",
+          "message": "docs(motion): resolve approach induced by a simultaneous rebound\n"
+        },
+        {
+          "sha": "ffd5a89de18859aa267312f1a5c45c8887f117b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:31:58-07:00",
+          "message": "docs(motion): exercise successive impacts and sustained contact in Impact Lab\n"
+        },
+        {
+          "sha": "3c47c43b8f4c404085c9531da0b4655e3f5686fc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:26:07-07:00",
+          "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
         }
       ]
     },
