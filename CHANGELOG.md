@@ -1,3 +1,9 @@
+## [1.446.0](https://github.com/promptctl/cc-candybar/compare/v1.445.0...v1.446.0) (2026-12-31)
+
+### Features
+
+* **motion:** project one measured print through independent exposures ([#1438](https://github.com/promptctl/cc-candybar/issues/1438)) ([a40c2f8](https://github.com/promptctl/cc-candybar/commit/a40c2f8d3fa5471e65656a30162f733549eda148))
+
 ## [1.445.0](https://github.com/promptctl/cc-candybar/compare/v1.444.0...v1.445.0) (2026-12-31)
 
 ### Features
