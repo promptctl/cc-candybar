@@ -74,13 +74,19 @@ A light sweep ends at 80 ms while an assembly must wait for an accepted landing,
 
 Redirect a running transition at 65 ms on a 5 ms simulation grid after one delivered cue and before another. Reverse an indicator independently. Preserve the displayed pose and accepted velocities, the first occurrence and the ability of unrelated work to complete. Cancel the unspent forward cue. Removing and recreating a row with the same text cannot inherit the old completion. Change rate during reversal, detach every view and compare the causal trace. Verify repeated redirects do not keep retired assets or leave a permanent deadline.
 
-## Installed proof
+## Break Room · Reassemble the live board
 
-### Break Room · Reassemble the live board
+**Break Room** at `studies/break-room/`. Break and rebuild a printed departure board. Choose where to hit it and watch the panel bend, split and scatter its lettering. Hit a different spot to change the break. Redirect the pieces toward a new word and lift the shutter to let the last piece slide home. Use CandyMotion to deform and fracture the board, carry the ink on the pieces and steer them back into place. Let the visitor interrupt a rebuild with another choice.
+
+### Installed verification
+
+Keep the demo usable without a test script. Keep the provider variants, forced refusal and recovery, matched histories, fragment counts and cost comparisons in the installed tests and reports.
 
 Install the built tarball and pinned fork in an empty project. Author the board with one independent material provider and a second, packed provider with reversed layouts. From the same initial stock change only the strike point and then only toughness. Compare intact deformation, first opened seam, two independent debris trajectories, changed lamp coverage and a successful reassembly while one blocked cell sleeps. Intervene after a prepared release. Change its clearance or impulse and compare the continued branch with an uninterrupted run carrying that edit. Walk the board backwards mid-approach, clear the last shutter, then wake the same settled assembly from an input.
 
-Run the headless script and compare body and stock lifetimes, historic and live authority, all signed receipts, failure dates and completion stamps at matched accepted ticks under 1×, 0.045× and an in-flight change, with zero, two and intermittently detached views. At 108 and 216 fragments separately vary active density and unrelated resting stock. Count site comparisons, changed proxies, solver pairs, retained buffers and presented frames. Keep failed and clean histories. Publish **Break Room** as the tranche's one catalogue entry at `studies/break-room/`. Include the strike, shutter and redirect controls with the compared measurements in the study. Verify component controls in the installed examples. Check the real lit changes and eventual rest through [public delivery](EVOLUTION.md#public-delivery).
+Run the headless script and compare body and stock lifetimes, historic and live authority, all signed receipts, failure dates and completion stamps at matched accepted ticks under 1×, 0.045× and an in-flight change, with zero, two and intermittently detached views. At 108 and 216 fragments separately vary active density and unrelated resting stock. Count site comparisons, changed proxies, solver pairs, retained buffers and presented frames. Keep failed and clean histories.
+
+Follow [Public delivery](EVOLUTION.md#public-delivery) for the board. Try different strikes from the preview and production guides and verify the changing fracture and reassembly at both widths.
 
 ## Author boundaries
 
