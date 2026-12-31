@@ -250,6 +250,25 @@ Use these as controls within their demonstrated scope. See [claims](../../../../
 | L14 | Illumination | L13 L10 V01 V02 V03 V04 | Change exposure in one projected view of lit ink. Hold the other view and measured light constant. | BL189 UE090 UE091 |
 | R3 | Reuse and replay | R1 P04b F2 I2 P01a | Resume private history, grip, joint, liquid and damage in a fresh host. Redirect only one branch. | — |
 
+## Impact Lab additions
+
+These proposed branches of P11, P04, P06 and F10 build on the delivered controls above. [Impact Lab](../../IMPACT-LAB.md) orders the work in one parallel tranche. The rating on a rigid pane is an authored decision. P04f retains the separate proof of fracture energy through a compliant load path.
+
+| ID | Needs | Smallest distinguishing use |
+| --- | --- | --- |
+| P11d | P11a | Preview a pane split and a four-way radial break with the same stock ledger. |
+| P11e | P11d P11a P11c P01b | Replace a moving pane once. A smaller pinned fragment keeps the joint. |
+| P04g | P11e P11c | A rated rigid part breaks once after a qualifying impact. Resting contact leaves it intact. |
+| P06e | P06a P06b | A command emits a burst from a world point without a donor. |
+| P06f | P06e | A timed stream retains fractional count through an edit. |
+| P06g | P06e P06b | Vary spray spread and inherit a moving mark’s solved velocity. |
+| P06h | P06e | Expire births and bound a live stream without retiring a peer. |
+| P06i | P06c F08 | Two simultaneous exchanges within one population preserve momentum. |
+| P06j | P06i | Resolve an encounter before two fast discs can pass through each other. |
+| P06k | P06i | Vary cohesion independently of short-range repulsion. |
+| F10c | F10a P06b | Attach two winds directly. A moving grain distinguishes cancellation from absence. |
+| P11f | P11e P06g | A broken rim and a supplied path feed the same emitter once. |
+
 ## Other decisions
 
 Keep these with the named decision maker or waiting on the stated need. They carry no selection rank.
