@@ -59,7 +59,8 @@ export function completedSurface<
       return displayed;
     },
     submit(next: Frame) {
-      if (!live || !captured(next) || next.view !== view)
+      const at = generation;
+      if (!live || !captured(next) || next.view !== view || at !== generation)
         throw Error("inactive picture surface");
       const ticket = Symbol("submission");
       pending.set(ticket, next);

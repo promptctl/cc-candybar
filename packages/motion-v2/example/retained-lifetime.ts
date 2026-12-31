@@ -1,4 +1,5 @@
 import {
+  RasterUpload,
   materialFrame,
   retained,
   samplePosition,
@@ -118,13 +119,79 @@ check(same[0] === 2, "the replacement is still the current handle");
 cache.dispose();
 check(updated[0] === 0, "the last reference releases the handle");
 
+// An update in place may lose its entry while a replacement is prepared.
+// The newer entry owns its own upload and a retired one has no owner left.
+function upload() {
+  return new RasterUpload({
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array([40]),
+  });
+}
+for (const operation of ["prune", "close", "replace"] as const) {
+  const released: symbol[] = [];
+  const textures = retained<symbol, number, RasterUpload>((texture) => {
+    released.push(texture.id);
+    check(texture.live, "retired twice");
+    texture.dispose();
+  });
+  const previous = textures.get(id, 1, upload);
+  check(
+    textures.get(id, 2, () => previous) === previous && previous.live,
+    "ordinary in-place update",
+  );
+  let refused = false;
+  let successor: RasterUpload | undefined;
+  try {
+    textures.get(id, 3, () => {
+      if (operation === "prune") textures.keep([]);
+      if (operation === "close") textures.dispose();
+      if (operation === "replace") successor = textures.get(id, 4, upload);
+      return previous;
+    });
+  } catch {
+    refused = true;
+  }
+  check(
+    refused &&
+      !previous.live &&
+      released.length === 1 &&
+      released[0] === previous.id,
+    "stale in-place upload escaped",
+  );
+  if (operation === "replace") {
+    const current = textures.get(id, 4, upload);
+    check(current === successor && current.live, "lost the newer upload");
+  }
+  textures.dispose();
+  check(
+    released.length === (operation === "replace" ? 2 : 1),
+    "wrong release count",
+  );
+}
+
 // Synchronous release is enforced at both the type and JavaScript boundaries.
-retained<symbol, number, string>(
+const abandoned = retained<symbol, number, string>(
   // @ts-expect-error Retained resource cleanup must complete synchronously.
   async (value) => {
     await Promise.resolve(value);
     throw Error("cleanup");
   },
+);
+let abandonedError: unknown;
+try {
+  abandoned.get(id, 1, () => {
+    abandoned.dispose();
+    return "unused";
+  });
+} catch (error) {
+  abandonedError = error;
+}
+check(
+  abandonedError instanceof TypeError,
+  "abandoned acquisition skipped synchronous release",
 );
 for (const close of [true, false]) {
   const released: number[] = [];

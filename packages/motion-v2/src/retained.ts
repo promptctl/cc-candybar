@@ -45,11 +45,18 @@ export function retained<K extends symbol, Revision, Value>(
       if (previous && Object.is(previous.revision, revision))
         return previous.value;
       const value = create();
-      if (!live) {
-        releaseValue(value);
-        throw Error("retained resources disposed");
-      }
       const current = entries.get(key);
+      if (!live || current !== previous) {
+        // [LAW:single-enforcer] A reentrant edit settled this key during creation.
+        // Only a fresh upload belongs to the abandoned call; a reused handle was
+        // already released or is owned by the newer entry.
+        if (
+          !(previous && Object.is(previous.value, value)) &&
+          !(current && Object.is(current.value, value))
+        )
+          releaseValue(value);
+        throw Error("retained resource superseded");
+      }
       const replacement = { revision, value };
       entries.set(key, replacement);
       if (current && !Object.is(current.value, value))

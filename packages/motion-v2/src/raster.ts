@@ -130,8 +130,9 @@ export class RasterUpload implements InkBounds {
     this.byteLength = this.#pixels.byteLength;
     Object.freeze(this);
   }
-  dispose() {
+  dispose(): undefined {
     this.#pixels = undefined;
+    return undefined;
   }
   get live() {
     return this.#pixels !== undefined;
