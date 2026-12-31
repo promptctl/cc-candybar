@@ -69,6 +69,28 @@ check(offset(0).x === offset(3.5).x, "rounded material marks coincide");
 check(print(offset(0)) === 0.75 && print(offset(3.5)) === 0.25, "print origin");
 check(material(offset(0.5)) === 0.5, "plain origin and constructed mark");
 check(print(at(0, 0)) === 0.75, "constructed origin and plain mark");
+check(
+  print({ ...offset(0.5), x: 1 }) === 0.75,
+  "edited x replaces its construction",
+);
+function borrowed(x: number): Point<"world"> {
+  let read = false;
+  return {
+    frame: "world",
+    get x() {
+      if (read) throw Error("stripe reread x");
+      read = true;
+      return x;
+    },
+    get y(): never {
+      throw Error("stripe read y");
+    },
+  };
+}
+check(
+  stripePhase(borrowed(1.25), metre(1))(borrowed(0.5)) === 0.25,
+  "one-axis survey",
+);
 
 // The projection separates these points by exactly one stripe at depth 3.
 const p = camera(0).project([10, 0, 3])!;
@@ -150,10 +172,6 @@ check(
   "paint only",
 );
 result(worldTime.dispose());
-if (false) {
-  // @ts-expect-error A view pixel cannot be read as world metres.
-  global(pixel(1, 2));
-}
 
 function refuses(action: () => unknown) {
   try {
@@ -168,4 +186,7 @@ refuses(() => stripePhase(world(0), metre(0)));
 refuses(() => stripePhase(world(0), px(1)));
 refuses(() => global(world(Infinity)));
 refuses(() => global({ ...world(0), x: "1" as unknown as number }));
-refuses(() => global(pixel(1, 2) as unknown as Point<"world">));
+refuses(() => {
+  // @ts-expect-error A view pixel cannot be read as world metres.
+  global(pixel(1, 2));
+});

@@ -23,10 +23,13 @@ function retained(p: Place, x = p.x, y = p.y) {
   const data = p[precise];
   return data && x === data.x && y === data.y ? data : undefined;
 }
-// An operation along x can preserve a constructed coordinate without reading y.
-export function retainedX(p: Place, x: number): Ratio | undefined {
+// [LAW:locality-or-seam] One-axis consumers need neither the other coordinate
+// nor knowledge of how a constructed position stores its precision.
+export function abscissa(p: Place): number | Ratio {
+  const x = p.x;
+  if (!Number.isFinite(x)) throw RangeError("non-finite coordinate");
   const data = p[precise];
-  if (data && x === data.x) return [data.value[0], data.value[2]];
+  return data && x === data.x ? [data.value[0], data.value[2]] : x;
 }
 // [LAW:one-source-of-truth] A constructed point may have no exact binary
 // coordinates. Keep the common denominator on that immutable value so a
