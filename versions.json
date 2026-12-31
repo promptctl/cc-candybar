@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1451",
+      "ref": "refs/pull/1451/merge",
+      "sha": "d65771903166fe20a8d98bd2086f208f89f72b8e",
+      "timestamp": "2026-12-31T13:28:15.890Z",
+      "commits": [
+        {
+          "sha": "d65771903166fe20a8d98bd2086f208f89f72b8e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T13:23:42Z",
+          "message": "Merge 976a61bd0ca7ca53db4262c8d6d97b63e3723fbf into b108768b535e522ecceac515bda413c7e4f75b87\n"
+        },
+        {
+          "sha": "976a61bd0ca7ca53db4262c8d6d97b63e3723fbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:23:11-07:00",
+          "message": "fix(motion-v2): enforce synchronous retained release and explicit raster returns\n"
+        },
+        {
+          "sha": "4c765106edc01fb834f83651c6a23be587091b2e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:11:23-07:00",
+          "message": "feat(motion-v2): redraw intersecting ink from retained uploads\n"
+        },
+        {
+          "sha": "e5cb34fe4c27ad62248fc080eafa5d24c2ca7cf1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:10:04-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-retained-ink\n"
+        },
+        {
+          "sha": "4afeceead75296dff7011a04ae4cd989b6fc9e6f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:07:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-retained-ink\n"
+        },
+        {
+          "sha": "6b49d1484bfdbe4c7c31852cf0430aafcf584912",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:06:04-07:00",
+          "message": "fix(motion-v2): preserve revised handles and local hit coordinates\n"
+        },
+        {
+          "sha": "910a0fca2cfa3c24efb545e7b266d8cab8b0d183",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:01:44-07:00",
+          "message": "fix(motion-v2): resolve submitted raster ink through the completed surface\n"
+        },
+        {
+          "sha": "8f913eaf1a40abc1fbedf029987d10dd0f19f696",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:50:49-07:00",
+          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "b108768b535e522ecceac515bda413c7e4f75b87",
@@ -229,63 +293,6 @@
         },
         {
           "sha": "1f28ad7f28c3facb9b6f5a2d9f91f69eff13ae69",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:50:49-07:00",
-          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1451",
-      "ref": "refs/pull/1451/merge",
-      "sha": "4f9e59f09df4e7970fee4639a03badd98aa0d2d0",
-      "timestamp": "2026-12-31T13:16:29.095Z",
-      "commits": [
-        {
-          "sha": "4f9e59f09df4e7970fee4639a03badd98aa0d2d0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:12:07-07:00",
-          "message": "Merge 4c765106edc01fb834f83651c6a23be587091b2e into 31b5dba97704d87dbd1e0325bb01618c34a2f8a0\n"
-        },
-        {
-          "sha": "4c765106edc01fb834f83651c6a23be587091b2e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:11:23-07:00",
-          "message": "feat(motion-v2): redraw intersecting ink from retained uploads\n"
-        },
-        {
-          "sha": "e5cb34fe4c27ad62248fc080eafa5d24c2ca7cf1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:10:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-retained-ink\n"
-        },
-        {
-          "sha": "4afeceead75296dff7011a04ae4cd989b6fc9e6f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:07:45-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-retained-ink\n"
-        },
-        {
-          "sha": "6b49d1484bfdbe4c7c31852cf0430aafcf584912",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:06:04-07:00",
-          "message": "fix(motion-v2): preserve revised handles and local hit coordinates\n"
-        },
-        {
-          "sha": "910a0fca2cfa3c24efb545e7b266d8cab8b0d183",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:01:44-07:00",
-          "message": "fix(motion-v2): resolve submitted raster ink through the completed surface\n"
-        },
-        {
-          "sha": "8f913eaf1a40abc1fbedf029987d10dd0f19f696",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:50:49-07:00",
