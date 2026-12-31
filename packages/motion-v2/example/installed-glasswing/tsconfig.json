@@ -10,5 +10,5 @@
     "rootDir": "..",
     "outDir": "build"
   },
-  "include": ["src/**/*.ts", "../assignment.ts"]
+  "include": ["src/**/*.ts", "../assignment.ts", "../exposure-view.ts"]
 }

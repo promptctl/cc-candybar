@@ -42,12 +42,25 @@ const fixedSource = "Fixed coil";
 const softSource = "Induced coil";
 const strikeSource = "Free wing strike";
 
+export const wingBumper = Object.freeze({
+  x: 3.02,
+  y: 0.5,
+  halfWidth: 0.05,
+  halfHeight: 0.55,
+});
+
 export type Layout = "record" | "packed";
 export type Piece = "fixed" | "soft" | "brass" | "wing";
 type Magnet = "fixed" | "soft";
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
 type Edit = TimedEdit<typeof scope>;
 type Aperture = ReturnType<ReturnType<typeof signParts>["aperture"]>;
+interface Shutters {
+  readonly left: boolean;
+  readonly right: boolean;
+  readonly reading: Aperture;
+}
+type Goals = Readonly<Record<Magnet, number>>;
 type Placement = Pick<
   NonNullable<ReturnType<AssemblyFrame["get"]>>,
   "id" | "x" | "y" | "angle"
@@ -154,12 +167,24 @@ export function glasswing(
     shape: { kind: "box", halfWidth: 0.05, halfHeight: 0.55 },
     motion: { kind: "fixed" },
   };
+  const bumper: Body = {
+    id: Symbol("Free wing bumper"),
+    x: wingBumper.x,
+    y: wingBumper.y,
+    shape: {
+      kind: "box",
+      halfWidth: wingBumper.halfWidth,
+      halfHeight: wingBumper.halfHeight,
+    },
+    motion: { kind: "fixed" },
+  };
   const sleepers = Array.from({ length: unrelated }, (_, i) =>
     tile("Unrelated sleeper", 100 + 4 * i, 30, 1, 0.5),
   );
   const descriptions = [
     ...pieces.map((piece) => stock[piece]),
     stop,
+    bumper,
     ...sleepers,
   ];
   const [
@@ -409,12 +434,21 @@ export function glasswing(
       contacts: source.contacts,
     });
   }
-  function mark(source: AssemblyFrame, kind: Glazing, placed: boolean) {
+  function mark(
+    source: AssemblyFrame,
+    kind: Glazing,
+    placed: boolean,
+    amps: number,
+    shutters: Shutters,
+  ) {
     const sample = motion(source);
     return owned({
       ...sample,
       print: glass.print(sample.tiles.fixed, kind),
+      glass: glass.glass(kind),
       placed,
+      amps,
+      shutters,
     });
   }
   const history: Array<
@@ -427,6 +461,8 @@ export function glasswing(
         accepted(state, (value) => value, Object.is),
         accepted(glazing),
         accepted(arrival),
+        accepted(amperes),
+        accepted(opening, (value) => value, Object.is),
       ],
       mark,
       ({ tick, revision, result: picture }) => {
@@ -467,6 +503,7 @@ export function glasswing(
   const events: Advance["occurrences"][number][] = [];
   const contactCursor = result(world.subscribe(port));
   const stopAt = frame().member(stop.id);
+  const bumperAt = frame().member(bumper.id);
   function reverse() {
     if (reversed || pending) throw Error("the reverse cue is already armed");
     const { x, vx } = pose("fixed");
@@ -605,18 +642,15 @@ export function glasswing(
     }
     throw Error("a tile lost its destination");
   }
-  function read() {
+  function retained(goals: Goals) {
     const recorded = history.at(-1);
-    if (surfaceWatch.failure) throw surfaceWatch.failure.error;
     if (!recorded || !surface) throw Error("missing accepted view of the sign");
     const current = {
       ...recorded,
       tick: time.tick.value,
       revision: world.revision,
     };
-    const amps = result(world.read(amperes));
-    const kind = result(world.read(glazing));
-    const shutters = result(world.read(opening));
+    const { amps } = current;
     return owned({
       ...current,
       amps,
@@ -624,8 +658,6 @@ export function glasswing(
         gradient: gradient(0.2 * amps),
         softFlux: sampleFlux(layout, amps, current.tiles.soft.x, time.tick),
       }),
-      glass: glass.glass(kind),
-      shutters,
       ...surface,
       waiting: !current.placed,
       arrivalTick,
@@ -633,13 +665,17 @@ export function glasswing(
       pending: pending?.kind,
       proposedX,
       proposedArea,
-      goals: owned({ fixed: target("fixed"), soft: target("soft") }),
+      goals,
       receipts: latest?.transfers ?? [],
       occurrences: latest?.occurrences ?? [],
       backlog: time.backlog,
       remainder: time.remainder.decimal,
       sleeping: pieces.every((piece) => current.tiles[piece].sleeping),
     });
+  }
+  function read() {
+    if (surfaceWatch.failure) throw surfaceWatch.failure.error;
+    return retained(owned({ fixed: target("fixed"), soft: target("soft") }));
   }
   const costs = () =>
     owned({
@@ -656,6 +692,7 @@ export function glasswing(
       pieces.map((piece) => [bodies[piece], piece]),
     );
     if (stopAt !== undefined) names.set(stopAt, "stop");
+    if (bumperAt !== undefined) names.set(bumperAt, "wingBumper");
     return names;
   }
   return {
@@ -666,6 +703,7 @@ export function glasswing(
     wingClaim,
     wingSeat,
     read,
+    retained,
     costs,
     contactCursor,
     contactNames,

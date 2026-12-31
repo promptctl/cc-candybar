@@ -422,20 +422,20 @@ try {
     {
       folder: "installed-study",
       files: ["headless.test.mjs"],
-      evidenceFile: "summary.json",
+      evidenceFiles: ["summary.json"],
     },
     {
       folder: "installed-lantern",
       files: ["mechanical.test.mjs", "headless.test.mjs"],
-      evidenceFile: "press-comparisons.json",
+      evidenceFiles: ["press-comparisons.json"],
     },
     {
       folder: "installed-glasswing",
-      files: ["headless.test.mjs"],
-      evidenceFile: "glasswing-comparisons.json",
+      files: ["headless.test.mjs", "live.test.mjs"],
+      evidenceFiles: ["glasswing-comparisons.json", "glasswing-live.json"],
     },
   ];
-  for (const { folder, files, evidenceFile } of installed) {
+  for (const { folder, files, evidenceFiles } of installed) {
     const study = join(cwd, "example", folder);
     const evidence = join(study, "evidence");
     for (const generated of [
@@ -457,10 +457,12 @@ try {
       env,
       stdio: "inherit",
     });
-    assert.ok(
-      existsSync(join(evidence, evidenceFile)),
-      `the installed ${folder} did not run`,
-    );
+    for (const file of evidenceFiles) {
+      assert.ok(
+        existsSync(join(evidence, file)),
+        `missing installed evidence ${folder}/${file}`,
+      );
+    }
   }
 });
 

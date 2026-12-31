@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import test from "node:test";
 import { loadRapier } from "@promptctl/candymotion/rapier";
+import { numericPose, trace } from "./comparison.mjs";
 import { formation } from "./build/installed-glasswing/src/formation.js";
 import { glasswing } from "./build/installed-glasswing/src/study.js";
 // The installed continuation fixture exercises exact claims, the pending
@@ -18,49 +19,6 @@ function close(actual, expected, epsilon = 3e-8) {
     Math.abs(actual - expected) <= epsilon,
     `${actual} versus ${expected}`,
   );
-}
-const parts = ["fixed", "soft", "brass", "wing"];
-function numericPose({ x, y, angle, vx, vy, spin, sleeping }) {
-  return [x, y, angle, vx, vy, spin, sleeping];
-}
-function namedContact(contact, names) {
-  const { from, to, ...values } = contact;
-  assert.ok(names.has(from) && names.has(to));
-  return { from: names.get(from), to: names.get(to), ...values };
-}
-function trace(study) {
-  const names = study.contactNames();
-  return {
-    samples: study
-      .history()
-      .map(({ tick, revision, tiles, print, contacts, placed }) => ({
-        tick,
-        revision,
-        placed,
-        poses: parts.map((part) => numericPose(tiles[part])),
-        print,
-        contacts: contacts.map((contact) => namedContact(contact, names)),
-      })),
-    deliveries: study.transfers().map((entry) => {
-      if (entry.kind === "solved")
-        return [entry.source, namedContact(entry.amount, names)];
-      assert.equal(entry.kind, "contribution");
-      assert.equal(entry.to, study.port);
-      assert.ok(names.has(entry.amount.target.id));
-      return [
-        entry.interval.start.value,
-        entry.interval.end.value,
-        entry.source,
-        names.get(entry.amount.target.id),
-        entry.amount.x.unit,
-        entry.amount.x.value,
-      ];
-    }),
-    events: study.contactHistory().map(({ event, contact }) => {
-      assert.ok(contact);
-      return [event.tick.value, event.revision, namedContact(contact, names)];
-    }),
-  };
 }
 function loads(report, piece) {
   return report.transfers.filter(
@@ -264,7 +222,7 @@ export function score(
   assert.equal(trial.history().find(({ placed }) => placed)?.tick, 115);
   assert.equal(trial.world.time.wake, undefined);
   assert.equal(trial.costs().native.joints, 0);
-  assert.equal(trial.costs().native.bodies, 5 + unrelated);
+  assert.equal(trial.costs().native.bodies, 6 + unrelated);
   assert.equal(trial.read().amps, 0);
   close(still.tiles.wing.x, -0.045, 1e-6);
   assert.equal(still.tiles.wing.vx, 0);
@@ -340,7 +298,7 @@ export function score(
   close(final.tiles.wing.x - still.tiles.wing.x, 0.005);
   const finalWork = trial.costs();
   const referenceScanRows = trial.referenceScan().length;
-  assert.equal(referenceScanRows, 5 + unrelated);
+  assert.equal(referenceScanRows, 6 + unrelated);
   assert.equal(
     trial.costs().poseReads - finalWork.poseReads,
     referenceScanRows,

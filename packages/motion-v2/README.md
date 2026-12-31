@@ -1083,11 +1083,24 @@ wing blocked. The accepted last opening lets it approach, brake and
 rest contained in the destination. After an hour of quiet time a strike
 moves the same free wing on its first eligible interval.
 
-Run `npm --prefix packages/motion-v2 run glasswing` for the headless
-score and its comparison evidence. The clean installed package test
-also compares record and relocated packed materials, a refused reversal
-retried with a changed goal, the 200-piece formation and the separate
-bounds on exact continuation.
+Run `npm --prefix packages/motion-v2 run glasswing` for both
+installed comparisons. The headless score runs against record and
+relocated packed materials, a reversal refused after a proposed solve,
+a changed-goal retry, the 200-piece formation and exact continuation
+where supported.
+
+The study uses the same controller with an overview and a close-up.
+Play to the reversal, close both windows and retry before reopening.
+Open the shutters in order and retry the last opening. Once the sign
+settles, flash the close-up and compare its exposure with the overview.
+Strike the free wing and let its contact with the bumper settle.
+The model uses planar rigid tiles, a prescribed coil field, one measured
+transmission band and a sampled varnish mark. Each window applies its
+own presentation gain.
+
+Run `npm --prefix packages/motion-v2 run glasswing:live` locally.
+The public version and both comparison transcripts are available on the
+study page. [Glasswing](https://promptctl.github.io/cc-candybar/main/studies/glasswing/index.html)
 
 ## Set falloff and reach independently
 
