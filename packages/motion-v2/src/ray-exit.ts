@@ -34,10 +34,10 @@ export interface MaterialExit<S extends symbol> {
 // [LAW:one-source-of-truth] Exact ray parameters order both point crossings
 // and collinear runs. Use a length only at the caller's reach boundary.
 function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
-  const length = squaredLength(dx, dy);
+  const normSquared = squaredLength(dx, dy);
   const [ox, oy, oz] = coordinates(from);
   return {
-    length,
+    normSquared,
     project(point: Point<S>) {
       const [x, y, z] = coordinates(point);
       const u = x * oz - ox * z;
@@ -50,7 +50,7 @@ function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
       };
     },
     at([n, d]: Parameter) {
-      const denom = d * length;
+      const denom = d * normSquared;
       return constructed(
         from.frame,
         ox * denom + dx * n * oz,
@@ -59,7 +59,7 @@ function line<S extends symbol>(from: Point<S>, dx: bigint, dy: bigint) {
       );
     },
     distance([n, d]: Parameter) {
-      return rimLength(n * n, d * d * length);
+      return rimLength(n * n, d * d * normSquared);
     },
   };
 }
@@ -96,8 +96,9 @@ function* encounters<S extends symbol>(
   }
 }
 
+type Group<S extends symbol> = [Event<S>, ...Array<Event<S>>];
 function* coincident<S extends symbol>(events: ReadonlyArray<Event<S>>) {
-  let group: [Event<S>, ...Array<Event<S>>] | undefined;
+  let group: Group<S> | undefined;
   for (const item of events) {
     if (group && compareRatios(group[0].at, item.at) === 0) {
       group.push(item);
@@ -109,32 +110,40 @@ function* coincident<S extends symbol>(events: ReadonlyArray<Event<S>>) {
   if (group) yield group;
 }
 
-// Apply the entire set of incident edges before classifying the next interval.
-function* crossings<S extends symbol>(
+// Crossings behind the source establish parity and any run already on
+// the rim. Only events in reach need ordering and incident edge groups.
+function* intervals<S extends symbol>(
   region: Region<S>,
   query: ReturnType<typeof line<S>>,
-  include: (p: Parameter) => boolean,
-  material: boolean,
+  inReach: (p: Parameter) => boolean,
 ) {
-  const events: Array<Event<S>> = [];
-  for (const event of encounters(region, query.project))
-    if (include(event.at)) events.push(event);
-  events.sort((a, b) => compareRatios(a.at, b.at));
+  let material = false;
   let onRim = 0;
-  for (const group of coincident(events)) {
-    for (const { kind } of group) {
-      if (kind === "crossing") material = !material;
-      else if (kind === "start run") onRim++;
-      else if (kind === "end run") onRim--;
-    }
-    const after = onRim ? "rim" : material ? "material" : "outside";
-    yield { at: group[0].at, group, after };
+  function account({ kind }: Event<S>) {
+    if (kind === "crossing") material = !material;
+    else if (kind === "start run") onRim++;
+    else if (kind === "end run") onRim--;
   }
+  const coverage = () => (onRim ? "rim" : material ? "material" : "outside");
+  const events: Array<Event<S>> = [];
+  for (const event of encounters(region, query.project)) {
+    if (event.at[0] < 0n) account(event);
+    else if (inReach(event.at)) events.push(event);
+  }
+  events.sort((a, b) => compareRatios(a.at, b.at));
+  let left: Group<S> | undefined;
+  for (const right of coincident(events)) {
+    const inside = coverage() === "material";
+    for (const event of right) account(event);
+    yield { left, right, inside, after: coverage() };
+    left = right;
+  }
+  yield { left, right: undefined, inside: coverage() === "material" };
 }
 
 function boundary<S extends symbol>(
   query: ReturnType<typeof line<S>>,
-  [first, ...rest]: [Event<S>, ...Array<Event<S>>],
+  [first, ...rest]: Group<S>,
 ) {
   return rimPoint(query.at(first.at), [
     first.edge,
@@ -161,14 +170,13 @@ export function firstExit<S extends symbol>(
   const [dx, dy] = components(x, y);
   const query = line(start, dx, dy);
   const [radius, units] = fraction(reach);
-  const limit = radius * radius * query.length;
-  const reaches = ([n, d]: Parameter) =>
-    n > 0n && (n * units) ** 2n <= d * d * limit;
-  for (const { at, group, after } of crossings(region, query, reaches, true)) {
+  const limit = radius * radius * query.normSquared;
+  const reaches = ([n, d]: Parameter) => (n * units) ** 2n <= d * d * limit;
+  for (const { right, after } of intervals(region, query, reaches)) {
     if (after !== "outside") continue;
     return Object.freeze({
-      distance: query.distance(at),
-      point: boundary(query, group),
+      distance: query.distance(right[0].at),
+      point: boundary(query, right),
     });
   }
   return undefined;
@@ -201,32 +209,22 @@ export function materialSpans<S extends symbol>(
     dy = by * az - ay * bz;
   if (!dx && !dy) return Object.freeze([]);
   const query = line(start, dx, dy);
-  const limit: Parameter = [query.length, az * bz];
+  const limit: Parameter = [query.normSquared, az * bz];
+  const reaches = (p: Parameter) => compareRatios(p, limit) <= 0;
   const spans: Array<MaterialSpan<S>> = [];
-  let entry = interior(start);
-  let first: Parameter = [0n, 1n];
-  let inside = false;
-  function finish([n, d]: Parameter, exit: SpanEnd<S>) {
-    const [u, v] = first;
-    const length = query.distance([n * v - u * d, d * v]);
-    spans.push(Object.freeze({ start: entry, end: exit, length }));
+  for (const { left, right, inside } of intervals(region, query, reaches)) {
+    if (!inside) continue;
+    const [u, v] = left?.[0].at ?? [0n, 1n];
+    const [n, d] = right?.[0].at ?? limit;
+    const delta = n * v - u * d;
+    if (!delta) continue;
+    spans.push(
+      Object.freeze({
+        start: left ? boundary(query, left) : interior(start),
+        end: right ? boundary(query, right) : interior(end),
+        length: query.distance([delta, d * v]),
+      }),
+    );
   }
-  // Earlier crossings establish the state at the source even inside a hole
-  // or partway along a collinear wall. Clip before forming a distance.
-  for (const { at, group, after } of crossings(
-    region,
-    query,
-    (p) => compareRatios(p, limit) <= 0,
-    false,
-  )) {
-    if (at[0] >= 0n && (inside || after === "material")) {
-      const point = boundary(query, group);
-      if (inside && at[0] > 0n) finish(at, point);
-      entry = point;
-      first = at;
-    }
-    inside = after === "material";
-  }
-  if (inside && compareRatios(first, limit) < 0) finish(limit, interior(end));
   return Object.freeze(spans);
 }

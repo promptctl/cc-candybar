@@ -1,5 +1,6 @@
 import {
   accepted,
+  captureWorldPoint,
   createTimedWorld,
   firstExit,
   locate,
@@ -8,7 +9,6 @@ import {
   Region,
   uniteRegions,
   type Point,
-  type MaterialSpan,
 } from "@promptctl/candymotion";
 import { pane, packedRegion } from "./glasswing-pane.js";
 import { result } from "./result.js";
@@ -16,6 +16,7 @@ import { step } from "./drive.js";
 import { point } from "./source-field.js";
 import { coupon } from "./tip-light.js";
 import { closeTo } from "./light-probe.js";
+import { stencil } from "./stencil.js";
 
 const frame = Symbol("stencil");
 function same(actual: unknown, expected: unknown) {
@@ -97,6 +98,7 @@ for (const offset of [0, 2 ** 56])
       [3, 3.5, 0.5, 2, 0],
     ]);
     same(cross(2, 1, 4), [[3, 4, 1, 2, 1]]);
+    same(cross(2, 1, 0.25), [[1, 0.25, 0.75, 2, 0]]);
     same(cross(3, 1, 1), []);
     same(cross(-1, 0, 5), []);
     same(cross(-1, 2, 0), []);
@@ -214,32 +216,23 @@ const blade = packedRegion(
   [[0, -0.125, 0.125, -0.125, 0.125, 0.125, 0, 0.125]],
   false,
 );
-const mount = materialFrame(at(0, 0), 1);
-interface Reading {
-  readonly caster: symbol;
-  readonly spans: ReadonlyArray<MaterialSpan<typeof frame>>;
-}
-function sensor(id: symbol, x: number, y: number, beamY: number): Reading {
-  const pose = { x, y, angle: 0 };
-  const local = (u: number) => mount.fromWorld(point(u, beamY), pose);
-  return { caster: id, spans: materialSpans(blade, local(0), local(2)) };
-}
 
 for (const others of [0, 32, 64]) {
   const world = createTimedWorld(Symbol(), step);
   let visits = 0;
   const stations = Array.from({ length: others + 1 }, () => {
     const id = Symbol("blade");
+    const sensor = stencil(id, blade, at(0, 0), 1);
     const placement = result(
-      world.install({ id, initial: point(1, -1) }, (p) => {
-        if (!Number.isFinite(p.x) || !Number.isFinite(p.y))
-          throw RangeError("invalid placement");
-        return Object.freeze(point(p.x, p.y));
-      }),
+      world.install({ id, initial: point(1, -1) }, (p) =>
+        Object.freeze(captureWorldPoint(p)),
+      ),
     );
     const sample = (p: Point<"world">) => {
       visits++;
-      return [sensor(id, p.x, p.y, 0), sensor(id, p.x, p.y, 1)] as const;
+      const pose = { x: p.x, y: p.y, angle: 0 };
+      const ray = (y: number) => sensor(pose, point(0, y), point(2, y));
+      return [ray(0), ray(1)] as const;
     };
     const history: Array<ReturnType<typeof sample>> = [];
     const eye = result(
@@ -264,15 +257,22 @@ for (const others of [0, 32, 64]) {
     };
   });
   const target = stations[0]!;
-  const show = result(
-    world.install({ id: Symbol("visible to camera"), initial: true }),
+  const label = Symbol("letter");
+  const order = result(
+    world.install({
+      id: Symbol("equal-depth drawing"),
+      initial: "blade first" as "blade first" | "letter first" | "letter alone",
+    }),
   );
-  const visible: boolean[] = [];
+  const drawings: symbol[][] = [];
   const camera = result(
     world.watch(
-      [accepted(show)],
-      (v) => v,
-      ({ result: v }) => visible.push(v),
+      [accepted(order)],
+      (v) => {
+        if (v === "letter alone") return [label];
+        return v === "blade first" ? [target.id, label] : [label, target.id];
+      },
+      ({ result: ids }) => drawings.push(ids),
     ),
   );
   const move = (x: number, y: number) =>
@@ -286,13 +286,19 @@ for (const others of [0, 32, 64]) {
   )
     throw Error("missed blade");
   move(1, 0);
-  result(world.set(show, false));
-  same(visible, [true, false]);
+  result(world.set(order, "letter first"));
+  result(world.set(order, "letter alone"));
+  same(
+    drawings.map((ids) => ids.indexOf(target.id)),
+    [0, 1, -1],
+  );
   if (camera.failure || target.history.at(-1)?.[0] !== intercepted)
     throw Error("camera affected casting");
   const rev = world.revision;
   if (
     world.set(target.placement, point(NaN, 0)).accepted ||
+    // @ts-expect-error Raw callers must also supply a world placement.
+    world.set(target.placement, at(1, 0)).accepted ||
     world.revision !== rev
   )
     throw Error("accepted malformed move");
@@ -329,7 +335,10 @@ for (const others of [0, 32, 64]) {
   visits = 0;
   for (const station of stations) {
     if (station.eye.failure) throw Error("lost sensor");
-    same(station.scan(), station.history.at(-1));
+    const readings = station.scan();
+    for (const reading of readings)
+      if (reading.caster !== station.id) throw Error("wrong caster");
+    same(readings, station.history.at(-1));
   }
   same(visits, others + 1);
   if (world.time.wake) throw Error("view or sensor scheduled work");
