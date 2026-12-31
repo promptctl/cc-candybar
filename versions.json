@@ -4,15 +4,29 @@
     {
       "version": "pr-1439",
       "ref": "refs/pull/1439/merge",
-      "sha": "1b6b6e548ebf29076a980f9e57d348635e3e0340",
-      "timestamp": "2026-12-31T08:55:22.882Z",
+      "sha": "111a3f1d7565b267961174ebd107950444a28bef",
+      "timestamp": "2026-12-31T08:58:42.362Z",
       "commits": [
         {
-          "sha": "1b6b6e548ebf29076a980f9e57d348635e3e0340",
+          "sha": "111a3f1d7565b267961174ebd107950444a28bef",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T08:49:24Z",
-          "message": "Merge 563096cff1aa18851a153c43f6d8809e9388c2b8 into 974b24eddfd185f33d30b3e722688cb19011d871\n"
+          "timestamp": "2026-12-31T08:51:49Z",
+          "message": "Merge bd59a9090abbd4a7ecaae8b977d8f87f2d9af510 into a40c2f8d3fa5471e65656a30162f733549eda148\n"
+        },
+        {
+          "sha": "bd59a9090abbd4a7ecaae8b977d8f87f2d9af510",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:51:38-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-gestures\n"
+        },
+        {
+          "sha": "46586a602cbd1e350bef8db93d2f211b2ad8e6d0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T01:51:36-07:00",
+          "message": "Retain the material frame type in borrowed-point controls\n"
         },
         {
           "sha": "563096cff1aa18851a153c43f6d8809e9388c2b8",
