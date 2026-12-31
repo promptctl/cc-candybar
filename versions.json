@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a9221b47c668116295f7b3c801517e8543a92475",
+      "timestamp": "2026-12-31T08:28:36.678Z",
+      "commits": [
+        {
+          "sha": "a9221b47c668116295f7b3c801517e8543a92475",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-31T08:24:40Z",
+          "message": "chore(release): set `package.json` to 1.444.0\n\n## [1.444.0](https://github.com/promptctl/cc-candybar/compare/v1.443.0...v1.444.0) (2026-12-31)\n\n### Features\n\n* **motion:** follow directional reflections on surviving print ([#1436](https://github.com/promptctl/cc-candybar/issues/1436)) ([09ee9de](https://github.com/promptctl/cc-candybar/commit/09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1437",
       "ref": "refs/pull/1437/merge",
       "sha": "908e850deb3b04d0c6d96a777b06b0e0c2d40c98",
@@ -48,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:11:11-07:00",
           "message": "feat(motion): resolve displayed hits to live admissions\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec",
-      "timestamp": "2026-12-31T08:21:20.830Z",
-      "commits": [
-        {
-          "sha": "09ee9de5fcb2e5b5d9fe58f1d292ac7dc27b2dec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:17:17-07:00",
-          "message": "feat(motion): follow directional reflections on surviving print (#1436)\n\n* Measure separate directional responses on a surviving ink mark\n\n* Keep each received spectrum on one exact material point and accepted tick\n\n* Bind retained illumination to the accepted surface and its assigned body\n\n* Capture incident paths before a field can reuse its aperture row"
         }
       ]
     },
