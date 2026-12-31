@@ -2,66 +2,45 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1438",
-      "ref": "refs/pull/1438/merge",
-      "sha": "3619442fa4aa8e59a21fef3fc323b42d4e3c6269",
-      "timestamp": "2026-12-31T08:47:12.356Z",
+      "version": "pr-1439",
+      "ref": "refs/pull/1439/merge",
+      "sha": "0bc83dca583435927b9f7545517976776f0a9370",
+      "timestamp": "2026-12-31T08:50:20.969Z",
       "commits": [
         {
-          "sha": "3619442fa4aa8e59a21fef3fc323b42d4e3c6269",
+          "sha": "0bc83dca583435927b9f7545517976776f0a9370",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T08:38:02Z",
-          "message": "Merge 4675318afb7d711b9f060ae6003bc0b5b4ab11bb into 37f3c7db22d88410e182f8e5a7c1ba6004ddbabc\n"
+          "timestamp": "2026-12-31T01:46:20-07:00",
+          "message": "Merge 50e1bc6dd22224a9cef4d37c283e3872060e780b into 974b24eddfd185f33d30b3e722688cb19011d871\n"
         },
         {
-          "sha": "4675318afb7d711b9f060ae6003bc0b5b4ab11bb",
+          "sha": "50e1bc6dd22224a9cef4d37c283e3872060e780b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:37:36-07:00",
-          "message": "Project and draw against the same integral backing dimensions\n"
+          "timestamp": "2026-12-31T01:45:09-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-gestures\n"
         },
         {
-          "sha": "67c36376f69f6fb9daa309c63f58475fdf925690",
+          "sha": "ff3fbadbbb91d2641cc1394806b6009029271992",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:36:43-07:00",
-          "message": "Keep a clipped mark subscribed and sample its actual backing pixel\n"
+          "timestamp": "2026-12-31T01:44:45-07:00",
+          "message": "Measure the native peer point velocity at release\n"
         },
         {
-          "sha": "fd2c1dfc480be895ef2512210701c07038f8139a",
+          "sha": "53bf4b753d6ed10935b24c5f21dc18e661bdf6ac",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:35:07-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-exposures\n"
+          "timestamp": "2026-12-31T01:43:15-07:00",
+          "message": "Preserve captured anchors across interrupted correspondence\n"
         },
         {
-          "sha": "e1e1083c973518265eee03f3807a5f6d34c1b7f0",
+          "sha": "59dcf01ec61697672598ac2bc54407a93b474d1d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:30:08-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-exposures\n"
-        },
-        {
-          "sha": "76c08cd60209488d9f46d781c6f5f05d5442e9c1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:29:54-07:00",
-          "message": "Keep camera work local and check the meter through sleep and reattachment\n"
-        },
-        {
-          "sha": "9d43cd808a4cc62cb63c9a1205cedb921e6277d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:29:04-07:00",
-          "message": "Capture the fitted raster once for both windows and the retained proof\n"
-        },
-        {
-          "sha": "90ecb553892f29f5934809bc1a1a3a864b3e0fcf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:26:27-07:00",
-          "message": "Project a measured print into two independent exposures and read the installed canvas\n"
+          "timestamp": "2026-12-31T01:42:36-07:00",
+          "message": "Track independent material gestures and grip lifetimes\n"
         }
       ]
     },
