@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1440",
+      "ref": "refs/pull/1440/merge",
+      "sha": "4b488b92590f76fd0cde17c873d8d171689258bc",
+      "timestamp": "2026-12-31T09:26:10.418Z",
+      "commits": [
+        {
+          "sha": "4b488b92590f76fd0cde17c873d8d171689258bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:22:31-07:00",
+          "message": "Merge 031e8b2876d3e30172d47f02e1a1fc008ec6122b into e7d51e94085137b308a55b8bfdd55c994271d19d\n"
+        },
+        {
+          "sha": "031e8b2876d3e30172d47f02e1a1fc008ec6122b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:21:41-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-recycle\n"
+        },
+        {
+          "sha": "8735bbde41295a74f6aa49871c028f2cf5b8d70f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:21:00-07:00",
+          "message": "End held queue input when its view is disposed\n"
+        },
+        {
+          "sha": "12895be04ffaafd0c5bb24644de7dc762465157d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:20:47-07:00",
+          "message": "Retain the printed labels independently of queue admissions\n"
+        },
+        {
+          "sha": "35bb57c890f85b8850f7960523ebe7f1c467a4aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T02:19:02-07:00",
+          "message": "Exercise recycled queue and swatch admissions with public operations\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e7d51e94085137b308a55b8bfdd55c994271d19d",
