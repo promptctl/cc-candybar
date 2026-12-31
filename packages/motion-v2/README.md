@@ -2796,8 +2796,10 @@ without repainting and tests translucency over a changed ground.
 
 An action is a live world admission. A host routes keyboard and accessibility
 input to that admission, and the engine can paint its name, availability, focus
-and completion on any number of patches. An external effect is attempted
-after the edit is accepted.
+and completion on any number of patches. A handler must finish its edit
+synchronously. Returning a promise refuses the entire edit, including writes
+before the first await. The host attempts an external effect once after
+acceptance. A failed effect leaves that edit in place.
 
 ```ts
 import { actionHost, createWorld, installAction } from "@promptctl/candymotion";
@@ -2821,3 +2823,18 @@ if (counter.accepted) {
 
 See `example/action-life.ts` for retirement, key reuse, accessible activation
 and an external failure after acceptance.
+
+### Pick a command from a completed picture
+
+Use `displayCommand` for a command without an argument or `displayAction` to
+retain an argument with the displayed command. Put that value in the hit rule
+of a picture. Submit the picture before drawing and complete its submission
+when the host displays it. Resolve the incoming desktop point in logical
+pixels with `pictureSurface.pick`. The picked action retains the command
+admission and checks the current handler when delivered. Retiring the surface
+or command prevents an earlier press from firing.
+
+An argument contract must produce a detached copy or immutable value, including
+when called with an already captured argument. Use a new action admission for
+a different contract. See `example/displayed-input.ts` for the same held action
+through redraw, a changed handler, and surface loss.

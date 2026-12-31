@@ -1,4 +1,4 @@
-import type { DisplayedAction } from "./actions.js";
+import type { PickedAction } from "./actions.js";
 import type { Point } from "./description.js";
 import {
   captureRule,
@@ -300,7 +300,7 @@ export type RasterHit<W extends symbol> =
   | ({ readonly kind: "blocked" } & Mark)
   | ({
       readonly kind: "surface";
-      readonly action: DisplayedAction<W> | undefined;
+      readonly action: PickedAction<W> | undefined;
     } & Mark);
 
 export function rasterSurface<V extends symbol, W extends symbol>(view: V) {

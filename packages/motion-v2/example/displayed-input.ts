@@ -306,11 +306,16 @@ faceAt(120, faceB.id);
 surface.complete(surface.submit(masked("block")));
 faceAt(100, faceB.id);
 check(pick(120).kind === "blocked", "explicit blocker");
+class Highlight {
+  get kind() {
+    return "pass" as const;
+  }
+}
 surface.complete(
   surface.submit(
     make([
       back,
-      { face: mask, plane: near, region: card, rule: { kind: "pass" } },
+      { face: mask, plane: near, region: card, rule: new Highlight() },
     ]),
   ),
 );
@@ -343,6 +348,100 @@ check(
     afterRestore.action &&
     afterRestore.action.activate(world, effect).kind === "completed",
   "restored surface accepts new hits",
+);
+const changedView = make([layer(faceB, flat, b, 19)]);
+const interrupted = surface.pick({
+  get x() {
+    surface.invalidate();
+    surface.complete(surface.submit(changedView));
+    return 100;
+  },
+  y: 60,
+});
+check(interrupted.kind === "miss", "mapping invalidated during input");
+faceAt(100, faceB.id);
+const interruptedWithSamePicture = surface.pick(
+  new Proxy(
+    { x: 100, y: 60 },
+    {
+      has(_desktop, property) {
+        if (property === "frame") {
+          surface.invalidate();
+          surface.complete(surface.submit(changedView));
+        }
+        return false;
+      },
+    },
+  ),
+);
+check(
+  interruptedWithSamePicture.kind === "miss",
+  "a new surface generation can display the same picture",
+);
+faceAt(100, faceB.id);
+check(
+  // @ts-expect-error A backing or material point is not a desktop press.
+  surface.pick({ frame, x: 100, y: 60 }).kind === "miss",
+  "a point from another frame cannot select displayed ink",
+);
+
+const issued = shown(restored, 11);
+const retargeted = { kind: "surface" as const, action: issued };
+surface.complete(surface.submit(make([{ ...back, rule: retargeted }])));
+retargeted.action = shown(b, 42);
+result(world.withdraw(restored));
+const retired = pick(100);
+const priorEffects = effects;
+check(
+  retired.kind === "surface" &&
+    retired.action?.activate(world, effect).kind === "refused" &&
+    effects === priorEffects,
+  "changing the source rule cannot redirect a held command",
+);
+let delegated = false;
+try {
+  const action = { ...issued };
+  // @ts-expect-error A copied callback cannot issue a displayed admission.
+  make([{ ...back, rule: { kind: "surface", action } }]);
+} catch {
+  delegated = true;
+}
+check(delegated, "reject delegated callbacks at picture capture");
+
+const copying = argumentContract((a: { n: number }) => ({ n: a.n }));
+const baseCommand: ArgumentAction<typeof scope, { n: number }> = {
+  ...handler(0),
+  contract: copying,
+  edit(draft, arg) {
+    draft.set(value, arg.n);
+    arg.n++;
+  },
+};
+const alternate = result(
+  world.install({ id: Symbol(), initial: baseCommand }, (action) => action),
+);
+const mutableArgument = { n: 7 };
+const repeated = displayAction(world, alternate, mutableArgument)!;
+mutableArgument.n = 99;
+for (const expected of [7, 7]) {
+  check(
+    repeated.activate(world, effect).kind === "completed" &&
+      result(world.read(value)) === expected,
+    "each handler receives an independent copy of the stored argument",
+  );
+}
+const alternateContract = argumentContract((a: { n: number }) => ({ n: a.n }));
+result(world.set(alternate, { ...baseCommand, contract: alternateContract }));
+const beforeIncompatible = world.revision;
+check(
+  repeated.activate(world, effect).kind === "refused" &&
+    world.revision === beforeIncompatible,
+  "alternate storage cannot authorize a different argument contract",
+);
+check(
+  displayAction(world, alternate, { n: 42 })?.activate(world, effect).kind ===
+    "completed" && result(world.read(value)) === 42,
+  "a fresh picture can select the new handler and its contract",
 );
 surface.dispose();
 check(

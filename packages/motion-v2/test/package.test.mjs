@@ -84,7 +84,11 @@ test("a clean consumer can load the package and use its public types", (t) => {
   });
   writeFileSync(
     join(extension, "api.ts"),
-    'export {whole, portion, accepted, acceleratedFlight, ballistic} from "@promptctl/candymotion";',
+    `export {
+  whole, portion, accepted, acceleratedFlight, ballistic,
+  createWorld, actionHost, installAction,
+  displayCommand, picture, pictureSurface, Region,
+} from "@promptctl/candymotion";`,
   );
   // A downstream library must be able to publish its world’s inferred type.
   writeFileSync(
@@ -121,7 +125,83 @@ if(result(grains.read(flight)).velocity(grain)?.xPerSecond!==.01)
 result(grains.dispose());
 `,
   );
-  files.push("consumer.ts");
+  writeFileSync(
+    join(cwd, "action-copies.ts"),
+    `import type { Edit, LiveAction } from "@promptctl/candymotion";
+import * as home from "@promptctl/candymotion";
+import * as extension from "./extension/api.js";
+import { result } from "./example/result.js";
+if (home.createWorld === extension.createWorld) throw Error("expected independent packages");
+for (const [hostAPI, author] of [[home, extension], [extension, home]] as const) {
+  const scope = Symbol("remote command");
+  const world = hostAPI.createWorld(scope);
+  const { installAction: install, actionHost: makeHost } = author;
+  const stock = result(world.install({ id: Symbol(), initial: 7 }));
+  const reason = Error("out of stock");
+  class Deliver {
+    readonly key = "parcel";
+    readonly name = "Send parcel";
+    readonly available = true;
+    readonly effect = "notify";
+    readonly #remaining = 6;
+    edit(d: Edit<typeof scope>): undefined {
+      d.set(stock, this.#remaining);
+      throw reason;
+    }
+  }
+  const [ref] = result(world.edit(d => [install(d, new Deliver())] as const));
+  const host = makeHost(world, () => { throw Error("unexpected effect"); });
+  const revision = world.revision;
+  host.key("Tab", [ref]);
+  const pressed = host.key("Enter", [ref]);
+  if (pressed?.kind !== "refused" || pressed.outcome.cause !== "provider refused" ||
+      pressed.outcome.error !== reason || host.presentation(ref)?.status !== pressed ||
+      result(world.read(stock)) !== 7 || world.revision !== revision)
+    throw Error("remote command did not return its refusal and roll back");
+
+  const malformed = { ...new Deliver(), edit: new Deliver().edit, available: "false" };
+  // @ts-expect-error Raw callers cannot activate with a malformed availability flag.
+  const refused = world.edit(d => [install(d, malformed)]);
+  if (refused.accepted || refused.cause !== "provider refused" || world.revision !== revision)
+    throw Error("malformed remote action was not refused at admission");
+  const [disabled] = result(world.edit(d => [d.install<LiveAction<typeof scope>>({
+    id: Symbol(), initial: malformed as unknown as LiveAction<typeof scope>,
+  }, value => value)] as const));
+  if (host.focus(disabled) || host.accessibility(disabled).kind !== "unavailable" ||
+      host.presentation(disabled)?.available !== false)
+    throw Error("disabled action appeared available");
+
+  const [dispatch] = result(world.edit(d => [install(d, {
+    key: "approved", name: "Send", available: true, effect: undefined,
+    edit(next) { next.set(stock, 6); },
+  })] as const));
+  const view = Symbol("view"), face = Symbol("face");
+  const square = <F extends symbol>(frame: F, x: number, y: number, side: number) =>
+    new hostAPI.Region(frame, [[
+      {frame,x,y}, {frame,x:x+side,y}, {frame,x:x+side,y:y+side}, {frame,x,y:y+side},
+    ]]);
+  const px = (value: number) => ({unit:"px" as const,value});
+  const capture = hostAPI.picture<typeof view, typeof face, typeof scope>(
+    view, {x:0,y:0,scale:1}, square(view,0,0,20),
+    {eye:[0,0,0], viewport:{width:px(20),height:px(20),focalLength:px(10)}},
+    [{
+      face: {id:Symbol(), representation:face, domain:"face"},
+      region: square(face,-1,-1,2),
+      plane: {frame:face,origin:[0,0,4],u:[1,0,0],v:[0,1,0]},
+      rule: {kind:"surface",action:author.displayCommand(world, dispatch)},
+    }],
+  );
+  const surface = author.pictureSurface<typeof view, typeof face, typeof scope>(view);
+  surface.complete(surface.submit(capture));
+  const hit = surface.pick({x:10,y:10});
+  if (hit.kind !== "surface" || hit.action?.activate(world, () => undefined).kind !== "completed" ||
+      result(world.read(stock)) !== 6) throw Error("remote picture lost the issued command");
+  surface.dispose();
+  result(world.dispose());
+}
+`,
+  );
+  files.push("consumer.ts", "action-copies.ts");
   const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
   const browser = [
     "example/assignment-view.ts",

@@ -1,7 +1,7 @@
 import {
-  activate,
   actionHost,
   createWorld,
+  displayCommand,
   gestures,
   installAction,
   picture,
@@ -12,7 +12,6 @@ import {
   type LinearRGB,
   type StraightInk,
   type ActionRef,
-  type DisplayedAction,
   type LiveAction,
   type Face,
 } from "@promptctl/candymotion";
@@ -99,12 +98,8 @@ function slot(text = true) {
   ) {
     const presentation = host.presentation(target);
     check(presentation, "live presentation");
-    const action: DisplayedAction<typeof scope> = {
-      activate(w, e) {
-        return activate(w, target, "pointer", e);
-      },
-    };
-    Object.freeze(action);
+    const action = displayCommand(world, target);
+    check(action, "live displayed command");
     const image = picture<typeof view, typeof material, typeof scope>(
       view,
       { x: 0, y: 0, scale: 1 },

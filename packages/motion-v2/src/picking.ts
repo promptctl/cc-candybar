@@ -1,4 +1,4 @@
-import { type DisplayedAction } from "./actions.js";
+import type { PickedAction } from "./actions.js";
 import {
   perspective,
   type FaceHit,
@@ -16,7 +16,7 @@ import {
   type DesktopMapping,
   type HitRule,
 } from "./display.js";
-export type { DesktopMapping, HitRule } from "./display.js";
+export type { DesktopMapping, DesktopPoint, HitRule } from "./display.js";
 export interface PictureCamera {
   readonly eye: XYZ;
   readonly viewport: Viewport;
@@ -108,7 +108,7 @@ export type PictureHit<R extends symbol, W extends symbol> =
   | {
       readonly kind: "surface";
       readonly hit: FaceHit<R>;
-      readonly action: DisplayedAction<W> | undefined;
+      readonly action: PickedAction<W> | undefined;
     };
 
 /** Only completion changes the picture from which input is resolved. */
