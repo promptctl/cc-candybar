@@ -207,7 +207,9 @@ function run(mode: Mode) {
   function open(clock: PresentationClock, history: Paint[]) {
     return exposureView(
       observe,
-      (picture, exposure) => history.push({ picture, exposure }),
+      (picture, exposure) => {
+        history.push({ picture, exposure });
+      },
       clock,
     );
   }
@@ -516,19 +518,30 @@ const failureWorld = createTimedWorld(Symbol("Selected picture failure"), step);
 const selected = result(failureWorld.install({ id: Symbol(), initial: 1 }));
 const painting = new Frames();
 const sourceFault = Error("The close-up picture is unavailable");
+interface ChosenPicture {
+  readonly choice: number;
+}
+function observeChoice(
+  show: (picture: ChosenPicture) => void,
+  refuse: boolean,
+) {
+  return result(
+    failureWorld.watch(
+      [accepted(selected)],
+      (choice) => {
+        if (refuse && choice === 2) throw sourceFault;
+        return Object.freeze({ choice });
+      },
+      ({ result }) => show(result),
+    ),
+  );
+}
 function viewWithSelection(drawn: number[], refusePicture: boolean) {
-  const picture = (choice: number) => {
-    if (refusePicture && choice === 2) throw sourceFault;
-    return Object.freeze({ choice });
-  };
-  return exposureView<ReturnType<typeof picture>>(
-    (show) =>
-      result(
-        failureWorld.watch([accepted(selected)], picture, ({ result }) =>
-          show(result),
-        ),
-      ),
-    ({ choice }) => drawn.push(choice),
+  return exposureView<ChosenPicture>(
+    (show) => observeChoice(show, refusePicture),
+    ({ choice }) => {
+      drawn.push(choice);
+    },
     painting,
   );
 }
@@ -564,6 +577,48 @@ check(
   refusedOpen.failure?.error === sourceFault && painting.pending === 0,
   "failed observation attached a view",
 );
+// Plain Javascript can still return a Promise from an issued draw.
+const observeReady = (show: (picture: ChosenPicture) => void) =>
+  observeChoice(show, false);
+let rejectedAfterPaint = false;
+const deferredPaint = async () => {
+  await Promise.resolve();
+  rejectedAfterPaint = true;
+  throw Error("delayed painter rejection");
+};
+if (false) {
+  exposureView(
+    observeReady,
+    // @ts-expect-error A painter completes within its supplied opportunity.
+    deferredPaint,
+    painting,
+  );
+}
+const asyncView: ReturnType<typeof viewWithSelection> = Reflect.apply(
+  exposureView,
+  undefined,
+  [observeReady, deferredPaint, painting],
+);
+asyncView.flash();
+const healthyBefore = selectedB.length;
+sourceB.resize();
+painting.paintAt(300);
+check(
+  asyncView.failure?.error instanceof TypeError &&
+    !rejectedAfterPaint &&
+    painting.pending === 0,
+  "an asynchronous draw retained a live presenter",
+);
+check(
+  selectedB.length === healthyBefore + 1 && !sourceB.failure,
+  "an asynchronous draw stopped the healthy peer",
+);
+await new Promise((complete) => setTimeout(complete, 0));
+check(
+  rejectedAfterPaint,
+  "the delayed painter never reached its rejected continuation",
+);
+asyncView.dispose();
 sourceA.dispose();
 sourceB.dispose();
 refusedOpen.dispose();

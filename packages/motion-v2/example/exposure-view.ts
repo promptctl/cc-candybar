@@ -48,7 +48,7 @@ function exposureAt(flash: Flash, now: number): Exposure {
 /** Each window observes retained accepted pictures and owns its own exposure. */
 export function exposureView<T extends object>(
   observe: (show: (picture: T) => void) => Subscription,
-  draw: (picture: T, exposure: Exposure) => void,
+  draw: (picture: T, exposure: Exposure) => undefined,
   clock: PresentationClock,
 ) {
   let latest: T | undefined;
@@ -96,7 +96,13 @@ export function exposureView<T extends object>(
     try {
       const exposure = flash ? exposureAt(flash, clock.now()) : neutral;
       if (exposure.measured === gray && exposure.stops === 0) flash = undefined;
-      draw(latest, exposure);
+      const result: unknown = draw(latest, exposure);
+      if (result !== undefined) {
+        // A JavaScript painter can return a promise from another window.
+        // Observe its rejection even though this view closes immediately.
+        void Promise.resolve(result).catch(() => undefined);
+        throw TypeError("expected a synchronous paint returning undefined");
+      }
       if (flash) request();
     } catch (error) {
       fail(error);
