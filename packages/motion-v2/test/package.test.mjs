@@ -309,6 +309,7 @@ assert.ok(timed.dispose().accepted);
 import assert from "node:assert/strict";
 import { ballistic, skipContribution, stockedFlight } from "@promptctl/candymotion";
 import { loadRapier, offerStockToGrains } from "@promptctl/candymotion/rapier";
+import "./example/rapier-gesture.js";
 import { grainScene } from "./example/rapier-lantern-grains.js";
 import { offerStockToGrains as extendStock } from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
 import { captureStockBirth } from "./extension/node_modules/@promptctl/candymotion/dist/index.js";

@@ -259,3 +259,5 @@ export * from "./actions.js";
 export * from "./refit.js";
 
 export * from "./picking.js";
+
+export * from "./gestures.js";
