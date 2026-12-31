@@ -4,15 +4,22 @@
     {
       "version": "pr-1435",
       "ref": "refs/pull/1435/merge",
-      "sha": "ff7bfa28fe0beeaec325860e57840fd8962bdf93",
-      "timestamp": "2026-12-31T07:38:05.351Z",
+      "sha": "675d89fdb5820bd555497a4830e99d9157cbe457",
+      "timestamp": "2026-12-31T07:42:41.774Z",
       "commits": [
         {
-          "sha": "ff7bfa28fe0beeaec325860e57840fd8962bdf93",
+          "sha": "675d89fdb5820bd555497a4830e99d9157cbe457",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:33:19-07:00",
-          "message": "Merge 2f8f98a8f506f129a0d6e31e4d2f57037e436449 into ef762e29ec354bb56179088a4650435dd3579b39\n"
+          "timestamp": "2026-12-31T07:36:23Z",
+          "message": "Merge de7a538b9127e826c038b57489608c0eddecb258 into ef762e29ec354bb56179088a4650435dd3579b39\n"
+        },
+        {
+          "sha": "de7a538b9127e826c038b57489608c0eddecb258",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T00:36:10-07:00",
+          "message": "fix(motion): retain two-argument font shaping\n"
         },
         {
           "sha": "2f8f98a8f506f129a0d6e31e4d2f57037e436449",
@@ -41,77 +48,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T00:31:53-07:00",
           "message": "feat(motion): refit surviving ink placements\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1434",
-      "ref": "refs/pull/1434/merge",
-      "sha": "9e9fb574cbe954ddda56089a9f8b572f7fe76761",
-      "timestamp": "2026-12-31T07:37:45.209Z",
-      "commits": [
-        {
-          "sha": "9e9fb574cbe954ddda56089a9f8b572f7fe76761",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T07:33:23Z",
-          "message": "Merge 4c27803c3cfe0d91ba8f11ea98687fbc77f6b1fc into ef762e29ec354bb56179088a4650435dd3579b39\n"
-        },
-        {
-          "sha": "4c27803c3cfe0d91ba8f11ea98687fbc77f6b1fc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:33:08-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-glass\n"
-        },
-        {
-          "sha": "a7a82267b14932e140da040519df8f1b2b1a1116",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:27:01-07:00",
-          "message": "Validate absorption before packing can turn a missing reading into clear glass\n"
-        },
-        {
-          "sha": "8a8f2edfcb67fa5dbd91f2cf0ad540d840772a23",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:26:05-07:00",
-          "message": "Read declared bands once in the storage order of each filter\n"
-        },
-        {
-          "sha": "70952277720ec4f2c3280989e801e5f569eba02d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:23:04-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-glass\n"
-        },
-        {
-          "sha": "ac18d9961459ae966cb2752e53e5b29024320c1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:18:27-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/night-shift-glass\n"
-        },
-        {
-          "sha": "2a53061636322306c1a16325d11ec47cc2c074a3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:18:16-07:00",
-          "message": "Keep each band reading with its accepted lamp sample across quiet intervals\n"
-        },
-        {
-          "sha": "cc061a48248c2f1a5f2eec9daa1a8a0ced6d7e2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:17:04-07:00",
-          "message": "Bind absorption to the placed material and reuse the printed band reader\n"
-        },
-        {
-          "sha": "d5647f7336b42451762ed3b611615957f373e819",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T00:11:11-07:00",
-          "message": "Measure glass absorption in physical path order independently of either eye\n"
         }
       ]
     },
