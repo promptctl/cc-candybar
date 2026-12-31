@@ -1,3 +1,9 @@
+## [1.449.0](https://github.com/promptctl/cc-candybar/compare/v1.448.0...v1.449.0) (2026-12-31)
+
+### Features
+
+* **motion-v2:** retain changed ink and sample committed presentation ([#1441](https://github.com/promptctl/cc-candybar/issues/1441)) ([7cc7bda](https://github.com/promptctl/cc-candybar/commit/7cc7bda14d5333c8f762984e61f2327ffc96deea))
+
 ## [1.448.0](https://github.com/promptctl/cc-candybar/compare/v1.447.0...v1.448.0) (2026-12-31)
 
 ### Features
