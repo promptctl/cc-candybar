@@ -1,5 +1,5 @@
 import type { Point } from "./description.js";
-import { capture } from "./planar.js";
+import { capture, compare } from "./planar.js";
 
 export interface LocalFrame<Id extends symbol> {
   readonly local: Id;
@@ -12,6 +12,11 @@ export type PhysicalPointFrame<Id extends symbol = symbol> =
 export function captureWorldPoint(point: Point<"world">): Point<"world"> {
   if (point.frame !== "world") throw RangeError("expected a world point");
   return capture("world", point);
+}
+
+/** Compare physical locations, including retained material offsets. */
+export function sameWorldPoint(a: Point<"world">, b: Point<"world">) {
+  return compare(captureWorldPoint(a), captureWorldPoint(b)) === 0;
 }
 
 // Retain the frame identity and any exact point supplied by a material

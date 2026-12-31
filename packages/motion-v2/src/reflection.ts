@@ -33,6 +33,11 @@ function unpolarized(c: number, n: number) {
   return (s * s + p * p) / 2;
 }
 
+function requireIndex(value: number) {
+  if (!Number.isFinite(value) || value <= 0)
+    throw RangeError("expected a positive finite relative index");
+}
+
 /** Front-face irradiance and reflected power per unit spot area.
  * The relative index is the transmitted index divided by the incident index. */
 export function reflectAt(
@@ -41,8 +46,7 @@ export function reflectAt(
   relativeIndex: number,
 ) {
   const incident = projectIrradiance(beam, signedTowardSourceCosine);
-  if (!Number.isFinite(relativeIndex) || relativeIndex <= 0)
-    throw RangeError("expected a positive finite relative index");
+  requireIndex(relativeIndex);
 
   const reflectance = unpolarized(signedTowardSourceCosine, relativeIndex);
   return Object.freeze({
@@ -70,8 +74,11 @@ export function reflectBand(
   relativeIndex: number,
   beams: Iterable<ReceivedBeam>,
 ) {
+  requireIndex(relativeIndex);
   const normal = readBearing(face);
-  const selected = new Map<symbol, Set<symbol | undefined>>();
+  // The common case is a single point or parallel source. Keep the
+  // aperture set only for sources that actually declare apertures.
+  const selected = new Map<symbol, Set<symbol> | "parallel">();
   const contributions = [];
   for (const beam of beams) {
     const { source, aperture } = beam;
@@ -80,10 +87,15 @@ export function reflectBand(
       (aperture !== undefined && typeof aperture !== "symbol")
     )
       throw TypeError("expected a light path identity");
-    let paths = selected.get(source);
-    if (!paths) selected.set(source, (paths = new Set()));
-    if (paths.has(aperture)) throw RangeError("repeated light path");
-    paths.add(aperture);
+    const paths = selected.get(source);
+    if (paths === "parallel" || (paths && aperture === undefined))
+      throw RangeError("a parallel light has only one path");
+    if (aperture === undefined) selected.set(source, "parallel");
+    else if (!paths) selected.set(source, new Set([aperture]));
+    else {
+      if (paths.has(aperture)) throw RangeError("repeated light path");
+      paths.add(aperture);
+    }
     const towardSource = Object.freeze(readBearing(beam.towardSource));
     const entry = captureQuantity(beam.normal);
     const cosine = bearingCosine(normal, towardSource);

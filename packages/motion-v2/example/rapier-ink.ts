@@ -80,7 +80,8 @@ function trial(reverse: boolean) {
       ({ result: l, tick }) => {
         const fixed = directionalSource(point(0, 0), [1, 0]);
         idle.push(
-          illuminateInk(fixed, tick, 1.5, [l], [])[0]!.result!.reflected.value,
+          illuminateInk(fixed, tick, 1.5, [l], []).readings[0]!.result!
+            .reflected.value,
         );
       },
     ),
@@ -117,13 +118,8 @@ function trial(reverse: boolean) {
         ({ result: { pose, east, angled }, tick, revision }) => {
           if (!pose) return;
           const placed = mountedSource(pose, spot);
-          const reading = illuminateInk(
-            placed,
-            tick,
-            index,
-            [east, angled],
-            [],
-          )[0]!.result!;
+          const reading = illuminateInk(placed, tick, index, [east, angled], [])
+            .readings[0]!.result!;
           const [first, second] = reading.contributions;
           check(first && second, "lost a selected lamp");
           history.push({

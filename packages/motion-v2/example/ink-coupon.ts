@@ -1,7 +1,9 @@
 import {
   directionalSource,
   incidentLight,
+  materialFrame,
   reflectBand,
+  sampleField,
   Region,
   type Bearing,
   type ReceivedBeam,
@@ -38,6 +40,21 @@ function beam(source: symbol, towardSource: Bearing, value = 8): ReceivedBeam {
 }
 const left = beam(a, east),
   right = beam(b, sixty);
+function refuses(run: () => unknown) {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof RangeError) return;
+    throw error;
+  }
+  throw Error("invalid selection accepted");
+}
+const finite = { ...left, aperture: Symbol() };
+refuses(() => reflectBand(east, 1.5, [left, left]));
+refuses(() => reflectBand(east, 1.5, [finite, finite]));
+refuses(() => reflectBand(east, 1.5, [finite, left]));
+refuses(() => reflectBand(east, 1.5, [left, finite]));
+refuses(() => reflectBand(east, 0, []));
 const both = reflectBand(east, 1.5, [left, right])!;
 near(both.contributions[0]!.reflected.value, 0.32);
 near(both.contributions[1]!.incident.value, 4);
@@ -82,6 +99,28 @@ function* packed() {
   }
 }
 const alternate = reflectBand(east, 1.5, packed())!;
+const spotAtOrigin = directionalSource(point(0, 0), east);
+function* lamps() {
+  for (const row of packed()) {
+    yield {
+      sample: (at: typeof spotAtOrigin.at, when: ReturnType<typeof tick>) => ({
+        at,
+        when,
+        source: row.source,
+        paths: [
+          {
+            kind: "parallel" as const,
+            towardSource: row.towardSource,
+            normal: row.normal,
+          },
+        ],
+      }),
+    };
+  }
+}
+const lit = illuminateInk(spotAtOrigin, tick(5), 1.5, lamps(), []);
+for (const { result } of lit.readings)
+  near(result!.reflected.value, both.reflected.value);
 check(
   alternate.reflected.value === both.reflected.value &&
     alternate.contributions[0]!.source === b &&
@@ -123,6 +162,45 @@ const shape = new Region(frame, [
 ]);
 const sheet = stencil(Symbol(), shape, at(0, 0), 1);
 const pose = { x: 0, y: 0, angle: 0 };
+const map = materialFrame(at(0, 0), 1);
+const moved = { ...pose, x: 2 ** 56 };
+const spot = directionalSource(map.world(at(0, 0), moved), east);
+const neighbour = map.world(at(1, 0), moved);
+check(
+  spot.at.x === neighbour.x,
+  "test needs indistinguishable rounded positions",
+);
+const distant = incidentLight({
+  kind: "parallel",
+  id: a,
+  direction: [-1, 0],
+  normal: left.normal,
+});
+for (const wrong of [
+  sampleField(distant, spot.at, tick(6)),
+  sampleField(distant, neighbour, tick(7)),
+]) {
+  refuses(() =>
+    illuminateInk(spot, tick(7), 1.5, [{ sample: () => wrong }], []),
+  );
+}
+let visits = 0;
+const reading = illuminateInk(
+  spot,
+  tick(7),
+  1.5,
+  [distant],
+  [
+    (from, to) => {
+      visits++;
+      return place(sheet, pose, "opaque")(from, to);
+    },
+  ],
+);
+check(
+  reading.when.value === 7 && visits === 1 && reading.readings.length === 3,
+  "retraced a path per band",
+);
 const filter = place(
   sheet,
   pose,
@@ -140,11 +218,11 @@ for (const [normal, turned] of [
 ] as const) {
   const mark = directionalSource(point(0, 0), normal);
   const samples = illuminateInk(mark, tick(7), 1.5, [strip], [filter]);
-  const sum = samples.find((r) => r.band === clear)!.result!;
+  const sum = samples.readings.find((r) => r.band === clear)!.result!;
   near(sum.reflected.value, 0.676746851208851);
   const first = sum.contributions.find((c) => c.aperture === a)!;
   near(first.reflected.value, turned ? 0.356746851208851 : 0.32);
-  const smoked = samples.find((r) => r.band === amber)!.result!;
+  const smoked = samples.readings.find((r) => r.band === amber)!.result!;
   near(smoked.reflected.value, turned ? 0.516746851208851 : 0.498373425604426);
   near(smoked.contributions.find((c) => c.aperture === b)!.normal.value, 4);
   const shadow = illuminateInk(
@@ -154,5 +232,5 @@ for (const [normal, turned] of [
     [strip],
     [place(sheet, pose, "opaque")],
   );
-  near(shadow[0]!.result!.reflected.value, first.reflected.value);
+  near(shadow.readings[0]!.result!.reflected.value, first.reflected.value);
 }

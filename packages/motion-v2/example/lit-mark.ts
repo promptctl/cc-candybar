@@ -1,45 +1,67 @@
 import {
+  captureTick,
+  directionalSource,
   reflectBand,
   sampleField,
+  sameWorldPoint,
   type DirectionalSource,
   type Tick,
-  type incidentLight,
+  type Field,
+  type IncidentLight,
   type ReceivedBeam,
 } from "@promptctl/candymotion";
 import { bands, type Band } from "./filter-bands.js";
 import { throughGlass, type Caster } from "./glass-path.js";
 
-// Sample all selected sources at the same material mark and accepted instant.
-// The coating receives only the emerging beam in the selected band.
+// Capture one spot and one instant before asking any source for its paths.
 export function illuminateInk(
   spot: DirectionalSource<"world">,
   when: Tick,
   index: number,
-  lamps: Iterable<ReturnType<typeof incidentLight>>,
+  lamps: Iterable<Field<IncidentLight>>,
   casters: readonly Caster[],
 ) {
+  const { at, forward } = directionalSource(spot.at, spot.forward);
+  const stamp = captureTick(when);
   const beams = new Map<Band, ReceivedBeam[]>(bands.map((band) => [band, []]));
   for (const lamp of lamps) {
-    const light = sampleField(lamp, spot.at, when);
-    for (const ray of throughGlass(light, casters)) {
-      const { path, source } = ray;
+    const {
+      at: measured,
+      when: time,
+      paths,
+      source,
+    } = sampleField(lamp, at, stamp);
+    if (
+      captureTick(time).value !== stamp.value ||
+      !sameWorldPoint(measured, at)
+    )
+      throw RangeError("illumination belongs to a different point or tick");
+    for (const { path, bands: transmitted } of throughGlass(
+      { at, when: stamp, paths, source },
+      casters,
+    )) {
       const aperture = path.kind === "finite" ? path.aperture : undefined;
-      for (const { band, emerging } of ray.bands) {
-        beams.get(band)!.push({
-          source,
-          aperture,
-          towardSource: path.towardSource,
-          normal: emerging,
-        });
+      // The next lamp may reuse this sample's row.
+      const direction = path.towardSource;
+      const towardSource = [direction[0], direction[1]] as const;
+      for (const { band, emerging } of transmitted) {
+        const { unit, value } = emerging;
+        beams
+          .get(band)!
+          .push({ source, aperture, towardSource, normal: { unit, value } });
       }
     }
   }
-  return Object.freeze(
-    bands.map((band) =>
-      Object.freeze({
-        band,
-        result: reflectBand(spot.forward, index, beams.get(band)!),
-      }),
-    ),
+  const readings = bands.map((band) =>
+    Object.freeze({
+      band,
+      result: reflectBand(forward, index, beams.get(band)!),
+    }),
   );
+  return Object.freeze({
+    at,
+    forward,
+    when: stamp,
+    readings: Object.freeze(readings),
+  });
 }
