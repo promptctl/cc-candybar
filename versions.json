@@ -4,15 +4,22 @@
     {
       "version": "pr-1418",
       "ref": "refs/pull/1418/merge",
-      "sha": "0f014bc0abcc9926e3f24310a66691b5353dd4b4",
-      "timestamp": "2026-12-31T00:19:21.075Z",
+      "sha": "e0183725b4e563f54abf1b61e2924b4c3dda3ee7",
+      "timestamp": "2026-12-31T00:25:53.380Z",
       "commits": [
         {
-          "sha": "0f014bc0abcc9926e3f24310a66691b5353dd4b4",
+          "sha": "e0183725b4e563f54abf1b61e2924b4c3dda3ee7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-30T17:16:21-07:00",
-          "message": "Merge 7c98a0e41f09a622494f8f9490cbd6acb4697efb into 4ac12cca2a900551a8b27b51ccc04343c9974c4b\n"
+          "timestamp": "2026-12-31T00:22:30Z",
+          "message": "Merge e8af10c286f5f7418caa932d44a159be34b488c9 into 4ac12cca2a900551a8b27b51ccc04343c9974c4b\n"
+        },
+        {
+          "sha": "e8af10c286f5f7418caa932d44a159be34b488c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-30T17:20:36-07:00",
+          "message": "Refuse asynchronous paints at the view boundary\n"
         },
         {
           "sha": "7c98a0e41f09a622494f8f9490cbd6acb4697efb",
