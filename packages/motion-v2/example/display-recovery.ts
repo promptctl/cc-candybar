@@ -151,7 +151,7 @@ function stage<W extends symbol>(scope: W) {
     check(captured, "capture denied live command");
     return captured;
   }
-  function activate(shown: DisplayedAction<W> | undefined) {
+  function activate(shown: Pick<DisplayedAction<W>, "activate"> | undefined) {
     return shown?.activate(world, () => {
       effects++;
     }).kind;
@@ -280,7 +280,7 @@ interface Tile<V extends symbol, W extends symbol> {
 // The same device owner can use a tracker with no projection or material face.
 function tileSurface<V extends symbol, W extends symbol>(
   view: V,
-): DisplayOutput<Tile<V, W>, DisplayedAction<W> | undefined> {
+): DisplayOutput<Tile<V, W>, Pick<DisplayedAction<W>, "activate"> | undefined> {
   let live = true;
   let shown: Tile<V, W> | undefined;
   const pending = new Map<symbol, Tile<V, W>>();
