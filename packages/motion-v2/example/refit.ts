@@ -72,6 +72,11 @@ const grid: CellGrid = {
   baseline: 12,
   cells: (c) => (c.text === "界" ? 2 : 1),
 };
+check(
+  font("primary").shape("A", [{ text: "A", start: 0, end: 1 }])
+    .requestedFont === "primary",
+  "existing two-argument font call",
+);
 function textItems(g: CellGrid, face: TerminalFont): FitItem<PlacedCluster>[] {
   const layout = fitCells(" e\u0301AA界", spans, g, face);
   return layout.clusters.map((ink, i) => ({

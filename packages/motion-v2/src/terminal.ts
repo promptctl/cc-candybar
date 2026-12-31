@@ -31,11 +31,12 @@ export interface FontRun {
 }
 export type TextDirection = "left-to-right" | "right-to-left";
 export interface TerminalFont {
-  /** The full text supplies context for shaping each logical cluster. */
+  /** The full text supplies context for shaping each logical cluster.
+   * An omitted direction means left-to-right. */
   shape(
     text: string,
     clusters: readonly TextCluster[],
-    direction: TextDirection,
+    direction?: TextDirection,
   ): FontRun;
 }
 export interface CellGrid {
