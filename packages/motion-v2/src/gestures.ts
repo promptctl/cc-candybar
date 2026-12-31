@@ -64,7 +64,7 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
   ): GestureEnd<Grip> | undefined {
     if (!endReasons.has(reason)) throw RangeError("invalid gesture end reason");
     const item = held.get(id);
-    if (!item) return;
+    if (!item) return undefined;
     held.delete(id);
     return Object.freeze({
       id,

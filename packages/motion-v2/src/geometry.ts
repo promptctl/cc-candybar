@@ -1,5 +1,6 @@
 import { capture, compare, translate } from "./planar.js";
 import type { Bind, Operation, Point } from "./description.js";
+import { observeRejectedPromise } from "./operation.js";
 
 // [LAW:types-are-the-program] The same position can occur on both sides of a
 // seam. The selection states what its elements mean, independent of storage.
@@ -82,6 +83,8 @@ export function captureFace<R extends symbol>(
   face: Face<R>,
   expected?: NoInfer<R>,
 ): Face<R> {
+  if (!face || typeof face !== "object")
+    throw new RangeError("expected an identified face");
   const { representation, domain, id } = face;
   if (
     domain !== "face" ||
@@ -98,6 +101,8 @@ export function captureSurfacePoint<R extends symbol>(
   at: SurfacePoint<R>,
   expected?: NoInfer<R>,
 ): SurfacePoint<R> {
+  if (!at || typeof at !== "object")
+    throw new RangeError("expected a surface point");
   // A packed cursor can move to another row on the very next lookup.
   const face = captureFace<R>(at.face, expected);
   return Object.freeze({
@@ -132,6 +137,8 @@ export function selectSurfacePoint<R extends symbol>(
     choice === undefined || typeof choice === "symbol"
       ? choice
       : captureFace<R>(choice);
+  if (observeRejectedPromise(matches))
+    throw TypeError("expected a synchronous correspondence match");
   if (!matches || typeof matches !== "object")
     throw RangeError("invalid correspondence match");
   const kind = matches.kind;

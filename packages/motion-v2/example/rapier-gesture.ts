@@ -1,43 +1,17 @@
 import {
-  beginRefit,
-  emptyFit,
-  finishRefit,
-  fitCells,
   gestures,
-  livePlacement,
   materialFrame,
-  picture,
-  pictureSurface,
   pointVelocity,
-  Region,
   worldPoint,
-  type CellGrid,
-  type Face,
-  type FitItem,
-  type PlacedCluster,
-  type TerminalFont,
-  type TextSpan,
 } from "@promptctl/candymotion";
 import type { Body, ConnectionId } from "@promptctl/candymotion/rapier";
+import { createCardView, createLineView } from "./gesture-scene.js";
 import { setup } from "./rapier-load.js";
 import { result } from "./result.js";
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-const px = (value: number) => ({ unit: "px" as const, value });
-const corners = <R extends symbol>(
-  frame: R,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-) => [
-  { frame, x, y },
-  { frame, x: x + w, y },
-  { frame, x: x + w, y: y + h },
-  { frame, x, y: y + h },
-];
 
 // View A: genuine fitted line refitted while held.
 // View B: flat 2x2 m card at z=4 picked at desktop (156.25, 30) -> local (0.5, 0).
@@ -46,101 +20,8 @@ const viewB = Symbol("card view");
 const lineFrame = Symbol("line material");
 const cardFrame = Symbol("card material");
 
-const sources = Array.from({ length: 5 }, () => Symbol("token"));
-const spans: readonly TextSpan[] = [
-  { start: 0, end: 1, action: undefined },
-  { start: 1, end: 3, action: Symbol("accent") },
-  { start: 3, end: 4, action: Symbol("first A") },
-  { start: 4, end: 5, action: Symbol("second A") },
-  { start: 5, end: 6, action: Symbol("wide") },
-];
-const font: TerminalFont = {
-  shape(_text, clusters) {
-    return {
-      requestedFont: "mono",
-      ascent: 10,
-      descent: 2,
-      clusters: clusters.map((c) => ({
-        start: c.start,
-        end: c.end,
-        font: c.text === "界" ? "cjk" : "mono",
-        advance: c.text === "界" ? 16 : 8,
-        patches:
-          c.text === " "
-            ? []
-            : [
-                {
-                  artwork: c.text,
-                  vertices: [
-                    { x: 0, y: -9, u: 0, v: 0 },
-                    { x: c.text === "界" ? 15 : 7, y: -9, u: 1, v: 0 },
-                    { x: 0, y: 2, u: 0, v: 1 },
-                  ] as const,
-                },
-              ],
-      })),
-    };
-  },
-};
-const grid6: CellGrid = {
-  columns: 6,
-  width: 8,
-  height: 16,
-  baseline: 12,
-  cells: (c) => (c.text === "界" ? 2 : 1),
-};
-function fitLine(grid: CellGrid): Array<FitItem<PlacedCluster>> {
-  const layout = fitCells(" e\u0301AA界", spans, grid, font);
-  return layout.clusters.map((ink, index) => ({
-    source: sources[index]!,
-    destination: { x: ink.column * grid.width, y: ink.row * grid.height },
-    ink,
-  }));
-}
-const lineInitStart = beginRefit(emptyFit<PlacedCluster>());
-const lineInit = finishRefit(
-  lineInitStart,
-  lineInitStart.request,
-  fitLine(grid6),
-  (v) => v,
-);
-check(lineInit.kind === "fitted", "initial line fit");
-const wideBefore = lineInit.fit.placements[4]!;
-const lineFace: Face<typeof lineFrame> = {
-  representation: lineFrame,
-  domain: "face",
-  id: Symbol("line front"),
-};
-const tokenRegion = new Region(lineFrame, [corners(lineFrame, 0, 0, 16, 16)]);
-const clipA = new Region(viewA, [corners(viewA, 0, 0, 200, 120)]);
-const surfaceA = pictureSurface<typeof viewA, typeof lineFrame, symbol>(viewA);
-function showLineAt(destX: number, destY: number) {
-  const img = picture(
-    viewA,
-    { x: 0, y: 0, scale: 1 },
-    clipA,
-    {
-      eye: [0, 0, 0],
-      viewport: { width: px(200), height: px(120), focalLength: px(100) },
-    },
-    [
-      {
-        face: lineFace,
-        region: tokenRegion,
-        plane: {
-          frame: lineFrame,
-          origin: [destX - 100, 60 - destY, 100],
-          u: [1, 0, 0],
-          v: [0, -1, 0],
-        },
-        rule: { kind: "surface", action: undefined },
-      },
-    ],
-  );
-  check(surfaceA.complete(surfaceA.submit(img)), "line displayed");
-}
-showLineAt(wideBefore.destination.x, wideBefore.destination.y);
-const hitA = surfaceA.pick({ x: 44, y: 12 });
+const lineView = createLineView(viewA, lineFrame);
+const hitA = lineView.surface.pick({ x: 44, y: 12 });
 check(
   hitA.kind === "surface" &&
     Math.abs(hitA.hit.local.x - 12) < 1e-12 &&
@@ -148,38 +29,8 @@ check(
   "I1 line hit at off-centre token local (12, 12)",
 );
 
-const cardFace: Face<typeof cardFrame> = {
-  representation: cardFrame,
-  domain: "face",
-  id: Symbol("card front"),
-};
-const cardRegion = new Region(cardFrame, [corners(cardFrame, -1, -1, 2, 2)]);
-const clipB = new Region(viewB, [corners(viewB, 0, 0, 200, 120)]);
-const surfaceB = pictureSurface<typeof viewB, typeof cardFrame, symbol>(viewB);
-const cardImg = picture(
-  viewB,
-  { x: 100, y: 0, scale: 2 },
-  clipB,
-  {
-    eye: [0, 0, 0],
-    viewport: { width: px(200), height: px(120), focalLength: px(100) },
-  },
-  [
-    {
-      face: cardFace,
-      region: cardRegion,
-      plane: {
-        frame: cardFrame,
-        origin: [0, 0, 4],
-        u: [1, 0, 0],
-        v: [0, 1, 0],
-      },
-      rule: { kind: "surface", action: undefined },
-    },
-  ],
-);
-check(surfaceB.complete(surfaceB.submit(cardImg)), "card displayed");
-const hitB = surfaceB.pick({ x: 156.25, y: 30 });
+const cardView = createCardView(viewB, cardFrame);
+const hitB = cardView.surface.pick({ x: 156.25, y: 30 });
 check(
   hitB.kind === "surface" &&
     Math.abs(hitB.hit.local.x - 0.5) < 1e-12 &&
@@ -283,21 +134,9 @@ check(
 
 // Turn card B through 90° while refitting the line in view A.
 result(w.set(state, { kind: "rotate", id: bodyB, angle: Math.PI / 2 }));
-const refitStart = beginRefit(lineInit.fit);
-const refitDone = finishRefit(
-  refitStart,
-  refitStart.request,
-  fitLine({ ...grid6, columns: 5 }),
-  (v) => v,
-);
-check(refitDone.kind === "fitted", "line refit during hold");
-const wideAfter = livePlacement(refitDone.fit, wideBefore.identity);
-check(
-  wideAfter?.destination.x === 0 && wideAfter.destination.y === 16,
-  "wide token moved to (0, 16)",
-);
-showLineAt(wideAfter.destination.x, wideAfter.destination.y);
-const refittedHitA = surfaceA.pick({ x: 12, y: 28 });
+const wideAfter = lineView.refitTo(5);
+check(wideAfter?.x === 0 && wideAfter.y === 16, "wide token moved to (0, 16)");
+const refittedHitA = lineView.surface.pick({ x: 12, y: 28 });
 check(
   refittedHitA.kind === "surface" &&
     Math.abs(input.anchor(gestureA)!.local.x - refittedHitA.hit.local.x) <

@@ -2128,9 +2128,10 @@ Use `pieceFor(face)` to find which part carries a front or wall, even if
 the wall has no source artwork. An unknown face has no part. A face from
 another representation raises a RangeError.
 
-Use `captureSurfacePoint` to retain an anchor from a borrowed reading and
-`sameSurfacePoint` to compare anchors. This includes face identity, frame
-and the exact local position. Rebuilding a point from just its displayed
+Use `captureSurfacePoint` to retain an anchor from a borrowed reading,
+`sameSurfacePoint` to compare anchors and `selectSurfacePoint` to resolve
+a unique survivor or named side from `Matches`. This includes face identity,
+frame and the exact local position. Rebuilding a point from just its displayed
 x and y can lose an intersection or move it to the opposite side of a seam.
 
 In `example/cut-ink.ts` the right half moves ten units. Its sample at

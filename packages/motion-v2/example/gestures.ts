@@ -1,11 +1,6 @@
 import {
-  beginRefit,
   cut,
-  emptyFit,
-  finishRefit,
-  fitCells,
   gestures,
-  livePlacement,
   mapCut,
   materialFrame,
   picture,
@@ -13,84 +8,39 @@ import {
   pointVelocity,
   Region,
   selectSurfacePoint,
-  type CellGrid,
   type Face,
-  type FitItem,
-  type PlacedCluster,
   type SurfacePoint,
-  type TerminalFont,
-  type TextSpan,
 } from "@promptctl/candymotion";
 import { at, front, mark, plate, sheet } from "./plate.js";
 import { support } from "./anchor.js";
+import { corners, createCardView, createLineView } from "./gesture-scene.js";
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-function expectError(run: () => unknown, message: string) {
+function expectError(
+  run: () => unknown,
+  type: ErrorConstructor,
+  message: string,
+) {
   let failed = false;
   try {
     run();
   } catch (error) {
-    failed = error instanceof RangeError;
+    failed = error instanceof type;
   }
   check(failed, message);
 }
 
 const px = (value: number) => ({ unit: "px" as const, value });
-const corners = <R extends symbol>(
-  frame: R,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-) => [
-  { frame, x, y },
-  { frame, x: x + w, y },
-  { frame, x: x + w, y: y + h },
-  { frame, x, y: y + h },
-];
-
 const viewCard = Symbol("card view");
 const viewLine = Symbol("line view");
 const viewRing = Symbol("ring view");
 const cardFrame = Symbol("card material");
 const lineFrame = Symbol("line material");
 
-const cardFace: Face<typeof cardFrame> = {
-  representation: cardFrame,
-  domain: "face",
-  id: Symbol("card front"),
-};
-const cardRegion = new Region(cardFrame, [corners(cardFrame, -1, -1, 2, 2)]);
-const cardClip = new Region(viewCard, [corners(viewCard, 0, 0, 200, 120)]);
-const cardSurface = pictureSurface<typeof viewCard, typeof cardFrame, symbol>(
-  viewCard,
-);
-const cardPicture = picture(
-  viewCard,
-  { x: 100, y: 0, scale: 2 },
-  cardClip,
-  {
-    eye: [0, 0, 0],
-    viewport: { width: px(200), height: px(120), focalLength: px(100) },
-  },
-  [
-    {
-      face: cardFace,
-      region: cardRegion,
-      plane: {
-        frame: cardFrame,
-        origin: [0, 0, 4],
-        u: [1, 0, 0],
-        v: [0, 1, 0],
-      },
-      rule: { kind: "surface", action: undefined },
-    },
-  ],
-);
-check(cardSurface.complete(cardSurface.submit(cardPicture)), "card displayed");
-const cardPick = cardSurface.pick({ x: 156.25, y: 30 });
+const cardView = createCardView(viewCard, cardFrame);
+const cardPick = cardView.surface.pick({ x: 156.25, y: 30 });
 check(
   cardPick.kind === "surface" &&
     Math.abs(cardPick.hit.local.x - 0.5) < 1e-12 &&
@@ -98,109 +48,12 @@ check(
   "I1 card hit lands at material (0.5, 0)",
 );
 
-// Fit a real terminal line in the second view, pick its wide token, then refit it.
-const sources = Array.from({ length: 5 }, () => Symbol("token"));
-const spans: readonly TextSpan[] = [
-  { start: 0, end: 1, action: undefined },
-  { start: 1, end: 3, action: Symbol("accent") },
-  { start: 3, end: 4, action: Symbol("first A") },
-  { start: 4, end: 5, action: Symbol("second A") },
-  { start: 5, end: 6, action: Symbol("wide") },
-];
-const font: TerminalFont = {
-  shape(_text, clusters) {
-    return {
-      requestedFont: "mono",
-      ascent: 10,
-      descent: 2,
-      clusters: clusters.map((c) => ({
-        start: c.start,
-        end: c.end,
-        font: c.text === "界" ? "cjk" : "mono",
-        advance: c.text === "界" ? 16 : 8,
-        patches:
-          c.text === " "
-            ? []
-            : [
-                {
-                  artwork: c.text,
-                  vertices: [
-                    { x: 0, y: -9, u: 0, v: 0 },
-                    { x: c.text === "界" ? 15 : 7, y: -9, u: 1, v: 0 },
-                    { x: 0, y: 2, u: 0, v: 1 },
-                  ] as const,
-                },
-              ],
-      })),
-    };
-  },
-};
-const baseGrid: CellGrid = {
-  columns: 6,
-  width: 8,
-  height: 16,
-  baseline: 12,
-  cells: (c) => (c.text === "界" ? 2 : 1),
-};
-function fitLine(grid: CellGrid): Array<FitItem<PlacedCluster>> {
-  const layout = fitCells(" e\u0301AA界", spans, grid, font);
-  return layout.clusters.map((ink, index) => ({
-    source: sources[index]!,
-    destination: { x: ink.column * grid.width, y: ink.row * grid.height },
-    ink,
-  }));
-}
-const lineStarted = beginRefit(emptyFit<PlacedCluster>());
-const lineInitial = finishRefit(
-  lineStarted,
-  lineStarted.request,
-  fitLine(baseGrid),
-  (v) => v,
-);
-check(lineInitial.kind === "fitted", "initial line fit");
-const wideBefore = lineInitial.fit.placements[4]!;
+const lineView = createLineView(viewLine, lineFrame);
 check(
-  wideBefore.destination.x === 32 && wideBefore.destination.y === 0,
+  lineView.initialDestination.x === 32 && lineView.initialDestination.y === 0,
   "wide token starts at (32, 0)",
 );
-const lineFace: Face<typeof lineFrame> = {
-  representation: lineFrame,
-  domain: "face",
-  id: Symbol("wide token face"),
-};
-const tokenRegion = new Region(lineFrame, [corners(lineFrame, 0, 0, 16, 16)]);
-const lineClip = new Region(viewLine, [corners(viewLine, 0, 0, 200, 120)]);
-const lineSurface = pictureSurface<typeof viewLine, typeof lineFrame, symbol>(
-  viewLine,
-);
-function paintLineAt(destX: number, destY: number) {
-  // 1 pixel per local unit at z=1 with focal=100, viewport 200x120 centred at (100, 60).
-  const img = picture(
-    viewLine,
-    { x: 0, y: 0, scale: 1 },
-    lineClip,
-    {
-      eye: [0, 0, 0],
-      viewport: { width: px(200), height: px(120), focalLength: px(100) },
-    },
-    [
-      {
-        face: lineFace,
-        region: tokenRegion,
-        plane: {
-          frame: lineFrame,
-          origin: [destX - 100, 60 - destY, 100],
-          u: [1, 0, 0],
-          v: [0, -1, 0],
-        },
-        rule: { kind: "surface", action: undefined },
-      },
-    ],
-  );
-  check(lineSurface.complete(lineSurface.submit(img)), "line displayed");
-}
-paintLineAt(wideBefore.destination.x, wideBefore.destination.y);
-const linePick = lineSurface.pick({ x: 38, y: 8 });
+const linePick = lineView.surface.pick({ x: 38, y: 8 });
 check(
   linePick.kind === "surface" &&
     Math.abs(linePick.hit.local.x - 6) < 1e-12 &&
@@ -241,11 +94,13 @@ for (const badPointer of [
 ]) {
   expectError(
     () => pointers.begin(viewCard, badPointer, untouchedPoint),
+    RangeError,
     `invalid pointer ${badPointer} rejected`,
   );
 }
 expectError(
   () => pointers.begin("not a view" as never, 2, untouchedPoint),
+  RangeError,
   "non-symbol view rejected",
 );
 check(invalidReads === 0, "invalid begin never reads borrowed anchor");
@@ -296,21 +151,12 @@ check(
 );
 
 // Refit the line in the second view to 5 columns; the wide token moves to (0, 16).
-const refitStart = beginRefit(lineInitial.fit);
-const refitDone = finishRefit(
-  refitStart,
-  refitStart.request,
-  fitLine({ ...baseGrid, columns: 5 }),
-  (v) => v,
-);
-check(refitDone.kind === "fitted", "refit to 5 columns");
-const wideAfter = livePlacement(refitDone.fit, wideBefore.identity);
+const wideAfter = lineView.refitTo(5);
 check(
-  wideAfter?.destination.x === 0 && wideAfter.destination.y === 16,
+  wideAfter?.x === 0 && wideAfter.y === 16,
   "wide token refit moved destination to (0, 16)",
 );
-paintLineAt(wideAfter.destination.x, wideAfter.destination.y);
-const refittedLinePick = lineSurface.pick({ x: 6, y: 24 });
+const refittedLinePick = lineView.surface.pick({ x: 6, y: 24 });
 check(
   refittedLinePick.kind === "surface" &&
     Math.abs(
@@ -507,6 +353,21 @@ check(
   "borrowed Face choice is captured before resolve and disambiguates representation",
 );
 check(pointers.end(byFaceChoice, "up")?.click, "cleanup face choice gesture");
+
+// Asynchronous correspondence lookup fails synchronously without unhandled rejection.
+expectError(
+  () =>
+    pointers.rebind(
+      ringForward,
+      () => Promise.reject(new Error("async match")) as never,
+    ),
+  TypeError,
+  "async correspondence match rejected synchronously",
+);
+check(
+  pointers.anchor(ringForward)?.face.id === chosenSide,
+  "failed async match leaves held gesture intact",
+);
 
 // A single borrowed selection must be read once and stay on the chosen face.
 const otherFace: Face<typeof sheet> = {
