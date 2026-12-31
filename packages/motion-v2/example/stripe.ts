@@ -49,6 +49,9 @@ phases(readings(0, 0), [0, 0, 0]);
 phases(readings(0.25, 0), [0, 0.25, 0.25]);
 phases(readings(0.25, 0.25), [0, 0.25, 0]);
 check(global(world(-0.25)) === 0.75, "negative wrap");
+const shifted = stripePhase(world(0.25), metre(1));
+check(shifted(world(2 ** 54)) === 0.75, "distant origin");
+check(global(world(-Number.EPSILON / 8)) > 0.99, "near wrap");
 // A second independent tile shares the same world stripe.
 check(global(world(1.25)) === global(world(0.25)), "tile continuity");
 
