@@ -1,3 +1,9 @@
+## [1.431.0](https://github.com/promptctl/cc-candybar/compare/v1.430.0...v1.431.0) (2026-12-31)
+
+### Features
+
+* **motion:** run Glasswing from the installed public package ([#1419](https://github.com/promptctl/cc-candybar/issues/1419)) ([0c0436a](https://github.com/promptctl/cc-candybar/commit/0c0436a28fc136c8df1366e4fe5415fabf21d591))
+
 ## [1.430.0](https://github.com/promptctl/cc-candybar/compare/v1.429.0...v1.430.0) (2026-12-31)
 
 ### Features
