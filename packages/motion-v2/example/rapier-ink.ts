@@ -8,15 +8,18 @@ import {
   plateFrame,
   reflectAt,
   sameSurfacePoint,
+  sameWorldPoint,
   type Bearing,
   type Region,
-  type Tick,
+  type SurfacePoint,
+  perspective,
 } from "@promptctl/candymotion";
 import type { BodyId } from "@promptctl/candymotion/rapier";
+import { clear as clearBand } from "./filter-bands.js";
 import { lettering } from "./ink.js";
 import { illuminateInk } from "./lit-mark.js";
 import { closeTo } from "./light-probe.js";
-import { front, mark, plate, type sheet } from "./plate.js";
+import { front, mark, plate, sheet } from "./plate.js";
 import { counted, nativeCost } from "./rapier-counters.js";
 import { carrier, panel, patternFor } from "./rapier-panel.js";
 import { R, copy, impulse } from "./rapier-load.js";
@@ -38,7 +41,7 @@ function beam(direction: Bearing) {
 function trial(reverse: boolean) {
   const cost = nativeCost();
   const pattern = patternFor(reverse);
-  const { w, port, state, id, pull } = panel(
+  const { w, port, state, id, pull, plan, read } = panel(
     { ...carrier, motion: { ...carrier.motion, spin: 3.5 } },
     [],
     pattern,
@@ -46,7 +49,7 @@ function trial(reverse: boolean) {
     { ...R, ...counted(R, () => cost) },
   );
   const printed = captureSurfacePoint(mark(3.5, 2));
-  const material = mapCut(front, Symbol("result"), pattern.parts);
+  const material = mapCut(front, sheet, pattern.parts);
   const drawing = lettering(material, () => 1.5, 1);
   const survivor = material.survivors(printed);
   check(survivor.kind === "unique", "ambiguous print");
@@ -68,7 +71,7 @@ function trial(reverse: boolean) {
   const side = result(
     w.install({ id: Symbol(), initial: beam([-1, Math.sqrt(3)]) }, (v) => v),
   );
-  const camera = result(w.install({ id: Symbol(), initial: 0 }));
+
   const neighbour = result(
     w.install({ id: Symbol(), initial: beam([-1, 0]) }, (v) => v),
   );
@@ -87,25 +90,29 @@ function trial(reverse: boolean) {
     ),
   );
 
-  function read(
+  function mount(
     body: BodyId,
     region: Region<typeof sheet>,
+    point: SurfacePoint<typeof sheet>,
     index: number,
-    lamp: typeof main,
   ) {
+    const surface = captureSurfacePoint(point);
     const local = plateFrame(region, carrier.shape.metresPerUnit).on(
       body,
-      printed.local,
+      surface.local,
     );
-    const spot = directionalSource(local, [1, 0]);
+    return { body, surface, index, spot: directionalSource(local, [1, 0]) };
+  }
+  function observe(
+    { body, surface, index, spot }: ReturnType<typeof mount>,
+    lamp: typeof main,
+  ) {
     const history: Array<{
-      body: BodyId;
-      tick: Tick;
-      revision: number;
-      angle: number;
-      power: number;
-      source: symbol;
-      oblique: number;
+      readonly body: BodyId;
+      readonly revision: number;
+      readonly surface: typeof surface;
+      readonly angle: number;
+      readonly light: ReturnType<typeof illuminateInk>;
     }> = [];
     const meter = result(
       w.watch(
@@ -117,58 +124,90 @@ function trial(reverse: boolean) {
         (pose, east, angled) => ({ pose, east, angled }),
         ({ result: { pose, east, angled }, tick, revision }) => {
           if (!pose) return;
-          const placed = mountedSource(pose, spot);
-          const reading = illuminateInk(placed, tick, index, [east, angled], [])
-            .readings[0]!.result!;
-          const [first, second] = reading.contributions;
-          check(first && second, "lost a selected lamp");
-          history.push({
-            body,
+          const light = illuminateInk(
+            mountedSource(pose, spot),
             tick,
-            revision,
-            angle: pose.angle,
-            power: reading.reflected.value,
-            source: first.source,
-            oblique: second.reflected.value,
-          });
+            index,
+            [east, angled],
+            [],
+          );
+          history.push(
+            Object.freeze({
+              body,
+              revision,
+              surface,
+              angle: pose.angle,
+              light,
+            }),
+          );
         },
       ),
     );
-    return { local, history, meter };
+    return { history, meter };
   }
-  const before = read(id, plate, 1.5, main);
+  function clear(sample: ReturnType<typeof observe>["history"][number]) {
+    const reading = sample.light.readings.find(
+      (r) => r.band === clearBand,
+    )?.result;
+    check(
+      reading && reading.contributions.length === 2,
+      "lost a selected light",
+    );
+    return reading;
+  }
+  const parent = mount(id, plate, printed, 1.5);
+  const before = observe(parent, main);
   const saved = before.history[0]!;
-  closeTo(saved.power, 0.676746851208851, 1e-12);
-  closeTo(before.local.x, 1.5, 1e-12);
+  const [sun, fill] = clear(saved).contributions;
+  check(sun && fill, "missing lamp");
+  closeTo(clear(saved).reflected.value, 0.676746851208851, 1e-12);
+  closeTo(parent.spot.at.x, 1.5, 1e-12);
   result(w.time.advance(1));
   const turned = before.history[1]!;
   check(
-    turned.tick.value === 1 &&
+    turned.light.when.value === 1 &&
       turned.angle > 0 &&
-      turned.oblique > 0 &&
-      turned.power !== saved.power,
+      clear(turned).contributions.find((c) => c.source === fill.source)!
+        .reflected.value > 0 &&
+      clear(turned).reflected.value !== clear(saved).reflected.value,
     "turning the plate did not change the reading",
   );
   const [failure] = result(pull("both"));
   const split = w.time.advance(1);
   result(split);
   const shares = split.bindings(failure)[0]!.result;
-  const allocation = shares
-    .map((ref) => result(w.read(ref)))
-    .find((s) => s.material === pattern.idOf(piece.region))!;
-  const child = allocation.body;
-  const index = drawing(survivor.value)!;
-  const after = read(child, piece.region, index, main);
+  const allocation = shares.map((ref) => result(w.read(ref)));
+  function follow(sample: SurfacePoint<typeof sheet>) {
+    const part = material.pieceFor(sample.face);
+    const index = drawing(sample);
+    check(part && index !== undefined, "mark is outside the division");
+    const name = pattern.idOf(part.region);
+    const share = allocation.find((s) => s.material === name);
+    check(share, "missing accepted material");
+    return mount(share.body, part.region, sample, index);
+  }
+  const print = follow(survivor.value);
+  const child = print.body;
+  const after = observe(print, main);
   const next = after.history[0]!;
-  closeTo(after.local.x, 1 / 3, 1e-12);
+  closeTo(print.spot.at.x, 1 / 3, 1e-12);
+  const solved = read();
+  const right = solved.member(plan.key(pattern.idOf(piece.region)))!;
+  const pose = solved.get(right)!;
+  closeTo(next.light.at.x, pose.x + Math.cos(pose.angle) / 3, 1e-12);
+  closeTo(next.light.at.y, pose.y + Math.sin(pose.angle) / 3, 1e-12);
   check(
-    next.body === child &&
+    next.body === right &&
       child !== id &&
-      next.tick.value === 2 &&
+      next.light.when.value === 2 &&
       next.revision === split.revision &&
-      next.source === saved.source &&
+      sameSurfacePoint(next.surface, survivor.value) &&
+      clear(next).contributions.some(
+        (c) => c.source === sun.source && c.reflected.value > 0,
+      ) &&
       next.angle > Math.PI / 6 &&
-      next.oblique === 0,
+      clear(next).contributions.find((c) => c.source === fill.source)?.reflected
+        .value === 0,
     "wrong light on separated print",
   );
   const expected = reflectAt(
@@ -176,17 +215,55 @@ function trial(reverse: boolean) {
     Math.cos(next.angle),
     1.5,
   );
-  closeTo(next.power, expected.reflected.value, 1e-12);
+  closeTo(clear(next).reflected.value, expected.reflected.value, 1e-12);
   check(
     !w.edit((d) => d.submit(port, "stale", impulse(id, centre(id)), copy))
       .accepted,
     "stale carrier",
   );
 
+  // Compare two coatings at one real location with the same incident beams.
+  const cutFace = observe(follow(face), main);
+  const cutWall = observe(follow(bare), main);
+  const coated = cutFace.history[0]!,
+    raw = cutWall.history[0]!;
+  check(
+    coated.body === child &&
+      raw.body === child &&
+      !sameSurfacePoint(raw.surface, coated.surface) &&
+      sameWorldPoint(raw.light.at, coated.light.at) &&
+      clear(coated).reflected.value > 0 &&
+      clear(raw).reflected.value === 0,
+    "a coincident cut wall inherited the front coating",
+  );
+  cutFace.meter.unsubscribe();
+  cutWall.meter.unsubscribe();
   const solves = cost.steps;
+  const camera = result(w.install({ id: Symbol(), initial: 0 }));
+  const pixels: number[] = [];
+  const px = (value: number) => ({ unit: "px" as const, value });
+  const eye = Symbol("camera");
+  const view = result(
+    w.watch(
+      [accepted(camera)],
+      (x) =>
+        perspective(eye, [x, 0, 0], {
+          width: px(300),
+          height: px(200),
+          focalLength: px(100),
+        }).project([next.light.at.x, next.light.at.y, 5])!.x,
+      ({ result: x }) => pixels.push(x),
+    ),
+  );
+
   result(w.set(camera, 2));
   check(
-    after.history.length === 1 && idle.length === 1 && cost.steps === solves,
+    !view.failure &&
+      pixels.length === 2 &&
+      pixels[0] !== pixels[1] &&
+      after.history.length === 1 &&
+      idle.length === 1 &&
+      cost.steps === solves,
     "view changed lighting",
   );
   const replacement = result(
@@ -196,10 +273,12 @@ function trial(reverse: boolean) {
     !w.read(main).accepted && !w.set(main, beam([-1, 0])).accepted,
     "retired lamp accepted",
   );
-  const relit = read(child, piece.region, index, replacement);
+  const relit = observe(print, replacement);
   check(
-    relit.history[0]!.source !== saved.source &&
-      relit.history[0]!.power === 0 &&
+    !clear(relit.history[0]!).contributions.some(
+      (c) => c.source === sun.source,
+    ) &&
+      clear(relit.history[0]!).reflected.value === 0 &&
       cost.steps === solves,
     "reused lamp retargeted old reading",
   );
@@ -216,8 +295,14 @@ function trial(reverse: boolean) {
     "bad observation or unrelated work",
   );
   result(w.dispose());
-  closeTo(saved.power, 0.676746851208851, 1e-12);
-  closeTo(next.power, expected.reflected.value, 1e-12);
+  check(
+    sameSurfacePoint(saved.surface, printed) &&
+      clear(saved).contributions[0]!.source === sun.source &&
+      next.light.when.value === 2,
+    "retained material reading changed",
+  );
+  closeTo(clear(saved).reflected.value, 0.676746851208851, 1e-12);
+  closeTo(clear(next).reflected.value, expected.reflected.value, 1e-12);
 }
 trial(false);
 trial(true);

@@ -1179,6 +1179,11 @@ division and look up that material in the accepted shares. Mount the normal
 on that share's body. Even at the same point, a fresh cut wall and an
 inherited printed face can have different coatings.
 
+For a moving receiver, [sample its lamps](example/lit-mark.ts) at the
+same world point and accepted tick. Use `sameWorldPoint` when comparing
+locations. Two nearby marks can have identical displayed coordinates
+after a large translation and still retain distinct material offsets.
+
 ## Trigger a lamp from a solved contact
 
 In [the pulse example](example/rapier-pulse-light.ts) a sliding lamp strikes
