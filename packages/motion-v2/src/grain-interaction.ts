@@ -113,22 +113,34 @@ function pair<P extends symbol, Q extends symbol>(
   return payment.x || payment.y ? payment : undefined;
 }
 
-export function localPairs<P extends symbol>(
-  frame: Flight<P>,
-  positions: Positions<GrainId<P>>,
+function collectPairs<P extends symbol, Q extends symbol>(
+  first: Flight<P>,
+  second: Flight<Q>,
   rule: GrainInteraction,
   step: Step,
+  visit: (take: (a: GrainId<P>, b: GrainId<Q>) => void) => void,
 ) {
   const pairs: GrainImpulse[] = [];
   const duration = Object.freeze({
     unit: "simulation ms" as const,
     value: step.value,
   });
-  neighbors(positions).within(rule.range, (a, b) => {
-    const impulse = pair(rule, frame, a, frame, b, duration);
+  visit((a, b) => {
+    const impulse = pair(rule, first, a, second, b, duration);
     if (impulse) pairs.push(impulse);
   });
   return pairs;
+}
+
+export function localPairs<P extends symbol>(
+  frame: Flight<P>,
+  positions: Positions<GrainId<P>>,
+  rule: GrainInteraction,
+  step: Step,
+) {
+  return collectPairs(frame, frame, rule, step, (take) =>
+    neighbors(positions).within(rule.range, take),
+  );
 }
 
 type Endpoint<T> = T | Local<T>;
@@ -153,16 +165,9 @@ export function interact<W extends symbol, A extends symbol, B extends symbol>(
   const fromPort = from[3],
     toPort = to[3];
   function between({ a, b, step }: { a: Flight<A>; b: Flight<B>; step: Step }) {
-    const pairs: GrainImpulse[] = [];
-    const duration = Object.freeze({
-      unit: "simulation ms" as const,
-      value: step.value,
-    });
-    neighbors(b).between(a, rule.range, (first, second) => {
-      const impulse = pair(rule, a, first, b, second, duration);
-      if (impulse) pairs.push(impulse);
-    });
-    return pairs;
+    return collectPairs(a, b, rule, step, (take) =>
+      neighbors(b).between(a, rule.range, take),
+    );
   }
   return draft.transferEach(
     { from: fromPort, to: toPort },
