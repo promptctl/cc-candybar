@@ -4,15 +4,22 @@
     {
       "version": "pr-1475",
       "ref": "refs/pull/1475/merge",
-      "sha": "de4dc552ea7071cde0e59fbdc74b7dd6ef9d3d55",
-      "timestamp": "2027-01-01T21:34:27.529Z",
+      "sha": "3d2692661c7a7159c3b71e2ee29da972ea3d5351",
+      "timestamp": "2027-01-01T21:59:39.049Z",
       "commits": [
         {
-          "sha": "de4dc552ea7071cde0e59fbdc74b7dd6ef9d3d55",
+          "sha": "3d2692661c7a7159c3b71e2ee29da972ea3d5351",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T14:29:41-07:00",
-          "message": "Merge 4e1d12a7b072f3571db06f5b54ff79eb8619be19 into 666ba603430eb8aae6cf69b9a703559a0853894a\n"
+          "timestamp": "2027-01-01T21:56:29Z",
+          "message": "Merge 2e5d6f775a676438e48e51bc491c14688f4a253b into 666ba603430eb8aae6cf69b9a703559a0853894a\n"
+        },
+        {
+          "sha": "2e5d6f775a676438e48e51bc491c14688f4a253b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T14:56:15-07:00",
+          "message": "fix(motion): preserve spring payments across numeric and policy changes\n"
         },
         {
           "sha": "4e1d12a7b072f3571db06f5b54ff79eb8619be19",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T21:20:08-07:00",
           "message": "fix(motion): bind impact responses to their assembly receiver\n"
-        },
-        {
-          "sha": "9e86a48162c4f8a218347a5c7876daa7aff32fee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:16:48-07:00",
-          "message": "refactor(motion): import the impact plan query type directly\n"
         }
       ]
     },
