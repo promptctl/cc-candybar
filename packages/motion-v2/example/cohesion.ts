@@ -296,6 +296,28 @@ function paid(report: {
     .map((t) => t.amount as { x: number; y: number });
 }
 
+// Omitted and undefined quantities use the defaults; an explicit zero is a
+// different law. Each installation must remain removable through its handle.
+for (const mode of ["omitted", "undefined", "zero"] as const) {
+  const s = setup(100);
+  s.emit(s.a, [launch(0, 0), launch(1, 1.5)]);
+  const installed = result(
+    mode === "omitted"
+      ? cohesion(s.w, s.a)
+      : cohesion(s.w, s.a, {
+          pull: mode === "zero" ? { unit: "N/m", value: 0 } : undefined,
+        }),
+  );
+  result(s.w.time.advance(1));
+  const speed = mode === "zero" ? 0 : 0.2;
+  particle(s.read(s.a), 0, speed * 0.1, 0, speed, 0);
+  particle(s.read(s.a), 1, 1.5 - speed * 0.1, 0, -speed, 0);
+  result(installed.stop());
+  result(s.w.time.advance(1));
+  particle(s.read(s.a), 0, speed * 0.2, 0, speed, 0);
+  result(s.w.dispose());
+}
+
 // The radial force ignores tangential speed, and unilateral laws clamp the
 // complete force after damping. The two step sizes approach the same rest state.
 for (const [distance, vx, vy, pull, push, expected] of [
