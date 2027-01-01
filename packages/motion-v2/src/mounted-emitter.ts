@@ -11,7 +11,7 @@ import type { createTimedWorld } from "./membership.js";
 import type { Outcome } from "./outcome.js";
 import { capturePhysicalPoint } from "./physical-point.js";
 import { worldPoint } from "./placement.js";
-import type { AssemblyFrame, Pose } from "./rigid.js";
+import type { Frame, Pose } from "./rigid.js";
 import type { BodyId } from "./roster.js";
 import { captureSpray, type CapturedSpray, type Spray } from "./spray.js";
 import { mountedStream, type GrainStream, type StreamMount } from "./stream.js";
@@ -94,7 +94,7 @@ export function mountedEmitter<
 >(
   world: World<W>,
   grains: Emitter<NoInfer<W>, P>["grains"],
-  assembly: Reading<NoInfer<W>, AssemblyFrame<S>>,
+  assembly: Reading<NoInfer<W>, Pick<Frame<S>, "get">>,
   body: BodyId<NoInfer<S>>,
 ): Outcome<MountedEmitter<W, S>> {
   // Read each capability once. The validated pair is also the pair we use.

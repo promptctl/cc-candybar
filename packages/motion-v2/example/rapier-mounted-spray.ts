@@ -11,6 +11,7 @@ import {
 import {
   assemblyWithReception,
   bodyPointVelocity,
+  boxes,
   captureReception,
   mountedEmitter,
   reception,
@@ -72,6 +73,52 @@ const rotating = {
   shape: { kind: "box", halfWidth: 0.5, halfHeight: 0.5 },
   motion: { kind: "dynamic", density: 1, vx: 2, spin: 4 },
 } as const;
+
+// The simpler boxes provider supplies poses without assembly capabilities.
+{
+  const w = createTimedWorld(Symbol("box nozzle"), {
+    unit: "simulation ms",
+    value: 100,
+  });
+  const name = Symbol("label");
+  const [state] = result(
+    w.edit((d) =>
+      boxes(d, R, {
+        gravity: { x: 0, y: 0 },
+        bodies: [
+          {
+            id: name,
+            x: 1,
+            y: 0,
+            halfWidth: 0.5,
+            halfHeight: 0.5,
+            motion: { kind: "dynamic", density: 1, vx: 2 },
+          },
+        ],
+      }),
+    ),
+  );
+  const id = result(w.read(state)).member(name)!;
+  const sparks = result(
+    emitter(
+      w,
+      result(
+        w.edit((d) =>
+          flight(
+            d,
+            Symbol("box spray"),
+            ballistic({ frame: "world", x: zero, y: zero }),
+          ),
+        ),
+      ),
+    ),
+  );
+  const nozzle = result(mountedEmitter(w, sparks.grains, state, id));
+  result(nozzle.spray({ frame: { local: id }, x: 0.5, y: 0 }, 1, local));
+  result(w.time.advance(1));
+  close(sample(result(w.read(sparks.grains.state)), 0), [1.7, 0, 5, 0], 1e-6);
+  result(w.dispose());
+}
 
 // The synthetic control isolates the displaced centre and the two aim frames.
 {
