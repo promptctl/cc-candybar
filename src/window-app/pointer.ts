@@ -40,11 +40,18 @@ export function panelPointer(
     if (!wasOverControl && !hit?.clickable) return;
     const before = read();
     current = hit?.clickable ? { hit, pressedBy } : undefined;
+    if (current?.hit.inspect)
+      mark.dataset.inspectTitle = current.hit.inspect.name;
+    else if (mark.dataset.inspectTitle) delete mark.dataset.inspectTitle;
     const over = read();
     if (wasOverControl !== !!current) {
-      bar.style.cursor = current ? "pointer" : "";
       mark.hidden = !current;
     }
+    bar.style.cursor = current?.hit.inspect
+      ? "crosshair"
+      : current
+        ? "pointer"
+        : "";
     if (current) {
       const { box, color } = current.hit;
       const surface = bar.getBoundingClientRect();
@@ -65,7 +72,17 @@ export function panelPointer(
   // A menu can move under a stationary pointer. Recheck its position on
   // presentation, scroll and resize, without carrying a press to a new hit.
   function recheck() {
-    const hit = position && hitAt(position.x, position.y);
+    const button = !position && doc.activeElement;
+    const focus =
+      button &&
+      button.matches(".row button:focus-visible") &&
+      button.getBoundingClientRect();
+    const hit = position
+      ? hitAt(position.x, position.y)
+      : focus
+        ? hitAt(focus.left + focus.width / 2, focus.top + focus.height / 2)
+        : undefined;
+    mark.toggleAttribute("data-focus", !!focus);
     update(
       hit,
       hit && current && sameControl(hit, current.hit)
@@ -86,6 +103,15 @@ export function panelPointer(
   }
   win.addEventListener("resize", recheck, options);
   doc.body.addEventListener("scroll", recheck, options);
+  bar.addEventListener(
+    "focusin",
+    () => {
+      position = undefined;
+      recheck();
+    },
+    options,
+  );
+  bar.addEventListener("focusout", recheck, options);
   doc.addEventListener(
     "pointermove",
     (event) => {

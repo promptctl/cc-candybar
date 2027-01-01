@@ -23,9 +23,6 @@ interface Props extends WorkspaceOptions {
   reset: () => void;
 }
 
-// A visitor's renderer switch plays on the page's own clock.
-const pageTime = () => performance.now();
-
 export function Qwen({
   guide,
   files,
@@ -303,7 +300,7 @@ export function Qwen({
                   )}
                 </Target>
                 {!(site.home && folded) && (
-                  <ConsoleBar map={map} player={player} speed={speed} hostTime={pageTime}>
+                  <ConsoleBar map={map} player={player} speed={speed}>
                     {map && <Pointer>Candybar</Pointer>}
                   </ConsoleBar>
                 )}

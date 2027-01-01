@@ -1,7 +1,7 @@
 import { panelPhase } from "../../src/window-app/panel-phase";
 import { panelRefresh } from "../../src/window-app/panel-refresh";
 
-function panel() {
+function panel(beforeFrame?: (draw: () => void) => () => void) {
   const state = {
     now: 0,
     hold: Infinity,
@@ -16,6 +16,7 @@ function panel() {
   };
   const phase = () => panelPhase(state.presence, undefined, 1);
   const refresh = panelRefresh({
+    beforeFrame,
     now: () => state.now,
     phase,
     closed: () => state.closed,
@@ -49,6 +50,42 @@ function panel() {
     });
   return { state, refresh, reveal, phase };
 }
+
+test("a live update keeps its old targets until the frame that presents its replacement", async () => {
+  const waiting = Promise.withResolvers<() => void>();
+  const { state, refresh, reveal } = panel(draw => {
+    waiting.resolve(draw);
+    return () => {};
+  });
+  await reveal();
+  const previous = state.displayed;
+  refresh.owe();
+  const pending = refresh.current();
+  const draw = await waiting.promise;
+  expect(state.displayed).toBe(previous);
+  draw();
+  expect(state.displayed.at).toBe(previous.at + 1);
+  await pending;
+});
+
+test("hiding a panel retires its waiting view without requiring another drawing frame", async () => {
+  const waiting = Promise.withResolvers<void>();
+  let cancelled = false;
+  const { state, refresh, reveal } = panel(() => {
+    waiting.resolve();
+    return () => { cancelled = true; };
+  });
+  await reveal();
+  refresh.owe();
+  const pending = refresh.current();
+  await waiting.promise;
+  state.presence = "hidden";
+  refresh.settle();
+  await pending;
+  expect(cancelled).toBe(true);
+  expect(state.releases).toEqual([1]);
+  expect(state.displayed.at).toBe(0);
+});
 
 test("a burst triggers one read while returning and the ready panel keeps its current picture", async () => {
   const { state, refresh, reveal } = panel();

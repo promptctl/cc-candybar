@@ -490,13 +490,10 @@ async function measure(): Promise<string> {
   pointer("pointermove", pointAt(rowRun(1)));
   expectCue(undefined, "over plain text");
 
-  // One measured label, two bindings with the same name, three colour runs.
+  // Two focusable bindings with the same name, three colour runs.
   // Paint follows the binding. A held press cannot cross to its neighbour.
-  const pair = rowRun(2);
-  const middle = pointAt(pair);
-  const quarter = pair.getBoundingClientRect().width / 4;
-  const first = { ...middle, clientX: middle.clientX - quarter };
-  const second = { ...middle, clientX: middle.clientX + quarter };
+  const first = pointAt(rowRun(2));
+  const second = pointAt(need(rowRun(2).nextElementSibling, "adjacent binding"));
   pointer("pointerdown", first);
   await drawn("shared", true);
   const leftCue = cue.getBoundingClientRect();
@@ -525,7 +522,7 @@ async function measure(): Promise<string> {
   changed(SESSION);
   await until(
     "the held action to change its label",
-    () => rowRun(2).textContent === "ABXY",
+    () => rowRun(2).parentElement?.textContent === "ABXY",
   );
   await nextFrame();
   expectCue("pressed", "after changing just the label");
@@ -535,7 +532,7 @@ async function measure(): Promise<string> {
   changed(SESSION);
   await until(
     "the neighbour to repaint",
-    () => rowRun(2).textContent === "ABUV",
+    () => rowRun(2).parentElement?.textContent === "ABUV",
   );
   await nextFrame();
   expectCue("pressed", "after adjacent colour runs combine");

@@ -1,6 +1,7 @@
 // [LAW:one-way-deps] The browser view needs the drawn cells and controls, never
 // the host's Node types or the virtual filesystem that supplies them.
-import type { PanelRun } from "../src/render/picture";
+import type { PanelView } from "../src/bar-window/page-engine";
+import type { PanelRow, PanelRun } from "../src/render/picture";
 import type { Hover } from "../src/click/gesture";
 import type { LiveSource, Observation, QwenModel } from "./activity";
 
@@ -56,17 +57,18 @@ export interface Display {
   current(): boolean;
   beginWrite?(): void;
   commit(): void;
+  readonly rows: readonly PanelRow[];
   readonly window?: {
-    readonly preview?: import("../src/render/animations").WindowPreview;
-    readonly painted: import("../src/bar-window/page-engine").PanelPaint["rows"] | undefined;
-    nextChangeMs(): number;
-    sample(): import("../src/bar-window/page-engine").PanelPaint | undefined;
+    readonly session: string;
+    view(pointer: Hover): PanelView & InspectionFrame;
+    link(target: string): NonNullable<Cell["link"]>;
   };
   readonly fragments: readonly (readonly Fragment[])[];
   ansi(): string;
   readonly lines: readonly (readonly Cell[])[];
   readonly source: string;
 }
+export type InspectionFrame = Pick<Display, "lines" | "fragments" | "ansi">;
 export type Meter = "context" | "fiveHour";
 export interface Playback {
   readonly usage: Readonly<Record<Meter, number>>;

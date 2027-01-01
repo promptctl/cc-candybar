@@ -29,12 +29,16 @@ export interface Agent {
   interrupt(): boolean;
 }
 
+export function statusline(bar: Screen["display"]) {
+  return "\x1b[?7l" + bar.ansi().slice(0, -1).replaceAll("\n", "\r\n") + "\x1b[?7h";
+}
+
 export function attachShell(
   terminal: Terminal,
   agent: Agent,
-  measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
+  measure: (width: number | undefined, openingRows: number, barRows: number) => { cols: number; rows: number },
   resize: (cols: number) => void,
-  present: (display: Screen["display"] | undefined, first: number) => void,
+  present: (display: Screen["display"] | undefined, first: number, rows: number) => void,
 ) {
   const prompt = new Prompt();
   const tty = new Tty(terminal.cols, terminal.rows, 8, {
@@ -53,6 +57,9 @@ export function attachShell(
   let queue = "";
   let screen: Screen | null = null;
   let painted: Screen["display"] | undefined;
+  let reservation: { lifetime: AbortSignal; rows: number } | undefined;
+  const height = (display: Screen["display"]) =>
+    reservation?.lifetime === display.lifetime ? reservation.rows : display.lines.length;
   let painting = false;
   let dirty = false;
   let cursorRow = 0;
@@ -62,7 +69,7 @@ export function attachShell(
     if (painting || closed) return;
     const buffer = terminal.buffer.active;
     const first = buffer.cursorY + rowsAfterCursor + 1;
-    present(painted?.current() ? painted : undefined, first);
+    present(painted?.current() ? painted : undefined, first, painted ? height(painted) : 0);
   }
 
   // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
@@ -77,7 +84,7 @@ export function attachShell(
     painting = true;
     const erase = "\r" + up(cursorRow) + "\x1b[J";
     if (tty.col !== terminal.cols) opening = wrapOpening(opening.text);
-    const { cols, rows } = measure(screen, opening.rows);
+    const { cols, rows } = measure(screen?.width, opening.rows, screen ? height(screen.display) : 0);
     const bar = screen?.width === cols && screen.display.current() ? screen.display : undefined;
     if (cols !== terminal.cols || rows !== terminal.rows) {
       terminal.write(erase, () => {
@@ -99,7 +106,8 @@ export function attachShell(
     // the new bar can supply its own height.
     const destination = screen?.display.destination;
     const reserved = screen?.width === cols && destination && !destination.aborted ? screen.display : undefined;
-    const status = (bar ?? reserved)?.lines.length ?? 0;
+    const footer = bar ?? reserved;
+    const status = footer ? height(footer) : 0;
     const edit = prompt.layout(tty, rows - status);
     cursorRow = edit.row;
     rowsAfterCursor = edit.lines.length - cursorRow - 1;
@@ -108,7 +116,7 @@ export function attachShell(
     const ansi = !bar || bar.window
       ? "\r\n".repeat(status)
       : status
-        ? "\r\n\x1b[?7l" + bar.ansi().slice(0, -1).replaceAll("\n", "\r\n") + "\x1b[?7h"
+        ? "\r\n" + statusline(bar)
         : "";
     const caret = "\r" + up(rowsAfterCursor + status) + (edit.col ? "\x1b[" + edit.col + "C" : "");
     const frame = erase + queue + edit.lines.join("\r\n") + ansi;
@@ -203,13 +211,19 @@ export function attachShell(
         painted?.window &&
         !painting &&
         next.width === terminal.cols &&
-        painted.lines.length === next.display.lines.length
+        height(painted) === height(next.display)
       ) {
         painted = next.display;
         position();
       } else paint();
     },
     paint,
+    reserve(display: Screen["display"], rows: number) {
+      if (!display.current()) return;
+      const before = height(display);
+      reservation = { lifetime: display.lifetime, rows };
+      if (before !== height(display)) paint();
+    },
     close() {
       closed = true;
       terminal.dispose();

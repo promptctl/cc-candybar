@@ -12,20 +12,19 @@ import {
 import { seedByCodePoint, seedIndex } from "../utils/seed.js";
 import type { Lettering } from "./shatter-motion.js";
 import { fitMaterial, rowHeight, type Layout } from "./shatter-layout.js";
-import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import { measureBar } from "./geometry.js";
 type Grid = readonly number[];
 
 export interface PanelArtwork {
   rows: readonly PanelRow[];
-  terminalWidth?: number;
+  terminal?: { width: number; left: number };
 }
 
 // The WebKit labels and the terminal cells are two ways of fitting the
 // same material. Measure only here. The scene runs in prototype units.
 export function measureArt(
   bar: HTMLElement,
-  { rows, terminalWidth }: PanelArtwork,
+  { rows, terminal }: PanelArtwork,
   barRows: readonly number[] | undefined,
   seed: number,
   grid: Grid,
@@ -61,12 +60,12 @@ export function measureArt(
     { foreground: style.color, background: style.backgroundColor },
   );
   const measured =
-    terminalWidth === undefined
+    terminal === undefined
       ? measureBar(bar, picture, bounds)
       : inPixels(picture, ({ row, from, to }) => ({
-          x: (CLAUDE_STATUSLINE_INSET + from) * terminalWidth,
+          x: terminal.left + from * terminal.width,
           y: row * line,
-          w: (to - from) * terminalWidth,
+          w: (to - from) * terminal.width,
           h: line,
         }));
   if ("why" in measured) throw Error(describeFailure(measured));

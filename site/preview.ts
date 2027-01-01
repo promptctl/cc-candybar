@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { bodyOf } from "../src/render/part";
-import { panelRows } from "../src/bar-window/panel-rows";
+import type { PanelRow } from "../src/render/picture";
 import { describeLink, linkStretches, effectsOf } from "../src/click/read";
 import { VERB_RUN, isBarLink } from "../src/click/wire";
 import { revisionOf } from "../src/config/config-snapshot";
@@ -155,8 +155,15 @@ function describeAction(url:string,text:string,session:string) {
   return describeLink({url,text},session);
 }
 
-export function cells(frame: Frame, session: string): Cell[][] {
-  return panelRows(frame).map((row, y) =>
+// [LAW:one-source-of-truth] A panel press and a terminal cell describe
+// a published address the same way, including local program actions.
+export function cellLink(url: string, session: string, text?: string): NonNullable<Cell["link"]> {
+  const description = describeAction(url, text ?? "", session);
+  return { url, label: text ?? description, internal: isBarLink(url), description };
+}
+
+export function cells(frame: Frame, rows: readonly PanelRow[], session: string): Cell[][] {
+  return rows.map((row, y) =>
     linkStretches(frame.rows[y]!).flatMap(({ start, end, url, text }) => {
       const runs = row.runs.slice(start, end);
       if (url === undefined) return [{ runs }];
@@ -170,8 +177,8 @@ export function cells(frame: Frame, session: string): Cell[][] {
         const part = runs.slice(first, next);
         const label = first === 0 && next === runs.length ? text.trim() : part.map(r => r.text).join("").trim();
         parts.push({ runs: part, link: {
-          url, gestures: frame.rows[y]!.runs[start + first]!.region?.gestures, label,
-          internal: isBarLink(url), description: describeAction(url, label, session),
+          ...cellLink(url, session, label),
+          gestures: frame.rows[y]!.runs[start + first]!.region?.gestures,
         } });
         first = next;
       }

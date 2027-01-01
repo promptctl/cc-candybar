@@ -1,8 +1,7 @@
 import type { Display, Examples, Guide } from "../../site/guide-api";
 import type { Result } from "../../src/bar-window/motion";
-import { TRACE_MS, traceCall } from "../../src/window-app/tool-trace";
-import { litPixels, motionLayerOf, send, shownOf, until, within, type Box, type Point } from "./runner";
-import { openStage } from "./stage";
+import { aimAt, mouse, send, shownOf, until } from "./runner";
+import { openReadings } from "./recovery";
 
 type Call = { id: string; result: Result; target: string };
 
@@ -20,22 +19,16 @@ const project = (call?: Call) =>
     },
   });
 
-// [LAW:verifiable-goals] A returned call draws its path between the reading
-// that made it and the reading it checked, as Chrome paints the Qwen bar:
-// across its rows, on the bar as it is laid out now through a reflow
-// mid-flight, for the flight that began before the reflow, under the pointer
-// without taking it, never under reduced motion, and gone once the agent
-// holds no call. Its return reads a failure apart from a pass.
+// [LAW:verifiable-goals] A returned call lights its target on the live
+// panel, even across a reflow, without taking over the target's input.
 export async function traced(guide: Guide) {
-  returns();
   const examples = (await (await fetch("./examples.json")).json()) as Examples;
   guide.installPlugin("service", examples.plugins.service);
   // [LAW:one-source-of-truth] The config is applied once, as on the page:
   // a call reaches the bar as the session's data, not as a new config.
   const notices = guide.apply(examples.recipes.qwen, "qwen");
   if (notices.length) throw Error(notices.join("\n"));
-  const stage = openStage(guide);
-  const { turn, show } = stage;
+  const stage = openReadings(guide);
   // The session's frame at a width, once the guide has drawn the call.
   const frame = async (call: Call | undefined, width: number) => {
     let drawn: Display | undefined;
@@ -51,136 +44,36 @@ export async function traced(guide: Guide) {
     guide.setData("service", project(next));
     return frame(next, width);
   };
-  const half = TRACE_MS / 2;
   try {
-    await show(await call({ id: "call-0", result: "pass", target: "tests" }, 100));
-    await document.fonts.ready;
-    const bar = stage.bar();
-    const light = motionLayerOf(bar);
-    // The agent is idle and no reading meters, so every lit pixel is the path's.
-    const lit = () => litPixels(light).points;
-    turn(half);
-    if (lit().length) throw Error("A call the page opened on drew a path");
-
-    const failing: Call = { id: "call-1", result: "fail", target: "tests" };
-    await show(await call(failing, 100));
-    const across = ends(bar);
-    if (across.caller.top <= across.target.top) throw Error("The agent was expected on a row below Tests: " + JSON.stringify(across));
-    turn(half);
-    const points = lit();
-    joins(points, across, "Halfway through its flight across the bar's rows");
-    // Where the path lies over the agent, a press reaches the agent.
-    const area = light.getBoundingClientRect();
-    const over = points.find((p) => within(p, across.caller))!;
-    const pressed = document.elementFromPoint(area.left + over.x, area.top + over.y)?.closest<HTMLElement>("[data-motion]");
-    if (pressed?.dataset.motion !== across.caller.key) throw Error(`A press on the path over the agent reached ${pressed?.textContent ?? "nothing"}`);
-
-    // The same call, reflowed halfway through its flight, follows the bar as
-    // it is laid out now, and ends when the flight it began ends.
-    await show(await frame(failing, 40));
-    const wrapped = ends(bar);
-    if (wrapped.caller.top === across.caller.top && wrapped.caller.left === across.caller.left)
-      throw Error("The narrow bar was expected to move the agent: " + JSON.stringify(wrapped));
-    joins(lit(), wrapped, "After a reflow halfway through its flight");
-    turn(half + 1);
-    if (lit().length) throw Error("The reflow restarted the call's flight: its path outlived the flight that began before it");
-
-    // A call whose destination is not on the bar has no path.
-    await show(await call({ id: "call-nowhere", result: "warn", target: "deploy" }, 40));
-    turn(half);
-    if (lit().length) throw Error("A call to a reading not on the bar drew a path");
-
+    const first = await call({ id: "call-0", result: "pass", target: "tests" }, 100);
+    (await stage.draw(first)).check("A call present at startup", []);
+    const fail: Call = { id: "call-1", result: "fail", target: "tests" };
+    const lit = await stage.draw(await call(fail, 100));
+    const target = () => Array.from(stage.bar().querySelectorAll("button:enabled")).find(button => button.textContent!.includes("Tests ·"))!;
+    const before = target().getBoundingClientRect();
+    await mouse({ type: "mouseMoved", ...aimAt(target()) });
+    await until("the lit Tests control to answer the pointer", () => !!stage.bar().querySelector("[data-pointer-feedback]"));
+    lit.turn(50);
+    const wrapped = await stage.draw(await frame(fail, 40));
+    const after = target().getBoundingClientRect();
+    if (before.y === after.y && before.x === after.x) throw Error("Tests did not reflow at 40 columns");
+    // The original flash expires after 180 ms. Read again after its
+    // deadline but before a second flash at reflow would have expired.
+    const during = wrapped.sample();
+    wrapped.turn(120);
+    wrapped.check("A reflow restarting the flash", []);
+    wrapped.check("Reflow during the call", ["tests"], during);
+    (await stage.draw(await frame(fail, 40))).check("An already observed call", []);
+    (await stage.draw(await call({ id: "call-2", result: "warn", target: "deploy" }, 40))).check("A missing target", []);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     try {
-      await show(await call({ id: "call-2", result: "fail", target: "tests" }, 40));
-      turn(half);
-      if (lit().length) throw Error("Reduced motion drew a path");
+      (await stage.draw(await call({ id: "call-3", result: "fail", target: "tests" }, 40))).check("Reduced motion", []);
     } finally {
       await send("Emulation.setEmulatedMedia", { features: [] });
     }
-
-    await show(await call({ id: "call-3", result: "pass", target: "tests" }, 40));
-    turn(half);
-    if (!lit().length) throw Error("A call that returned with motion allowed drew no path halfway through its flight");
-    await show(await call(undefined, 40));
-    if (lit().length) throw Error("The path stayed after the agent held no call");
+    (await stage.draw(await call({ id: "call-4", result: "pass", target: "tests" }, 40))).check("Motion restored", ["tests"]);
+    (await stage.draw(await call(undefined, 40))).check("A cleared call", []);
   } finally {
     stage.close();
   }
-}
-
-// The first line of the agent's reading and of the Tests reading, in the
-// light layer's CSS px: every span of the reading on the row it starts on.
-// Measured from the spans, apart from the layer's own boxes, so a mistake in
-// how the layer finds its endpoints shows here.
-function ends(bar: HTMLElement) {
-  const area = bar.getBoundingClientRect();
-  const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"));
-  const box = (text: string): Box & { key: string } => {
-    const first = spans.find((s) => s.textContent!.includes(text));
-    if (!first) throw Error(`${JSON.stringify(text)} was not drawn as a reading`);
-    const row = first.getBoundingClientRect().top;
-    const rects = spans
-      .filter((s) => s.dataset.motion === first.dataset.motion && s.getBoundingClientRect().top === row)
-      .map((s) => s.getBoundingClientRect());
-    return {
-      key: first.dataset.motion!,
-      left: Math.min(...rects.map((r) => r.left)) - area.left,
-      right: Math.max(...rects.map((r) => r.right)) - area.left,
-      top: row - area.top,
-      bottom: Math.max(...rects.map((r) => r.bottom)) - area.top,
-    };
-  };
-  return { caller: box("✓ Test"), target: box("Tests ·") };
-}
-
-// The path reaches into both readings and stays between them: across the
-// columns from one to the other, and no lower than the lower of the two.
-function joins(points: readonly Point[], { caller, target }: ReturnType<typeof ends>, when: string) {
-  const reach = 12;
-  const seen = () => {
-    if (!points.length) return "nothing is lit";
-    const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
-    const span = (v: number[]) => `${Math.round(Math.min(...v))}–${Math.round(Math.max(...v))}`;
-    return `${points.length} px lit across x ${span(xs)}, y ${span(ys)}`;
-  };
-  const inside = (box: Box) => points.some((p) => within(p, box));
-  if (!inside(caller)) throw Error(`${when}, the path does not reach the agent at ${JSON.stringify(caller)}: ${seen()}`);
-  if (!inside(target)) throw Error(`${when}, the path does not reach Tests at ${JSON.stringify(target)}: ${seen()}`);
-  const left = Math.min(caller.left, target.left) - reach;
-  const right = Math.max(caller.right, target.right) + reach;
-  const bottom = Math.max(caller.bottom, target.bottom) + reach;
-  const stray = points.find((p) => p.x < left || p.x > right || p.y > bottom);
-  if (stray) throw Error(`${when}, the path lights ${Math.round(stray.x)},${Math.round(stray.y)} px, outside the readings it joins: ${seen()}`);
-}
-
-// [LAW:behavior-not-structure] On the way back, a failure and a pass read
-// as different colours, and a finished call draws nothing. A pixel counts
-// toward a hue only where it is near opaque and one channel leads the other
-// by a clear margin, so the stroke's antialiased edge decides nothing.
-function returns() {
-  const source = { x: 10, y: 40, w: 60, h: 24 };
-  const target = { x: 300, y: 40, w: 120, h: 24 };
-  const hue = (result: Result, age: number) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 440;
-    canvas.height = 80;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    const drawn = traceCall(ctx, source, target, { id: "c", target: "tests", result }, age);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    let red = 0, green = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-      const [r, g, a] = [pixels[i]!, pixels[i + 1]!, pixels[i + 3]!];
-      if (a < 200) continue;
-      if (r > g + 60) red++;
-      if (g > r + 60) green++;
-    }
-    return { drawn, red, green };
-  };
-  const fail = hue("fail", TRACE_MS * 0.75);
-  const pass = hue("pass", TRACE_MS * 0.75);
-  if (!fail.red || fail.green) throw Error(`A failing return drew ${fail.red} red and ${fail.green} green pixels`);
-  if (!pass.green || pass.red) throw Error(`A passing return drew ${pass.red} red and ${pass.green} green pixels`);
-  const done = hue("fail", TRACE_MS);
-  if (done.drawn || done.red || done.green) throw Error("A finished call still drew its path");
 }

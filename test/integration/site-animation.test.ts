@@ -22,6 +22,14 @@ test("the published plugins bind recovery to the deployment or the health readin
     `
       guide.installPlugin("service",examples.plugins.service);
       assert.deepEqual(guide.apply(example("plugin-service.json5"),"qwen"),[]);
+      const {window} = await draw();
+      const first = window.view({hover:null});
+      assert.equal(first.transitions,true);
+      assert.equal(typeof first.startupSeed,"number");
+      // Measuring another fit does not spend startup. Only acceptance does.
+      assert.equal(window.view({hover:null}).startupSeed,first.startupSeed);
+      first.commit();
+      assert.equal(window.view({hover:null}).startupSeed,undefined);
       for(const [status,probes] of [[503,1],[200,2],[200,3]]){
         const project={state:"running",warnings:1,errors:0,passed:2,failed:2,status,probes,failures:1,detail:""};
         guide.setData("service",JSON.stringify(project));
@@ -45,32 +53,39 @@ test("the published plugins bind recovery to the deployment or the health readin
       assert.ok(start.window);
       assert.equal(start.switchAnimation,"letters");
       assert.match(text(start), /forwardTypeIn\\/letters/);
-      start.commit();
-      const target=start.lines.flat().find(cell=>cell.runs.some(r=>r.text.includes("Move")));
-      assert.equal(await guide.activate(target.link.url),null);
+      const panel=start.window.view({hover:null});
+      panel.commit();
+      const at={row:0,run:panel.rows[0].runs.findIndex(r=>r.action==="move")};
+      assert.ok(at.run>=0);
+      assert.ok(panel.rows[0].runs[at.run].binding!==undefined);
+      const press={kind:"press",revision:1,at,button:0,ctrl:false,shift:false,alt:false};
+      assert.equal(panel.target({...press,shift:true}),undefined);
+      const target=start.window.link(panel.target(press));
+      let departure;
+      start.lifetime.addEventListener("abort",()=>{ departure=start.switchAnimation; });
+      assert.equal(await guide.activate(target.url),null);
+      assert.equal(departure,"shatter");
       const next=await draw();
       assert.ok(!next.window);
       assert.equal(next.switchAnimation,"shatter");
+      assert.equal(next.rows[0].role,"bar");
+      assert.ok(next.rows[0].runs.some(r=>r.action==="move" && r.binding!==undefined));
       assert.match(text(next), /forwardTypeIn\\/shatter/);
       next.commit();
     `,
   ));
 
-// [LAW:behavior-not-structure] The browser painter's unit tests stand on
-// three facts about the real guide: a settled view asks for no next change, a
-// glyph inside an action holds still while a plain one moves, so motion never
-// changes a clickable run or forces a fitted render, and hiding the tab ends
-// the display, which is what stops its motion.
-test("the guide's sampler settles to no deadline, keeps actions still while glyphs move, and a hidden tab ends the display", () =>
+// [LAW:behavior-not-structure] Drive the same canvas the panel receives,
+// sampling known instants on its clock without waiting for refreshes.
+test("the panel sampler settles to no deadline, keeps actions still while glyphs move, and a hidden tab ends the display", () =>
   probeGuide(`
     const now = Date.now;
-    let time = 1_800_000_000_000;
-    Date.now = () => time;
+    Date.now = () => 1_800_000_000_000;
     guide.apply(JSON.stringify({ globals: { renderer: "web", effect: "none", webTransitions: false }, root: { h: ["model"] } }), 0);
-    const still = await draw();
+    const still = (await draw()).window.view({hover:null});
     still.commit();
-    assert.equal(Number.isFinite(still.window.nextChangeMs()), false);
-    assert.equal(still.window.sample(), undefined);
+    assert.equal(still.nextChangeMs, Infinity);
+    assert.equal(still.canvas.kind, "still");
 
     guide.apply(JSON.stringify({
       globals: { renderer: "web", effect: "none", webTransitions: true },
@@ -79,15 +94,16 @@ test("the guide's sampler settles to no deadline, keeps actions still while glyp
       root: { h: ["busy"] },
     }), 0);
     const spinning = await draw();
-    spinning.commit();
-    const fitted = spinning.lines.flat().flatMap(c => c.runs);
+    const panel = spinning.window.view({hover:null});
+    panel.commit();
+    assert.equal(panel.canvas.kind, "sampled");
+    const fitted = panel.rows.flatMap(r => r.runs);
     const action = fitted.findIndex(r => r.clickable && r.text.endsWith(" go"));
     const plain = fitted.findIndex((r, i) => i > action && /^[\\u2800-\\u28ff]$/u.test(r.text));
     assert.ok(action >= 0 && plain > action, JSON.stringify(fitted.map(r => r.text)));
     const glyphs = new Set();
-    for (let k = 0; k < 10; k++) {
-      time += 100;
-      const runs = spinning.window.sample().rows.flatMap(r => r.runs);
+    for (let k = 1; k <= 10; k++) {
+      const runs = panel.canvas.sample(panel.sampledAt + k * 100).rows.flatMap(r => r.runs);
       assert.equal(runs.length, fitted.length);
       runs.forEach((run, i) => {
         if (fitted[i].clickable || run.clickable) assert.equal(run.text, fitted[i].text);
