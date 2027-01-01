@@ -1,5 +1,5 @@
 import { inUnit, type Quantity } from "./description.js";
-import type { Velocity } from "./placement.js";
+import { rotated, rotation, type Velocity } from "./placement.js";
 import { unitBearing, type Bearing } from "./source.js";
 
 export type SprayAim = "world" | "local";
@@ -83,7 +83,7 @@ export function sprayVector(
   spray: CapturedSpray,
   ordinal: number,
   count: number,
-  rotation?: number,
+  orientation?: number,
 ): readonly [xPerSecond: number, yPerSecond: number] {
   let x: number, y: number;
   if (spray.kind === "sequence") {
@@ -91,20 +91,16 @@ export function sprayVector(
   } else {
     const angle =
       count === 1 ? 0 : spray.halfAngle * ((2 * ordinal) / (count - 1) - 1);
-    const cos = Math.cos(angle),
-      sin = Math.sin(angle);
     const [u, v] = spray.direction;
     // A rotation can round a component above one. Normalize before scaling
     // so even the largest finite authored speed remains finite.
-    x = u * cos - v * sin;
-    y = u * sin + v * cos;
+    ({ x, y } = rotated({ x: u, y: v }, rotation(angle)));
   }
   // Rotate only the sampled direction. A sequence can be much larger than
   // the number of grains due in this interval.
-  if (rotation !== undefined) {
-    const cos = Math.cos(rotation),
-      sin = Math.sin(rotation);
-    [x, y] = unitBearing([x * cos - y * sin, x * sin + y * cos]);
+  if (orientation !== undefined) {
+    const turned = rotated({ x, y }, rotation(orientation));
+    [x, y] = unitBearing([turned.x, turned.y]);
   } else if (spray.kind === "fan") [x, y] = unitBearing([x, y]);
   return [x * spray.speed, y * spray.speed];
 }

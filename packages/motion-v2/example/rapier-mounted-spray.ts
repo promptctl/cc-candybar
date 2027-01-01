@@ -20,7 +20,6 @@ import {
 } from "@promptctl/candymotion/rapier";
 import { R, setup } from "./rapier-load.js";
 import { result } from "./result.js";
-import { setImmediate } from "node:timers/promises";
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
@@ -545,6 +544,14 @@ close(pulseCost(1), pulseCost(216), 0.5);
 // Run with node --expose-gc to check that pending work keeps snapshots only.
 const gc = (globalThis as typeof globalThis & { gc?: () => void }).gc;
 if (gc) {
+  const nextTurn = () =>
+    new Promise<void>((resolve) =>
+      (
+        globalThis as typeof globalThis & {
+          setImmediate: (callback: () => void) => void;
+        }
+      ).setImmediate(resolve),
+    );
   function detached(mounted: boolean, streaming: boolean) {
     const { w, state, id } = setup([rotating], 100);
     const sparks = result(
@@ -602,7 +609,7 @@ if (gc) {
   for (const mounted of [false, true])
     for (const streaming of [false, true]) {
       const { refs, keep } = detached(mounted, streaming);
-      await setImmediate();
+      await nextTurn();
       gc();
       const retained = refs
         .map((ref, index) => (ref.deref() ? index : -1))

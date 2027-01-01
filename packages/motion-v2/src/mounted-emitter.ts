@@ -1,4 +1,4 @@
-import type { Lifetime, Reading, Receiving } from "./access.js";
+import type { Lifetime, Local, Reading, Receiving } from "./access.js";
 import { bodyPointVelocity } from "./body-mass.js";
 import { finishContribution, skipContribution } from "./contribution.js";
 import { useReading, type TimedEdit } from "./declaration.js";
@@ -136,19 +136,17 @@ export function mountedEmitter<
   const alive = current(assembly, (frame) => !!frame.get(body));
   const mount = Object.freeze<MountedEmitter<W, S>>({
     spray(at, count, spray) {
-      const installed = world.edit(
-        (d): Array<import("./access.js").Local<Lifetime<W>>> => {
-          d[useReading](assembly);
-          const live = world.read(assembly);
-          const solved = live.accepted && live.result.get(body);
-          if (!solved) throw RangeError("expected a live mount");
-          const { mark, pattern } = capture(at, spray);
-          if (!Number.isSafeInteger(count) || count < 0)
-            throw RangeError("expected a nonnegative whole grain count");
-          if (!count) return [];
-          return [pendingBurst<W, S>(d, bursts, pose, mark, pattern, count)];
-        },
-      );
+      const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
+        d[useReading](assembly);
+        const live = world.read(assembly);
+        const solved = live.accepted && live.result.get(body);
+        if (!solved) throw RangeError("expected a live mount");
+        const { mark, pattern } = capture(at, spray);
+        if (!Number.isSafeInteger(count) || count < 0)
+          throw RangeError("expected a nonnegative whole grain count");
+        if (!count) return [];
+        return [pendingBurst<W, S>(d, bursts, pose, mark, pattern, count)];
+      });
       return installed.accepted
         ? { ...installed, result: installed.result[0] }
         : installed;
