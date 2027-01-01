@@ -67,12 +67,23 @@ export const skipContribution = Symbol.for(
 export const finishContribution = Symbol.for(
   "@promptctl/candymotion/finish-contribution",
 );
+// Joint transfers are recalculated together when any connected endpoint
+// changes. Ordinary contributions retain their individual scheduling policy.
+export const joint = Symbol.for("@promptctl/candymotion/joint-transfer");
+// Scheduling authority travels with the internal delivery, never its amount.
+export function jointPayment(flow: Flow<unknown>): Flow<unknown> {
+  return { ...flow, [joint]: true } as Flow<unknown>;
+}
+export function isJoint(flow: Flow<unknown>) {
+  return (flow as Flow<unknown> & { readonly [joint]?: true })[joint] === true;
+}
 export type SupplyProjection<Args extends unknown[], I> = (
   ...values: [...Args, Interval]
 ) => I | typeof skipContribution | typeof finishContribution;
 export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait" | "finish";
+  readonly [joint]?: readonly [PropertyKey, PropertyKey];
 }
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
@@ -107,9 +118,11 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
   get: ReturnType<typeof checkedAccess>,
 ) {
   const source = get(supply, "source"),
-    decide = get(supply, "decide");
+    decide = get(supply, "decide"),
+    jointRoles = get(supply, joint);
   return {
     path,
+    [joint]: jointRoles,
     needs: [],
     send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
       const input = project(...select(sample, check), interval);

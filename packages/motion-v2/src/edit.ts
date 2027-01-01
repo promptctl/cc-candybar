@@ -323,7 +323,11 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     }
   }
   let topology:
-    | { current: () => boolean; publish: (prior?: Resumed<W>) => void }
+    | {
+        current: () => boolean;
+        wakes: Array<Due<W>>;
+        publish: (prior?: Resumed<W>) => void;
+      }
     | undefined;
   function checkMembership() {
     checkInputs();
@@ -423,8 +427,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       }
       const invalid = added?.check(required, reading);
       if (invalid) return invalid;
+      const work = topology?.wakes.length ? [...due, ...topology.wakes] : due;
       invalidate = graph.invalidate(
-        due,
+        work,
         prepared,
         members,
         retiring,
@@ -442,7 +447,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         const target =
           added?.calculations[0]?.owner ??
           added?.incoming[0]?.to ??
-          due.find(({ step }) => !retiring.has(step.owner))?.step.owner;
+          work.find(({ step }) => !retiring.has(step.owner))?.step.owner;
         if (target)
           return { cause: "unrepresentable interval", target } as const;
       }

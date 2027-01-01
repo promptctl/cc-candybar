@@ -47,10 +47,12 @@ export {
 export {
   flight,
   acceleratedFlight,
+  interactingFlight,
   stockedFlight,
   captureLaunch,
   type Flight,
   type Launch,
+  type GrainMass,
 } from "./flight.js";
 export {
   emitter,
@@ -74,6 +76,14 @@ export {
   type GrainAcceleration,
 } from "./grain-acceleration.js";
 export { neighbors } from "./neighbors.js";
+export {
+  interact,
+  separation,
+  type GrainInteraction,
+  type GrainSample,
+  type PairImpulse,
+  type InteractionFlight,
+} from "./grain-interaction.js";
 export type { Positions } from "./positions.js";
 export {
   ballistic,

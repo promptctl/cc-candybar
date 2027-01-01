@@ -3,7 +3,7 @@ import type { Appointment, Timing } from "./schedule.js";
 import { isScalar } from "./values.js";
 import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
-import { distribute, solved } from "./contribution.js";
+import { distribute, joint, jointPayment, solved } from "./contribution.js";
 import {
   prepareNeeds,
   cancelDeadline,
@@ -49,6 +49,24 @@ import {
 } from "./order.js";
 
 type Needs<W extends symbol> = ReadonlyArray<Need<Dependency<W>>>;
+// Visit each connected joint calculation once, including its endpoints.
+function visitJoint<W extends symbol>(
+  start: Calculation<W>,
+  joints: ReadonlyMap<Calculation<W>, ReadonlySet<Calculation<W>>>,
+  seen: Set<Calculation<W>>,
+  visit: (step: Calculation<W>) => void,
+) {
+  if (!joints.has(start) || seen.has(start)) return;
+  const todo = [start];
+  while (todo.length) {
+    const step = todo.pop()!;
+    if (seen.has(step)) continue;
+    seen.add(step);
+    visit(step);
+    for (const next of joints.get(step) ?? [])
+      if (!seen.has(next)) todo.push(next);
+  }
+}
 function changed<W extends symbol>(
   step: Calculation<W>,
   input: Dependency<W>,
@@ -374,8 +392,23 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       if (!next) return undefined;
       const ordered = order(next);
       if (ordered.cause) return ordered;
+      // Removing a joint removes its continuing terms. Stage the surviving
+      // neighbors' work with the rest of the proposal, before clock checks.
+      const affected = new Set<Calculation<W>>();
+      for (const owner of retiring) {
+        const step = baseline.get(owner);
+        if (step) visitJoint(step, plan.joints, affected, () => {});
+      }
+      const wakes: Array<Due<W>> = [];
+      for (const step of affected)
+        if (ordered.plan.steps.get(step.owner) === step)
+          wakes.push({
+            step,
+            reason: { kind: "advance", cause: "joint transfer removed" },
+          });
       return {
         cause: undefined,
+        wakes,
         current: () => baseline === plan.steps,
         publish(prior?: Resumed<W>) {
           const outstanding = [...ready, ...timed];
@@ -474,6 +507,19 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (invalid) throw invalid;
       }
       const pending = work(ready, plan.rank, interval ? timed : undefined);
+      const joints = plan.joints.size ? new Set<Calculation<W>>() : undefined;
+      function include(step: Calculation<W>) {
+        pending.add(step);
+        if (interval && joints)
+          visitJoint(step, plan.joints, joints, (related) => {
+            if (related !== step) pending.add(related);
+          });
+      }
+      if (interval && joints)
+        for (const step of Array.from(pending.scheduled))
+          visitJoint(step, plan.joints, joints, (related) => {
+            if (related !== step) pending.add(related);
+          });
       const commit: Array<() => void> = [];
       const emissions: Emission[] = [];
       const transfers: Applied[] = [];
@@ -485,25 +531,30 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       let calculated: Map<Calculation<W>, unknown[]> | undefined;
       function enqueue(step: Calculation<W>, input: Dependency<W>) {
         if (!interval && plan.timed.has(step)) due.push(changed(step, input));
-        else pending.add(step);
+        else include(step);
       }
       function deliver(
         owner: Lifetime<W>,
         value: unknown,
         direction?: Flow<unknown>["direction"],
+        coupled = false,
       ) {
         const target = recipient(plan.steps, owner);
         if (!target) throw Error("lost receiver");
         const { step: receiver, inbox } = target;
         calculated ??= new Map();
         const batch = calculated.get(receiver) ?? [];
-        batch.push(inbox.input(owner, value, direction));
+        const input = inbox.input(owner, value, direction);
+        batch.push(
+          coupled && direction ? jointPayment(input as Flow<unknown>) : input,
+        );
         calculated.set(receiver, batch);
-        pending.add(receiver);
+        include(receiver);
       }
       function send(
         owner: Lifetime<W>,
         { offers, needs, finish }: Delivery<W>,
+        coupled: boolean,
       ): PreparedEvolution & { resolve?: Consequence<W> } {
         checkActive();
         for (const offer of offers)
@@ -511,7 +562,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             distribute(
               offer,
               { kind: "computed", owner },
-              deliver,
+              coupled
+                ? (owner, value, direction) =>
+                    deliver(owner, value, direction, true)
+                : deliver,
               checkActive,
             ),
           );
@@ -531,7 +585,11 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (!interval) throw Error("missing simulation interval");
         const result =
           "send" in rule
-            ? send(step.owner, rule.send(sample, checkActive, interval))
+            ? send(
+                step.owner,
+                rule.send(sample, checkActive, interval),
+                !!rule[joint],
+              )
             : rule.evolve(
                 sample,
                 checkActive,

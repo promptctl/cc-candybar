@@ -14,12 +14,28 @@ import {
   type Quantity,
   type Receiver,
 } from "./description.js";
-import { throughViews, type Flow, type TransferEnd } from "./contribution.js";
 import {
+  isJoint,
+  throughViews,
+  type Flow,
+  type TransferEnd,
+} from "./contribution.js";
+import {
+  captureGrainImpulse,
+  hasImpelledVelocity,
   impelledVelocities,
   type GrainImpulse,
   type ImpelledVelocities,
 } from "./grain-impulse.js";
+import {
+  captureInteraction,
+  flightMass,
+  flightPairs,
+  flightPhysical,
+  localPairs,
+  type GrainInteraction,
+} from "./grain-interaction.js";
+import { exchange, type Exchange } from "./evolution.js";
 import {
   appliedAccelerations,
   captureGrainAcceleration,
@@ -46,6 +62,8 @@ import {
   initial,
   changes,
   checkEmission,
+  grainKilograms,
+  grainNumber,
   type Population,
   type GrainEdit,
   type Grains,
@@ -104,7 +122,19 @@ export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly needsFlight: boolean;
   readonly [stockReading]?: GrainStock<P>;
   readonly [flightDeadline]?: number;
+  readonly [flightPhysical]?: symbol;
   readonly [flightReceipt]?: (source: GrainSource) => GrainReceipt;
+  readonly [flightMass]?: (id: GrainId<P>) => Quantity<"kg"> | undefined;
+  readonly [flightPairs]?: {
+    readonly has: (id: symbol) => boolean;
+    readonly exchanges: ReadonlyArray<Exchange<symbol, symbol>>;
+  };
+}
+export type GrainMass = Quantity<"kg"> | ((launch: Launch) => Quantity<"kg">);
+interface FlightModel {
+  readonly law: Trajectory;
+  readonly mass?: number | ((launch: Launch) => number);
+  readonly interaction?: GrainInteraction;
 }
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
@@ -115,21 +145,59 @@ function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
 function flying<P extends symbol>(
   positions: Population<P>,
   speeds: PackedGrains,
-  accelerates: boolean,
+  model: FlightModel,
   stock?: GrainStock<P>,
   lives = emptyLives<P>(),
+  pairs: readonly GrainImpulse[] = [],
+  pending = false,
+  physical = Symbol("flight reading"),
 ) {
   const { members } = positions;
+  const constantMass = typeof model.mass === "number" ? model.mass : undefined;
+  const hasMass = model.mass !== undefined;
+  const participants = pairs.length ? new Set<symbol>() : undefined;
+  const exchanges =
+    participants &&
+    pairs.map((payment) => {
+      participants.add(payment.from);
+      participants.add(payment.to);
+      return exchange(
+        payment.from,
+        payment.to,
+        "grain interaction",
+        payment,
+        captureGrainImpulse,
+      );
+    });
   const frame: Flight<P> = Object.freeze({
     ...positions.frame,
     [stockReading]: stock,
     [flightDeadline]: lives.ticks[0],
+    [flightPhysical]: physical,
     [flightReceipt]: receiptReader(lives.ledger),
-    needsFlight: speeds.size > 0 || (accelerates && members.size > 0),
+    [flightMass]: !hasMass
+      ? undefined
+      : (id: GrainId<P>) => {
+          const member = members.get(id);
+          if (member === undefined) return undefined;
+          const kilograms = constantMass ?? grainKilograms(member);
+          return kilograms === undefined
+            ? undefined
+            : Object.freeze({ unit: "kg" as const, value: kilograms });
+        },
+    [flightPairs]:
+      exchanges && participants
+        ? Object.freeze({
+            has: participants.has.bind(participants),
+            exchanges: Object.freeze(exchanges),
+          })
+        : undefined,
+    needsFlight:
+      speeds.size > 0 || (model.law.accelerates && members.size > 0) || pending,
     velocity(id: GrainId<P>) {
       const n = members.get(id);
       if (n === undefined) return undefined;
-      const v = speeds.get(n);
+      const v = speeds.get(grainNumber(n));
       return Object.freeze({
         frame: "world" as const,
         xPerSecond: v?.x ?? 0,
@@ -137,7 +205,7 @@ function flying<P extends symbol>(
       });
     },
   });
-  return { positions, speeds, frame, lives };
+  return { positions, speeds, frame, lives, pairs, pending };
 }
 type Fliers<P extends symbol> = ReturnType<typeof flying<P>>;
 function flightNeeds<P extends symbol>(
@@ -165,7 +233,7 @@ type FlightEdit<P extends symbol> =
 function amend<P extends symbol>(
   prior: Fliers<P>,
   change: FlightEdit<P>,
-  law: Trajectory,
+  model: FlightModel,
 ) {
   switch (change.kind) {
     case "limit": {
@@ -174,7 +242,7 @@ function amend<P extends symbol>(
       return { ...prior, lives: lives.finish() };
     }
     case "emit":
-      return integrate(prior, law, 0, change.grains);
+      return integrate(prior, model, 0, change.grains);
     case "retire": {
       const next = changes(prior.positions);
       const n = next.retire(change.id);
@@ -182,12 +250,15 @@ function amend<P extends symbol>(
       if (speeds.get(n)) speeds.remove(n);
       const lives = editLives(prior.lives);
       lives.retire(change.id);
+      const positions = next.finish();
       return flying(
-        next.finish(),
+        positions,
         speeds,
-        law.accelerates,
+        model,
         prior.frame[stockReading],
         lives.finish(),
+        [],
+        !!model.interaction && positions.members.size > 1,
       );
     }
     default:
@@ -200,13 +271,17 @@ interface Effects {
   readonly impelled?: ImpelledVelocities;
   readonly accelerated?: AppliedAccelerations;
 }
+interface Inputs {
+  readonly impulses?: ReadonlyArray<Flow<GrainImpulse>>;
+  readonly accelerated?: AppliedAccelerations;
+}
 
 function integrate<P extends symbol>(
   prior: Fliers<P>,
-  law: Trajectory,
+  model: FlightModel,
   seconds: number,
   births: Iterable<Launch>,
-  effects: Effects = {},
+  inputs: Inputs = {},
   distribution?: {
     readonly births: readonly StockBirth[];
     readonly interval: Interval;
@@ -216,16 +291,48 @@ function integrate<P extends symbol>(
     readonly interval: Interval;
   },
 ) {
-  const { impelled, accelerated } = effects;
+  const { law, interaction } = model;
+  const pairs =
+    seconds && interaction && arrivals && prior.positions.members.size > 1
+      ? localPairs(
+          prior.frame,
+          prior.positions.admitted,
+          interaction,
+          arrivals.interval.step,
+        )
+      : [];
+  const incoming = inputs.impulses;
+  const local = pairs.length
+    ? pairs.flatMap((amount) => [
+        { direction: "debit" as const, amount },
+        { direction: "credit" as const, amount },
+      ])
+    : undefined;
+  const payments = local ? [...(incoming ?? []), ...local] : incoming;
+  function mass(id: GrainId) {
+    const mass = prior.frame[flightMass]?.(id as GrainId<P>);
+    if (!mass) throw Error("missing grain mass");
+    return mass.value;
+  }
+  function resolve(id: GrainId) {
+    return grainNumber(prior.positions.members.require(id));
+  }
+  const impelled =
+    payments &&
+    impelledVelocities(payments, mass, resolve, (name) =>
+      prior.speeds.get(name),
+    );
+  const { accelerated } = inputs;
+  const effects = { impelled, accelerated };
   const next = changes(prior.positions);
   const lives = editLives(prior.lives);
+  let membershipChanged = false;
   let speeds: PackedGrains | undefined;
   const writable = () => (speeds ??= prior.speeds.copy());
   if (
     seconds &&
     (prior.frame.needsFlight || impelled?.size || accelerated?.size)
   ) {
-    const target = writable();
     visitFlight(
       prior.positions,
       prior.speeds,
@@ -242,8 +349,9 @@ function integrate<P extends symbol>(
           vx: ux,
           vy: uy,
         } = law.sample(seconds, x, y, u, v, ax);
-        next.put(name, px, py);
-        velocity(target, name, ux, uy);
+        if (!Object.is(px, x) || !Object.is(py, y)) next.put(name, px, py);
+        if (!Object.is(ux, vx) || !Object.is(uy, vy))
+          velocity(writable(), name, ux, uy);
       },
     );
   }
@@ -253,6 +361,7 @@ function integrate<P extends symbol>(
     let due = lives.expiring(arrivals.interval.end.value);
     while (due.length) {
       for (const id of due) {
+        membershipChanged = true;
         const number = next.retire(id);
         if ((speeds ?? prior.speeds).get(number)) {
           const target = writable();
@@ -265,9 +374,13 @@ function integrate<P extends symbol>(
   }
   // The newborn starts at the boundary, after all existing flights.
   function launch(grain: Launch) {
-    const { number } = grain;
-    const id = next.emit(number, grain.at);
-    const { frame, xPerSecond, yPerSecond } = grain.velocity;
+    const captured = captureLaunch(grain);
+    const { number } = captured;
+    const kilograms =
+      typeof model.mass === "function" ? model.mass(captured) : undefined;
+    const id = next.emit(number, captured.at, kilograms);
+    membershipChanged = true;
+    const { frame, xPerSecond, yPerSecond } = captured.velocity;
     if (frame !== "world") throw Error("expected world velocity");
     velocity(writable(), number, xPerSecond, yPerSecond);
     return id;
@@ -312,18 +425,56 @@ function integrate<P extends symbol>(
   }
   const positions = next.finish(),
     remaining = lives.finish();
+  // A one shot input can cancel a continuing interaction for this step.
+  // If the result rests, wake once more when the continuing terms can move it.
+  const continuing =
+    !membershipChanged &&
+    seconds &&
+    !(speeds ?? prior.speeds).size &&
+    !law.accelerates &&
+    (local || incoming?.some(isJoint))
+      ? [...(local ?? []), ...(incoming?.filter(isJoint) ?? [])]
+      : undefined;
+  const continuingMotion = !!(
+    continuing?.length && hasImpelledVelocity(continuing, mass, resolve)
+  );
+  // Motion can enter the interaction range on the very step it stops.
+  // Evaluate that final accepted instant once even if no pair was in range.
+  const stopped = !!(
+    seconds &&
+    interaction &&
+    positions.members.size > 1 &&
+    !membershipChanged &&
+    !law.accelerates &&
+    (positions !== prior.positions || speeds) &&
+    !(speeds ?? prior.speeds).size
+  );
+  const pending =
+    (!!interaction &&
+      positions.members.size > 1 &&
+      (membershipChanged || (!seconds && prior.pending))) ||
+    (!membershipChanged && continuingMotion) ||
+    stopped;
   if (
     !speeds &&
     positions === prior.positions &&
-    stock === prior.frame[stockReading]
+    stock === prior.frame[stockReading] &&
+    !pairs.length &&
+    (!seconds || !prior.pairs.length) &&
+    pending === prior.pending
   )
     return remaining === prior.lives ? prior : { ...prior, lives: remaining };
   return flying(
     positions,
     speeds ?? prior.speeds,
-    law.accelerates,
+    model,
     stock,
     remaining,
+    pairs,
+    pending,
+    positions === prior.positions && !speeds
+      ? prior.frame[flightPhysical]
+      : undefined,
   );
 }
 
@@ -363,7 +514,7 @@ type FlightInput<P extends symbol> =
   | Flow<GrainImpulse>
   | { readonly kind: "stock"; readonly birth: StockBirth }
   | { readonly kind: "accelerate"; readonly field: GrainAcceleration<P> };
-interface Arrivals extends Effects {
+interface Arrivals extends Inputs {
   readonly births: readonly Launch[];
   readonly stock?: readonly StockBirth[];
   readonly bursts?: readonly BurstArrival[];
@@ -485,10 +636,7 @@ export function acceleratedFlight<W extends symbol, const P extends symbol>(
     mass,
   );
   const birth = birthInput(owner);
-  const drive = externalInput(owner, (field: GrainAcceleration<P>) => ({
-    kind: "accelerate" as const,
-    field: captureGrainAcceleration(field),
-  }));
+  const drive = accelerationInput(owner);
   return mass === undefined
     ? ([state, birth, drive] as const)
     : ([
@@ -497,6 +645,37 @@ export function acceleratedFlight<W extends symbol, const P extends symbol>(
         drive,
         pairedInput<W, Flow<GrainImpulse>>(owner),
       ] as const);
+}
+
+/** A flight with one mass source, an acceleration inlet and paired impulses.
+ * A local interaction is optional; a cross-only flight needs no dummy rule. */
+export function interactingFlight<W extends symbol, const P extends symbol>(
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
+  scope: P,
+  policy: AcceleratedFlightLaw,
+  options: {
+    readonly mass: GrainMass;
+    readonly interaction?: GrainInteraction;
+  },
+  template?: GrainRows,
+): readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>] {
+  const { mass, interaction } = options;
+  if (mass === undefined) throw TypeError("expected a grain mass");
+  const [state, owner] = installFlight(
+    d,
+    scope,
+    () => acceleratedTrajectory(policy),
+    template,
+    mass,
+    false,
+    interaction,
+  );
+  return [
+    state,
+    birthInput(owner),
+    accelerationInput(owner),
+    pairedInput<W, Flow<GrainImpulse>>(owner),
+  ] as const;
 }
 
 /** The same flight owns ordinary births, pair impulses and awarded stock. */
@@ -539,27 +718,56 @@ function birthInput<W extends symbol, P extends symbol>(
   );
 }
 
+function accelerationInput<W extends symbol, P extends symbol>(
+  owner: Local<Receiving<W, FlightInput<P>>>,
+) {
+  return externalInput(owner, (field: GrainAcceleration<P>) => ({
+    kind: "accelerate" as const,
+    field: captureGrainAcceleration(field),
+  }));
+}
+
 function installFlight<W extends symbol, P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
   scope: P,
   policy: () => Trajectory,
   template?: GrainRows,
-  mass?: Quantity<"kg">,
+  mass?: GrainMass,
   receivesStock = false,
+  interaction?: GrainInteraction,
 ) {
-  let kg: number | undefined;
-  let law: Trajectory;
+  let model: FlightModel;
+  function kilograms(value: Quantity<"kg">) {
+    const kg = inUnit("kg", value);
+    if (kg <= 0) throw RangeError("expected positive grain mass");
+    return kg;
+  }
   const store = grainStore<P, Launch, Fliers<P>, FlightEdit<P>>(
-    (prior, command) => amend(prior, command, law),
+    (prior, command) => amend(prior, command, model),
     (state) => commitLives(state.lives),
   );
   const state = d.admit(() =>
     store.allocate(scope, () => {
-      law = policy();
-      if (mass !== undefined) {
-        kg = inUnit("kg", mass);
-        if (kg <= 0) throw RangeError("expected positive grain mass");
-      }
+      const law = policy();
+      model = {
+        law,
+        mass:
+          typeof mass === "function"
+            ? (launch) => {
+                const captured = captureLaunch(launch);
+                Object.freeze(captured.at);
+                Object.freeze(captured.velocity);
+                return kilograms(mass(Object.freeze(captured)));
+              }
+            : mass === undefined
+              ? undefined
+              : kilograms(mass),
+        interaction:
+          interaction === undefined
+            ? undefined
+            : captureInteraction(interaction),
+      };
+      const kg = typeof model.mass === "number" ? model.mass : undefined;
       let stock: GrainStock<P> | undefined;
       if (receivesStock) {
         if (kg === undefined) throw RangeError("expected a stock grain mass");
@@ -570,12 +778,7 @@ function installFlight<W extends symbol, P extends symbol>(
           admitted: () => undefined,
         });
       }
-      return flying(
-        initial<P>(template),
-        new PackedGrains(),
-        law.accelerates,
-        stock,
-      );
+      return flying(initial<P>(template), new PackedGrains(), model, stock);
     }),
   );
   const incoming: Receiver<FlightInput<P>, Arrivals, readonly [Flight<P>]> = {
@@ -614,33 +817,31 @@ function installFlight<W extends symbol, P extends symbol>(
         else (forces ??= []).push(input.field);
       }
       if (!pulses && !forces) return { births, stock, bursts };
-      if (pulses && kg === undefined) throw Error("missing grain mass");
-      const {
-        positions: { members },
-        speeds,
-      } = store.current;
+      if (pulses && model.mass === undefined) throw Error("missing grain mass");
       return {
         births,
         stock,
         bursts,
         accelerated:
-          forces && appliedAccelerations(forces, (id) => members.require(id)),
-        impelled:
-          pulses && kg !== undefined
-            ? impelledVelocities(
-                pulses,
-                kg,
-                (id) => members.require(id),
-                (name) => speeds.get(name),
-              )
-            : undefined,
+          forces &&
+          appliedAccelerations(forces, (id) =>
+            grainNumber(store.current.positions.members.require(id)),
+          ),
+        impulses: pulses,
       };
     },
   };
   const receiver = Object.assign(throughViews(incoming), {
     [afterEditNeeds]: (frame: Flight<P>) => flightNeeds(frame),
   });
-  const owner = d.receive([whole(state, () => true)], receiver, {
+  const output = interaction
+    ? whole(state, () => true, {
+        has: (frame, id) =>
+          !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
+        exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
+      })
+    : whole(state, () => true);
+  const owner = d.receive([output], receiver, {
     initial: undefined,
     // The empty flight has no motion to integrate. Its inbox wakes it on
     // the first arrival, including a burst at an interval end.
@@ -649,7 +850,7 @@ function installFlight<W extends symbol, P extends symbol>(
     evolve(prior, additions, interval) {
       const next = integrate(
         store.current,
-        law,
+        model,
         interval.step.value / 1000,
         additions?.births ?? noBirths,
         additions,

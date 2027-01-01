@@ -918,6 +918,29 @@ block copies as the resting population doubles. A single owner that
 solves all members can instead report the resulting exchanges directly,
 as in `example/grain-solved.ts`.
 
+## Interact with neighboring grains
+
+Use `interactingFlight(d, scope, law, { mass, interaction })` to apply a
+pair rule within one population. `mass` is a positive kg quantity or a
+function that measures each captured launch once. The four results are the
+state, launch input, acceleration input and paired impulse endpoint.
+`separation({unit: "m", value: 0.75}, {unit: "N s", value: 0.6})`
+supplies a radial rule. Coincident grains have no radial direction, and the
+range excludes its boundary.
+
+For independently owned populations, omit the local rule and call
+`interact(d, firstFlight, secondFlight, rule)` in an edit. Each argument is
+the complete tuple returned by `interactingFlight` or a massive
+`acceleratedFlight`. A custom `GrainInteraction` receives two immutable
+samples and the fixed simulation step; it returns the world impulse on the
+second grain, or `undefined` for no exchange. The first receives its negative.
+All pairs use the accepted start of the interval, and each flight integrates
+its combined inputs once. Withdrawing a link ends its contribution and wakes
+the connected survivors for their next step.
+
+`example/grain-interaction.ts` exercises both routes, cancellation, changing
+membership, rejected intervals, and the cost of sparse and dense populations.
+
 ## Propose inputs to a receiver
 
 `propose` gives a nonempty batch of compatible inputs to the receiver's
