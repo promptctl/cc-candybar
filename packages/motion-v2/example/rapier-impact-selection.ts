@@ -9,6 +9,7 @@ import {
 import {
   assembly,
   captureLoad,
+  impactAt,
   impactOn,
   loadRapier,
   onCarrier,
@@ -86,6 +87,52 @@ const striker: Body = {
   check(
     !ratedImpact(frame.impacts, on, rating(normal + 0.01)),
     "higher rating holds",
+  );
+  const foreign = Symbol("foreign stock");
+  const rejectForeign = () => {
+    // @ts-expect-error Known material frames cannot be relabelled.
+    return impactAt(foreign, at(0, 0));
+  };
+  let knownRefused = false;
+  try {
+    rejectForeign();
+  } catch (error) {
+    knownRefused = error instanceof RangeError;
+  }
+  check(knownRefused, "known foreign frame is rejected");
+  const foreignRegion = new Region(foreign, [
+    [
+      { frame: foreign, x: 0, y: 0 },
+      { frame: foreign, x: 1, y: 0 },
+      { frame: foreign, x: 0, y: 1 },
+    ],
+  ]);
+  let refused = false;
+  try {
+    impactAt(foreignRegion.representation, hit.at);
+  } catch (error) {
+    refused = error instanceof RangeError;
+  }
+  check(refused, "foreign stock cannot adopt a measured point");
+  const reads = { frame: 0, x: 0, y: 0 };
+  const once: Point<typeof stock> = {
+    get frame(): typeof stock {
+      if (++reads.frame > 1) throw Error("frame reread");
+      return stock;
+    },
+    get x() {
+      if (++reads.x > 1) throw Error("x reread");
+      return hit.at.x;
+    },
+    get y() {
+      if (++reads.y > 1) throw Error("y reread");
+      return hit.at.y;
+    },
+  };
+  const narrowed = impactAt(stock, once);
+  check(
+    narrowed.x === hit.at.x && narrowed.y === hit.at.y,
+    "one captured point",
   );
   const magnitude = Math.hypot(contact.impulse.x, contact.impulse.y);
   check(
@@ -348,7 +395,11 @@ function cutAt(
   setup: ReturnType<typeof scene>,
 ) {
   const { w, port, tick } = setup;
-  const split = onCarrier(hit.on, region, hit.at);
+  const split = onCarrier(
+    hit.on,
+    region,
+    impactAt(region.representation, hit.at),
+  );
   check(!!split, "the measured strike divides the plate");
   const command = separating(split);
   result(w.edit((d) => d.submit(port, "break", command, captureLoad)));
@@ -427,7 +478,11 @@ for (const scale of [1, 0.625]) {
     !!hit && hit.at.x === 0 && hit.at.y === 0,
     "second strike retains exact source vertex",
   );
-  const again = onCarrier(child, left.region, hit.at);
+  const again = onCarrier(
+    child,
+    left.region,
+    impactAt(left.region.representation, hit.at),
+  );
   check(!!again, "second division");
   const areas = again.division.parts
     .map((p) => area(p.region))

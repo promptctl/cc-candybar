@@ -2,7 +2,8 @@ import { exchange, sampleFormat, type Exchange } from "./evolution.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Interval, Point, Step } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
-import { impactWitness, type Impact } from "./impact.js";
+import type { Impact } from "./impact.js";
+import { surfacePoint } from "./profile.js";
 import { compare } from "./planar.js";
 
 interface Pair {
@@ -275,7 +276,7 @@ export function records(
                       ? m.localContactPoint1(i)
                       : m.localContactPoint2(i);
                     if (!point) throw Error("missing solved contact witness");
-                    const at = impactWitness(
+                    const at = surfacePoint(
                       witness.plate,
                       first ? m.subshape1() : m.subshape2(),
                       point,
