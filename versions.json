@@ -2,46 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1464",
-      "ref": "refs/pull/1464/merge",
-      "sha": "c92acb81757a75ecfbbdad51a0c75d6384bceca7",
-      "timestamp": "2027-01-01T12:07:04.895Z",
-      "commits": [
-        {
-          "sha": "c92acb81757a75ecfbbdad51a0c75d6384bceca7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:03:19-07:00",
-          "message": "Merge 37048745c0c7e5baa3217996c70cc66140bcc776 into 2b1bdc9d132f42fbb5f556ae6e49eeee8894f352\n"
-        },
-        {
-          "sha": "37048745c0c7e5baa3217996c70cc66140bcc776",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:01:11-07:00",
-          "message": "Anchor the sunset and its reflection to the same waterline\n"
-        },
-        {
-          "sha": "29793da729d08f9ea50c95beba24f016c12173ad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T04:59:39-07:00",
-          "message": "Clarify the selected departure against a sunset harbour\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1463",
       "ref": "refs/pull/1463/merge",
-      "sha": "14b20e7a2caf54ccc391ea6adbdaaaaba182869a",
-      "timestamp": "2027-01-01T12:04:26.375Z",
+      "sha": "6d8769833810798179e8a059e79aa89b1e0e4382",
+      "timestamp": "2027-01-01T12:08:46.190Z",
       "commits": [
         {
-          "sha": "14b20e7a2caf54ccc391ea6adbdaaaaba182869a",
+          "sha": "6d8769833810798179e8a059e79aa89b1e0e4382",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:00:01-07:00",
-          "message": "Merge e6a824eeb21054b4e0f9ba4dc15fa1e96e238fe8 into 2b1bdc9d132f42fbb5f556ae6e49eeee8894f352\n"
+          "timestamp": "2027-01-01T12:01:45Z",
+          "message": "Merge 8c037c17bdfe53c6cebe41dd915c26dec6e910da into 2b1bdc9d132f42fbb5f556ae6e49eeee8894f352\n"
+        },
+        {
+          "sha": "8c037c17bdfe53c6cebe41dd915c26dec6e910da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:01:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         },
         {
           "sha": "e6a824eeb21054b4e0f9ba4dc15fa1e96e238fe8",
@@ -518,6 +496,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1464",
+      "ref": "refs/pull/1464/merge",
+      "sha": "c92acb81757a75ecfbbdad51a0c75d6384bceca7",
+      "timestamp": "2027-01-01T12:07:04.895Z",
+      "commits": [
+        {
+          "sha": "c92acb81757a75ecfbbdad51a0c75d6384bceca7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:03:19-07:00",
+          "message": "Merge 37048745c0c7e5baa3217996c70cc66140bcc776 into 2b1bdc9d132f42fbb5f556ae6e49eeee8894f352\n"
+        },
+        {
+          "sha": "37048745c0c7e5baa3217996c70cc66140bcc776",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:01:11-07:00",
+          "message": "Anchor the sunset and its reflection to the same waterline\n"
+        },
+        {
+          "sha": "29793da729d08f9ea50c95beba24f016c12173ad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T04:59:39-07:00",
+          "message": "Clarify the selected departure against a sunset harbour\n"
         }
       ]
     },
