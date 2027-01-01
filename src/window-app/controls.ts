@@ -400,13 +400,12 @@ export function controls(
       delay = Math.min(delay, period - (elapsed % period));
     }
     blinkTimer = win.setTimeout(() => {
-      const draw = () => {
+      const turn = nextFit();
+      if (turn) turn.observations.add(blink);
+      else {
         blink();
         commit();
-      };
-      const turn = nextFit();
-      if (turn) turn.observations.add(draw);
-      else draw();
+      }
     }, delay);
   }
   function commit() {
