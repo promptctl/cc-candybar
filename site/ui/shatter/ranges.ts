@@ -1,5 +1,6 @@
 import { budget } from "./fit";
-import { clocks, type Quantity, type Ramp } from "./ramps";
+import { clocks, type Quantity } from "./ramps";
+import type { Ramp } from "../studio/easing";
 
 export const quantity = (key: string): key is Quantity => Object.hasOwn(clocks, key);
 export const stagger = (key: string) => key === "shatterStagger" || key === "assembleStagger";

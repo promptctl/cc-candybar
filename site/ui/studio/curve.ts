@@ -2,6 +2,7 @@ import { bounds, evaluate, type Curve } from "./easing";
 import { defaultCurve } from "./curve-library";
 import { presetGallery } from "./gallery";
 import { resetButton } from "./reset";
+import { fill } from "./slider";
 
 // [LAW:decomposition] The canvas plots a unit curve. Only the consumer
 // knows what a unit means, whether a second, a segment or a distance.
@@ -102,7 +103,7 @@ export function curveEditor(root: HTMLElement, change: (curve: Curve) => void) {
       if (curve === original) number.defaultValue = String(value);
       if (document.activeElement !== number) number.value = String(value);
       range.valueAsNumber = value;
-      range.style.setProperty("--pct", 100 * (value - min) / (max - min) + "%");
+      fill(range);
     } };
   }
   const inputs = new Map([...fields.cubic, ...fields.spring].map((key) => [key, parameter(key)]));
@@ -160,5 +161,5 @@ export function curveEditor(root: HTMLElement, change: (curve: Curve) => void) {
     update(original, true);
     gallery.open(value);
   }
-  return { show, apply() { update(curve); } };
+  return { show, read: () => curve, apply() { update(curve); } };
 }

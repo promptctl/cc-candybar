@@ -1,6 +1,6 @@
 import { seedByCodePoint, seedIndex } from "../../../src/utils/seed";
 import { budget } from "./fit";
-import { library } from "./curve-library";
+import { library } from "../studio/curve-library";
 import { allExits, allEntries } from "./effects";
 import { orders, type Order } from "./order";
 import type { Values } from "./parameters";

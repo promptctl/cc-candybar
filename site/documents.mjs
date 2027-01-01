@@ -2,6 +2,7 @@
 // available for tools. All page addresses are relative to the published version.
 import path from "node:path";
 import { studies, publicGuide } from "./studies.mjs";
+import studio from "./studio.json" with { type: "json" };
 import { readFileSync } from "node:fs";
 import GithubSlugger from "github-slugger";
 import { Marked, Renderer } from "marked";
@@ -98,12 +99,13 @@ function article(file, markdown) {
     (g) =>
       `<a href="./${route(g.file)}.html"${g === guide ? ' aria-current="page"' : ""}>${html(g.label)}</a>`,
   );
+  const studios = studio.map(({ file, title }) => `<a href="../${html(file)}">${html(title)} →</a>`);
   const tryIt = guide
     ? `<a class="return" href="../?recipe=${guide.demo}#demo">Try the live example →</a>`
     : "";
   const body = `<main class="wrap reading" id="article">
     <aside>
-      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span>${links.join("")}<a href="../motion.html">Motion playground →</a><a href="../shatter.html">Shatter study →</a><a href="../release.html">Release rehearsal →</a></nav>
+      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span>${links.join("")}<a href="../motion.html">Motion playground →</a>${studios.join("")}<a href="../release.html">Release rehearsal →</a></nav>
       <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span>${contents.join("")}</nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">${guide ? "Guide" : "Reference"} / ${html(guide?.label ?? "Project")}</span>${tryIt}</div>

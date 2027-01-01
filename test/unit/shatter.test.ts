@@ -1,5 +1,5 @@
 import { playback, status } from "../../site/ui/shatter/playback";
-import { evaluate, parseCurve } from "../../site/ui/shatter/easing";
+import { evaluate, parseCurve } from "../../site/ui/studio/easing";
 import { artwork, labels, letters, rowHeight } from "../../site/ui/shatter/fit";
 import { attached, couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
 import { assemble, cut, inkFrame, readable, scramble, shatter, stage, waitForEffects, waitForLastBreak } from "../../site/ui/shatter/sequence";

@@ -12,7 +12,10 @@
 <body>
   <header>
     <a class="brand" href="./"><img src="./icon.svg" alt="" width="32" height="32">cc-candybar</a>
-    <nav aria-label="Explore"><a href="./motion.html">Motion playground ↗</a></nav>
+    <nav aria-label="Playgrounds" class="playgrounds">
+      <a href="./shatter.html" aria-current="page">Shatter</a>
+    </nav>
+    <a class="motion" href="./motion.html">Motion playground ↗</a>
   </header>
   <main>
     <template id="settingLock">
@@ -21,13 +24,6 @@
           <rect x="3.5" y="8.5" width="13" height="9.5" rx="2"/>
           <path class="open" d="M6 8.5V6a4 4 0 0 1 7.9-1"/>
           <path class="closed" d="M6 8.5V6a4 4 0 0 1 8 0v2.5M10 12.5v1.5"/>
-        </svg>
-      </button>
-    </template>
-    <template id="settingReset">
-      <button type="button" class="setting-reset">
-        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 3v5h5M3 8a7 7 0 1 1 .6 5"/>
         </svg>
       </button>
     </template>
@@ -126,6 +122,10 @@
         </div>
       </div>
     </section>
+    <nav id="curveLinks" aria-label="Use this curve in another playground" hidden>
+      <span id="curveTrack"></span>
+      <div>Use curve in</div>
+    </nav>
     <section id="curveEditor" aria-labelledby="curveTitle" hidden>
       <div class="curve-toolbar">
         <div class="curve-title"><h2 id="curveTitle"></h2><span id="curvePreset" aria-live="polite"></span></div>

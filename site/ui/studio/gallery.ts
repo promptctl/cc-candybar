@@ -3,12 +3,16 @@ import { curveName, families, favorites, library } from "./curve-library";
 
 // Keep the dashed guides aligned across the mixed Favorites grid.
 // Only the biggest bounces need extra headroom.
-function preview(button: HTMLButtonElement, curve: Curve) {
+export function preview(button: HTMLButtonElement, curve: Curve) {
   const ns = "http://www.w3.org/2000/svg";
   const graph = document.createElementNS(ns, "svg");
   graph.setAttribute("aria-hidden", "true");
   graph.setAttribute("viewBox", "0 0 100 56");
   graph.setAttribute("preserveAspectRatio", "none");
+  graph.setAttribute("fill", "none");
+  graph.setAttribute("stroke", "currentColor");
+  graph.setAttribute("stroke-linecap", "round");
+  graph.setAttribute("stroke-linejoin", "round");
   const values = Array.from({ length: 121 }, (_, i) => evaluate(curve, i / 120));
   const scale = Math.min(33, 45 / Math.max(...values));
   const guides = document.createElementNS(ns, "path");

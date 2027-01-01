@@ -1,6 +1,12 @@
 export type Cubic = { kind: "cubic"; x1: number; y1: number; x2: number; y2: number };
 export type Spring = { kind: "spring"; mass: number; stiffness: number; damping: number };
 export type Curve = Cubic | Spring;
+export type Ramp = { curve: Curve; to: number };
+
+export function rampAt(start: number, ramp: Ramp | undefined, progress: number) {
+  if (!ramp) return start;
+  return start + (ramp.to - start) * evaluate(ramp.curve, progress);
+}
 
 // [LAW:one-source-of-truth] The editor and imported presets use the same
 // parameter ranges. A Bézier handle can overshoot only on the value axis.

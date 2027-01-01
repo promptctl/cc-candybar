@@ -1,0 +1,20 @@
+[
+  {
+    "slug": "shatter",
+    "file": "shatter.html",
+    "title": "Shatter",
+    "task": "Break a live statusline into fragments and watch the cells reassemble."
+  },
+  {
+    "slug": "spin",
+    "file": "spin-paint.html",
+    "title": "Spin Paint",
+    "task": "Drag the spinning hub, then reverse the wheel to weave a new pattern in paint."
+  },
+  {
+    "slug": "shadow",
+    "file": "shadow-play.html",
+    "title": "Shadow Play",
+    "task": "Move the lamps and turn two filters to see how much light reaches the screen."
+  }
+]

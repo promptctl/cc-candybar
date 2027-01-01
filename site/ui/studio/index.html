@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CandyMotion</title>
+    <meta name="theme-color" content="#0c0c12" />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./studio.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="./studies.html" title="All demos">
+          <svg viewBox="0 0 40 36" width="36" height="32" aria-hidden="true">
+            <g transform="translate(14 2) skewX(-25)" fill="currentColor">
+              <rect width="7" height="31" rx="3.5" />
+              <rect width="7" x="10" y="4" height="23" rx="3.5" />
+              <rect width="7" x="20" y="8" height="15" rx="3.5" />
+            </g></svg
+          >CandyMotion
+        </a>
+        <nav aria-label="Playgrounds"></nav>
+        <button disabled id="code" class="outline" data-icon="code">View code</button>
+      </div>
+    </header>
+    <div id="loading" role="status">Setting up the studio…</div>
+    <main class="wrap" hidden>
+      <section class="heading">
+        <div>
+          <div class="kind" id="category"></div>
+          <h1></h1>
+        </div>
+        <p id="intro"></p>
+        <div class="tools">
+          <button
+            class="outline"
+            data-icon="folder"
+            id="library"
+            aria-label="Presets"
+            title="Open presets"
+          >
+            Presets
+          </button>
+          <button
+            id="save"
+            title="Save preset"
+            aria-label="Save preset"
+            class="outline"
+            data-icon="save"
+          >
+            Save
+          </button>
+          <button class="bare" data-icon="undo" id="undo" title="Undo" aria-label="Undo"></button>
+          <button class="bare" data-icon="redo" id="redo" title="Redo" aria-label="Redo"></button>
+        </div>
+      </section>
+      <div class="bench">
+        <div class="monitor">
+          <section class="glass">
+            <div class="stage">
+              <canvas id="scene" width="1500" height="960" tabindex="0"></canvas>
+              <div class="live">
+                <span></span><strong id="state"></strong><span id="status"></span>
+              </div>
+            </div>
+            <div class="transport">
+              <button class="bare" id="play" title="Pause"></button>
+              <button
+                class="bare"
+                id="replay"
+                data-icon="replay"
+                aria-label="Replay"
+                title="Replay (R)"
+              ></button>
+              <button
+                class="bare"
+                id="step"
+                data-icon="step"
+                aria-label="Step one frame"
+                title="Step 1/60 second (.)"
+              ></button>
+              <div class="scrub">
+                <input
+                  type="range"
+                  id="time"
+                  aria-label="Playhead in seconds"
+                  min="0"
+                  max="8"
+                  step="any"
+                />
+                <div id="marks"></div>
+              </div>
+              <output for="time" id="elapsed"></output>
+              <select id="speed" aria-label="Playback speed">
+                <option value=".045">.045×</option>
+                <option value=".1">.1×</option>
+                <option value=".25">.25×</option>
+                <option value=".5">.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+              <button
+                class="bare"
+                id="loop"
+                data-icon="repeat"
+                aria-label="Repeat take"
+                aria-pressed="true"
+                title="Repeat take"
+              ></button>
+              <div class="stage-buttons">
+                <button
+                  class="bare"
+                  id="png"
+                  data-icon="download"
+                  title="Save PNG"
+                  aria-label="Save PNG"
+                ></button
+                ><button
+                  class="bare"
+                  id="expand"
+                  data-icon="expand"
+                  title="Focus mode (F)"
+                  aria-label="Focus mode"
+                ></button>
+              </div>
+            </div>
+            <div class="cue" hidden>
+              <span id="count"></span><button id="clear">Clear marks</button>
+            </div>
+          </section>
+          <div id="meters" aria-label="Pin a reading"></div>
+        </div>
+        <section class="panel">
+          <div class="toolbar">
+            <label for="seed">Seed</label
+            ><input type="number" id="seed" min="0" max="4294967295" step="1" required /><button
+              class="bare"
+              id="shuffle"
+              aria-label="Shuffle seed"
+              title="Shuffle seed only"
+              data-icon="shuffle"
+            ></button>
+            <button id="roll" class="outline" data-icon="dice" title="Roll all unlocked settings">
+              Roll all
+            </button>
+          </div>
+          <div id="tabs" role="tablist" aria-label="Settings"></div>
+          <div id="panels"></div>
+          <div class="under">
+            <button id="rollPanel" data-icon="dice"></button
+            ><button id="reset" data-icon="reset">Reset all</button>
+          </div>
+          <div id="action">
+            <button class="primary" id="go"><span></span><kbd>Space</kbd></button>
+            <p id="tip"></p>
+          </div>
+        </section>
+      </div>
+      <section class="experiments">
+        <div class="section-title">
+          <h2>Starting points</h2>
+          <span id="recipeTip"></span>
+        </div>
+        <div id="recipes"></div>
+      </section>
+      <section id="toolshelf" class="shelf"></section>
+      <section id="relay" class="shelf"></section>
+      <footer>
+        <span>CandyMotion &nbsp; / &nbsp; Design kit</span
+        ><span>Space to fire &nbsp; · &nbsp; P to pause &nbsp; · &nbsp; R to replay</span
+        ><button id="back">Back to top ↑</button>
+      </footer>
+    </main>
+    <dialog id="presets" class="sheet">
+      <div class="title">
+        <h2>Presets</h2>
+        <button class="close bare" data-icon="close" aria-label="Close"></button>
+      </div>
+      <p id="scope"></p>
+      <form id="saveForm">
+        <input
+          type="text"
+          id="presetName"
+          aria-label="Name this preset"
+          placeholder="Name this preset"
+          autocomplete="off"
+          required
+          maxlength="75"
+        /><button class="primary" type="submit">Save a copy</button>
+      </form>
+      <div id="saved"></div>
+      <div class="files">
+        <input hidden type="file" id="file" accept=".json,application/json" /><button
+          class="outline"
+          id="import"
+          data-icon="upload"
+        >
+          Import JSON</button
+        ><button class="outline" id="export" data-icon="download">Export JSON</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </dialog>
+    <dialog id="source" class="sheet">
+      <div class="title">
+        <h2 id="sourceTitle"></h2>
+        <button class="bare close" data-icon="close" aria-label="Close"></button>
+      </div>
+      <div id="sourceTabs"></div>
+      <p id="explain"></p>
+      <pre tabindex="0"><code></code></pre>
+      <div class="files">
+        <span>TypeScript &nbsp; / &nbsp; @promptctl/candymotion</span
+        ><button class="outline" id="copy" data-icon="copy">Copy</button>
+      </div>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <script type="module" src="./studio.js"></script>
+  </body>
+</html>

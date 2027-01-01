@@ -1,8 +1,11 @@
-import { curveEditor, thumbnail } from "./curve";
-import { parseCurve, type Curve } from "./easing";
+import { curveEditor, thumbnail } from "../studio/curve";
+import { parseCurve, type Ramp } from "../studio/easing";
+import { curveName } from "../studio/curve-library";
+import { destinations, withCurve } from "../studio/links";
+import { el } from "../studio/ui";
 import { clocks, type Quantity, type Ramps } from "./ramps";
 import { endpointError, pieceCount, quantity, whole, type SliderRamp } from "./ranges";
-import { resetButton } from "./reset";
+import { resetButton } from "../studio/reset";
 
 const spans = {
   shatter: "From the first segment to exit to the last.",
@@ -16,6 +19,33 @@ const spans = {
 type Saved = Partial<Record<Quantity, SliderRamp>>;
 const field = (id: string) => document.querySelector<HTMLInputElement>("#" + id)!;
 const keys = Object.keys(clocks) as Quantity[];
+const unitOf = (key: Quantity) => key === "gravity" ? "g" : key === "tokens" ? "" : (field(key).dataset.unit ?? "×").trim();
+
+// [LAW:one-source-of-truth] Both sets of links carry the shape from the
+// selected track. Its range describes Shatter alone and stays on this page.
+function curveLinks() {
+  const nav = document.querySelector(".playgrounds")!;
+  const strip = document.getElementById("curveLinks")!;
+  const track = document.getElementById("curveTrack")!;
+  const routes = destinations.map(({ file, title }) => {
+    const page = el("a", "", title);
+    const apply = el("a", "", title + " ↗");
+    apply.setAttribute("aria-label", "Apply curve to " + title);
+    nav.append(page);
+    strip.querySelector("div")!.append(apply);
+    return { page, apply, file };
+  });
+  return (key: Quantity, ramp?: Ramp) => {
+    strip.hidden = !ramp;
+    for (const { page, apply, file } of routes) {
+      page.href = apply.href = ramp ? withCurve(file, ramp.curve) : file;
+    }
+    if (!ramp) return;
+    const input = field(key), unit = unitOf(key);
+    const name = input.labels![0]!.firstChild!.textContent!.trim();
+    track.textContent = name + " · " + curveName(ramp.curve) + " · " + input.value + unit + " → " + ramp.to + unit;
+  };
+}
 
 // [LAW:parse-dont-validate] Every adjustable curve has two endpoints in the
 // same units as its slider, including when it comes from an older preset.
@@ -64,7 +94,8 @@ export function easingControls(change: (id: Quantity) => void) {
   const reset = root.querySelector<HTMLButtonElement>("#curveReset")!;
   const links = new Map<Quantity, { edit: HTMLButtonElement; set: ReturnType<typeof track> }>();
   let ramps: Ramps = {};
-  let target: Quantity;
+  const share = curveLinks();
+  let target: Quantity = "energy";
   function rangeHint(key: Quantity) {
     hint.textContent = spans[clocks[key]] +
       (key === "assemble" ? " One at a time overrides this setting." : "") +
@@ -82,27 +113,33 @@ export function easingControls(change: (id: Quantity) => void) {
     const output = field(key).labels![0]!.querySelector("output")!;
     output.ariaLive = ramp ? "off" : null;
     thumbnail(button.querySelector("canvas")!, curve);
-    if (!root.hidden && key === target) remove.disabled = reset.disabled = !curve;
+    if (key === target) {
+      share(key, ramp);
+      remove.disabled = reset.disabled = !curve;
+    }
   }
   function clearCurve(key: Quantity) {
     delete ramps[key];
     links.get(key)!.set(field(key).valueAsNumber);
   }
-  function apply(value: Curve) {
+  function setRamp(key: Quantity, start: number, ramp: Ramp) {
+    target = key;
+    ramps[key] = ramp;
+    links.get(key)!.set(start, ramp);
+    reflect(key);
+    change(key);
+  }
+  const editor = curveEditor(root, (curve) => {
     if (!from.validity.valid || !to.validity.valid) return;
     const start = from.valueAsNumber;
     const current = ramps[target];
-    if (current && current.to === to.valueAsNumber && field(target).valueAsNumber === start)
-      current.curve = value;
-    else {
-      const ramp = { curve: value, to: to.valueAsNumber };
-      ramps[target] = ramp;
-      links.get(target)!.set(start, ramp);
-    }
+    if (!current || current.to !== to.valueAsNumber || field(target).valueAsNumber !== start)
+      return setRamp(target, start, { curve, to: to.valueAsNumber });
+    // Preserve the full slider span when only the shape changes.
+    current.curve = curve;
     reflect(target);
     change(target);
-  }
-  const editor = curveEditor(root, apply);
+  });
 
   function open(key: Quantity) {
     target = key;
@@ -110,7 +147,7 @@ export function easingControls(change: (id: Quantity) => void) {
     const tab = input.closest("[aria-labelledby]")!.getAttribute("aria-labelledby")!;
     title.textContent = document.getElementById(tab)!.textContent + " · " + input.labels![0]!.firstChild!.textContent!.trim();
     const start = input.valueAsNumber;
-    const unit = key === "gravity" ? "g" : key === "tokens" ? "" : (input.dataset.unit ?? "×").trim();
+    const unit = unitOf(key);
     for (const control of [from, to]) {
       const caption = control === from ? "From" : "To";
       control.previousElementSibling!.textContent = unit ? caption + " (" + unit + ")" : caption;
@@ -156,7 +193,9 @@ export function easingControls(change: (id: Quantity) => void) {
     button.onclick = () => open(key);
     // Global shortcuts can edit the start while this editor is open.
     input.addEventListener("input", () => {
-      if (!root.hidden && key === target) from.value = input.value;
+      if (key !== target) return;
+      if (!root.hidden) from.value = input.value;
+      share(key, ramps[key]);
     });
     const set = track(input);
     const restore = resetButton(key, name, () => {
@@ -207,6 +246,7 @@ export function easingControls(change: (id: Quantity) => void) {
   root.onkeydown = (event) => { if (event.key === "Escape") close(); };
   return {
     parse,
+    setRamp,
     setStart(key: Quantity, value: number) {
       links.get(key)!.set(value, ramps[key]);
     },
@@ -222,6 +262,7 @@ export function easingControls(change: (id: Quantity) => void) {
     },
     restore(value: Saved = {}, starts?: Map<string, number>) {
       close();
+      target = "energy";
       ramps = {};
       for (const key of keys) {
         const ramp = value[key];

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CandyMotion Demo"
+  short_description: "Build a playable demo with the shared motion kit"
+  default_prompt: "Use $motion-demo to build an interactive CandyMotion playground and verify its controls, code and Pages delivery."

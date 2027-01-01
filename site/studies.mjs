@@ -1,5 +1,6 @@
 import path from "node:path";
 import benches from "./benches.json" with { type: "json" };
+import studio from "./studio.json" with { type: "json" };
 import { checkPage } from "./asset-version.mjs";
 
 // Site-only experiments live beside the guide in a deployed version. A
@@ -14,6 +15,15 @@ export function studyFile(route) {
 }
 
 const guide = (source, href, title, task) => ({ source, href, title, task, portable: true });
+
+// [LAW:one-source-of-truth] Navigation and the catalogue share the same
+// destinations. Shatter keeps its own statusline renderer and page.
+const template = "site/ui/studio/index.html";
+const studioPages = studio.map(({ slug, file, title, task }) => ({
+  slug, ...guide(slug === "shatter" ? "site/shatter.html" : template, file, title, task),
+}));
+export const instrumentPages = studioPages.filter(({ source }) => source === template);
+
 // Most Pages-only studies ship their own HTML. An independent builder
 // may produce a different artifact, or write directly into the version.
 const page = (source, href, title, task, artifact = source) =>
@@ -108,7 +118,7 @@ export function studies(landscape) {
     {
       id: "motion", topic: "Physical experiments", title: "Motion playground",
       entries: [
-        guide("site/shatter.html", "shatter.html", "Shatter", "Break a live statusline into fragments and watch the cells reassemble."),
+        ...studioPages,
         guide("packages/motion/example/release.html", "release.html", "Release rehearsal", "Undo a launch while keeping a later gate adjustment."),
         page("docs/design/probes/split-star/replay.html", "split-star.html", "Split Star · Replay", "Compare the same separation at 5 ms and 10 ms steps.", null),
         page("docs/design/probes/salva/index.html", "photon-wheel.html", "Photon Wheel", "Spin the paddles in water and compare with the wheel clear of the surface.", "docs/design/probes/salva/dist/index.html"),

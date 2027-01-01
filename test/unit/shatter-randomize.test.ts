@@ -1,9 +1,9 @@
-import { curveName } from "../../site/ui/shatter/curve-library";
+import { curveName } from "../../site/ui/studio/curve-library";
 import { entryEffects, exitEffects } from "../../site/ui/shatter/effects";
 import { budget } from "../../site/ui/shatter/fit";
 import { orders } from "../../site/ui/shatter/order";
 import { randomSettings } from "../../site/ui/shatter/randomize";
-import { rampAt } from "../../site/ui/shatter/ramps";
+import { rampAt } from "../../site/ui/studio/easing";
 import { endpointError, quantity } from "../../site/ui/shatter/ranges";
 
 test("randomized settings replay from their displayed seed independently of other draws", () => {

@@ -3,6 +3,7 @@ import { build, context } from "esbuild";
 import catalog from "./catalog.json" with { type: "json" };
 import { tag, versionAssets } from "./asset-version.mjs";
 import { documentation } from "./documents.mjs";
+import { instrumentPages } from "./studies.mjs";
 import { defaultProject, starter } from "../examples/plugins/service/projects.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -75,6 +76,8 @@ const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
 const pages = documentation(here, tag);
+const studio = path.join(here, "ui", "studio");
+const instruments = new Map(instrumentPages.map(page => ["?instrument=" + page.slug, page]));
 const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
 // [LAW:one-source-of-truth] The same manifest drives the downloads, the
 // simulated filesystem and each ZIP. Bundle the HTML parser for the portable kit.
@@ -111,6 +114,11 @@ const ctx = await context({
     {out:"shatter",in:path.join(here,"ui","shatter","main.ts")},
     {out:"shatter",in:path.join(here,"shatter.css")},
     {out:"shatter",in:path.join(here,"shatter.html")},
+    { out: "studio", in: path.join(studio, "main.ts") },
+    { out: "studio", in: path.join(studio, "studio.css") },
+    ...Array.from(instruments, ([suffix, page]) => ({
+      out: path.parse(page.href).name, in: path.join(here, "..", page.source) + suffix,
+    })),
     ...["release.ts", "release.css", "release.html", "hosts.css"].map(file => ({
       out: path.parse(file).name, in: path.join(rehearsal, file),
     })),
@@ -160,6 +168,22 @@ const ctx = await context({
       build.onLoad({ filter: /shatter\.html$/ }, ({path:file}) => ({
         loader:"copy",contents:readFileSync(file,"utf8").replaceAll("{{tag}}",tag)
       }));
+      build.onLoad({ filter: /[/\\]studio[/\\]index\.html$/ }, ({ path: file, suffix }) => {
+        const page = instruments.get(suffix);
+        if (!page) throw Error("Unregistered studio destination " + suffix);
+        const html = readFileSync(file, "utf8")
+          .replace("<title>CandyMotion</title>", `<title>${page.title} · CandyMotion</title>`)
+          .replace("<body>", `<body data-instrument="${page.slug}">`);
+        return { loader: "copy", contents: versionAssets(html) };
+      });
+      // [LAW:one-source-of-truth] The source viewer reads the actual inputs
+      // on every rebuild, including edits made while the dev server runs.
+      build.onLoad({ filter: /[/\\]studio[/\\]source\.ts$/ }, ({ path: file }) => {
+        const names = [...instrumentPages.map(page => page.slug), "easing", "controls", "app", "settings", "tracks", "instrument"];
+        const watchFiles = names.map(name => path.join(studio, name + ".ts"));
+        const sources = Object.fromEntries(watchFiles.map(src => [path.parse(src).name, readFileSync(src, "utf8")]));
+        return { loader: "ts", contents: `const SOURCES = ${JSON.stringify(sources)};\n` + readFileSync(file, "utf8"), watchFiles };
+      });
       // [LAW:one-source-of-truth] The archive's HTML also runs standalone.
       // Add the Pages revision to local assets only in the published copy.
       build.onLoad({ filter: /release\.html$/ }, ({ path: file }) => ({

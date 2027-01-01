@@ -6,8 +6,11 @@ import { normalGravity } from "./matter";
 import { arrived, defaultScramble, referenceSeed } from "./sequence";
 import { easingControls } from "./controls";
 import { endpointError, pieceCount, quantity } from "./ranges";
-import { resetButton } from "./reset";
-import { forwardRate, rampAt, type Quantity } from "./ramps";
+import { resetButton } from "../studio/reset";
+import { rampAt } from "../studio/easing";
+import { fill } from "../studio/slider";
+import { consumeCurve, shatterTrack } from "../studio/links";
+import { forwardRate, type Quantity } from "./ramps";
 import { playback, status } from "./playback";
 import { frames, type Frame } from "./frame";
 import { orders, parseOrder } from "./order";
@@ -26,8 +29,7 @@ const message = (name: string, value: string) => {
 
 function slider(input: HTMLInputElement, value: number) {
   input.valueAsNumber = value;
-  const min = Number(input.min), span = Number(input.max) - min;
-  input.style.setProperty("--pct", (span ? 100 * (value - min) / span : 0) + "%");
+  fill(input);
 }
 
 // [LAW:locality-or-seam] The tabs only change visibility. Hidden settings
@@ -523,6 +525,18 @@ async function start() {
     entryControlPanel.restore(saved);
     applySeed(saved.seed, saved.autoPass, saved.drawSeed);
   });
+  // [LAW:no-ambient-temporal-coupling] A link edits the resumed draft.
+  // A saved Burn or mixed exit must not leave Burst energy inactive.
+  let curve;
+  try {
+    curve = consumeCurve();
+  } catch {
+    message("presetStatus", "Could not read the linked curve. Kept the current settings.");
+  }
+  if (curve) {
+    shatterEffect.select.value = "shatter";
+    easing.setRamp("energy", shatterTrack.from, { curve, to: shatterTrack.to });
+  }
   setAvailable(true);
   rate();
   pull();
