@@ -4,15 +4,22 @@
     {
       "version": "pr-1474",
       "ref": "refs/pull/1474/merge",
-      "sha": "208e9b2b66888210a00b83b228c4c22148b02ea5",
-      "timestamp": "2027-01-01T19:30:10.128Z",
+      "sha": "7155baa2ee9b11e7774348163471bf592a2e97c8",
+      "timestamp": "2027-01-01T19:39:02.432Z",
       "commits": [
         {
-          "sha": "208e9b2b66888210a00b83b228c4c22148b02ea5",
+          "sha": "7155baa2ee9b11e7774348163471bf592a2e97c8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T19:26:51Z",
-          "message": "Merge 0ac599ec5c57f82ebb7251d304c4d0ab4bbb8149 into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+          "timestamp": "2027-01-01T19:34:39Z",
+          "message": "Merge 8c17637dfec7915f579fa8659df790aed59f5087 into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+        },
+        {
+          "sha": "8c17637dfec7915f579fa8659df790aed59f5087",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T12:33:58-07:00",
+          "message": "Solve loaded contact paths with sparse projection\n"
         },
         {
           "sha": "0ac599ec5c57f82ebb7251d304c4d0ab4bbb8149",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T06:33:46-07:00",
           "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
-        },
-        {
-          "sha": "f5f00f5eb4053ae96db07a9e8ff67e30e66b870c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:28:33-07:00",
-          "message": "fix(motion): reuse validated pin destinations\n"
         }
       ]
     },
