@@ -60,6 +60,10 @@ const step = { unit: "simulation ms", value: 100 } as const;
   });
   const grains = result(flightPopulation(w, Symbol(), gravity));
   const spray = result(emitter(w, grains));
+  if (false) {
+    // @ts-expect-error A copied pair cannot issue a flight population.
+    emitter(w, { ...grains });
+  }
   const read = () => result(w.read(grains.state));
   result(
     w.set(grains.state, {

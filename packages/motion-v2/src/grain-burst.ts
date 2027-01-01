@@ -16,7 +16,8 @@ export function captureBurst({ at, count, velocity }: GrainBurst): GrainBurst {
   if (!Number.isSafeInteger(count) || count < 0)
     throw RangeError("expected a nonnegative whole grain count");
   const point = captureWorldPoint(at);
-  if (!velocity) return Object.freeze({ kind: "burst", at: point, count });
+  if (velocity === undefined)
+    return Object.freeze({ kind: "burst", at: point, count });
   const { frame, xPerSecond, yPerSecond } = velocity;
   if (
     frame !== "world" ||
@@ -59,7 +60,7 @@ export function allocateBursts<P extends symbol>(
           yPerSecond: 2 * Math.cos(angle),
         },
       });
-      taken.add(number++);
+      number++;
     }
   }
   return births;

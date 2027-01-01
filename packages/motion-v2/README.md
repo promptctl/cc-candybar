@@ -765,6 +765,21 @@ Its contribution reads the spinning mark's current pose at tick 4, inherits
 leave without changing the flight. A direct queued launch reserves its local
 number until delivery. See `example/grain-arrival.ts` for competing senders.
 
+For a point and count, use `emitter(w)`. Its `emit(at, count)` queues a
+one-shot burst and returns a lifetime that can cancel it before publication.
+Zero returns `undefined` and adds no work. Counts must be nonnegative whole
+safe integers. The default launches form a 60° fan about world +Y at 2 m/s;
+the new flight uses acceleration (0, −10) m/s². A single grain travels along
++Y. Give `emit` a world `Velocity` to launch all grains with that velocity.
+
+To share a flight, create it with `flightPopulation(w, scope, law)` and pass
+the result to `emitter(w, population)`. Its `state` is the flight reading;
+`launches` accepts numbered launches and `bursts` accepts batches. The flight
+keeps its own law. It reserves numbered arrivals before allocating burst
+numbers in request order. New grains start at the end of the accepting
+interval, and a refused interval allocates no lasting identities. See
+`example/grain-burst.ts` for cancellation, retry and the measured flight.
+
 ## Find neighbors in a single reading
 
 Build `const index = neighbors(b)` over a grain frame or a `Positions`

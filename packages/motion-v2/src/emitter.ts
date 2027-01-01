@@ -18,15 +18,19 @@ type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
   "edit" | "read"
 >;
-const population = Symbol("flight population");
-
 /** The reading and admission route issued by the same flight. */
-export interface FlightPopulation<W extends symbol, P extends symbol> {
-  readonly [population]: true;
-  readonly state: Reference<W, Flight<P>, GrainEdit<P, Launch>>;
-  readonly launches: Receiving<W, Launch>;
-  readonly bursts: Receiving<W, GrainBurst>;
+class IssuedFlight<W extends symbol, P extends symbol> {
+  declare private readonly issued: void;
+  constructor(
+    readonly state: Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+    readonly launches: Receiving<W, Launch>,
+    readonly bursts: Receiving<W, GrainBurst>,
+  ) {}
 }
+export type FlightPopulation<W extends symbol, P extends symbol> = IssuedFlight<
+  W,
+  P
+>;
 
 export function flightPopulation<W extends symbol, const P extends symbol>(
   world: World<W>,
@@ -36,14 +40,11 @@ export function flightPopulation<W extends symbol, const P extends symbol>(
   const installed = world.edit((d) => flightWithBursts(d, scope, law));
   if (!installed.accepted) return installed;
   const [state, launches, bursts] = installed.result;
+  const grains = new IssuedFlight(state, launches, bursts);
+  Object.freeze(grains);
   return {
     ...installed,
-    result: Object.freeze({
-      [population]: true as const,
-      state,
-      launches,
-      bursts,
-    }),
+    result: grains,
   };
 }
 
