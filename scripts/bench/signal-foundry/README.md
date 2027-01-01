@@ -5,10 +5,11 @@ Measures first usable input, visible presentation cadence, latency, slow-motion 
 ## Deterministic reducer and correlation tests
 
 ```sh
-node --test scripts/bench/signal-foundry/report.test.mjs scripts/bench/signal-foundry/run.test.mjs scripts/bench/signal-foundry/memory-evidence.test.mjs
+node --test scripts/bench/signal-foundry/report.test.mjs scripts/bench/signal-foundry/run.test.mjs scripts/bench/signal-foundry/memory-evidence.test.mjs scripts/bench/signal-foundry/artwork-hash.test.mjs
 ```
 
 These prove:
+- On macOS, the native capture hash distinguishes red, green and blue changes inside the artwork crop. Alpha, row padding and pixels outside the crop do not affect it. The native fixture is skipped on other platforms.
 - Half-open rolling 1-second windows evaluate entry and exit boundaries.
 - A 50 ms stall fails pacing independently of rolling fresh cadence.
 - Halving a 60 fps stream by duplication fails fresh cadence (`30/s < 60/s`).
