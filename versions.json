@@ -4,15 +4,22 @@
     {
       "version": "pr-1460",
       "ref": "refs/pull/1460/merge",
-      "sha": "4dd9fd39e3ab68281d83ae1b4f0ba1710f43a30f",
-      "timestamp": "2027-01-01T04:43:47.652Z",
+      "sha": "091c66b6875d65ec0f619395fb99beec8e497454",
+      "timestamp": "2027-01-01T04:48:12.767Z",
       "commits": [
         {
-          "sha": "4dd9fd39e3ab68281d83ae1b4f0ba1710f43a30f",
+          "sha": "091c66b6875d65ec0f619395fb99beec8e497454",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:39:37-07:00",
-          "message": "Merge a9f22814a9e50e12de9d2352de6fecec6e498836 into a48f668cd0dc671cebbfc0465583c09ccd45198f\n"
+          "timestamp": "2027-01-01T04:41:14Z",
+          "message": "Merge 12c4cfe59d3c7c6d31c623e32fa0544704df93e1 into a48f668cd0dc671cebbfc0465583c09ccd45198f\n"
+        },
+        {
+          "sha": "12c4cfe59d3c7c6d31c623e32fa0544704df93e1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:41:02-07:00",
+          "message": "fix(motion): retain the admitted frame through impact binding\n"
         },
         {
           "sha": "a9f22814a9e50e12de9d2352de6fecec6e498836",
