@@ -21,7 +21,7 @@ const page = (project, title, message) =>
   '</p><a href="/">← Home</a></main>';
 
 /** @param {Project} project @param {string} html @param {string} styles */
-export function start(project, html, styles, failure = "") {
+export function start(project, html, styles, failure = "", assets = {}) {
   const review = project.review(readPage(html));
   // [LAW:dataflow-not-control-flow] An empty homepage is one more startup
   // error beside the project's own.
@@ -36,6 +36,8 @@ export function start(project, html, styles, failure = "") {
     [css, () => ({ status: 200, body: styles })],
     ...Object.entries(project.pages).map(([path, own]) =>
       /** @type {const} */ ([path, () => ({ status: 200, body: page(project, own.title, own.message) })])),
+    ...Object.entries(assets).map(([name, body]) =>
+      /** @type {const} */ (["/" + name, () => ({ status: 200, body })])),
     [health, () => ({
       status: ok ? 200 : 503,
       body: JSON.stringify({ status: ok ? "ready" : "degraded", warnings, errors }),
@@ -48,18 +50,18 @@ export function start(project, html, styles, failure = "") {
     "INFO  Project · " + project.title + " (" + project.id + ")",
     ...warnings.map((line) => "WARN  " + line),
     ...errors.map((line) => "ERROR " + line),
-    errors.length ? "INFO  Startup aborted" : "INFO  Listening · " + routes.join("  "),
+    failure ? "INFO  Startup aborted" : "INFO  Listening · " + routes.join("  "),
   ];
   /** @param {string} location */
   const get = (location) =>
     (served.get(pathname(location)) ?? (() => ({ status: 404, body: page(project, "404", "That page doesn’t exist.") })))();
-  return { project, html, styles, routes, checks, logs, errors, warnings, get };
+  return { project, html, styles, assets, failure, routes, checks, logs, errors, warnings, get };
 }
 
 /** @param {ReturnType<typeof start>} app */
 export function tests(app) {
   return [
-    { name: "Server can start", passed: !app.errors.length },
+    { name: "Server can start", passed: !app.failure },
     ...app.checks,
     { name: "GET /health returns 200", passed: app.get(health).status === 200 },
   ];
@@ -82,9 +84,11 @@ export function plainPanel(text) {
 // process owns its own log and probe history. Stopping leaves evidence intact.
 export class Service {
   /** @param {Project} project @param {string} html @param {string} styles */
-  constructor(project, html, styles, failure = "") {
-    this.app = start(project, html, styles, failure);
-    this.state = this.app.errors.length ? "failed" : "running";
+  constructor(project, html, styles, failure = "", assets = {}) {
+    this.app = start(project, html, styles, failure, assets);
+    // [LAW:decomposition] Starter checks describe the visitor's work.
+    // A missing ticket link cannot prevent an unrelated app from running.
+    this.state = failure ? "failed" : "running";
     /** @type {"" | "server" | "tests"} */
     this.detail = "";
     this.testHeading = "Latest test results";

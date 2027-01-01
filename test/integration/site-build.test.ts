@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { WebSocket } from "ws";
-import { qwenModels } from "../../site/activity";
+import { defaultQwen, qwenModels } from "../../site/activity";
 import { testDir } from "../helpers/test-end";
 import { ROOT, buildSite, probed, withoutLandscape } from "../helpers/pages-site";
 
@@ -151,11 +151,11 @@ test("the public catalogue refuses unlisted browser pages, missing links and emp
   `);
 });
 
-test("the bundled Qwen worker uses registered model IDs and streams tools and HTML with a fake engine", async () => {
+test("the bundled Qwen worker uses registered model IDs and streams role-based conversations with a fake engine", async () => {
   const out = testDir("ccb-qwen-");
   buildSite([out]);
-  expect(qwenModels[0].name).toBe("Qwen3.5 9B");
-  expect(qwenModels.map((model) => model.size)).toEqual(expect.arrayContaining(["4B", "2B", "0.8B"]));
+  expect(defaultQwen.name).toBe("Qwen3.5 4B");
+  expect(qwenModels.map((model) => model.size)).toEqual(expect.arrayContaining(["9B", "4B", "2B", "0.8B"]));
   // [LAW:effects-at-boundaries] Use the real model catalog as data. The
   // worker in this build can only import the fake engine below.
   const runtime = path.join(out, "web-llm.js");
@@ -182,20 +182,22 @@ test("the bundled Qwen worker uses registered model IDs and streams tools and HT
           return logits;
         },
       };
-      async function* create({ extra_body, response_format }) {
+      async function* create({ extra_body, messages, temperature }) {
         if (extra_body?.enable_thinking !== false) throw new Error("Thinking must be disabled");
         await pipeline.forwardPrefill();
         if (synced < 2) throw new Error("Expected paced prefill syncs, got " + synced);
         if (attached.size !== 0) throw new Error("Expected intermediate logits disposed, left " + attached.size);
         synced = 0;
-        const parts = response_format?.type === "grammar"
-          ? ["<think>\\n\\n</think>\\n\\nEDIT"]
-          : ["<p>", model + "</p>"];
+        if (messages.map(m => m.role).join() !== "system,user,assistant,user" ||
+            !messages[3].content.includes("<tool_response>") || temperature !== 0.5)
+          throw new Error("Wrong conversation: " + JSON.stringify(messages));
+        const parts = ["<think>\\n\\n</think>\\n\\n", "Hello ", model];
         for (const content of parts) yield { choices: [{ delta: { content } }] };
         yield { choices: [], usage: { prompt_tokens: 7, completion_tokens: parts.length } };
       }
       return {
         reload: async () => {},
+        tokenize: async text => new Int32Array(text.length),
         loadedModelIdToPipeline: new Map([[model, pipeline]]),
         chat: { completions: { create } },
       };
@@ -227,12 +229,14 @@ test("the bundled Qwen worker uses registered model IDs and streams tools and HT
       assert.ok(model.startsWith(name.replace(" ", "-") + "-"), name + " loaded " + model);
       await import(${JSON.stringify(path.join(out, "qwen.js"))} + "?" + model);
       await send({ type: "load", model });
-      const request = { model, system: "", user: "", max: 64 };
-      const tool = await send({ ...request, grammar: 'root ::= "EDIT"' });
-      assert.deepEqual(tool, { chunks: ["EDIT"], content: "EDIT" });
-      const edit = await send({ ...request, document: true });
-      const html = "<p>" + model + "</p>";
-      assert.deepEqual(edit, { chunks: ["<p>", html], content: html });
+      const messages = [
+        {role: "user", content: "What is open?"},
+        {role: "assistant", content: "Checking"},
+        {role: "observation", content: "Box office"},
+      ];
+      const response = await send({ model, system: "Guide", messages, max: 64, temperature: 0.5 });
+      assert.deepEqual(response.chunks, ["<think>\\n\\n</think>\\n\\n", "Hello ", model]);
+      assert.equal(response.content, response.chunks.join(""));
     }
     // A device the engine was granted, lost while Qwen is idle, still reaches
     // the host. WebLLM destroys its own device when an allocation runs out of memory.

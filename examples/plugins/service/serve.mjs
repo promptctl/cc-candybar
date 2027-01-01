@@ -7,15 +7,19 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { Service, operate, pollMs } from "./app.mjs";
-import { pathname, posterStylesheet } from "./html.mjs";
+import { pathname, contentType } from "./html.mjs";
 import { savedProject } from "./projects.mjs";
 
 const file = (name) => new URL(name, import.meta.url);
 const read = (name) => readFileSync(file(name), "utf8");
 // [LAW:one-source-of-truth] project.json names the project this kit was
 // saved from, so a restart judges the page by that project's checks.
-const boot = () =>
-  new Service(savedProject(read("project.json")), read("index.html"), read("poster.css"));
+const boot = () => {
+  const saved = read("project.json");
+  const project = savedProject(saved);
+  const assets = Object.fromEntries((JSON.parse(saved).assets ?? []).map(name => [name, read(name)]));
+  return new Service(project, read("index.html"), read("poster.css"), "", assets);
+};
 // [LAW:one-source-of-truth] One supervisor per extracted project owns
 // service.json. Starting a second one must not steal the first bar's clicks.
 const kit = createHash("sha256")
@@ -38,14 +42,7 @@ const server = createServer((req, res) => {
     res.writeHead(503).end();
     return;
   }
-  const mime = path === "/health" ? "application/json" : path === posterStylesheet ? "text/css" : "text/html";
-  res
-    .writeHead(result.status, {
-      "Content-Type": mime + "; charset=utf-8",
-      "Content-Security-Policy":
-        "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'",
-    })
-    .end(result.body);
+  res.writeHead(result.status, { "Content-Type": contentType(path) + "; charset=utf-8" }).end(result.body);
   publish();
 });
 let port = 0;

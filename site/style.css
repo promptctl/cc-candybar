@@ -359,7 +359,10 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .model-sizes label:has(:checked){color:#f4ebff;border-color:#ceadff;background:#483565}
 .model-sizes label:has(:focus-visible){outline:3px solid #83c4ff;outline-offset:2px}
 .model-sizes input{margin:0;accent-color:#d4baff;cursor:inherit;outline:none}
-#launch-size{font-size:14px;color:#d3cde6}
+#launch-size,.launch-access{font-size:14px;color:#d3cde6}
+.launch-access{line-height:1.45}
+.agent-activation{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:8px;background:var(--chrome)}
+.agent-activation button:first-child{background:#d4baff;color:#241733}
 .launch button{padding:12px 8px;font-size:16px;background:#d4baff;border:0;color:#241733}
 .launch button:hover{background:#e2cfff}
 .session-layer{display:contents}

@@ -5,32 +5,14 @@ test("service navigation preserves locations while responses use the pathname", 
   execFileSync(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
     import { route, Service } from "./examples/plugins/service/app.mjs";
-    import { parsePage } from "./examples/plugins/service/html.mjs";
     import { projects } from "./examples/plugins/service/projects.mjs";
     const boxOffice = projects.find((project) => project.id === "box-office");
 
-    for (const href of ["poster.css", "./poster.css", "/poster.css", "poster.css?v=1"]) {
-      const page = '<!doctype html><link rel=" STYLESHEET " href="' + href + '"><body>ok</body>';
-      assert.equal(parsePage(page).source, page, href);
-    }
-    assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="https://example.org/poster.css"><body>ok</body>'), /complete HTML page/);
-    assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="https://afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
-    assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="//afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
-    assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="/\t/afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
-    assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="poster.css"><body>unfinished'), /complete HTML page/);
-    // A second document merges into the first body, so it is refused, in
-    // the shapes a model appends one: straight after, or on later lines.
-    for (const { id, home } of projects)
-      for (const doubled of [home + home, home + "\\n\\n" + home, home.replace("</body>", "</body></html>") + "\\n" + home])
-        assert.throws(() => parsePage(doubled), /more than one HTML document/, id);
-    // The same text inside a comment, a script, a title, an attribute or
-    // template content is no doctype.
-    for (const quoted of ["<!-- <!doctype html> -->", "<script>'<!doctype html>'</script>", '<p title="<!doctype html>">x</p>', '<template><p title="<!doctype html>">x</p></template>']) {
-      const page = boxOffice.home.replace("<h1>", quoted + "<h1>");
-      assert.equal(parsePage(page).source, page, quoted);
-    }
-    const titled = boxOffice.home.replace("<title>", "<title><!doctype html> ");
-    assert.equal(parsePage(titled).source, titled);
+    const app = new Service(boxOffice, "<button>Tap me</button>", "", "", { "app.js": "alert(1)" });
+    assert.equal(app.get("/").body, "<button>Tap me</button>");
+    assert.equal(app.get("/app.js").body, "alert(1)");
+    assert.equal(app.get("/health").status, 503);
+    assert.equal(app.results.some(test => !test.passed), true);
 
     const location = route("./tickets?seat=4#pay");
     assert.equal(location, "/tickets?seat=4#pay");

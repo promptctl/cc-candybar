@@ -197,9 +197,7 @@ export function openConsole(
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);
   return {
-    get columns() {
-      return terminal.cols;
-    },
+    terminal,
     focus() {
       terminal.focus();
     },

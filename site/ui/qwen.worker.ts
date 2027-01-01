@@ -3,7 +3,8 @@ import { qwenContext } from "../activity";
 import { stageOf } from "../load-stage";
 import { watchDeviceLoss } from "./device-loss";
 import { paceEnginePrefill } from "./prefill-pace";
-import type { Report } from "../repair";
+import type { Report } from "./qwen-model";
+import { fitContext } from "./context";
 import type { WorkerRequest } from "./engine";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 
@@ -52,16 +53,12 @@ async function run(request: WorkerRequest) {
     engine = created;
   }
   if ("type" in request) return emit({ type: "ready" });
-  const { system, user, max, grammar, document } = request;
+  const { messages, context } = await fitContext(engine, request);
   const stream = await engine.chat.completions.create({
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    temperature: 0,
+    messages,
+    temperature: request.temperature,
     extra_body: { enable_thinking: false },
-    max_tokens: max,
-    ...(grammar ? { response_format: { type: "grammar" as const, grammar } } : {}),
+    max_tokens: request.max,
     stream: true,
     stream_options: { include_usage: true },
   });
@@ -74,20 +71,18 @@ async function run(request: WorkerRequest) {
     if (partial?.finish_reason === "length") truncated = true;
     const raw = partial?.delta.content;
     if (raw) {
-      // [LAW:effects-at-boundaries] WebLLM includes its empty thinking
-      // header in the first delta, even for grammar-constrained tool names.
-      const delta = content ? raw : raw.replace(/^<think>\s*<\/think>\s*/, "");
-      content += delta;
-      if (delta) emit({ type: "chunk", text: document ? content : delta });
+      // Preserve the exact assistant prefix for WebLLM's next prefill.
+      content += raw;
+      emit({ type: "chunk", text: raw });
     }
     if (chunk.usage) usage = chunk.usage;
   }
   if (!usage) throw new Error("Qwen returned an incomplete response.");
   emit({
     type: "done",
-    content: content.trim(),
+    content,
     truncated,
-    input: usage.prompt_tokens,
+    input: context,
     output: usage.completion_tokens,
   });
 }

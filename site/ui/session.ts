@@ -1,174 +1,122 @@
 import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate, plainPanel } from "../../examples/plugins/service/app.mjs";
-import { parsePage } from "../../examples/plugins/service/html.mjs";
 import { savedProject } from "../../examples/plugins/service/projects.mjs";
+import catalog from "../catalog.json";
 import type { QwenModel } from "../activity";
+import { DefaultAgent, type AgentEvent } from "../agent";
+import { BrowserEnvironment } from "./browser-environment";
+import { ConversationContext } from "./context";
+import { QwenModelAdapter, systemTemplate } from "./qwen-model";
 import type { Files, Guide } from "../guide-api";
-import { tools, turn, type ToolStep, type Inspection, type Outcome } from "../repair";
 import type { openConsole } from "./console";
 import type { Engine, Progress } from "./engine";
+import { downloadFile } from "./download";
 import type { Agent } from "./shell";
 
-type Shell = Pick<ReturnType<typeof openConsole>, "columns" | "write" | "begin" | "close">;
+type Shell = Pick<ReturnType<typeof openConsole>, "terminal" | "write" | "begin" | "close">;
 export interface Page {
   path: string;
+  revision: number;
+  loaded: PromiseWithResolvers<Document | null>;
   status: number;
   body: string;
 }
 export interface View {
   page: Page | null;
-  source: string;
-  draft?: string;
-  previous?: string;
+  files: Files;
+  previous?: Files;
   progress: string;
   loaded: boolean;
-}
-
-// [LAW:no-ambient-temporal-coupling] Publish startup before the first render,
-// even if the terminal bundle has not arrived yet.
-// [LAW:one-source-of-truth] The saved project.json names the project whose
-// checks judge each launch and undo, as it does in the downloaded kit. A
-// restart keeps the running service's project.
-function launch(guide: Guide, files: Files, html = files["index.html"]!) {
-  const service = new Service(savedProject(files["project.json"]), html, files["poster.css"]!);
-  guide.installPlugin("service", {
-    ...files,
-    "index.html": html,
-    "service.json": JSON.stringify(service.snapshot()),
-  });
-  return service;
+  activation?: { label: string; click(): void };
 }
 
 type Model = Pick<Engine, "infer" | "stop" | "load" | "ready">;
+type Trace = NonNullable<WebMotion["trace"]>;
+type Evidence = { name: string; target: Trace["target"]; result: Trace["result"] };
+type Tool = { code: string } & (
+  | { state: "pending" | "interrupted" }
+  | { state: "failed"; error: string }
+  | { state: "returned"; text: string; evidence?: Evidence; id: string }
+);
 
-// [LAW:one-source-of-truth] The editor's saved buffer, GET / and the
-// downloadable project all come from the same running Service instance.
 export function openSession(
   guide: Guide,
-  files: Files,
+  initial: Files,
   show: (view: View) => void,
   connect: (progress: Progress, choice: QwenModel, lost: (error: Error) => void) => Model,
+  ui: () => { config: string; apply(text: string): unknown },
 ) {
-  let service = launch(guide, files);
+  let files = initial;
+  let service = launch(files);
   let page: Page | null = null;
-  let history = "";
-  let previous: string | undefined;
-  let draft: string | undefined;
+  let revision = 0;
+  let previous: Files | undefined;
+  let activation: View["activation"];
   let progress = "";
   let fraction: number | undefined;
   let beat = 0;
   let settled = "Idle";
   let active: AbortController | undefined;
-  let call: WebMotion["trace"];
-  // Capture evidence at the return, while a later manual operation cannot
-  // yet change what the agent saw. A file save only confirms a write.
-  function returned(id: string, action: ToolStep["action"]): WebMotion["trace"] {
-    const state = service.snapshot();
-    switch (action) {
-      case "HEALTH":
-        return {
-          id,
-          target: "health",
-          result: state.state === "running" && state.status === 200 ? "pass" : "fail",
-        };
-      case "TEST":
-        return { id, target: "tests", result: state.failed ? "fail" : "pass" };
-      case "LOGS":
-        return {
-          id,
-          target: "boot",
-          result: state.errors ? "fail" : state.warnings ? "warn" : "pass",
-        };
-      case "EDIT":
-      case "ROUTES":
-      case "ACCESS":
-        return { id, target: "server", result: "returned" };
-      case "SOURCE":
-        return;
-    }
-  }
-  let latest:
-    | ToolStep
-    | { action: ToolStep["action"]; state: "interrupted" }
-    | undefined;
-  let trail: string[] = [];
-  function activity() {
-    const state = progress || settled;
-    if (!latest) return { label: state, body: state + " · No tools called yet." };
-    const tool = tools[latest.action].call;
-    const name = tool.startsWith("Read ") ? tool : tool.split(" ")[0];
-    const target = latest.action === "TEST" ? "Test index.html" : tool;
-    const title = state + " · " + target;
-    const stage = state + (trail.length > 1 ? " · #" + trail.length : "");
-    switch (latest.state) {
-      case "pending":
-        return { label: stage, body: title + " · pending" };
-      case "returned":
-        const reading = call && call.result !== "returned" ? " · " + call.result : "";
-        return {
-          label: stage + " · ✓ " + name + reading,
-          body: title + " · returned\n" + latest.result,
-        };
-      case "interrupted":
-        return {
-          label: state + " · " + name + " interrupted",
-          body: title + " · interrupted before a result",
-        };
-      case "failed":
-        return {
-          label: state + " · " + name + " failed",
-          body: title + " · " + latest.error,
-        };
-    }
-  }
   let closed = false;
   let model: Model | undefined;
   let choice: QwenModel | undefined;
   let shell: Shell | undefined;
   let unbind: (() => void) | undefined;
+  let latest: Tool | undefined;
+  let evidence: Evidence | undefined;
+  let trail: string[] = [];
 
-  // [LAW:one-source-of-truth] Full tool call trail and latest result,
-  // displayed inside Candybar's scrollable `textPanel` without truncation.
-  function toolDetails() {
-    const calls = trail.length > 1 ? trail.map((line, i) => (i + 1) + " · " + line) : [];
-    return plainPanel([...calls, activity().body].join("\n"));
+  // Full programs are in the terminal and trajectory. Keep the result in
+  // view on the first page of Candybar’s much smaller activity panel.
+  function summary(code: string) {
+    const line = code.split("\n", 1)[0]!;
+    return line.length < code.length || line.length > 64 ? line.slice(0, 64) + "…" : line;
   }
-
+  function activity() {
+    const state = progress || settled;
+    if (!latest) return { label: state, body: state + " · No tools called yet." };
+    const stage = state + (trail.length > 1 ? " · #" + trail.length : "");
+    const code = "\n" + summary(latest.code);
+    switch (latest.state) {
+      case "pending":
+        return { label: stage, body: state + " · JavaScript pending" + code };
+      case "returned": {
+        const { evidence, id, text } = latest;
+        const reading = evidence && evidence.result !== "returned" ? " · " + evidence.result : "";
+        return {
+          label: stage + " · ✓ " + (evidence?.name ?? "JS") + reading,
+          body: state + " · JavaScript returned" + code + "\n" + text,
+          call: evidence && { id, target: evidence.target, result: evidence.result },
+        };
+      }
+      case "interrupted":
+        return { label: state + " · JS interrupted", body: "JavaScript interrupted before a result" + code };
+      case "failed":
+        return { label: state + " · JS failed", body: "JavaScript failed" + code + "\n" + latest.error };
+    }
+  }
   function display() {
-    if (!closed)
-      show({
-        page,
-        source: service.app.html,
-        draft,
-        previous,
-        progress,
-        loaded: model?.ready ?? false,
-      });
+    if (!closed) show({ page, files, previous, progress, loaded: model?.ready ?? false, activation });
   }
   function publish() {
-    if (!closed) {
-      const snapshot = service.snapshot();
-      guide.setData(
-        "service",
-        JSON.stringify({
-          ...snapshot,
-          agent: {
-            busy: !!progress,
-            fraction,
-            beat,
-            call,
-            label: activity().label,
-            details: toolDetails(),
-            undo: canUndo(),
-          },
-        }),
-      );
-    }
+    if (closed) return;
+    const { call, label, body } = activity();
+    const calls = trail.length > 1 ? trail.map((line, i) => (i + 1) + " · " + line) : [];
+    guide.setData(
+      "service",
+      JSON.stringify({
+        ...service.snapshot(),
+        agent: {
+          busy: !!progress, fraction, beat, call, label,
+          details: plainPanel([...calls, body].join("\n")),
+          undo: !!previous && !progress,
+        },
+      }),
+    );
   }
   function working(state: string, reading?: Parameters<Progress>[1]) {
     const portion = reading?.kind === "loading" ? reading.fraction : undefined;
-    // Output brightens a band. It is neither a token count nor a progress estimate.
     const now = Date.now();
     const pulse = reading?.kind === "output" && now - beat >= 140;
     if (progress === state && fraction === portion && !pulse) return;
@@ -183,217 +131,275 @@ export function openSession(
     publish();
   }
   function interrupt() {
-    if (latest?.state === "pending") latest = { action: latest.action, state: "interrupted" };
-    const working = !!progress;
-    if (working) {
-      active?.abort(new Error("Interrupted"));
-      model?.stop();
-    }
-    return working;
+    if (!active) return false;
+    active.abort(new Error("Interrupted"));
+    model?.stop();
+    return true;
   }
-  // [LAW:single-enforcer] Every way Qwen stops short is reported here: an
-  // interrupt, a failed load or turn, and a worker lost between requests.
-  // Only a failure needs a way forward.
   function failed(error: unknown, interrupted: boolean) {
-    settled = interrupted ? "Interrupted" : "Failed";
     if (closed) return;
+    settled = interrupted ? "Interrupted" : "Failed";
+    if (latest?.state === "pending")
+      latest = interrupted
+        ? { code: latest.code, state: "interrupted" }
+        : { code: latest.code, state: "failed", error: diagnosticMessage(error) };
     shell?.write(diagnosticMessage(error), "error");
     if (!interrupted) shell?.write("Send a message to retry, or choose another model.", "note");
     display();
     publish();
   }
-  // Manual commands never reach Qwen, so they run while it loads or works.
-  function manualCommand(message: string) {
-    return message.startsWith("/") && !message.startsWith("/edit ");
-  }
-  // [LAW:single-enforcer] The session alone decides whether a message can
-  // run now. A message that needs Qwen waits while Qwen is busy.
-  function offer(message: string, write: Shell["write"]) {
-    if (progress && !manualCommand(message)) return undefined;
-    return () => execute(message, write);
-  }
   function navigate(path: string) {
     if (closed) return;
     const result = service.get(path);
-    page = result ? { path, ...result } : null;
+    // [LAW:no-ambient-temporal-coupling] A navigation can commit before
+    // React mounts its iframe. Each document settles its own readers.
+    if (result && page && path.includes("#") && page.path.split("#")[0] === path.split("#")[0]) {
+      page = { ...page, path };
+    } else {
+      page?.loaded.resolve(null);
+      page = result ? { path, revision: ++revision, loaded: Promise.withResolvers<Document | null>(), ...result } : null;
+    }
     display();
     publish();
   }
-  function inspect(tool: Inspection): string {
-    switch (tool) {
-      case "ACCESS":
-        return service.recent();
-      case "LOGS":
-        return service.app.logs.join("\n");
-      case "SOURCE":
-        return service.app.html.trim();
-      case "ROUTES":
-        return service.endpoints();
-      case "HEALTH": {
-        const response = service.probe();
-        publish();
-        return response;
-      }
-      case "TEST": {
-        const report = service.check();
-        publish();
-        return report;
-      }
-    }
+
+  // [LAW:one-source-of-truth] The running app, preview and kit share one
+  // saved revision. Restoring it also restores the stylesheet and scripts.
+  function assets(next: Files) {
+    const kit = Object.values(catalog.plugins.service);
+    return Object.fromEntries(Object.entries(next).filter(([path]) => !kit.includes(path)));
   }
-  function canUndo() {
-    return previous !== undefined && !progress;
+  function launch(next: Files) {
+    const app = new Service(savedProject(next["project.json"]), next["index.html"]!, next["poster.css"]!, "", assets(next));
+    guide.installPlugin("service", { ...next, "service.json": JSON.stringify(app.snapshot()) });
+    return app;
   }
-  function commit(html: string, prior: string | undefined) {
+  function commit(next: Files, prior?: Files) {
+    if (closed) throw new Error("Workspace closed");
     const detail = service.detail;
-    service = launch(guide, files, html);
-    if (detail === "server" || detail === "tests") service.detail = detail;
+    service = launch(next);
+    service.detail = detail;
     previous = prior;
-    draft = undefined;
+    files = next;
     navigate("/");
-    return "index.html · server " + service.state + "\n" + service.report();
+    return "server " + service.state + "\n" + service.report();
   }
-  // [LAW:single-enforcer] Only a model's proposed edit crosses this boundary.
-  // Undo restores a previously saved file, which can predate this acceptance rule.
-  function savePage(html: string): Outcome {
-    // Only validation errors are recoverable. A failed launch or render
-    // must surface to the visitor instead of inviting another write.
-    try {
-      parsePage(html);
-    } catch (error) {
-      return { state: "failed", error: diagnosticMessage(error) };
-    }
-    if (html === service.app.html)
-      return { state: "returned", result: "Qwen returned the same file. No changes." };
-    return { state: "returned", result: "Saved " + commit(html, service.app.html) };
+  function undo() {
+    if (!previous) throw new Error("No saved edit to undo.");
+    return "Restored project · " + commit(previous);
   }
-  function remember(text: string) {
-    history = (history + "\n" + text).slice(-1500);
+
+  // A click handler invokes the callback itself, while the browser still
+  // grants transient activation. No replay or synthetic click can provide it.
+  function onClick(label: string, action: () => unknown) {
+    if (!active) throw new Error("Start a turn to request a click.");
+    if (activation) throw new Error("A button is already waiting for a click.");
+    const { signal } = active;
+    const pending = Promise.withResolvers<unknown>();
+    const abort = () => pending.reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    const button = {
+      label,
+      click() {
+        if (activation !== button) return;
+        activation = undefined;
+        working("Running JS…");
+        try {
+          pending.resolve(action());
+        } catch (error) {
+          pending.reject(error);
+        }
+      },
+    };
+    activation = button;
+    working("Waiting for click…");
+    return pending.promise.finally(() => signal.removeEventListener("abort", abort));
   }
-  function manual(command: string) {
-    switch (command) {
-      case "/source":
-        return tools.SOURCE.call + "\n" + inspect("SOURCE");
-      case "/help":
-        return [
-          "Give Qwen a task. It can investigate, edit and check its work in one turn.",
-          "/edit <request>   Start with an edit to index.html",
-          "/source           Print the saved HTML",
-          "Select a Candybar reading for evidence and controls.",
-          "↑ previous command · Ctrl+C interrupt",
-        ].join("\n");
-      default:
-        return "Unknown command. Type /help.";
-    }
-  }
-  async function execute(message: string, write: Shell["write"]) {
-    if (manualCommand(message)) {
-      const output = manual(message);
-      write(output, "note");
-      remember(message + "\n" + output);
-      return;
-    }
-    if (message.length > 600) return write("Use at most 600 characters per message.", "error");
-    if (!model) return write("Qwen is unavailable. You can still use Candybar and the site.", "error");
-    active = new AbortController();
-    working(model.ready ? "Thinking…" : "Loading…");
-    try {
-      const steps: string[] = [];
-      const notes = await turn(
-        message,
-        {
-          get source() { return service.app.html; },
-          brief: service.app.project.brief,
-          signal: active.signal,
-          status() {
-            const s = service.snapshot();
-            return "Current Candybar readings: server " + s.state + ", /health " +
-              (s.state === "running" ? s.status : "offline") + ", tests " + s.passed + " passed, " + s.failed + " failed.";
-          },
-          history,
-          inspect,
-          savePage,
-          output(text, step) {
-            if (closed) return;
-            if (step === "PLAN") return write("Plan · " + text, "note");
-            if (step === "HALT") {
-              settled = "Stopped early";
-              return write(text, "note");
-            }
-            if (step === "CHAT") return write("Qwen › " + text);
-            latest = step;
-            call = step.state === "returned" ? returned(step.id, step.action) : undefined;
-            if (step.state === "pending") {
-              steps.push(text);
-              trail = steps;
-              working(step.action === "EDIT" ? "Editing…" : step.action === "TEST" ? "Testing…" : "Reading…");
-              write("◆ " + steps.length + " · " + text, "tool");
-            } else {
-              draft = undefined;
-              const result = step.state === "failed" ? "failed" : call?.result ?? "returned";
-              steps[steps.length - 1] += " · " + result;
-              working("Thinking…");
-              write(text);
-            }
-          },
-          preview(html) {
-            draft = html;
-            display();
-          },
-          record(event) {
-            if (closed) return;
-            guide.record([event]);
-          },
-          now: Date.now,
-          id: crypto.randomUUID(),
+
+  // [LAW:effects-at-boundaries] These are conveniences in ordinary page
+  // JavaScript. Read the current documents and live owners on every access.
+  const tools = {
+    guide, navigate, onClick, undo,
+    async ready() { return page ? page.loaded.promise : null; },
+    get ui() { return ui(); },
+    get config() { return ui().config; },
+    set config(text: string) { ui().apply(text); },
+    apply(text: string) { return ui().apply(text); },
+    get terminal() { return shell!.terminal; },
+    get preview() { return document.querySelector<HTMLIFrameElement>(".site-preview iframe")?.contentDocument; },
+    get bar() { return document.querySelector<HTMLIFrameElement>("iframe.candybar")?.contentDocument; },
+    get service() { return service; },
+    get files() {
+      // An assignment through the file view uses the same commit as a batch save.
+      return new Proxy({ ...files }, {
+        set(target, name: string, content: string) {
+          tools.save({ [name]: content });
+          return Reflect.set(target, name, content);
         },
-        model.infer,
-      );
-      remember(notes);
-    } catch (err) {
-      if (latest?.state === "pending")
-        latest = {
-          id: latest.id,
-          action: latest.action,
-          state: "failed",
-          error: diagnosticMessage(err),
-        };
-      if (!closed) guide.record([{ kind: "interrupt", at: Date.now() }]);
-      failed(err, active.signal.aborted);
-    } finally {
-      active = undefined;
-      draft = undefined;
-      working("");
+      });
+    },
+    get model() { return model; },
+    save(changes: Files | string) {
+      const patch = typeof changes === "string" ? { "index.html": changes } : changes;
+      const names = Object.keys(patch).filter(name => patch[name] !== files[name]);
+      if (!names.length) return "No changes.";
+      const next = { ...files, ...patch };
+      const added = Object.keys(assets(next));
+      if (added.length) {
+        const manifest = JSON.parse(next["project.json"]!);
+        next["project.json"] = JSON.stringify({ ...manifest, assets: added }) + "\n";
+      }
+      const report = commit(next, files);
+      evidence = { name: "Edit", target: "server", result: "returned" };
+      return "Saved " + names.join(", ") + " · " + report;
+    },
+    check() {
+      const report = service.check();
+      evidence = { name: "Test", target: "tests", result: service.snapshot().failed ? "fail" : "pass" };
+      return report;
+    },
+    health() {
+      const response = service.probe();
+      evidence = { name: "GET", target: "health", result: service.state === "running" && service.status === 200 ? "pass" : "fail" };
+      return response;
+    },
+    logs() {
+      const state = service.snapshot();
+      evidence = { name: "Read", target: "boot", result: state.errors ? "fail" : state.warnings ? "warn" : "pass" };
+      return service.app.logs.join("\n");
+    },
+    routes() {
+      evidence = { name: "Read", target: "server", result: "returned" };
+      return service.endpoints();
+    },
+    access() {
+      evidence = { name: "Read", target: "server", result: "returned" };
+      return service.recent();
+    },
+    download: downloadFile,
+  };
+
+  // [LAW:nothing-unseen] Each generation has one usage record. Match each
+  // action's start and result across the conversation, terminal and bar.
+  const adapter = new QwenModelAdapter((request) => {
+    if (!model) throw new Error("Qwen is unavailable. Try /js or use Candybar and the site.");
+    return model.infer(request);
+  }, () => choice?.id ?? "Qwen");
+  const env = new BrowserEnvironment(tools);
+  const agent = new DefaultAgent(adapter, env, new ConversationContext(), { systemTemplate }, report);
+  function report(event: AgentEvent) {
+    if (closed) return;
+    const at = Date.now();
+    switch (event.kind) {
+      case "message": {
+        const { message } = event;
+        if (message.role === "observation" && message.formatError) shell!.write(message.content, "error");
+        if (message.role !== "assistant") break;
+        const { id, input, output, actions, prose, truncated } = message.extra;
+        guide.record([{
+          kind: "response", at, message: "msg-" + id, request: "req-" + id,
+          usage: { input_tokens: input, output_tokens: output, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+          calls: actions.map(({ id }) => ({ id, name: "JavaScript" })),
+          stop: actions.length ? "tool_use" : truncated ? "max_tokens" : "end_turn",
+        }]);
+        if (prose) shell!.write("Qwen › " + prose);
+        break;
+      }
+      case "pending":
+        evidence = undefined;
+        latest = { state: "pending", code: event.call.code };
+        trail.push(summary(event.call.code));
+        working("Running JS…");
+        shell!.write("◆ " + trail.length + " · JavaScript\n" + event.call.code, "tool");
+        break;
+      case "result": {
+        const { call, text, failed } = event;
+        latest = failed ? { state: "failed", code: call.code, error: text }
+          : { state: "returned", ...call, text, evidence };
+        trail[trail.length - 1] += " · " + (failed ? "failed" : evidence?.result ?? "returned");
+        guide.record([{ kind: "result", at, ids: [call.id], failed }]);
+        working("Thinking…");
+        shell!.write(text, failed ? "error" : "normal");
+        break;
+      }
     }
   }
 
+  function offer(message: string, write: Shell["write"]) {
+    if (message === "/help") return async () => write([
+      "Talk to Qwen or ask it to change anything in this tab, including its own tools.",
+      "/idea   Show the starter’s suggestion     /source   Show the saved page",
+      "/js <code>   Run JavaScript with agent, tools and signal",
+      "/trajectory   Download messages, actions, observations and usage",
+      "↑ previous message · Shift+Enter new line · Ctrl+C interrupt",
+    ].join("\n"), "note");
+    if (message === "/trajectory") return async () => {
+      downloadFile("qwen.trajectory.json", JSON.stringify(agent.serialize(), null, 2), "application/json");
+    };
+    if (message === "/source") return async () => write(files["index.html"]!);
+    if (message === "/idea") return async () => write(service.app.project.request, "note");
+    if (active) return undefined;
+    return async () => {
+      const manual = message.startsWith("/js ");
+      active = new AbortController();
+      const { signal } = active;
+      try {
+        if (manual) {
+          working("Running JS…");
+          const result = await env.execute({ id: "manual", code: message.slice(4) }, agent, signal);
+          write(result.text, result.failed ? "error" : "normal");
+          return result;
+        }
+        working(model?.ready ? "Thinking…" : "Loading…");
+        guide.record([{ kind: "prompt", at: Date.now() }]);
+        trail = [];
+        const result = await agent.run(message, signal, { resume: true });
+        if (result.exit_status !== "Submitted") {
+          if (signal.aborted && !closed) guide.record([{ kind: "interrupt", at: Date.now() }]);
+          failed(new Error(agent.messages.at(-1)!.content), signal.aborted);
+        }
+        return result;
+      } catch (error) {
+        if (!closed && signal.aborted && !manual) guide.record([{ kind: "interrupt", at: Date.now() }]);
+        failed(error, signal.aborted);
+        return {
+          exit_status: signal.aborted ? "Interrupted" : "Error",
+          submission: "",
+          exception_str: diagnosticMessage(error),
+        };
+      } finally {
+        active = undefined;
+        activation = undefined;
+        working("");
+      }
+    };
+  }
+
   navigate("/");
-  // Only this mounted project polls. Reading the logs, interrupting Qwen
-  // and testing a file never reset the observation window.
   const timer = globalThis.setInterval(() => {
     if (service.get("/health")) publish();
   }, pollMs);
   return {
+    agent,
+    send(message: string) {
+      const run = offer(message, shell!.write);
+      if (!run) throw new Error("Qwen is busy.");
+      return run();
+    },
     navigate,
     interrupt,
     async load(next: QwenModel) {
-      if (closed || progress || (model?.ready && choice === next)) return;
-      // [LAW:no-ambient-temporal-coupling] A worker owns one model. Keep the
-      // workspace and its history while replacing the worker on a model change.
+      if (closed || active || (model?.ready && choice === next)) return;
       if (choice !== next) {
         model?.stop();
         choice = next;
-        // [LAW:no-ambient-temporal-coupling] A turn waits only on inference,
-        // so a worker error during a turn fails the request in flight. This
-        // runs only when Qwen is idle and the model it held is gone.
         model = connect(working, next, (error) => failed(error, false));
         guide.setQwenModel(next);
       }
-      if (!model) throw new Error("No Qwen model selected.");
       active = new AbortController();
       working("Loading…");
       try {
-        await model.load();
+        await model!.load();
       } catch (error) {
         failed(error, active.signal.aborted);
       } finally {
@@ -401,41 +407,31 @@ export function openSession(
         working("");
       }
     },
-    // [LAW:decomposition] The site and monitor are live while xterm loads.
     attach(mount: (agent: Agent) => Shell) {
       const console = mount({ offer: (message) => offer(message, console.write), interrupt });
       shell = console;
-      // [LAW:single-enforcer] Every Candybar click updates Candybar's own
-      // readings and scrollable text panels — never writing into xterm.
       const actions = new Map<string, () => void>();
       for (const name of projectActions) {
         actions.set("plugins.service." + name, () => {
-          const result = operate(
-            service,
-            name,
-            () => new Service(service.app.project, service.app.html, service.app.styles),
-          );
+          const result = operate(service, name, () => launch(files));
           service = result.service;
           if (result.refresh) navigate("/");
           else publish();
-          if (result.output) remember(result.output);
         });
       }
       actions.set("plugins.service.stopQwen", interrupt);
       actions.set("plugins.service.undo", () => {
-        if (!canUndo()) return;
-        remember("Restored " + commit(previous!, undefined));
+        if (!active && previous) undo();
       });
       unbind = guide.bindActions(actions);
-      const { title, brief, request } = service.app.project;
-      console.write("INBOX · " + title, "heading");
-      const quoted = "“" + brief + "”";
-      console.write(quoted.length <= console.columns ? quoted.replaceAll("\n", " ") : quoted);
-      console.write("Edit the request below or write your own. Type /help.", "note");
-      console.begin(request);
+      console.write("Qwen · " + service.app.project.title, "heading");
+      console.write("Chat, build something in the preview or change this page.", "note");
+      console.write("Try /idea for a starting point or /help for controls.", "note");
+      console.begin("");
     },
     close() {
       closed = true;
+      page?.loaded.resolve(null);
       globalThis.clearInterval(timer);
       active?.abort(new Error("Workspace closed"));
       model?.stop();
