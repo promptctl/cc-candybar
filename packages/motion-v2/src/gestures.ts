@@ -1,5 +1,8 @@
 import {
+  captureFace,
   captureSurfacePoint,
+  selectSurfacePoint,
+  type Face,
   type Matches,
   type SurfacePoint,
 } from "./geometry.js";
@@ -38,28 +41,30 @@ export interface Gestures<R extends symbol, Grip> {
   rebind(
     id: GestureId,
     resolve: (at: SurfacePoint<R>) => Matches<SurfacePoint<R>>,
-    side?: symbol,
+    side?: symbol | Face<NoInfer<R>>,
   ): SurfacePoint<R> | GestureEnd<Grip> | undefined;
   end(id: GestureId, reason: GestureEndReason): GestureEnd<Grip> | undefined;
   removeView(view: symbol): ReadonlyArray<GestureEnd<Grip>>;
 }
 
+const endReasons: ReadonlySet<GestureEndReason> = new Set([
+  "up",
+  "capture lost",
+  "view removed",
+  "unmapped",
+]);
+
 /** Pointer capture and physical connections have independent lifetimes.
  * Ending a gesture returns the connection to be released in a world edit. */
 export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
   const held = new Map<GestureId, Held<R, Grip>>();
-  function capture(at: SurfacePoint<R>): SurfacePoint<R> {
-    const point = captureSurfacePoint(at);
-    Object.freeze(point.face);
-    Object.freeze(point.local);
-    return Object.freeze(point);
-  }
   function end(
     id: GestureId,
     reason: GestureEndReason,
   ): GestureEnd<Grip> | undefined {
+    if (!endReasons.has(reason)) throw RangeError("invalid gesture end reason");
     const item = held.get(id);
-    if (!item) return;
+    if (!item) return undefined;
     held.delete(id);
     return Object.freeze({
       id,
@@ -70,13 +75,18 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
   }
   return {
     begin(view: symbol, pointer: number, at: SurfacePoint<R>, grip?: Grip) {
-      const anchor = capture(at);
+      // [LAW:parse-dont-validate] Reject malformed view and pointer IDs before reading or storing capture.
+      if (typeof view !== "symbol") throw RangeError("expected a view");
+      if (!Number.isSafeInteger(pointer))
+        throw RangeError("expected a safe integer pointer id");
+      const pointerId = pointer === 0 ? 0 : pointer;
+      const anchor = captureSurfacePoint(at);
       for (const item of held.values())
-        if (item.view === view && item.pointer === pointer) return undefined;
+        if (item.view === view && item.pointer === pointerId) return undefined;
       const id = Symbol("gesture");
       held.set(id, {
         view,
-        pointer,
+        pointer: pointerId,
         anchor,
         grip,
         moved: false,
@@ -95,26 +105,26 @@ export function gestures<R extends symbol, Grip = never>(): Gestures<R, Grip> {
     rebind(
       id: GestureId,
       resolve: (at: SurfacePoint<R>) => Matches<SurfacePoint<R>>,
-      side?: symbol,
+      side?: symbol | Face<NoInfer<R>>,
     ) {
+      // [LAW:single-enforcer] Capture a borrowed Face choice before resolve can advance a cursor.
+      const choice =
+        side === undefined || typeof side === "symbol"
+          ? side
+          : captureFace<R>(side);
       const item = held.get(id);
       if (!item) return undefined;
       const matches = resolve(item.anchor);
       if (held.get(id) !== item) return undefined;
-      const next =
-        matches.kind === "unique"
-          ? matches.value
-          : matches.kind === "shared" && side !== undefined
-            ? matches.choices.find((choice) => choice.face.id === side)
-            : undefined;
-      if (!next) return held.get(id) === item ? end(id, "unmapped") : undefined;
-      const anchor = capture(next);
+      const anchor = selectSurfacePoint(matches, choice);
       if (held.get(id) !== item) return undefined;
+      if (!anchor) return end(id, "unmapped");
       held.set(id, { ...item, anchor });
       return anchor;
     },
     end,
     removeView(view: symbol) {
+      if (typeof view !== "symbol") throw RangeError("expected a view");
       const ended: Array<GestureEnd<Grip>> = [];
       for (const [id, item] of held)
         if (item.view === view) {
