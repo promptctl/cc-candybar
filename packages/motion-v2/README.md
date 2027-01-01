@@ -771,6 +771,25 @@ Zero returns `undefined` and adds no work. Counts must be nonnegative whole
 safe integers. The default launches form a 60° fan about world +Y at 2 m/s;
 the new flight uses acceleration (0, −10) m/s². A single grain travels along
 +Y. Give `emit` a world `Velocity` to launch all grains with that velocity.
+For an adjustable fan, call `spray(at, count, pattern)` with a `Spray<"world">`
+with `aim: "world"`,
+`speed` in m/s, a `direction` bearing and `halfAngle` in radians from 0 to π.
+The first and last requested grains lie at the two limits; a single grain
+points along the bearing. A zero half angle gives parallel travel. Instead of
+`direction` and `halfAngle`, supply `directions`, a nonempty sequence of
+bearings that repeats in requested order. Bearings are normalized and copied
+when the request is installed. `sprayStream(at, rate, pattern)` uses the same rule
+for each birth batch, including after a rate change. See
+`example/shaped-spray.ts` for an allocated and retried fan and a changing stream.
+For a moving body, call `mountedEmitter(w, sparks.grains, assemblyState, bodyId)`
+from the Rapier entry. Its `spray(mark, count, pattern)` and
+`sprayStream(mark, rate, pattern)` take a point in that body's local frame.
+At each birth the solved pose places the mark, and the grain inherits the
+velocity of that point, including rotation about the current mass centre.
+An `aim: "local"` pattern turns with the body; `aim: "world"` keeps its world
+direction. A removed or replaced body cancels future launches. Existing grains
+continue in their flight. See `example/rapier-mounted-spray.ts` for rotation,
+translation, a moving mass centre, cancellation and retry.
 The pending handle ends when the burst is accepted. Each accepted spark lives
 until explicit retirement or world teardown. Read its grain ID from
 `sparks.grains.state` and retire it with
@@ -1017,6 +1036,8 @@ a required sample is absent or an emission is not due. This skips the
 operation and the supply decision until an input changes. If a measurement
 returns zero, the supply decides whether to deliver it. `example/exchange.ts`
 shows both cases with the same receivers.
+Return `finishContribution` to retire the sender without a delivery or a
+transfer record when its source has ended.
 In `example/exchange.ts` drag samples air at the interval start and uses
 its duration. A prescribed wind needs only the one-way form.
 

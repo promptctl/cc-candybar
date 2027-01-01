@@ -20,13 +20,15 @@ import {
   type Tick,
 } from "./description.js";
 import { accumulate, duration, scaled, type Duration } from "./duration.js";
+import type { Evolution } from "./evolution.js";
 import { captureBurst, type GrainBurst } from "./grain-burst.js";
-import { current } from "./input.js";
+import { current, type InputAt } from "./input.js";
 import type { createTimedWorld } from "./membership.js";
 import type { Outcome } from "./outcome.js";
 import { whole } from "./output.js";
 import { ownedOutput } from "./owned-output.js";
 import { captureWorldPoint } from "./physical-point.js";
+import { worldSpray, type CapturedSpray, type Spray } from "./spray.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
@@ -37,6 +39,21 @@ type Segment<W extends symbol> = readonly [
   Lifetime<W>,
   Lifetime<W>,
 ];
+export interface StreamMount<W extends symbol, T> {
+  readonly pose: InputAt<W, T, "current">;
+  readonly alive: InputAt<W, boolean, "current">;
+  readonly place: (
+    pose: T,
+    count: number,
+  ) => GrainBurst | typeof skipContribution;
+}
+type Placement<W extends symbol, T> =
+  | {
+      readonly kind: "fixed";
+      readonly at: Point<"world">;
+      readonly spray?: CapturedSpray<"world">;
+    }
+  | { readonly kind: "mounted"; readonly mount: StreamMount<W, T> };
 interface Pulse {
   readonly tick: number;
   readonly count: number;
@@ -108,10 +125,10 @@ function phaseAt(
   return Object.freeze({ tick, rate, credit: Object.freeze(credit), pulse });
 }
 
-function segment<W extends symbol>(
+function segment<W extends symbol, T>(
   d: Pick<TimedEdit<W>, "admit" | "evolve" | "contributeOnChange">,
   bursts: Receiving<W, GrainBurst>,
-  at: Point<"world">,
+  placement: Placement<W, T>,
   step: Step,
   initial: Phase,
 ): readonly [
@@ -155,38 +172,61 @@ function segment<W extends symbol>(
     [],
     () => undefined,
   );
-  const sender = d.contributeOnChange(
-    bursts,
-    { source: "Steady grain stream", decide: () => "once" },
-    (burst: GrainBurst) => burst,
-    ["pulse"],
-    {
-      pulse: current(
-        phase,
-        (v) => v.pulse,
-        (a, b) => a?.tick === b?.tick,
-      ),
-    },
-    (pulse) =>
-      pulse ? { kind: "burst", at, count: pulse.count } : skipContribution,
-    captureBurst,
+  const pulse = current(
+    phase,
+    (v) => v.pulse,
+    (a, b) => a?.tick === b?.tick,
   );
+  const sender =
+    placement.kind === "mounted"
+      ? d.contributeOnChange(
+          bursts,
+          { source: "Mounted grain stream", decide: () => "once" },
+          (burst: GrainBurst) => burst,
+          ["pulse", "pose"],
+          { pulse, pose: placement.mount.pose },
+          (pulse, pose, interval) =>
+            pulse?.tick === interval.end.value
+              ? placement.mount.place(pose, pulse.count)
+              : skipContribution,
+          captureBurst,
+        )
+      : d.contributeOnChange(
+          bursts,
+          { source: "Steady grain stream", decide: () => "once" },
+          (burst: GrainBurst) => burst,
+          ["pulse"],
+          {
+            pulse,
+          },
+          (pulse, interval) =>
+            pulse?.tick === interval.end.value
+              ? {
+                  kind: "burst",
+                  at: placement.at,
+                  count: pulse.count,
+                  ...(placement.spray && { spray: placement.spray }),
+                }
+              : skipContribution,
+          captureBurst,
+        );
   return [phase, evolution, sender];
 }
 
-interface Live<W extends symbol> {
+interface Live<W extends symbol, T> {
   readonly kind: "live";
   readonly world: World<W>;
   readonly bursts: Receiving<W, GrainBurst>;
-  readonly at: Point<"world">;
+  readonly placement: Placement<W, T>;
   readonly anchor: Reference<W, undefined>;
+  readonly monitor?: Lifetime<W>;
   bindings: Segment<W>;
 }
-interface Connection<W extends symbol> {
+interface Connection<W extends symbol, T> {
   readonly token: object;
   state:
     | { readonly kind: "opening" }
-    | Live<W>
+    | Live<W, T>
     | { readonly kind: "closed"; readonly revision: number };
 }
 const nothing = () => undefined;
@@ -201,12 +241,12 @@ function anchorLocation(): Location<undefined> {
     retire: nothing,
   };
 }
-function closeConnection<W extends symbol>(connection: Connection<W>) {
+function closeConnection<W extends symbol, T>(connection: Connection<W, T>) {
   return (revision: number) => {
     connection.state = { kind: "closed", revision };
   };
 }
-function inactive<W extends symbol>(connection: Connection<W>) {
+function inactive<W extends symbol, T>(connection: Connection<W, T>) {
   return {
     accepted: false as const,
     cause: "inactive reference" as const,
@@ -215,7 +255,9 @@ function inactive<W extends symbol>(connection: Connection<W>) {
       connection.state.kind === "closed" ? connection.state.revision : 0,
   };
 }
-function controls<W extends symbol>(connection: Connection<W>): GrainStream {
+function controls<W extends symbol, T>(
+  connection: Connection<W, T>,
+): GrainStream {
   return Object.freeze({
     setRate(rate: Quantity<"1/s">): Outcome<undefined> {
       const current = connection.state;
@@ -251,7 +293,7 @@ function controls<W extends symbol>(connection: Connection<W>): GrainStream {
         return segment(
           d,
           live.bursts,
-          live.at,
+          live.placement,
           step,
           phaseAt(tick.value, speed, credit),
         );
@@ -268,6 +310,7 @@ function controls<W extends symbol>(connection: Connection<W>): GrainStream {
       const stopped = live.world.edit((d) => {
         d.withdraw(live.anchor);
         for (const binding of live.bindings) d.withdraw(binding);
+        if (live.monitor) d.withdraw(live.monitor);
       });
       if (stopped.accepted)
         connection.state = { kind: "closed", revision: stopped.revision };
@@ -276,38 +319,105 @@ function controls<W extends symbol>(connection: Connection<W>): GrainStream {
   });
 }
 
-export function steadyStream<W extends symbol>(
+function monitorMount<W extends symbol, T>(
+  d: TimedEdit<W>,
+  connection: Connection<W, T>,
+  alive: InputAt<W, boolean, "current">,
+) {
+  return d.transform(
+    {
+      initial: undefined,
+      initialNeeds: [
+        { kind: "change", input: "alive", cause: "Mounted source retirement" },
+      ],
+      evolve(next, alive: boolean) {
+        return { next, output: alive, needs: [] };
+      },
+    } satisfies Evolution<undefined, boolean, boolean, never, "alive">,
+    ["alive"],
+    { alive },
+    (alive) => alive,
+    (alive, edit, owner) => {
+      if (alive) return undefined;
+      const live = connection.state;
+      if (live.kind === "live") {
+        edit.withdraw(live.anchor);
+        for (const binding of live.bindings) edit.withdraw(binding);
+      }
+      return edit.withdraw(owner);
+    },
+  );
+}
+
+function startStream<W extends symbol, T>(
   world: World<W>,
   bursts: Receiving<W, GrainBurst>,
-  at: Point<"world">,
   rate: Quantity<"1/s">,
+  capture: (draft: TimedEdit<W>) => Placement<W, T>,
 ): Outcome<GrainStream> {
-  const connection: Connection<W> = {
+  const connection: Connection<W, T> = {
     token: Object.freeze({}),
     state: { kind: "opening" },
   };
-  let position!: Point<"world">;
+  let placement!: Placement<W, T>;
   const installed = world.edit((d) => {
-    position = captureWorldPoint(at);
+    placement = capture(d);
     const speed = rateValue(rate);
     const { tick, step } = d[useTime]();
     const anchor = d[admitStamped](anchorLocation, closeConnection(connection));
-    return [
-      anchor,
-      ...segment(d, bursts, position, step, phaseAt(tick.value, speed)),
-    ] as const;
+    const bindings = segment(
+      d,
+      bursts,
+      placement,
+      step,
+      phaseAt(tick.value, speed),
+    );
+    // The mount owns the future stream. A retired identity cannot be revived
+    // by another body with the same authored name.
+    const monitor =
+      placement.kind === "mounted"
+        ? monitorMount(d, connection, placement.mount.alive)
+        : undefined;
+    return [anchor, ...bindings, ...(monitor ? [monitor] : [])] as const;
   });
   if (!installed.accepted) return installed;
-  const [anchor, ...bindings] = installed.result;
+  const [anchor, phase, evolution, sender, monitor] = installed.result;
   // A response may have disposed the world immediately after publication.
   if (connection.state.kind === "opening")
     connection.state = {
       kind: "live",
       world,
       bursts,
-      at: position,
+      placement,
       anchor,
-      bindings,
+      bindings: [phase, evolution, sender],
+      monitor,
     };
   return { ...installed, result: controls(connection) };
+}
+
+export function steadyStream<W extends symbol>(
+  world: World<W>,
+  bursts: Receiving<W, GrainBurst>,
+  at: Point<"world">,
+  rate: Quantity<"1/s">,
+  ...spray: [] | [Spray<"world">]
+): Outcome<GrainStream> {
+  return startStream<W, never>(world, bursts, rate, () => ({
+    kind: "fixed",
+    at: captureWorldPoint(at),
+    spray: spray.length ? worldSpray(spray[0]) : undefined,
+  }));
+}
+
+export function mountedStream<W extends symbol, T>(
+  world: World<W>,
+  bursts: Receiving<W, GrainBurst>,
+  rate: Quantity<"1/s">,
+  capture: (draft: TimedEdit<W>) => StreamMount<W, T>,
+): Outcome<GrainStream> {
+  return startStream(world, bursts, rate, (draft) => ({
+    kind: "mounted",
+    mount: capture(draft),
+  }));
 }

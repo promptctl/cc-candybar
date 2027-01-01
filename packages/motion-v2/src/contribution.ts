@@ -58,9 +58,14 @@ export function throughViews<R extends object>(receiver: R): R {
 export const skipContribution = Symbol.for(
   "@promptctl/candymotion/skip-contribution",
 );
+// End the source without offering a quantity. Unlike a skip, this retires
+// the sender on the accepted interval, including when its input disappeared.
+export const finishContribution = Symbol.for(
+  "@promptctl/candymotion/finish-contribution",
+);
 export type SupplyProjection<Args extends unknown[], I> = (
   ...values: [...Args, Interval]
-) => I | typeof skipContribution;
+) => I | typeof skipContribution | typeof finishContribution;
 export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait" | "finish";
@@ -107,8 +112,8 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
       check();
       const offers: Array<Contribution<W>> = [];
       let repeat = false;
-      let finish = false;
-      if (input !== skipContribution) {
+      let finish = input === finishContribution;
+      if (input !== skipContribution && input !== finishContribution) {
         const amounts = operation(input);
         check();
         for (const amount of amounts) {

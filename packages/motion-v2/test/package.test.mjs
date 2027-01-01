@@ -714,8 +714,15 @@ function run(cwd, files, lib, declaration = true) {
     { cwd, stdio: "inherit" },
   );
   for (const file of files)
-    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], {
-      cwd,
-      stdio: "inherit",
-    });
+    execFileSync(
+      process.execPath,
+      [
+        ...(file === "example/rapier-mounted-spray.ts" ? ["--expose-gc"] : []),
+        file.replace(/\.ts$/, ".js"),
+      ],
+      {
+        cwd,
+        stdio: "inherit",
+      },
+    );
 }

@@ -6,7 +6,7 @@ export {
   type OutputBinding,
   type Output,
 } from "./output.js";
-export { skipContribution } from "./contribution.js";
+export { finishContribution, skipContribution } from "./contribution.js";
 export type { Trace, TraceChanges, Cause } from "./trace.js";
 export type { AssignmentRecord } from "./writes.js";
 export type { Trigger } from "./work.js";
@@ -55,10 +55,13 @@ export {
 export {
   emitter,
   type Emitter,
+  type ShapedEmitter,
+  type ShapedStreamingEmitter,
   type StreamingEmitter,
   type FlightPopulation,
 } from "./emitter.js";
 export type { GrainStream } from "./stream.js";
+export type { Spray, SprayAim } from "./spray.js";
 export { captureStockBirth, type StockBirth } from "./grain-stock.js";
 export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
 export {
