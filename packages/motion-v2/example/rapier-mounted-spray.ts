@@ -150,12 +150,14 @@ for (const hz of [0, 0.1]) {
 for (const hz of [0, 0.1, 25]) {
   const { w, state, id, pose } = setup([rotating], 10);
   let angles = 0,
-    spins = 0;
+    spins = 0,
+    unavailable = false;
   function frame(p: Pose<BodyId> | undefined) {
     const sample = p && {
       ...p,
       get angle() {
         angles++;
+        if (unavailable) throw Error("pose unavailable");
         return p.angle;
       },
       get spin() {
@@ -210,6 +212,23 @@ for (const hz of [0, 0.1, 25]) {
     !!result(w.read(sparks.grains.state)).member(births - 1) === !!births,
     "counted births",
   );
+  if (hz === 25) {
+    unavailable = true;
+    result(w.time.advance(2));
+    check(w.time.tick.value === 103, "pose inspected before pulse");
+    const refused = w.time.elapse({ unit: "host ms", value: 10 });
+    check(
+      !refused.accepted && w.time.tick.value === 103 && w.time.backlog === 1,
+      "due pose failure",
+    );
+    unavailable = false;
+    result(w.time.elapse({ unit: "host ms", value: 0 }));
+    check(
+      Number(w.time.tick.value) === 104 &&
+        !!result(w.read(sparks.grains.state)).member(25),
+      "pose retry",
+    );
+  }
   result(stream.stop());
   result(w.dispose());
 }
