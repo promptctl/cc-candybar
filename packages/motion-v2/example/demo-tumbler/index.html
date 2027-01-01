@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./demo.css" />
+    <title>Rotating Tumbler &amp; Collision Lab · CandyMotion</title>
+  </head>
+  <body>
+    <div class="page">
+      <nav class="topbar" aria-label="Breadcrumb">
+        <a class="back-link" href="../../studies.html">← All demos</a>
+        <div class="breadcrumb">
+          <span>Demos</span>
+          <span class="sep" aria-hidden="true">/</span>
+          <span>Physics</span>
+          <span class="sep" aria-hidden="true">/</span>
+          <span class="current">Rotating Tumbler &amp; Collision Lab</span>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <h1>Rotating Tumbler &amp; Collision Lab</h1>
+        <p class="hero-summary">
+          Tumble mixed convex polygons, blocks, and spheres inside a motorized hexagonal drum, counter-rotating paddle wheels, a calibrated restitution gallery, and a spinning-deflector pachinko board with live contact-impulse flashes.
+        </p>
+        <ul class="topics" aria-label="Key topics">
+          <li>assembly</li>
+          <li>Region &amp; Plate Colliders</li>
+          <li>Pin Motorized Rotors</li>
+          <li>Restitution &amp; Friction</li>
+          <li>Solved Contact Impulses</li>
+          <li>Stir Impulse</li>
+        </ul>
+      </header>
+
+      <section class="stage-shell" aria-label="Interactive rotating tumbler and collision stage">
+        <canvas
+          id="stage-canvas"
+          aria-label="Rotating tumbler and collision lab. Click or tap inside the chamber to drop new tumbling shapes, or drag to stir and swirl nearby bodies."
+        ></canvas>
+
+        <aside
+          id="control-drawer"
+          class="control-drawer"
+          data-open="true"
+          aria-label="Simulation controls"
+        >
+          <button
+            type="button"
+            id="drawer-toggle"
+            class="drawer-header"
+            aria-expanded="true"
+            aria-controls="drawer-body"
+          >
+            <span class="drawer-title">
+              <span class="drawer-dot" aria-hidden="true"></span>
+              <span>Controls</span>
+            </span>
+            <svg
+              class="drawer-chevron"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+
+          <div id="drawer-body" class="drawer-body">
+            <div class="control-group">
+              <span class="control-label">Preset</span>
+              <div
+                id="control-presets"
+                class="preset-grid"
+                role="group"
+                aria-label="Chamber preset"
+              ></div>
+            </div>
+
+            <div id="control-speed-group" class="control-group">
+              <label class="control-label" for="control-speed">
+                <span>Drum / Spinner Speed</span>
+                <output id="control-speed-value" for="control-speed">+0.72 rad/s</output>
+              </label>
+              <input
+                id="control-speed"
+                class="control-range"
+                type="range"
+                min="-2.4"
+                max="2.4"
+                step="0.05"
+                value="0.72"
+              />
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="control-restitution">
+                <span>Restitution</span>
+                <output id="control-restitution-value" for="control-restitution">0.36</output>
+              </label>
+              <input
+                id="control-restitution"
+                class="control-range"
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                value="0.36"
+              />
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="control-gravity">
+                <span>Gravity</span>
+                <output id="control-gravity-value" for="control-gravity">9.8 m/s²</output>
+              </label>
+              <input
+                id="control-gravity"
+                class="control-range"
+                type="range"
+                min="0"
+                max="18"
+                step="0.2"
+                value="9.8"
+              />
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Time Scale</span>
+              <div class="segmented" role="group" aria-label="Playback speed">
+                <button type="button" data-rate="1" aria-pressed="true">
+                  1×
+                </button>
+                <button type="button" data-rate="0.25" aria-pressed="false">
+                  0.25×
+                </button>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button type="button" id="control-drop" class="primary-btn">
+                + Drop Batch
+              </button>
+              <button type="button" id="control-reset" class="reset-btn">
+                Reset
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div id="stage-hint" class="stage-hint">
+          Click inside to spawn · Drag to stir &amp; swirl
+        </div>
+      </section>
+
+      <div class="docs">
+        <section class="doc-section">
+          <h2>Overview</h2>
+          <p>
+            This demo exercises dense multi-body contact, rotating containment, elastic restitution, and live interactive impulses through the public <code>@promptctl/candymotion</code> and <code>@promptctl/candymotion/rapier</code> APIs. Four classic rigid-body setups share one timed Rapier assembly: a hollow hexagonal tumbler drum with integrated lifter paddles, counter-rotating twin paddle wheels, a six-column restitution calibration gallery, and a pegged pachinko cascade with spinning star deflectors.
+          </p>
+          <p>
+            Every collision flare on screen is driven directly by Rapier's solved contact manifold: each step reports exact world-space solver contact points and impulse vectors in newton-seconds so visual feedback tracks actual mechanical impact energy.
+          </p>
+        </section>
+
+        <section class="doc-section">
+          <h2>How it works</h2>
+          <div class="cards">
+            <article class="card">
+              <h3>Hollow &amp; Sculpted Plate Colliders</h3>
+              <p>
+                The hexagonal tumbler drum is authored as a single hollow <code>Region</code> with an outer hex contour and an inner contour carrying six inward-protruding lifter vanes. CandyMotion computes exact mass properties and compiles it into a seamless internal-edge-fixed compound collider.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Motorized Pin Rotors</h3>
+              <p>
+                Each rotating drum, paddle wheel, and pachinko deflector is pinned to a fixed sensor hub via a revolute <code>pin</code> edit and driven by an opposing pair of local-frame <code>BodyForce</code> loads. The force couple delivers pure angular torque with zero net linear side-load on the bearing.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Solved Contact-Impulse Flashes</h3>
+              <p>
+                After every 8&nbsp;ms step, <code>AssemblyFrame.contacts</code> yields every <code>solved</code> contact exchange with its impulse vector and world-space <code>solverPoints</code>. Impulses above threshold trigger proportional bloom flashes, directional sparks, and body rim glow.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Calibrated Restitution &amp; Live Stir</h3>
+              <p>
+                In the Restitution Gallery, matching restitution coefficients on each orb and its anodized anvil pad isolate clean geometric bounce decay from <code>e = 0.0</code> to <code>e = 1.0</code>. Dragging across any preset submits radial-swirl <code>BodyImpulse</code> loads directly through <code>captureLoad</code>.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="doc-section">
+          <h2>Things to explore</h2>
+          <ul class="explore-list">
+            <li>
+              <strong>Reverse the tumbler mid-cascade:</strong> Drag <em>Drum / Spinner Speed</em> smoothly through zero into negative <code>rad/s</code> to catch a tumbling avalanche and throw it back up the opposite wall.
+            </li>
+            <li>
+              <strong>Compare bounce decay side-by-side:</strong> Switch to <em>Restitution</em> and watch the peak-height markers trace <code>e = 0.0</code> (dead stop) through <code>e = 1.0</code> (full elastic rebound) simultaneously.
+            </li>
+            <li>
+              <strong>Stir and fling directly on canvas:</strong> Click anywhere inside a chamber to spawn a new polygon, or drag through a settled pile to whip up a live vortex impulse field.
+            </li>
+            <li>
+              <strong>Inspect contact bursts in slow motion:</strong> Toggle <code>0.25×</code> time scale (or press <code>Space</code>) while pumping up <em>Restitution</em> and hitting <em>+ Drop Batch</em> in <em>Twin Spinners</em> or <em>Pachinko</em>.
+            </li>
+          </ul>
+        </section>
+
+        <section class="doc-section">
+          <h2>JavaScript Implementation</h2>
+          <p>
+            Hollow drum geometry, revolute rotor mounting, balanced torque couples, stir impulses, and solved contact telemetry all come from the public <code>@promptctl/candymotion</code> and <code>@promptctl/candymotion/rapier</code> exports.
+          </p>
+          <div class="code-panel">
+            <div class="code-header">
+              <span class="code-lang">TypeScript · Public API</span>
+              <button
+                type="button"
+                id="copy-code"
+                class="copy-btn"
+                data-copied="false"
+              >
+                Copy
+              </button>
+            </div>
+            <pre><code id="implementation-code"><span class="tok-kw">import</span> {
+  Region, createTimedWorld,
+} <span class="tok-kw">from</span> <span class="tok-str">"@promptctl/candymotion"</span>;
+<span class="tok-kw">import</span> {
+  assembly, captureLoad, loadRapier,
+} <span class="tok-kw">from</span> <span class="tok-str">"@promptctl/candymotion/rapier"</span>;
+
+<span class="tok-cm">// 1. Build a timed world with a hollow hexagonal drum + dynamic tumbling shapes</span>
+<span class="tok-kw">const</span> rapier = <span class="tok-kw">await</span> <span class="tok-fn">loadRapier</span>();
+<span class="tok-kw">const</span> world = <span class="tok-fn">createTimedWorld</span>(Symbol(<span class="tok-str">"tumbler-lab"</span>), {
+  unit: <span class="tok-str">"simulation ms"</span>,
+  value: <span class="tok-num">8</span>,
+});
+
+<span class="tok-kw">const</span> drumRegion = <span class="tok-kw">new</span> <span class="tok-fn">Region</span>(frame, [outerHexContour, innerPaddledHole]);
+<span class="tok-kw">const</span> [bodiesState, bodiesPort] = world.<span class="tok-fn">edit</span>((d) =&gt;
+  <span class="tok-fn">assembly</span>(d, rapier, {
+    gravity: { x: <span class="tok-num">0</span>, y: -<span class="tok-num">9.8</span> },
+    solverIterations: <span class="tok-num">12</span>,
+    bodies: [
+      { id: anchorKey, x: <span class="tok-num">0</span>, y: <span class="tok-num">3.25</span>, sensor: <span class="tok-kw">true</span>, shape: { kind: <span class="tok-str">"box"</span>, halfWidth: <span class="tok-num">0.08</span>, halfHeight: <span class="tok-num">0.08</span> }, motion: { kind: <span class="tok-str">"fixed"</span> } },
+      { id: drumKey, x: <span class="tok-num">0</span>, y: <span class="tok-num">3.25</span>, friction: <span class="tok-num">0.72</span>, restitution: <span class="tok-num">0.36</span>, shape: { kind: <span class="tok-str">"plate"</span>, region: drumRegion, metresPerUnit: <span class="tok-num">1</span> }, motion: { kind: <span class="tok-str">"dynamic"</span>, density: <span class="tok-num">110</span> } },
+      ...tumblingShapes,
+    ],
+  }),
+).result;
+
+<span class="tok-cm">// 2. Pin the drum to its fixed sensor hub so it rotates cleanly about (0, 3.25)</span>
+<span class="tok-kw">const</span> initial = world.<span class="tok-fn">read</span>(bodiesState).result;
+<span class="tok-kw">const</span> anchorId = initial.<span class="tok-fn">member</span>(anchorKey)!;
+<span class="tok-kw">const</span> drumId = initial.<span class="tok-fn">member</span>(drumKey)!;
+world.<span class="tok-fn">edit</span>((d) =&gt;
+  d.<span class="tok-fn">set</span>(bodiesState, {
+    kind: <span class="tok-str">"pin"</span>,
+    key: Symbol(<span class="tok-str">"drum-pin"</span>),
+    contacts: <span class="tok-kw">false</span>,
+    a: { frame: { local: anchorId }, x: <span class="tok-num">0</span>, y: <span class="tok-num">0</span> },
+    b: { frame: { local: drumId }, x: <span class="tok-num">0</span>, y: <span class="tok-num">0</span> },
+  }),
+);
+
+<span class="tok-cm">// 3. Drive angular velocity via a balanced pure-torque force couple, then read contacts</span>
+<span class="tok-kw">const</span> pose = world.<span class="tok-fn">read</span>(bodiesState).result.<span class="tok-fn">get</span>(drumId)!;
+<span class="tok-kw">const</span> torque = pose.mass!.inertia * <span class="tok-num">18</span> * (targetSpeed - pose.spin);
+<span class="tok-kw">const</span> force = torque / (<span class="tok-num">2</span> * leverArm);
+<span class="tok-kw">const</span> fx = -Math.<span class="tok-fn">sin</span>(pose.angle) * force;
+<span class="tok-kw">const</span> fy = Math.<span class="tok-fn">cos</span>(pose.angle) * force;
+
+world.<span class="tok-fn">edit</span>((d) =&gt; {
+  d.<span class="tok-fn">submit</span>(bodiesPort, <span class="tok-str">"motor"</span>, { target: { id: drumId, accepts: <span class="tok-str">"N"</span> }, x: { unit: <span class="tok-str">"N"</span>, value: fx }, y: { unit: <span class="tok-str">"N"</span>, value: fy }, at: { frame: { local: drumId }, x: leverArm, y: <span class="tok-num">0</span> } }, captureLoad);
+  d.<span class="tok-fn">submit</span>(bodiesPort, <span class="tok-str">"motor"</span>, { target: { id: drumId, accepts: <span class="tok-str">"N"</span> }, x: { unit: <span class="tok-str">"N"</span>, value: -fx }, y: { unit: <span class="tok-str">"N"</span>, value: -fy }, at: { frame: { local: drumId }, x: -leverArm, y: <span class="tok-num">0</span> } }, captureLoad);
+});
+
+world.time.<span class="tok-fn">advance</span>(<span class="tok-num">1</span>);
+<span class="tok-kw">for</span> (<span class="tok-kw">const</span> hit <span class="tok-kw">of</span> world.<span class="tok-fn">read</span>(bodiesState).result.contacts) {
+  <span class="tok-kw">if</span> (hit.kind === <span class="tok-str">"solved"</span>) {
+    <span class="tok-kw">const</span> impulseNs = Math.<span class="tok-fn">hypot</span>(hit.impulse.x, hit.impulse.y);
+    <span class="tok-kw">const</span> contactAt = hit.patches[<span class="tok-num">0</span>]?.solverPoints[<span class="tok-num">0</span>];
+  }
+}</code></pre>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script type="module" src="./app/main.js"></script>
+  </body>
+</html>
