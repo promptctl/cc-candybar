@@ -4,6 +4,7 @@ import { bindCanvasPointers } from "./canvas-input.js";
 import {
   sandbox,
   scenes,
+  width,
   type Scene,
   type Grip,
   type Point,
@@ -160,10 +161,11 @@ async function start() {
   function kick() {
     advanceTo();
     aim = undefined;
-    const t = shown[0]!;
+    // Unlike pointer picking, an automatic kick aims from the current pose.
+    const t = sim.picture()[0]!;
     strike(
       { id: t.id, offset: { x: 0, y: t.halfHeight * 0.75 } },
-      { x: t.x < 7 ? 2 : -2, y: scene.value === "dominoes" ? 0 : 1 },
+      { x: t.x < width / 2 ? 2 : -2, y: scene.value === "dominoes" ? 0 : 1 },
     );
   }
   play.onclick = toggle;
