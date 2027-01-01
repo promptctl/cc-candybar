@@ -155,9 +155,12 @@ function press(s: ReturnType<typeof slot>) {
   const hit = s.pick();
   const id = pointers.begin(s.view, 1, hit.point);
   check(id, "press captured");
-  return () => {
-    const end = pointers.end(id, "up");
-    return end?.click ? host.pointer(hit.action) : undefined;
+  return {
+    loseCapture: () => pointers.end(id, "capture lost"),
+    up() {
+      const end = pointers.end(id, "up");
+      return end?.click ? host.pointer(hit.action) : undefined;
+    },
   };
 }
 
@@ -181,14 +184,14 @@ check(
   "same key and wording at the same bounds",
 );
 check(
-  held()?.kind === "refused" &&
+  held.up()?.kind === "refused" &&
     !counts.has(1) &&
     !counts.has(201) &&
     !counts.has(101),
   "old press cannot reach either command or the recycled slot",
 );
 check(
-  press(slots[1]!)()?.kind === "completed" && counts.get(201) === 1,
+  press(slots[1]!).up()?.kind === "completed" && counts.get(201) === 1,
   "fresh press",
 );
 check(host.focus(queue[3]!), "surviving focus");
@@ -217,7 +220,7 @@ const pendingPress = press(slots[4]!);
 scroll(100);
 failing = 4;
 const revision = world.revision;
-const viaPointer = pendingPress();
+const viaPointer = pendingPress.up();
 check(
   viaPointer?.kind === "effect failed" &&
     viaPointer.input === "pointer" &&
@@ -238,6 +241,21 @@ check(
   "repainting does not repeat an effect or change the other command",
 );
 failing = undefined;
+
+const interrupted = press(slots[4]!);
+const beforeLoss = world.revision;
+for (const missing of [null, undefined, { ...slots[4]!.pick().action }]) {
+  // @ts-expect-error Neither a missing press nor its copied callback is a pick.
+  check(host.pointer(missing).kind === "invalidated", "missing picked action");
+}
+check(
+  interrupted.loseCapture()?.click === false &&
+    interrupted.up() === undefined &&
+    world.revision === beforeLoss &&
+    counts.get(4) === 2 &&
+    host.presentation(accessible)?.status === viaPointer,
+  "capture loss followed by up leaves the live command and its status alone",
+);
 
 // Swatches have no text or scroll. A press follows the live swatch across reordering.
 const red = install("red", 300),
@@ -267,7 +285,9 @@ check(
   "swatch colors reordered",
 );
 check(
-  redPress()?.kind === "completed" && counts.get(300) === 1 && !counts.has(301),
+  redPress.up()?.kind === "completed" &&
+    counts.get(300) === 1 &&
+    !counts.has(301),
   "surviving swatch follows its admission",
 );
 const replacedPress = press(swatches[1]!);
@@ -281,13 +301,13 @@ check(
   "same red ink on a new admission",
 );
 check(
-  replacedPress()?.kind === "refused" &&
+  replacedPress.up()?.kind === "refused" &&
     !counts.has(302) &&
     counts.get(300) === 1,
   "replaced swatch cancels",
 );
 check(
-  press(swatches[1]!)()?.kind === "completed" && counts.get(302) === 1,
+  press(swatches[1]!).up()?.kind === "completed" && counts.get(302) === 1,
   "new swatch",
 );
 const selectedSwatch = swatches[1]!.pick().action;
@@ -301,7 +321,7 @@ check(
 );
 const pending = press(slots[0]!);
 for (const s of [...slots, ...swatches]) s.dispose();
-check(pending() === undefined, "disposed view ends its held press");
+check(pending.up() === undefined, "disposed view ends its held press");
 for (const ref of [...live]) retire(ref);
 check(
   Number(live.size) === 0 &&

@@ -222,7 +222,7 @@ class CapturedAction<W extends symbol> {
     Object.defineProperty(this, displayedAction, { value: true });
     Object.defineProperty(this, commandAdmission, { value: target });
     Object.defineProperty(this, deliverAction, { value: deliver });
-    this.activate = deliver;
+    this.activate = (world, effect) => deliver(world, effect);
     Object.freeze(this);
   }
 }
@@ -243,6 +243,10 @@ class SelectedAction<W extends symbol> {
 export type DisplayedAction<W extends symbol> = CapturedAction<W>;
 export type PickedAction<W extends symbol> = SelectedAction<W>;
 
+function isObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null;
+}
+
 export function pickedAction<W extends symbol>(
   action: DisplayedAction<W>,
   active: () => boolean,
@@ -253,10 +257,12 @@ export function pickedAction<W extends symbol>(
 }
 
 export function isDisplayedAction(action: unknown): boolean {
+  if (!isObject(action)) return false;
+  const captured = action as Partial<DisplayedAction<symbol>>;
   return (
-    typeof action === "object" &&
-    action !== null &&
-    (action as Partial<DisplayedAction<symbol>>)[displayedAction] === true
+    captured[displayedAction] === true &&
+    isObject(captured[commandAdmission]) &&
+    typeof captured[deliverAction] === "function"
   );
 }
 
@@ -366,10 +372,14 @@ export function actionHost<W extends symbol>(
       return invoke(target, "command");
     },
     pointer(press: PickedAction<W>): Activation {
+      // [LAW:parse-dont-validate] A pick can come from another package copy.
+      // Resolve its status key before allowing any command or effect to run.
+      if (!isObject(press)) return invalidated;
       const target = press[selectedAction];
-      return target
-        ? remember(target, press.activate(world, effect))
-        : invalidated;
+      if (!isObject(target)) return invalidated;
+      const deliver = press.activate;
+      if (typeof deliver !== "function") return invalidated;
+      return remember(target, deliver(world, effect));
     },
     presentation(target: ActionRef<W>) {
       return actionPresentation(world, target, focus, status.get(target));
