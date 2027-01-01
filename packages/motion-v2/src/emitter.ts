@@ -26,12 +26,7 @@ import type { Velocity } from "./placement.js";
 import { ballistic } from "./trajectory.js";
 import { steadyStream, type GrainStream } from "./stream.js";
 import { worldSpray, type Spray } from "./spray.js";
-import {
-  centredSampler,
-  sampleStation,
-  type PathSample,
-  type StationPath,
-} from "./path.js";
+import { centredSampler, type PathSample, type StationPath } from "./path.js";
 import { captureWorldPoint } from "./physical-point.js";
 import {
   checkBirth,
@@ -86,6 +81,10 @@ export interface ShapedEmitter<
     count: number,
     pattern: Spray<"world">,
   ) => Outcome<Lifetime<W> | undefined>;
+}
+
+/** The path command provided by an installed emitter. */
+export interface AlongEmitter<W extends symbol> {
   /** Queue a burst at the centres of equal portions of a world path. */
   readonly along: (
     path: WorldPath | readonly WorldPath[],
@@ -159,39 +158,39 @@ function flightPair<W extends symbol, P extends symbol>(
 
 export function emitter<W extends symbol>(
   world: TimedWorld<W>,
-): Outcome<ShapedStreamingEmitter<W, symbol>>;
+): Outcome<ShapedStreamingEmitter<W, symbol> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: ControlledEmitterOptions,
-): Outcome<ControlledStreamingEmitter<W, P>>;
+): Outcome<ControlledStreamingEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: EmitterOptions,
-): Outcome<ShapedStreamingEmitter<W, P>>;
+): Outcome<ShapedStreamingEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
-): Outcome<ShapedStreamingEmitter<W, P>>;
+): Outcome<ShapedStreamingEmitter<W, P> & AlongEmitter<W>>;
 
 export function emitter<W extends symbol>(
   world: World<W>,
-): Outcome<ShapedEmitter<W, symbol>>;
+): Outcome<ShapedEmitter<W, symbol> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: ControlledEmitterOptions,
-): Outcome<ControlledEmitter<W, P>>;
+): Outcome<ControlledEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: EmitterOptions,
-): Outcome<ShapedEmitter<W, P>>;
+): Outcome<ShapedEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
-): Outcome<ShapedEmitter<W, P>>;
+): Outcome<ShapedEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains?: FlightPopulation<W, P>,
@@ -335,7 +334,7 @@ function bindEmitter<W extends symbol, P extends symbol>(
   launches: Receiving<W, Launch>,
   bursts: Receiving<W, GrainBurst>,
   origin: GrainSource,
-): ShapedEmitter<W, P> {
+): ShapedEmitter<W, P> & AlongEmitter<W> {
   function submit(
     makeBurst: () => GrainBurst,
   ): Outcome<Lifetime<W> | undefined> {
@@ -385,16 +384,16 @@ function bindEmitter<W extends symbol, P extends symbol>(
         const paths: readonly WorldPath[] = Array.isArray(path)
           ? path
           : [path as WorldPath];
-        for (const part of paths)
-          captureWorldPoint(part[sampleStation].at([0n, 1n]).at);
-        const sample = centredSampler<PathSample<"world">>(paths);
+        const sample = centredSampler<PathSample<"world">>(paths, ({ at }) => {
+          captureWorldPoint(at);
+        });
         return captureBurst({
           kind: "burst",
           count,
           sites: (ordinal, total) => ({
             at: captureWorldPoint(sample(ordinal, total).at),
           }),
-          ...(pattern && { spray: worldSpray(pattern) }),
+          ...(pattern === undefined ? {} : { spray: worldSpray(pattern) }),
         });
       });
     },

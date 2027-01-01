@@ -68,8 +68,8 @@ interface Witness {
   readonly settled: boolean;
 }
 export type Witnesses = readonly Witness[];
-// A burst can request many grains at one site. The grid bounds each query
-// to the neighbouring cells, and a blocked batch needs no ordinal loop.
+// The grid bounds each site query to neighbouring cells. A blocked fixed
+// burst needs no ordinal loop; measured paths query each requested site.
 export function discSites(diameter: number) {
   const cells = new Map<
     number,

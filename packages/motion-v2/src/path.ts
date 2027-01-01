@@ -47,6 +47,7 @@ export interface StationPath<S, K extends PathKind = PathKind> {
 // enter the station grid; an exact join belongs to the outgoing path.
 export function centredSampler<S>(
   paths: ReadonlyArray<StationPath<S, "open">>,
+  validate?: (sample: S) => void,
 ) {
   let extent: Ratio = [0n, 1n];
   const spans: Array<{
@@ -56,11 +57,14 @@ export function centredSampler<S>(
   }> = [];
   for (const path of paths) {
     const sampler = path[sampleStation];
-    if (!sampler || sampler.kind !== "open" || sampler.extent[0] <= 0n)
+    if (!sampler) throw RangeError("expected a nonempty open path");
+    const { kind, extent: length, at } = sampler;
+    if (kind !== "open" || length[0] <= 0n)
       throw RangeError("expected a nonempty open path");
+    validate?.(at(zero));
     const start = extent;
-    extent = addRatios(start, sampler.extent);
-    spans.push({ start, end: extent, at: sampler.at });
+    extent = addRatios(start, length);
+    spans.push({ start, end: extent, at });
   }
   if (!spans.length) throw RangeError("expected at least one path");
   return (ordinal: number, count: number) => {
@@ -89,17 +93,21 @@ export function centredSampler<S>(
 
 /** Sample the centres of equal length portions of ordered open paths. Gaps
  * between paths contribute no length; an exact join uses the outgoing path. */
-export function centredSites<S>(
-  paths: ReadonlyArray<StationPath<S, "open">>,
+export function centredSites<
+  const P extends ReadonlyArray<StationPath<unknown, "open">>,
+>(
+  paths: P,
   count: number,
-): Iterable<S> {
+): Iterable<ReturnType<P[number][typeof sampleStation]["at"]>> {
   if (!Number.isSafeInteger(count) || count < 0)
     throw RangeError("expected a nonnegative whole site count");
   const sample = centredSampler(paths);
   return Object.freeze({
     *[Symbol.iterator]() {
       for (let ordinal = 0; ordinal < count; ordinal++)
-        yield sample(ordinal, count);
+        yield sample(ordinal, count) as ReturnType<
+          P[number][typeof sampleStation]["at"]
+        >;
     },
   });
 }

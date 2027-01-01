@@ -23,7 +23,7 @@ const {
   separating,
   captureLoad,
 } = /** @type {typeof import("../src/rapier.js")} */ (
-  /** @type {unknown} */ (await import("@promptctl/candymotion/rapier"))
+  await import("@promptctl/candymotion/rapier")
 );
 
 /** @template {string} U @param {U} unit @param {number} value */
@@ -132,6 +132,33 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
     carrier: present(frame().get(id)),
   };
   const keys = division.seams.map(({ key }) => key);
+  /** @param {typeof motion.carrier} pose @param {number} mode */
+  const broken = (pose, mode) => {
+    const mass = present(pose.mass);
+    if (mode === 0)
+      return {
+        ...pose,
+        vx: /** @type {number} */ (/** @type {unknown} */ (undefined)),
+      };
+    if (mode === 1) return { ...pose, vy: Infinity };
+    if (mode === 2) return { ...pose, spin: NaN };
+    return {
+      ...pose,
+      spin: Number.MAX_VALUE,
+      mass: { ...mass, centre: { ...mass.centre, x: 4 } },
+    };
+  };
+  for (const mode of [0, 1, 2, 3])
+    assert.throws(
+      () =>
+        Array.from(
+          fractureSites(split, 1, 4, {
+            kind: "shared",
+            carrier: broken(motion.carrier, mode),
+          }),
+        ),
+      RangeError,
+    );
   assert.deepEqual(
     Array.from(fractureSites(split, 1, 4, motion, keys.toReversed())),
     shared,
@@ -145,6 +172,18 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
       fractureSites(split, 1, 4, motion, [present(keys[0]), present(keys[0])]),
     RangeError,
   );
+  for (const bad of [false, null, 0])
+    assert.throws(
+      () =>
+        fractureSites(
+          split,
+          1,
+          4,
+          motion,
+          /** @type {readonly symbol[]} */ (/** @type {unknown} */ (bad)),
+        ),
+      RangeError,
+    );
   assert.equal(shared.length, 4);
   for (const [i, y] of [0.1875, 0.5625, 1.4375, 1.8125].entries()) {
     const site = present(shared[i]);
@@ -171,6 +210,102 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
   take(w.edit((d) => d.submit(loads, "split", separating(split), captureLoad)));
   take(w.time.advance(1));
   const sideFrame = frame();
+  for (const mode of [0, 1, 2, 3])
+    for (const side of ["a", "b"]) {
+      const badFrame = {
+        member: sideFrame.member,
+        get(/** @type {symbol} */ id) {
+          const pose = sideFrame.get(id);
+          return pose && broken(pose, mode);
+        },
+      };
+      assert.throws(
+        () =>
+          Array.from(
+            fractureSites(split, 1, 4, {
+              kind: "sides",
+              side: /** @type {"a" | "b"} */ (side),
+              frame: badFrame,
+            }),
+          ),
+        RangeError,
+      );
+    }
+  const minimal = {
+    member: sideFrame.member,
+    get(/** @type {symbol} */ id) {
+      const pose = present(sideFrame.get(id));
+      const { x, y, angle, vx, vy, spin, mass } = pose;
+      const centre =
+        mass &&
+        Object.defineProperties(
+          { centre: mass.centre },
+          {
+            mass: {
+              get() {
+                throw Error("unused mass");
+              },
+            },
+            inertia: {
+              get() {
+                throw Error("unused inertia");
+              },
+            },
+          },
+        );
+      return Object.defineProperty(
+        { id: pose.id, x, y, angle, vx, vy, spin, mass: centre },
+        "sleeping",
+        {
+          get() {
+            throw Error("unused sleep state");
+          },
+        },
+      );
+    },
+  };
+  for (const side of ["a", "b"]) {
+    const expected = Array.from(
+      fractureSites(split, 1, 4, {
+        kind: "sides",
+        side: /** @type {"a" | "b"} */ (side),
+        frame: sideFrame,
+      }),
+    );
+    assert.deepEqual(
+      Array.from(
+        fractureSites(split, 1, 4, {
+          kind: "sides",
+          side: /** @type {"a" | "b"} */ (side),
+          frame: minimal,
+        }),
+      ),
+      expected,
+    );
+    const seam = present(division.seams[0]);
+    const other = present(
+      sideFrame.member(split.key(seam[side === "a" ? "b" : "a"])),
+    );
+    assert.throws(
+      () =>
+        fractureSites(split, 1, 4, {
+          kind: "sides",
+          side: /** @type {"a" | "b"} */ (side),
+          frame: { member: sideFrame.member, get: () => sideFrame.get(other) },
+        }),
+      RangeError,
+    );
+    let frames = 0;
+    const borrowed = fractureSites(split, 1, 4, {
+      kind: "sides",
+      side: /** @type {"a" | "b"} */ (side),
+      get frame() {
+        return ++frames === 1 ? sideFrame : opened;
+      },
+    });
+    assert.equal(frames, 1);
+    assert.deepEqual(Array.from(borrowed), expected);
+  }
   const a = Array.from(
     fractureSites(split, 1, 4, { kind: "sides", side: "a", frame: sideFrame }),
   );
@@ -251,6 +386,17 @@ test("one world burst spans disconnected authored paths without placing in the g
   );
   // @ts-expect-error Material coordinates need a body pose.
   assert.equal(source.along(local, 1).accepted, false);
+  for (const bad of [false, null, 0])
+    assert.equal(
+      source.along(
+        lines,
+        4,
+        /** @type {import("../src/index.js").Spray<"world">} */ (
+          /** @type {unknown} */ (bad)
+        ),
+      ).accepted,
+      false,
+    );
   take(source.along(lines, 4));
   lines.reverse();
   take(w.time.advance(1));
@@ -260,6 +406,70 @@ test("one world burst spans disconnected authored paths without placing in the g
     [0.5, 3.5, 4.5, 5.5],
   );
   take(w.dispose());
+});
+
+test("path admission captures each supplied path once before queuing", () => {
+  for (const paired of [false, true])
+    for (const limit of [0, 4]) {
+      const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+      const pair =
+        paired &&
+        take(
+          discFlights(
+            w,
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { radius: q("m", 0.125), restitution: 1 },
+          ),
+        );
+      const flight = pair
+        ? pair.first
+        : take(
+            w.edit((d) =>
+              acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+            ),
+          );
+      const source = take(
+        emitter(w, flight, { lifetime: q("simulation ms", 125), limit }),
+      );
+      const a = path("world", point(0), point(1));
+      const b = path("world", point(3), point(6));
+      let reads = 0;
+      const supplied = [a, b];
+      Object.defineProperty(supplied, 1, {
+        get() {
+          if (++reads > 1) throw Error("path read twice");
+          return b;
+        },
+      });
+      take(source.along(supplied, 4));
+      assert.equal(reads, 1);
+      const invalid = [
+        a,
+        /** @type {typeof b} */ (
+          /** @type {unknown} */ (
+            polyline(
+              stock,
+              [
+                { id: Symbol(), at: mark(3, 0) },
+                { id: Symbol(), at: mark(6, 0) },
+              ],
+              1,
+            )
+          )
+        ),
+      ];
+      assert.equal(source.along(invalid, 4).accepted, false);
+      take(w.time.advance(1));
+      const frame = take(w.read(flight[0]));
+      const xs = [0, 1, 2, 3].flatMap((n) => {
+        const id = frame.member(n);
+        return id ? [present(frame.get(id)).x] : [];
+      });
+      assert.deepEqual(xs, limit ? [0.5, 3.5, 4.5, 5.5] : []);
+      assert.equal(take(source.read()).unserved, limit ? 0n : 4n);
+      take(w.dispose());
+    }
 });
 
 test("path bursts keep ordinals through occupied sites and capacity in either flight", () => {

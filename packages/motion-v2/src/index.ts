@@ -76,6 +76,7 @@ export {
   emitter,
   type Emitter,
   type ShapedEmitter,
+  type AlongEmitter,
   type ShapedStreamingEmitter,
   type StreamingEmitter,
   type FlightPopulation,

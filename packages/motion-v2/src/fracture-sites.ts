@@ -1,19 +1,22 @@
-import { bodyPointVelocity } from "./body-mass.js";
+import { bodyPointVelocity, type CentredMotion } from "./body-mass.js";
 import { type Point } from "./description.js";
 import { centredSampler, polyline, type PathSample } from "./path.js";
 import { plateFrame, worldPoint, type Velocity } from "./placement.js";
 import { capturePhysicalPoint } from "./physical-point.js";
-import type { AssemblyFrame, Pose } from "./rigid.js";
+import type { AssemblyFrame } from "./rigid.js";
 import { Separation } from "./separation.js";
 
 /** Shared motion is the solved carrier at handoff. Independently moving
  * surfaces require a side and the frame containing the successors. */
 export type FractureMotion =
-  | { readonly kind: "shared"; readonly carrier: Pose }
+  | { readonly kind: "shared"; readonly carrier: CentredMotion }
   | {
       readonly kind: "sides";
       readonly side: "a" | "b";
-      readonly frame: Pick<AssemblyFrame, "member" | "get">;
+      readonly frame: {
+        readonly member: AssemblyFrame["member"];
+        readonly get: (id: symbol) => CentredMotion | undefined;
+      };
     };
 
 export interface FractureSite {
@@ -21,8 +24,17 @@ export interface FractureSite {
   readonly velocity: Velocity;
 }
 
-function capturePose(pose: Pose): Pose {
-  const { id, x, y, angle, vx, vy, spin, sleeping, mass } = pose;
+function capturePose(pose: CentredMotion): CentredMotion {
+  const { id, x, y, angle, vx, vy, spin, mass } = pose;
+  if (
+    typeof id !== "symbol" ||
+    ![x, y, angle, vx, vy, spin].every(Number.isFinite)
+  )
+    throw RangeError("expected finite fracture motion");
+  const centre =
+    mass === undefined ? undefined : capturePhysicalPoint(mass.centre);
+  if (centre && centre.frame.local !== id)
+    throw RangeError("expected a mass centre on the fracture body");
   return Object.freeze({
     id,
     x,
@@ -31,14 +43,7 @@ function capturePose(pose: Pose): Pose {
     vx,
     vy,
     spin,
-    sleeping,
-    mass:
-      mass &&
-      Object.freeze({
-        mass: mass.mass,
-        inertia: mass.inertia,
-        centre: capturePhysicalPoint(mass.centre),
-      }),
+    mass: centre && Object.freeze({ centre }),
   });
 }
 
@@ -53,7 +58,9 @@ export function fractureSampler<S extends symbol>(
   Separation.require(split);
   const { division } = split;
   const source = division.source;
-  const selectedKeys = keys && new Set(keys);
+  if (keys !== undefined && !Array.isArray(keys))
+    throw RangeError("expected distinct seams of this fracture");
+  const selectedKeys = keys === undefined ? undefined : new Set(keys);
   if (selectedKeys) {
     const available = new Set(division.seams.map(({ key }) => key));
     if (
@@ -78,23 +85,30 @@ export function fractureSampler<S extends symbol>(
   const sample = centredSampler<PathSample<S>>(paths);
   const seams = new Map(chosen.map((seam) => [seam.key, seam]));
   const pieces = new Map(division.parts.map((part) => [part.id, part.region]));
-  const side = motion.kind === "sides" ? motion.side : undefined;
-  if (motion.kind === "sides" && side !== "a" && side !== "b")
+  const kind = motion.kind;
+  const sides =
+    kind === "sides" ? { side: motion.side, frame: motion.frame } : undefined;
+  const side = sides?.side;
+  if (sides && side !== "a" && side !== "b")
     throw RangeError("expected a selected fracture side");
-  const shared =
-    motion.kind === "shared" ? capturePose(motion.carrier) : undefined;
+  const shared = kind === "shared" ? capturePose(motion.carrier) : undefined;
   if (shared && shared.id !== split.carrier)
     throw RangeError("expected the solved carrier of this fracture");
-  const selected = new Map<symbol, { pose: Pose; region: typeof source }>();
-  if (motion.kind === "sides") {
+  const selected = new Map<
+    symbol,
+    { pose: CentredMotion; region: typeof source }
+  >();
+  if (sides) {
     for (const seam of chosen) {
       const part = seam[side!];
       if (selected.has(part)) continue;
-      const id = motion.frame.member(split.key(part));
-      const pose = id && motion.frame.get(id);
+      const id = sides.frame.member(split.key(part));
+      const pose = id && sides.frame.get(id);
       const region = pieces.get(part);
-      if (!pose || !region) throw RangeError("expected a live fracture side");
-      selected.set(part, { pose: capturePose(pose), region });
+      const captured = pose && capturePose(pose);
+      if (!captured || captured.id !== id || !region)
+        throw RangeError("expected the live fracture side");
+      selected.set(part, { pose: captured, region });
     }
   } else if (!shared) throw RangeError("expected the shared carrier motion");
   const sharedFrame = shared && plateFrame(source, metresPerUnit);
@@ -114,9 +128,12 @@ export function fractureSampler<S extends symbol>(
     const local = frame.on(pose.id, at);
     const world = worldPoint(pose, local);
     Object.freeze(world);
+    const velocity = bodyPointVelocity(pose, local);
+    if (![velocity.xPerSecond, velocity.yPerSecond].every(Number.isFinite))
+      throw RangeError("unrepresentable fracture velocity");
     return Object.freeze({
       at: world,
-      velocity: Object.freeze(bodyPointVelocity(pose, local)),
+      velocity: Object.freeze(velocity),
     });
   };
 }

@@ -658,8 +658,8 @@ interface Inputs {
   readonly reservations?: ReadonlyMap<BurstArrival, BurstReservation>;
 }
 
-// Reserve once against the same ledger that will publish the births and
-// expirations. A disc burst has one site for all of its ordinals.
+// Reserve against the ledger that will publish the births and expirations.
+// A fixed site admits at most one disc; a path keeps each admitted ordinal.
 function reserveBurst(
   lives: Pick<ReturnType<typeof editLives<symbol>>, "capacity" | "accept">,
   sites: ReturnType<typeof discSites> | undefined,
@@ -2111,7 +2111,7 @@ function installDiscFlights<
         pairedNeeds(an.frame, bn.frame);
         const p = contact.policy;
         // Reserve sites in inbox order after both stores have expired and
-        // admitted numbered births. Each burst uses one site for all ordinals.
+        // admitted numbered births. Share occupancy across both populations.
         const reservations = new Map<BurstArrival, BurstReservation>();
         const sites =
           p && additions?.bursts.length ? discSites(2 * p.radius) : undefined;
