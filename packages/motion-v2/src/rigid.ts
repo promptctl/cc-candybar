@@ -217,7 +217,6 @@ const plateOf = Symbol("carrier material");
 const receptionBody = Symbol("reception body");
 const requireUnattached = Symbol.for("@promptctl/candymotion/unattached-body");
 const received = Symbol("reception result");
-const directLoads = Symbol.for("@promptctl/candymotion/direct-assembly-loads");
 const loadView = Symbol.for("@promptctl/candymotion/assembly-load-view");
 interface ReceptionBody {
   readonly handle: number;
@@ -228,7 +227,6 @@ interface Received {
   readonly result: ReceptionResult;
 }
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
-  readonly [directLoads]: boolean;
   readonly [plateOf]: (id: BodyId) => Plate | undefined;
   readonly [receptionBody]: (id: BodyId) => ReceptionBody | undefined;
   readonly [requireUnattached]: (id: BodyId) => void;
@@ -247,14 +245,10 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
 
 // [LAW:single-enforcer] The load view and the direct inbox are distinct
 // capabilities even when reception and stock share the same native owner.
-export function assemblyLoadPort(
-  current: AssemblyFrame,
-  port: Lifetime<symbol>,
-) {
+export function assemblyLoadPort(port: Lifetime<symbol>) {
   const route = inputRoute(port);
-  return route
-    ? route.kind === "external" && route.purpose === loadView
-    : current[directLoads];
+  // The receiver checks whether its own raw inbox accepts submissions.
+  return !route || (route.kind === "external" && route.purpose === loadView);
 }
 
 interface Configuration {
@@ -286,11 +280,9 @@ function frame(
     reception,
     stock,
   }: Observation = {},
-  direct = true,
 ) {
   const { moving, still, bodies, links } = state;
   const value: AssemblyFrame = Object.freeze({
-    [directLoads]: direct,
     member: bodies.member,
     [plateOf]: bodies.plate,
     [receptionBody]: (id: BodyId) => {
@@ -488,10 +480,9 @@ function own(
   rapier: Pick<Native, "World">,
   branch: Branch,
   initialize: Initialization,
-  direct = true,
 ) {
   try {
-    const current = frame(initialize(mutations(branch)), {}, direct);
+    const current = frame(initialize(mutations(branch)));
     return {
       current,
       simulation: recoverable(rapier.World, branch, integrate),
@@ -507,19 +498,13 @@ function create(
   rapier: Native,
   { x, y }: Scene["gravity"],
   configure: (draft: ReturnType<typeof populate>, world: R.World) => void,
-  direct = true,
 ) {
   const world = new rapier.World({ x: finite(x), y: finite(y) });
-  return own(
-    rapier,
-    { world },
-    (changes) => {
-      const draft = populate(rapier, changes);
-      configure(draft, world);
-      return draft.current;
-    },
-    direct,
-  );
+  return own(rapier, { world }, (changes) => {
+    const draft = populate(rapier, changes);
+    configure(draft, world);
+    return draft.current;
+  });
 }
 type ContactMaterial = Pick<Plate, "sensor" | "restitution" | "friction">;
 function configured(
@@ -1232,12 +1217,7 @@ function participant<Kick extends AssemblyCommand>(
               },
             };
           }
-          const updated = own(
-            rapier,
-            base.simulation.copy(),
-            change,
-            !acceptsReception,
-          );
+          const updated = own(rapier, base.simulation.copy(), change);
           return {
             read: () => updated.current.value,
             publish() {
@@ -1352,18 +1332,14 @@ function participant<Kick extends AssemblyCommand>(
       if (outcome.kind === "lost state") return outcome;
       const { configuration, contacts, impacts, reception, stock } =
         outcome.reading;
-      const proposed = frame(
-        configuration,
-        {
-          contacts,
-          impacts,
-          participants: active.bodies,
-          applied: input?.applied,
-          reception,
-          stock,
-        },
-        !acceptsReception,
-      );
+      const proposed = frame(configuration, {
+        contacts,
+        impacts,
+        participants: active.bodies,
+        applied: input?.applied,
+        reception,
+        stock,
+      });
       return {
         next: prior,
         output: [
@@ -1419,24 +1395,19 @@ function admittedAssembly<W extends symbol, Kick extends AssemblyCommand>(
   );
   const state = draft.admit(() =>
     install(
-      create(
-        rapier,
-        scene.gravity,
-        (draft, world) => {
-          const iterations = scene.solverIterations;
-          if (iterations !== undefined) {
-            if (
-              !Number.isInteger(iterations) ||
-              iterations < 1 ||
-              iterations > 0xffffffff
-            )
-              throw RangeError("invalid iteration count");
-            world.numSolverIterations = iterations;
-          }
-          for (const body of scene.bodies) insert(rapier, draft, body);
-        },
-        !acceptsReception,
-      ),
+      create(rapier, scene.gravity, (draft, world) => {
+        const iterations = scene.solverIterations;
+        if (iterations !== undefined) {
+          if (
+            !Number.isInteger(iterations) ||
+            iterations < 1 ||
+            iterations > 0xffffffff
+          )
+            throw RangeError("invalid iteration count");
+          world.numSolverIterations = iterations;
+        }
+        for (const body of scene.bodies) insert(rapier, draft, body);
+      }),
     ),
   );
   const bodies = whole(state, (a, b) => a.get === b.get, {
