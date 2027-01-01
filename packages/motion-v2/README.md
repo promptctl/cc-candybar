@@ -51,8 +51,11 @@ with cohesive visual polish rather than bare debug wireframes):
   controls, and below-the-fold **How it works** notes plus copyable public-API
   code using only `@promptctl/candymotion` (and optional
   `@promptctl/candymotion/rapier`).
-- Name demos for what the visitor plays with, never by internal tranche numbers,
-  ticket IDs, or fictional station lore. Keep fault injection, replay
+- Name and organize demos strictly by what the visitor plays with — never expose
+  internal "tranche" labels (`Tranche 1..N`), internal codenames (Signal
+  Foundry, Lantern Relay, Glasswing), ticket IDs, or fictional station lore as
+  public demo categories, titles, or UX concepts (a tranche is only an internal
+  engineering batch and is not needed publicly). Keep fault injection, replay
   comparisons, work counters, and conformance checks strictly inside separate
   test suites.
 
