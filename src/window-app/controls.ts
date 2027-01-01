@@ -330,12 +330,30 @@ export function controls(
     turn?.stop();
     turn?.replacement?.discard();
   }
+  function prepareFit(turn: FitTurn) {
+    turn.resize?.prepare?.();
+    for (const refresh of turn.observations) refresh();
+  }
+  // A synchronous handoff can replace the world's selection and discard
+  // its queued input. Keep the geometry and release the superseded view
+  // before admitting that fit.
+  function takeFit() {
+    const turn = fitTurn;
+    if (!turn) return;
+    cancelFit();
+    applyingFit = true;
+    try {
+      prepareFit(turn);
+    } finally {
+      applyingFit = false;
+    }
+  }
   function nextFit() {
     if (
       applyingFit ||
       suspended ||
       !nodes.size ||
-      transitionView ||
+      (transitionView && currentEffect?.layout === "startup") ||
       world.presentation.get().state !== "current"
     )
       return;
@@ -348,8 +366,7 @@ export function controls(
         const replacement = turn.replacement;
         let drawing = false;
         try {
-          turn.resize?.prepare?.();
-          for (const refresh of turn.observations) refresh();
+          prepareFit(turn);
           // A replacement may be obsolete by the time its turn arrives.
           // The pending geometry still belongs to the retained view.
           drawing = true;
@@ -394,6 +411,7 @@ export function controls(
   }
   function commit() {
     if (suspended) return;
+    takeFit();
     if (currentEffect?.layout && transitionView && !transitionView.holding) {
       if (transitionView.present(artwork)) {
         waiting = false;
@@ -469,6 +487,7 @@ export function controls(
       playbackMode: "prepare" | "play" = "play",
       describe?: DescribeControl,
     ) {
+      takeFit();
       const segments = new Map<string, Segment>();
       blinking.clear();
       const start = effect !== currentEffect;

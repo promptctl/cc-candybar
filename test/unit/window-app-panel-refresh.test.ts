@@ -92,6 +92,30 @@ test("an invalidated queued view lets the display turn fit the retained view", a
   expect(state.displayed.at).toBe(2);
 });
 
+test("replacing a fit can discard its queued view while the panel remains live", async () => {
+  const discard = Promise.withResolvers<() => void>();
+  const draw = Promise.withResolvers<() => boolean>();
+  let first = true;
+  const { state, refresh, reveal } = panel((paint, release) => {
+    if (first) discard.resolve(release);
+    else draw.resolve(paint);
+    first = false;
+    return () => {};
+  });
+  await reveal();
+  refresh.owe();
+  const pending = refresh.current();
+  const release = await discard.promise;
+  release();
+
+  const paint = await draw.promise;
+  expect(state.releases).toEqual([1]);
+  expect(state.displayed.at).toBe(0);
+  expect(paint()).toBe(true);
+  await pending;
+  expect(state.displayed.at).toBe(1);
+});
+
 test("hiding a panel retires its waiting view without requiring another drawing frame", async () => {
   const waiting = Promise.withResolvers<void>();
   let cancelled = false;
