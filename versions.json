@@ -4,15 +4,22 @@
     {
       "version": "pr-1473",
       "ref": "refs/pull/1473/merge",
-      "sha": "3b8cd532bdd2d08dccd696c14a046a198af6c090",
-      "timestamp": "2027-01-01T17:44:00.642Z",
+      "sha": "75df739b27c2af8bd7d078eb630d76b636d03cd2",
+      "timestamp": "2027-01-01T17:47:30.515Z",
       "commits": [
         {
-          "sha": "3b8cd532bdd2d08dccd696c14a046a198af6c090",
+          "sha": "75df739b27c2af8bd7d078eb630d76b636d03cd2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T17:39:19Z",
-          "message": "Merge 75ac7fcacb3abf3dbfbcd00e12fd5e46d45bdac2 into c4f10d1ca92f6f26ce6bb8efeefbad5d5ae39db4\n"
+          "timestamp": "2027-01-01T17:44:11Z",
+          "message": "Merge be227197b2d9de44f48e775bb244f2f7d495921e into c4f10d1ca92f6f26ce6bb8efeefbad5d5ae39db4\n"
+        },
+        {
+          "sha": "be227197b2d9de44f48e775bb244f2f7d495921e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T10:44:00-07:00",
+          "message": "Inspect joint declarations only on paired transfer routes\n"
         },
         {
           "sha": "75ac7fcacb3abf3dbfbcd00e12fd5e46d45bdac2",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:11:22-07:00",
           "message": "fix(motion): carry rim incidence through fracture partitions\n"
-        },
-        {
-          "sha": "05044ab0d04dc1c19383708b5d1114238c81ba70",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:06:04-07:00",
-          "message": "test(motion): challenge fracture ownership and ray providers\n"
         }
       ]
     },
