@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f5f65cb259dfc1455fdf61a98e63f35f28c67315",
+      "timestamp": "2027-01-01T14:24:39.981Z",
+      "commits": [
+        {
+          "sha": "f5f65cb259dfc1455fdf61a98e63f35f28c67315",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T14:18:05Z",
+          "message": "chore(release): set `package.json` to 1.456.2\n\n## [1.456.2](https://github.com/promptctl/cc-candybar/compare/v1.456.1...v1.456.2) (2027-01-01)\n\n### Bug Fixes\n\n* **motion-v2:** restore the playground canvas and measure all artwork colors ([#1465](https://github.com/promptctl/cc-candybar/issues/1465)) ([ab51e64](https://github.com/promptctl/cc-candybar/commit/ab51e64fe53d0df88e2e704e4561d1ace607a4ee))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1469",
       "ref": "refs/pull/1469/merge",
       "sha": "ebf6ba95dafa85f35c426f446db2864601f59794",
@@ -722,21 +737,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
-      "timestamp": "2027-01-01T14:11:01.677Z",
-      "commits": [
-        {
-          "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T07:06:02-07:00",
-          "message": "fix(motion-v2): restore the playground canvas and measure all artwork colors (#1465)\n\n* Measure all visible color channels in Foundry captures\n\n* Document native artwork color controls\n\n* Record second Foundry capture consistency pass\n\n* Check the second cropped artwork row\n\n* fix(motion): restore the public playground canvas\n\n* Keep canvas shortcuts inactive while the playground is lost\n\n* Wait for installed browser checks to report their result\n\n* Repaint the held playground scene and check the first resumed frame"
         }
       ]
     },
