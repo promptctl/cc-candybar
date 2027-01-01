@@ -200,3 +200,68 @@ window.cancelAnimationFrame = id => clearTimeout(id);
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("playground controls take effect at input time between frames", {
+  skip: chrome ? false : "Chrome is unavailable",
+}, () => {
+  const here = fileURLToPath(new URL(".", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "playground-"));
+  try {
+    buildSync({
+      entryPoints: [join(here, "build", "playground.js")],
+      bundle: true, format: "iife", outfile: join(dir, "app.js"),
+    });
+    const page = join(dir, "index.html");
+    const html = readFileSync(join(here, "view", "index.html"), "utf8")
+      .replace('<script type="module" src="./app/playground.js"></script>', `
+<pre id="result">pending</pre>
+<script>
+  let now = 0;
+  performance.now = () => now;
+  // No animation frame may arrive during this sequence.
+  window.requestAnimationFrame = () => 1;
+  const controls = document.querySelector("fieldset");
+  const ready = new MutationObserver(() => {
+    if (controls.disabled) return;
+    ready.disconnect();
+    const press = id => document.getElementById(id).click();
+    const picture = () => document.querySelector("canvas").toDataURL();
+    if (document.querySelector("#play span").textContent === "Play") press("play");
+    now = 80;
+    const speed = document.getElementById("rate");
+    speed.value = "0.25";
+    speed.dispatchEvent(new Event("input"));
+    now = 160;
+    press("play");
+    const mixed = picture();
+    press("reset");
+    const start = picture();
+    for (let i = 0; i < 10; ++i) press("step");
+    const expected = picture();
+    press("kick");
+    const kicked = picture();
+    press("reset");
+    now = 1000;
+    press("play");
+    now = 1100;
+    press("kick");
+    now = 1110;
+    press("play");
+    document.getElementById("result").textContent =
+      start === expected ? "no steps" :
+      mixed !== expected ? "rate or pause lost time" :
+      kicked !== picture() ? "kick applied retroactively" : "passed";
+  });
+  ready.observe(controls, { attributes: true });
+</script><script src="./app.js"></script>`);
+    writeFileSync(page, html);
+    const output = execFileSync(chrome, [
+      "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
+      "--no-default-browser-check", "--user-data-dir=" + join(dir, "profile"),
+      "--virtual-time-budget=3000", "--dump-dom", pathToFileURL(page).href,
+    ], { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
+    assert.equal(output.match(/<pre id="result">([^<]*)<\/pre>/)?.[1], "passed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

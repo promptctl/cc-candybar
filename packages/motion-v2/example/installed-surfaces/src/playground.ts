@@ -82,16 +82,20 @@ async function start() {
       next = requestAnimationFrame(frame);
     }
   }
+  // [LAW:no-ambient-temporal-coupling] A control may arrive between paints.
+  // Finish the preceding span with its original inputs before changing them.
+  function advanceTo(now = performance.now()) {
+    if (clock === undefined || now <= clock) return false;
+    const advanced = sim.elapse(now - clock);
+    clock = now;
+    return advanced;
+  }
   function frame(now: number) {
     next = undefined;
     try {
-      if (now > clock!) {
-        const advanced = sim.elapse(now - clock!);
-        clock = now;
-        if (advanced) {
-          shown = sim.picture();
-          paint();
-        }
+      if (advanceTo(now)) {
+        shown = sim.picture();
+        paint();
       }
       schedule();
     } catch (e) {
@@ -125,13 +129,19 @@ async function start() {
   scene.onchange = preset;
   gravity.onChange(restart);
   bounce.onChange(restart);
-  rate.onInput(() => sim.rate(rate.value));
+  rate.onInput(() => {
+    const advanced = advanceTo();
+    sim.rate(rate.value);
+    if (advanced) update();
+  });
   vectors.onchange = paint;
   function toggle() {
+    advanceTo();
     paused = !paused;
     update();
   }
   function step() {
+    advanceTo();
     aim = undefined;
     paused = true;
     sim.step();
@@ -148,6 +158,7 @@ async function start() {
     update();
   }
   function kick() {
+    advanceTo();
     aim = undefined;
     const t = shown[0]!;
     strike(
@@ -178,6 +189,7 @@ async function start() {
       const from = view.point(event);
       const grip = pick(shown, from);
       if (!grip) return false;
+      advanceTo();
       aim = { pointer: event.pointerId, grip, from, to: from };
       stop();
       paint();
@@ -208,7 +220,11 @@ async function start() {
     paint();
     schedule();
   }).observe(canvas);
-  document.addEventListener("visibilitychange", schedule);
+  document.addEventListener("visibilitychange", () => {
+    advanceTo();
+    aim = undefined;
+    update();
+  });
   update();
   loading.hidden = true;
   document.querySelector("fieldset")!.disabled = false;
