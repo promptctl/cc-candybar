@@ -10,6 +10,7 @@ import {
   type GrainRows,
   type Point,
   type Spray,
+  type StreamingEmitter,
   type Velocity,
 } from "@promptctl/candymotion";
 import { addressed } from "./grain-rows.js";
@@ -231,6 +232,12 @@ for (const reverse of [false, true]) {
     grains: sparks.grains,
     emit: (at, count, velocity?: Velocity) => sparks.emit(at, count, velocity),
   };
+  const oldStream: StreamingEmitter<symbol, symbol> = {
+    ...old,
+    stream: (at, rate) => sparks.stream(at, rate),
+  };
+  const stopped = result(oldStream.stream(point(0, 0), rate(0)));
+  result(stopped.stop());
   result(old.emit(point(1, 2), 1, twoLaunches));
   const extraMetadata = {
     ...twoLaunches,

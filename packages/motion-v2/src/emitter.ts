@@ -64,7 +64,7 @@ export interface ShapedEmitter<
 export interface StreamingEmitter<
   W extends symbol,
   P extends symbol,
-> extends ShapedEmitter<W, P> {
+> extends Emitter<W, P> {
   /** Start an independent stream on the simulation clock. */
   readonly stream: (
     at: Point<"world">,
@@ -73,13 +73,16 @@ export interface StreamingEmitter<
   ) => Outcome<GrainStream>;
 }
 
+export interface ShapedStreamingEmitter<W extends symbol, P extends symbol>
+  extends StreamingEmitter<W, P>, ShapedEmitter<W, P> {}
+
 export function emitter<W extends symbol>(
   world: TimedWorld<W>,
-): Outcome<StreamingEmitter<W, symbol>>;
+): Outcome<ShapedStreamingEmitter<W, symbol>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
-): Outcome<StreamingEmitter<W, P>>;
+): Outcome<ShapedStreamingEmitter<W, P>>;
 
 export function emitter<W extends symbol>(
   world: World<W>,

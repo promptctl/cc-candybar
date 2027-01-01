@@ -56,6 +56,7 @@ export {
   emitter,
   type Emitter,
   type ShapedEmitter,
+  type ShapedStreamingEmitter,
   type StreamingEmitter,
   type FlightPopulation,
 } from "./emitter.js";
