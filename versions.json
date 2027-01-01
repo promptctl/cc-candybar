@@ -4,15 +4,22 @@
     {
       "version": "pr-1460",
       "ref": "refs/pull/1460/merge",
-      "sha": "09f6536e4685fb45c8f8a35950684793f58e125a",
-      "timestamp": "2027-01-01T04:52:14.304Z",
+      "sha": "36634e5b3066e2e35310591f1518e8f647dbefb7",
+      "timestamp": "2027-01-01T04:55:07.118Z",
       "commits": [
         {
-          "sha": "09f6536e4685fb45c8f8a35950684793f58e125a",
+          "sha": "36634e5b3066e2e35310591f1518e8f647dbefb7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T04:44:59Z",
-          "message": "Merge ffbdc81764c3a7aa83ec278ef7d52bf051a0161f into a48f668cd0dc671cebbfc0465583c09ccd45198f\n"
+          "timestamp": "2027-01-01T04:50:25Z",
+          "message": "Merge 4445f6b7dadf2970b3d4614603a80bb4af7b026d into a48f668cd0dc671cebbfc0465583c09ccd45198f\n"
+        },
+        {
+          "sha": "4445f6b7dadf2970b3d4614603a80bb4af7b026d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:50:14-07:00",
+          "message": "fix(motion): follow native polygon vertices on subsequent impacts\n"
         },
         {
           "sha": "ffbdc81764c3a7aa83ec278ef7d52bf051a0161f",
