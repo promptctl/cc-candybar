@@ -1,3 +1,26 @@
+## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)
+
+### Bug Fixes
+
+* **shatter:** report Metal deadlines and active canvas dimensions ([#1467](https://github.com/promptctl/cc-candybar/issues/1467)) ([7626291](https://github.com/promptctl/cc-candybar/commit/7626291cf8ff14ef98e389ead57af47f24b2187f))
+
+## [1.456.0](https://github.com/promptctl/cc-candybar/compare/v1.455.0...v1.456.0) (2027-01-01)
+
+### Features
+
+* **motion:** replace the departure board with a rigid body playground ([#1466](https://github.com/promptctl/cc-candybar/issues/1466)) ([91e3d2f](https://github.com/promptctl/cc-candybar/commit/91e3d2fac390e930dfed34d4882ae5aacf78a4a7))
+
+## [1.455.0](https://github.com/promptctl/cc-candybar/compare/v1.454.0...v1.455.0) (2027-01-01)
+
+### Features
+
+* **motion-v2:** deliver integrated Signal Foundry tranche ([#1461](https://github.com/promptctl/cc-candybar/issues/1461)) ([2b1bdc9](https://github.com/promptctl/cc-candybar/commit/2b1bdc9d132f42fbb5f556ae6e49eeee8894f352))
+* **motion:** add steady grain streams ([#1463](https://github.com/promptctl/cc-candybar/issues/1463)) ([0ba5354](https://github.com/promptctl/cc-candybar/commit/0ba5354c5e87ceec1c138449b5b69daddea36816))
+
+### Bug Fixes
+
+* **motion-v2:** clarify selected routes on the Signal Foundry board ([#1464](https://github.com/promptctl/cc-candybar/issues/1464)) ([deeb1b1](https://github.com/promptctl/cc-candybar/commit/deeb1b108aeaf484bb1a18258e28dffe59fe0b84))
+
 ## [1.454.0](https://github.com/promptctl/cc-candybar/compare/v1.453.0...v1.454.0) (2027-01-01)
 
 ### Features

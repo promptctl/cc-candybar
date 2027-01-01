@@ -32,11 +32,11 @@ const lanternPress = "studies/lantern/press.html";
 export function studies(landscape) {
   return [
     {
-      id: "tranche-5", topic: "CandyMotion · Tranche 5", title: "Signal Foundry",
+      id: "tranche-5", topic: "CandyMotion · Tranche 5", title: "Rigid body physics",
       entries: [{
         ...page("packages/motion-v2/example/installed-surfaces/view/index.html", "studies/surfaces/",
-          "Signal Foundry · Departure board", "Catch a swinging route label with a pointer or keyboard, then dispatch its carrier into the tray."),
-        entryPoint: "packages/motion-v2/example/installed-surfaces/src/live-display.ts",
+          "Rigid body playground", "Fling tumbling blocks, topple dominoes and step through collisions. Change gravity, bounce and playback speed."),
+        entryPoint: "packages/motion-v2/example/installed-surfaces/src/playground.ts",
       }],
     },
     {
@@ -144,6 +144,7 @@ export const comparisonFiles = ["view/study.css", "evidence/display.json", "evid
 
 // Every checked-in browser page must be registered or have another purpose.
 const otherPages = new Set([
+  "packages/motion-v2/example/installed-surfaces/fixture/index.html", // installed browser regression fixture
   "site/home-head.html", "site/layout.html", // fragments
   "site/live.html", // redirect to the registered inspector
   // [LAW:domain-language] The measurement page is an internal benchmark host.

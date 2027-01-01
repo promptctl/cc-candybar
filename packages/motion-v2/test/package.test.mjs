@@ -662,7 +662,7 @@ try {
     },
     {
       folder: "installed-surfaces",
-      files: ["foundry.test.mjs", "browser.test.mjs"],
+      files: ["foundry.test.mjs", "browser.test.mjs", "playground.test.mjs"],
       evidenceFiles: ["foundry-verification.json"],
     },
   ];

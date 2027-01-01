@@ -173,7 +173,7 @@ const exemptions = {
   [installedStudy]: "The installed consumer test builds the study project with DOM and Disposable declarations and runs its headless entry.",
   [installedLantern]: "The installed package test builds the live Lantern author and runs its mechanical and transport proofs.",
   [installedGlasswing]: "The installed package test builds the Glasswing author and runs its sign score and live transport comparisons.",
-  [installedSurfaces]: "The installed package test builds the Signal Foundry departure board authors and runs all §14 installed checks.",
+  [installedSurfaces]: "The installed package test builds the rigid body playground and runs its physics checks alongside the original §14 fixtures.",
   [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "design-docs/motion-v2/impact-lab/": "The standalone Impact Lab trials build against a historical packed package through impact-lab/check.sh.",
