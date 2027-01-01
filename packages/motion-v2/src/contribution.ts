@@ -119,7 +119,10 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
 ) {
   const source = get(supply, "source"),
     decide = get(supply, "decide"),
-    jointRoles = joint in supply ? get(supply, joint) : undefined;
+    jointRoles =
+      path.from && Object.getOwnPropertyDescriptor(supply, joint)
+        ? get(supply, joint)
+        : undefined;
   return {
     path,
     [joint]: jointRoles,

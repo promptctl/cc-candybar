@@ -1,6 +1,7 @@
 import {
   accepted,
   acceleratedFlight,
+  captureLaunch,
   captureGrainAcceleration,
   captureGrainImpulse,
   createTimedWorld,
@@ -80,6 +81,11 @@ for (const linked of [false, true]) {
               if (!(key in target))
                 throw Error(`undeclared property ${String(key)}`);
               return Reflect.get(target, key, receiver);
+            },
+            has(target, key) {
+              if (!(key in target))
+                throw Error(`undeclared property ${String(key)}`);
+              return Reflect.has(target, key);
             },
           },
         );
@@ -398,6 +404,47 @@ for (const atEnd of [false, true]) {
 
 // All links use one accepted instant. A balanced connected group sleeps;
 // removing a member or one link wakes the surviving group once.
+// A one-way contribution has no joint declaration to inspect.
+{
+  const w = createTimedWorld(Symbol(), ms(100));
+  const f = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: mass(1) })),
+  );
+  const supply = new Proxy(
+    { source: "strict launch", decide: () => "once" as const },
+    {
+      get(target, key, receiver) {
+        if (!(key in target)) throw Error(`undeclared property ${String(key)}`);
+        return Reflect.get(target, key, receiver);
+      },
+      has(target, key) {
+        if (!(key in target)) throw Error(`undeclared property ${String(key)}`);
+        return Reflect.has(target, key);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        if (typeof key === "symbol") throw Error("unexpected private lookup");
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    },
+  );
+  result(
+    w.edit((d) => {
+      d.contribute(
+        f[1],
+        supply,
+        (n: number) => launch(n, n),
+        [0],
+        [accepted(f[0], (frame) => frame, Object.is)],
+        () => 3,
+        captureLaunch,
+      );
+    }),
+  );
+  result(w.time.advance(1));
+  grain(result(w.read(f[0])), 3, 3, 0);
+  result(w.dispose());
+}
+
 const restoring: GrainInteraction = {
   range: { unit: "m", value: 3 },
   impulse(a, b) {
