@@ -397,6 +397,22 @@ export function controls(
     turn.stop = stop;
     return turn;
   }
+  function refit(): void;
+  function refit(prepare: () => void): Promise<void> | undefined;
+  function refit(prepare?: () => void) {
+    const turn = nextFit();
+    if (turn) {
+      const resize = (turn.resize ??= {});
+      if (!prepare) return;
+      resize.prepare = prepare;
+      resize.receipt ??= Promise.withResolvers<void>();
+      return resize.receipt.promise;
+    }
+    if (disposed) return;
+    prepare?.();
+    if (nodes.size) commit();
+    return undefined;
+  }
   function observeFit(refresh: () => void) {
     const turn = nextFit();
     if (turn) turn.observations.add(refresh);
@@ -836,21 +852,7 @@ export function controls(
         resume();
       };
     },
-    refit(prepare?: () => void) {
-      const turn = nextFit();
-      if (turn) {
-        const resize = (turn.resize ??= {});
-        if (prepare) {
-          resize.prepare = prepare;
-          resize.receipt ??= Promise.withResolvers<void>();
-        }
-        return resize.receipt?.promise;
-      }
-      if (disposed) return;
-      prepare?.();
-      if (nodes.size) commit();
-      return undefined;
-    },
+    refit,
     // A keyboard action belongs to its focused binding. Looking up a point
     // on the canvas could select a different label moving across that box.
     control(button: Element) {
