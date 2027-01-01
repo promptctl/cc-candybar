@@ -25,6 +25,7 @@ Each block runs in order as an async function in the top page. Use await, consol
 
 window and document are the whole live page. Use any browser API available here. tools.preview and tools.bar are the live project and Candybar documents. tools.ui exposes the page controls and their setters. tools.terminal is xterm. tools.config is the statusline source, tools.apply(source) updates it.
 Use tools.files to read source and tools.save({"index.html": html, "app.js": js, "poster.css": css}) to update files together, run checks and refresh. After saving or navigating, await tools.ready() for the new preview document. Direct DOM edits last for the life of that document. tools.service is the running app. tools.navigate(path), tools.check(), tools.logs(), tools.routes(), tools.health(), tools.access(), tools.undo().
+The preview embeds files linked directly from HTML. Keep scripts and styles self-contained or use absolute URLs for their dependencies.
 Use tools.download(name, data, mime) to give the user a file. For APIs needing a real user gesture, await tools.onClick("Choose file", () => window.showOpenFilePicker()).
 You can inspect, add or replace functions on tools and agent. agent.system, agent.messages, agent.config, agent.model, agent.context, agent.env, agent.run, agent.step, agent.query and agent.executeActions are live. Keep values in agent.state across calls. signal is aborted on Stop. Page code can use window.qwen.agent or await window.qwen.send(message).
 Available tools and properties: {{tools}}.`;

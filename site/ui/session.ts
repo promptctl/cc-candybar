@@ -1,10 +1,10 @@
 import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate, plainPanel } from "../../examples/plugins/service/app.mjs";
-import { savedProject } from "../../examples/plugins/service/projects.mjs";
+import { assetDirectory, savedProject } from "../../examples/plugins/service/projects.mjs";
 import catalog from "../catalog.json";
 import type { QwenModel } from "../activity";
-import { DefaultAgent, type AgentEvent } from "../agent";
+import { DefaultAgent, interruptible, type AgentEvent } from "../agent";
 import { BrowserEnvironment } from "./browser-environment";
 import { ConversationContext } from "./context";
 import { QwenModelAdapter, systemTemplate } from "./qwen-model";
@@ -28,6 +28,7 @@ export interface View {
   previous?: Files;
   progress: string;
   loaded: boolean;
+  model?: QwenModel;
   activation?: { label: string; click(): void };
 }
 
@@ -40,6 +41,20 @@ type Tool = { code: string } & (
   | { state: "returned"; text: string; evidence?: Evidence; id: string }
 );
 
+const { home, styles, project } = catalog.plugins.service;
+const core = [home, styles, project];
+
+// The editor, URL routes and kit must agree on one name for each file.
+function filename(path: string) {
+  const parts: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  }
+  if (!parts.length || path.includes("\0")) throw new Error("Expected a file path.");
+  return parts.join("/");
+}
+
 export function openSession(
   guide: Guide,
   initial: Files,
@@ -47,7 +62,7 @@ export function openSession(
   connect: (progress: Progress, choice: QwenModel, lost: (error: Error) => void) => Model,
   ui: () => { config: string; apply(text: string): unknown },
 ) {
-  let files = initial;
+  let files: Files = Object.fromEntries(core.map(name => [name, initial[name]!]));
   let service = launch(files);
   let page: Page | null = null;
   let revision = 0;
@@ -97,7 +112,7 @@ export function openSession(
     }
   }
   function display() {
-    if (!closed) show({ page, files, previous, progress, loaded: model?.ready ?? false, activation });
+    if (!closed) show({ page, files, previous, progress, loaded: model?.ready ?? false, model: choice, activation });
   }
   function publish() {
     if (closed) return;
@@ -165,13 +180,13 @@ export function openSession(
 
   // [LAW:one-source-of-truth] The running app, preview and kit share one
   // saved revision. Restoring it also restores the stylesheet and scripts.
-  function assets(next: Files) {
-    const kit = Object.values(catalog.plugins.service);
-    return Object.fromEntries(Object.entries(next).filter(([path]) => !kit.includes(path)));
-  }
   function launch(next: Files) {
-    const app = new Service(savedProject(next["project.json"]), next["index.html"]!, next["poster.css"]!, "", assets(next));
-    guide.installPlugin("service", { ...next, "service.json": JSON.stringify(app.snapshot()) });
+    const { [home]: html, [styles]: css, [project]: manifest, ...assets } = next;
+    const app = new Service(savedProject(manifest), html!, css!, "", assets);
+    const kit = { ...initial };
+    for (const [name, text] of Object.entries(next)) kit[core.includes(name) ? name : assetDirectory + "/" + name] = text;
+    kit["service.json"] = JSON.stringify(app.snapshot());
+    guide.installPlugin("service", kit);
     return app;
   }
   function commit(next: Files, prior?: Files) {
@@ -232,22 +247,30 @@ export function openSession(
     get files() {
       // An assignment through the file view uses the same commit as a batch save.
       return new Proxy({ ...files }, {
+        get(target, name) {
+          return Reflect.get(target, typeof name === "string" && name.includes("/") ? filename(name) : name);
+        },
         set(target, name: string, content: string) {
           tools.save({ [name]: content });
-          return Reflect.set(target, name, content);
+          return Reflect.set(target, filename(name), content);
         },
       });
     },
     get model() { return model; },
     save(changes: Files | string) {
-      const patch = typeof changes === "string" ? { "index.html": changes } : changes;
+      const patch = typeof changes === "string" ? { [home]: changes } :
+        Object.fromEntries(Object.entries(changes).map(([name, text]) => [filename(name), text]));
       const names = Object.keys(patch).filter(name => patch[name] !== files[name]);
       if (!names.length) return "No changes.";
       const next = { ...files, ...patch };
-      const added = Object.keys(assets(next));
-      if (added.length) {
-        const manifest = JSON.parse(next["project.json"]!);
-        next["project.json"] = JSON.stringify({ ...manifest, assets: added }) + "\n";
+      // A file cannot also be a directory. Detect the entire conflict
+      // before replacing the last complete project in the kit.
+      for (const [name, text] of Object.entries(next)) {
+        if (typeof text !== "string") throw new Error("Expected text for " + name);
+        for (let i = name.indexOf("/"); i >= 0; i = name.indexOf("/", i + 1)) {
+          const parent = name.slice(0, i);
+          if (Object.hasOwn(next, parent)) throw new Error(parent + " is already a file.");
+        }
       }
       const report = commit(next, files);
       evidence = { name: "Edit", target: "server", result: "returned" };
@@ -346,7 +369,7 @@ export function openSession(
       try {
         if (manual) {
           working("Running JS…");
-          const result = await env.execute({ id: "manual", code: message.slice(4) }, agent, signal);
+          const result = await interruptible(signal, env.execute({ id: "manual", code: message.slice(4) }, agent, signal));
           write(result.text, result.failed ? "error" : "normal");
           return result;
         }
@@ -382,6 +405,7 @@ export function openSession(
   return {
     agent,
     send(message: string) {
+      if (closed) throw new Error("Workspace closed");
       const run = offer(message, shell!.write);
       if (!run) throw new Error("Qwen is busy.");
       return run();
@@ -389,7 +413,8 @@ export function openSession(
     navigate,
     interrupt,
     async load(next: QwenModel) {
-      if (closed || active || (model?.ready && choice === next)) return;
+      if (closed || active) return false;
+      if (model?.ready && choice === next) return true;
       if (choice !== next) {
         model?.stop();
         choice = next;
@@ -406,6 +431,7 @@ export function openSession(
         active = undefined;
         working("");
       }
+      return model?.ready ?? false;
     },
     attach(mount: (agent: Agent) => Shell) {
       const console = mount({ offer: (message) => offer(message, console.write), interrupt });
@@ -435,6 +461,7 @@ export function openSession(
       globalThis.clearInterval(timer);
       active?.abort(new Error("Workspace closed"));
       model?.stop();
+      model = undefined;
       unbind?.();
       shell?.close();
     },

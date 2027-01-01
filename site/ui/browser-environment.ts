@@ -27,7 +27,9 @@ export class BrowserEnvironment implements Environment {
     const lines: string[] = [];
     const log = (...args: unknown[]) => lines.push(args.map(describe).join(" "));
     try {
-      agent.last = await this.evaluate(code, agent, signal, log);
+      const value = await this.evaluate(code, agent, signal, log);
+      signal.throwIfAborted();
+      agent.last = value;
       if (agent.last !== undefined) log(agent.last);
       return { text: lines.length ? lines.join("\n") : "Ran successfully (no output).", failed: false };
     } catch (error) {
@@ -41,15 +43,6 @@ export class BrowserEnvironment implements Environment {
     signal.throwIfAborted();
     const run = new AsyncFunction("agent", "tools", "signal", "console", code);
     const output = Object.assign(Object.create(console), { log, info: log, warn: log, error: log });
-    // [LAW:no-ambient-temporal-coupling] A promise from page code can wait
-    // forever. Stop releases the turn even if that promise ignores its signal.
-    const stopped = Promise.withResolvers<never>();
-    const abort = () => stopped.reject(signal.reason);
-    signal.addEventListener("abort", abort, { once: true });
-    try {
-      return await Promise.race([run(agent, this.tools, signal, output), stopped.promise]);
-    } finally {
-      signal.removeEventListener("abort", abort);
-    }
+    return run(agent, this.tools, signal, output);
   }
 }

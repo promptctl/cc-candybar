@@ -79,10 +79,15 @@ test("a completion at the token limit is never a command even when a block looks
   expect(agent.state).toEqual({});
 });
 
-test("cancellation releases pending JavaScript and prevents the rest of the batch and follow-up inference", async () => {
+test("Stop keeps completed actions, identifies the interrupted one and skips the rest of the batch", async () => {
   const entered = Promise.withResolvers<void>();
   const { agent, controller, send, requests } = visit(
-    block("tools.enter(); await new Promise(() => {})") + "\n" + block("agent.state.late = true"),
+    [
+      block("agent.state.revision = 10; return 'Saved revision 10'"),
+      block("tools.enter(); await new Promise(() => {})"),
+      block("agent.state.late = true"),
+    ].join("\n"),
+    "The first save finished.",
   );
   agent.tools = { enter: entered.resolve };
   const run = send("Wait");
@@ -90,7 +95,16 @@ test("cancellation releases pending JavaScript and prevents the rest of the batc
   controller.abort(new Error("Stopped"));
   await expect(run).resolves.toEqual({ exit_status: "Interrupted", submission: "" });
   expect(requests).toHaveLength(1);
-  expect(agent.state).toEqual({});
+  expect(agent.state).toEqual({ revision: 10 });
+  const messages = agent.serialize().messages;
+  const assistant = messages.find(m => m.role === "assistant")!;
+  const observation = messages.find(m => m.role === "observation")!;
+  expect(observation.extra?.results).toEqual([
+    { id: assistant.extra.actions[0]!.id, failed: false, text: "Saved revision 10" },
+    { id: assistant.extra.actions[1]!.id, failed: true, text: expect.stringContaining("Interrupted at action 2 of 3") },
+  ]);
+  await agent.run("What finished?", undefined, { resume: true });
+  expect(requests[1]?.messages.at(-2)?.content).toMatch(/Saved revision 10.*Interrupted at action 2 of 3/s);
 });
 
 test("a late completion cannot execute an action after Stop", async () => {
@@ -99,9 +113,25 @@ test("a late completion cannot execute an action after Stop", async () => {
   model.infer = () => done.promise;
   const run = send("Wait");
   controller.abort(new Error("Stopped"));
-  done.resolve(answer(block("agent.state.late = true")));
   await expect(run).resolves.toEqual({ exit_status: "Interrupted", submission: "" });
+  done.resolve(answer(block("agent.state.late = true")));
   expect(agent.state).toEqual({});
+});
+
+test("a stalled trajectory writer cannot hold the turn after Stop", async () => {
+  const entered = Promise.withResolvers<void>();
+  const { agent, send, controller } = visit("Ready", "Back");
+  agent.output = () => {
+    entered.resolve();
+    return new Promise<void>(() => {});
+  };
+  const run = send("Wait");
+  await entered.promise;
+  controller.abort(new Error("Stopped"));
+  await expect(run).resolves.toMatchObject({ exit_status: "Interrupted" });
+  expect(agent.serialize().info.exit_status).toBe("Interrupted");
+  agent.output = undefined;
+  await expect(agent.run("Continue")).resolves.toMatchObject({ submission: "Back" });
 });
 
 test("fit whole chat exchanges, keeping the latest request, action and a readable part of a huge result", async () => {

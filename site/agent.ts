@@ -76,6 +76,20 @@ export class InterruptAgentFlow extends Error {
 }
 export class FormatError extends InterruptAgentFlow {}
 
+// [LAW:single-enforcer] The model, actions and trajectory writer are
+// editable. Stop releases the caller even when an extension ignores it.
+export async function interruptible<T>(signal: AbortSignal, work: Promise<T>) {
+  const stopped = Promise.withResolvers<never>();
+  const abort = () => stopped.reject(signal.reason);
+  if (signal.aborted) abort();
+  else signal.addEventListener("abort", abort, { once: true });
+  try {
+    return await Promise.race([stopped.promise, work]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
+
 // [LAW:one-source-of-truth] Actions get this live object. The next step
 // dispatches through it again, so a change can take effect within a turn.
 export class DefaultAgent {
@@ -184,7 +198,13 @@ export class DefaultAgent {
           throw error;
         }
       } finally {
-        await this.save();
+        const alreadyStopped = signal.aborted;
+        try {
+          await interruptible(signal, this.save());
+        } catch (error) {
+          if (!signal.aborted) throw error;
+          if (!alreadyStopped) this.addMessages(exit("Interrupted", "", diagnosticMessage(signal.reason)));
+        }
       }
       const end = this.messages.at(-1);
       if (end?.role === "exit") return end.extra;
@@ -202,7 +222,7 @@ export class DefaultAgent {
     if (wallTimeLimitSeconds > 0 && this.now() - this.started >= wallTimeLimitSeconds * 1000)
       throw new InterruptAgentFlow([exit("TimeExceeded")]);
     this.nCalls++;
-    const response = await this.model.query(this.context.select(this));
+    const response = await interruptible(signal, this.model.query(this.context.select(this)));
     signal.throwIfAborted();
     this.addMessages(response);
     return response;
@@ -210,15 +230,30 @@ export class DefaultAgent {
 
   async executeActions(message: Assistant, signal: AbortSignal) {
     const outputs: Output[] = [];
-    for (const call of message.extra.actions) {
-      signal.throwIfAborted();
-      this.emit({ kind: "pending", call });
-      const output = await this.env.execute(call, this, signal);
-      signal.throwIfAborted();
-      this.emit({ kind: "result", call, ...output });
-      outputs.push(output);
+    const actions = message.extra.actions;
+    const observe = () => this.addMessages(...this.model.formatObservationMessages(message, outputs, this.getTemplateVars()));
+    try {
+      for (const call of actions) {
+        signal.throwIfAborted();
+        this.emit({ kind: "pending", call });
+        const output = await interruptible(signal, this.env.execute(call, this, signal));
+        signal.throwIfAborted();
+        this.emit({ kind: "result", call, ...output });
+        outputs.push(output);
+      }
+    } catch (error) {
+      // [LAW:nothing-unseen] Stop cannot undo earlier calls. Keep their
+      // results and identify where execution stopped for the next turn.
+      if (signal.aborted) {
+        outputs.push({
+          failed: true,
+          text: `Interrupted at action ${outputs.length + 1} of ${actions.length}. Later actions did not run.`,
+        });
+        observe();
+      }
+      throw error;
     }
-    return this.addMessages(...this.model.formatObservationMessages(message, outputs, this.getTemplateVars()));
+    return observe();
   }
 
   serialize() {

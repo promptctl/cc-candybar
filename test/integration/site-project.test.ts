@@ -298,21 +298,33 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
 
 test("the exported supervisor keeps controls and startup evidence when its port is taken", () => {
   return probeGuide(`
+    import { tsImport } from "tsx/esm/api";
+    const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     import { spawn, execFile } from "node:child_process";
     import { createServer } from "node:net";
     import { once } from "node:events";
-    import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+    import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
     import { tmpdir } from "node:os";
-    import { join } from "node:path";
+    import { dirname, join } from "node:path";
     import { promisify } from "node:util";
     import { createInterface } from "node:readline";
     guide.installPlugin("service",examples.plugins.service);
     guide.apply(examples.recipes.qwen,"qwen");
+    const session=openSession(guide,examples.plugins.service,()=>{});
+    try {
+      session.agent.tools.save({"app.mjs":"export const greeting='Hello'", "/src/hello world.js":"alert('Hi')"});
+    } finally {
+      session.close();
+    }
     const kit=unzipSync(new Uint8Array(guide.download().bytes));
     const cwd=mkdtempSync(join(tmpdir(),"ccb-afterglow-"));
     const prefix="plugins/service/";
-    for (const [path, bytes] of Object.entries(kit))
-      if (path.startsWith(prefix)) writeFileSync(join(cwd,path.slice(prefix.length)),bytes);
+    for (const [path, bytes] of Object.entries(kit)) {
+      if (!path.startsWith(prefix)) continue;
+      const file=join(cwd,path.slice(prefix.length));
+      mkdirSync(dirname(file),{recursive:true});
+      writeFileSync(file,bytes);
+    }
     const child=spawn(process.execPath,["serve.mjs"],{cwd,stdio:["ignore","pipe","inherit"]});
     const conflict=createServer();
     const control=cmd=>promisify(execFile)(process.execPath,["control.mjs",cmd],{cwd,timeout:4000});
@@ -328,9 +340,12 @@ test("the exported supervisor keeps controls and startup evidence when its port 
     try {
       const url=(await waitFor(/^Open http/)).split(" ")[1];
       assert.equal((await fetch(url)).status,200);
+      assert.equal(await (await fetch(new URL("/app.mjs",url))).text(),"export const greeting='Hello'");
+      assert.equal(await (await fetch(new URL("/src/hello%20world.js",url))).text(),"alert('Hi')");
       await assert.rejects(promisify(execFile)(process.execPath,["serve.mjs"],{cwd,timeout:4000}),/already running/);
       await control("stop");
       assert.equal(read().state,"stopped");
+      writeFileSync(join(cwd,"public","new.txt"),"added on disk");
       conflict.listen(Number(new URL(url).port),"127.0.0.1");
       await once(conflict,"listening");
       await control("start");
@@ -345,6 +360,7 @@ test("the exported supervisor keeps controls and startup evidence when its port 
       await control("start");
       assert.equal(read().state,"running");
       assert.equal(read().errors,0);
+      assert.equal(await (await fetch(new URL("/new.txt",url))).text(),"added on disk");
       const probe=await fetch(new URL("/health?check=1",url));
       assert.equal(probe.status,503);
       assert.match(probe.headers.get("content-type"),/^application[/]json/);
@@ -443,7 +459,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     // without replacing the project being monitored.
     const loading=session.load(choice);
     assert.equal(workers[0].request.model,"Qwen3.5-4B-q4f16_1-MLC");
-    await session.load(qwenModels[0]);
+    assert.equal(await session.load(qwenModels[0]),false);
+    assert.equal(view.model,choice);
     assert.equal(workers.length,1);
     assert.ok(!workers[0].stopped);
     // A start from the cache reads the weights back, then compiles shaders.
@@ -787,14 +804,27 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await until("/health 503");
     assert.equal(output.length,beforeManual,"no manual Candybar click printed into xterm");
     await session.load(qwenModels[0]);
-    const app='<button onclick="greet()">Say hello</button><script src="app.js"></script>';
-    const changes={"index.html":app, "app.js":"function greet(){document.title='Hi'}","poster.css":"button{color:blue}"};
+    const app='<button onclick="greet()">Say hello</button><script src="/app.mjs"></script>';
+    const changes={"./index.html":app, "/app.mjs":"function greet(){document.title='Hi'}","poster.css":"button{color:blue}","src/hello world.js":"alert('Hi')"};
     await run("Make an interactive greeting",save(changes));
     assert.equal(view.page.body,app,"the starter checks cannot prevent unrelated work");
-    session.navigate("/app.js");
-    assert.equal(view.page.body,changes["app.js"]);
+    assert.equal(session.agent.tools.files["./index.html"],app);
+    session.navigate("/app.mjs");
+    assert.equal(view.page.body,changes["/app.mjs"]);
+    session.navigate("/src/hello%20world.js");
+    assert.equal(view.page.body,changes["src/hello world.js"]);
+    session.navigate("/index.html");
+    assert.equal(view.page.body,app);
+    await run("Try a conflicting save",save({"index.html":"replaced",x:"file","x/y":"conflict"}));
+    assert.match(output.at(-2), /x is already a file/);
+    assert.equal(view.files["index.html"],app);
+    assert.equal(view.page.body,app);
     const edited=unzipSync(new Uint8Array(guide.download().bytes));
-    for (const [name,text] of Object.entries(changes)) assert.equal(strFromU8(edited["plugins/service/"+name]),text);
+    assert.equal(strFromU8(edited["plugins/service/index.html"]),app);
+    assert.equal(strFromU8(edited["plugins/service/poster.css"]),changes["poster.css"]);
+    assert.equal(strFromU8(edited["plugins/service/app.mjs"]),files["app.mjs"]);
+    assert.equal(strFromU8(edited["plugins/service/public/app.mjs"]),changes["/app.mjs"]);
+    assert.equal(strFromU8(edited["plugins/service/public/src/hello world.js"]),changes["src/hello world.js"]);
     const beforeBrokenClicks=output.length;
     await until("Undo save");
     await action("Undo save");
@@ -805,9 +835,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const restored=text(await until(frame=>text(frame).includes("/health 503") && !text(frame).includes("Undo save"),"the restored project without Undo"));
     assert.doesNotMatch(restored,/Undo save/);
     assert.match(restored,/2 pass Â· 2 fail/);
-    assert.equal(view.files["app.js"], undefined);
+    assert.equal(view.files["app.mjs"], undefined);
     assert.equal(view.files["poster.css"],files["poster.css"]);
-    assert.equal(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/app.js"],undefined);
+    assert.equal(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/public/app.mjs"],undefined);
     await run("Repair the link","return tools.logs()","return tools.routes()",save(repaired));
     assert.equal(view.files["index.html"],repaired);
     assert.equal(view.page.body,repaired);
@@ -1147,7 +1177,7 @@ test("4B and 9B share a live harness, tool edits, page controls and the visitorâ
       assert.equal(session.agent.tools.files["hello.js"],"export const title=1");
       assert.equal(requests[0].model.size,"4B");
       assert.deepEqual(JSON.parse(requests[1].messages.at(-1).content),["updated","fresh frame"]);
-      await session.load(nine);
+      assert.equal(await session.load(nine),true);
       const run = session.send("Use it after my click");
       const button = await clicked.promise;
       assert.equal(config, "updated");
@@ -1170,5 +1200,9 @@ test("4B and 9B share a live harness, tool edits, page controls and the visitorâ
     } finally {
       session.close();
     }
+    const { send } = session;
+    const calls = session.agent.nCalls;
+    assert.throws(() => send("Clicked an old button"), /Workspace closed/);
+    assert.equal(session.agent.nCalls, calls);
   `);
 });

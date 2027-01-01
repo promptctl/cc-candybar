@@ -3,21 +3,28 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { connect, createServer as controlServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { createServer } from "node:http";
-import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { Service, operate, pollMs } from "./app.mjs";
 import { pathname, contentType } from "./html.mjs";
-import { savedProject } from "./projects.mjs";
+import { assetDirectory, savedProject } from "./projects.mjs";
 
-const file = (name) => new URL(name, import.meta.url);
+const file = (name) => join(import.meta.dirname, name);
 const read = (name) => readFileSync(file(name), "utf8");
 // [LAW:one-source-of-truth] project.json names the project this kit was
 // saved from, so a restart judges the page by that project's checks.
 const boot = () => {
-  const saved = read("project.json");
-  const project = savedProject(saved);
-  const assets = Object.fromEntries((JSON.parse(saved).assets ?? []).map(name => [name, read(name)]));
+  const project = savedProject(read("project.json"));
+  const root = file(assetDirectory);
+  const assets = Object.create(null);
+  if (existsSync(root)) {
+    for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const path = join(entry.parentPath, entry.name);
+      assets[relative(root, path).split(sep).join("/")] = readFileSync(path, "utf8");
+    }
+  }
   return new Service(project, read("index.html"), read("poster.css"), "", assets);
 };
 // [LAW:one-source-of-truth] One supervisor per extracted project owns

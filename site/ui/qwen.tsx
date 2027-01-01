@@ -44,7 +44,7 @@ export function Qwen({
   const shell = useRef<ReturnType<typeof openConsole> | null>(null);
   const [folded, fold] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const [model, selectModel] = useState<QwenModel>(defaultQwen);
+  const [selected, selectModel] = useState<QwenModel>(defaultQwen);
   const [project, chooseProject] = useState<Chosen>(defaultProject);
   // [LAW:one-source-of-truth] The chosen project's starter files replace the
   // saved page, stylesheet and project.json. The session reads only these.
@@ -52,6 +52,7 @@ export function Qwen({
   const [launched, launch] = useState(false);
   const session = useRef<ReturnType<typeof openSession> | null>(null);
   const [view, show] = useState<View>();
+  const model = view?.model ?? selected;
   const [error, fail] = useState("");
   const [requirement, report] = useState<string>();
   const [ready, setReady] = useState(false);
@@ -128,9 +129,7 @@ export function Qwen({
   }
   function changeModel(id: string) {
     const next = qwenModels.find((choice) => choice.id === id);
-    if (!next || next === model || view?.progress) return;
-    selectModel(next);
-    void session.current!.load(next);
+    return next ? session.current!.load(next) : false;
   }
   const title = (launched && !requirement ? model.name : "Qwen") + " · " + project.title;
   const status = error

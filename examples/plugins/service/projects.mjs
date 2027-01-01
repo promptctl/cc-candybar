@@ -385,6 +385,9 @@ export const starter = (chosen) => ({
   "project.json": JSON.stringify({ project: chosen.id }) + "\n",
 });
 
+// A client script and the kit's own server can both be called app.mjs.
+export const assetDirectory = "public";
+
 // [LAW:parse-dont-validate] The saved project.json becomes a Project, or
 // fails naming the file and the projects it may name.
 /** @param {string | undefined} saved the text of a saved project.json */

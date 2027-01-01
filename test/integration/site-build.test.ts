@@ -161,8 +161,10 @@ test("the bundled Qwen worker uses registered model IDs and streams role-based c
   const runtime = path.join(out, "web-llm.js");
   fs.renameSync(runtime, path.join(out, "registry.js"));
   fs.writeFileSync(runtime, `
-    export { prebuiltAppConfig } from "./registry.js";
-    export async function CreateMLCEngine(model) {
+    import assert from "node:assert/strict";
+    import { MLCEngine, prebuiltAppConfig } from "./registry.js";
+    export { prebuiltAppConfig };
+    export async function CreateMLCEngine(model, engineOptions, options) {
       // WebLLM requests its own device, as the real engine does.
       await new GPUAdapter().requestDevice();
       let synced = 0;
@@ -191,7 +193,36 @@ test("the bundled Qwen worker uses registered model IDs and streams role-based c
         if (messages.map(m => m.role).join() !== "system,user,assistant,user" ||
             !messages[3].content.includes("<tool_response>") || temperature !== 0.5)
           throw new Error("Wrong conversation: " + JSON.stringify(messages));
-        const parts = ["<think>\\n\\n</think>\\n\\n", "Hello ", model];
+        // Exercise the installed WebLLM conversation formatter with no GPU
+        // or weights. A sampled stop token never enters the KV cache.
+        let conversation = {};
+        let resets = 0;
+        const chat = {
+          getConversationObject: () => conversation,
+          setConversation: value => conversation = value,
+          resetChat: () => resets++,
+          getFinishReason: () => "stop",
+        };
+        const prefix = "<think>\\n\\n</think>\\n\\n";
+        const feed = history => {
+          const input = MLCEngine.prototype.preparePrefillInput({ messages: history }, chat, options);
+          conversation.appendMessage(input.lastMsgRole, input.inputStr);
+          conversation.appendEmptyThinkingReplyHeader("assistant", prefix);
+        };
+        feed(messages.slice(0, 2));
+        const first = conversation.getPromptArray();
+        conversation.finishReply(messages[2].content);
+        feed(messages);
+        assert.equal(resets, 1);
+        const warm = [...first, messages[2].content.slice(prefix.length), ...conversation.getPromptArrayLastRound()];
+        conversation = {};
+        feed(messages);
+        const cold = conversation.getPromptArray().join("");
+        assert.equal(warm.join(""), cold);
+        assert.ok(cold.includes("Checking<|im_end|>\\n<|im_start|>user\\n<tool_response>"));
+        assert.ok(cold.includes("Guide $&") && cold.includes("Explain $& and $$"));
+        assert.deepEqual(conversation.getStopTokens(), prebuiltAppConfig.model_list.find(m => m.model_id === model).overrides.conv_config.stop_token_ids);
+        const parts = [prefix, "Hello ", model];
         for (const content of parts) yield { choices: [{ delta: { content } }] };
         yield { choices: [], usage: { prompt_tokens: 7, completion_tokens: parts.length } };
       }
@@ -230,11 +261,11 @@ test("the bundled Qwen worker uses registered model IDs and streams role-based c
       await import(${JSON.stringify(path.join(out, "qwen.js"))} + "?" + model);
       await send({ type: "load", model });
       const messages = [
-        {role: "user", content: "What is open?"},
-        {role: "assistant", content: "Checking"},
+        {role: "user", content: "Explain $& and $$"},
+        {role: "assistant", content: "<think>\\n\\n</think>\\n\\nChecking"},
         {role: "observation", content: "Box office"},
       ];
-      const response = await send({ model, system: "Guide", messages, max: 64, temperature: 0.5 });
+      const response = await send({ model, system: "Guide $&", messages, max: 64, temperature: 0.5 });
       assert.deepEqual(response.chunks, ["<think>\\n\\n</think>\\n\\n", "Hello ", model]);
       assert.equal(response.content, response.chunks.join(""));
     }

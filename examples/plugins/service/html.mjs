@@ -14,7 +14,14 @@ export function route(href, from = "/") {
   return url.origin === origin ? url.pathname + url.search + url.hash : href;
 }
 
-export const pathname = (location) => location.split(/[?#]/, 1)[0];
+export function pathname(location) {
+  const path = location.split(/[?#]/, 1)[0];
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
 
 // The preview embeds project assets. The exported server sends the same
 // bytes as separate resources with the same media types.

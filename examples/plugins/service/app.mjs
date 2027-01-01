@@ -53,8 +53,11 @@ export function start(project, html, styles, failure = "", assets = {}) {
     failure ? "INFO  Startup aborted" : "INFO  Listening · " + routes.join("  "),
   ];
   /** @param {string} location */
-  const get = (location) =>
-    (served.get(pathname(location)) ?? (() => ({ status: 404, body: page(project, "404", "That page doesn’t exist.") })))();
+  const get = (location) => {
+    const path = pathname(location);
+    const handler = served.get(path === "/index.html" ? home : path);
+    return handler ? handler() : { status: 404, body: page(project, "404", "That page doesn’t exist.") };
+  };
   return { project, html, styles, assets, failure, routes, checks, logs, errors, warnings, get };
 }
 
