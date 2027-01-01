@@ -41,14 +41,18 @@ export interface Cohesion {
 export function captureCohesion(options: CohesionOptions): Cohesion {
   if (!options || typeof options !== "object")
     throw TypeError("expected cohesion options");
-  const spacing = inUnit("m", options.spacing ?? { unit: "m", value: 1 });
-  const reach = inUnit("m", options.reach ?? { unit: "m", value: 2 });
-  const pull = inUnit("N/m", options.pull ?? { unit: "N/m", value: 4 });
-  const push = inUnit("N/m", options.push ?? { unit: "N/m", value: 4 });
-  const damping = inUnit(
-    "N s/m",
-    options.damping ?? { unit: "N s/m", value: 2 },
-  );
+  const {
+    spacing: spacingValue = { unit: "m", value: 1 },
+    reach: reachValue = { unit: "m", value: 2 },
+    pull: pullValue = { unit: "N/m", value: 4 },
+    push: pushValue = { unit: "N/m", value: 4 },
+    damping: dampingValue = { unit: "N s/m", value: 2 },
+  } = options;
+  const spacing = inUnit("m", spacingValue);
+  const reach = inUnit("m", reachValue);
+  const pull = inUnit("N/m", pullValue);
+  const push = inUnit("N/m", pushValue);
+  const damping = inUnit("N s/m", dampingValue);
   if (spacing <= 0 || reach <= spacing || pull < 0 || push < 0 || damping < 0)
     throw RangeError("invalid cohesion law");
   return Object.freeze({

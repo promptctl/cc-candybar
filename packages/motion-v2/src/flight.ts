@@ -1463,19 +1463,26 @@ export function cohesion<W extends symbol, P extends symbol>(
   flight?: CohesionFlight<W, P>,
   options: CohesionOptions = {},
 ) {
-  return flight
+  return arguments.length > 1
     ? installCohesion(worldOrOptions as FlightWorld<W>, flight, options)
-    : captureCohesion((worldOrOptions ?? {}) as CohesionOptions);
+    : captureCohesion(
+        (worldOrOptions === undefined ? {} : worldOrOptions) as CohesionOptions,
+      );
 }
 
 function installCohesion<W extends symbol, P extends symbol>(
   world: FlightWorld<W>,
-  flight: CohesionFlight<W, P>,
+  flight: CohesionFlight<W, P> | undefined,
   options: CohesionOptions,
 ) {
   const owner = Symbol("cohesion");
-  const [state, launches] = flight;
+  const endpoints: {
+    pair?: readonly [CohesionFlight<W, P>[0], CohesionFlight<W, P>[1]];
+  } = {};
   const installed = world.edit((d) => {
+    if (!flight) throw RangeError("expected a local massive flight");
+    const [state, launches] = flight;
+    endpoints.pair = [state, launches];
     if (launchSide(launches) !== "local")
       throw RangeError("expected a local flight launch port");
     d[useReceiver](state, launches);
@@ -1486,12 +1493,12 @@ function installCohesion<W extends symbol, P extends symbol>(
       rule: springInteraction(captureCohesion(options)),
     });
   });
-  return installed.accepted
-    ? {
-        ...installed,
-        result: { stop: stopCohesion(world, state, launches, owner) },
-      }
-    : installed;
+  if (!installed.accepted) return installed;
+  const [state, launches] = endpoints.pair!;
+  return {
+    ...installed,
+    result: { stop: stopCohesion(world, state, launches, owner) },
+  };
 }
 
 function stopCohesion<W extends symbol, P extends symbol>(

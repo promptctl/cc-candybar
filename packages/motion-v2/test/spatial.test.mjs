@@ -564,3 +564,61 @@ test("retirement and reuse during refusal preserve the other spring lives", () =
     take(s.world.dispose());
   }
 });
+
+test("cohesion rejects supplied nulls and missing installation endpoints", () => {
+  const world = createTimedWorld(Symbol(), q("simulation ms", 100));
+  const flight = take(
+    world.edit((d) =>
+      interactingFlight(d, Symbol(), law, { mass: q("kg", 1) }),
+    ),
+  );
+  const before = take(world.read(flight[0]));
+  const wake = world.time.wake;
+  for (const options of [
+    null,
+    ...["spacing", "reach", "pull", "push", "damping"].map((key) => ({
+      [key]: null,
+    })),
+  ]) {
+    assert.throws(
+      () => Reflect.apply(cohesion, undefined, [options]),
+      TypeError,
+    );
+    const refused = Reflect.apply(cohesion, undefined, [
+      world,
+      flight,
+      options,
+    ]);
+    assert.equal(refused.accepted, false);
+    assert.equal(take(world.read(flight[0])), before);
+    assert.equal(world.time.wake, wake);
+  }
+  for (const args of [
+    [world, undefined],
+    [world, undefined, {}],
+  ]) {
+    assert.equal(Reflect.apply(cohesion, undefined, args).accepted, false);
+    assert.equal(take(world.read(flight[0])), before);
+    assert.equal(world.time.wake, wake);
+  }
+  assert.ok(cohesion());
+  assert.ok(cohesion(undefined));
+  const reads = new Map();
+  const options = Object.fromEntries(
+    ["spacing", "reach", "pull", "push", "damping"].map((key) => [
+      key,
+      undefined,
+    ]),
+  );
+  const observed = new Proxy(options, {
+    get(target, key, receiver) {
+      reads.set(key, (reads.get(key) ?? 0) + 1);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  assert.ok(cohesion(observed));
+  assert.deepEqual([...reads.values()], [1, 1, 1, 1, 1]);
+  const installed = take(cohesion(world, flight, undefined));
+  take(installed.stop());
+  take(world.dispose());
+});
