@@ -37,33 +37,53 @@ export function send(method: string, params: object): Promise<unknown> {
 }
 
 export type Point = { x: number; y: number };
-export type Box = { left: number; right: number; top: number; bottom: number };
 
-// [LAW:one-source-of-truth] How the phases read the motion layer's light.
-// A pixel stands at its centre and a box is half-open, as pixels tile: two
-// readings on adjacent rows meet at a fractional edge, and a pixel there is
-// the reading's that holds its centre.
-export const within = (p: Point, box: Box) => p.x >= box.left && p.x < box.right && p.y >= box.top && p.y < box.bottom;
+// [LAW:one-source-of-truth] Motion and Shatter draw in the same child
+// document. The terminal can keep its host between panel attachments.
+export const panelDocument = (host: Element) =>
+  host.querySelector<HTMLIFrameElement>("iframe.candybar")?.contentDocument;
 
-// The bar's motion layer: its one direct canvas besides the prism's wake.
-export function motionLayerOf(bar: HTMLElement) {
-  const layer = bar.querySelector<HTMLCanvasElement>(":scope > canvas:not(.prism-wake)");
-  if (!layer) throw Error("The bar mounted no motion layer");
-  return layer;
+export function panelOf(host: Element) {
+  const panel = panelDocument(host);
+  if (!panel) throw Error("The WebKit bar has no panel");
+  return panel;
 }
 
-// The light layer's painted pixels where Chrome shows them: centres in CSS
-// px from the layer's corner, and the size of one of its pixels there. Chrome
-// fits the canvas's pixels to its CSS box, whatever scale the layer drew at.
-export function litPixels(light: HTMLCanvasElement) {
-  const { width, height } = light;
-  const area = light.getBoundingClientRect();
-  const pixel = { w: area.width / width, h: area.height / height };
-  const pixels = light.getContext("2d")!.getImageData(0, 0, width, height).data;
-  const points: Point[] = [];
-  for (let i = 3; i < pixels.length; i += 4)
-    if (pixels[i]! > 0) points.push({ x: (((i >> 2) % width) + 0.5) * pixel.w, y: (Math.floor((i >> 2) / width) + 0.5) * pixel.h });
-  return { points, pixel };
+export const shatterOf = (host: Element) =>
+  panelDocument(host)?.querySelector<HTMLCanvasElement>("canvas[data-shatter]") ?? null;
+
+export function surfaceOf(host: Element) {
+  const canvas = panelOf(host).querySelector<HTMLCanvasElement>("canvas[data-motion-view]");
+  if (!canvas) throw Error("The WebKit panel has no Motion surface");
+  return canvas;
+}
+
+// [LAW:effects-at-boundaries] Preserve Shatter frames for readback after
+// Chrome has composited them, only in the test host's panel documents.
+export function preserveFrames(host: HTMLElement) {
+  let previous: Document | undefined;
+  const observer = new MutationObserver(() => {
+    const doc = panelDocument(host);
+    if (!doc || doc === previous) return;
+    previous = doc;
+    const proto = doc.defaultView!.HTMLCanvasElement.prototype;
+    const get = proto.getContext;
+    proto.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
+      return get.bind(this)(type, type === "webgl2" ? { ...options, preserveDrawingBuffer: true } : options);
+    } as typeof get;
+  });
+  observer.observe(host, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
+
+// The same readback works for the interactive canvas and its WebGL overlay.
+export function readPixels(canvas: HTMLCanvasElement) {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const ctx = copy.getContext("2d")!;
+  ctx.drawImage(canvas, 0, 0);
+  return ctx.getImageData(0, 0, copy.width, copy.height);
 }
 
 // The text a guide's display shows, its cells' runs joined.
@@ -98,8 +118,18 @@ export const wheel = (at: Point, deltaY: number) =>
 // A left click: the same press and release, with no travel between them.
 export const click = (at: Point) => drag(at, at);
 
+// [LAW:single-enforcer] DevTools takes main viewport coordinates even
+// for an input delivered to the document inside the panel.
+export function pageBounds(element: Element) {
+  const box = element.getBoundingClientRect();
+  const frame = element.ownerDocument.defaultView!.frameElement;
+  if (!frame) return box;
+  const outer = frame.getBoundingClientRect();
+  return new DOMRect(outer.x + frame.clientLeft + box.x, outer.y + frame.clientTop + box.y, box.width, box.height);
+}
+
 export const centre = (element: Element): Point => {
-  const { x, y, width, height } = element.getBoundingClientRect();
+  const { x, y, width, height } = pageBounds(element);
   return { x: x + width / 2, y: y + height / 2 };
 };
 export const named = (element: Element | null) =>
@@ -115,7 +145,10 @@ export function aimAt(element: Element) {
   element.scrollIntoView({ block: "nearest", inline: "nearest" });
   const at = centre(element);
   const hit = document.elementFromPoint(at.x, at.y);
-  if (!hit || !element.contains(hit)) throw fail(`A press on ${named(element)} would reach ${named(hit)}`);
+  // The panel hit-tests its own painted canvas. Its buttons provide
+  // keyboard input and the coordinates of each drawn label.
+  const target = element.ownerDocument.defaultView!.frameElement ?? element;
+  if (!hit || !target.contains(hit)) throw fail(`A press on ${named(element)} would reach ${named(hit)}`);
   return at;
 }
 export const press = (element: Element) => click(aimAt(element));
@@ -123,8 +156,12 @@ export const press = (element: Element) => click(aimAt(element));
 // [LAW:single-enforcer] A visitor's Inspect pick of the Qwen bar's reading
 // whose label holds `label`: the pick button over it, once it is drawn.
 export async function pickOnBar(lab: Element, label: string) {
-  const pick = () =>
-    Array.from(lab.querySelectorAll(".agent-shell > .grid-links button[data-pick]:enabled")).find((button) => button.textContent!.includes(label));
+  const shell = lab.querySelector(".agent-shell")!;
+  const pick = () => {
+    const panel = panelDocument(shell);
+    if (!panel || shatterOf(shell)) return;
+    return Array.from(panel.querySelectorAll("button[data-pick]:enabled")).find((button) => button.textContent!.includes(label));
+  };
   await until(`${label} to be pickable`, () => !!pick());
   await press(pick()!);
 }
@@ -240,7 +277,7 @@ export function handClock(time = performance.now()) {
 // font and line height.
 export function barHost() {
   const host = document.createElement("div");
-  host.className = "grid-links web-bar";
+  host.className = "bounds";
   host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
   return document.body.appendChild(host);
 }

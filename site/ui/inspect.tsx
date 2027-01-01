@@ -58,18 +58,30 @@ export function PickLabel() {
       tip.hidden = true;
     };
     function show(event: PointerEvent | FocusEvent) {
-      const target = (event.target as Element).closest<HTMLElement>("[data-pick]");
-      if (!target) return hide();
+      const element = event.target as Element;
+      const child = element.ownerDocument;
+      const target = child === document || !("clientX" in event)
+        ? element.closest<HTMLElement>("[data-pick]")
+        : child.querySelector<HTMLElement>("[data-inspect-title]");
+      const name = target?.dataset.pick ?? target?.dataset.inspectTitle;
+      if (!target || !name) return hide();
       const { x, y } =
         "clientX" in event ? { x: event.clientX, y: event.clientY } : target.getBoundingClientRect();
-      const name = target.dataset.pick!;
+      const offset = child.defaultView?.frameElement?.getBoundingClientRect();
+      const left = x + (offset?.left ?? 0);
+      const top = y + (offset?.top ?? 0);
       if (tip.textContent !== name) tip.textContent = name;
       tip.hidden = false;
       const { width, height } = tip.getBoundingClientRect();
-      tip.style.left = Math.max(6, Math.min(x + 12, innerWidth - width - 6)) + "px";
-      tip.style.top = (y > height + 12 ? y - height - 10 : y + 16) + "px";
+      tip.style.left = Math.max(6, Math.min(left + 12, innerWidth - width - 6)) + "px";
+      tip.style.top = (top > height + 12 ? top - height - 10 : top + 16) + "px";
     }
     const events = new AbortController();
+    const panel = surface.querySelector<HTMLIFrameElement>("iframe.candybar")?.contentWindow;
+    panel?.addEventListener("pointermove", show, events);
+    panel?.addEventListener("focusin", show, events);
+    panel?.addEventListener("focusout", hide, events);
+    panel?.document.documentElement.addEventListener("pointerleave", hide, events);
     surface.addEventListener("pointermove", show, events);
     surface.addEventListener("pointerover", show, events);
     surface.addEventListener("pointerleave", hide, events);
@@ -164,12 +176,12 @@ function Source({
               {motion.light?.kind === "flow" && <>Activity · beat {motion.light.beat}. </>}
               {motion.trace && (
                 <>
-                  Tool path → {motion.trace.target} · {motion.trace.result}.{" "}
+                  Tool result → {motion.trace.target} · {motion.trace.result}.{" "}
                 </>
               )}
               {(motion.signal || motion.trace) && (
                 <>
-                  WebKit adds {motion.signal?.on ? "the selected effects on that change" : "a sweep or tool path"}. Juiced briefly lights the changed reading with transitions
+                  WebKit adds {motion.signal?.on ? "the selected effects on that change" : "light on the affected segment"}. Juiced briefly lights the changed reading with transitions
                   on.{" "}
                 </>
               )}
@@ -256,7 +268,7 @@ export function Inspection({
   copy,
 }: {
   selected: Selection;
-  display: Display | undefined;
+  display: Pick<Display, "fragments"> | undefined;
   guide: Guide;
   copy: (s: string) => Promise<void>;
 }) {

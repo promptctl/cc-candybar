@@ -1,5 +1,5 @@
 import { defaultProject, projects } from "../../examples/plugins/service/projects.mjs";
-import { aimAt, centre, click, drag, fail, key, named, pickOnBar, press, typed, until, type Point } from "./runner";
+import { aimAt, centre, click, drag, fail, handClock, key, mouse, named, pageBounds, panelDocument, panelOf, pickOnBar, press, shatterOf, surfaceOf, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
 // page only through its DOM and moves it through the browser's trusted
@@ -9,7 +9,7 @@ const whole = (value: number) => Math.abs(value - Math.round(value)) < 0.05;
 const notice = () => document.getElementById("notice")!;
 
 const covers = (element: Element, { x, y }: Point) => {
-  const box = element.getBoundingClientRect();
+  const box = pageBounds(element);
   return element.isConnected && box.left <= x && x <= box.right && box.top <= y && y <= box.bottom;
 };
 const near = (a: Point, b: Point) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1;
@@ -39,7 +39,15 @@ export async function afterglow() {
   await until("the workspace", () => !!document.querySelector("dialog.lab"));
   const lab = document.querySelector<HTMLDialogElement>("dialog.lab")!;
   const launch = () => lab.querySelector<HTMLButtonElement>(".launch button:enabled");
-  await until("the launch button", () => !!launch());
+  function panelSpace() {
+    const frame = lab.querySelector<HTMLIFrameElement>("iframe.candybar:not([hidden])");
+    if (frame && (!frame.clientWidth || !frame.clientHeight))
+      throw fail("The workspace opened the panel without room to paint it");
+  }
+  await until("the launch button", () => {
+    panelSpace();
+    return !!launch();
+  });
   // [LAW:verifiable-goals] The picker opens on the default project, and the
   // project the visitor picks is the one the session works on.
   const picked = () => lab.querySelector<HTMLInputElement>('.launch input[name="project"]:checked')?.value;
@@ -51,11 +59,16 @@ export async function afterglow() {
   await until("the launch screen to give way to the workspace", () => !lab.querySelector(".launch"));
   const opening = () => lab.querySelector(".xterm .xterm-rows")?.textContent ?? "";
   await until(`${chosen.title}'s brief in the terminal`, () => opening().includes("INBOX · " + chosen.title));
-  const controls = () => Array.from(lab.querySelectorAll<HTMLButtonElement>(".agent-shell > .grid-links button:enabled"));
+  const shell = lab.querySelector(".agent-shell")!;
+  const controls = () => Array.from(panelDocument(shell)?.querySelectorAll<HTMLButtonElement>(".row button:enabled:not([data-pick])") ?? []);
+  const barText = () => panelDocument(shell)?.querySelector(".controls")?.textContent ?? "";
   const isHealth = (control: Element) => control.textContent!.includes("/health");
   const isProbe = (control: Element) => control.getAttribute("aria-label") === "↻";
   const health = () => controls().find(isHealth);
-  await until("the /health control after launch", () => !!health());
+  await until("the /health control after launch", () => {
+    panelSpace();
+    return !!health();
+  });
 
   // Everything the page tells the visitor, in order. An activation tells its
   // outcome there, a refusal included, and a notice that clears itself
@@ -65,7 +78,10 @@ export async function afterglow() {
   const told: string[] = [];
   new MutationObserver(records => {
     for (const node of records.flatMap(record => Array.from(record.addedNodes)))
-      if (node.nodeType === Node.TEXT_NODE) told.push(node.textContent!);
+      if (node.nodeType === Node.TEXT_NODE) {
+        told.push(node.textContent!);
+        console.info("the page told " + node.textContent);
+      }
   }).observe(notice(), { childList: true });
   const activations = () => told.filter(text => text.startsWith("Activated "));
 
@@ -76,37 +92,87 @@ export async function afterglow() {
   await typed(draft);
   await until("the draft in the prompt", () => terminal.querySelector(".xterm-rows")!.textContent!.includes(draft));
 
-  // Every click as the page receives it: where it landed, the bar action it
-  // reached, if any, and whether the control the phase aimed at still
-  // covered the aim. The page must have told one "Activated <label>" for
-  // every click on a bar action, in order.
-  // [LAW:no-ambient-temporal-coupling] Counting totals, not one press's
-  // window, charges an activation that lands late to the next count.
+  // [LAW:behavior-not-structure] Motion takes pointer-down on its canvas.
+  // Derive the expected activation independently from the label covering
+  // the press at delivery. Enter instead clicks the focused control.
   type Landing = { at: Point; reached: Element | null; covered: boolean };
   let aim: { control: Element; at: Point } | undefined;
   let landing: Landing | undefined;
   const expected: string[] = [];
-  addEventListener("click", event => {
-    const reached = (event.target as Element).closest(".agent-shell > .grid-links button:not([data-pick])");
+  function receive(at: Point, reached: Element | null) {
     if (reached) expected.push("Activated " + reached.getAttribute("aria-label"));
-    landing = { at: { x: event.clientX, y: event.clientY }, reached, covered: !!aim && covers(aim.control, aim.at) };
-  }, true);
+    landing = { at, reached, covered: !!aim && covers(aim.control, aim.at) };
+  }
   function accounted(when: string) {
     const ran = activations();
     if (ran.length !== expected.length || ran.some((text, i) => text !== expected[i]))
       throw fail(`${when}, clicks on ${JSON.stringify(expected.slice(-3))} ran ${JSON.stringify(ran.slice(-3))}; the page last told ${JSON.stringify(told.slice(-4))}`);
   }
-  // One click, as the page receives it, and every outcome owed so far. The
-  // wait ends early when `gone` says the click can no longer come.
-  // TypeScript cannot see the listener assign `landing` across an await.
-  const received = (): Landing | undefined => landing;
-  async function landed(what: string, act: () => Promise<unknown>, gone = () => false) {
+  // [LAW:no-ambient-temporal-coupling] A later press still catches an
+  // extra notice from an earlier one. A move can put the same coordinates
+  // back in the parent page between aiming and pressing.
+  async function landed(what: string, act: () => Promise<unknown>, gone = () => false): Promise<Landing | undefined> {
     landing = undefined;
-    await act();
-    await until(`${what} to reach the page`, () => !!landing || gone());
-    await until(`${what} to tell its outcome`, () => activations().length >= expected.length);
-    accounted("After " + what);
-    return received();
+    const child = panelOf(shell).defaultView!;
+    let input: MouseEvent | undefined;
+    let hover: string | undefined;
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    window.addEventListener("pointerdown", event => receive({ x: event.clientX, y: event.clientY }, null), options);
+    child.addEventListener("pointerdown", event => {
+      input = event;
+      const feedback = child.document.querySelector("[data-pointer-feedback]");
+      hover = feedback ? spot(centre(feedback)) : "none";
+      const frame = child.frameElement!;
+      const box = frame.getBoundingClientRect();
+      const at = { x: box.left + frame.clientLeft + event.clientX, y: box.top + frame.clientTop + event.clientY };
+      receive(at, controls().find(button => covers(button, at)) ?? null);
+    }, options);
+    child.addEventListener("click", event => {
+      if (event.detail) return;
+      input = event;
+      receive({ x: 0, y: 0 }, (event.target as Element).closest("button:enabled"));
+    }, options);
+    try {
+      await act();
+      await until(`${what} to reach the page`, () => !!landing || gone());
+      // An unclaimed press can no longer activate the button. Fail on
+      // that input instead of waiting for a notice that cannot arrive.
+      if (input && !input.defaultPrevented)
+        accounted(what + " was ignored by " + named(input.target as Element) + (aim ? " at " + spot(aim.at) + ", hover at " + hover : ""));
+      await until(`${what} to tell its outcome`, () => activations().length >= expected.length);
+      accounted("After " + what);
+      return landing;
+    } finally {
+      listeners.abort();
+    }
+  }
+
+  const ready = (is: (control: Element) => boolean) =>
+    !shatterOf(shell) && !!panelDocument(shell)?.querySelector('main[data-phase="live"] canvas[data-motion-view]') &&
+    controls().some(is);
+
+  // [LAW:no-ambient-temporal-coupling] Hold the panel's next paint as
+  // Chrome moves over ↻. A user can press the highlighted button before
+  // the hover refit reaches the display. The first press must still work.
+  async function duringHover(at: Point) {
+    const child = panelOf(shell).defaultView!;
+    const { requestAnimationFrame, cancelAnimationFrame } = child;
+    const hand = handClock(child.performance.now());
+    child.requestAnimationFrame = tick => -hand.clock.requestAnimationFrame(() => tick(hand.now()));
+    child.cancelAnimationFrame = id => id < 0 ? hand.clock.cancelAnimationFrame(-id) : cancelAnimationFrame.call(child, id);
+    try {
+      await mouse({ type: "mouseMoved", ...at });
+      await until("the probe highlighted with its hover paint still pending", () => {
+        const mark = child.document.querySelector("[data-pointer-feedback]");
+        return !!mark && covers(mark, at) && hand.pending() > 0;
+      });
+      await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1, clickCount: 1 });
+      await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0, clickCount: 1 });
+    } finally {
+      Object.assign(child, { requestAnimationFrame, cancelAnimationFrame });
+      hand.turn(child.performance.now() - hand.now());
+    }
   }
 
   // [LAW:no-ambient-temporal-coupling] The bar moves while it is pressed:
@@ -117,16 +183,16 @@ export async function afterglow() {
   // than the control aimed at only when that control no longer covered the
   // aim as the click arrived; the phase then aims again, until a click
   // reaches the control. A re-wrap can remount the control where it was, so
-  // the control is known by what it is, not by its element. `between` runs
-  // once, after the first aim, so a step can move the bar there. Returns how
-  // many clicks the motion displaced.
-  async function clicked(what: string, is: (control: Element) => boolean, between = () => {}) {
+  // the control is known by what it is, not by its element. A step may
+  // move the bar on the first attempt. Return how many clicks it displaced.
+  async function clicked(what: string, is: (control: Element) => boolean, first: (at: Point) => Promise<unknown> = click) {
     for (let displaced = 0; ; displaced++) {
+      await until(what + " to be ready", () => ready(is));
       const aimed = controls().find(is)!;
       const at = aimAt(aimed);
       aim = { control: aimed, at };
-      if (!displaced) between();
-      const { at: arrived, reached, covered } = (await landed(what, () => click(at)))!;
+      const press = displaced ? click : first;
+      const { at: arrived, reached, covered } = (await landed(what, () => press(at)))!;
       aim = undefined;
       if (!near(arrived, at)) throw fail(`${what} aimed at ${spot(at)} and landed at ${spot(arrived)}`);
       if (reached && is(reached)) return displaced;
@@ -139,12 +205,13 @@ export async function afterglow() {
   // so the phase gives focus again.
   async function entered(what: string, is: (control: Element) => boolean) {
     for (;;) {
+      await until(what + " to be ready", () => ready(is));
       const control = controls().find(is)!;
       // [LAW:verifiable-goals] exception: focus is given, not reached by Tab,
       // since the terminal keeps Tab; the trusted Enter is what is proven.
       control.focus();
-      if (document.activeElement !== control) throw fail(`${what}: focus did not reach ${named(control)}`);
-      const reached = await landed(what, () => key("Enter"), () => document.activeElement !== control);
+      if (control.ownerDocument.activeElement !== control) throw fail(`${what}: focus did not reach ${named(control)}`);
+      const reached = await landed(what, () => key("Enter"), () => control.ownerDocument.activeElement !== control);
       if (!reached) {
         console.info(`${what}: the bar remounted ${named(control)} and took its focus`);
         continue;
@@ -163,7 +230,6 @@ export async function afterglow() {
   // fills the pane. The pane follows the page's layout and font at once; the
   // terminal takes them at its next paint, and the bar after it. Until then
   // the old terminal and its bar still agree with each other.
-  const shell = lab.querySelector(".agent-shell")!;
   const host = shell.querySelector<HTMLElement>(".shell-host")!;
   const rows = () => Array.from(shell.querySelectorAll(".xterm-rows > div"));
   const screen = () => shell.querySelector(".xterm-screen")!.getBoundingClientRect();
@@ -200,17 +266,26 @@ export async function afterglow() {
     const ink = terminalRows.slice(Math.round(first), Math.round(first + count)).find(row => row.textContent!.trim());
     if (ink) return `The bar lies over the terminal's text ${JSON.stringify(ink.textContent!.trim().slice(0, 40))}`;
     if (!health()) return "The bar shows no /health control";
+    if (shatterOf(shell)) return "Shatter still covers the bar";
+    const canvas = surfaceOf(shell);
+    const frame = canvas.ownerDocument.defaultView!.frameElement!;
+    const area = frame.getBoundingClientRect();
+    if (Math.abs(area.width - box.width) > 1 || Math.abs(area.height - box.height) > 1)
+      return `The terminal reserved ${box.width}×${box.height} px for a panel of ${area.width}×${area.height} px`;
+    const visible = { opacityProperty: true, visibilityProperty: true };
+    if (!frame.checkVisibility(visible) || !canvas.checkVisibility(visible)) return "The WebKit bar is hidden";
     for (const button of controls()) {
-      if (!button.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-        return `${named(button)} is pressable but not visible`;
       const { x, y } = centre(button);
       const hit = document.elementFromPoint(x, y);
-      if (hit?.closest("button") !== button) return `${named(button)} is under ${named(hit)}`;
+      if (hit !== frame) return `${named(button)} is under ${named(hit)}`;
+      const box = button.getBoundingClientRect();
+      const inside = button.ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (inside !== canvas) return `${named(button)} is under ${named(inside)} in the panel`;
     }
     return "";
   }
 
-  async function operable(context: string) {
+  async function operable(context: string, first?: (at: Point) => Promise<unknown>) {
     // The visitor looks at the foot of the terminal, where its bar is.
     shell.scrollIntoView({ block: "end", inline: "nearest" });
     let miss = "";
@@ -220,7 +295,7 @@ export async function afterglow() {
       miss = now;
       return !now;
     });
-    await clicked(`a click on /health ↻ ${context}`, isProbe);
+    await clicked(`a click on /health ↻ ${context}`, isProbe, first);
     await entered(`Enter on /health ↻ ${context}`, isProbe);
     const terminals = lab.querySelectorAll(".xterm");
     if (terminals.length !== 1 || terminals[0] !== terminal || lab.querySelector(".launch")) throw fail("The session was replaced " + context);
@@ -239,7 +314,7 @@ export async function afterglow() {
     const fold = frame.querySelector<HTMLButtonElement>(".fold-window")!;
     fold.scrollIntoView({ block: "nearest", inline: "nearest" });
     const contents = Array.from(frame.children).filter(child => !child.matches(".window-bar"));
-    const left = [...controls().filter(button => frame.contains(button)), ...contents].map(centre);
+    const left = [...controls().filter(button => frame.contains(button.ownerDocument.defaultView!.frameElement)), ...contents].map(centre);
     await press(fold);
     await until(context, () => fold.getAttribute("aria-expanded") === "false");
     for (const { x, y } of left) {
@@ -253,10 +328,10 @@ export async function afterglow() {
     await until(context + " restored", () => fold.getAttribute("aria-expanded") === "true");
   }
 
-  await operable("after launch");
+  await operable("after launch", duringHover);
   await clicked("opening the /health text panel", isHealth);
   await until("the /health triggering segment above its textPanel inside Candybar", () => {
-    const shown = shell.querySelector(":scope > .grid-links")?.textContent ?? "";
+    const shown = barText();
     return (
       shown.includes("/health") &&
       shown.includes("↻") &&
@@ -272,18 +347,19 @@ export async function afterglow() {
     throw fail("Opening /health text panel printed into the terminal");
   await clicked("closing the /health text panel", (control) => control.getAttribute("aria-label") === "✕");
   await until("the full bar to return after closing the text panel", () => {
-    const shown = shell.querySelector(":scope > .grid-links")?.textContent ?? "";
+    const shown = barText();
     return !shown.includes("GET /health") && shown.includes("Boot ·") && !!health();
   });
   // The bar moves under a press: between the aim and the click the page
   // scrolls the terminal's row above the bar under the aim, as a wrap moves
   // the bar, so the click reaches no bar action and the phase must aim again.
-  const moved = await clicked("a click on /health ↻ as the page scrolls under it", isProbe, () => {
+  const moved = await clicked("a click on /health ↻ as the page scrolls under it", isProbe, at => {
     const row = screen().height / rows().length;
     const lift = centre(health()!).y - (shell.querySelector(":scope > .grid-links")!.getBoundingClientRect().top - row / 2);
     const before = scrollY;
     scrollBy({ top: -lift, behavior: "instant" });
     if (Math.abs(before - scrollY - lift) > 1) throw fail(`The page could not scroll ${Math.round(lift)} px under the press`);
+    return click(at);
   });
   if (!moved) throw fail("A scroll under the press left /health ↻ on its aim");
   const stoplight = (colour: string) => lab.querySelector<HTMLButtonElement>(".stoplight." + colour)!;

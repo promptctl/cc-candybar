@@ -2,16 +2,11 @@ import { DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
 import { Terminal } from "@xterm/xterm";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { FitAddon } from "@xterm/addon-fit";
-import { hitMap, rowHeight, type HitMap, type Viewport } from "./grid";
+import { hitMap, rowHeight, terminalTheme, type HitMap, type Viewport } from "./grid";
 import type { Screen } from "./player";
-import { attachShell, type Agent } from "./shell";
+import { attachShell, statusline, type Agent } from "./shell";
 
-export function openConsole(
-  host: HTMLElement,
-  agent: Agent,
-  resize: (cols: number) => void,
-  viewport: Viewport,
-) {
+function createTerminal(host: HTMLElement) {
   // [LAW:one-source-of-truth] CSS resolves both the responsive default and the visitor’s preference.
   const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
   const terminal = new Terminal({
@@ -40,9 +35,7 @@ export function openConsole(
           "brightWhite",
         ].map((name, i) => [name, DEFAULT_TERMINAL_THEME.ansiColors.get(i).hex]),
       ),
-      background: "#191923",
-      foreground: "#f1ebff",
-      cursor: "#c9afff",
+      ...terminalTheme(false),
       selectionBackground: "#544576",
     },
     fontFamily: getComputedStyle(host).getPropertyValue("--mono").trim(),
@@ -52,10 +45,95 @@ export function openConsole(
     cursorStyle: "bar",
     scrollback: 1500,
   });
-  const fit = new FitAddon();
   // [LAW:one-source-of-truth] Keep joined emoji in a single buffer cell
   // so browser font shaping cannot move a link away from its column.
   terminal.loadAddon(new UnicodeGraphemesAddon());
+  return { terminal, fontSize };
+}
+
+function setTheme(terminal: Terminal, light: boolean) {
+  const theme = terminalTheme(light);
+  if (terminal.options.theme?.background !== theme.background)
+    terminal.options.theme = { ...terminal.options.theme, ...theme };
+}
+
+function renderedGrid(terminal: Terminal, grid: HTMLElement, viewport: Viewport, committed: () => boolean) {
+  // [LAW:no-ambient-temporal-coupling] xterm coalesces renders and can
+  // suspend them offscreen. Keep only the latest committed viewport for
+  // its next paint. Input, scroll and write receipts can continue meanwhile.
+  let pending: HitMap | undefined;
+  function publish(map: HitMap | null) {
+    pending = undefined;
+    viewport.show(map);
+  }
+  const rendered = terminal.onRender(({ start, end }) => {
+    if (!committed()) {
+      pending = undefined;
+      if (viewport.get()?.cells) publish(null);
+      return;
+    }
+    if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
+    if (pending.display.current()) publish(pending);
+    else pending = undefined;
+  });
+  return {
+    present(display: Screen["display"] | undefined, first: number, reservation?: Parameters<typeof hitMap>[5]) {
+      if (!display) return publish(null);
+      const map: HitMap = hitMap(terminal, grid, display, first, () => viewport.get() === map, reservation);
+      if (!map.visible) return publish(map);
+      pending = map;
+      // WebKit needs a painted blank reservation too, when Juiced leaves.
+      terminal.refresh(map.top, map.top + map.visible - 1);
+    },
+    dispose() {
+      rendered.dispose();
+      publish(null);
+    },
+  };
+}
+
+// The replay has no shell or prompt. It uses the same ANSI stream, xterm
+// settings and committed cell geometry as the workspace.
+export function openStatusline(host: HTMLElement, viewport: Viewport) {
+  const { terminal, fontSize } = createTerminal(host);
+  terminal.options.disableStdin = true;
+  terminal.open(host);
+  const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
+  let write = 0;
+  let parsed = 0;
+  const output = renderedGrid(terminal, grid, viewport, () => parsed === write);
+  return {
+    draw(screen: Screen, light: boolean) {
+      const revision = ++write;
+      const { display, width } = screen;
+      setTheme(terminal, light);
+      const font = fontSize();
+      if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
+      terminal.resize(width, Math.max(1, display.lines.length));
+      display.beginWrite?.();
+      terminal.write("\x1b[?25l\x1b[2J\x1b[H" + statusline(display), () => {
+        if (revision !== write || !display.current()) return;
+        parsed = revision;
+        display.commit();
+        output.present(display, 0);
+      });
+    },
+    close() {
+      write++;
+      output.dispose();
+      terminal.dispose();
+    },
+  };
+}
+
+export function openConsole(
+  host: HTMLElement,
+  agent: Agent,
+  resize: (cols: number) => void,
+  viewport: Viewport,
+) {
+  const { terminal, fontSize } = createTerminal(host);
+  const fit = new FitAddon();
   terminal.loadAddon(fit);
   terminal.open(host);
   fit.fit();
@@ -98,45 +176,23 @@ export function openConsole(
   }
   terminal.textarea!.addEventListener("focus", showPrompt);
   let columns = 0;
-  function measure(screen: Screen | null, openingRows: number) {
+  function measure(width: number | undefined, openingRows: number, barRows: number) {
     const font = fontSize();
     if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
     const dims = fit.proposeDimensions();
     const cols = columns || dims?.cols || terminal.cols;
-    const minimum = openingRows + (screen?.width === cols ? screen.display.lines.length : 0);
+    const minimum = openingRows + (width === cols ? barRows : 0);
     host.style.minHeight = Math.ceil(rowHeight(grid) * minimum) + "px";
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 
-  // [LAW:no-ambient-temporal-coupling] xterm coalesces renders and can
-  // suspend them offscreen. Keep only the latest committed viewport for
-  // its next paint. Input, scroll and write receipts can continue meanwhile.
-  let pending: HitMap | undefined;
-  function publish(map: HitMap | null) {
-    pending = undefined;
-    viewport.show(map);
-  }
-  const rendered = terminal.onRender(({ start, end }) => {
-    if (!shell.committed) {
-      pending = undefined;
-      if (viewport.get()?.cells) publish(null);
-      return;
-    }
-    if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
-    if (pending.display.current()) publish(pending);
-    else pending = undefined;
-  });
-  const shell = attachShell(terminal, agent, measure, resize, (display, first) => {
+  const output = renderedGrid(terminal, grid, viewport, () => !!shell.committed);
+  const shell = attachShell(terminal, agent, measure, resize, (display, first, rows) => {
     if (display && follow) {
       follow = false;
       revealCursor();
     }
-    if (!display) return publish(null);
-    const map: HitMap = hitMap(terminal, grid, display, first, () => viewport.get() === map);
-    if (!map.visible) return publish(map);
-    pending = map;
-    // WebKit needs a painted blank reservation too, when Juiced leaves.
-    terminal.refresh(map.top, map.top + map.visible - 1);
+    output.present(display, first, display && { rows, reserve: count => shell.reserve(display, count) });
   });
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);
@@ -153,20 +209,12 @@ export function openConsole(
     draw(next: Screen | null, light: boolean, width: number) {
       const reflow = columns !== width || terminal.options.fontSize !== fontSize();
       columns = width;
-      const background = light ? "#fbf9f3" : "#191923";
-      if (terminal.options.theme?.background !== background)
-        terminal.options.theme = {
-          ...terminal.options.theme,
-          background,
-          foreground: light ? "#1e192a" : "#f1ebff",
-          cursor: light ? "#6031c0" : "#c9afff",
-        };
+      setTheme(terminal, light);
       shell.draw(next, reflow);
     },
     close() {
       observer.disconnect();
-      rendered.dispose();
-      publish(null);
+      output.dispose();
       terminal.textarea!.removeEventListener("focus", showPrompt);
       shell.close();
     },

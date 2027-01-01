@@ -70,13 +70,16 @@ import {
   type RepoState,
 } from "./world";
 import type { Display, Guide, Meter, Playback } from "./guide-api";
-import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
-import { publishingFrames } from "../src/daemon/foundations/frame-publication";
+import { cellLink, cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
+import { readDrawnLink } from "../src/renderer-interface/wire-parse.generated";
+import { lineOf } from "../src/renderer-interface/wire-read";
+import { publishLink, publishingFrames } from "../src/daemon/foundations/frame-publication";
 import { linkSignerOver } from "../src/click/link-signer";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 import type { WindowReader, SwitchChoice } from "../src/renderer/main";
 import { panelRows } from "../src/bar-window/panel-rows";
-import { instantAt, readingsAt } from "../src/utils/instant";
+import { panelViewOf } from "../src/renderer/panel-view";
+import { readingsAt } from "../src/utils/instant";
 import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
 import { sameHover, type Hover } from "../src/click/gesture";
 import { supersededBecause, TAKEN } from "../src/daemon/foundations/delivery";
@@ -245,10 +248,9 @@ function preview(configDir = CLAUDE_DIR) {
       }
     },
     hover(pointer: Hover): void | Promise<void> {
-      if (sameHover(surface.pointer, pointer)) return;
+      if (!surface.terminal || sameHover(surface.pointer, pointer)) return;
       surface.pointer = pointer;
-      if (surface.terminal) return feed?.hover(pointer);
-      notify();
+      return feed?.hover(pointer);
     },
     publish, signer, animation: (id: Parameters<SwitchChoice>[0]) => animation(id), read: (...args: Parameters<WindowReader>) => read(...args),
     submitted: undefined as {key:string; width: number; ready:Promise<void>} | undefined,
@@ -615,16 +617,29 @@ async function display(size: Size) {
   if (page !== current) throw new Error("This guide session has closed.");
   const surface = page.surface;
   const currentView = () => page === current && page.surface === surface;
-  function picture(
+  function inspected(
     drawn: ReturnType<typeof page.publish>,
-    presentation: Pick<Display, "ansi" | "beginWrite" | "commit" | "window">,
-  ): Display {
+    rows: Display["rows"],
+    ansi = () => composeBar(drawn),
+  ) {
     const source = currentConfig();
-    const lines = cells(drawn, owner);
+    const lines = cells(drawn, rows, owner);
     return {
-      pending: drawn.pending,
-      lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView,
-      lifetime: surface.lifetime.signal, transitions: drawn[transitions], switchAnimation: page.animation(session),
+      rows, lines, source, fragments: fragments(drawn, lines, source, page.tree),
+      pending: drawn.pending, transitions: drawn[transitions], ansi,
+    };
+  }
+  function picture(
+    frame: ReturnType<typeof inspected>,
+    presentation: Pick<Display, "beginWrite" | "commit" | "window">,
+  ): Display {
+    return {
+      ...frame,
+      current: currentView,
+      lifetime: surface.lifetime.signal,
+      // [LAW:no-ambient-temporal-coupling] The same action can choose
+      // the next renderer and its animation after this frame was fitted.
+      get switchAnimation() { return page.animation(session); },
       get destination() { return surface.destination; },
       ...presentation,
     };
@@ -633,30 +648,59 @@ async function display(size: Size) {
     const frame = await page.terminal(session);
     surface.lifetime.signal.throwIfAborted();
     if (!frame) throw new Error("This terminal feed has closed.");
-    return picture(frame.cells, { ansi: frame.ansi, beginWrite: frame.beginWrite, commit: frame.commit });
+    const rows = panelRows(frame.cells, { controls: true });
+    return picture(inspected(frame.cells, rows, frame.ansi), {
+      beginWrite: frame.beginWrite,
+      commit: frame.commit,
+    });
   }
-  const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, ...surface.pointer});
-  if (!view) throw new Error("The browser renderer has no session to display.");
-  const drawn = page.publish(view.frame, {renderer: DEFAULT_RENDERER_NAME, session});
-  // [LAW:no-ambient-temporal-coupling] Inspect replaces the DOM controls
-  // without changing the view. Its first paint still belongs to this draw.
-  let painted: ReturnType<typeof panelRows> | undefined;
-  return picture(drawn, {
-    ansi: () => composeBar(drawn),
-    commit: () => { if (currentView()) view.commit(page.daemon.acknowledgeDisplayed); },
+
+  // [LAW:effects-at-boundaries] The panel and the guide's daemon have
+  // different performance clock origins. The panel uses absolute milliseconds.
+  const now = () => performance.timeOrigin + page.world.clock.monotonic();
+  const issuer = { renderer: DEFAULT_RENDERER_NAME, session };
+  function fit(pointer: Hover) {
+    surface.lifetime.signal.throwIfAborted();
+    const readings = readingsAt(page.world.clock);
+    const sampledAt = performance.timeOrigin + readings.tick * 1000;
+    const draw = page.read(session, readings, { gestures: WINDOW_GESTURES, ...pointer });
+    if (!draw) throw new Error("The browser renderer has no session to display.");
+    const view = panelViewOf({ draw, anchor: { at: readings.at, local: sampledAt } }, {
+      sampledAt,
+      now,
+      switchAnimation: page.animation(session),
+      commit(fitted) {
+        if (currentView()) fitted.commit(page.daemon.acknowledgeDisplayed);
+      },
+    });
+    // [LAW:one-source-of-truth] A hover or deadline can also change the
+    // reading under a control. Inspect that exact fit.
+    const details = inspected(page.publish(draw.frame, issuer), view.rows);
+    return {
+      details,
+      view: { ...view, lines: details.lines, fragments: details.fragments, ansi: details.ansi },
+    };
+  }
+  const first = fit(surface.pointer);
+  // [LAW:no-ambient-temporal-coupling] Reuse Inspect's fit on first paint
+  // only while both its pointer and its deadline still match the panel.
+  let fresh = true;
+  return picture(first.details, {
+    commit() {
+      fresh = false;
+      first.view.commit();
+    },
     window: {
-      preview: view.preview,
-      get painted() { return painted; },
-      nextChangeMs: () => (drawn.nextChange - instantAt(page.world.clock))*1000,
-      sample() {
-        if (!currentView()) return;
-        const at = instantAt(page.world.clock);
-        const next = view.sample?.(at);
-        if (!next) return;
-        const rows = panelRows(next);
-        return { rows, nextChangeMs: (next.nextChange-at)*1000, commit() {
-          if (currentView()) painted = rows;
-        } };
+      session,
+      view(pointer) {
+        const reuse = fresh && currentView() && sameHover(pointer, surface.pointer) &&
+          now() < first.view.sampledAt + first.view.nextChangeMs;
+        fresh = false;
+        return reuse ? first.view : fit(pointer).view;
+      },
+      link(target) {
+        const url = publishLink(lineOf(readDrawnLink)(target), page.signer, issuer);
+        return cellLink(url, session);
       },
     },
   });

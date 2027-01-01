@@ -35,7 +35,7 @@ To change the effect, use **🍫 → 🎨 look → switch** and choose **Shatter
 
 ## Operate the project from Candybar
 
-Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Inline controls stay right inside each segment, while multiline evidence opens inside Candybar's scrollable text panel — never in the terminal session log — with `✕` to close and `⧉ copy` to copy. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. WebKit acts when you press a control. Juiced waits for release and cancels the click if another action has replaced the original control, such as ■ Stop becoming ↶ Undo. Inspect takes over selection until you leave it. Inline controls stay right inside each segment, while multiline evidence opens inside Candybar's scrollable text panel — never in the terminal session log — with `✕` to close and `⧉ copy` to copy. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|
@@ -110,7 +110,7 @@ Here is the context meter in the service kit. Use it inside a segment that has a
 
 `webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
 
-WebKit draws the light across a fitted segment and behind its text, so a reading keeps its contrast in any palette, even where a stalled meter's edge or a reduced-motion band rests on it. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
+The website and the Mac WebKit bar use the same CandyMotion panel to light fitted segments. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
 
 ### Animate an ANSI statusline
 
@@ -126,7 +126,7 @@ Use `globals.webTransitions`, `globals.juicedTransitions` or `globals.tmuxTransi
 
 ### Trace a tool result
 
-Ask Qwen to run the tests. When the result arrives the activity segment sends a pulse to Tests. The return is red for failure, green for success, amber for warnings and violet for a neutral return such as a saved file. The label and transcript update immediately. Select the activity segment for the actual output. Manual clicks and periodic probes have no Qwen call ID.
+Ask Qwen to run the tests. When the result arrives, Tests briefly lights up. The activity segment shows the result. The label and transcript update immediately. Select the activity segment for the actual output. Manual clicks and periodic probes have no Qwen call ID.
 
 A plugin can pair `{{ webSignal "tests" (printf "%v/%v" .passed .failed) }}` at the destination with `{{ webTrace .id "tests" .result }}` in the calling segment. Give each completed call a unique ID and one of `pass`, `fail`, `warn` or `returned`. Keep that result in the label too. The trace needs both segments in view and is suppressed under reduced motion.
 

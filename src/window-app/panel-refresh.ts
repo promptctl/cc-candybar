@@ -12,6 +12,7 @@ interface Panel<T extends Sample> {
   closed(): boolean;
   displayed(): T;
   sample(previous: T, at: number): Promise<T>;
+  beforeFrame?(draw: () => void, next: T): (() => void) | undefined;
   display(next: T): void;
   post(): void;
 }
@@ -21,19 +22,47 @@ interface Panel<T extends Sample> {
 export function panelRefresh<T extends Sample>(panel: Panel<T>) {
   let changes = 0;
   let pending: Promise<void> | undefined;
+  let cancelFrame: (() => void) | undefined;
   const owed = () => panel.displayed().at !== changes;
   const stale = () =>
     owed() || (!panel.phase().clock && panel.now() >= panel.displayed().until);
 
+  function present(next: T) {
+    const valid = () =>
+      !panel.closed() && panel.phase().samples && next.at === changes;
+    function draw() {
+      if (valid()) panel.display(next);
+      else next.view?.release();
+    }
+    // Keep the displayed view and its hit map live until Motion can
+    // install the replacement and draw it in the same display turn.
+    if (!valid() || !panel.phase().clock || !panel.beforeFrame) return draw();
+    const done = Promise.withResolvers<void>();
+    const stop = panel.beforeFrame(() => {
+      cancelFrame = undefined;
+      try {
+        draw();
+        done.resolve();
+      } catch (error) {
+        done.reject(error);
+      }
+    }, next);
+    if (!stop) return draw();
+    cancelFrame = () => {
+      stop();
+      cancelFrame = undefined;
+      next.view?.release();
+      done.resolve();
+    };
+    return done.promise;
+  }
+
   function settle() {
+    if (panel.closed() || !panel.phase().clock) cancelFrame?.();
     if (pending || !panel.phase().samples || !stale() || panel.closed()) return;
     pending = panel
       .sample(panel.displayed(), changes)
-      .then((next) => {
-        if (panel.closed() || !panel.phase().samples || next.at !== changes)
-          next.view?.release();
-        else panel.display(next);
-      })
+      .then(present)
       .finally(() => {
         pending = undefined;
         if (owed()) settle();

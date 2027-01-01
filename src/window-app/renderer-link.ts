@@ -237,7 +237,15 @@ export function receiveChanges(
   };
 }
 
+export type DescribeControl = (
+  at: Press["at"],
+) =>
+  | { kind: "action"; label: string; title: string }
+  | { kind: "inspect"; name: string; label: string; select(): void }
+  | null;
+
 export interface DisplayView extends Omit<PanelView, "target" | "commit"> {
+  readonly describe?: DescribeControl;
   commit(presentation?: "presentation" | "covered"): void;
   activate(press: Press): Promise<string | undefined>;
   release(): void;

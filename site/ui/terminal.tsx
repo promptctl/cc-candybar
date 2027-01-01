@@ -1,13 +1,13 @@
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createViewport, type HitMap, type Viewport } from "./grid";
-import type { Guide } from "../guide-api";
+import type { Guide, InspectionFrame } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
 import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
-import { available, binding, pageBar, useSettled, type BarSurface } from "./controls";
+import { binding, pageBar, type BarSurface } from "./controls";
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
@@ -68,7 +68,35 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   // the source, including withdrawals between two terminal writes.
   const [viewport] = useState(createViewport);
   const map = useSyncExternalStore(viewport.subscribe, viewport.get);
-  const surface = useMemo(() => embedded ? map : screen && pageBar(screen.display), [embedded, map, screen]);
+  const ansi = !embedded && screen && !screen.display.window ? screen : null;
+  const surface = useMemo(() => embedded || ansi ? map : screen && pageBar(screen.display), [embedded, ansi, map, screen]);
+  // A hover or a deadline can refit the panel between player updates.
+  // Publishing those readings to Inspect must not request another fit.
+  const presented = useSyncExternalStore(player.presented.subscribe, () => inspect ? player.presented.get() : undefined);
+  const frame = presented && presented.display === screen?.display ? presented.frame : screen?.display;
+  const links = presented && presented.display === surface?.display ? presented.frame.lines : surface?.display.lines;
+  const output = useRef<HTMLDivElement>(null);
+  const status = useRef<ReturnType<typeof import("./console").openStatusline> | null>(null);
+  const terminal = !!ansi;
+  const draw = useEffectEvent(() => {
+    if (ansi) status.current?.draw(ansi, light);
+  });
+  useLayoutEffect(() => {
+    if (!terminal) return;
+    let closed = false;
+    void import("./console").then(({ openStatusline }) => {
+      if (!closed) {
+        status.current = openStatusline(output.current!, viewport);
+        draw();
+      }
+    }).catch(error => player.failed(error));
+    return () => {
+      closed = true;
+      status.current?.close();
+      status.current = null;
+    };
+  }, [terminal, player, viewport]);
+  useLayoutEffect(() => draw(), [ansi, light, font]);
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
   const time = screen?.time;
@@ -147,7 +175,12 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
               <span className="measure" aria-hidden="true">
                 0000000000
               </span>
-              {surface && <Bar surface={surface} player={player} />}
+              <div className="agent-shell replay-bar" style={{ minWidth: columns ? columns + "ch" : undefined }}>
+                {terminal && <div ref={output} className="shell-host" style={map ? undefined : { position: "absolute" }} />}
+                <div className={terminal && map ? "grid-links" : undefined} style={terminal ? map?.style : undefined}>
+                  <Bar surface={surface} player={player} />
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -223,8 +256,8 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
         {/* [LAW:one-source-of-truth] The inspector explains the player's
             latest frame. The painted viewport lags it while xterm pauses
             offscreen, and only what acts on the painted bar waits for it. */}
-        {selected && <Inspection {...{ selected, guide, copy, display: screen?.display }} />}
-        {inspect && <Inspector {...{ surface, frame: screen?.display, player, light, setLight, font, setFont }} />}
+        {selected && <Inspection {...{ selected, guide, copy, display: frame }} />}
+        {inspect && <Inspector {...{ surface, frame, links, player, light, setLight, font, setFont }} />}
       </section>
     </div>
   );
@@ -234,13 +267,15 @@ function Inspector({
   player,
   surface,
   frame,
+  links: lines,
   light,
   setLight,
   font,
   setFont,
 }: Pick<Props, "player"> & {
   surface: BarSurface | null;
-  frame: Screen["display"] | undefined;
+  frame: InspectionFrame | undefined;
+  links: InspectionFrame["lines"] | undefined;
   light: boolean;
   setLight: (next: boolean) => void;
   font?: number;
@@ -249,10 +284,8 @@ function Inspector({
   // [LAW:one-source-of-truth] An activation acts on the bar as painted, so
   // the clickable areas come from its surface. Save ANSI saves the frame
   // the inspector explains.
-  const display = surface?.display;
-  const settled = useSettled(player);
-  const links = display?.lines.flatMap(line => line.flatMap(cell =>
-    cell.link && available(settled, cell) ? [{ key: binding(cell), link: cell.link }] : [])) ?? [];
+  const links = lines?.flatMap(line => line.flatMap(cell =>
+    cell.link ? [{ key: binding(cell), link: cell.link }] : [])) ?? [];
   const keys = useKeys(links.map(({key}) => key));
   return (
     <>
