@@ -515,6 +515,9 @@ function installFlight<W extends symbol, P extends symbol>(
     throughViews(incoming),
     {
       initial: undefined,
+      // The empty flight has no motion to integrate. Its inbox wakes it on
+      // the first arrival, including a burst at an interval end.
+      initialNeeds: [],
       supports: (step) => step.value / 1000 > 0,
       evolve(prior, additions, interval) {
         const next = integrate(

@@ -12,10 +12,10 @@ type Value<R> =
         ? never
         : unknown;
 
-export type Inputs<D extends Declarations, P> = {
+export type Inputs<D extends Declarations | readonly [], P> = {
   -readonly [J in keyof D]: Value<Supplied<P, D[J]>>;
 };
-export type Projection<D extends Declarations, P, I> = (
+export type Projection<D extends Declarations | readonly [], P, I> = (
   ...values: Inputs<D, P>
 ) => I;
 

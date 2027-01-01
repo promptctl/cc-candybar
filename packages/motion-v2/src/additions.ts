@@ -16,6 +16,7 @@ import type { Receiver, SubmissionKey } from "./description.js";
 import { Portion, type Destination } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
+import { captureNeeds, resolveNeeds, type Demand } from "./needs.js";
 import {
   checkDeadline,
   source,
@@ -314,18 +315,38 @@ export function additions<W extends symbol>(
         return undefined;
       }
       const select = readings<Dependency<W>, Inputs<D, P>>(inputs);
+      const initial = resources.prepare(owner.ref, () => getInitial(supply));
+      function getInitial(value: Supply<Q>) {
+        const initial = resources.get(value, "initial");
+        if (initial !== undefined && initial !== "change")
+          throw Error("invalid initial contribution demand");
+        if (initial && !inputs.length)
+          throw Error("initial contribution demand requires an input");
+        return initial;
+      }
       calculations.push({
         owner: owner.ref,
         inputs,
         outputs: [],
-        rule: sender(
-          { to: target, from },
-          supply,
-          select,
-          project,
-          operation,
-          policy,
-          resources.get,
+        rule: Object.assign(
+          sender(
+            { to: target, from },
+            supply,
+            select,
+            project,
+            operation,
+            policy,
+            resources.get,
+          ),
+          initial === "change"
+            ? {
+                initialNeeds: inputs.map(({ role }) => ({
+                  kind: "change" as const,
+                  input: role,
+                  cause: "Contribution input",
+                })),
+              }
+            : {},
         ),
       });
       return { uses: inputs, enroll: owner.enroll };
@@ -563,14 +584,18 @@ export function additions<W extends symbol>(
       return name;
     },
     evolve(targets, rule, roles, provider, project) {
-      return calculation(targets, roles, provider, (inputs, owner) =>
-        history(
-          owner,
-          rule,
-          resources.checkActive,
-          !!seed,
-          projection(inputs, project),
-        ),
+      return calculation(
+        targets,
+        roles.length ? (roles as Roles) : undefined,
+        provider,
+        (inputs, owner) =>
+          history(
+            owner,
+            rule,
+            resources.checkActive,
+            !!seed,
+            projection(inputs, project),
+          ),
       );
     },
     admit<T, Next = T>(allocate: () => Location<T, Next>) {
@@ -690,6 +715,25 @@ export function additions<W extends symbol>(
                 prior?.kind === "evolution" ? prior.history : undefined,
               );
           });
+      if (!seed)
+        for (const { rule, owner, inputs } of calculations)
+          if ("initialNeeds" in rule && rule.initialNeeds !== undefined)
+            resources.prepare(owner, () => {
+              const needs = captureNeeds(
+                rule.initialNeeds!,
+                timing?.tick().value ?? 0,
+                resources.checkActive,
+              );
+              if (
+                !timing &&
+                needs.some((n) => n.kind === "at" || n.kind === "ending")
+              )
+                throw Error("expected a timed world");
+              (rule as Demand<Dependency<W>>).needs = resolveNeeds(
+                inputs,
+                needs,
+              );
+            });
       for (const create of requests.values()) create();
       for (const { to, prepare } of incoming) {
         const item = resources.prepare(to, () =>

@@ -40,8 +40,10 @@ export type Layout<W extends symbol, T extends readonly unknown[]> = {
     ? never
     : unknown);
 export type Roles = readonly [PropertyKey, ...PropertyKey[]];
-export type Role<D extends Roles> = NoInfer<D[number] | Alias<D[number]>>;
-export type Sources<W extends symbol, D extends Roles> = Readonly<
+export type Role<D extends Roles | readonly []> = NoInfer<
+  D[number] | Alias<D[number]>
+>;
+export type Sources<W extends symbol, D extends Roles | readonly []> = Readonly<
   Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
 >;
 export type Integration<S, R, I, T, D extends Roles, P, E extends Scalar> =
@@ -174,7 +176,7 @@ export interface EvolutionEdit<W extends symbol> {
     const T extends readonly [unknown, ...unknown[]],
     S,
     I,
-    const D extends Roles,
+    const D extends Roles | readonly [],
     const P extends Sources<W, D>,
     const E extends Scalar = Scalar,
   >(

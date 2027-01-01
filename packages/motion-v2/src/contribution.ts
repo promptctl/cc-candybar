@@ -63,6 +63,8 @@ export type SupplyProjection<Args extends unknown[], I> = (
 ) => I | typeof skipContribution;
 export interface Supply<Q> {
   readonly source: string;
+  /** Wait for a declared input to change before the first delivery. */
+  readonly initial?: "change";
   readonly decide: (amount: Q) => "once" | "repeat" | "wait" | "finish";
 }
 export interface Contribution<W extends symbol> extends Path<W> {

@@ -1,0 +1,312 @@
+import {
+  accepted,
+  ballistic,
+  createTimedWorld,
+  emitter,
+  flight,
+  captureLaunch,
+  type Flight,
+  type Point,
+  type Quantity,
+  type Tick,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+import { addressed } from "./grain-rows.js";
+
+function check(value: unknown, message: string): void {
+  if (!value) throw Error(message);
+}
+const at = (x: number, y: number): Point<"world"> => ({ frame: "world", x, y });
+const rate = (value: number): Quantity<"1/s"> => ({ unit: "1/s", value });
+const tick = (value: number): Tick => ({ unit: "simulation tick", value });
+const host = (value: number) => ({ unit: "host ms" as const, value });
+const zero = { unit: "m/s²", value: 0 } as const;
+const law = ballistic({ frame: "world", x: zero, y: zero });
+
+function scene(ms: number) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: ms });
+  const installed = result(
+    w.edit((d) => flight(d, Symbol(), law, addressed())),
+  );
+  const sparks = result(emitter(w, installed));
+  const count = () => {
+    let n = 0;
+    result(w.read(sparks.grains.state)).visit(() => n++);
+    return n;
+  };
+  return { w, sparks, installed, count };
+}
+
+// Fractional credit belongs to each stream, including across equal pulses.
+{
+  const { w, sparks, count, installed } = scene(100);
+  const stream = result(sparks.stream(at(1, 2), rate(25)));
+  const other = result(sparks.stream(at(9, 2), rate(5)));
+  // A numbered launch reserves its number before either stream allocates.
+  result(
+    w.edit((d) =>
+      d.submit(
+        installed[1],
+        "numbered",
+        {
+          number: 2,
+          at: at(-1, 0),
+          velocity: { frame: "world", xPerSecond: 0, yPerSecond: 0 },
+        },
+        captureLaunch,
+      ),
+    ),
+  );
+  const counts: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    result(w.time.advance(1));
+    counts.push(count());
+  }
+  check(String(counts) === "3,7,9,13", `independent counts: ${counts}`);
+  const frame = result(w.read(sparks.grains.state));
+  check(
+    frame.member(2) && frame.get(frame.member(2)!)?.x === -1,
+    "numbered launch survives allocation",
+  );
+  result(stream.stop());
+  result(other.stop());
+  check(!stream.setRate(rate(10)).accepted, "a stopped stream cannot restart");
+  check(!stream.stop().accepted, "a stopped stream cannot withdraw twice");
+  check(count() === 13, "stopping leaves existing lives alone");
+  result(w.dispose());
+}
+
+// Equal consecutive counts still represent distinct births.
+for (const [speed, expected] of [
+  [25, "2,5,7,10"],
+  [20, "2,4,6,8"],
+] as const) {
+  const { w, sparks, count } = scene(100);
+  result(sparks.stream(at(0, 0), rate(speed)));
+  const totals: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    result(w.time.advance(1));
+    totals.push(count());
+  }
+  check(
+    String(totals) === expected,
+    `separate pulses at ${speed}/s: ${totals}`,
+  );
+  result(w.dispose());
+}
+
+// A rate edit settles the old rate at the accepted boundary.
+{
+  const { w, sparks, count } = scene(100);
+  const point = { frame: "world" as const, x: 4, y: 3 };
+  const stream = result(sparks.stream(point, rate(25)));
+  point.x = 99;
+  result(w.time.advance(1));
+  check(count() === 2, "first whole births");
+  result(stream.setRate(rate(15)));
+  result(w.time.advance(1));
+  check(count() === 4, "half plus one and a half");
+  result(w.time.advance(2));
+  check(count() === 7, "later births retain their fraction");
+  const frame = result(w.read(sparks.grains.state));
+  check(frame.get(frame.member(0)!)?.x !== 99, "the source owns its point");
+  result(w.dispose());
+}
+
+// Equal simulation boundaries agree despite host slicing and playback.
+function playback(mode: "long" | "sliced" | "slow" | "switch") {
+  const { w, sparks } = scene(100);
+  const stream = result(sparks.stream(at(0, 0), rate(25)));
+  if (mode === "long") result(w.time.elapse(host(137)));
+  if (mode === "sliced")
+    for (const n of [7, 43, 50, 37]) result(w.time.elapse(host(n)));
+  if (mode === "slow") {
+    result(w.time.setRate(0.045));
+    result(w.time.elapse(host(2000))); // 90 simulation ms
+    result(w.time.setRate(1));
+    result(w.time.elapse(host(47)));
+  }
+  if (mode === "switch") {
+    result(w.time.elapse(host(37)));
+    result(w.time.setRate(0.045));
+    result(w.time.elapse(host(1000))); // 45 simulation ms
+    result(w.time.setRate(1));
+    result(w.time.elapse(host(55)));
+  }
+  check(w.time.tick.value === 1, "rate edit at tick one");
+  result(stream.setRate(rate(15)));
+  result(w.time.elapse(host(63)));
+  result(w.time.elapse(host(100)));
+  const rows: number[][] = [];
+  result(w.read(sparks.grains.state)).visit((id, x, y) => {
+    const v = result(w.read(sparks.grains.state)).velocity(id)!;
+    rows.push([x, y, v.xPerSecond, v.yPerSecond]);
+  });
+  check(rows.length === 5, "2, 2, 1 births");
+  result(w.dispose());
+  return JSON.stringify(rows);
+}
+const reference = playback("long");
+for (const mode of ["sliced", "slow", "switch"] as const)
+  check(playback(mode) === reference, `playback differs: ${mode}`);
+
+// Sleep to the interval end. A veto keeps the owed step and the birth.
+{
+  const { w, sparks, count } = scene(10);
+  const stream = result(sparks.stream(at(2, 3), rate(2)));
+  check(
+    w.time.wake?.tick.value === 50 && w.time.wake.delay.value === 500,
+    "initial end wake",
+  );
+  result(w.time.elapse(host(499)));
+  check(
+    w.time.tick.value === 49 && count() === 0 && w.time.wake?.delay.value === 1,
+    "sleep before birth",
+  );
+  const guard = result(
+    w.connect([{ role: "flight", accepts: (f: Flight) => !f.member(0) }], {
+      flight: sparks.grains.state,
+    }),
+  );
+  const flag = result(w.install({ id: Symbol(), initial: 0 }));
+  result(
+    w.edit((d) => {
+      d.queue(tick(50), "after birth", flag, () => 1);
+    }),
+  );
+  check(!w.time.elapse(host(1)).accepted, "late veto");
+  check(
+    w.time.tick.value === 49 &&
+      w.time.backlog === 1 &&
+      count() === 0 &&
+      result(w.read(flag)) === 0,
+    "veto retains time and edit",
+  );
+  result(w.withdraw(guard));
+  result(w.time.elapse(host(0)));
+  check(
+    w.time.tick.value === 50 && count() === 1 && result(w.read(flag)) === 1,
+    "retry accepts once before tick 50 edit",
+  );
+  result(stream.stop());
+  result(w.dispose());
+}
+
+// Freeze at .74 credit, sleep, resume at 1/s, and replace with a fresh stream.
+{
+  const { w, sparks, count } = scene(10);
+  const stream = result(sparks.stream(at(0, 0), rate(2)));
+  result(w.time.advance(37));
+  result(stream.setRate(rate(0)));
+  check(!w.time.wake, "zero rate cancels its wake");
+  result(w.time.advance(100));
+  result(stream.setRate(rate(1)));
+  check(w.time.wake?.tick.value === 163, "resume spends .74 after 26 ticks");
+  result(stream.stop());
+  check(!w.time.wake, "stop removes its wake");
+  result(w.time.advance(360_000));
+  const fresh = result(sparks.stream(at(0, 0), rate(1)));
+  check(w.time.wake?.tick.value === 360237, "new stream starts empty");
+  result(w.time.advance(99));
+  check(count() === 0, "no stale wake");
+  result(w.time.advance(1));
+  check(count() === 1, "fresh stream births once");
+  check(
+    !w.checkpoint({ guarantee: "exact", version: "stream" }).accepted,
+    "stream continuation requires a fresh definition",
+  );
+  result(fresh.stop());
+  result(w.dispose());
+}
+
+// At D-1 an edit can cancel the impending birth. At D the birth has
+// already committed, and the next segment starts from its remainder.
+{
+  const { w, sparks, count } = scene(10);
+  const stream = result(sparks.stream(at(0, 0), rate(2)));
+  result(w.time.advance(49));
+  result(stream.setRate(rate(0)));
+  result(w.time.advance(1));
+  check(count() === 0, "an edit before the due interval cancels the wake");
+  result(stream.setRate(rate(2)));
+  check(
+    w.time.wake?.tick.value === 51,
+    "the resumed .98 credit takes one tick",
+  );
+  result(w.time.advance(1));
+  check(count() === 1, "birth at the new boundary");
+  result(stream.setRate(rate(0)));
+  result(w.time.advance(100));
+  check(count() === 1, "an edit at D leaves the accepted birth intact");
+  result(w.dispose());
+  check(
+    !stream.setRate(rate(1)).accepted,
+    "a disposed world cannot restart a stream",
+  );
+}
+
+// A queued edit at D-1 precedes an end wake; an edit at D follows it.
+// Existing start deadlines still run in the interval starting at D.
+for (const kind of ["ending", "at"] as const) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const input = result(w.install({ id: Symbol(), initial: 0 }));
+  const gate = result(w.install({ id: Symbol(), initial: 0 }));
+  const output = result(w.install({ id: Symbol(), initial: -1 }));
+  result(
+    w.edit((d) => {
+      d.evolve(
+        [output],
+        {
+          initial: 0,
+          initialNeeds: [
+            { kind, tick: tick(50), cause: "boundary" },
+            { kind: "change", input: "gate", cause: "gate" },
+          ],
+          evolve(_prior, value: number, interval) {
+            return {
+              next: value,
+              output: [value * 100 + interval.end.value],
+              needs: [],
+            };
+          },
+        },
+        ["input", "gate"],
+        { input: accepted(input), gate: accepted(gate) },
+        (v) => v,
+      );
+      d.queue(tick(49), "before boundary", input, () => 1);
+      d.queue(tick(50), "after boundary", input, () => 2);
+    }),
+  );
+  result(w.time.advance(49));
+  check(
+    result(w.read(input)) === 1 && result(w.read(output)) === -1,
+    "no early evaluation",
+  );
+  result(w.time.advance(1));
+  check(result(w.read(input)) === 2, "the boundary edit ran");
+  check(
+    result(w.read(output)) === (kind === "ending" ? 150 : -1),
+    `${kind} deadline yielded ${result(w.read(output))}`,
+  );
+  if (kind === "at") {
+    result(w.time.advance(1));
+    check(
+      result(w.read(output)) === 251,
+      "start deadline runs in the next interval",
+    );
+  }
+  result(w.dispose());
+}
+
+// Validate unit and range at the public boundary.
+{
+  const { w, sparks } = scene(10);
+  for (const invalid of [-1, NaN, Infinity])
+    check(!sparks.stream(at(0, 0), rate(invalid)).accepted, "invalid rate");
+  check(!sparks.stream(at(Infinity, 0), rate(1)).accepted, "invalid point");
+  // @ts-expect-error a rate is measured per second
+  const wrong = sparks.stream(at(0, 0), { unit: "s", value: 1 });
+  check(!wrong.accepted, "invalid unit at runtime");
+  result(w.dispose());
+}
