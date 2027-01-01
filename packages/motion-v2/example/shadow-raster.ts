@@ -45,6 +45,15 @@ export const shadowDrawWork = () => ({
   submittedBytes: 0,
 });
 
+interface RetainedInk {
+  readonly scene: LightingScene;
+  readonly shade: ReturnType<typeof shadeView>;
+  readonly uploads: ReadonlyArray<{
+    readonly ink: RasterUpload;
+    readonly byte: number;
+  }>;
+}
+
 export function shadowRaster<V extends symbol>(
   view: V,
   samples: readonly SurfaceSample[],
@@ -53,21 +62,14 @@ export function shadowRaster<V extends symbol>(
   cost: ReturnType<typeof shadowDrawWork>,
 ) {
   const bounds = { width: samples.length, height: 1 };
-  let measured: LightingScene | undefined;
-  let shade: ReturnType<typeof shadeView> | undefined;
-  let uploads: ReadonlyArray<{
-    readonly ink: RasterUpload;
-    readonly byte: number;
-  }> = [];
+  let retained: RetainedInk | undefined;
   function release(ink: RasterUpload) {
     ink.dispose();
     cost.released++;
   }
   resources.defer(() => {
-    for (const { ink } of uploads) release(ink);
-    uploads = [];
-    measured = undefined;
-    shade = undefined;
+    for (const { ink } of retained?.uploads ?? []) release(ink);
+    retained = undefined;
   });
 
   return {
@@ -81,12 +83,13 @@ export function shadowRaster<V extends symbol>(
       pan: number,
     ) {
       return surface.present((target) => {
-        if (scene !== measured) {
+        if (retained?.scene !== scene) {
+          const previous = retained;
           const selected =
-            shade && scene.sources === measured?.sources
-              ? shade
+            previous?.scene.sources === scene.sources
+              ? previous.shade
               : shadeView(scene.sources, nominated);
-          if (selected !== shade)
+          if (selected !== previous?.shade)
             cost.selectionVisits += selected.selectionVisits;
           // [LAW:effects-at-boundaries] Resolve the complete lighting reading
           // before changing the retained ink. A later swatch can fail.
@@ -103,8 +106,8 @@ export function shadowRaster<V extends symbol>(
             cost.fillTerms += work.fillTerms;
             return Math.round(255 * (value / (1 + value)));
           });
-          uploads = bytes.map((byte, i) => {
-            const prior = uploads[i];
+          const uploads = bytes.map((byte, i) => {
+            const prior = previous?.uploads[i];
             if (prior?.byte === byte) return prior;
             if (prior) release(prior.ink);
             const ink = new RasterUpload({
@@ -118,15 +121,14 @@ export function shadowRaster<V extends symbol>(
             cost.uploadedBytes += ink.byteLength;
             return { ink, byte };
           });
-          shade = selected;
-          measured = scene;
+          retained = { scene, shade: selected, uploads };
         }
         const mapping = { x: pan, y: 0, scale: 1 };
         const next = rasterPicture<V, symbol>(
           view,
           mapping,
           bounds,
-          uploads.map(({ ink }, x) => ({
+          retained.uploads.map(({ ink }, x) => ({
             ink,
             destination: { x, y: 0 },
             blend: "over",
