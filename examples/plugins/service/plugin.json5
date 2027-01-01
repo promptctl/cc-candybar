@@ -56,7 +56,7 @@
         {{- if hasKey . "call" }}{{ with .call }}{{ webTrace .id .target .result }}{{ end }}{{ end }}\
         {{- if hasKey . "fraction" }}{{ webMeter .fraction 1 }}{{ if $terminal }}{{ gauge .fraction 1 8 "█" "░" }} {{ end }}\
         {{- else if .busy }}{{ webFlow .beat }}{{ if $animate }}{{ rendererSpinner }} {{ end }}{{ end }}\
-        {{- action "self.viewTool" .label }}{{ if .busy }}  {{ action "self.stopQwen" "■ Stop Qwen" }}{{ else if .undo }}  {{ action "self.undo" "↶ Undo index.html" }}{{ end }}{{ end }}',
+        {{- action "self.viewTool" .label }}{{ if .busy }}  {{ action "self.stopQwen" "■ Stop Qwen" }}{{ else if .undo }}  {{ action "self.undo" "↶ Undo save" }}{{ end }}{{ end }}',
     },
     // Multiline detail segments opened via `view` actions in Candybar's text panel.
     serverDetails: {

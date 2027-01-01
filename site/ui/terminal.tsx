@@ -20,6 +20,12 @@ export interface WorkspaceOptions {
   light: boolean;
   columns: number;
   inspectButton: ReactNode;
+  settings: {
+    setFont(size: number | undefined): void;
+    setLight(light: boolean): void;
+    setColumns(columns: number): void;
+    inspectBar(open: boolean): void;
+  };
 }
 
 interface Props {
@@ -61,7 +67,11 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
     inspectBar(true);
     select(target);
   }
-  const [font, setFont] = useState(storedFontSize);
+  const [font, changeFont] = useState(storedFontSize);
+  function setFont(size: number | undefined) {
+    changeFont(size);
+    rememberFontSize(size);
+  }
   const [light, setLight] = useState(false);
   const embedded = typeof children === "function";
   // [LAW:no-ambient-temporal-coupling] Follow xterm's publications at
@@ -157,7 +167,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
       <Picker.Provider value={picking ? choose : null}>
         <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
           {embedded ? (
-            children({ font, light, columns, inspectButton, map, viewport })
+            children({ font, light, columns, inspectButton, map, viewport, settings: { setFont, setLight, setColumns, inspectBar } })
           ) : children ? (
             <>{children}</>
           ) : (
@@ -297,7 +307,6 @@ function Inspector({
             onChange={(e) => {
               const size = Number(e.target.value) || undefined;
               setFont(size);
-              rememberFontSize(size);
             }}
           >
             <option value="">Auto</option>

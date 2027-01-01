@@ -12,8 +12,8 @@ export const recipes = {
   qwen: {
     label: "Qwen · Projects",
     title: "Build with a local agent",
-    question: "Rescue a concert’s ticket sales, hatch a creature, route a ghost train or finish a time-loop story with a coding agent that runs in this tab.",
-    lesson: "Pick a project and a model. Give Qwen a task and follow each tool call in Candybar. It can investigate, edit the page and check its work in one turn. The site and model run in this tab.",
+    question: "Talk to Qwen, change the page together or build something of your own.",
+    lesson: "Pick a starting page and model. Qwen runs locally and can use JavaScript throughout this tab, change its own tools and work with you through the terminal. Follow each action in Candybar.",
     moments: {},
   },
   claude: {

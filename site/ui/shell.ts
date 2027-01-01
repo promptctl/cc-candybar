@@ -24,7 +24,7 @@ function literal(text: string) {
 // whether loading a model or running a turn, and which messages need it.
 export interface Agent {
   /** A run of the message, or none while it has to wait for Qwen. */
-  offer(message: string): (() => Promise<void>) | undefined;
+  offer(message: string): (() => Promise<unknown>) | undefined;
   /** Stops a load or a turn, and says whether there was one to stop. */
   interrupt(): boolean;
 }
@@ -180,8 +180,7 @@ export function attachShell(
       // stays as typed, with the reason it did not run.
       const command = prompt.input(data);
       if (command === undefined) return paint();
-      const message = command.trim();
-      const run = message ? agent.offer(message) : () => Promise.resolve();
+      const run = command.trim() ? agent.offer(command) : () => Promise.resolve();
       if (!run) return write("Qwen is busy. Press Enter when it’s ready, or Ctrl+C to stop it.", "note");
       prompt.accept(command);
       write("❯ " + command);
@@ -196,7 +195,7 @@ export function attachShell(
       return painted;
     },
     write,
-    /** Shows the opening transcript with a first request drafted at the prompt. */
+    /** Shows the opening transcript and prompt. */
     begin(draft: string) {
       opening = wrapOpening(queue);
       prompt.propose(draft);

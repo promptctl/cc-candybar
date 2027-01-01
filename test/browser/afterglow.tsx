@@ -58,7 +58,7 @@ export async function afterglow() {
   await press(launch()!);
   await until("the launch screen to give way to the workspace", () => !lab.querySelector(".launch"));
   const opening = () => lab.querySelector(".xterm .xterm-rows")?.textContent ?? "";
-  await until(`${chosen.title}'s brief in the terminal`, () => opening().includes("INBOX · " + chosen.title));
+  await until(`${chosen.title}'s title in the terminal`, () => opening().includes("Qwen · " + chosen.title));
   const shell = lab.querySelector(".agent-shell")!;
   const controls = () => Array.from(panelDocument(shell)?.querySelectorAll<HTMLButtonElement>(".row button:enabled:not([data-pick])") ?? []);
   const barText = () => panelDocument(shell)?.querySelector(".controls")?.textContent ?? "";

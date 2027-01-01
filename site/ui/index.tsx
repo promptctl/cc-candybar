@@ -183,9 +183,10 @@ function App({ guide, files, library, local }: Props) {
   }, [player]);
 
   function commit(text: string) {
-    if (!apply(text)) return;
+    if (!apply(text)) return false;
     edit((old) => ({ ...old, [key]: undefined }));
     tell("Applied to the preview");
+    return true;
   }
 
   function reset() {
@@ -301,6 +302,10 @@ function App({ guide, files, library, local }: Props) {
                 key={revision}
                 guide={guide}
                 files={library.service}
+                page={{
+                  get config() { return applied.current.get(key)!; },
+                  apply: commit, draft, edit, expand, choose, recipes, library, files, changeSample, tell,
+                }}
                 reset={() => {
                   if (apply(source, "qwen", "qwen")) restart((n) => n + 1);
                 }}

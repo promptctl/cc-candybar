@@ -125,7 +125,7 @@ export async function adopted(guide: Guide) {
     // while Context already opens in Candybar's built-in text panel. Once the
     // repaired service's report carries a busy agent, Stop Qwen appears; once
     // it carries an idle agent with an edit, Undo appears.
-    const [stop, undo] = ["■ Stop Qwen", "↶ Undo index.html"];
+    const [stop, undo] = ["■ Stop Qwen", "↶ Undo save"];
     for (const control of [stop, undo])
       if (shownOf(alone).includes(control)) throw Error(`With no agent, the kit's layout shows ${control}: ${shownOf(alone)}`);
     if (!usageLinks(alone).every(Boolean)) throw Error(`With no agent, the kit's layout leaves Context closed: ${shownOf(alone)}`);
