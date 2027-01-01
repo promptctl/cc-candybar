@@ -91,6 +91,32 @@ do {
     }
 }
 
+#if SHATTER_TIMING
+// Retire the layer before the last callbacks, then finish frames out of order.
+func delayedPresentations() -> URL {
+    var log: CanvasTiming? = CanvasTiming(UUID().uuidString)
+    let file = log!.file
+    let first = log!.record(.init(link: 1, deadline: 7, target: 8, requested: 2, received: 3, submitted: 4))
+    let second = log!.record(.init(link: 9, deadline: 15, target: 16, requested: 10, received: 11, submitted: 12))
+    log = nil
+    second { $0.presented = 16 }
+    first { $0.scheduled = 5; $0.gpuStart = 5.5; $0.gpuEnd = 6 }
+    second { $0.scheduled = 13; $0.gpuStart = 13.5; $0.gpuEnd = 14 }
+    expect(!FileManager.default.fileExists(atPath: file.path), "Wait for the final presentation callback")
+    first { $0.presented = 0 }
+    return file
+}
+do {
+    let file = delayedPresentations()
+    defer { try? FileManager.default.removeItem(at: file) }
+    let rows = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+    expect(rows == ["link,deadline,target,requested,received,submitted,scheduled,gpuStart,gpuEnd,presented",
+                    "1.0,7.0,8.0,2.0,3.0,4.0,5.0,5.5,6.0,0.0",
+                    "9.0,15.0,16.0,10.0,11.0,12.0,13.0,13.5,14.0,16.0"],
+           "Metal deadlines and GPU times must stay with the right frame, even when skipped")
+}
+#endif
+
 // A hidden view will never refresh. Removing its document must settle
 // the outstanding reply immediately, even without a run-loop turn.
 if #available(macOS 14.0, *) {

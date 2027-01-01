@@ -1,3 +1,9 @@
+## [1.456.0](https://github.com/promptctl/cc-candybar/compare/v1.455.0...v1.456.0) (2027-01-01)
+
+### Features
+
+* **motion:** replace the departure board with a rigid body playground ([#1466](https://github.com/promptctl/cc-candybar/issues/1466)) ([91e3d2f](https://github.com/promptctl/cc-candybar/commit/91e3d2fac390e930dfed34d4882ae5aacf78a4a7))
+
 ## [1.455.0](https://github.com/promptctl/cc-candybar/compare/v1.454.0...v1.455.0) (2027-01-01)
 
 ### Features
