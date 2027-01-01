@@ -2,32 +2,59 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
-      "timestamp": "2027-01-01T13:40:27.258Z",
-      "commits": [
-        {
-          "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T13:37:03Z",
-          "message": "chore(release): set `package.json` to 1.456.1\n\n## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)\n\n### Bug Fixes\n\n* **shatter:** report Metal deadlines and active canvas dimensions ([#1467](https://github.com/promptctl/cc-candybar/issues/1467)) ([7626291](https://github.com/promptctl/cc-candybar/commit/7626291cf8ff14ef98e389ead57af47f24b2187f))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1465",
       "ref": "refs/pull/1465/merge",
-      "sha": "8bb5fa454c489078bbb51255f8452da51159f235",
-      "timestamp": "2027-01-01T12:50:59.245Z",
+      "sha": "50c3cb6c3054fd0acb82d43cb4a5d9ea42c8b8a1",
+      "timestamp": "2027-01-01T13:43:10.961Z",
       "commits": [
         {
-          "sha": "8bb5fa454c489078bbb51255f8452da51159f235",
+          "sha": "50c3cb6c3054fd0acb82d43cb4a5d9ea42c8b8a1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:46:45-07:00",
-          "message": "Merge cf5a7f408d738ca7d606e86b98a0d1a2c3c2375e into e22deb94e6a17fdd0aa692238ab0a5df1a4c054e\n"
+          "timestamp": "2027-01-01T13:38:54Z",
+          "message": "Merge e1253b1336b71a91a41d05ce4b799a95c0228958 into c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f\n"
+        },
+        {
+          "sha": "e1253b1336b71a91a41d05ce4b799a95c0228958",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:37:37-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into delivery/recover1465\n"
+        },
+        {
+          "sha": "f7950dc29f96ab3bf7813d380c2b75a5b762f429",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:35:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into delivery/recover1465\n"
+        },
+        {
+          "sha": "5d0f06d489b319e15114df77172879337bfc423f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:25:38-07:00",
+          "message": "Wait for installed browser checks to report their result\n"
+        },
+        {
+          "sha": "f8b13c4135835256e4b7090ba566992220755384",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:17:50-07:00",
+          "message": "Keep canvas shortcuts inactive while the playground is lost\n"
+        },
+        {
+          "sha": "f826cb2c2807735e77634acafbeb7807f28886f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:16:04-07:00",
+          "message": "fix(motion): restore the public playground canvas\n"
+        },
+        {
+          "sha": "eea6d8b8b1d890aa657f33d7518b9400ff3d1d1b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:10:20-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-foundry-artwork-color\n"
         },
         {
           "sha": "cf5a7f408d738ca7d606e86b98a0d1a2c3c2375e",
@@ -63,6 +90,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T05:38:30-07:00",
           "message": "Measure all visible color channels in Foundry captures\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
+      "timestamp": "2027-01-01T13:40:27.258Z",
+      "commits": [
+        {
+          "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T13:37:03Z",
+          "message": "chore(release): set `package.json` to 1.456.1\n\n## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)\n\n### Bug Fixes\n\n* **shatter:** report Metal deadlines and active canvas dimensions ([#1467](https://github.com/promptctl/cc-candybar/issues/1467)) ([7626291](https://github.com/promptctl/cc-candybar/commit/7626291cf8ff14ef98e389ead57af47f24b2187f))\n"
         }
       ]
     },
