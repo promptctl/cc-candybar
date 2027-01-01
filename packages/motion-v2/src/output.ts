@@ -102,14 +102,33 @@ export function whole<W extends symbol, T>(
   target: Target<W, T>,
   same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
   members?: Members<NoInfer<T>>,
-  recordsLoads?: true,
+) {
+  return selectedWhole(target, same, members, false);
+}
+
+// Only the flight solver issues load evidence on its complete outputs.
+export function wholeWithLoads<W extends symbol, T>(
+  target: Target<W, T>,
+  same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
+  members: Members<NoInfer<T>>,
+) {
+  return selectedWhole(target, same, members, true);
+}
+
+function selectedWhole<W extends symbol, T>(
+  target: Target<W, T>,
+  same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
+  members: Members<NoInfer<T>> | undefined,
+  recordsLoads: boolean,
 ) {
   const has = members?.has,
     exchanges = members?.exchanges;
   return new Portion<W, T>((owner, resolve) => {
     const output = entire(target, same, owner, resolve);
     if (!output) return output;
-    const selected = recordsLoads ? { ...output, recordsLoads } : output;
+    const selected = recordsLoads
+      ? { ...output, recordsLoads: true as const }
+      : output;
     if (!has || !exchanges) return selected;
     return {
       ...selected,

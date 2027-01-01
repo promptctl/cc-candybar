@@ -38,6 +38,16 @@ interface Components {
   readonly y: number;
 }
 const ballisticMotion = Symbol.for("@promptctl/candymotion/ballistic-motion");
+const ballisticTerms = Symbol.for("@promptctl/candymotion/ballistic-terms");
+type Terms = readonly [AccelerationComponents, AccelerationComponents];
+type PreciseSample = (
+  t: number,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  terms: Terms,
+) => ReturnType<FlightLaw["sample"]>;
 export interface Trajectory extends FlightLaw {
   readonly acceptsAcceleration: boolean;
   readonly constantAcceleration?: () => Components;
@@ -121,7 +131,7 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
     vy: number,
     fx: number,
     fy: number,
-    terms?: readonly [AccelerationComponents, AccelerationComponents],
+    terms?: Terms,
   ) {
     move("x", "vx", t, x, vx, ax, fx, terms && [terms[0].x, terms[1].x]);
     move("y", "vy", t, y, vy, ay, fy, terms && [terms[0].y, terms[1].y]);
@@ -132,16 +142,7 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
     sample(t, x, y, vx, vy) {
       return advance(t, x, y, vx, vy, 0, 0);
     },
-    acceleratedSample(
-      t,
-      x,
-      y,
-      vx,
-      vy,
-      fx,
-      fy,
-      terms?: readonly [AccelerationComponents, AccelerationComponents],
-    ) {
+    acceleratedSample(t, x, y, vx, vy, fx, fy, terms?: Terms) {
       return advance(t, x, y, vx, vy, fx, fy, terms);
     },
   };
@@ -152,6 +153,13 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
       sample: law.sample,
       accelerated: law.acceleratedSample,
     }),
+  });
+  // The built-in method alone opts into exact sampling of independent terms.
+  // A custom law keeps the public seven-argument call, including its receiver.
+  const precise: PreciseSample = (t, x, y, vx, vy, terms) =>
+    advance(t, x, y, vx, vy, 0, 0, terms);
+  Object.defineProperty(law.acceleratedSample, ballisticTerms, {
+    value: precise,
   });
   return law;
 }
@@ -200,7 +208,7 @@ export function acceleratedTrajectory(
   if (typeof accelerated !== "function")
     throw Error("expected an acceleration-aware trajectory");
   const withField = accelerated.bind(policy);
-  let precise: boolean | undefined;
+  let precise: PreciseSample | null | undefined;
   return {
     accelerates,
     acceptsAcceleration: true,
@@ -211,22 +219,14 @@ export function acceleratedTrajectory(
           // Precision is an optional capability of the built-in law. A custom
           // provider retains its seven-argument call and its own semantics.
           try {
-            precise = !!issuedBallistic(policy, original, accelerated);
+            precise =
+              (Object.getOwnPropertyDescriptor(accelerated, ballisticTerms)
+                ?.value as PreciseSample | undefined) ?? null;
           } catch {
-            precise = false;
+            precise = null;
           }
         }
-        if (precise)
-          return Reflect.apply(accelerated, policy, [
-            t,
-            x,
-            y,
-            vx,
-            vy,
-            field.x,
-            field.y,
-            field.terms,
-          ]);
+        if (precise) return precise(t, x, y, vx, vy, field.terms);
         if (!Number.isFinite(field.x) || !Number.isFinite(field.y))
           throw RangeError(
             "unrepresentable acceleration for a custom trajectory",

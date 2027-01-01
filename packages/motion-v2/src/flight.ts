@@ -104,7 +104,7 @@ import {
   type GrainId,
 } from "./grains.js";
 import { PackedGrains, type GrainRows } from "./grain-rows.js";
-import { whole } from "./output.js";
+import { wholeWithLoads } from "./output.js";
 import type { createTimedWorld } from "./membership.js";
 import {
   captureStockBirth,
@@ -248,19 +248,24 @@ function evaluateWind<P extends symbol>(
   if (!policy) return;
   const loads = new Map<GrainId, WindLoad>();
   const accelerated = new Map<number, { x: number; y: number }>();
-  prior.positions.visit((number, _x, _y, id) => {
-    const at = prior.frame.get(id),
+  prior.positions.visit((number, x, y, id) => {
+    const at = Object.freeze({ frame: "world" as const, x, y }),
       velocity = prior.frame.velocity(id),
       mass = prior.frame[flightMass]?.(id);
-    if (!at || !velocity || !mass) throw RangeError("expected a massive grain");
+    if (!velocity || !mass) throw RangeError("expected a massive grain");
     const load = windLoad(policy, at, when, velocity, mass);
     if (!load) return;
     loads.set(id, load);
-    const x = load.force.x.value / mass.value,
-      y = load.force.y.value / mass.value;
-    if (!Number.isFinite(x) || !Number.isFinite(y))
+    const ax = load.force.x.value / mass.value,
+      ay = load.force.y.value / mass.value;
+    if (
+      !Number.isFinite(ax) ||
+      !Number.isFinite(ay) ||
+      (!ax && !!load.force.x.value) ||
+      (!ay && !!load.force.y.value)
+    )
       throw RangeError("unrepresentable wind acceleration");
-    if (x || y) accelerated.set(number, { x, y });
+    if (ax || ay) accelerated.set(number, { x: ax, y: ay });
   });
   return {
     loads,
@@ -1607,16 +1612,11 @@ function installFlight<W extends symbol, P extends symbol>(
   const receiver = Object.assign(throughViews(incoming), {
     [afterEditNeeds]: (frame: Flight<P>) => flightNeeds(frame),
   });
-  const output = whole(
-    state,
-    () => true,
-    {
-      has: (frame, id) =>
-        !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
-      exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
-    },
-    true,
-  );
+  const output = wholeWithLoads(state, () => true, {
+    has: (frame, id) =>
+      !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
+    exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
+  });
   const owner = d.receive([output], receiver, {
     initial: undefined,
     // The empty flight has no motion to integrate. Its inbox wakes it on
@@ -1714,11 +1714,15 @@ export function wind<W extends symbol, P extends symbol>(
   const [state, launches, drive] = flight;
   function change(action: "install" | "change" | "stop", next?: WindOptions) {
     return world.edit((d) => {
-      const side = launchSide(launches);
-      if (side === undefined || driveSide(drive) !== side)
-        throw RangeError("expected the matching flight launch and drive ports");
-      d[useReceiver](state, launches);
-      d[useReceiver](state, drive);
+      if (action !== "stop") {
+        const side = launchSide(launches);
+        if (side === undefined || driveSide(drive) !== side)
+          throw RangeError(
+            "expected the matching flight launch and drive ports",
+          );
+        d[useReceiver](state, launches);
+        d[useReceiver](state, drive);
+      }
       const command: FlightEdit<P> =
         action === "stop"
           ? { kind: "wind", owner, action }
@@ -2005,24 +2009,14 @@ function installDiscFlights<
     !!frame.get(id as GrainId<R>) || !!frame[flightPairs]?.has(id);
   const port = d.receive(
     [
-      whole(
-        a.state,
-        () => true,
-        {
-          has: output,
-          exchanges: (f) => f[flightPairs]?.exchanges ?? [],
-        },
-        true,
-      ),
-      whole(
-        b.state,
-        () => true,
-        {
-          has: output,
-          exchanges: (f) => f[flightPairs]?.exchanges ?? [],
-        },
-        true,
-      ),
+      wholeWithLoads(a.state, () => true, {
+        has: output,
+        exchanges: (f) => f[flightPairs]?.exchanges ?? [],
+      }),
+      wholeWithLoads(b.state, () => true, {
+        has: output,
+        exchanges: (f) => f[flightPairs]?.exchanges ?? [],
+      }),
     ],
     receiver,
     {
