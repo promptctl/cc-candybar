@@ -4,15 +4,22 @@
     {
       "version": "pr-1476",
       "ref": "refs/pull/1476/merge",
-      "sha": "9c16758d37b41bfd7f690a6abf679992aa94ee10",
-      "timestamp": "2027-01-01T23:10:13.053Z",
+      "sha": "e935dbd92f1456d2dad22ea3de3ac9416a65432d",
+      "timestamp": "2027-01-01T23:13:54.909Z",
       "commits": [
         {
-          "sha": "9c16758d37b41bfd7f690a6abf679992aa94ee10",
+          "sha": "e935dbd92f1456d2dad22ea3de3ac9416a65432d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T23:05:53Z",
-          "message": "Merge 203aefcc39e5f36f8add98e93037c0a51cbc163c into 3dad180dae558db808f44e1f06fead1d0997a962\n"
+          "timestamp": "2027-01-01T23:08:11Z",
+          "message": "Merge e054ef74edff47675b6040bc96a5427e3354d253 into 3dad180dae558db808f44e1f06fead1d0997a962\n"
+        },
+        {
+          "sha": "e054ef74edff47675b6040bc96a5427e3354d253",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T16:08:01-07:00",
+          "message": "fix(motion): honor wrapped ballistic methods\n"
         },
         {
           "sha": "203aefcc39e5f36f8add98e93037c0a51cbc163c",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T03:22:01-07:00",
           "message": "Keep issued flight pairs intact and document burst behavior\n"
-        },
-        {
-          "sha": "f70b3720f9e8d1540b5340f7d2836445bdbb6db5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:19:26-07:00",
-          "message": "Give each burst a flight-owned set of live births\n"
         }
       ]
     },
