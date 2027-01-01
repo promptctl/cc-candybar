@@ -306,6 +306,16 @@ assert.deepEqual(run("command", undefined, true, 1), changedPin);
     [at(0, 0), at(3, 0), at(3, 2), at(0, 2)],
   ]);
   const baseline = result(s.world.inspect()).members.length;
+  const revision = s.world.revision;
+  for (const missing of [undefined, null]) {
+    assert.equal(
+      breakOnImpact(s.world, s.state, s.port, s.id, missing as never, rating)
+        .accepted,
+      false,
+    );
+    assert.equal(s.world.revision, revision);
+    assert.equal(result(s.world.inspect()).members.length, baseline);
+  }
   for (const [state, input, id, material] of [
     [s.state, port, s.id, region],
     [s.state, s.port, otherId, region],

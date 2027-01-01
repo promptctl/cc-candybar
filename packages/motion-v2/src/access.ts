@@ -251,7 +251,7 @@ export function receivingOwner<W extends symbol>(
   ref: Lifetime<W>,
 ): Lifetime<W> {
   // [LAW:one-source-of-truth] Resolve views through their issuing copy.
-  return (ref[receivingTarget]() as Lifetime<W> | undefined) ?? ref;
+  return (ref[receivingTarget]?.() as Lifetime<W> | undefined) ?? ref;
 }
 
 export function inputRoute<W extends symbol>(ref: Lifetime<W>) {

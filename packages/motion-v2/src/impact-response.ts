@@ -57,6 +57,7 @@ export function breakOnImpact<W extends symbol, S extends symbol>(
     );
     if (
       !paired ||
+      !region ||
       !assemblyLoadPort(port) ||
       !frame.result.canReceive(id, region)
     )
