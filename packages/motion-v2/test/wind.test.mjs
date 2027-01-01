@@ -5,6 +5,7 @@ import {
   accepted,
   ballistic,
   captureGrainImpulse,
+  cohesion,
   createTimedWorld,
   directionalSource,
   discFlights,
@@ -521,4 +522,52 @@ test("response methods retain their provider and invalid async replies stay insi
   close(present(read().velocity(id)).xPerSecond, 2.6796875);
   await new Promise((resolve) => setImmediate(resolve));
   take(world.dispose());
+});
+
+test("wind and cohesion keep their separate motion and evidence when forces cancel", () => {
+  for (const windFirst of [false, true]) {
+    const { world, flight, read, emit } = scene(100, 2);
+    const source = {
+      id: Symbol("outward air"),
+      field: velocityField({ sample: (at) => velocity(at.x < 0.75 ? -2 : 2) }),
+    };
+    const spring = () =>
+      take(
+        cohesion(world, flight, {
+          spacing: q("m", 1),
+          reach: q("m", 2),
+          pull: q("N/m", 4),
+          push: q("N/m", 0),
+          damping: q("N s/m", 0),
+        }),
+      );
+    const air = () => take(wind(world, flight, config([source])));
+    let installed;
+    if (windFirst) {
+      installed = air();
+      spring();
+    } else {
+      spring();
+      installed = air();
+    }
+    emit(0, 0);
+    emit(1, 1.5);
+    const a = present(read().member(0)),
+      b = present(read().member(1));
+    const step = world.time.advance(1);
+    take(step);
+    assert.equal(step.transfers.filter((t) => t.kind === "load").length, 2);
+    assert.equal(
+      step.transfers.filter((t) => t.source === "grain interaction").length,
+      1,
+    );
+    close(present(read().velocity(a)).xPerSecond, 0);
+    close(present(read().velocity(b)).xPerSecond, 0);
+    close(present(read().get(a)).x, 0.005);
+    close(present(read().get(b)).x, 1.495);
+    const last = present(read().wind(a));
+    take(installed.set(undefined));
+    assert.equal(read().wind(a), last);
+    take(world.dispose());
+  }
 });
