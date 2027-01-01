@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1461",
+      "ref": "refs/pull/1461/merge",
+      "sha": "889befdc6a81f5a5b34eeb296229ed13adb4cf1a",
+      "timestamp": "2027-01-01T04:49:59.157Z",
+      "commits": [
+        {
+          "sha": "889befdc6a81f5a5b34eeb296229ed13adb4cf1a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:43:15-07:00",
+          "message": "Merge 65df60b5cb19695b428e62bc91a19e1d7cd62150 into a48f668cd0dc671cebbfc0465583c09ccd45198f\n"
+        },
+        {
+          "sha": "65df60b5cb19695b428e62bc91a19e1d7cd62150",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:43:03-07:00",
+          "message": "feat(motion-v2): deliver measured Signal Foundry board and shared recovery proof\n"
+        },
+        {
+          "sha": "e9986d4f847d8f83472cd1dc5a8c1e45e25d7934",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:37:36-07:00",
+          "message": "feat(motion-v2): retain independent grips through material refits\n"
+        },
+        {
+          "sha": "8d6325f0cbd8ee98100c7d14a8169dd25bfc025f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:37:24-07:00",
+          "message": "fix(motion-v2): retain live command status for recycled pointer picks\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1460",
       "ref": "refs/pull/1460/merge",
       "sha": "091c66b6875d65ec0f619395fb99beec8e497454",
