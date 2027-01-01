@@ -48,6 +48,10 @@ type PreciseSample = (
   vy: number,
   terms: Terms,
 ) => ReturnType<FlightLaw["sample"]>;
+interface PreciseMethod {
+  readonly owner: AcceleratedFlightLaw["acceleratedSample"];
+  readonly sample: PreciseSample;
+}
 export interface Trajectory extends FlightLaw {
   readonly acceptsAcceleration: boolean;
   readonly constantAcceleration?: () => Components;
@@ -159,7 +163,7 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
   const precise: PreciseSample = (t, x, y, vx, vy, terms) =>
     advance(t, x, y, vx, vy, 0, 0, terms);
   Object.defineProperty(law.acceleratedSample, ballisticTerms, {
-    value: precise,
+    value: Object.freeze({ owner: law.acceleratedSample, sample: precise }),
   });
   return law;
 }
@@ -219,9 +223,11 @@ export function acceleratedTrajectory(
           // Precision is an optional capability of the built-in law. A custom
           // provider retains its seven-argument call and its own semantics.
           try {
-            precise =
-              (Object.getOwnPropertyDescriptor(accelerated, ballisticTerms)
-                ?.value as PreciseSample | undefined) ?? null;
+            const method = Object.getOwnPropertyDescriptor(
+              accelerated,
+              ballisticTerms,
+            )?.value as PreciseMethod | undefined;
+            precise = method?.owner === accelerated ? method.sample : null;
           } catch {
             precise = null;
           }

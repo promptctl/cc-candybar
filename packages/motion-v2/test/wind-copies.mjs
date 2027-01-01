@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 /** @typedef {Parameters<typeof import("../src/index.js").wind>[1]} WindFlight */
 function take(outcome) {
+  if (!outcome.accepted && "error" in outcome) throw outcome.error;
   assert.ok(outcome.accepted, String(outcome.cause));
   return outcome.result;
 }

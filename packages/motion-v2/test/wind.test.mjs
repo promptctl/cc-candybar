@@ -1055,6 +1055,71 @@ test("ballistic cancellation retains the final velocity after independent loads"
   take(world.dispose());
 });
 
+test("wrapped ballistic methods retain their own acceleration behavior", () => {
+  for (const proxy of [false, true]) {
+    let calls = 0;
+    const original = law.acceleratedSample;
+    const wrap = (t, x, y, vx, vy, ax, ay) => {
+      calls++;
+      return original(t, x, y, vx, vy, 2 * ax, 2 * ay);
+    };
+    const acceleratedSample = proxy
+      ? new Proxy(original, {
+          apply(_target, _receiver, args) {
+            return Reflect.apply(wrap, undefined, args);
+          },
+        })
+      : wrap;
+    const world = createTimedWorld(Symbol(), q("simulation ms", 500));
+    const flight = take(
+      world.edit((d) =>
+        acceleratedFlight(
+          d,
+          Symbol(),
+          { ...law, acceleratedSample },
+          undefined,
+          q("kg", 1),
+        ),
+      ),
+    );
+    take(
+      wind(
+        world,
+        flight,
+        config([
+          { id: Symbol(), field: velocityField({ sample: () => velocity(1) }) },
+        ]),
+      ),
+    );
+    take(
+      world.set(flight[0], {
+        kind: "emit",
+        grains: [{ number: 0, at: point(0), velocity: velocity(0) }],
+      }),
+    );
+    const read = () => take(world.read(flight[0]));
+    const id = present(read().member(0));
+    take(
+      world.edit((d) =>
+        d.submit(
+          flight[2],
+          "drive",
+          {
+            id,
+            value: { frame: "world", x: q("m/s²", 2), y: q("m/s²", 0) },
+          },
+          captureGrainAcceleration,
+        ),
+      ),
+    );
+    take(world.time.advance(1));
+    assert.ok(calls > 0);
+    close(present(read().get(id)).x, 0.75);
+    close(present(read().velocity(id)).xPerSecond, 3);
+    take(world.dispose());
+  }
+});
+
 test("unrepresentable wind acceleration refuses before publishing and can be retried", () => {
   const { world, flight, read, emit } = scene(4000, 2);
   const source = (speed) => ({

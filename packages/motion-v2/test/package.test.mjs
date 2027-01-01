@@ -103,7 +103,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     `export {
   whole, portion, accepted, acceleratedFlight, ballistic, flight, emitter,
   interactingFlight, interact, separation, cohesion, discFlights, discs, setDiscContact,
-  wind, velocityField, linearDrag,
+  wind, velocityField, linearDrag, captureGrainAcceleration,
   createWorld, createTimedWorld, actionHost, installAction,
   displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
