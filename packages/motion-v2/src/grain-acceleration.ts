@@ -25,10 +25,13 @@ export function captureGrainAcceleration<P extends symbol>({
   });
 }
 
-export type AppliedAccelerations = ReadonlyMap<
-  number,
-  { readonly x: number; readonly y: number }
->;
+export interface AccelerationComponents {
+  readonly x: number;
+  readonly y: number;
+  /** Original independent contributions, retained through ballistic sampling. */
+  readonly terms?: readonly [AccelerationComponents, AccelerationComponents];
+}
+export type AppliedAccelerations = ReadonlyMap<number, AccelerationComponents>;
 
 // Independent forces may reach the same life through different routes.
 export function combineAccelerations(
@@ -44,9 +47,7 @@ export function combineAccelerations(
     else {
       const x = total([a.x, b.x]),
         y = total([a.y, b.y]);
-      if (!Number.isFinite(x) || !Number.isFinite(y))
-        throw RangeError("unrepresentable grain acceleration");
-      if (x || y) result.set(number, { x, y });
+      if (x || y) result.set(number, { x, y, terms: [a, b] });
       else result.delete(number);
     }
   }

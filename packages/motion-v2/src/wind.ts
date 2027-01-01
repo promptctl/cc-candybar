@@ -103,6 +103,7 @@ export function captureWind(options: WindOptions) {
   if (!options) throw TypeError("expected wind options");
   const { sources, response, time } = options;
   if (
+    !Array.isArray(sources) ||
     typeof response !== "function" ||
     (time !== "steady" && time !== "varying")
   )

@@ -125,6 +125,85 @@ export function verifyWindCopies(home, remote) {
           );
           take(installed.set(undefined));
           take(world.dispose());
+
+          // A law, flight and wind from separate installations still share
+          // the original acceleration terms before rounding the result.
+          const preciseWorld = host.createTimedWorld(
+            Symbol(),
+            q("simulation ms", 500),
+          );
+          const preciseLaw = author.ballistic({
+            frame: "world",
+            x: q("m/s²", -(2 ** 54)),
+            y: zero,
+          });
+          let preciseFlight;
+          if (layout === "local") {
+            preciseFlight = take(
+              preciseWorld.edit((d) =>
+                maker.interactingFlight(d, Symbol(), preciseLaw, {
+                  mass: q("kg", 1),
+                }),
+              ),
+            );
+          } else {
+            const [as, al, ad, bs, bl, bd] = take(
+              preciseWorld.edit((d) =>
+                maker.discFlights(
+                  d,
+                  { scope: Symbol(), law: preciseLaw, mass: q("kg", 1) },
+                  { scope: Symbol(), law: preciseLaw, mass: q("kg", 1) },
+                  { radius: q("m", 0.125), restitution: 1 },
+                ),
+              ),
+            );
+            preciseFlight = layout === "first" ? [as, al, ad] : [bs, bl, bd];
+          }
+          take(
+            author.wind(preciseWorld, preciseFlight, {
+              sources: [
+                {
+                  id: east,
+                  field: author.velocityField({
+                    sample: () => ({ ...velocity, xPerSecond: 1 }),
+                  }),
+                },
+              ],
+              response: author.linearDrag(q("kg/s", 1)),
+              time: "steady",
+            }),
+          );
+          take(
+            preciseWorld.set(preciseFlight[0], {
+              kind: "emit",
+              grains: [
+                {
+                  number: 0,
+                  at: at(0),
+                  velocity: { ...velocity, xPerSecond: 0 },
+                },
+              ],
+            }),
+          );
+          const preciseId = take(preciseWorld.read(preciseFlight[0])).member(0);
+          take(
+            preciseWorld.edit((d) =>
+              d.submit(
+                preciseFlight[2],
+                "drive",
+                {
+                  id: preciseId,
+                  value: { frame: "world", x: q("m/s²", 2 ** 54), y: zero },
+                },
+                author.captureGrainAcceleration,
+              ),
+            ),
+          );
+          take(preciseWorld.time.advance(1));
+          const preciseFrame = take(preciseWorld.read(preciseFlight[0]));
+          assert.equal(preciseFrame.get(preciseId).x, 0.125);
+          assert.equal(preciseFrame.velocity(preciseId).xPerSecond, 0.5);
+          take(preciseWorld.dispose());
         }
       }
     }

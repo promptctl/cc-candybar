@@ -9,6 +9,7 @@ import {
   cohesion,
   createTimedWorld,
   directionalSource,
+  discs,
   discFlights,
   emitter,
   flight as passiveFlight,
@@ -34,7 +35,7 @@ const law = ballistic({ frame: "world", x: q("m/s²", 0), y: q("m/s²", 0) });
 const drag = linearDrag(q("kg/s", 1));
 /** @template T @param {import("../src/index.js").Outcome<T>} outcome @returns {T} */
 function take(outcome) {
-  if (!outcome.accepted) throw Error(String(outcome.cause));
+  if (!outcome.accepted) throw outcome.error ?? Error(String(outcome.cause));
   return outcome.result;
 }
 /** @template T @param {T | undefined} value @returns {T} */
@@ -670,4 +671,329 @@ test("a newly stopped grain keeps its wind wake when another moving life retires
       take(world.dispose());
     }
   }
+});
+
+test("ballistic motion retains independent acceleration terms through cancellation", () => {
+  for (const kind of [
+    "accelerated",
+    "interacting",
+    "disc first",
+    "disc second",
+  ]) {
+    for (const axis of ["x", "y"]) {
+      for (const [base, drive, air, position, speed] of [
+        [-(2 ** 54), 2 ** 54, 1, 0.125, 0.5],
+        [-1, 1, 2 ** -54, 2 ** -57, 2 ** -55],
+        [
+          -Number.MAX_VALUE,
+          Number.MAX_VALUE,
+          Number.MAX_VALUE,
+          Number.MAX_VALUE / 8,
+          Number.MAX_VALUE / 2,
+        ],
+        [
+          Number.MAX_VALUE,
+          -Number.MAX_VALUE,
+          Number.MAX_VALUE,
+          Number.MAX_VALUE / 8,
+          Number.MAX_VALUE / 2,
+        ],
+      ]) {
+        const vector = (n) => ({
+          frame: "world",
+          x: q("m/s²", axis === "x" ? n : 0),
+          y: q("m/s²", axis === "y" ? n : 0),
+        });
+        const motion = ballistic(vector(base));
+        const world = createTimedWorld(Symbol(), q("simulation ms", 500));
+        const flight = (() => {
+          if (kind === "accelerated")
+            return take(
+              world.edit((d) =>
+                acceleratedFlight(d, Symbol(), motion, undefined, q("kg", 1)),
+              ),
+            );
+          if (kind === "interacting")
+            return take(
+              world.edit((d) =>
+                interactingFlight(d, Symbol(), motion, { mass: q("kg", 1) }),
+              ),
+            );
+          const pair = take(
+            discFlights(
+              world,
+              { scope: Symbol(), law: motion, mass: q("kg", 1) },
+              { scope: Symbol(), law: motion, mass: q("kg", 1) },
+              { radius: q("m", 0.125), restitution: 1 },
+            ),
+          );
+          return kind === "disc first" ? pair.first : pair.second;
+        })();
+        const source = {
+          id: Symbol(),
+          field: velocityField({
+            sample: () =>
+              velocity(axis === "x" ? air : 0, axis === "y" ? air : 0),
+          }),
+        };
+        take(wind(world, flight, config([source])));
+        take(
+          world.set(flight[0], {
+            kind: "emit",
+            grains: [{ number: 0, at: point(0), velocity: velocity(0) }],
+          }),
+        );
+        const read = () => take(world.read(flight[0]));
+        const id = present(read().member(0));
+        take(
+          world.edit((d) =>
+            d.submit(
+              flight[2],
+              "authored drive",
+              { id, value: vector(drive) },
+              captureGrainAcceleration,
+            ),
+          ),
+        );
+        const step = world.time.advance(1);
+        take(step);
+        assert.equal(
+          present(read().get(id))[axis],
+          position,
+          kind + " " + axis,
+        );
+        assert.equal(
+          present(read().velocity(id))[axis + "PerSecond"],
+          speed,
+          kind + " " + axis,
+        );
+        assert.equal(step.transfers.filter((t) => t.kind === "load").length, 1);
+        take(world.dispose());
+      }
+    }
+  }
+});
+
+test("wind rejects malformed source lists and mismatched ports without replacing a working policy", () => {
+  const { world, flight, read, emit } = scene();
+  const source = fan(Symbol(), -1, 1);
+  const installed = take(wind(world, flight, config([source])));
+  emit(0, 0);
+  const id = present(read().member(0));
+  for (const sources of [
+    source,
+    new Set([source]),
+    false,
+    null,
+    { length: 0 },
+  ]) {
+    const rejected = Reflect.apply(installed.set, installed, [
+      { ...config([]), sources },
+    ]);
+    assert.equal(rejected.accepted, false);
+  }
+  for (const drive of [flight[1], flight[3]]) {
+    assert.equal(
+      Reflect.apply(wind, undefined, [
+        world,
+        [flight[0], flight[1], drive],
+        config([]),
+      ]).accepted,
+      false,
+    );
+  }
+  const step = world.time.advance(1);
+  take(step);
+  assert.equal(present(read().wind(id)).force.x.value, 4);
+  take(world.dispose());
+});
+
+test("ordinary evolutions do not inspect the private load protocol", () => {
+  const world = createTimedWorld(Symbol(), q("simulation ms", 125));
+  const state = take(world.install({ id: Symbol(), initial: 0 }));
+  take(
+    world.edit((d) => {
+      d.evolve(
+        [state],
+        {
+          initial: 0,
+          evolve(n) {
+            return new Proxy(
+              {
+                next: n + 1,
+                output: [n + 1],
+                needs: [{ kind: "advance", cause: "tick" }],
+              },
+              {
+                get(target, key, receiver) {
+                  if (typeof key === "symbol")
+                    throw Error("unexpected private read");
+                  return Reflect.get(target, key, receiver);
+                },
+                has(target, key) {
+                  if (typeof key === "symbol")
+                    throw Error("unexpected private check");
+                  return Reflect.has(target, key);
+                },
+                getOwnPropertyDescriptor(target, key) {
+                  if (typeof key === "symbol")
+                    throw Error("unexpected private descriptor");
+                  return Reflect.getOwnPropertyDescriptor(target, key);
+                },
+              },
+            );
+          },
+        },
+        [],
+        [],
+        () => undefined,
+      );
+    }),
+  );
+  take(world.time.elapse(q("host ms", 140)));
+  assert.equal(take(world.read(state)), 1);
+  take(world.dispose());
+});
+
+test("a disc returning to rest after impacts retains its wind wake", () => {
+  for (const kind of ["local", "disc first", "disc second"]) {
+    for (const retireLeft of [false, true]) {
+      const world = createTimedWorld(Symbol(), q("simulation ms", 500));
+      let flight;
+      if (kind === "local") {
+        flight = take(
+          world.edit((d) =>
+            acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+          ),
+        );
+        take(discs(world, flight, { radius: q("m", 0.125), restitution: 1 }));
+      } else {
+        const pair = take(
+          discFlights(
+            world,
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { radius: q("m", 0.125), restitution: 1 },
+          ),
+        );
+        flight = kind === "disc first" ? pair.first : pair.second;
+        const other = kind === "disc first" ? pair.second : pair.first;
+        assert.equal(
+          Reflect.apply(wind, undefined, [
+            world,
+            [flight[0], flight[1], other[2]],
+            config([]),
+          ]).accepted,
+          false,
+        );
+      }
+      const field = {
+        id: Symbol(),
+        field: velocityField({
+          sample: (at) =>
+            at.x >= 0.5 && at.x < 0.75 ? velocity(4) : undefined,
+        }),
+      };
+      take(wind(world, flight, config([field], linearDrag(q("kg/s", 2)))));
+      const read = () => take(world.read(flight[0]));
+      for (const [number, x, vx] of [
+        [0, -0.5, 2],
+        [1, 0, 0],
+        [2, 0.75, 0],
+      ])
+        take(
+          world.set(flight[0], {
+            kind: "emit",
+            grains: [{ number, at: point(x), velocity: velocity(vx) }],
+          }),
+        );
+      const left = present(read().member(0)),
+        middle = present(read().member(1)),
+        right = present(read().member(2));
+      take(world.time.advance(1));
+      close(present(read().get(middle)).x, 0.5);
+      close(present(read().velocity(middle)).xPerSecond, 0);
+      take(world.set(flight[0], { kind: "retire", id: right }));
+      if (retireLeft) take(world.set(flight[0], { kind: "retire", id: left }));
+      const step = world.time.advance(1);
+      take(step);
+      close(present(read().get(middle)).x, 1.5);
+      close(present(read().velocity(middle)).xPerSecond, 4);
+      assert.equal(present(read().wind(middle)).force.x.value, 8);
+      assert.equal(step.transfers.filter((t) => t.kind === "load").length, 1);
+      take(world.dispose());
+    }
+  }
+});
+
+test("custom trajectories retain their own seven-argument acceleration call", () => {
+  let calls = 0;
+  const custom = new Proxy(
+    {
+      accelerates: false,
+      sample(t, x, y, vx, vy) {
+        return { x: x + t * vx, y: y + t * vy, vx, vy };
+      },
+      acceleratedSample(...args) {
+        assert.equal(this, custom);
+        assert.equal(args.length, 7);
+        const [t, x, y, vx, vy, ax, ay = 0] = args;
+        calls++;
+        return {
+          x: x + t * (vx + (t * ax) / 2),
+          y: y + t * (vy + (t * ay) / 2),
+          vx: vx + t * ax,
+          vy: vy + t * ay,
+        };
+      },
+    },
+    {
+      getOwnPropertyDescriptor(target, key) {
+        if (typeof key === "symbol")
+          throw Error("private capability unavailable");
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    },
+  );
+  const world = createTimedWorld(Symbol(), q("simulation ms", 500));
+  const flight = take(
+    world.edit((d) =>
+      acceleratedFlight(d, Symbol(), custom, undefined, q("kg", 1)),
+    ),
+  );
+  take(
+    wind(
+      world,
+      flight,
+      config([
+        { id: Symbol(), field: velocityField({ sample: () => velocity(1) }) },
+      ]),
+    ),
+  );
+  take(
+    world.set(flight[0], {
+      kind: "emit",
+      grains: [{ number: 0, at: point(0), velocity: velocity(0) }],
+    }),
+  );
+  const read = () => take(world.read(flight[0]));
+  const id = present(read().member(0));
+  take(
+    world.edit((d) =>
+      d.submit(
+        flight[2],
+        "drive",
+        {
+          id,
+          value: { frame: "world", x: q("m/s²", 2), y: q("m/s²", 0) },
+        },
+        captureGrainAcceleration,
+      ),
+    ),
+  );
+  take(world.time.advance(1));
+  assert.ok(calls > 0);
+  close(present(read().get(id)).x, 0.375);
+  close(present(read().velocity(id)).xPerSecond, 1.5);
+  take(world.dispose());
 });

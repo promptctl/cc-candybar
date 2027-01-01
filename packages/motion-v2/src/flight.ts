@@ -74,6 +74,7 @@ import {
   type GrainBurst,
 } from "./grain-burst.js";
 import type { Velocity } from "./placement.js";
+import { total } from "./total.js";
 import {
   captureWind,
   windLoad,
@@ -688,8 +689,8 @@ function bodiesFor<P extends symbol>(
       y,
       vx: v?.x ?? 0,
       vy: v?.y ?? 0,
-      ax: base.x + (a?.x ?? 0),
-      ay: base.y + (a?.y ?? 0),
+      ax: total([base.x, ...(a?.terms?.map((term) => term.x) ?? [a?.x ?? 0])]),
+      ay: total([base.y, ...(a?.terms?.map((term) => term.y) ?? [a?.y ?? 0])]),
     });
   });
   return bodies;
@@ -1179,9 +1180,14 @@ type Flying<W extends symbol, P extends symbol> = readonly [
 ];
 
 const flightLaunch = Symbol.for("@promptctl/candymotion/flight-launch");
+const flightDrive = Symbol.for("@promptctl/candymotion/flight-drive");
 const discLaunch = [
   Symbol.for("@promptctl/candymotion/disc-launch-0"),
   Symbol.for("@promptctl/candymotion/disc-launch-1"),
+] as const;
+const discDrive = [
+  Symbol.for("@promptctl/candymotion/disc-drive-0"),
+  Symbol.for("@promptctl/candymotion/disc-drive-1"),
 ] as const;
 
 function launchSide<W extends symbol>(launches: Receiving<W, Launch>) {
@@ -1190,6 +1196,17 @@ function launchSide<W extends symbol>(launches: Receiving<W, Launch>) {
   if (route.purpose === flightLaunch) return "local" as const;
   if (route.purpose === discLaunch[0]) return 0 as const;
   if (route.purpose === discLaunch[1]) return 1 as const;
+  return undefined;
+}
+
+function driveSide<W extends symbol, P extends symbol>(
+  drive: Receiving<W, GrainAcceleration<P>>,
+) {
+  const route = inputRoute(drive);
+  if (route?.kind !== "external") return undefined;
+  if (route.purpose === flightDrive) return "local" as const;
+  if (route.purpose === discDrive[0]) return 0 as const;
+  if (route.purpose === discDrive[1]) return 1 as const;
   return undefined;
 }
 
@@ -1404,10 +1421,14 @@ function birthInput<W extends symbol, P extends symbol>(
 function accelerationInput<W extends symbol, P extends symbol>(
   owner: Local<Receiving<W, FlightInput<P>>>,
 ) {
-  return externalInput(owner, (field: GrainAcceleration<P>) => ({
-    kind: "accelerate" as const,
-    field: captureGrainAcceleration(field),
-  }));
+  return externalInput(
+    owner,
+    (field: GrainAcceleration<P>) => ({
+      kind: "accelerate" as const,
+      field: captureGrainAcceleration(field),
+    }),
+    flightDrive,
+  );
 }
 
 function allocateFlight<W extends symbol, P extends symbol>(
@@ -1586,11 +1607,16 @@ function installFlight<W extends symbol, P extends symbol>(
   const receiver = Object.assign(throughViews(incoming), {
     [afterEditNeeds]: (frame: Flight<P>) => flightNeeds(frame),
   });
-  const output = whole(state, () => true, {
-    has: (frame, id) =>
-      !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
-    exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
-  });
+  const output = whole(
+    state,
+    () => true,
+    {
+      has: (frame, id) =>
+        !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
+      exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
+    },
+    true,
+  );
   const owner = d.receive([output], receiver, {
     initial: undefined,
     // The empty flight has no motion to integrate. Its inbox wakes it on
@@ -1688,8 +1714,9 @@ export function wind<W extends symbol, P extends symbol>(
   const [state, launches, drive] = flight;
   function change(action: "install" | "change" | "stop", next?: WindOptions) {
     return world.edit((d) => {
-      if (launchSide(launches) === undefined)
-        throw RangeError("expected a flight launch port");
+      const side = launchSide(launches);
+      if (side === undefined || driveSide(drive) !== side)
+        throw RangeError("expected the matching flight launch and drive ports");
       d[useReceiver](state, launches);
       d[useReceiver](state, drive);
       const command: FlightEdit<P> =
@@ -1978,14 +2005,24 @@ function installDiscFlights<
     !!frame.get(id as GrainId<R>) || !!frame[flightPairs]?.has(id);
   const port = d.receive(
     [
-      whole(a.state, () => true, {
-        has: output,
-        exchanges: (f) => f[flightPairs]?.exchanges ?? [],
-      }),
-      whole(b.state, () => true, {
-        has: output,
-        exchanges: (f) => f[flightPairs]?.exchanges ?? [],
-      }),
+      whole(
+        a.state,
+        () => true,
+        {
+          has: output,
+          exchanges: (f) => f[flightPairs]?.exchanges ?? [],
+        },
+        true,
+      ),
+      whole(
+        b.state,
+        () => true,
+        {
+          has: output,
+          exchanges: (f) => f[flightPairs]?.exchanges ?? [],
+        },
+        true,
+      ),
     ],
     receiver,
     {
@@ -2147,7 +2184,7 @@ function installDiscFlights<
             field: captureGrainAcceleration(field),
           },
         }) as unknown as PairedInput<P, Q>,
-      undefined,
+      discDrive[side],
       state,
     );
     return withMass([state, launch, drive] as const);

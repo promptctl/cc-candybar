@@ -233,6 +233,7 @@ export function history<S, I, O, U = never>(
     check: () => void,
     batch: readonly unknown[],
   ) => I,
+  recordsLoads = false,
 ) {
   const get = checkedAccess(checkWorld);
   let prior: S;
@@ -287,7 +288,7 @@ export function history<S, I, O, U = never>(
       return {
         ...activity(result, interval, check),
         exchanges: read(result, "exchanges"),
-        loads: read(result, appliedLoads),
+        loads: recordsLoads ? read(result, appliedLoads) : undefined,
         output,
         publish() {
           prior = next;
