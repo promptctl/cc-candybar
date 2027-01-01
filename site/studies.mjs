@@ -18,6 +18,13 @@ const guide = (source, href, title, task) => ({ source, href, title, task, porta
 // may produce a different artifact, or write directly into the version.
 const page = (source, href, title, task, artifact = source) =>
   ({ source, href, title, task, portable: false, artifact });
+// [LAW:one-source-of-truth] Each standalone interactive demo declares its
+// checked-in page, TypeScript entry point, and relative stylesheet once.
+const demo = (slug, folder, title, task) => ({
+  ...page(`packages/motion-v2/example/${folder}/index.html`, `demos/${slug}/`, title, task),
+  entryPoint: `packages/motion-v2/example/${folder}/main.ts`,
+  assets: { [`demos/${slug}/demo.css`]: `packages/motion-v2/example/${folder}/demo.css` },
+});
 const example = (file, title, task) => page(
   "packages/motion-v2/example/" + studyFile(file), "studies/examples/" + file, title, task,
 );
@@ -31,6 +38,17 @@ const lanternPress = "studies/lantern/press.html";
 
 export function studies(landscape) {
   return [
+    {
+      id: "demos", topic: "CandyMotion", title: "Interactive demos",
+      entries: [
+        demo("photometric", "demo-photometric", "Photometric Lamps & Apertures",
+          "Drag gallery track lamps, aim directional candela cones, and switch between mirror Fresnel reflection and Beer–Lambert tinted glass."),
+        demo("fracture", "demo-fracture", "Plate Fracture & Ballistic Bursts",
+          "Strike or laser-slice a suspended plate into polygonal rigid bodies with glowing fracture seams, bullet-time clock, and ricocheting ballistic sparks."),
+        demo("magnetic", "demo-magnetic", "Magnetic Coils & Vector Fields",
+          "Drag wound dipole coils, spin their axes, and guide ferromagnetic probes through live superposed vector fields and flux streamlines."),
+      ],
+    },
     {
       id: "tranche-5", topic: "CandyMotion · Tranche 5", title: "Signal Foundry",
       entries: [{

@@ -422,8 +422,13 @@ a:hover {
 /* Documentation sections below stage */
 .docs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 44px;
   margin-top: 44px;
+}
+
+.doc-section {
+  min-width: 0;
 }
 
 .doc-section h2 {

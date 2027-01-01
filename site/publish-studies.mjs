@@ -26,8 +26,11 @@ const entries = [...listed, ...retained];
 // The guide and explorer already occupy their version-relative destinations.
 // Place each additional artifact once even if it has multiple deep links.
 const copies = new Map(Object.entries(glasswingFiles));
-for (const { artifact, href } of entries)
+for (const { artifact, assets, href } of entries) {
   if (artifact) copies.set(studyFile(href), artifact);
+  // [LAW:dataflow-not-control-flow] Copy every entry-declared relative asset uniformly.
+  for (const [dest, src] of Object.entries(assets ?? {})) copies.set(dest, src);
+}
 for (const file of comparisonFiles)
   copies.set("studies/interactions/" + file, "packages/motion-v2/example/installed-study/" + file);
 

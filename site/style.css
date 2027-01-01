@@ -542,8 +542,8 @@ html:has(.lab:modal){overflow:hidden}
 .studies li a:hover,.studies li a:focus-visible{background:var(--wash)}
 .studies strong{font:700 20px/1.25 var(--font);letter-spacing:-.035em}
 .studies li p{font-size:15px;margin-top:6px}
-.studies #tranche-2 li:first-child a{background:var(--ink);color:var(--paper)}
-.studies #tranche-2 li:first-child p{color:#e0dbf6}
-.studies #tranche-2 li:first-child a:hover{background:var(--purple)}
+.studies #demos li a,.studies #tranche-2 li:first-child a{background:var(--ink);color:var(--paper)}
+.studies #demos li p,.studies #tranche-2 li:first-child p{color:#e0dbf6}
+.studies #demos li a:hover,.studies #demos li a:focus-visible,.studies #tranche-2 li:first-child a:hover{background:var(--purple)}
 @media(max-width:920px){.studies section{grid-template-columns:1fr}}
-@media(max-width:610px){.studies ul{grid-template-columns:1fr;gap:0}.studies li a{padding:14px}}
+@media(max-width:610px){.studies ul{grid-template-columns:1fr;gap:0}.studies #demos ul{gap:10px}.studies li a{padding:14px}}
