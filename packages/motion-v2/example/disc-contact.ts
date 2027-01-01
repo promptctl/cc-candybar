@@ -1230,4 +1230,51 @@ for (const paired of [false, true]) {
     check(!impulses(coast, "impact").length, "loaded bend coasts");
     result(s.w.dispose());
   }
+  // A load in the middle of the row couples three contacts at one grain.
+  for (const count of [32, 108, 216]) {
+    const s = setup(paired, 31.25, 25 / 32, 0);
+    const middle = Math.floor(count / 2);
+    const grains = Array.from({ length: count }, (_, i) =>
+      launch(
+        i,
+        (25 * i) / 16,
+        0,
+        i === 0 ? count + 7 : 0,
+        i === middle ? 24 : 0,
+      ),
+    );
+    grains.push(launch(count, (25 * middle + 7) / 16, 24 / 16, -6, -24));
+    if (paired)
+      result(
+        s.w.edit((d) => {
+          d.set(s.a[0], {
+            kind: "emit",
+            grains: grains.filter((_, i) => i % 2 === 0),
+          });
+          d.set(s.b[0], {
+            kind: "emit",
+            grains: grains.filter((_, i) => i % 2 !== 0),
+          });
+        }),
+      );
+    else result(s.w.set(s.a[0], { kind: "emit", grains }));
+    const step = s.w.time.advance(1);
+    result(step);
+    check(impulses(step, "impact").length === count, "loaded branch impulses");
+    for (let i = 0; i <= count; i++) {
+      const frame = result(s.w.read((paired && i % 2 ? s.b : s.a)[0]));
+      particle(
+        frame,
+        i,
+        i === count ? (25 * middle + 7) / 16 + 1 / 32 : (25 * i) / 16 + 1 / 32,
+        i === count ? 24 / 16 : 0,
+        1,
+        0,
+      );
+    }
+    const coast = s.w.time.advance(1);
+    result(coast);
+    check(!impulses(coast, "impact").length, "loaded branch coasts");
+    result(s.w.dispose());
+  }
 }

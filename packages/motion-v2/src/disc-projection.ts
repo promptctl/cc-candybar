@@ -31,75 +31,89 @@ const mul = ([a, b]: Ratio, [c, d]: Ratio) => reduced(a * c, b * d);
 const div = ([a, b]: Ratio, [c, d]: Ratio) => reduced(a * d, b * c);
 const dot = (a: Exact, b: Exact) => add(mul(a.x, b.x), mul(a.y, b.y));
 
-// A singular set has redundant constraints; the caller can use the
-// iterative projection for that case.
-function solve(matrix: Ratio[][], rhs: Ratio[]) {
-  const rows = matrix.map((row, i) => [...row, rhs[i]!]);
-  for (let i = 0; i < rows.length; i++) {
-    const pivot = rows.findIndex((row, j) => j >= i && row[i]![0] !== 0n);
-    if (pivot < 0) return undefined;
-    [rows[i], rows[pivot]] = [rows[pivot]!, rows[i]!];
-    const row = rows[i]!;
-    const scale = row[i]!;
-    for (let k = i; k <= rows.length; k++) row[k] = div(row[k]!, scale);
-    for (let j = 0; j < rows.length; j++) {
-      if (j === i) continue;
-      const other = rows[j]!,
-        factor = other[i]!;
-      if (!factor[0]) continue;
-      for (let k = i; k <= rows.length; k++)
-        other[k] = sub(other[k]!, mul(factor, row[k]!));
-    }
-  }
-  return rows.map((row) => row[rows.length]!);
-}
-
-// Contacts on a path couple only to their immediate neighbours. Order the
-// edges once so any active subset can be solved by tridiagonal elimination.
-function pathOrder<B>(
-  contacts: ReadonlyArray<Constraint<B>>,
-  incident: ReadonlyMap<B, number[]>,
-) {
-  if ([...incident.values()].some((edges) => edges.length > 2))
-    return undefined;
-  const end = [...incident].find(([, edges]) => edges.length === 1)?.[0];
-  if (end === undefined) return undefined;
-  const order = new Map<number, number>();
-  let body: B = end;
-  while (true) {
-    const edge = incident.get(body)?.find((i) => !order.has(i));
-    if (edge === undefined) break;
-    order.set(edge, order.size);
-    const c = contacts[edge]!;
-    body = c.a === body ? c.b : c.a;
-  }
-  return order.size === contacts.length ? order : undefined;
-}
-
-function solvePath(
+// Eliminate the active Gram matrix in minimum degree order. Rows couple only
+// through shared bodies; choosing a sparse pivot keeps long rows and branches
+// sparse. A zero pivot in this positive semidefinite matrix is redundant.
+function solveActive(
   indices: number[],
-  order: ReadonlyMap<number, number>,
-  coupling: (i: number, j: number) => Ratio,
-  rhs: (i: number) => Ratio,
+  matrix: ReadonlyArray<ReadonlyMap<number, Ratio>>,
+  bias: Ratio[],
+  visit: () => void,
 ) {
-  const sorted = [...indices].sort((a, b) => order.get(a)! - order.get(b)!);
-  const diagonal = sorted.map((i) => coupling(i, i));
-  const adjacent = sorted.slice(1).map((i, k) => coupling(sorted[k]!, i));
-  const values = sorted.map(rhs);
-  for (let i = 1; i < sorted.length; i++) {
-    if (!diagonal[i - 1]![0]) return undefined;
-    const factor = div(adjacent[i - 1]!, diagonal[i - 1]!);
-    diagonal[i] = sub(diagonal[i]!, mul(factor, adjacent[i - 1]!));
-    values[i] = sub(values[i]!, mul(factor, values[i - 1]!));
+  const selected = new Set(indices);
+  const rows = new Map(
+    indices.map((i) => [
+      i,
+      new Map(
+        [...matrix[i]!].filter(
+          ([j, value]) => selected.has(j) && (i === j || value[0] !== 0n),
+        ),
+      ),
+    ]),
+  );
+  const rhs = new Map(indices.map((i) => [i, sub(zero, bias[i]!)]));
+  const degrees = Array.from(
+    { length: indices.length },
+    () => new Set<number>(),
+  );
+  for (const [i, row] of rows) degrees[row.size - 1]!.add(i);
+  const eliminated: Array<{
+    index: number;
+    diagonal: Ratio;
+    rhs: Ratio;
+    adjacent: Array<[number, Ratio]>;
+  }> = [];
+  while (rows.size) {
+    let degree = 0;
+    while (!degrees[degree]!.size) degree++;
+    const pivot = degrees[degree]!.values().next().value!;
+    const row = rows.get(pivot)!;
+    const diagonal = row.get(pivot)!;
+    const adjacent = [...row].filter(([i]) => i !== pivot);
+    const value = rhs.get(pivot)!;
+    visit();
+    if (!diagonal[0] && (value[0] || adjacent.length)) return undefined;
+    eliminated.push({ index: pivot, diagonal, rhs: value, adjacent });
+    degrees[degree]!.delete(pivot);
+    rows.delete(pivot);
+    for (const [i] of adjacent) {
+      const other = rows.get(i)!;
+      degrees[other.size - 1]!.delete(i);
+      other.delete(pivot);
+    }
+    for (const [j, [a, av]] of adjacent.entries()) {
+      const aRow = rows.get(a)!;
+      const factor = div(av, diagonal);
+      rhs.set(a, sub(rhs.get(a)!, mul(factor, value)));
+      for (let k = j; k < adjacent.length; k++) {
+        visit();
+        const [b, bv] = adjacent[k]!;
+        const bRow = rows.get(b)!;
+        const next = sub(aRow.get(b) ?? zero, mul(factor, bv));
+        if (a === b || next[0]) {
+          aRow.set(b, next);
+          bRow.set(a, next);
+        } else {
+          aRow.delete(b);
+          bRow.delete(a);
+        }
+      }
+    }
+    for (const [i] of adjacent) degrees[rows.get(i)!.size - 1]!.add(i);
   }
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    if (!diagonal[i]![0]) return undefined;
-    if (i + 1 < sorted.length)
-      values[i] = sub(values[i]!, mul(adjacent[i]!, values[i + 1]!));
-    values[i] = div(values[i]!, diagonal[i]!);
+  const solution = new Map<number, Ratio>();
+  for (const {
+    index,
+    diagonal,
+    rhs: value,
+    adjacent,
+  } of eliminated.reverse()) {
+    let remaining = value;
+    for (const [i, coefficient] of adjacent)
+      remaining = sub(remaining, mul(coefficient, solution.get(i)!));
+    solution.set(index, diagonal[0] ? div(remaining, diagonal) : zero);
   }
-  const result = new Map(sorted.map((i, k) => [i, values[k]!]));
-  return indices.map((i) => result.get(i)!);
+  return indices.map((i) => solution.get(i)!);
 }
 
 // The dual active set gives each contact a nonnegative impulse. Keeping the
@@ -110,6 +124,7 @@ export function projectPlanar<B extends Mass, C extends Constraint<B>>(
   input: ReadonlyMap<B, Vector>,
   offset: (contact: C) => number,
   visit: () => void,
+  exactInput?: ReadonlyMap<B, Exact>,
 ) {
   const incident = new Map<B, number[]>();
   for (const [i, c] of contacts.entries())
@@ -118,17 +133,15 @@ export function projectPlanar<B extends Mass, C extends Constraint<B>>(
       edges.push(i);
       incident.set(body, edges);
     }
-  // Dense elimination is bounded to small islands. Long paths retain their
-  // sparse structure even when the normals bend at an endpoint.
-  const order =
-    contacts.length > 12 ? pathOrder(contacts, incident) : undefined;
-  if (contacts.length > 12 && !order) return undefined;
   const normals = contacts.map((c) => ({
     x: fraction(c.nx),
     y: fraction(c.ny),
   }));
   const velocity = new Map(
-    [...input].map(([b, v]) => [b, { x: fraction(v.x), y: fraction(v.y) }]),
+    [...input].map(([b, v]) => [
+      b,
+      exactInput?.get(b) ?? { x: fraction(v.x), y: fraction(v.y) },
+    ]),
   );
   const masses = new Map([...input.keys()].map((b) => [b, fraction(b.mass)]));
   const bias = contacts.map((c, i) => {
@@ -161,28 +174,17 @@ export function projectPlanar<B extends Mass, C extends Constraint<B>>(
     (edges, i) => new Map(edges.map((j) => [j, coupling(i, j)])),
   );
   const coefficient = (i: number, j: number) => matrix[i]!.get(j) ?? zero;
-  const solveActive = (indices: number[]) => {
-    const rhs = (i: number) => sub(zero, bias[i]!);
-    return order
-      ? solvePath(indices, order, coefficient, rhs)
-      : solve(
-          indices.map((i) => indices.map((j) => coefficient(i, j))),
-          indices.map(rhs),
-        );
-  };
   const impulses: Ratio[] = contacts.map(() => zero);
   const active = new Set<number>();
-  // A loaded path often compresses in full. Its unconstrained solution is a
-  // certificate when every impulse is nonnegative, avoiding one pivot per edge.
-  if (order) {
-    const indices = contacts.map((_, i) => i);
-    const solution = solveActive(indices);
-    if (solution?.every((v) => v[0] >= 0n))
-      for (const [i, v] of solution.entries()) {
-        impulses[i] = v;
-        if (v[0]) active.add(i);
-      }
-  }
+  // A fully compressed island often has a nonnegative unconstrained solution.
+  // Otherwise the dual active set releases and adds contacts as needed.
+  const indices = contacts.map((_, i) => i);
+  const full = solveActive(indices, matrix, bias, visit);
+  if (full?.every((v) => v[0] >= 0n))
+    for (const [i, v] of full.entries()) {
+      impulses[i] = v;
+      if (v[0]) active.add(i);
+    }
   for (let pass = 0; pass < 4 * contacts.length ** 2 + 1; pass++) {
     let entering = -1;
     for (let i = 0; i < contacts.length; i++) {
@@ -229,7 +231,7 @@ export function projectPlanar<B extends Mass, C extends Constraint<B>>(
     let settled = false;
     for (let step = 0; step <= contacts.length; step++) {
       const indices = [...active];
-      const solution = solveActive(indices);
+      const solution = solveActive(indices, matrix, bias, visit);
       if (!solution) return undefined;
       if (solution.every((v) => v[0] >= 0n)) {
         for (const [k, i] of indices.entries()) impulses[i] = solution[k]!;

@@ -233,3 +233,29 @@ for (const count of [32, 108, 216]) {
     `loaded bent disc path ${count}: ${JSON.stringify(work)}\n`,
   );
 }
+// Moving the load inside the row creates a branch. The branch normal has
+// both components, and all impulses are needed to reach the common velocity.
+for (const count of [32, 108, 216]) {
+  const middle = Math.floor(count / 2);
+  const bodies = Array.from({ length: count }, (_, i) =>
+    body(i, (25 * i) / 16, 0, i === 0 ? count + 7 : 0, i === middle ? 24 : 0),
+  );
+  bodies.push(body(count, (25 * middle + 7) / 16, 24 / 16, -6, -24));
+  const { payments, witnesses, work } = moveDiscs(bodies, 0.03125, {
+    radius: 25 / 32,
+    restitution: 0,
+  });
+  assert.equal(payments.filter((p) => p.kind === "impact").length, count);
+  assert.ok(
+    bodies.every((b) => Math.abs(b.vx - 1) < 1e-12 && Math.abs(b.vy) < 1e-12),
+  );
+  assert.equal(
+    moveDiscs(bodies, 0.03125, { radius: 25 / 32, restitution: 0 }, witnesses)
+      .payments.length,
+    0,
+  );
+  assert.ok(work.projectionVisits < 12 * count, JSON.stringify(work));
+  process.stdout.write(
+    `loaded branched disc graph ${count}: ${JSON.stringify(work)}\n`,
+  );
+}

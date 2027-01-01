@@ -662,6 +662,10 @@ function product([a, b]: Ratio, [c, d]: Ratio): Ratio {
 function quotient([a, b]: Ratio, [c, d]: Ratio): Ratio {
   return [a * d, b * c];
 }
+interface ExactVelocity {
+  readonly x: Ratio;
+  readonly y: Ratio;
+}
 
 // On a straight chain, the contact constraints order the normal
 // velocities. Pool adjacent violations in the mass metric. Exact moments
@@ -670,6 +674,7 @@ function projectChains(
   contacts: readonly Contact[],
   input: ReadonlyMap<DiscBody, { x: number; y: number }>,
   work?: DiscWork,
+  exactInput?: ReadonlyMap<DiscBody, ExactVelocity>,
 ) {
   if (!contacts.length) return undefined;
   const { nx, ny } = contacts[0]!;
@@ -679,8 +684,12 @@ function projectChains(
   const ux = fraction(nx),
     uy = fraction(ny);
   const norm = addRatios(product(ux, ux), product(uy, uy));
-  const along = (v: { x: number; y: number }) =>
-    addRatios(product(fraction(v.x), ux), product(fraction(v.y), uy));
+  const exactVelocity = (body: DiscBody) => {
+    const v = input.get(body)!;
+    return exactInput?.get(body) ?? { x: fraction(v.x), y: fraction(v.y) };
+  };
+  const along = (v: { x: Ratio; y: Ratio }) =>
+    addRatios(product(v.x, ux), product(v.y, uy));
   const links = new Map<
     DiscBody,
     { previous?: DiscBody; next?: DiscBody; edge?: number }
@@ -720,7 +729,7 @@ function projectChains(
         start: i,
         end: i + 1,
         mass,
-        moment: product(mass, along(input.get(body)!)),
+        moment: product(mass, along(exactVelocity(body))),
       });
       while (pools.length > 1) {
         if (work) work.projectionVisits++;
@@ -747,12 +756,12 @@ function projectChains(
       for (let i = pool.start; i < pool.end; i++) {
         if (work) work.projectionVisits++;
         const body = chain[i]!,
-          original = input.get(body)!;
+          original = exactVelocity(body);
         const speed = along(original);
         const delta = quotient(subtractRatios(mean, speed), norm);
         const projected = {
-          x: addRatios(fraction(original.x), product(ux, delta)),
-          y: addRatios(fraction(original.y), product(uy, delta)),
+          x: addRatios(original.x, product(ux, delta)),
+          y: addRatios(original.y, product(uy, delta)),
         };
         exact.set(body, projected);
         values.set(body, {
@@ -776,58 +785,21 @@ function projectIsland(
   input: ReadonlyMap<DiscBody, { x: number; y: number }>,
   offset: (c: Contact) => number = () => 0,
   work?: DiscWork,
+  exactInput?: ReadonlyMap<DiscBody, ExactVelocity>,
 ) {
   if (contacts.every((c) => offset(c) === 0)) {
-    const chains = projectChains(contacts, input, work);
+    const chains = projectChains(contacts, input, work, exactInput);
     if (chains) return chains;
   }
-  // A touching neighbour may carry no impulse. Solve the largest straight
-  // subset first, then check every remaining constraint against its exact
-  // result. Feasibility plus the subset's nonnegative impulses proves the
-  // full projection; a newly loaded neighbour instead goes to the full solve.
-  const directions = new Map<string, number[]>();
-  for (const [i, c] of contacts.entries()) {
-    if (offset(c) !== 0) continue;
-    const sign = c.nx < 0 || (c.nx === 0 && c.ny < 0) ? -1 : 1;
-    const key = `${sign * c.nx},${sign * c.ny}`;
-    const group = directions.get(key) ?? [];
-    group.push(i);
-    directions.set(key, group);
-  }
-  const largest = [...directions.values()].reduce<number[]>(
-    (a, b) => (b.length > a.length ? b : a),
-    [],
+  const planar = projectPlanar(
+    contacts,
+    input,
+    offset,
+    () => {
+      if (work) work.projectionVisits++;
+    },
+    exactInput,
   );
-  if (largest.length > 1 && largest.length < contacts.length) {
-    const chains = projectChains(
-      largest.map((i) => contacts[i]!),
-      input,
-      work,
-    );
-    if (chains) {
-      const component = (b: DiscBody, axis: "x" | "y") =>
-        chains.exact.get(b)?.[axis] ?? fraction(input.get(b)![axis]);
-      const feasible = contacts.every((c) => {
-        const x = subtractRatios(component(c.b, "x"), component(c.a, "x"));
-        const y = subtractRatios(component(c.b, "y"), component(c.a, "y"));
-        return (
-          addRatios(
-            addRatios(product(x, fraction(c.nx)), product(y, fraction(c.ny))),
-            fraction(offset(c)),
-          )[0] >= 0n
-        );
-      });
-      if (feasible) {
-        const impulses = contacts.map(() => 0);
-        for (const [i, edge] of largest.entries())
-          impulses[edge] = chains.impulses[i]!;
-        return { ...chains, impulses };
-      }
-    }
-  }
-  const planar = projectPlanar(contacts, input, offset, () => {
-    if (work) work.projectionVisits++;
-  });
   if (planar) return planar;
   const values = new Map([...input].map(([b, v]) => [b, { ...v }]));
   const impulses = contacts.map(() => 0);
@@ -879,6 +851,7 @@ function project(
   input: ReadonlyMap<DiscBody, { x: number; y: number }>,
   offset: (c: Contact) => number = () => 0,
   work?: DiscWork,
+  exactInput?: ReadonlyMap<DiscBody, ExactVelocity>,
 ) {
   const adjacent = new Map<DiscBody, number[]>();
   for (const [i, c] of contacts.entries())
@@ -913,6 +886,7 @@ function project(
       new Map([...bodies].map((b) => [b, input.get(b)!])),
       offset,
       work,
+      exactInput,
     );
     for (const [b, v] of island.values) values.set(b, v);
     if (island.exact) for (const [b, v] of island.exact) exact.set(b, v);
@@ -1021,33 +995,33 @@ function impact(
   if (!closed.some(closingSpeed)) return [];
   const before = new Map(bodies.map((b) => [b, velocityVector(b)]));
   const compressed = project(closed, before, undefined, work);
-  const rebound = new Map(
-    bodies.map((b) => {
+  // At zero restitution the compressed state is already feasible.
+  let final = { values: compressed.values, impulses: closed.map(() => 0) };
+  if (restitution !== 0) {
+    // Rounding between compression and rebound can manufacture an approach.
+    const exactRebound = new Map<DiscBody, ExactVelocity>();
+    const rebound = new Map<DiscBody, { x: number; y: number }>();
+    for (const b of bodies) {
       const v = before.get(b)!,
         c = compressed.values.get(b)!;
-      const exact = compressed.exact?.get(b);
-      function component(axis: "x" | "y") {
-        if (!exact) return c[axis] + restitution * (c[axis] - v[axis]);
-        return ratio(
-          ...addRatios(
-            exact[axis],
-            product(
-              fraction(restitution),
-              subtractRatios(exact[axis], fraction(v[axis])),
-            ),
+      const exact = compressed.exact.get(b) ?? {
+        x: fraction(c.x),
+        y: fraction(c.y),
+      };
+      const component = (axis: "x" | "y") =>
+        addRatios(
+          exact[axis],
+          product(
+            fraction(restitution),
+            subtractRatios(exact[axis], fraction(v[axis])),
           ),
         );
-      }
-      return [
-        b,
-        {
-          x: component("x"),
-          y: component("y"),
-        },
-      ] as const;
-    }),
-  );
-  const final = project(closed, rebound, undefined, work);
+      const next = { x: component("x"), y: component("y") };
+      exactRebound.set(b, next);
+      rebound.set(b, { x: ratio(...next.x), y: ratio(...next.y) });
+    }
+    final = project(closed, rebound, undefined, work, exactRebound);
+  }
   const payments: DiscImpulse[] = [];
   for (const [i, c] of closed.entries()) {
     const j = (1 + restitution) * compressed.impulses[i]! + final.impulses[i]!;
