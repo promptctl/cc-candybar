@@ -38,6 +38,7 @@ interface Components {
 }
 const ballisticMotion = Symbol.for("@promptctl/candymotion/ballistic-motion");
 export interface Trajectory extends FlightLaw {
+  readonly acceptsAcceleration: boolean;
   readonly constantAcceleration?: () => Components;
   readonly sample: (
     seconds: number,
@@ -173,6 +174,7 @@ export function acceleratedTrajectory(
   const withField = accelerated.bind(policy);
   return {
     accelerates,
+    acceptsAcceleration: true,
     constantAcceleration: constantMotion(policy, original, accelerated),
     sample(t, x, y, vx, vy, field) {
       return field
@@ -193,6 +195,7 @@ export function trajectory(policy: FlightLaw): Trajectory {
   const { accelerates, sample, original } = capturePolicy(policy);
   return {
     accelerates,
+    acceptsAcceleration: false,
     constantAcceleration: constantMotion(policy, original),
     sample(t, x, y, vx, vy, field) {
       if (field) throw Error("trajectory does not accept acceleration");

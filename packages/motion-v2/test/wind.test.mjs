@@ -1,0 +1,394 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  acceleratedFlight,
+  accepted,
+  ballistic,
+  captureGrainImpulse,
+  createTimedWorld,
+  directionalSource,
+  discFlights,
+  flight as passiveFlight,
+  interactingFlight,
+  linearDrag,
+  parallelFan,
+  sampleField,
+  velocityField,
+  wind,
+} from "@promptctl/candymotion";
+
+/** @template {string} U @param {U} unit @param {number} value @returns {import("../src/index.js").Quantity<U>} */
+const q = (unit, value) => ({ unit, value });
+/** @returns {import("../src/index.js").Point<"world">} */
+const point = (x, y = 0) => ({ frame: "world", x, y });
+/** @returns {import("../src/index.js").Velocity} */
+const velocity = (xPerSecond, yPerSecond = 0) => ({
+  frame: "world",
+  xPerSecond,
+  yPerSecond,
+});
+const law = ballistic({ frame: "world", x: q("m/s²", 0), y: q("m/s²", 0) });
+const drag = linearDrag(q("kg/s", 1));
+/** @template T @param {import("../src/index.js").Outcome<T>} outcome @returns {T} */
+function take(outcome) {
+  if (!outcome.accepted) throw Error(String(outcome.cause));
+  return outcome.result;
+}
+/** @template T @param {T | undefined} value @returns {T} */
+function present(value) {
+  assert.ok(value !== undefined);
+  return value;
+}
+function close(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 1e-11, `${actual} != ${expected}`);
+}
+function fan(id, x, direction, speed = 4) {
+  return {
+    id,
+    field: velocityField(
+      parallelFan(
+        directionalSource(point(x), [direction, 0]),
+        0,
+        q("m", 2),
+        q("m/s", speed),
+      ),
+    ),
+  };
+}
+/**
+ * @param {ReadonlyArray<import("../src/index.js").AdditiveSource<"m/s">>} sources
+ * @param {import("../src/index.js").WindResponse} response
+ * @param {"steady" | "varying"} time
+ * @returns {import("../src/index.js").WindOptions}
+ */
+function config(sources, response = drag, time = "steady") {
+  return { sources, response, time };
+}
+function scene(step = 100, mass = 2) {
+  const world = createTimedWorld(Symbol(), q("simulation ms", step));
+  const flight = take(
+    world.edit((d) =>
+      acceleratedFlight(d, Symbol(), law, undefined, q("kg", mass)),
+    ),
+  );
+  const read = () => take(world.read(flight[0]));
+  const emit = (number, x, vx = 0, vy = 0) =>
+    take(
+      world.set(flight[0], {
+        kind: "emit",
+        grains: [{ number, at: point(x), velocity: velocity(vx, vy) }],
+      }),
+    );
+  return { world, flight, read, emit };
+}
+
+test("overlapping fans produce one relative force, independent of order and mass", () => {
+  const east = fan(Symbol("east"), -1, 1);
+  const west = fan(Symbol("west"), 1, -1);
+  for (const sources of [[east, west], [west, east], [east], []]) {
+    const { world, flight, read, emit } = scene();
+    const installed = take(wind(world, flight, config(sources)));
+    emit(0, 0, 2);
+    const id = present(read().member(0));
+    take(world.time.advance(1));
+    const frame = read(),
+      load = frame.wind(id);
+    if (sources.length === 2) {
+      assert.deepEqual(
+        new Set(present(load).wind.sources),
+        new Set([east.id, west.id]),
+      );
+      assert.equal(present(load).wind.value.x.value, 0);
+      assert.equal(present(load).force.x.value, -2);
+      close(present(frame.velocity(id)).xPerSecond, 1.9);
+      close(present(frame.get(id)).x, 0.195);
+    } else if (sources.length) {
+      assert.equal(present(load).force.x.value, 2);
+      close(present(frame.velocity(id)).xPerSecond, 2.1);
+      close(present(frame.get(id)).x, 0.205);
+    } else {
+      assert.equal(load, undefined);
+      close(present(frame.velocity(id)).xPerSecond, 2);
+      close(present(frame.get(id)).x, 0.2);
+    }
+    assert.equal(
+      sampleField(east.field, point(10), { unit: "simulation tick", value: 0 }),
+      undefined,
+    );
+    take(installed.set(undefined));
+    take(world.dispose());
+  }
+  const { world, flight, read, emit } = scene();
+  take(wind(world, flight, config([east, west])));
+  emit(0, 5, 2);
+  const id = present(read().member(0));
+  take(world.time.advance(1));
+  assert.equal(read().wind(id), undefined);
+  close(present(read().velocity(id)).xPerSecond, 2);
+  take(world.dispose());
+});
+
+test("a replaceable response wakes stationary cancellation and new lives", () => {
+  let samples = 0;
+  const east = fan(Symbol("east"), -1, 1),
+    west = fan(Symbol("west"), 1, -1);
+  const counted = (source) => ({
+    id: source.id,
+    field: {
+      sample(at, when) {
+        samples++;
+        return source.field.sample(at, when);
+      },
+    },
+  });
+  const { world, flight, read, emit } = scene();
+  const installed = take(
+    wind(world, flight, config([counted(east), counted(west)])),
+  );
+  emit(0, 0);
+  const id = present(read().member(0));
+  take(world.time.advance(1));
+  assert.equal(present(read().wind(id)).wind.sources.length, 2);
+  assert.equal(present(read().wind(id)).force.x.value, 0);
+  assert.equal(read().needsFlight, false);
+  const before = samples;
+  take(world.time.advance(360000));
+  assert.equal(samples, before);
+  emit(1, 0);
+  const second = present(read().member(1));
+  take(world.time.advance(1));
+  assert.equal(present(read().wind(second)).force.x.value, 0);
+  const moved = fan(east.id, 10, 1);
+  take(installed.set(config([moved, west])));
+  take(world.time.advance(1));
+  assert.equal(present(read().wind(id)).force.x.value, -4);
+  close(present(read().velocity(id)).xPerSecond, -0.2);
+  take(
+    installed.set(
+      config([east], () => ({ frame: "world", x: q("N", 6), y: q("N", 0) })),
+    ),
+  );
+  take(world.time.advance(1));
+  close(present(read().velocity(id)).xPerSecond, 0.1);
+  take(installed.set(undefined));
+  assert.equal(installed.set(config([east])).accepted, false);
+  take(world.dispose());
+});
+
+test("temporal fields wake at the accepted tick and cease with the last life", () => {
+  const { world, flight, read, emit } = scene();
+  const id = Symbol("time");
+  const source = {
+    id,
+    field: velocityField({
+      sample(_at, when) {
+        return when.value >= 3 ? velocity(4) : undefined;
+      },
+    }),
+  };
+  take(wind(world, flight, config([source], drag, "varying")));
+  emit(0, 0);
+  const grain = present(read().member(0));
+  take(world.time.advance(3));
+  assert.equal(read().wind(grain), undefined);
+  assert.equal(read().needsFlight, true);
+  take(world.time.advance(1));
+  assert.equal(present(read().wind(grain)).wind.when.value, 3);
+  close(present(read().velocity(grain)).xPerSecond, 0.2);
+  take(world.set(flight[0], { kind: "retire", id: grain }));
+  assert.equal(read().needsFlight, false);
+  take(world.dispose());
+});
+
+test("mass belongs to each life and a borrowed velocity is captured before reuse", () => {
+  const world = createTimedWorld(Symbol(), q("simulation ms", 100));
+  const flight = take(
+    world.edit((d) =>
+      interactingFlight(d, Symbol(), law, {
+        mass: (launch) => q("kg", launch.number + 1),
+      }),
+    ),
+  );
+  const row = {
+    frame: /** @type {const} */ ("world"),
+    xPerSecond: 4,
+    yPerSecond: 0,
+  };
+  const source = {
+    id: Symbol(),
+    field: velocityField({
+      sample(at) {
+        row.xPerSecond = at.x === 0 ? 4 : 2;
+        return row;
+      },
+    }),
+  };
+  take(wind(world, flight, config([source])));
+  take(
+    world.set(flight[0], {
+      kind: "emit",
+      grains: [
+        { number: 0, at: point(0), velocity: velocity(0) },
+        { number: 1, at: point(1), velocity: velocity(0) },
+      ],
+    }),
+  );
+  take(world.time.advance(1));
+  const frame = take(world.read(flight[0]));
+  const a = present(frame.member(0)),
+    b = present(frame.member(1));
+  assert.equal(present(frame.wind(a)).wind.value.x.value, 4);
+  assert.equal(present(frame.wind(b)).wind.value.x.value, 2);
+  close(present(frame.velocity(a)).xPerSecond, 0.4);
+  close(present(frame.velocity(b)).xPerSecond, 0.1);
+  take(world.dispose());
+});
+
+test("invalid installations and extreme relative drag have explicit results", () => {
+  const world = createTimedWorld(Symbol(), q("simulation ms", 100));
+  const flight = take(
+    world.edit((d) => passiveFlight(d, Symbol(), law, undefined, q("kg", 1))),
+  );
+  assert.equal(
+    Reflect.apply(wind, undefined, [world, flight, config([])]).accepted,
+    false,
+  );
+  const { world: w, flight: f } = scene();
+  assert.equal(
+    Reflect.apply(wind, undefined, [w, f, undefined]).accepted,
+    false,
+  );
+  assert.equal(
+    wind(
+      w,
+      f,
+      config([fan(Symbol.for("same"), -1, 1), fan(Symbol.for("same"), 1, -1)]),
+    ).accepted,
+    false,
+  );
+  assert.throws(() => linearDrag(q("kg/s", -1)));
+  const huge = Number.MAX_VALUE;
+  const response = linearDrag(q("kg/s", 0.25));
+  const force = response(
+    {
+      at: point(0),
+      when: { unit: "simulation tick", value: 0 },
+      sources: [Symbol()],
+      value: { frame: "world", x: q("m/s", huge), y: q("m/s", 0) },
+    },
+    velocity(-huge),
+    q("kg", 1),
+  );
+  assert.equal(force.x.value, huge / 2);
+  take(w.dispose());
+  take(world.dispose());
+});
+
+test("wind and an independent paired impulse survive a veto exactly once", () => {
+  const { world, flight, read, emit } = scene();
+  const other = take(
+    world.edit((d) =>
+      acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+    ),
+  );
+  const east = fan(Symbol("east"), -1, 1),
+    west = fan(Symbol("west"), 1, -1);
+  take(wind(world, flight, config([east, west])));
+  emit(0, 0, 2, -1);
+  take(
+    world.set(other[0], {
+      kind: "emit",
+      grains: [{ number: 0, at: point(0.3, 0.4), velocity: velocity(0) }],
+    }),
+  );
+  const a = present(read().member(0)),
+    b = present(take(world.read(other[0])).member(0));
+  take(
+    world.edit((d) => {
+      d.transferEach(
+        { from: flight[3], to: other[3] },
+        { source: "pair", decide: () => "once" },
+        () => [
+          captureGrainImpulse({
+            from: a,
+            to: b,
+            frame: "world",
+            unit: "N s",
+            x: 0.3,
+            y: 0.4,
+          }),
+        ],
+        [0, 1],
+        [
+          accepted(flight[0], (f) => f, Object.is),
+          accepted(other[0], (f) => f, Object.is),
+        ],
+        (first, second) => [first, second],
+        captureGrainImpulse,
+      );
+    }),
+  );
+  const guard = take(
+    world.connect(
+      [
+        {
+          role: "other",
+          accepts: (/** @type {ReturnType<typeof read>} */ f) =>
+            present(f.get(b)).x === 0.3,
+        },
+      ],
+      { other: other[0] },
+    ),
+  );
+  const refused = world.time.elapse(q("host ms", 113));
+  assert.equal(refused.accepted, false);
+  assert.equal(refused.transfers.length, 0);
+  assert.equal(read().wind(a), undefined);
+  take(world.withdraw(guard));
+  const retry = world.time.elapse(q("host ms", 0));
+  take(retry);
+  assert.equal(retry.transfers.length, 1);
+  close(present(read().get(a)).x, 0.18);
+  close(present(read().get(a)).y, -0.1175);
+  close(present(read().velocity(a)).xPerSecond, 1.75);
+  close(present(read().velocity(a)).yPerSecond, -1.15);
+  assert.equal(present(read().wind(a)).force.x.value, -2);
+  close(present(take(world.read(other[0])).get(b)).x, 0.33);
+  take(world.dispose());
+});
+
+test("the contact solver uses the same wind acceleration before impact", () => {
+  const world = createTimedWorld(Symbol(), q("simulation ms", 125));
+  const pair = take(
+    discFlights(
+      world,
+      { scope: Symbol(), law, mass: q("kg", 2) },
+      { scope: Symbol(), law, mass: q("kg", 1) },
+      { radius: q("m", 0.125), restitution: 0.5 },
+    ),
+  );
+  const sources = [fan(Symbol("east"), -1, 1), fan(Symbol("west"), 1, -1)];
+  take(wind(world, pair.first, config(sources)));
+  take(wind(world, pair.second, config(sources)));
+  const emit = (flight, x, vx) =>
+    take(
+      world.set(flight[0], {
+        kind: "emit",
+        grains: [{ number: 0, at: point(x), velocity: velocity(vx) }],
+      }),
+    );
+  emit(pair.first, 0, 2);
+  emit(pair.second, 191 / 512, 0);
+  const read = (f) => take(world.read(f[0]));
+  const a = present(read(pair.first).member(0)),
+    b = present(read(pair.second).member(0));
+  const impact = world.time.advance(1);
+  take(impact);
+  assert.equal(impact.transfers.length, 1);
+  close(present(read(pair.second).get(b)).x, 253 / 512);
+  close(present(read(pair.second).velocity(b)).xPerSecond, 31 / 16);
+  assert.equal(present(read(pair.first).wind(a)).force.x.value, -2);
+  take(world.time.advance(1));
+  close(present(read(pair.second).velocity(b)).xPerSecond, 217 / 128);
+  take(world.dispose());
+});

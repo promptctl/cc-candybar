@@ -1,6 +1,7 @@
 import { worldComponents } from "./description.js";
 import type { GrainId } from "./grains.js";
 import type { Acceleration } from "./trajectory.js";
+import { total } from "./total.js";
 
 export interface GrainAcceleration<P extends symbol = symbol> {
   readonly id: GrainId<P>;
@@ -28,6 +29,29 @@ export type AppliedAccelerations = ReadonlyMap<
   number,
   { readonly x: number; readonly y: number }
 >;
+
+// Independent forces may reach the same life through different routes.
+export function combineAccelerations(
+  first: AppliedAccelerations | undefined,
+  second: AppliedAccelerations | undefined,
+): AppliedAccelerations | undefined {
+  if (!first?.size) return second;
+  if (!second?.size) return first;
+  const result = new Map(first);
+  for (const [number, b] of second) {
+    const a = result.get(number);
+    if (!a) result.set(number, b);
+    else {
+      const x = total([a.x, b.x]),
+        y = total([a.y, b.y]);
+      if (!Number.isFinite(x) || !Number.isFinite(y))
+        throw RangeError("unrepresentable grain acceleration");
+      if (x || y) result.set(number, { x, y });
+      else result.delete(number);
+    }
+  }
+  return result;
+}
 export function appliedAccelerations<P extends symbol>(
   inputs: ReadonlyArray<GrainAcceleration<P>>,
   resolve: (id: GrainId<P>) => number,
