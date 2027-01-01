@@ -4,15 +4,29 @@
     {
       "version": "pr-1471",
       "ref": "refs/pull/1471/merge",
-      "sha": "4909eec39720e4a65ed5031e01940ae24a0f51a9",
-      "timestamp": "2027-01-01T15:20:24.805Z",
+      "sha": "567d32b040f9d4d02211c566b3125cac17bb5d67",
+      "timestamp": "2027-01-01T15:24:46.038Z",
       "commits": [
         {
-          "sha": "4909eec39720e4a65ed5031e01940ae24a0f51a9",
+          "sha": "567d32b040f9d4d02211c566b3125cac17bb5d67",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T08:15:55-07:00",
-          "message": "Merge a6eb1d5c609753b164ab54b8bd301d4c566af43d into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+          "timestamp": "2027-01-01T15:18:01Z",
+          "message": "Merge 19b95c818c9cc11e82115fb8eeca229fc65baa2e into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+        },
+        {
+          "sha": "19b95c818c9cc11e82115fb8eeca229fc65baa2e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:17:45-07:00",
+          "message": "fix(panel): paint queued blinking with the next fit\n"
+        },
+        {
+          "sha": "1f0974082c5acfa00f3858c9916ccf37f9804b4e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:17:05-07:00",
+          "message": "fix(panel): carry queued fits across renderer handoff\n"
         },
         {
           "sha": "a6eb1d5c609753b164ab54b8bd301d4c566af43d",
