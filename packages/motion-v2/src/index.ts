@@ -60,12 +60,14 @@ export {
   type Flight,
   type Launch,
   type GrainMass,
+  type MassCapability,
 } from "./flight.js";
 export type { Cohesion, CohesionOptions } from "./cohesion.js";
 export {
   velocityField,
   linearDrag,
   type WindLoad,
+  type WindReceipt,
   type WindOptions,
   type WindResponse,
 } from "./wind.js";

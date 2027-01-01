@@ -11,7 +11,9 @@ import {
   type Tick,
   type WorldVector,
 } from "./description.js";
-import { fieldContext, type Field } from "./field.js";
+import { fieldComponents, fieldContext, type Field } from "./field.js";
+import { observeRejectedPromise } from "./operation.js";
+import type { GrainId } from "./grains.js";
 import type { Velocity } from "./placement.js";
 import { fraction, ratio, subtractRatios } from "./binary.js";
 
@@ -25,9 +27,15 @@ export function velocityField(
       const context = fieldContext(at, when);
       const velocity = sample(context.at, context.when);
       if (velocity === undefined) return;
-      const { frame, xPerSecond: x, yPerSecond: y } = velocity;
-      if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-        throw RangeError("expected a finite world velocity");
+      let frame: "world", x: number, y: number;
+      try {
+        ({ frame, xPerSecond: x, yPerSecond: y } = velocity);
+        if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
+          throw RangeError("expected a finite world velocity");
+      } catch (error) {
+        observeRejectedPromise(velocity);
+        throw error;
+      }
       return Object.freeze({
         frame,
         x: Object.freeze({ unit: "m/s", value: x } as const),
@@ -54,6 +62,10 @@ export interface WindOptions {
 export interface WindLoad {
   readonly wind: Superposed<"m/s">;
   readonly force: WorldVector<"N">;
+}
+/** The accepted force on one life during the report's interval. */
+export interface WindReceipt extends WindLoad {
+  readonly grain: GrainId;
 }
 
 /** Linear drag on a grain in a prescribed wind, in newtons. */
@@ -97,7 +109,7 @@ export function captureWind(options: WindOptions) {
     throw TypeError("expected a wind response and time contract");
   return Object.freeze({
     field: additiveField("m/s", sources),
-    response,
+    response: response.bind(options),
     time,
   });
 }
@@ -115,7 +127,7 @@ export function windLoad(
   const wind = policy.field.sample(at, when);
   if (!wind) return;
   const result = policy.response(wind, velocity, mass);
-  const [x, y] = worldComponents("N", result);
+  const [x, y] = fieldComponents("world", "N", result);
   return Object.freeze({
     wind,
     force: Object.freeze({

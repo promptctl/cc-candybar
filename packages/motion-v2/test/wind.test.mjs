@@ -8,6 +8,7 @@ import {
   createTimedWorld,
   directionalSource,
   discFlights,
+  emitter,
   flight as passiveFlight,
   interactingFlight,
   linearDrag,
@@ -347,7 +348,17 @@ test("wind and an independent paired impulse survive a veto exactly once", () =>
   take(world.withdraw(guard));
   const retry = world.time.elapse(q("host ms", 0));
   take(retry);
-  assert.equal(retry.transfers.length, 1);
+  assert.equal(retry.transfers.length, 2);
+  const windTransfer = present(retry.transfers.find((t) => t.kind === "load"));
+  const windAmount = /** @type {import("../src/index.js").WindReceipt} */ (
+    windTransfer.amount
+  );
+  assert.equal(windTransfer.member, a);
+  assert.equal(windAmount.force.x.value, -2);
+  assert.deepEqual(
+    new Set(windAmount.wind.sources),
+    new Set([east.id, west.id]),
+  );
   close(present(read().get(a)).x, 0.18);
   close(present(read().get(a)).y, -0.1175);
   close(present(read().velocity(a)).xPerSecond, 1.75);
@@ -384,11 +395,130 @@ test("the contact solver uses the same wind acceleration before impact", () => {
     b = present(read(pair.second).member(0));
   const impact = world.time.advance(1);
   take(impact);
-  assert.equal(impact.transfers.length, 1);
+  assert.equal(impact.transfers.length, 2);
+  assert.equal(impact.transfers.filter((t) => t.kind === "load").length, 1);
   close(present(read(pair.second).get(b)).x, 253 / 512);
   close(present(read(pair.second).velocity(b)).xPerSecond, 31 / 16);
   assert.equal(present(read(pair.first).wind(a)).force.x.value, -2);
   take(world.time.advance(1));
   close(present(read(pair.second).velocity(b)).xPerSecond, 217 / 128);
+  take(world.dispose());
+});
+
+test("accepted load receipts cover every interval and the retiring life", () => {
+  const world = createTimedWorld(Symbol(), q("simulation ms", 125));
+  const flight = take(
+    world.edit((d) =>
+      interactingFlight(d, Symbol(), law, { mass: q("kg", 2) }),
+    ),
+  );
+  const source = take(
+    emitter(world, flight, { lifetime: q("simulation ms", 125), limit: 1 }),
+  );
+  const east = fan(Symbol("east"), -1, 1),
+    west = fan(Symbol("west"), 1, -1);
+  take(wind(world, flight, config([east, west])));
+  take(source.emit(point(0), 1, velocity(2)));
+  take(world.time.advance(1));
+  const frame = () => take(world.read(flight[0]));
+  const old = present(frame().member(0));
+  const expired = world.time.elapse(q("host ms", 125));
+  take(expired);
+  assert.equal(frame().member(0), undefined);
+  assert.equal(present(frame().wind(old)).force.x.value, -2);
+  const receipt = present(expired.transfers.find((t) => t.kind === "load"));
+  const amount = /** @type {import("../src/index.js").WindReceipt} */ (
+    receipt.amount
+  );
+  assert.equal(receipt.member, old);
+  assert.equal(amount.grain, old);
+  assert.equal(receipt.interval.start.value, 1);
+  assert.equal(receipt.interval.end.value, 2);
+  assert.deepEqual(new Set(amount.wind.sources), new Set([east.id, west.id]));
+  take(source.setLimit(2));
+  take(source.emit(point(0), 1, velocity(2)));
+  take(world.time.advance(1));
+  const fresh = present(frame().member(0));
+  assert.notEqual(fresh, old);
+  assert.equal(frame().wind(fresh), undefined);
+  take(world.dispose());
+
+  const s = scene(125, 2);
+  take(wind(s.world, s.flight, config([east, west])));
+  s.emit(0, 0, 2);
+  const report = s.world.time.elapse(q("host ms", 375));
+  take(report);
+  const loads = report.transfers.filter((t) => t.kind === "load");
+  assert.deepEqual(
+    loads.map(
+      (t) =>
+        /** @type {import("../src/index.js").WindReceipt} */ (t.amount).force.x
+          .value,
+    ),
+    [-2, -1.875, -1.7578125],
+  );
+  assert.deepEqual(
+    loads.map((t) => t.interval.start.value),
+    [0, 1, 2],
+  );
+  take(s.world.dispose());
+});
+
+test("response methods retain their provider and invalid async replies stay inside the refusal", async () => {
+  class Rule {
+    #b = 3;
+    time = /** @type {const} */ ("steady");
+    sources = [fan(Symbol("east"), -1, 1)];
+    get unrelated() {
+      throw Error("unrelated getter");
+    }
+    response(wind, v) {
+      return {
+        frame: /** @type {const} */ ("world"),
+        x: q("N", this.#b * (wind.value.x.value - v.xPerSecond)),
+        y: q("N", 0),
+      };
+    }
+  }
+  const { world, flight, read, emit } = scene(125, 2);
+  const rule = new Rule();
+  const installed = take(wind(world, flight, rule));
+  emit(0, 0, 2);
+  const id = present(read().member(0));
+  take(world.time.advance(1));
+  assert.equal(present(read().wind(id)).force.x.value, 6);
+  take(
+    installed.set(
+      config([
+        {
+          id: Symbol(),
+          field: Reflect.apply(velocityField, undefined, [
+            {
+              async sample() {
+                throw Error("velocity");
+              },
+            },
+          ]),
+        },
+      ]),
+    ),
+  );
+  const badSample = world.time.elapse(q("host ms", 135));
+  assert.equal(badSample.accepted, false);
+  assert.equal(badSample.transfers.length, 0);
+  const invalidResponse = Reflect.apply(config, undefined, [
+    rule.sources,
+    async () => {
+      throw Error("force");
+    },
+  ]);
+  take(installed.set(invalidResponse));
+  assert.equal(world.time.elapse(q("host ms", 0)).accepted, false);
+  take(installed.set(rule));
+  const retry = world.time.elapse(q("host ms", 0));
+  take(retry);
+  assert.equal(retry.transfers.filter((t) => t.kind === "load").length, 1);
+  close(present(read().velocity(id)).xPerSecond, 2.6796875);
+  await new Promise((resolve) => setImmediate(resolve));
   take(world.dispose());
 });
