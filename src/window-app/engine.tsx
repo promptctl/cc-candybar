@@ -210,6 +210,7 @@ export function panelPage({
       let finished: number | undefined;
       let handledPreview: number | undefined;
       let previewing: Effect | undefined;
+      let startedEntrance = false;
       let menu: DisplayView["menu"] | undefined;
       let menuChanges = 0;
       let stopAnimation = () => {};
@@ -389,12 +390,12 @@ export function panelPage({
         }
         // The native host asks for a first picture before ordering the
         // window in. Prepare the startup material under that cover.
-        const entering = menu === undefined && view?.startupSeed !== undefined;
+        const startupSeed = startedEntrance ? undefined : view?.startupSeed;
         const shatterEnabled = view?.transitions && !reduced.matches;
         if (shatterEnabled && menu === undefined) panel.prepareShatter();
         if (
           view &&
-          (phase().clock || (entering && !freezing)) &&
+          (phase().clock || (startupSeed !== undefined && !freezing)) &&
           view.rows.some((row) => row.role === "bar")
         ) {
           const navigated = menu !== undefined && view.menu !== menu;
@@ -405,11 +406,14 @@ export function panelPage({
             !next &&
             !terminal &&
             view.preview?.kind !== "impact" &&
-            (entering || navigated)
+            (startupSeed !== undefined || navigated)
           ) {
-            previewing = entering
-              ? layoutShatter("startup", view.startupSeed!)
-              : menuShatter(source.session, menuChanges++);
+            if (startupSeed !== undefined) {
+              startedEntrance = true;
+              previewing = layoutShatter("startup", startupSeed);
+            } else {
+              previewing = menuShatter(source.session, menuChanges++);
+            }
           }
         }
         if (!next && previewing) effect = previewing;
