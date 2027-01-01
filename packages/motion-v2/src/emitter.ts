@@ -27,6 +27,13 @@ import { ballistic } from "./trajectory.js";
 import { steadyStream, type GrainStream } from "./stream.js";
 import { worldSpray, type Spray } from "./spray.js";
 import {
+  centredSampler,
+  sampleStation,
+  type PathSample,
+  type StationPath,
+} from "./path.js";
+import { captureWorldPoint } from "./physical-point.js";
+import {
   checkBirth,
   grainSource,
   limitValue,
@@ -67,6 +74,8 @@ export interface Emitter<W extends symbol, P extends symbol> {
   ) => Outcome<Lifetime<W> | undefined>;
 }
 
+type WorldPath = StationPath<PathSample<"world">, "open">;
+
 export interface ShapedEmitter<
   W extends symbol,
   P extends symbol,
@@ -76,6 +85,12 @@ export interface ShapedEmitter<
     at: Point<"world">,
     count: number,
     pattern: Spray<"world">,
+  ) => Outcome<Lifetime<W> | undefined>;
+  /** Queue a burst at the centres of equal portions of a world path. */
+  readonly along: (
+    path: WorldPath | readonly WorldPath[],
+    count: number,
+    pattern?: Spray<"world">,
   ) => Outcome<Lifetime<W> | undefined>;
 }
 
@@ -360,6 +375,28 @@ function bindEmitter<W extends symbol, P extends symbol>(
       return submit(() =>
         captureBurst({ kind: "burst", at, count, spray: worldSpray(pattern) }),
       );
+    },
+    along(
+      path: WorldPath | readonly WorldPath[],
+      count: number,
+      pattern?: Spray<"world">,
+    ) {
+      return submit(() => {
+        const paths: readonly WorldPath[] = Array.isArray(path)
+          ? path
+          : [path as WorldPath];
+        for (const part of paths)
+          captureWorldPoint(part[sampleStation].at([0n, 1n]).at);
+        const sample = centredSampler<PathSample<"world">>(paths);
+        return captureBurst({
+          kind: "burst",
+          count,
+          sites: (ordinal, total) => ({
+            at: captureWorldPoint(sample(ordinal, total).at),
+          }),
+          ...(pattern && { spray: worldSpray(pattern) }),
+        });
+      });
     },
   });
 }

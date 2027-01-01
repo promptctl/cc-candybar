@@ -1,0 +1,334 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  acceleratedFlight,
+  ballistic,
+  centredSites,
+  createTimedWorld,
+  discs,
+  discFlights,
+  dividePlate,
+  emitter,
+  polyline,
+  Region,
+  subtractRegions,
+} from "@promptctl/candymotion";
+// Use the source contract for type checking and the installed public entry
+// point for execution. Both modules issue nominal identities.
+const {
+  assembly,
+  fractureSites,
+  loadRapier,
+  onCarrier,
+  separating,
+  captureLoad,
+} = /** @type {typeof import("../src/rapier.js")} */ (
+  /** @type {unknown} */ (await import("@promptctl/candymotion/rapier"))
+);
+
+/** @template {string} U @param {U} unit @param {number} value */
+const q = (unit, value) => ({ unit, value });
+/** @returns {import("../src/index.js").Point<"world">} */
+const point = (x, y = 0) => ({ frame: "world", x, y });
+/** @returns {import("../src/index.js").Velocity} */
+const velocity = (xPerSecond = 0, yPerSecond = 0) => ({
+  frame: "world",
+  xPerSecond,
+  yPerSecond,
+});
+const zero = q("m/s²", 0);
+const law = ballistic({ frame: "world", x: zero, y: zero });
+/** @template T @param {import("../src/index.js").Outcome<T>} outcome @returns {T} */
+const take = (outcome) => {
+  if (!outcome.accepted) throw Error(String(outcome.cause));
+  return outcome.result;
+};
+/** @template T @param {T | undefined} value @returns {T} */
+function present(value) {
+  assert.ok(value !== undefined);
+  return value;
+}
+const close = (a, b, tolerance = 2e-6) =>
+  assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
+const stock = Symbol("stock");
+/** @returns {import("../src/index.js").Point<typeof stock>} */
+const mark = (x, y) => ({ frame: stock, x, y });
+const rect = (x, y, w, h) => [
+  mark(x, y),
+  mark(x + w, y),
+  mark(x + w, y + h),
+  mark(x, y + h),
+];
+/** @param {"world"} frame @param {import("../src/index.js").Point<"world">} a @param {import("../src/index.js").Point<"world">} b @param {1} [scale] */
+const path = (frame, a, b, scale = 1) =>
+  polyline(
+    frame,
+    [
+      { id: Symbol(), at: a },
+      { id: Symbol(), at: b },
+    ],
+    scale,
+  );
+const R = await loadRapier();
+
+test("centred stations skip gaps and use the outgoing path at a join", () => {
+  const a = path("world", point(0), point(1));
+  const b = path("world", point(3), point(6));
+  assert.deepEqual(
+    Array.from(centredSites([a, b], 4), (s) => s.at.x),
+    [0.5, 3.5, 4.5, 5.5],
+  );
+  assert.deepEqual(
+    Array.from(centredSites([a, b], 2), (s) => s.at.x),
+    [3, 5],
+  );
+  const reverse = [
+    path("world", point(6), point(3)),
+    path("world", point(1), point(0)),
+  ];
+  assert.deepEqual(
+    Array.from(centredSites(reverse, 2), (s) => s.at.x),
+    [5, 1],
+  );
+  assert.deepEqual(Array.from(centredSites([a], 0)), []);
+  assert.throws(() => centredSites([a], -1), RangeError);
+  assert.throws(() => centredSites([], 1), RangeError);
+});
+
+test("punched moving stock uses unique seams and actual side velocities", () => {
+  const w = createTimedWorld(Symbol(), q("simulation ms", 10));
+  const outer = new Region(stock, [rect(0, 0, 4, 2)]);
+  const hole = new Region(stock, [rect(1.5, 0.75, 1, 0.5)]);
+  const pane = present(subtractRegions(outer, hole)).region;
+  const tile = Symbol();
+  const [parts, loads] = take(
+    w.edit((d) =>
+      assembly(d, R, {
+        gravity: { x: 0, y: 0 },
+        bodies: [
+          {
+            id: tile,
+            x: 2,
+            y: 1,
+            shape: { kind: "plate", region: pane, metresPerUnit: 1 },
+            motion: { kind: "dynamic", density: 1, vx: 1, vy: -2, spin: 2 },
+          },
+        ],
+      }),
+    ),
+  );
+  const frame = () => take(w.read(parts));
+  const id = present(frame().member(tile));
+  const division = dividePlate(pane, mark(2, 0), mark(2, 2));
+  const split = onCarrier(id, division);
+  const shared = Array.from(
+    fractureSites(split, 1, 4, {
+      kind: "shared",
+      carrier: present(frame().get(id)),
+    }),
+  );
+  const motion = {
+    kind: /** @type {const} */ ("shared"),
+    carrier: present(frame().get(id)),
+  };
+  const keys = division.seams.map(({ key }) => key);
+  assert.deepEqual(
+    Array.from(fractureSites(split, 1, 4, motion, keys.toReversed())),
+    shared,
+  );
+  assert.throws(
+    () => fractureSites(split, 1, 4, motion, [Symbol()]),
+    RangeError,
+  );
+  assert.throws(
+    () =>
+      fractureSites(split, 1, 4, motion, [present(keys[0]), present(keys[0])]),
+    RangeError,
+  );
+  assert.equal(shared.length, 4);
+  for (const [i, y] of [0.1875, 0.5625, 1.4375, 1.8125].entries()) {
+    const site = present(shared[i]);
+    close(site.at.x, 2);
+    close(site.at.y, y);
+    close(site.velocity.xPerSecond, 1 - 2 * (y - 1));
+    close(site.velocity.yPerSecond, -2);
+  }
+  const join = Array.from(
+    fractureSites(split, 1, 3, {
+      kind: "shared",
+      carrier: present(frame().get(id)),
+    }),
+  );
+  close(present(join[1]).at.y, 1.25);
+  const back = onCarrier(id, dividePlate(pane, mark(2, 2), mark(2, 0)));
+  const reverse = Array.from(
+    fractureSites(back, 1, 3, {
+      kind: "shared",
+      carrier: present(frame().get(id)),
+    }),
+  );
+  close(present(reverse[1]).at.y, 0.75);
+  take(w.edit((d) => d.submit(loads, "split", separating(split), captureLoad)));
+  take(w.time.advance(1));
+  const sideFrame = frame();
+  const a = Array.from(
+    fractureSites(split, 1, 4, { kind: "sides", side: "a", frame: sideFrame }),
+  );
+  const b = Array.from(
+    fractureSites(split, 1, 4, { kind: "sides", side: "b", frame: sideFrame }),
+  );
+  for (let i = 0; i < 4; i++) {
+    const left = present(a[i]),
+      right = present(b[i]),
+      original = present(shared[i]);
+    close(left.at.x, 2.01 - Math.sin(0.02) * (original.at.y - 1));
+    close(left.at.x, right.at.x);
+    close(left.at.y, right.at.y);
+    close(left.velocity.xPerSecond, right.velocity.xPerSecond, 0.1);
+  }
+  const child = present(
+    sideFrame.member(split.key(present(division.seams[0]).b)),
+  );
+  const childPose = present(sideFrame.get(child));
+  take(
+    w.edit((d) =>
+      d.submit(
+        loads,
+        "force on one side",
+        {
+          target: { id: child, accepts: "N" },
+          at: point(childPose.x, childPose.y),
+          x: q("N", 250),
+          y: q("N", 0),
+        },
+        captureLoad,
+      ),
+    ),
+  );
+  take(w.time.advance(1));
+  const opened = frame();
+  const fromA = present(
+    Array.from(
+      fractureSites(split, 1, 1, { kind: "sides", side: "a", frame: opened }),
+    )[0],
+  );
+  const fromB = present(
+    Array.from(
+      fractureSites(split, 1, 1, { kind: "sides", side: "b", frame: opened }),
+    )[0],
+  );
+  assert.ok(fromB.velocity.xPerSecond - fromA.velocity.xPerSecond > 0.3);
+  /** @type {Extract<import("../src/rapier.js").FractureMotion, {kind: "sides"}> & {side: "a" | "b"}} */
+  const selection = { kind: "sides", side: "a", frame: opened };
+  const captured = fractureSites(split, 1, 1, selection);
+  selection.side = "b";
+  assert.deepEqual(Array.from(captured)[0], fromA);
+  assert.throws(() => {
+    // @ts-expect-error A side must be selected for independently moving surfaces.
+    fractureSites(split, 1, 1, { kind: "sides", frame: opened });
+  }, RangeError);
+  assert.ok(
+    Object.isFrozen(present(shared[0])) &&
+      Object.isFrozen(present(shared[0]).at),
+  );
+  take(w.dispose());
+});
+
+test("one world burst spans disconnected authored paths without placing in the gap", () => {
+  const w = createTimedWorld(Symbol(), q("simulation ms", 10));
+  const source = take(emitter(w));
+  const lines = [
+    path("world", point(0), point(1)),
+    path("world", point(3), point(6)),
+  ];
+  const local = polyline(
+    stock,
+    [
+      { id: Symbol(), at: mark(0, 0) },
+      { id: Symbol(), at: mark(1, 0) },
+    ],
+    1,
+  );
+  // @ts-expect-error Material coordinates need a body pose.
+  assert.equal(source.along(local, 1).accepted, false);
+  take(source.along(lines, 4));
+  lines.reverse();
+  take(w.time.advance(1));
+  const frame = take(w.read(source.grains.state));
+  assert.deepEqual(
+    [0, 1, 2, 3].map((n) => present(frame.get(present(frame.member(n)))).x),
+    [0.5, 3.5, 4.5, 5.5],
+  );
+  take(w.dispose());
+});
+
+test("path bursts keep ordinals through occupied sites and capacity in either flight", () => {
+  for (const paired of [false, true])
+    for (const limit of [2, 4]) {
+      const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+      const pair =
+        paired &&
+        take(
+          discFlights(
+            w,
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { radius: q("m", 0.125), restitution: 1 },
+          ),
+        );
+      const flight = pair
+        ? pair.first
+        : take(
+            w.edit((d) =>
+              acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+            ),
+          );
+      if (!pair)
+        take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+      const source = take(
+        emitter(w, flight, { lifetime: q("simulation ms", 125), limit }),
+      );
+      if (pair)
+        take(take(emitter(w, pair.second)).emit(point(0.5), 1, velocity()));
+      else
+        take(
+          w.set(flight[0], {
+            kind: "emit",
+            grains: [{ number: 99, at: point(0.5), velocity: velocity() }],
+          }),
+        );
+      take(w.time.advance(1));
+      const line = path("world", point(0), point(4));
+      take(
+        source.along(line, 4, {
+          aim: "world",
+          speed: q("m/s", 1),
+          directions: [
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+            [0, -1],
+          ],
+        }),
+      );
+      take(w.time.advance(1));
+      const f = take(w.read(flight[0]));
+      const ids = [0, 1, 2].flatMap((n) => {
+        const id = f.member(n);
+        return id ? [id] : [];
+      });
+      assert.equal(ids.length, limit === 2 ? 2 : 3);
+      const xs = ids.map((id) => present(f.get(id)).x);
+      assert.deepEqual(xs, limit === 2 ? [1.5, 2.5] : [1.5, 2.5, 3.5]);
+      assert.deepEqual(
+        ids.map((id) => present(f.velocity(id)).xPerSecond),
+        limit === 2 ? [0, -1] : [0, -1, 0],
+      );
+      assert.deepEqual(take(source.read()), {
+        live: ids.length,
+        served: BigInt(ids.length),
+        unserved: BigInt(4 - ids.length),
+      });
+      take(w.dispose());
+    }
+});

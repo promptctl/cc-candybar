@@ -406,6 +406,7 @@ if(result(source.read()).served!==1n) throw Error("cross-copy disc birth");
     cwd,
     input: `import "./example/action-life.js";
 import "./example/impact-wind.js";
+import "./example/grain-path.js";
 import { verifyWindCopies } from "./wind-copies.mjs";
 import "./example/recycled-queue.js";
 import "./example/presented-ink.js";
@@ -718,6 +719,10 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  execFileSync(process.execPath, ["example/rapier-fracture-sites.js"], {
+    cwd,
+    stdio: "inherit",
+  });
   verifyBrowserExamples(cwd, (message) => t.diagnostic(message));
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,

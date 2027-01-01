@@ -147,6 +147,7 @@ export * from "./perspective.js";
 export * from "./colour.js";
 export {
   polyline,
+  centredSites,
   closedPolyline,
   type Polyline,
   type ClosedPolyline,

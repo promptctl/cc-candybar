@@ -70,7 +70,9 @@ import type { Outcome } from "./outcome.js";
 import { useReceiver } from "./declaration.js";
 import {
   allocateBursts,
+  burstSite,
   captureBurst,
+  type BurstReservation,
   type GrainBurst,
 } from "./grain-burst.js";
 import type { Velocity } from "./placement.js";
@@ -653,7 +655,7 @@ interface Inputs {
     readonly bodies: readonly DiscBody[];
   };
   readonly keepEvidence?: boolean;
-  readonly reservations?: ReadonlyMap<BurstArrival, number>;
+  readonly reservations?: ReadonlyMap<BurstArrival, BurstReservation>;
 }
 
 // Reserve once against the same ledger that will publish the births and
@@ -661,15 +663,34 @@ interface Inputs {
 function reserveBurst(
   lives: Pick<ReturnType<typeof editLives<symbol>>, "capacity" | "accept">,
   sites: ReturnType<typeof discSites> | undefined,
-  { source, burst: { at, count } }: BurstArrival,
-) {
+  { source, burst }: BurstArrival,
+): BurstReservation {
+  const { count } = burst;
   const allowed = lives.capacity(source, count);
-  const served = sites
-    ? Number(allowed > 0 && !sites.blocked(at.x, at.y))
-    : allowed;
-  lives.accept(source, count, served);
-  if (served) sites?.add(at.x, at.y);
-  return served;
+  if (!sites) {
+    lives.accept(source, count, allowed);
+    return allowed;
+  }
+  if (!burst.sites) {
+    const { at } = burst;
+    const served = Number(allowed > 0 && !sites.blocked(at.x, at.y));
+    lives.accept(source, count, served);
+    if (served) sites.add(at.x, at.y);
+    return served;
+  }
+  const ordinals: number[] = [];
+  for (
+    let ordinal = 0;
+    ordinal < count && ordinals.length < allowed;
+    ordinal++
+  ) {
+    const { at } = burstSite(burst, ordinal);
+    if (sites.blocked(at.x, at.y)) continue;
+    sites.add(at.x, at.y);
+    ordinals.push(ordinal);
+  }
+  lives.accept(source, count, ordinals.length);
+  return ordinals;
 }
 
 function bodiesFor<P extends symbol>(
@@ -2091,7 +2112,7 @@ function installDiscFlights<
         const p = contact.policy;
         // Reserve sites in inbox order after both stores have expired and
         // admitted numbered births. Each burst uses one site for all ordinals.
-        const reservations = new Map<BurstArrival, number>();
+        const reservations = new Map<BurstArrival, BurstReservation>();
         const sites =
           p && additions?.bursts.length ? discSites(2 * p.radius) : undefined;
         if (sites) {

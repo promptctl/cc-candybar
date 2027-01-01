@@ -85,3 +85,8 @@ export {
 } from "./stock-handoff.js";
 export type { GrainLayout, StockDeparture } from "./stock-departure.js";
 export { mountedEmitter, type MountedEmitter } from "./mounted-emitter.js";
+export {
+  fractureSites,
+  type FractureMotion,
+  type FractureSite,
+} from "./fracture-sites.js";

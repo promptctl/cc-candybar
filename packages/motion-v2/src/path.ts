@@ -6,6 +6,7 @@ import {
   ratio,
   rootRatio,
   squaredLength,
+  subtractRatios,
   type Ratio,
 } from "./binary.js";
 import { inUnit, type Point, type Quantity } from "./description.js";
@@ -40,6 +41,67 @@ export interface StationPath<S, K extends PathKind = PathKind> {
     readonly extent: Ratio;
     readonly at: (distance: Ratio) => S;
   };
+}
+
+// A collection of ordered paths may have gaps. Only their measured lengths
+// enter the station grid; an exact join belongs to the outgoing path.
+export function centredSampler<S>(
+  paths: ReadonlyArray<StationPath<S, "open">>,
+) {
+  let extent: Ratio = [0n, 1n];
+  const spans: Array<{
+    readonly start: Ratio;
+    readonly end: Ratio;
+    readonly at: (distance: Ratio) => S;
+  }> = [];
+  for (const path of paths) {
+    const sampler = path[sampleStation];
+    if (!sampler || sampler.kind !== "open" || sampler.extent[0] <= 0n)
+      throw RangeError("expected a nonempty open path");
+    const start = extent;
+    extent = addRatios(start, sampler.extent);
+    spans.push({ start, end: extent, at: sampler.at });
+  }
+  if (!spans.length) throw RangeError("expected at least one path");
+  return (ordinal: number, count: number) => {
+    if (
+      !Number.isSafeInteger(count) ||
+      !Number.isSafeInteger(ordinal) ||
+      ordinal < 0 ||
+      ordinal >= count
+    )
+      throw RangeError("expected an ordinal in a nonempty burst");
+    const station: Ratio = [
+      extent[0] * (2n * BigInt(ordinal) + 1n),
+      extent[1] * 2n * BigInt(count),
+    ];
+    let left = 0,
+      right = spans.length - 1;
+    while (left < right) {
+      const middle = Math.floor((left + right) / 2);
+      if (compareRatios(station, spans[middle]!.end) < 0) right = middle;
+      else left = middle + 1;
+    }
+    const span = spans[left]!;
+    return span.at(subtractRatios(station, span.start));
+  };
+}
+
+/** Sample the centres of equal length portions of ordered open paths. Gaps
+ * between paths contribute no length; an exact join uses the outgoing path. */
+export function centredSites<S>(
+  paths: ReadonlyArray<StationPath<S, "open">>,
+  count: number,
+): Iterable<S> {
+  if (!Number.isSafeInteger(count) || count < 0)
+    throw RangeError("expected a nonnegative whole site count");
+  const sample = centredSampler(paths);
+  return Object.freeze({
+    *[Symbol.iterator]() {
+      for (let ordinal = 0; ordinal < count; ordinal++)
+        yield sample(ordinal, count);
+    },
+  });
 }
 
 export interface Polyline<F extends Plane, I extends symbol = symbol> {
