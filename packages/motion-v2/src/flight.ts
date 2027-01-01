@@ -59,7 +59,8 @@ import {
   type GrainStock,
   type StockBirth,
 } from "./grain-stock.js";
-import { editLives, emptyLives, type GrainSource } from "./grain-source.js";
+import { editLives, emptyLives } from "./grain-life.js";
+import type { GrainSource } from "./grain-source.js";
 import type { Need } from "./needs.js";
 import { afterEditNeeds } from "./evolution.js";
 
@@ -127,7 +128,7 @@ function flying<P extends symbol>(
 type Fliers<P extends symbol> = ReturnType<typeof flying<P>>;
 function flightNeeds<P extends symbol>(
   flight: Flight<P>,
-): readonly Need<never>[] {
+): ReadonlyArray<Need<never>> {
   if (flight.needsFlight) return [{ kind: "advance", cause: "flight" }];
   const deadline = flight[flightDeadline];
   return deadline === undefined
@@ -266,7 +267,6 @@ function integrate<P extends symbol>(
   if (arrivals?.bursts) {
     for (const { grain, source } of allocateBursts(
       next.finish(),
-      [],
       arrivals.bursts,
     )) {
       const id = launch(grain);

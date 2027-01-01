@@ -78,17 +78,14 @@ function captureVelocity(velocity: Velocity): Velocity {
 }
 
 // [LAW:single-enforcer] Only the flight knows its live and reserved names.
-// Allocate in request order after reserving every numbered arrival, including
-// arrivals that appeared later in the batch.
+// Numbered and stock arrivals have already joined the proposed population.
 export function allocateBursts<P extends symbol>(
   prior: Population<P>,
-  reserved: Iterable<number>,
-  bursts: readonly {
+  bursts: ReadonlyArray<{
     readonly burst: GrainBurst;
     readonly source: GrainSource;
-  }[],
+  }>,
 ): Array<{ readonly grain: Launch; readonly source: GrainSource }> {
-  const taken = new Set(reserved);
   const births: Array<{
     readonly grain: Launch;
     readonly source: GrainSource;
@@ -99,7 +96,7 @@ export function allocateBursts<P extends symbol>(
     source,
   } of bursts) {
     for (let ordinal = 0; ordinal < count; ordinal++) {
-      while (taken.has(number) || prior.members.member(number)) number++;
+      while (prior.members.member(number)) number++;
       if (!Number.isSafeInteger(number))
         throw RangeError("grain numbers exhausted");
       const angle =
