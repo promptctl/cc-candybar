@@ -6,7 +6,9 @@ import { moveDiscs } from "../src/disc-motion.js";
 
 const policy = { radius: 0.125, restitution: 1 };
 function body(number, x, y, vx = 0, vy = 0) {
-  return { id: Symbol(), side: 0, number, mass: 1, x, y, vx, vy, ax: 0, ay: 0 };
+  const id = /** @type {import("../src/index.js").GrainId} */ (Symbol());
+  const side = /** @type {0} */ (0);
+  return { id, side, number, mass: 1, x, y, vx, vy, ax: 0, ay: 0 };
 }
 // A distant fast grain must not relax convergence for a slow contact island.
 {
@@ -23,7 +25,7 @@ function body(number, x, y, vx = 0, vy = 0) {
   const slow = solve(0);
   assert.deepEqual(solve(1e12), slow);
   for (const [i, expected] of [-0.5, 0, 0.5].entries())
-    assert.ok(Math.abs(slow[i] - expected) < 1e-12);
+    assert.ok(Math.abs((slow[i] ?? NaN) - expected) < 1e-12);
 }
 for (const pairs of [54, 108])
   for (const vertical of [false, true]) {

@@ -506,7 +506,7 @@ function normal(c: Contact, vector: (b: DiscBody) => { x: number; y: number }) {
 }
 function speedTolerance(c: Contact) {
   return (
-    32 *
+    4 *
     Number.EPSILON *
     Math.max(
       Math.abs(c.a.vx * c.nx),
@@ -559,7 +559,7 @@ function project(
         Math.abs(bias),
         Number.MIN_VALUE,
       );
-      if (Math.abs(delta) * effective > 64 * Number.EPSILON * scale)
+      if (Math.abs(delta) * effective > 2 * Number.EPSILON * scale)
         converged = false;
     }
     if (converged) return { values, impulses };
