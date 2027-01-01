@@ -132,6 +132,7 @@ export function elements<K extends string>(
   root: HTMLElement,
   clock?: Clock,
   canFit: () => boolean = () => true,
+  scheduleObservation: (measure: () => void) => void = (measure) => measure(),
 ): Elements<K> {
   const view = root.ownerDocument.defaultView;
   if (!view) throw new MotionError("The motion root needs a browser window");
@@ -254,17 +255,18 @@ export function elements<K extends string>(
 
   // [LAW:no-ambient-temporal-coupling] A synchronous host commit consumes
   // any pending ref changes. An independent unmount still retires its key.
-  function scheduleFit() {
+  const refreshObserved = () => scheduleObservation(refresh);
+  function scheduleBindingFit() {
     if (queued || selection === undefined || mount.state !== "mounted") return;
     queued = true;
     queueMicrotask(() => {
-      if (queued) refresh();
+      if (queued) refreshObserved();
     });
   }
 
   function observe(button: Button, resize: ResizeObserver) {
     for (const node of button.nodes) resize.observe(node);
-    button.stop = button.action.subscribe(refresh);
+    button.stop = button.action.subscribe(refreshObserved);
   }
 
   function unbind(key: K, button: Button) {
@@ -272,7 +274,7 @@ export function elements<K extends string>(
     buttons.delete(key);
     if (mount.state === "mounted")
       for (const node of button.nodes) mount.resize.unobserve(node);
-    scheduleFit();
+    scheduleBindingFit();
     button.stop?.();
   }
 
@@ -307,7 +309,7 @@ export function elements<K extends string>(
       buttons.set(key, button);
       try {
         if (mount.state === "mounted") observe(button, mount.resize);
-        scheduleFit();
+        scheduleBindingFit();
       } catch (error) {
         unbind(key, button);
         throw error;
@@ -328,7 +330,7 @@ export function elements<K extends string>(
         ensureOpen();
         if (mount.state !== "unmounted")
           throw new MotionError("Button layout is already mounted");
-        const resize = new view.ResizeObserver(refresh);
+        const resize = new view.ResizeObserver(refreshObserved);
         mount = { state: "mounted", resize };
         const stop = feed.subscribe(notify);
         const focus = (event: FocusEvent) => {
@@ -338,12 +340,13 @@ export function elements<K extends string>(
             root.contains(event.relatedTarget)
           )
             return;
-          scheduleFit();
+          scheduleBindingFit();
         };
-        const fonts = () => {
+        function refreshFonts() {
           for (const button of buttons.values()) button.drawing = undefined;
           refresh();
-        };
+        }
+        const fonts = () => scheduleObservation(refreshFonts);
         const release = () => {
           mount = { state: "disposed" };
           ++attempt;
@@ -353,7 +356,7 @@ export function elements<K extends string>(
           resize.disconnect();
           root.removeEventListener("focusin", focus);
           root.removeEventListener("focusout", focus);
-          view.removeEventListener("resize", refresh);
+          view.removeEventListener("resize", refreshObserved);
           root.ownerDocument.fonts.removeEventListener("loadingdone", fonts);
           runAll(
             Array.from(
@@ -369,7 +372,7 @@ export function elements<K extends string>(
           for (const b of buttons.values()) observe(b, resize);
           root.addEventListener("focusin", focus);
           root.addEventListener("focusout", focus);
-          view.addEventListener("resize", refresh);
+          view.addEventListener("resize", refreshObserved);
           root.ownerDocument.fonts.addEventListener("loadingdone", fonts);
         } catch (error) {
           release();

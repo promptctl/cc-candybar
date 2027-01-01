@@ -12,7 +12,10 @@ interface Panel<T extends Sample> {
   closed(): boolean;
   displayed(): T;
   sample(previous: T, at: number): Promise<T>;
-  beforeFrame?(draw: () => void, next: T): (() => void) | undefined;
+  beforeFrame?(
+    draw: () => boolean,
+    discard: () => void,
+  ): (() => void) | undefined;
   display(next: T): void;
   post(): void;
 }
@@ -31,28 +34,43 @@ export function panelRefresh<T extends Sample>(panel: Panel<T>) {
     const valid = () =>
       !panel.closed() && panel.phase().samples && next.at === changes;
     function draw() {
-      if (valid()) panel.display(next);
-      else next.view?.release();
+      if (!valid()) {
+        next.view?.release();
+        return false;
+      }
+      panel.display(next);
+      return true;
     }
     // Keep the displayed view and its hit map live until Motion can
     // install the replacement and draw it in the same display turn.
-    if (!valid() || !panel.phase().clock || !panel.beforeFrame) return draw();
+    if (!valid() || !panel.phase().clock || !panel.beforeFrame) {
+      draw();
+      return;
+    }
     const done = Promise.withResolvers<void>();
-    const stop = panel.beforeFrame(() => {
-      cancelFrame = undefined;
-      try {
-        draw();
-        done.resolve();
-      } catch (error) {
-        done.reject(error);
-      }
-    }, next);
-    if (!stop) return draw();
-    cancelFrame = () => {
-      stop();
+    function discard() {
       cancelFrame = undefined;
       next.view?.release();
       done.resolve();
+    }
+    const stop = panel.beforeFrame(() => {
+      cancelFrame = undefined;
+      try {
+        const installed = draw();
+        done.resolve();
+        return installed;
+      } catch (error) {
+        done.reject(error);
+        throw error;
+      }
+    }, discard);
+    if (!stop) {
+      draw();
+      return;
+    }
+    cancelFrame = () => {
+      stop();
+      discard();
     };
     return done.promise;
   }

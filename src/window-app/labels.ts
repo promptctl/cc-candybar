@@ -133,45 +133,51 @@ export function labels(
   return result;
 }
 
-// A pair of adjacent links can have the same action name, or none at all.
-// Map the hit on the moving sheet back to the renderer's original runs.
-export function hitRun(
+export function wholeLabel(button: HTMLButtonElement, run: number) {
+  return () => ({ run, box: button.getBoundingClientRect() });
+}
+
+// [LAW:one-source-of-truth] Resolve a point in the painted label with the
+// run boundaries measured for its fit. The browser may reflow the source
+// text before Motion replaces the raster.
+export function measureHitRun(
   button: HTMLButtonElement,
-  u: number,
   label: Label,
   original: readonly PanelRun[],
 ) {
   let { index } = label;
-  const rect = button.getBoundingClientRect();
-  const whole = { run: index, box: rect };
+  const whole = wholeLabel(button, index);
   if (!original[index + 1]) return whole;
   const width = cellLen(label.text);
   let end = cellLen(original[index]!.text) - label.offset;
   if (end >= width) return whole;
+  const rect = button.getBoundingClientRect();
+  if (!rect.width) return whole;
   const range = button.ownerDocument.createRange();
-  const x = rect.left + u * rect.width;
+  const glyphs = button.firstChild!;
+  const point = (x: number) => (x - rect.left) / rect.width;
+  const runs: Array<{
+    index: number;
+    spans: Array<{ from: number; to: number }>;
+    link: { from: number; to: number };
+  }> = [];
+  let link = { from: 0, to: 1 };
   let runStart = 0,
     linkStart = 0,
     cells = 0,
     utf16 = 0;
-  let hit: number | undefined;
   for (const glyph of graphemes(label.text)) {
     cells += cellLen(glyph);
     utf16 += glyph.length;
     if (cells < end && cells < width) continue;
 
-    // [LAW:one-source-of-truth] Activation uses the exact run. The tint
-    // spans its whole link, including adjacent runs in different colours.
-    if (hit === undefined) {
-      range.setStart(button.firstChild!, runStart);
-      range.setEnd(button.firstChild!, utf16);
-      if (
-        [...range.getClientRects()].some(
-          (box) => box.left <= x && x < box.right,
-        )
-      )
-        hit = index;
-    }
+    range.setStart(glyphs, runStart);
+    range.setEnd(glyphs, utf16);
+    const spans = Array.from(range.getClientRects(), (box) => ({
+      from: point(box.left),
+      to: point(box.right),
+    }));
+    runs.push({ index, spans, link });
     const next = original[index + 1];
     if (
       !next ||
@@ -179,22 +185,31 @@ export function hitRun(
       next.binding === undefined ||
       next.binding !== original[index]!.binding
     ) {
-      if (hit !== undefined) {
-        if (linkStart === 0 && cells >= width) return { run: hit, box: rect };
-        range.setStart(button.firstChild!, linkStart);
-        range.setEnd(button.firstChild!, utf16);
+      if (linkStart || cells < width) {
+        range.setStart(glyphs, linkStart);
+        range.setEnd(glyphs, utf16);
         const box = range.getBoundingClientRect();
-        return {
-          run: hit,
-          box: new DOMRect(box.left, rect.top, box.width, rect.height),
-        };
+        link.from = point(box.left);
+        link.to = point(box.right);
       }
       linkStart = utf16;
+      link = { from: 0, to: 1 };
     }
-    if (!next) break;
+    if (!next || cells >= width) break;
     runStart = utf16;
     index++;
     end += cellLen(next.text);
   }
-  return whole;
+  return (u: number) => {
+    const hit = runs.find(({ spans }) =>
+      spans.some(({ from, to }) => from <= u && u < to),
+    );
+    if (!hit) return whole();
+    const { left, top, width, height } = button.getBoundingClientRect();
+    const { from, to } = hit.link;
+    return {
+      run: hit.index,
+      box: new DOMRect(left + from * width, top, (to - from) * width, height),
+    };
+  };
 }

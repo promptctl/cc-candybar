@@ -48,6 +48,7 @@ export function motion<K extends string>(
   let dynamics: Dynamics<K, Sheet>;
   let main: Viewport<K>;
   let pendingCostMs = 0;
+  let sampleRequested = false;
   let sample = 0;
   let version = 0;
 
@@ -68,13 +69,14 @@ export function motion<K extends string>(
     publish((view) => view.stale(stage.fit.revision, error));
   }
 
-  function wake() {
+  function wake(sampling = true) {
     if (session.state !== "active" || dynamics.suspended) return;
     const loss = device.loss;
     if (loss) {
       stale(loss);
       return;
     }
+    sampleRequested ||= sampling;
     try {
       loop.schedule();
     } catch (error) {
@@ -139,8 +141,14 @@ export function motion<K extends string>(
     }
   }
 
+  function drawRequested() {
+    if (!sampleRequested) return;
+    sampleRequested = false;
+    sampleFrame();
+  }
+
   function draw() {
-    if (!inputs.size) return sampleFrame();
+    if (!inputs.size) return drawRequested();
     // [LAW:no-ambient-temporal-coupling] A commit replaces the solver.
     // Resolve the active stage after input, at the very same physical date.
     time.batch(() => {
@@ -162,7 +170,7 @@ export function motion<K extends string>(
         // [LAW:single-enforcer] This sample already includes any redraw
         // requested by these commands. Keep newly queued frame input.
         if (!inputs.size) loop.cancel();
-        sampleFrame();
+        drawRequested();
       }
     });
   }
@@ -443,12 +451,15 @@ export function motion<K extends string>(
       open();
       time.batch(commands);
     },
-    beforeFrame(commands) {
+    beforeFrame(commands, sampling = "always") {
       if (active().fit.kind === "retired")
         throw new MotionError("Frame input requires a live layout");
-      const run = () => commands();
+      const run = () => {
+        sampleRequested ||= sampling === "always";
+        commands();
+      };
       inputs.add(run);
-      wake();
+      wake(false);
       return () => inputs.delete(run);
     },
     suspend() {

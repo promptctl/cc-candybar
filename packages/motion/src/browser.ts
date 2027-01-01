@@ -46,9 +46,10 @@ export interface World<K> extends Setup<K>, View<K>, Editor<K> {
   ): void;
   /** Run synchronous changes in order at one instant of this world. */
   batch(commands: () => void): void;
-  /** Run once before the current layout's next sample. Returns cancellation.
-   * Requires a live layout. Rejection, replacement and disposal cancel input. */
-  beforeFrame(commands: () => void): Stop;
+  /** Run once at the live layout's next frame. With sampling deferred, draw
+   * only when work invalidates the world or it already owes a sample.
+   * Rejection, replacement and disposal cancel input. */
+  beforeFrame(commands: () => void, sampling?: "always" | "if-needed"): Stop;
   /** Pause the solver and display until every suspension is released. */
   suspend(): Stop;
 }
