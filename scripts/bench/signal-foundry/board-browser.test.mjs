@@ -186,10 +186,18 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
   const laterAim = await aim();
   assert.ok(laterAim.scene > firstAim.scene, "aim replies follow the displayed scene");
   assert.notEqual(laterAim.selected, firstAim.selected, "aim follows the dispatched route");
-    const workload = { x: rect.x + 553, y: rect.y + 1 };
+    // Use the same ink coordinates as the OS driver, including the second
+    // placement. Empty cell space deliberately does not accept a press.
+    const workload = { x: rect.x + 552 + 37, y: rect.y + 17 };
+    const otherWorkload = { x: rect.x + 552 + 101, y: rect.y + 17 };
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...otherWorkload });
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...workload });
     await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...workload });
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...workload });
+    await until(() => ["pointermove", "pointerdown", "pointerup"].every((type) =>
+      events.some((e) => e.kind === "input" && e.surface === "workload" && e.eventType === type &&
+        events.some((a) => a.kind === "accept" && a.input === e.input))),
+      "scripted workload ink did not accept pointer input");
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     await until(() => events.some((e) => e.kind === "input" && e.surface === "workload" &&

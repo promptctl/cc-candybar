@@ -586,8 +586,11 @@ async function main(args) {
           }
           const fallback = { x: a.x === 25 ? 189 : 113, y: 90 };
           const point = a.kind === "up" && pressedPoint ? pressedPoint : route ?? fallback;
-          const cssX = workload ? 552 + (a.x === 25 ? 565 - 552 : 1) : Math.round(point.x);
-          const cssY = workload ? 1 : Math.round(point.y);
+          // The fitted controls pick their printed ink. Aim at the wide glyph
+          // in either of the first two placements of the fifth visible row.
+          // Those placements have the same geometry at every scroll position.
+          const cssX = workload ? 552 + (a.x === 25 ? 101 : 37) : Math.round(point.x);
+          const cssY = workload ? 17 : Math.round(point.y);
           if (a.kind === "press") pressedPoint = { x: cssX, y: cssY, routeId: route?.id };
           const routeId = route?.id ?? (a.kind === "up" ? pressedPoint?.routeId : undefined);
           if (a.kind === "up") pressedPoint = undefined;

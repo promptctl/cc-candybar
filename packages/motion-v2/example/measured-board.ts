@@ -1246,6 +1246,22 @@ export function verifyMeasuredBoard(fork: RapierFork) {
   check((fl.x !== fr.x || fl.y !== fr.y) && Math.abs(fm.x - (fl.x + fr.x) / 2) < 1e-10 &&
     Math.abs(fm.y - (fl.y + fr.y) / 2) < 1e-10, "replacement board uses its own committed clock");
   interrupted.dispose();
+  // The OS driver aims at two placements in the fifth visible row. Verify
+  // those points through every scroll position and alternating label refits.
+  const fitted = measuredBoard(fork);
+  fitted.start();
+  for (let scroll = 0; scroll <= 13; scroll++) {
+    fitted.refitLabel();
+    const picture = fitted.draw(0);
+    fitted.complete(picture.scene);
+    for (const x of [37, 101]) {
+      check(fitted.input("move", x, 8.5).accepted, "scripted workload hover hits distinct ink");
+      check(fitted.input("press", x, 8.5).accepted, "scripted workload press hits ink");
+      check(fitted.input("release", x, 8.5).accepted, "scripted workload release completes");
+    }
+    fitted.input("wheel", 0, 0, 1);
+  }
+  fitted.dispose();
   a.dispose(); b.dispose(); board.dispose();
   let threw = false;
   try { board.advance(10); } catch { threw = true; }
