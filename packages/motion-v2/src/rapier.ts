@@ -56,6 +56,11 @@ export type {
 } from "./connection.js";
 export { contactOf, type Contact } from "./contacts.js";
 export { impactAt, impactOn, ratedImpact, type Impact } from "./impact.js";
+export {
+  breakOnImpact,
+  type ImpactBreak,
+  type ImpactResponse,
+} from "./impact-response.js";
 
 export {
   captureReception,

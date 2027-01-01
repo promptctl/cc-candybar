@@ -1,0 +1,131 @@
+import type { Reading, Receiving } from "./access.js";
+import type { TimedEdit } from "./declaration.js";
+import { inUnit, type Quantity } from "./description.js";
+import { skipContribution } from "./contribution.js";
+import { captureLayout, type FractureLayout } from "./division.js";
+import { impactAt, ratedImpact, type Impact } from "./impact.js";
+import { accepted, current } from "./input.js";
+import { whole } from "./output.js";
+import { captureLoad, separating, type AssemblyInput } from "./point-load.js";
+import type { Region } from "./region.js";
+import type { AssemblyFrame } from "./rigid.js";
+import type { createTimedWorld } from "./membership.js";
+import type { BodyId } from "./roster.js";
+import { onCarrier, type Separation } from "./separation.js";
+
+export interface ImpactBreak<S extends symbol> {
+  readonly hit: Impact;
+  readonly split: Separation<S>;
+}
+
+export interface ImpactResponse<W extends symbol, S extends symbol> {
+  readonly plan: import("./access.js").Query<W, ImpactBreak<S> | undefined>;
+  readonly withdraw: (draft: Pick<TimedEdit<W>, "withdraw">) => undefined;
+}
+
+/** Install a rated response on a live plate. The hit is already applied. */
+export function breakOnImpact<W extends symbol, S extends symbol>(
+  world: Pick<ReturnType<typeof createTimedWorld<W>>, "edit">,
+  state: Reading<W, AssemblyFrame>,
+  port: Receiving<W, AssemblyInput>,
+  id: BodyId,
+  region: Region<S>,
+  rating: Quantity<"N s">,
+  layout?: FractureLayout,
+) {
+  const installed = world.edit((draft) =>
+    declareImpactBreak(draft, state, port, id, region, rating, layout),
+  );
+  if (!installed.accepted) return installed;
+  const [plan, selection, response, ready] = installed.result;
+  return {
+    ...installed,
+    result: Object.freeze({
+      plan,
+      withdraw(draft: Pick<TimedEdit<W>, "withdraw">) {
+        for (const binding of [response, selection, plan, ready])
+          draft.withdraw(binding);
+        return undefined;
+      },
+    }) satisfies ImpactResponse<W, S>,
+  };
+}
+
+function declareImpactBreak<W extends symbol, S extends symbol>(
+  draft: Pick<TimedEdit<W>, "install" | "bind" | "evolve" | "contribute">,
+  state: Reading<W, AssemblyFrame>,
+  port: Receiving<W, AssemblyInput>,
+  id: BodyId,
+  region: Region<S>,
+  rating: Quantity<"N s">,
+  layout?: FractureLayout,
+) {
+  const limit = Object.freeze({
+    unit: "N s" as const,
+    value: inUnit("N s", rating),
+  });
+  if (limit.value < 0)
+    throw RangeError("expected a nonnegative impulse rating");
+  const pattern = captureLayout(layout);
+  const keep = (plan: ImpactBreak<S> | undefined) => plan;
+  const ready = draft.install<ImpactBreak<S> | undefined>(
+    { id: Symbol("impact break"), initial: undefined },
+    keep,
+  );
+  const selection = draft.evolve(
+    [whole(ready, Object.is)],
+    {
+      initial: undefined as ImpactBreak<S> | undefined,
+      capture: keep,
+      evolve(previous, frame: AssemblyFrame, interval) {
+        const hit = frame.canReceive(id, region)
+          ? ratedImpact(frame.impacts, id, limit)
+          : undefined;
+        const split =
+          hit?.interval.end.value === interval.end.value
+            ? onCarrier(
+                id,
+                region,
+                impactAt(region.representation, hit.at),
+                pattern,
+              )
+            : undefined;
+        // [LAW:one-source-of-truth] Keep the accepted split available after
+        // delivery so a caller crossing several intervals can find its pieces.
+        const plan = hit && split ? Object.freeze({ hit, split }) : previous;
+        return {
+          next: plan,
+          output: [plan],
+          needs: [],
+        };
+      },
+    },
+    [0],
+    [current(state, (frame) => frame, Object.is)],
+    (frame) => frame,
+  );
+  const response = draft.contribute(
+    port,
+    { source: "Impact break", decide: () => "once" },
+    (split: Separation<S>) => separating(split),
+    [0, 1],
+    [
+      accepted(ready, (plan) => plan, Object.is),
+      accepted(state, (frame) => frame.canReceive(id, region)),
+    ],
+    (plan, live, interval) =>
+      plan && live && plan.hit.interval.end.value === interval.start.value
+        ? plan.split
+        : skipContribution,
+    (input: AssemblyInput) => captureLoad(input),
+  );
+  // [LAW:single-enforcer] The pending split belongs to the response. A query
+  // can inspect it without acquiring the authority to replace the debt.
+  const plan = draft.bind(
+    (value: ImpactBreak<S> | undefined) => value,
+    [0],
+    { 0: ready },
+    (value) => value,
+  );
+  return [plan, selection, response, ready] as const;
+}

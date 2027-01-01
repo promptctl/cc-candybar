@@ -1,0 +1,377 @@
+import {
+  centroid,
+  createTimedWorld,
+  plateFrame,
+  Region,
+  type FractureLayout,
+  type Point,
+} from "@promptctl/candymotion";
+import {
+  assembly,
+  breakOnImpact,
+  captureLoad,
+  impactAt,
+  loadRapier,
+  onCarrier,
+  ratedImpact,
+  separating,
+  type Body,
+  type Separation,
+} from "@promptctl/candymotion/rapier";
+import { result } from "./result.js";
+
+const assert: {
+  ok(value: unknown, message?: string): asserts value;
+  equal(a: unknown, b: unknown, message?: string): void;
+  notEqual(a: unknown, b: unknown): void;
+  deepEqual(a: unknown, b: unknown): void;
+} = {
+  ok(value, message) {
+    if (!value) throw Error(message ?? "expected a value");
+  },
+  equal(a, b, message) {
+    if (!Object.is(a, b)) throw Error(message ?? "values differ");
+  },
+  notEqual(a, b) {
+    if (Object.is(a, b)) throw Error("values must differ");
+  },
+  deepEqual(a, b) {
+    if (JSON.stringify(a) !== JSON.stringify(b)) throw Error("results differ");
+  },
+};
+
+const R = await loadRapier();
+const stock = Symbol("sheet");
+const at = (x: number, y: number): Point<typeof stock> => ({
+  frame: stock,
+  x,
+  y,
+});
+const region = new Region(stock, [[at(0, 0), at(4, 0), at(4, 2), at(0, 2)]]);
+const layout = { kind: "through", direction: [0, 1] } as const;
+const rating = { unit: "N s", value: 1 } as const;
+const elapsed = (value: number) => ({ unit: "host ms" as const, value });
+const panel = Symbol("panel"),
+  floor = Symbol("floor"),
+  anchor = Symbol("anchor"),
+  catchKey = Symbol("catch");
+const bodies: readonly Body[] = [
+  {
+    id: panel,
+    x: 2,
+    y: 1,
+    friction: 0,
+    shape: { kind: "plate", region, metresPerUnit: 1 },
+    motion: { kind: "dynamic", density: 1, vy: -2 },
+  },
+  {
+    id: floor,
+    x: 2,
+    y: -0.25,
+    friction: 0,
+    shape: { kind: "box", halfWidth: 0.125, halfHeight: 0.25 },
+    motion: { kind: "fixed" },
+  },
+];
+
+function scene(automatic = true, pattern: FractureLayout = layout) {
+  const world = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const [state, port] = result(
+    world.edit((d) => assembly(d, R, { gravity: { x: 0, y: 0 }, bodies })),
+  );
+  const read = () => result(world.read(state));
+  const id = read().member(panel)!;
+  const installation = automatic
+    ? result(breakOnImpact(world, state, port, id, region, rating, pattern))
+    : undefined;
+  return {
+    world,
+    state,
+    port,
+    read,
+    id,
+    response: installation?.plan,
+    installation,
+  };
+}
+
+// [LAW:no-ambient-temporal-coupling] A pin is installed after the solve and
+// explicitly assigned to one successor before the next interval is accepted.
+function choosePin(
+  s: ReturnType<typeof scene>,
+  split: Separation<typeof stock>,
+  point: Point<typeof stock>,
+) {
+  const pose = s.read().get(s.id)!;
+  const worldPoint = plateFrame(region, 1).world(point, pose);
+  result(
+    s.world.set(s.state, {
+      kind: "add",
+      body: {
+        id: anchor,
+        x: worldPoint.x,
+        y: worldPoint.y,
+        sensor: true,
+        shape: { kind: "box", halfWidth: 0.01, halfHeight: 0.01 },
+        motion: { kind: "fixed" },
+      },
+    }),
+  );
+  const fixed = s.read().member(anchor)!;
+  result(
+    s.world.set(s.state, {
+      kind: "pin",
+      key: catchKey,
+      contacts: false,
+      a: plateFrame(region, 1).on(s.id, point),
+      b: { frame: { local: fixed }, x: 0, y: 0 },
+    }),
+  );
+  const pin = s.read().connection(catchKey)!;
+  const part = [...split.division.parts].sort(
+    (a, b) => centroid(a.region).x - centroid(b.region).x,
+  )[0]!;
+  return { pin, part };
+}
+
+function poses(s: ReturnType<typeof scene>, split: Separation<typeof stock>) {
+  return [...split.division.parts]
+    .sort((a, b) => centroid(a.region).x - centroid(b.region).x)
+    .map((part) => {
+      const id = s.read().member(split.key(part.id));
+      assert.ok(id);
+      const { x, y, angle, vx, vy, spin } = s.read().get(id)!;
+      return { x, y, angle, vx, vy, spin };
+    });
+}
+
+function run(
+  mode: "automatic" | "command",
+  veto?: "hit" | "break",
+  pin = false,
+) {
+  const s = scene(mode === "automatic");
+  const { world, state, read, id, response } = s;
+  let blocked = !!veto;
+  const guard =
+    veto &&
+    result(
+      world.connect(
+        [
+          {
+            role: "plate",
+            accepts: (frame: ReturnType<typeof read>) =>
+              !blocked ||
+              (veto === "hit" ? !frame.impacts.length : !!frame.get(id)),
+          },
+        ],
+        { plate: state },
+      ),
+    );
+  let split: Separation<typeof stock> | undefined;
+  let point: Point<typeof stock> | undefined;
+  let hitTick = 0;
+  for (let i = 0; i < 20 && !point; i++) {
+    const step = world.time.elapse(elapsed(10));
+    if (!step.accepted) {
+      assert.equal(veto, "hit");
+      assert.equal(read().get(id)?.id, id);
+      assert.equal(response && result(world.evaluate(response)), undefined);
+      blocked = false;
+      result(world.time.elapse(elapsed(0)));
+    }
+    const hit = ratedImpact(read().impacts, id, rating);
+    if (!hit) continue;
+    hitTick = world.time.tick.value;
+    point = impactAt(stock, hit.at);
+    split = response
+      ? result(world.evaluate(response))!.split
+      : onCarrier(id, region, point, layout);
+  }
+  assert.ok(point && split, "a real hit must select a split");
+  const joint =
+    pin && veto !== "break" ? choosePin(s, split, point) : undefined;
+  if (joint)
+    result(
+      world.set(state, {
+        kind: "follow",
+        id: joint.pin.id,
+        split,
+        part: joint.part.id,
+        at: point,
+      }),
+    );
+  if (mode === "command")
+    result(
+      world.edit((d) =>
+        d.submit(s.port, "commanded split", separating(split!), captureLoad),
+      ),
+    );
+  const step = world.time.elapse(elapsed(10));
+  if (veto === "break") {
+    assert.equal(step.accepted, false);
+    assert.equal(world.time.tick.value, hitTick);
+    assert.ok(read().get(id));
+    if (response) assert.equal(result(world.evaluate(response))!.split, split);
+    blocked = false;
+  } else result(step);
+  if (pin && veto === "break") {
+    const retryJoint = choosePin(s, split, point);
+    const ambiguous = world.time.elapse(elapsed(0));
+    assert.equal(
+      ambiguous.accepted,
+      false,
+      "a pin on the new seam needs a choice",
+    );
+    assert.ok(read().get(id));
+    result(
+      world.set(state, {
+        kind: "follow",
+        id: retryJoint.pin.id,
+        split,
+        part: retryJoint.part.id,
+        at: point,
+      }),
+    );
+  }
+  if (veto === "break") result(world.time.elapse(elapsed(0)));
+  assert.equal(read().get(id), undefined);
+  assert.equal(world.time.tick.value, hitTick + 1);
+  if (pin) assert.ok(read().connection(catchKey));
+  const outcome = { hitTick, at: point, pieces: poses(s, split) };
+  if (guard) result(world.withdraw(guard));
+  result(world.dispose());
+  return outcome;
+}
+
+const clean = run("automatic");
+assert.deepEqual(run("command"), clean);
+assert.deepEqual(run("automatic", "hit"), clean);
+assert.deepEqual(run("automatic", "break"), clean);
+const pinned = run("automatic", "break", true);
+assert.deepEqual(run("automatic", undefined, true), pinned);
+assert.deepEqual(run("command", undefined, true), pinned);
+
+// Withdrawing the response also retires its private pending plan, including
+// after a hit has been accepted but before the break is due.
+{
+  const s = scene(false);
+  const members = () => result(s.world.inspect()).members.length;
+  const baseline = members();
+  for (let i = 0; i < 3; i++) {
+    const installation = result(
+      breakOnImpact(s.world, s.state, s.port, s.id, region, rating),
+    );
+    result(s.world.edit((d) => installation.withdraw(d)));
+    assert.equal(members(), baseline);
+    assert.equal(s.world.evaluate(installation.plan).accepted, false);
+  }
+  const installation = result(
+    breakOnImpact(s.world, s.state, s.port, s.id, region, rating),
+  );
+  for (let i = 0; i < 20 && !result(s.world.evaluate(installation.plan)); i++)
+    result(s.world.time.elapse(elapsed(10)));
+  assert.ok(result(s.world.evaluate(installation.plan)));
+  result(s.world.edit((d) => installation.withdraw(d)));
+  assert.equal(members(), baseline);
+  result(s.world.time.elapse(elapsed(10)));
+  assert.ok(s.read().get(s.id));
+  result(s.world.dispose());
+}
+
+// A consumer may inspect a pending split but cannot replace or erase it.
+{
+  const s = scene();
+  for (let i = 0; i < 20 && !result(s.world.evaluate(s.response!)); i++)
+    result(s.world.time.elapse(elapsed(10)));
+  const plan = result(s.world.evaluate(s.response!));
+  assert.ok(plan);
+  const revision = s.world.revision;
+  assert.equal(
+    s.world.set(s.response! as never, undefined as never).accepted,
+    false,
+  );
+  assert.equal(s.world.revision, revision);
+  assert.equal(result(s.world.evaluate(s.response!))?.split, plan.split);
+  result(s.world.time.elapse(elapsed(10)));
+  assert.equal(s.read().get(s.id), undefined);
+  result(s.world.dispose());
+}
+
+// [LAW:verifiable-goals] A single host call crosses the solve and break
+// without any observer or host decision.
+{
+  const s = scene();
+  result(s.world.time.elapse(elapsed((clean.hitTick + 1) * 10)));
+  const plan = result(s.world.evaluate(s.response!));
+  assert.ok(plan, "the accepted split remains discoverable after a long call");
+  assert.equal(s.read().get(s.id), undefined);
+  assert.equal(s.world.time.tick.value, clean.hitTick + 1);
+  assert.deepEqual(poses(s, plan.split), clean.pieces);
+  result(s.world.dispose());
+}
+
+// A new admission under the same author name cannot receive an old hit.
+for (const replace of [false, true]) {
+  const s = scene();
+  for (let i = 0; i < 20 && !result(s.world.evaluate(s.response!)); i++)
+    result(s.world.time.elapse(elapsed(10)));
+  const selected = result(s.world.evaluate(s.response!));
+  assert.ok(selected);
+  result(
+    s.world.set(
+      s.state,
+      replace
+        ? { kind: "replace", id: s.id, body: bodies[0]! }
+        : { kind: "remove", id: s.id },
+    ),
+  );
+  const successor = s.read().member(panel);
+  if (replace) assert.ok(successor && successor !== s.id);
+  result(s.world.time.elapse(elapsed(10)));
+  assert.equal(s.read().member(panel), successor);
+  for (const part of selected.split.division.parts)
+    assert.equal(s.read().member(selected.split.key(part.id)), undefined);
+  result(s.world.dispose());
+}
+
+// The public boundary checks the impulse unit and captures the layout.
+{
+  const pattern = {
+    kind: "through" as const,
+    direction: [0, 1] as [number, number],
+  };
+  const s = scene(true, pattern);
+  pattern.direction[0] = 1;
+  pattern.direction[1] = 0;
+  for (let i = 0; i < 20 && !result(s.world.evaluate(s.response!)); i++)
+    result(s.world.time.elapse(elapsed(10)));
+  const plan = result(s.world.evaluate(s.response!));
+  assert.ok(plan);
+  const centres = plan.split.division.parts.map((part) =>
+    centroid(part.region),
+  );
+  assert.equal(centres.length, 2);
+  assert.notEqual(centres[0]!.x, centres[1]!.x);
+  result(s.world.dispose());
+}
+if (false) {
+  const s = scene();
+  breakOnImpact(s.world, s.state, s.port, s.id, region, {
+    // @ts-expect-error A force is not an impulse rating.
+    unit: "N",
+    value: 1,
+  });
+}
+for (const invalid of [-1, NaN, Infinity]) {
+  const s = scene();
+  const outcome = breakOnImpact(s.world, s.state, s.port, s.id, region, {
+    unit: "N s",
+    value: invalid,
+  });
+  assert.equal(outcome.accepted, false);
+  result(s.world.dispose());
+}

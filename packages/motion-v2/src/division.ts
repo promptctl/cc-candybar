@@ -33,7 +33,7 @@ export interface FractureLayout {
 
 // [LAW:parse-dont-validate] An omitted layout selects the default. An
 // explicit layout always supplies both a recognized pattern and a direction.
-function captureLayout(layout: FractureLayout | undefined) {
+export function captureLayout(layout: FractureLayout | undefined) {
   if (layout === undefined) return undefined;
   if (
     layout === null ||
