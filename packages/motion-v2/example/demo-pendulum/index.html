@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./demo.css" />
+    <title>Multi-Pendulum &amp; Chain Joints · CandyMotion</title>
+  </head>
+  <body>
+    <div class="page">
+      <nav class="topbar" aria-label="Breadcrumb">
+        <a class="back-link" href="../../studies.html">← All demos</a>
+        <div class="breadcrumb">
+          <span>Demos</span>
+          <span class="sep" aria-hidden="true">/</span>
+          <span>Physics</span>
+          <span class="sep" aria-hidden="true">/</span>
+          <span class="current">Multi-Pendulum &amp; Chain Joints</span>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <h1>Multi-Pendulum &amp; Chain Joints</h1>
+        <p class="hero-summary">
+          Articulated revolute pin chains, catenary suspension bridges, wrecking bobs, and chaotic double pendulums — grab and fling any link directly with live spring-damper forces or click empty space to drop weighted spheres.
+        </p>
+        <ul class="topics" aria-label="Key topics">
+          <li>assembly()</li>
+          <li>Revolute Pin Joints</li>
+          <li>worldPoint &amp; pointVelocity</li>
+          <li>BodyForce Spring Drag</li>
+          <li>Solved Contact Impulses</li>
+        </ul>
+      </header>
+
+      <section class="stage-shell" aria-label="Interactive pendulum and chain stage">
+        <canvas
+          id="stage-canvas"
+          aria-label="Interactive articulated pendulum and chain joint stage. Drag any link, bob, or bridge plank to fling it, or click empty space to drop a weighted sphere."
+        ></canvas>
+
+        <aside
+          id="control-drawer"
+          class="control-drawer"
+          data-open="true"
+          aria-label="Simulation controls"
+        >
+          <button
+            type="button"
+            id="drawer-toggle"
+            class="drawer-header"
+            aria-expanded="true"
+            aria-controls="drawer-body"
+          >
+            <span class="drawer-title">
+              <span class="drawer-dot" aria-hidden="true"></span>
+              <span>Controls</span>
+            </span>
+            <svg
+              class="drawer-chevron"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+
+          <div id="drawer-body" class="drawer-body">
+            <div class="control-group">
+              <span class="control-label">Preset</span>
+              <div
+                id="control-presets"
+                class="preset-grid"
+                role="group"
+                aria-label="Mechanism preset"
+              ></div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="control-length">
+                <span id="control-length-label">Link Count</span>
+                <output id="control-length-value" for="control-length">6 links</output>
+              </label>
+              <input
+                id="control-length"
+                class="control-range"
+                type="range"
+                min="3"
+                max="10"
+                step="1"
+                value="6"
+              />
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="control-damping">
+                <span>Damping</span>
+                <output id="control-damping-value" for="control-damping">0.06</output>
+              </label>
+              <input
+                id="control-damping"
+                class="control-range"
+                type="range"
+                min="0"
+                max="1.5"
+                step="0.02"
+                value="0.06"
+              />
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="control-gravity">
+                <span>Gravity</span>
+                <output id="control-gravity-value" for="control-gravity">9.8 m/s²</output>
+              </label>
+              <input
+                id="control-gravity"
+                class="control-range"
+                type="range"
+                min="0"
+                max="20"
+                step="0.2"
+                value="9.8"
+              />
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Time Scale</span>
+              <div class="segmented" role="group" aria-label="Playback speed">
+                <button type="button" data-rate="1" aria-pressed="true">
+                  1×
+                </button>
+                <button type="button" data-rate="0.25" aria-pressed="false">
+                  0.25×
+                </button>
+              </div>
+            </div>
+
+            <div class="control-row">
+              <span class="control-label">Motion Trails</span>
+              <button
+                type="button"
+                id="control-trails"
+                class="toggle-pill"
+                aria-pressed="true"
+              >
+                On
+              </button>
+            </div>
+
+            <button type="button" id="control-reset" class="reset-btn">
+              Reset Scene
+            </button>
+          </div>
+        </aside>
+
+        <div id="stage-hint" class="stage-hint" aria-live="polite">
+          Drag &amp; fling any brass link or bob · Click empty space to drop a weighted sphere
+        </div>
+      </section>
+
+      <div class="docs">
+        <section class="doc-section">
+          <h2>Overview</h2>
+          <p>
+            Articulated rigid-body chains are one of the sharpest tests of a constraint solver: small numerical errors compound down every link, and high-mass bobs amplify joint tension on every whip. This demo constructs four classic Rapier-backed joint mechanisms inside a single CandyMotion <code>assembly()</code> — a 6-link chaotic brass pendulum, an anchored catenary suspension bridge, a heavy ball-and-chain wrecking assembly, and a high-energy double pendulum — all running at a 250 Hz fixed substep with live spring-damper dragging and velocity-colored trails.
+          </p>
+        </section>
+
+        <section class="doc-section">
+          <h2>How it works</h2>
+          <div class="cards">
+            <article class="card">
+              <h3>Exact Revolute Pin Chains</h3>
+              <p>
+                Every joint is installed through <code>world.set(assemblyState, { kind: "pin", ... })</code> with local-frame anchor points on each body and <code>contacts: false</code> between consecutive links. Initial positions are solved along the exact chain or parabolic catenary geometry so pins coincide cleanly on frame zero.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Live Spring-Damper Grabbing</h3>
+              <p>
+                Dragging any link, plank, bob, or sphere captures its local grab point. On every 4 ms substep, <code>worldPoint()</code> and <code>pointVelocity()</code> compute the anchor's world state and submit a mass-scaled spring-damper <code>BodyForce</code> at that exact local point, imparting realistic torque and whip.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Dynamic Weights &amp; Contact Impulses</h3>
+              <p>
+                Clicking empty space adds a polygonal disc rigid body via <code>{ kind: "add", body }</code> without resetting the world. Solved collision impulses read from <code>frame.contacts</code> drive metallic spark bursts and impact rings whenever the wrecking bob smashes blocks or spheres hit the deck.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Viscous Damping &amp; Slow Motion</h3>
+              <p>
+                Linear and rotational damping apply opposing <code>BodyForce</code> couples through the assembly port on each substep, while <code>world.time.setRate()</code> shifts smoothly between real time (<code>1×</code>) and <code>0.25×</code> slow motion with zero distortion to joint stability or trail curves.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="doc-section">
+          <h2>Exploring the demo</h2>
+          <ul class="explore-list">
+            <li>
+              <strong>Whip the Multi-Pendulum:</strong> Grab the third or fourth link and snap it sideways, then tap <code>Space</code> to drop into <code>0.25×</code> slow motion and watch kinetic energy travel down the chain into incandescent white-amber tip trails.
+            </li>
+            <li>
+              <strong>Load the Suspension Bridge:</strong> Switch to <em>Suspension Bridge</em> (or press <code>2</code>), click repeatedly along the upper canopy to rain weighted spheres onto the catenary deck, then grab a center plank to catapult spheres skyward.
+            </li>
+            <li>
+              <strong>Hoist the Wrecking Bob:</strong> Open <em>Ball &amp; Chain</em> (<code>3</code>), let the brass bob smash the block tower, then grab the bob to swing it back high on the left and clear the remaining rubble.
+            </li>
+            <li>
+              <strong>Zero-Gravity Chaos:</strong> Open <em>Double Pendulum</em> (<code>4</code>), drag <strong>Gravity</strong> down to <code>0.0 m/s²</code>, set <strong>Damping</strong> to <code>0.00</code>, and fling the outer brass bob to trace endless twin-phase orbital ribbons.
+            </li>
+          </ul>
+        </section>
+
+        <section class="doc-section">
+          <h2>JavaScript Implementation</h2>
+          <p>
+            All rigid bodies, revolute pin constraints, spring-damper drag forces, and contact readings come directly from the public <code>@promptctl/candymotion</code> and <code>@promptctl/candymotion/rapier</code> packages.
+          </p>
+          <div class="code-panel">
+            <div class="code-header">
+              <span class="code-lang">TypeScript · Public API</span>
+              <button
+                type="button"
+                id="copy-code"
+                class="copy-btn"
+                data-copied="false"
+              >
+                Copy
+              </button>
+            </div>
+            <pre><code id="implementation-code"><span class="tok-kw">import</span> {
+  createTimedWorld, pointVelocity, worldPoint,
+} <span class="tok-kw">from</span> <span class="tok-str">"@promptctl/candymotion"</span>;
+<span class="tok-kw">import</span> {
+  assembly, captureLoad, loadRapier,
+} <span class="tok-kw">from</span> <span class="tok-str">"@promptctl/candymotion/rapier"</span>;
+
+<span class="tok-cm">// 1. Create a 250 Hz timed world and a multi-iteration Rapier assembly</span>
+<span class="tok-kw">const</span> rapier = <span class="tok-kw">await</span> <span class="tok-fn">loadRapier</span>();
+<span class="tok-kw">const</span> world = <span class="tok-fn">createTimedWorld</span>(Symbol(<span class="tok-str">"pendulum"</span>), {
+  unit: <span class="tok-str">"simulation ms"</span>,
+  value: <span class="tok-num">4</span>,
+});
+
+<span class="tok-kw">const</span> [assemblyState, assemblyPort] = world.<span class="tok-fn">edit</span>((d) =&gt;
+  <span class="tok-fn">assembly</span>(d, rapier, {
+    solverIterations: <span class="tok-num">16</span>,
+    gravity: { x: <span class="tok-num">0</span>, y: -<span class="tok-num">9.8</span> },
+    bodies: [anchorBody, ...linkBodies],
+  }),
+).result;
+
+<span class="tok-cm">// 2. Connect consecutive links with revolute pin joints</span>
+<span class="tok-kw">const</span> frame = world.<span class="tok-fn">read</span>(assemblyState).result;
+<span class="tok-kw">for</span> (<span class="tok-kw">const</span> { key, aKey, ay, bKey, by } <span class="tok-kw">of</span> pinSpecs) {
+  world.<span class="tok-fn">set</span>(assemblyState, {
+    kind: <span class="tok-str">"pin"</span>,
+    key,
+    a: { frame: { local: frame.<span class="tok-fn">member</span>(aKey)! }, x: <span class="tok-num">0</span>, y: ay },
+    b: { frame: { local: frame.<span class="tok-fn">member</span>(bKey)! }, x: <span class="tok-num">0</span>, y: by },
+    contacts: <span class="tok-kw">false</span>,
+  });
+}
+
+<span class="tok-cm">// 3. Apply a live spring-damper pointer drag force at the grabbed local anchor</span>
+<span class="tok-kw">const</span> pose = frame.<span class="tok-fn">get</span>(grabbedBodyId)!;
+<span class="tok-kw">const</span> localAnchor = { frame: { local: grabbedBodyId }, x: lx, y: ly } <span class="tok-kw">as const</span>;
+<span class="tok-kw">const</span> anchorWorld = <span class="tok-fn">worldPoint</span>(pose, localAnchor);
+<span class="tok-kw">const</span> anchorVel = <span class="tok-fn">pointVelocity</span>(pose, localAnchor);
+<span class="tok-kw">const</span> mass = pose.mass?.mass ?? <span class="tok-num">1</span>;
+
+world.<span class="tok-fn">edit</span>((d) =&gt;
+  d.<span class="tok-fn">submit</span>(
+    assemblyPort,
+    <span class="tok-str">"spring-drag"</span>,
+    {
+      target: { id: grabbedBodyId, accepts: <span class="tok-str">"N"</span> },
+      x: { unit: <span class="tok-str">"N"</span>, value: (targetX - anchorWorld.x) * mass * <span class="tok-num">165</span> - anchorVel.xPerSecond * mass * <span class="tok-num">22</span> },
+      y: { unit: <span class="tok-str">"N"</span>, value: (targetY - anchorWorld.y) * mass * <span class="tok-num">165</span> - anchorVel.yPerSecond * mass * <span class="tok-num">22</span> },
+      at: localAnchor,
+    },
+    captureLoad,
+  ),
+);
+world.time.<span class="tok-fn">setRate</span>(<span class="tok-num">0.25</span>); <span class="tok-cm">// Slow-motion inspection</span></code></pre>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script type="module" src="./app/main.js"></script>
+  </body>
+</html>
