@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1466",
+      "ref": "refs/pull/1466/merge",
+      "sha": "5c010fb58633df4d99204ecb45ee233e0b8c810e",
+      "timestamp": "2027-01-01T12:53:06.751Z",
+      "commits": [
+        {
+          "sha": "5c010fb58633df4d99204ecb45ee233e0b8c810e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:48:29-07:00",
+          "message": "Merge 5f31470fd538b975c63ecd4ff626104f59fa18cb into e22deb94e6a17fdd0aa692238ab0a5df1a4c054e\n"
+        },
+        {
+          "sha": "5f31470fd538b975c63ecd4ff626104f59fa18cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:46:48-07:00",
+          "message": "refactor(motion): couple redraws to physics steps and isolate the demo launcher\n"
+        },
+        {
+          "sha": "336f344ed0ad48187bb4ee14b12364f12edac35a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:44:53-07:00",
+          "message": "refactor(motion): share the painted block outline with picking\n"
+        },
+        {
+          "sha": "9ffe2ffe8058455f51dff57c1168bd36a6adcbb2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:43:59-07:00",
+          "message": "feat(motion): replace the departure board with a rigid body playground\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1465",
       "ref": "refs/pull/1465/merge",
       "sha": "8bb5fa454c489078bbb51255f8452da51159f235",
