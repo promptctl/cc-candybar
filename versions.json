@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "545ecec4f1146a326c0eb7e689281c1d41dc68a2",
-      "timestamp": "2027-01-01T05:12:36.591Z",
-      "commits": [
-        {
-          "sha": "545ecec4f1146a326c0eb7e689281c1d41dc68a2",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T05:08:50Z",
-          "message": "chore(release): set `package.json` to 1.453.0\n\n## [1.453.0](https://github.com/promptctl/cc-candybar/compare/v1.452.0...v1.453.0) (2027-01-01)\n\n### Features\n\n* **motion-v2:** bound Night Shift shadow work per view ([#1459](https://github.com/promptctl/cc-candybar/issues/1459)) ([a48f668](https://github.com/promptctl/cc-candybar/commit/a48f668cd0dc671cebbfc0465583c09ccd45198f))\n* **motion:** break plates on rated impacts ([#1460](https://github.com/promptctl/cc-candybar/issues/1460)) ([4829487](https://github.com/promptctl/cc-candybar/commit/48294878749578df524cca8e1b9b2218fc4bb494))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1461",
       "ref": "refs/pull/1461/merge",
-      "sha": "889befdc6a81f5a5b34eeb296229ed13adb4cf1a",
-      "timestamp": "2027-01-01T04:49:59.157Z",
+      "sha": "8f99431f0ad3d4d813d8eb352e55ed06cf761d91",
+      "timestamp": "2027-01-01T10:14:47.730Z",
       "commits": [
         {
-          "sha": "889befdc6a81f5a5b34eeb296229ed13adb4cf1a",
+          "sha": "8f99431f0ad3d4d813d8eb352e55ed06cf761d91",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:43:15-07:00",
-          "message": "Merge 65df60b5cb19695b428e62bc91a19e1d7cd62150 into a48f668cd0dc671cebbfc0465583c09ccd45198f\n"
+          "timestamp": "2027-01-01T10:10:04Z",
+          "message": "Merge af53223c43659f3f1c1c485fb09631a78b70e49b into 545ecec4f1146a326c0eb7e689281c1d41dc68a2\n"
+        },
+        {
+          "sha": "af53223c43659f3f1c1c485fb09631a78b70e49b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:07:11-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-foundry-delivery\n"
+        },
+        {
+          "sha": "fe88add670e763fa72eed92abfe202ae7bbfa9e9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:07:10-07:00",
+          "message": "fix(motion-v2): connect Foundry measurement and display recovery\n"
         },
         {
           "sha": "65df60b5cb19695b428e62bc91a19e1d7cd62150",
@@ -49,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T21:37:24-07:00",
           "message": "fix(motion-v2): retain live command status for recycled pointer picks\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "545ecec4f1146a326c0eb7e689281c1d41dc68a2",
+      "timestamp": "2027-01-01T05:12:36.591Z",
+      "commits": [
+        {
+          "sha": "545ecec4f1146a326c0eb7e689281c1d41dc68a2",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T05:08:50Z",
+          "message": "chore(release): set `package.json` to 1.453.0\n\n## [1.453.0](https://github.com/promptctl/cc-candybar/compare/v1.452.0...v1.453.0) (2027-01-01)\n\n### Features\n\n* **motion-v2:** bound Night Shift shadow work per view ([#1459](https://github.com/promptctl/cc-candybar/issues/1459)) ([a48f668](https://github.com/promptctl/cc-candybar/commit/a48f668cd0dc671cebbfc0465583c09ccd45198f))\n* **motion:** break plates on rated impacts ([#1460](https://github.com/promptctl/cc-candybar/issues/1460)) ([4829487](https://github.com/promptctl/cc-candybar/commit/48294878749578df524cca8e1b9b2218fc4bb494))\n"
         }
       ]
     },
