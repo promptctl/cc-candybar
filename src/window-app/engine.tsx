@@ -250,7 +250,7 @@ export function panelPage({
             // The hidden status clock was stopped for the whole transition.
             // Read one current view instead of replaying expired samples.
             if (layout && phase().clock && now() >= current.until) redraw();
-            else show();
+            else present();
           });
         }
         if (!presented) {
@@ -291,7 +291,7 @@ export function panelPage({
           tell({ ...source, kind: "handoffEnded", seed, reason: "complete" });
           if (!terminal)
             queueMicrotask(() => {
-              if (!events.signal.aborted && !command) show();
+              if (!events.signal.aborted && !command) present();
             });
         }
         pointer.recheck();
@@ -775,8 +775,9 @@ export function panelPage({
             if (terminal) {
               sizeBar(bar, metrics);
               show();
-            } else if (panel) panel.refit(() => sizeBar(bar, metrics));
-            else sizeBar(bar, metrics);
+            } else if (panel) {
+              return panel.refit(() => sizeBar(bar, metrics));
+            } else sizeBar(bar, metrics);
           } else if (event.kind === "panelState") {
             const showState = () => {
               if (events.signal.aborted) return;

@@ -317,18 +317,22 @@ export function controls(
   let blinkTimer: number | undefined;
   interface FitTurn {
     observations: Set<() => void>;
-    resize?: { prepare?: () => void };
+    resize?: { prepare?: () => void; receipt?: PromiseWithResolvers<void> };
     redraw?: () => boolean;
     replacement?: { draw(): boolean; discard(): void };
     stop: Stop;
   }
   let fitTurn: FitTurn | undefined;
   let applyingFit = false;
-  function cancelFit() {
+  function withdrawFit() {
     const turn = fitTurn;
     fitTurn = undefined;
     turn?.stop();
     turn?.replacement?.discard();
+    return turn;
+  }
+  function cancelFit() {
+    withdrawFit()?.resize?.receipt?.resolve();
   }
   function prepareFit(turn: FitTurn) {
     turn.resize?.prepare?.();
@@ -338,13 +342,13 @@ export function controls(
   // its queued input. Keep the geometry and release the superseded view
   // before admitting that fit.
   function takeFit() {
-    const turn = fitTurn;
+    const turn = withdrawFit();
     if (!turn) return;
-    cancelFit();
     applyingFit = true;
     try {
       prepareFit(turn);
     } finally {
+      turn.resize?.receipt?.resolve();
       applyingFit = false;
     }
   }
@@ -378,9 +382,10 @@ export function controls(
             commit();
         } finally {
           if (!drawing) replacement?.discard();
+          turn.resize?.receipt?.resolve();
           applyingFit = false;
         }
-      }),
+      }, "if-needed"),
     };
     fitTurn = turn;
     return turn;
@@ -827,8 +832,12 @@ export function controls(
     refit(prepare?: () => void) {
       const turn = nextFit();
       if (turn) {
-        turn.resize = { prepare: prepare ?? turn.resize?.prepare };
-        return;
+        const resize = (turn.resize ??= {});
+        if (prepare) {
+          resize.prepare = prepare;
+          resize.receipt ??= Promise.withResolvers<void>();
+        }
+        return resize.receipt?.promise;
       }
       prepare?.();
       if (nodes.size) commit();
