@@ -384,7 +384,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       }
       function send(
         owner: Lifetime<W>,
-        { offers, needs }: Delivery<W>,
+        { offers, needs, finish }: Delivery<W>,
       ): PreparedEvolution & { resolve?: Consequence<W> } {
         checkActive();
         for (const offer of offers)
@@ -396,7 +396,15 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               checkActive,
             ),
           );
-        return { output: [], needs };
+        // [LAW:one-source-of-truth] The accepted consequence releases the
+        // sender only if the entire interval publishes.
+        const resolve: Consequence<W> | undefined = finish
+          ? (draft) => {
+              draft.withdraw(owner);
+              return undefined;
+            }
+          : undefined;
+        return { output: [], needs, resolve };
       }
       function evaluate(step: Calculation<W>) {
         const { rule } = step;

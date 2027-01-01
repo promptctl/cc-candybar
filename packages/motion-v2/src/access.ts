@@ -3,6 +3,7 @@ declare const authority: unique symbol;
 const receivingResult = Symbol.for("@promptctl/candymotion/receiving-result");
 const receivingTarget = Symbol.for("@promptctl/candymotion/receiving-target");
 const receivingRoute = Symbol.for("@promptctl/candymotion/receiving-route");
+const relatedRoute = Symbol.for("@promptctl/candymotion/related-route");
 
 // [LAW:types-are-the-program] An issued reference can be passed with only
 // the authority needed by its recipient. Resolution preserves that restriction.
@@ -21,6 +22,18 @@ class Access<W extends symbol, Use> {
 
   [receivingRoute]() {
     return liveInputs.get(this)?.route;
+  }
+
+  [relatedRoute]<W extends symbol, Q>(select: (value: Q) => unknown) {
+    const input = liveInputs.get(this);
+    if (input?.route.kind !== "external")
+      throw RangeError("expected an issued external receiver");
+    const ref = inactive<W>();
+    liveInputs.set(ref, {
+      target: input.target,
+      route: { kind: "external", select: (value) => select(value as Q) },
+    });
+    return ref as Receiving<W, Q>;
   }
 }
 
@@ -201,6 +214,15 @@ export function externalInput<W extends symbol, Q, T>(
     select: (value) => select(value as Q),
     purpose,
   });
+}
+
+// [LAW:locality-or-seam] A domain can issue another input view of the same
+// receiver. The issuing copy resolves its own live target.
+export function relatedInput<W extends symbol, I, Q>(
+  target: Receiving<W, I>,
+  select: (value: Q) => unknown,
+) {
+  return target[relatedRoute]<W, Q>(select);
 }
 
 // A solved amount belongs to the interval that produced it. It cannot be

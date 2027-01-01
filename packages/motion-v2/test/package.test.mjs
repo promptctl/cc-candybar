@@ -101,8 +101,8 @@ test("a clean consumer can load the package and use its public types", (t) => {
   writeFileSync(
     join(extension, "api.ts"),
     `export {
-  whole, portion, accepted, acceleratedFlight, ballistic,
-  createWorld, actionHost, installAction,
+  whole, portion, accepted, acceleratedFlight, ballistic, flight, emitter,
+  createWorld, createTimedWorld, actionHost, installAction,
   displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
   );
@@ -303,12 +303,29 @@ import "./example/terminal-cells.js";
 import "./example/refit.js";
 import "./example/displayed-input.js";
 import * as motion from "@promptctl/candymotion";
+import * as extension from "./extension/api.js";
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import { sunlight } from "./example/sunshine.js";
 import { verifyVisits } from "./visits.mjs";
+// The burst inbox is an implementation detail; authors use emitter().
+assert.ok(!("flightBursts" in motion) && !("captureBurst" in motion));
+// A burst view resolves through the copy that issued the flight's inbox.
+for (const [host, author] of [[motion, extension], [extension, motion]]) {
+  const take = o => { assert.ok(o.accepted, o.cause); return o.result; };
+  const w = host.createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
+  const zero = { unit: "m/s²", value: 0 };
+  const installed = take(w.edit(d => host.flight(d, Symbol(), host.ballistic({ frame: "world", x: zero, y: zero }))));
+  const sparks = take(author.emitter(w, installed));
+  take(sparks.emit({ frame: "world", x: 4, y: 1 }, 2));
+  take(w.time.advance(1));
+  const frame = take(w.read(installed[0]));
+  assert.ok(frame.member(0) && frame.member(1));
+  assert.deepEqual(frame.get(frame.member(0)), { frame: "world", x: 4, y: 1 });
+  take(w.dispose());
+}
 verifyVisits(motion, pressure, mechanics, sunlight);
 const source = {id: Symbol(), field: {
   sample: () => runInNewContext('Promise.reject(new Error("late field rejection"))'),
