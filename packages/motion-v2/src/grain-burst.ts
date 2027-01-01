@@ -82,13 +82,7 @@ function captureVelocity(velocity: Velocity): Velocity {
 export function* allocateBursts<P extends symbol>(
   prior: Population<P>,
   bursts: readonly BurstRequest[],
-  capacity: (
-    source: GrainSource,
-    count: number,
-    request: BurstRequest,
-  ) => number,
-  accept: (source: GrainSource, count: number, served: number) => void,
-  blocked: (at: Point<"world">) => boolean,
+  reserve: (request: BurstRequest) => number,
 ): Generator<{ readonly grain: Launch; readonly source: GrainSource }> {
   let number = 0;
   for (const request of bursts) {
@@ -96,10 +90,8 @@ export function* allocateBursts<P extends symbol>(
       burst: { at, count, velocity, spray, carried, rotation },
       source,
     } = request;
-    const allowed = capacity(source, count, request);
-    let served = 0;
+    const allowed = reserve(request);
     for (let ordinal = 0; ordinal < allowed; ordinal++) {
-      if (blocked(at)) break;
       while (prior.members.member(number)) number++;
       if (!Number.isSafeInteger(number))
         throw RangeError("grain numbers exhausted");
@@ -128,10 +120,8 @@ export function* allocateBursts<P extends symbol>(
                 }),
         },
       };
-      served++;
       number++;
     }
-    accept(source, count, served);
   }
 }
 export interface BurstRequest {

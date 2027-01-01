@@ -312,36 +312,18 @@ function constraint<
     ? get(
         receiver as typeof receiver & {
           readonly [submissionTarget]?: {
-            readonly position: (value: Q) => number;
-            readonly check: (value: Q, frame: T[number]) => void;
-            readonly checkAll?: (value: Q, frames: readonly unknown[]) => void;
+            readonly checkAll: (value: Q, frames: readonly unknown[]) => void;
           };
         },
         submissionTarget,
       )
     : undefined;
   if (routed) {
-    const target = (value: unknown) => {
-      const output = outputs[Reflect.apply(routed.position, routed, [value])];
-      if (!output) throw Error("missing required output");
-      return output;
-    };
     return {
-      target,
-      verifyAll:
-        routed.checkAll &&
-        ((value: unknown, frames: readonly unknown[]) => {
-          attempt(owner, () =>
-            Reflect.apply(routed.checkAll!, routed, [value, frames]),
-          );
-        }),
-      verify(value: unknown, source: Read<unknown> | undefined) {
+      kind: "all" as const,
+      verifyAll(value: unknown, frames: readonly unknown[]) {
         attempt(owner, () => {
-          if (!source) throw Error("inactive required output");
-          Reflect.apply(routed.check, routed, [
-            value,
-            target(value).select(source.read()),
-          ]);
+          Reflect.apply(routed.checkAll, routed, [value, frames]);
         });
       },
     };
@@ -357,6 +339,7 @@ function constraint<
   if (!target) throw Error("missing required output");
   const check = get(rule, "check");
   return {
+    kind: "output" as const,
     target,
     verify(value: unknown, source: Read<unknown> | undefined) {
       attempt(owner, () => {
@@ -422,27 +405,20 @@ export function inbox<
     },
     input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
-      if (typeof rule === "object" && "verifyAll" in rule && rule.verifyAll)
-        return;
       if (
         typeof rule === "object" &&
-        (typeof rule.target === "function" || rule.target === output)
+        rule.kind === "output" &&
+        rule.target === output
       )
         for (const { offer } of pending?.values() ?? []) {
           const selectedValue = attempt(owner, () =>
             selected(offer.to, offer.read()),
           );
-          if (
-            (typeof rule.target === "function"
-              ? rule.target(selectedValue)
-              : rule.target) === output
-          )
-            rule.verify(selectedValue, value);
+          rule.verify(selectedValue, value);
         }
     },
     checkProposed(frames: readonly unknown[]) {
-      if (typeof rule !== "object" || !("verifyAll" in rule) || !rule.verifyAll)
-        return;
+      if (typeof rule !== "object" || rule.kind !== "all") return;
       for (const { offer } of pending?.values() ?? [])
         rule.verifyAll(
           attempt(owner, () => selected(offer.to, offer.read())),
@@ -474,7 +450,7 @@ export function inbox<
         ) {
           if (key !== undefined) reserve(key, !!pending?.has(key));
           if (typeof rule === "object") {
-            if ("verifyAll" in rule && rule.verifyAll) {
+            if (rule.kind === "all") {
               const frames = attempt(owner, () =>
                 outputs.map((output) => {
                   const proposed = read(output.reading);
@@ -483,16 +459,7 @@ export function inbox<
                 }),
               );
               rule.verifyAll(value, frames);
-            } else
-              rule.verify(
-                value,
-                read(
-                  (typeof rule.target === "function"
-                    ? rule.target(value)
-                    : rule.target
-                  ).reading,
-                ),
-              );
+            } else rule.verify(value, read(rule.target.reading));
           }
         },
       };

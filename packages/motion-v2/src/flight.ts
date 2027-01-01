@@ -373,7 +373,23 @@ interface Inputs {
     readonly bodies: readonly DiscBody[];
   };
   readonly keepEvidence?: boolean;
-  readonly burstCapacity?: ReadonlyMap<BurstArrival, number>;
+  readonly reservations?: ReadonlyMap<BurstArrival, number>;
+}
+
+// Reserve once against the same ledger that will publish the births and
+// expirations. A disc burst has one site for all of its ordinals.
+function reserveBurst(
+  lives: Pick<ReturnType<typeof editLives<symbol>>, "capacity" | "accept">,
+  sites: ReturnType<typeof discSites> | undefined,
+  { source, burst: { at, count } }: BurstArrival,
+) {
+  const allowed = lives.capacity(source, count);
+  const served = sites
+    ? Number(allowed > 0 && !sites.blocked(at.x, at.y))
+    : allowed;
+  lives.accept(source, count, served);
+  if (served) sites?.add(at.x, at.y);
+  return served;
 }
 
 function bodiesFor<P extends symbol>(
@@ -419,6 +435,7 @@ function integrate<P extends symbol>(
     readonly bursts?: readonly BurstArrival[];
     readonly interval: Interval;
   },
+  lives = editLives(prior.lives),
 ) {
   const { law, interaction } = model;
   const interactions =
@@ -472,7 +489,6 @@ function integrate<P extends symbol>(
   ];
   const effects = { impelled, accelerated };
   const next = changes(prior.positions);
-  const lives = editLives(prior.lives);
   let membershipChanged = false;
   let speeds: PackedGrains | undefined;
   const writable = () => (speeds ??= prior.speeds.copy());
@@ -562,19 +578,20 @@ function integrate<P extends symbol>(
   }
   if (arrivals?.bursts) {
     const born = new Map<GrainSource, ReturnType<typeof lifeAt>>();
-    const sites = contact?.policy && discSites(2 * contact.policy.radius);
+    const sites =
+      !inputs.reservations &&
+      contact?.policy &&
+      discSites(2 * contact.policy.radius);
     if (sites) next.finish().visit((_, x, y) => sites.add(x, y));
     for (const { grain, source } of allocateBursts(
       next.finish(),
       arrivals.bursts,
-      (source, count, request) =>
-        Math.min(
-          lives.capacity(source, count),
-          inputs.burstCapacity?.get(request) ?? count,
-        ),
-      (source, count, served) => lives.accept(source, count, served),
-      (at) => {
-        return sites?.blocked(at.x, at.y) ?? false;
+      (request) => {
+        if (!inputs.reservations)
+          return reserveBurst(lives, sites || undefined, request);
+        const reserved = inputs.reservations.get(request);
+        if (reserved === undefined) throw Error("missing burst reservation");
+        return reserved;
       },
     )) {
       let life = born.get(source);
@@ -587,7 +604,6 @@ function integrate<P extends symbol>(
         born.set(source, life);
       }
       const id = launch(grain);
-      sites?.add(grain.at.x, grain.at.y);
       lives.born(id, life);
     }
   }
@@ -1351,15 +1367,7 @@ function installDiscFlights<
       },
     }),
     {
-      [submissionTarget]: {
-        position: (value: PairedInput<P, Q>) => value.side,
-        check(value: PairedInput<P, Q>, frame: Flight<P> | Flight<Q>) {
-          const frames = [a.store.current.frame, b.store.current.frame];
-          frames[value.side] = frame as Flight<P>;
-          checkAll(value, frames);
-        },
-        checkAll,
-      },
+      [submissionTarget]: { checkAll },
       [afterOutputs]: (values: readonly unknown[]) =>
         pairedNeeds(values[0] as Flight<P>, values[1] as Flight<Q>),
     },
@@ -1423,6 +1431,7 @@ function installDiscFlights<
             (p) => sideOf.get(p.from) !== sideOf.get(p.to),
           );
         }
+        const ledgers = [editLives(ac.lives), editLives(bc.lives)] as const;
         let an = integrate(
           ac,
           a.model(),
@@ -1431,6 +1440,7 @@ function installDiscFlights<
           { ...additions?.a, resolved },
           undefined,
           { interval },
+          ledgers[0],
         );
         let bn = integrate(
           bc,
@@ -1440,13 +1450,13 @@ function installDiscFlights<
           { ...additions?.b, resolved },
           undefined,
           { interval },
+          ledgers[1],
         );
         pairedNeeds(an.frame, bn.frame);
         const p = contact.policy;
         // Reserve sites in inbox order after both stores have expired and
         // admitted numbered births. Each burst uses one site for all ordinals.
-        const capacity = new Map<BurstArrival, number>();
-        const ledgers = [editLives(an.lives), editLives(bn.lives)] as const;
+        const reservations = new Map<BurstArrival, number>();
         const sites =
           p && additions?.bursts.length ? discSites(2 * p.radius) : undefined;
         if (sites) {
@@ -1454,17 +1464,10 @@ function installDiscFlights<
           bn.frame.visit((_, x, y) => sites.add(x, y));
         }
         for (const { side, request } of additions?.bursts ?? []) {
-          const {
-            source,
-            burst: { at, count },
-          } = request;
-          const ledger = ledgers[side];
-          const allowed = ledger.capacity(source, count);
-          const taken = allowed > 0 && sites?.blocked(at.x, at.y);
-          const served = taken ? 0 : p ? Math.min(1, allowed) : allowed;
-          capacity.set(request, served);
-          ledger.accept(source, count, served);
-          if (served) sites?.add(at.x, at.y);
+          reservations.set(
+            request,
+            reserveBurst(ledgers[side], sites || undefined, request),
+          );
         }
         if (additions?.a?.bursts)
           an = integrate(
@@ -1472,9 +1475,10 @@ function installDiscFlights<
             a.model(),
             0,
             noBirths,
-            { keepEvidence: true, burstCapacity: capacity },
+            { keepEvidence: true, reservations },
             undefined,
             { bursts: additions.a.bursts, interval },
+            ledgers[0],
           );
         if (additions?.b?.bursts)
           bn = integrate(
@@ -1482,9 +1486,10 @@ function installDiscFlights<
             b.model(),
             0,
             noBirths,
-            { keepEvidence: true, burstCapacity: capacity },
+            { keepEvidence: true, reservations },
             undefined,
             { bursts: additions.b.bursts, interval },
+            ledgers[1],
           );
         const needs = pairedNeeds(an.frame, bn.frame);
         const exchanges = cross.map((payment) =>

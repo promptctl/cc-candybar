@@ -1009,3 +1009,71 @@ for (const reverse of [false, true]) {
   particle(result(s.w.read(b[0])), 0, 0, 0, -1, 0);
   result(s.w.dispose());
 }
+
+// Expiry and a different producer's birth share one staged ledger. A late
+// veto must leave both the old life and its receipt available for retry.
+for (const reverse of [false, true])
+  for (const veto of [false, true]) {
+    const s = setup(true, 100, 0.125, 0.5);
+    const side = reverse ? s.b : s.a;
+    const a = result(emitter(s.w, side, { lifetime: ms(100), limit: 1 }));
+    const b = result(emitter(s.w, side, { lifetime: ms(300) }));
+    const at = (x: number) => ({ frame: "world" as const, x, y: 0 });
+    const positions = () => {
+      const xs: number[] = [];
+      result(s.w.read(side[0])).visit((_, x) => xs.push(x));
+      return xs.sort((x, y) => x - y).join(",");
+    };
+    result(a.emit(at(0), 1));
+    result(s.w.time.advance(1));
+    result(b.emit(at(2), 1));
+    if (veto) {
+      const [guard] = result(
+        s.w.edit(
+          (d) =>
+            [
+              d.connect(
+                [
+                  {
+                    role: "target",
+                    accepts: (f: Flight) => {
+                      const id = f.member(0);
+                      return !!id && f.get(id)?.x === 0;
+                    },
+                  },
+                ],
+                {
+                  target: side[0],
+                },
+              ),
+            ] as const,
+        ),
+      );
+      check(!s.w.time.elapse(host(100)).accepted, "expiry veto");
+      check(
+        positions() === "0" && result(a.read()).live === 1,
+        "expiry rolled back",
+      );
+      result(s.w.withdraw(guard));
+      result(s.w.time.elapse(host(0)));
+    } else result(s.w.time.advance(1));
+    let receipt = result(a.read());
+    check(
+      positions() === "2" &&
+        receipt.live === 0 &&
+        receipt.served === 1n &&
+        receipt.unserved === 0n,
+      "another producer preserves expiry receipt",
+    );
+    result(a.emit(at(1), 1));
+    result(s.w.time.advance(1));
+    receipt = result(a.read());
+    check(
+      positions() === "1,2" &&
+        receipt.live === 1 &&
+        receipt.served === 2n &&
+        receipt.unserved === 0n,
+      "expired capacity can serve a later request",
+    );
+    result(s.w.dispose());
+  }
