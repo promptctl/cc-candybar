@@ -92,15 +92,8 @@ section{scroll-margin-top:22px}
 .conversation div+div b{color:#ffa279}
 .bounds{min-height:72px;overflow:auto;scrollbar-color:#66647d transparent}
 .measure{position:absolute;opacity:0;pointer-events:none}
-.bar .prism-wake{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.bar{position:relative;color-scheme:dark;width:max-content;color:#e9e5fa;padding:3px}
-.line{white-space:pre;width:max-content;font:inherit;line-height:1.04;min-height:1.5em}
-.line button{position:relative;display:inline;appearance:none;font:inherit;line-height:inherit;font-variant-ligatures:none;white-space:inherit;padding:0;border:0;background:none;color:inherit;border-radius:0}
-.line button:focus-visible{filter:brightness(1.25);outline:2px solid white;outline-offset:1px}
-.line .bold{font-weight:bold}.line .dim{opacity:.72}.line .italic{font-style:italic}.line .conceal{color:transparent!important}
-.line :is(.frame,.encircle){outline:1px solid currentColor;outline-offset:-1px}.line .encircle{border-radius:50%}
-@media(prefers-reduced-motion:no-preference){.line .blink{animation:blink 1.2s steps(1) infinite}.line .blink2{animation:blink .6s steps(1) infinite}}
-@keyframes blink{50%{opacity:0}}
+.candybar{display:block;border:0;width:100%;pointer-events:auto}
+.candybar[hidden]{display:none}
 .controls{gap:15px;padding:13px 22px;border-top:1px solid var(--edge);background:#21212d;font:13px var(--mono)}
 .controls button,.controls select{color:white;background:none;border:none;font-size:14px;min-width:34px;min-height:34px;padding:4px}
 .controls .play{color:#201734;background:#c7b1ff;border-radius:50%}
@@ -114,11 +107,9 @@ section{scroll-margin-top:22px}
 .controls input::-webkit-slider-thumb{appearance:none;background:#d1bcff;width:14px;height:14px;border-radius:50%}
 .controls input::-moz-range-thumb{background:#d1bcff;width:14px;height:14px;border-radius:50%;border:none}
 .canvas.light{background:#fbf9f3;color:#1e192a}
-.light .conversation div+div,.light .bar{color:#423852}
-.light .bar{color-scheme:light}
+.light .conversation div+div{color:#423852}
 .light .conversation b{color:#673cc4}
 .light .conversation div+div b{color:#9d3e12}
-.light .line button:focus-visible{outline-color:#6031c0}
 #inspect{padding:17px 24px;background:#292737;border-top:1px solid var(--edge);font-size:14px}
 #inspect :is(select,button){background:#403c51;color:white;border-color:#635c79;font-size:13px;padding:6px 10px}
 #inspect :is(select,button):hover{background:#544b73}
@@ -247,7 +238,6 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
   .canvas{padding:16px 12px 9px;font-size:12px}
   .conversation{margin-bottom:12px;padding-bottom:12px}
   .conversation div{gap:6px}
-  .line{min-height:1.6em}
   .controls{display:grid;grid-template-columns:30px 30px 1fr auto auto;gap:7px}
   .controls input{grid-area:1/1/2/6;width:100%;margin:2px 0 9px}
   .controls button,.controls select{font-size:13px;min-width:30px;min-height:30px}
@@ -374,31 +364,20 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .launch button:hover{background:#e2cfff}
 .session-layer{display:contents}
 .agent-shell{flex:1;position:relative;overflow:auto;flex-direction:column-reverse}
+.agent-shell.replay-bar{display:block;overflow:visible}
+.replay-bar .shell-host .xterm{contain:none}
 .agent-shell [data-area=prompt]{flex:1;min-height:min-content;display:flex;flex-direction:column}
 .shell-host .xterm{contain:size}
 /* Keep the prompt and transcript live underneath the flying material. */
 .agent-shell[data-switching] .shell-host .xterm-rows{clip-path:inset(0 0 var(--footer-height) 0)}
-.agent-shell[data-switching]>.grid-links{visibility:hidden;z-index:6}
-/* Keep the real controls above the inert drawing. Their moving copies
-   supply ink until the last label stops recoiling. */
-.agent-shell[data-switching]>.grid-links:not([inert]) button:enabled{visibility:visible}
-.agent-shell[data-switching]>.grid-links button [data-ink]{visibility:hidden}
-.renderer-switch{position:absolute;inset:0;z-index:5;pointer-events:none}
-.renderer-switch .grid-links{pointer-events:none}
+.grid-links .candybar{position:absolute;top:0;left:0;z-index:1}
+.agent-shell[data-switching]>.grid-links .bar button{visibility:hidden}
 /* Anchor the label in the visible pane. Fixed-width cell buttons keep their pixel offsets. */
 .grid-links{position:absolute;min-height:0;max-width:none;overflow:visible;pointer-events:none;z-index:4}
 .grid-links :is(.bar,.line){display:contents}
 .grid-links button{position:absolute;appearance:none;pointer-events:auto;background:none;color:inherit;padding:0;border:0;border-radius:0}
 .grid-links button:is(:focus-visible,.highlight){outline:2px solid #fff;outline-offset:-1px;background:#fff2}
 .grid-links button.highlight{outline-color:#83ffe1;cursor:crosshair}
-.grid-links.web-bar{font:inherit;pointer-events:auto}
-.web-bar .bar{overflow:clip;max-height:100%}
-.web-bar .bar,.web-bar .line{display:block;min-height:0;padding:0;line-height:inherit}
-.web-bar .line button{position:relative;vertical-align:top}
-.web-bar .line [data-ink]{display:inline-block;vertical-align:top}
-.bar.sampled [data-ink]:not(.conceal){color:var(--fg)!important}
-.bar.sampled [data-ink]{background-color:var(--bg)!important}
-.web-bar .line button:is(:focus-visible,.highlight){outline-offset:-1px}
 .light .shell-host{background:#fbf9f3}
 .pane-heading{position:relative;background:var(--pane);border-bottom:1px solid var(--edge);padding:0 12px;min-height:34px;font-size:12px}
 .pane-heading b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
