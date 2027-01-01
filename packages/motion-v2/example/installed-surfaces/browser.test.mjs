@@ -346,12 +346,34 @@ test("the public playground restores a lost canvas without reviving a gesture or
       restore();
       const resumed = snapshot();
       check(frames.size === 1, 'active playback did not resume');
+      now = 2030;
+      const [id, frame] = frames.entries().next().value;
+      frames.delete(id);
+      frame(now);
+      const firstFrame = snapshot();
       press('play');
       press('reset');
       press('step');
       poses.length = 0;
       press('step');
-      check(resumed === snapshot(), 'time without a canvas advanced the world');
+      check(resumed === snapshot(), 'lost the active time before canvas loss');
+      press('step');
+      check(firstFrame === snapshot(), 'resumed frame charged time without a canvas');
+
+      // The grip holds the last presented picture while the world has advanced.
+      press('reset');
+      press('play');
+      poses.length = 0;
+      now += 100;
+      pointer('pointerdown');
+      check(frames.size === 0 && snapshot() === initial, 'aim did not hold the visible blocks');
+      lose();
+      document.dispatchEvent(new Event('visibilitychange'));
+      now += 1000;
+      restore();
+      check(snapshot() === initial, 'restoration moved the held blocks');
+      pointer('pointerup', 1);
+      check(poses.length === 0 && frames.size === 1, 'interrupted aim revived on release');
       document.getElementById('result').textContent = 'passed';
     } catch (error) {
       document.getElementById('result').textContent = 'failed ' + error.message;

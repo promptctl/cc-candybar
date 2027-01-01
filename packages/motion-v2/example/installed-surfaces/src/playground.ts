@@ -230,7 +230,9 @@ async function start() {
     if (!canvasLost) return;
     canvasLost = false;
     view.clear();
-    update();
+    // A grip can hold a picture older than the latest simulation step.
+    paint();
+    schedule();
   });
   new ResizeObserver(() => {
     // Resizing moves the origin of a drag. A release in the new layout
@@ -240,6 +242,7 @@ async function start() {
     schedule();
   }).observe(canvas);
   document.addEventListener("visibilitychange", () => {
+    if (canvasLost) return;
     advanceTo();
     aim = undefined;
     update();
