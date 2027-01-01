@@ -332,9 +332,15 @@ for (const [host, author] of [[home, remote], [remote, home]] as const) {
     cwd,
     stdio: "inherit",
   });
-  execFileSync(process.execPath, ["test/disc-cost.mjs"], {
-    stdio: "inherit",
-  });
+  execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("./disc-cost.mjs", import.meta.url)),
+      pkg,
+      join(cwd, "disc-cost"),
+    ],
+    { cwd, stdio: "inherit" },
+  );
   execFileSync(
     process.execPath,
     [

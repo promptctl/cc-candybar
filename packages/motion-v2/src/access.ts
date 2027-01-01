@@ -290,7 +290,7 @@ export function receivingOwner<W extends symbol>(
 }
 
 export function inputRoute<W extends symbol>(ref: Lifetime<W>) {
-  return ref[receivingRoute]();
+  return ref?.[receivingRoute]?.();
 }
 
 export interface Association<W extends symbol> {

@@ -408,7 +408,7 @@ function encounter(
 function advance(
   bodies: readonly DiscBody[],
   t: number,
-  accelerations?: readonly { x: number; y: number }[],
+  accelerations?: ReadonlyArray<{ x: number; y: number }>,
 ) {
   for (const [i, b] of bodies.entries()) {
     const ax = accelerations?.[i]?.x ?? b.ax,
@@ -476,17 +476,14 @@ function project(
 ) {
   const values = new Map([...input].map(([b, v]) => [b, { ...v }]));
   const impulses = contacts.map(() => 0);
-  let scale = Number.MIN_VALUE;
-  for (const v of values.values())
-    scale = Math.max(scale, Math.hypot(v.x, v.y));
-  const tolerance = 64 * Number.EPSILON * scale;
   for (let pass = 0; pass < 10000; pass++) {
-    let change = 0;
+    let converged = true;
     for (const [i, c] of contacts.entries()) {
       if (work) work.projectionVisits++;
       const a = values.get(c.a)!,
         b = values.get(c.b)!;
-      const speed = normal(c, (body) => values.get(body)!) + offset(c);
+      const bias = offset(c);
+      const speed = normal(c, (body) => values.get(body)!) + bias;
       const effective = 1 / c.a.mass + 1 / c.b.mass;
       const next = Math.max(0, impulses[i]! - speed / effective);
       const delta = next - impulses[i]!;
@@ -495,9 +492,20 @@ function project(
       a.y -= (delta * c.ny) / c.a.mass;
       b.x += (delta * c.nx) / c.b.mass;
       b.y += (delta * c.ny) / c.b.mass;
-      change = Math.max(change, Math.abs(delta) * effective);
+      const initialA = input.get(c.a)!,
+        initialB = input.get(c.b)!;
+      const scale = Math.max(
+        Math.hypot(initialA.x, initialA.y),
+        Math.hypot(initialB.x, initialB.y),
+        Math.hypot(a.x, a.y),
+        Math.hypot(b.x, b.y),
+        Math.abs(bias),
+        Number.MIN_VALUE,
+      );
+      if (Math.abs(delta) * effective > 64 * Number.EPSILON * scale)
+        converged = false;
     }
-    if (change <= tolerance) return { values, impulses };
+    if (converged) return { values, impulses };
   }
   throw RangeError("disc contact projection did not converge");
 }

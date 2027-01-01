@@ -81,7 +81,7 @@ function captureVelocity(velocity: Velocity): Velocity {
 // Numbered and stock arrivals have already joined the proposed population.
 export function* allocateBursts<P extends symbol>(
   prior: Population<P>,
-  bursts: ReadonlyArray<BurstRequest>,
+  bursts: readonly BurstRequest[],
   capacity: (
     source: GrainSource,
     count: number,

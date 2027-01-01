@@ -179,7 +179,7 @@ function flying<P extends symbol>(
   model: FlightModel,
   stock?: GrainStock<P>,
   lives = emptyLives<P>(),
-  pairs: readonly (GrainImpulse | DiscImpulse)[] = [],
+  pairs: ReadonlyArray<GrainImpulse | DiscImpulse> = [],
   pending = false,
   physical = Symbol("flight reading"),
   contact?: ContactState,
@@ -1303,9 +1303,11 @@ function installDiscFlights<
         if (input.kind === "accelerate") return input.field.id;
         return `${value.side}:${input.kind === "stock" ? input.birth.grain.number : input.grain.number}`;
       },
-      receive(batch: readonly [PairedInput<P, Q>, ...PairedInput<P, Q>[]]) {
-        const left: FlightInput<P>[] = [],
-          right: FlightInput<Q>[] = [];
+      receive(
+        batch: readonly [PairedInput<P, Q>, ...Array<PairedInput<P, Q>>],
+      ) {
+        const left: Array<FlightInput<P>> = [],
+          right: Array<FlightInput<Q>> = [];
         const bursts: Array<{ side: 0 | 1; request: BurstArrival }> = [];
         for (const item of batch) {
           if (item.side === 0) left.push(item.input);
@@ -1315,10 +1317,10 @@ function installDiscFlights<
         }
         return {
           a: left.length
-            ? ra.receive(left as [FlightInput<P>, ...FlightInput<P>[]])
+            ? ra.receive(left as [FlightInput<P>, ...Array<FlightInput<P>>])
             : undefined,
           b: right.length
-            ? rb.receive(right as [FlightInput<Q>, ...FlightInput<Q>[]])
+            ? rb.receive(right as [FlightInput<Q>, ...Array<FlightInput<Q>>])
             : undefined,
           bursts,
         };
