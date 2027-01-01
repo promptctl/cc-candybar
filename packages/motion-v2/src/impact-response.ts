@@ -1,4 +1,4 @@
-import type { Reading, Receiving } from "./access.js";
+import type { Query, Reading, Receiving } from "./access.js";
 import type { TimedEdit } from "./declaration.js";
 import { inUnit, type Quantity } from "./description.js";
 import { skipContribution } from "./contribution.js";
@@ -19,7 +19,7 @@ export interface ImpactBreak<S extends symbol> {
 }
 
 export interface ImpactResponse<W extends symbol, S extends symbol> {
-  readonly plan: import("./access.js").Query<W, ImpactBreak<S> | undefined>;
+  readonly plan: Query<W, ImpactBreak<S> | undefined>;
   readonly withdraw: (draft: Pick<TimedEdit<W>, "withdraw">) => undefined;
 }
 
