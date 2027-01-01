@@ -2,6 +2,105 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1465",
+      "ref": "refs/pull/1465/merge",
+      "sha": "1802cdf53adbba15ac276d7a1316486b8df81480",
+      "timestamp": "2027-01-01T13:59:55.740Z",
+      "commits": [
+        {
+          "sha": "1802cdf53adbba15ac276d7a1316486b8df81480",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T13:56:18Z",
+          "message": "Merge de98b6a73e5cea17623e11ebefe3760d6fdb5635 into c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f\n"
+        },
+        {
+          "sha": "de98b6a73e5cea17623e11ebefe3760d6fdb5635",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:54:19-07:00",
+          "message": "Repaint the held playground scene and check the first resumed frame\n"
+        },
+        {
+          "sha": "e1253b1336b71a91a41d05ce4b799a95c0228958",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:37:37-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into delivery/recover1465\n"
+        },
+        {
+          "sha": "f7950dc29f96ab3bf7813d380c2b75a5b762f429",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:35:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into delivery/recover1465\n"
+        },
+        {
+          "sha": "5d0f06d489b319e15114df77172879337bfc423f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:25:38-07:00",
+          "message": "Wait for installed browser checks to report their result\n"
+        },
+        {
+          "sha": "f8b13c4135835256e4b7090ba566992220755384",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:17:50-07:00",
+          "message": "Keep canvas shortcuts inactive while the playground is lost\n"
+        },
+        {
+          "sha": "f826cb2c2807735e77634acafbeb7807f28886f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:16:04-07:00",
+          "message": "fix(motion): restore the public playground canvas\n"
+        },
+        {
+          "sha": "eea6d8b8b1d890aa657f33d7518b9400ff3d1d1b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:10:20-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-foundry-artwork-color\n"
+        },
+        {
+          "sha": "cf5a7f408d738ca7d606e86b98a0d1a2c3c2375e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:44:11-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-foundry-artwork-color\n"
+        },
+        {
+          "sha": "72a8c530a904cdc2b5f0af644ee827dac18bfe2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:43:28-07:00",
+          "message": "Check the second cropped artwork row\n"
+        },
+        {
+          "sha": "132bd6bcf99e04ff17588eacc4b38e4c2384800c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:42:36-07:00",
+          "message": "Record second Foundry capture consistency pass\n"
+        },
+        {
+          "sha": "733ea0dfe179fe93f222588c2326b006d9d1c292",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:39:32-07:00",
+          "message": "Document native artwork color controls\n"
+        },
+        {
+          "sha": "46e37cf9a115165326b4a81d59794e0cd2b03450",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:38:30-07:00",
+          "message": "Measure all visible color channels in Foundry captures\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1469",
       "ref": "refs/pull/1469/merge",
       "sha": "1f9f37c06ed3c8f6182060341da3353f94997f0f",
@@ -616,98 +715,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1465",
-      "ref": "refs/pull/1465/merge",
-      "sha": "50c3cb6c3054fd0acb82d43cb4a5d9ea42c8b8a1",
-      "timestamp": "2027-01-01T13:43:10.961Z",
-      "commits": [
-        {
-          "sha": "50c3cb6c3054fd0acb82d43cb4a5d9ea42c8b8a1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T13:38:54Z",
-          "message": "Merge e1253b1336b71a91a41d05ce4b799a95c0228958 into c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f\n"
-        },
-        {
-          "sha": "e1253b1336b71a91a41d05ce4b799a95c0228958",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:37:37-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into delivery/recover1465\n"
-        },
-        {
-          "sha": "f7950dc29f96ab3bf7813d380c2b75a5b762f429",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:35:33-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into delivery/recover1465\n"
-        },
-        {
-          "sha": "5d0f06d489b319e15114df77172879337bfc423f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:25:38-07:00",
-          "message": "Wait for installed browser checks to report their result\n"
-        },
-        {
-          "sha": "f8b13c4135835256e4b7090ba566992220755384",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:17:50-07:00",
-          "message": "Keep canvas shortcuts inactive while the playground is lost\n"
-        },
-        {
-          "sha": "f826cb2c2807735e77634acafbeb7807f28886f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:16:04-07:00",
-          "message": "fix(motion): restore the public playground canvas\n"
-        },
-        {
-          "sha": "eea6d8b8b1d890aa657f33d7518b9400ff3d1d1b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:10:20-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-foundry-artwork-color\n"
-        },
-        {
-          "sha": "cf5a7f408d738ca7d606e86b98a0d1a2c3c2375e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:44:11-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-foundry-artwork-color\n"
-        },
-        {
-          "sha": "72a8c530a904cdc2b5f0af644ee827dac18bfe2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:43:28-07:00",
-          "message": "Check the second cropped artwork row\n"
-        },
-        {
-          "sha": "132bd6bcf99e04ff17588eacc4b38e4c2384800c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:42:36-07:00",
-          "message": "Record second Foundry capture consistency pass\n"
-        },
-        {
-          "sha": "733ea0dfe179fe93f222588c2326b006d9d1c292",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:39:32-07:00",
-          "message": "Document native artwork color controls\n"
-        },
-        {
-          "sha": "46e37cf9a115165326b4a81d59794e0cd2b03450",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:38:30-07:00",
-          "message": "Measure all visible color channels in Foundry captures\n"
         }
       ]
     },
