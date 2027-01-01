@@ -30,6 +30,29 @@ const step = { unit: "simulation ms", value: 100 } as const;
   const w = createTimedWorld(Symbol(), step);
   const sparks = result(emitter(w));
   result(w.time.advance(1)); // Settle the flight's installation.
+  const revision = w.revision;
+  const { members, work } = result(w.inspect());
+  for (const invalid of [
+    undefined,
+    null,
+    false,
+    0,
+    {},
+    sparks.grains,
+    [],
+    [sparks.grains.state],
+    [undefined, undefined],
+  ]) {
+    const binding = Reflect.apply(emitter, undefined, [w, invalid]);
+    check(!binding.accepted, "an invalid population must be refused");
+    const current = result(w.inspect());
+    check(
+      w.revision === revision &&
+        current.members.length === members.length &&
+        current.work.length === work.length,
+      "an invalid population must not install a flight",
+    );
+  }
   check(
     result(sparks.emit(at(3, 4), 0)) === undefined,
     "empty burst has no handle",
@@ -245,7 +268,10 @@ const step = { unit: "simulation ms", value: 100 } as const;
       { flight: installed[0] },
     ),
   );
-  check(!w.time.elapse({ unit: "host ms", value: 100 }).accepted, "refuse the burst");
+  check(
+    !w.time.elapse({ unit: "host ms", value: 100 }).accepted,
+    "refuse the burst",
+  );
   result(w.withdraw(guard));
   result(w.time.elapse({ unit: "host ms", value: 0 }));
   check(size() === baseline, "a spent burst must release its link and work");

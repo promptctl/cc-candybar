@@ -56,7 +56,7 @@ export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains?: FlightPopulation<W, P>,
 ): Outcome<Emitter<W, P> | Emitter<W, symbol>> {
-  if (!grains) {
+  if (arguments.length === 1) {
     const installed = world.edit((d) =>
       flight(
         d,
@@ -71,11 +71,27 @@ export function emitter<W extends symbol, P extends symbol>(
     return installed.accepted ? emitter(world, installed.result) : installed;
   }
 
+  const inspection = world.inspect();
+  if (!inspection.accepted) return inspection;
+  // [LAW:types-are-the-program] The creation overload is selected by arity.
+  // JavaScript callers supplying an invalid binding must never create a flight.
+  if (
+    !Array.isArray(grains) ||
+    !grains[0] ||
+    typeof grains[0] !== "object" ||
+    !grains[1] ||
+    typeof grains[1] !== "object"
+  )
+    return {
+      accepted: false,
+      cause: "incompatible endpoint",
+      target: grains && typeof grains === "object" ? grains : world,
+      role: "flight",
+      revision: inspection.revision,
+    };
   const [state, launches] = grains;
   const reading = world.read(state);
   if (!reading.accepted) return reading;
-  const inspection = world.inspect();
-  if (!inspection.accepted) return inspection;
   const owner = receivingOwner(launches);
   const paired = inspection.result.work.some(
     (work) =>
