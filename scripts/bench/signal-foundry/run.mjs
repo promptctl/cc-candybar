@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -359,7 +360,7 @@ export function reduceCapture(events, config, missing) {
 // [LAW:one-way-deps] Pack and install @promptctl/candymotion into an isolated
 // consumer directory so both native and browser measurements exercise only
 // public installed package exports.
-function bundleInstalledBoard(scratch) {
+export function bundleInstalledBoard(scratch) {
   const pkgDir = join(root, "packages/motion-v2");
   if (!existsSync(join(pkgDir, "dist/index.js"))) {
     run("npm", ["--prefix", pkgDir, "run", "build"]);
@@ -367,28 +368,25 @@ function bundleInstalledBoard(scratch) {
   const consumer = join(scratch, "consumer");
   mkdirSync(consumer);
   writeFileSync(join(consumer, "package.json"), '{"type":"module"}\n');
-  const archive = run("npm", [
-    "pack",
-    "--silent",
-    "--pack-destination",
-    consumer,
-    pkgDir,
-  ])
-    .split("\n")
-    .at(-1);
-  if (!archive) throw Error("failed to pack @promptctl/candymotion");
-  run(
-    "npm",
-    [
-      "install",
-      "--offline",
-      "--ignore-scripts",
-      "--no-audit",
-      "--no-fund",
+  function installArchive(directory) {
+    const archive = run("npm", [
+      "pack", "--silent", "--pack-destination", consumer, directory,
+    ]).split("\n").at(-1);
+    if (!archive) throw Error("failed to pack " + directory);
+    run("npm", [
+      "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund",
       "./" + archive,
-    ],
-    consumer,
-  );
+    ], consumer);
+  }
+  installArchive(pkgDir);
+  // The application chooses the pinned solver. Install its archive beside
+  // the core package so the measured board resolves the same public entry.
+  const solver = realpathSync(join(pkgDir, "node_modules/@promptctl/rapier2d-compat"));
+  const expected = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"))
+    .devDependencies["@promptctl/rapier2d-compat"];
+  const installed = JSON.parse(readFileSync(join(solver, "package.json"), "utf8"));
+  if (installed.version !== expected) throw Error("unexpected Rapier version");
+  installArchive(solver);
   const entry = join(consumer, "entry.ts");
   writeFileSync(
     entry,

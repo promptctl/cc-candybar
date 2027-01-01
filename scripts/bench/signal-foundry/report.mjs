@@ -150,9 +150,27 @@ function submissions(events, need) {
   const submitted = new Map();
   const fitting = [],
     painting = [];
+  const lifecycle = [
+    "foundrySteps",
+    "foundryDispatches",
+    "foundryRefits",
+    "foundryResizes",
+    "foundryReopens",
+    "foundrySubmissions",
+    "foundryCompletions",
+  ];
+  let work;
   for (const e of events) {
     if (e.kind === "layout") layout = e;
-    if (e.kind === "prepare") prepared = e;
+    if (e.kind === "prepare") {
+      prepared = e;
+      const next = e.work;
+      const valid = lifecycle.every(
+        (key) => stamp(next?.[key]) && (!work || next[key] >= work[key]),
+      );
+      need(valid, "ordered real Foundry lifecycle work");
+      if (valid) work = next;
+    }
     if (e.kind !== "submit") continue;
     const id = picture(e.scene);
     if (id === undefined || submitted.has(id)) {
@@ -180,8 +198,13 @@ function submissions(events, need) {
     previous = e;
     layout = prepared = undefined;
   }
+  need(
+    work && lifecycle.every((key) => work[key] > 0),
+    "physics, dispatch, refit, resize and shared output recovery exercised",
+  );
   return {
     submitted,
+    foundryWork: work ?? null,
     layoutToPrepareMs: distribution(fitting),
     prepareToSubmitMs: distribution(painting),
   };
@@ -681,7 +704,7 @@ export function analyze(events, config = {}) {
     (e) => (stamp(e.slot) ? e.slot : undefined),
     need,
   );
-  const { submitted, layoutToPrepareMs, prepareToSubmitMs } = submissions(
+  const { submitted, foundryWork, layoutToPrepareMs, prepareToSubmitMs } = submissions(
     ordered,
     need,
   );
@@ -798,6 +821,7 @@ export function analyze(events, config = {}) {
         observed.fresh.map((frame) => frame.ms - frame.submit.ms),
       ),
     },
+    foundryWork,
     rest: rows("rest")[0],
     presentations: {
       captured: observed.count,

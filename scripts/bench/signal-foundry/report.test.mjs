@@ -62,7 +62,19 @@ function fixture(mode = "reference120", stride = 1) {
       return;
     }
     record("layout", ms - 3);
-    record("prepare", ms - 2, { scene });
+    const work = Math.max(0, Math.floor((ms - start) / 10000));
+    record("prepare", ms - 2, {
+      scene,
+      work: {
+        foundrySteps: work,
+        foundryDispatches: work,
+        foundryRefits: work,
+        foundryResizes: work,
+        foundryReopens: work,
+        foundrySubmissions: scene * 2,
+        foundryCompletions: work,
+      },
+    });
     const s = {
       scene,
       fingerprint: "render" + scene,
@@ -458,4 +470,14 @@ test("a duplicate rest record cannot conceal recurring work or certify rest", ()
   assert.equal(r.status, "unverified");
   assert.equal(r.certified, false);
   assert.ok(r.missing.includes("one-hour quiet and wake control"));
+});
+
+test("synthetic pictures cannot certify missing Foundry lifecycle work", () => {
+  const r = modify((events) => {
+    for (const e of events) {
+      if (e.kind === "prepare") e.work.foundrySteps = 0;
+    }
+  });
+  assert.equal(r.certified, false);
+  assert.ok(r.missing.includes("physics, dispatch, refit, resize and shared output recovery exercised"));
 });

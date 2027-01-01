@@ -1,4 +1,5 @@
 import { presenter } from "@promptctl/candymotion";
+import { loadRapier } from "@promptctl/candymotion/rapier";
 import { measuredBoard } from "./measured-board.js";
 
 // [LAW:effects-at-boundaries] Browser and native WKWebView hosts share this
@@ -451,9 +452,10 @@ export async function startMeasuredBoardHost(): Promise<void> {
   while ((await (await fetch("/ready")).text()) !== "yes") {
     await new Promise((r) => setTimeout(r, 50));
   }
+  const fork = await loadRapier();
   const opened = now();
-  board = measuredBoard();
-  board.dispatch();
+  board = measuredBoard(fork);
+  board.start();
   log(
     "open",
     {

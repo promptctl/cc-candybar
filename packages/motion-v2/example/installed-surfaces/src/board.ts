@@ -110,6 +110,7 @@ export interface FoundryOptions {
   readonly overviewMapping?: DesktopMapping;
   readonly detailMapping?: DesktopMapping;
   readonly onEffect?: (effectName: string, routeId: string) => void;
+  readonly recordReceipts?: boolean;
   /** Optional test hook to veto a specific proposed tick after Rapier steps. */
   readonly refuseOnTick?: (tick: number) => boolean;
 }
@@ -921,7 +922,7 @@ export function createFoundryBoard(
     initialViewport: Viewport,
     initialMapping: DesktopMapping,
   ) {
-    const surface = pictureSurface<V, symbol, WorldScope>(view);
+    let surface = pictureSurface<V, symbol, WorldScope>(view);
     let viewport = initialViewport;
     let mapping = initialMapping;
     return {
@@ -936,26 +937,24 @@ export function createFoundryBoard(
       read(): Picture<V, symbol, WorldScope> | undefined {
         return surface.read();
       },
-      submit(
-        camera: PictureCamera,
-        layers: readonly PictureLayer<symbol, WorldScope>[],
-        autoComplete: boolean,
-      ) {
+      capture(camera: PictureCamera, layers: readonly PictureLayer<symbol, WorldScope>[]) {
         const clip = new Region(view, [
           rectContour(view, 0, 0, viewport.width.value, viewport.height.value),
         ]);
-        const pic = picture<V, symbol, WorldScope>(
-          view,
-          mapping,
-          clip,
-          camera,
-          layers,
-        );
+        return picture<V, symbol, WorldScope>(view, mapping, clip, camera, layers);
+      },
+      output() {
+        surface.dispose();
+        surface = pictureSurface<V, symbol, WorldScope>(view);
+        return surface;
+      },
+      submit(pic: Picture<V, symbol, WorldScope>, autoComplete: boolean) {
         const ticket = surface.submit(pic);
         if (autoComplete) surface.complete(ticket);
         return ticket;
       },
       complete: (ticket: symbol) => surface.complete(ticket),
+      discard: (ticket: symbol) => surface.discard(ticket),
       pick: (desktop: { readonly x: number; readonly y: number }) =>
         surface.pick(desktop),
       invalidate: () => surface.invalidate(),
@@ -992,8 +991,7 @@ export function createFoundryBoard(
   >();
   let pickedMark: PickedMark | undefined;
 
-  // Accepted history & interval receipts for verification.
-  const history: FoundryScene[] = [];
+  // [LAW:nothing-unseen] Full interval evidence is opt-in for verification.
   const receipts: IntervalReceipt[] = [];
 
   function syncDispatchedStatus() {
@@ -1121,13 +1119,13 @@ export function createFoundryBoard(
     return layers;
   }
 
+  function capturePicture(camera: CameraName) {
+    return cameras[camera].capture(buildCamera(camera), buildLayers(camera));
+  }
+
   /** Submit and optionally complete a fresh picture for one camera. */
   function submitPicture(camera: CameraName, autoComplete = true): symbol {
-    return cameras[camera].submit(
-      buildCamera(camera),
-      buildLayers(camera),
-      autoComplete,
-    );
+    return cameras[camera].submit(capturePicture(camera), autoComplete);
   }
 
   function completePicture(camera: CameraName, ticket: symbol): boolean {
@@ -1236,19 +1234,18 @@ export function createFoundryBoard(
   // Record initial scene & submit initial completed pictures for both cameras.
   submitPicture("overview", true);
   submitPicture("detail", true);
-  history.push(read());
 
   function afterAdvance(outcome: ReturnType<typeof world.time.elapse>): FoundryOperation {
     if (outcome.completed > 0) {
       recordCommittedPositions();
       syncDispatchedStatus();
-      const sources = outcome.transfers.map((t) => String(t.source));
-      receipts.push({
-        tick: world.time.tick.value,
-        revision: world.revision,
-        sources,
-      });
-      history.push(read());
+      if (options.recordReceipts) {
+        receipts.push({
+          tick: world.time.tick.value,
+          revision: world.revision,
+          sources: outcome.transfers.map((t) => String(t.source)),
+        });
+      }
     }
     return {
       accepted: outcome.accepted,
@@ -1277,7 +1274,6 @@ export function createFoundryBoard(
     variant,
     commandProvider,
     read,
-    history: () => history as readonly FoundryScene[],
     receipts: () => receipts as readonly IntervalReceipt[],
     effects: () => effects as readonly { readonly name: string; readonly routeId: string }[],
     departed: () => departedPlacements,
@@ -1294,11 +1290,16 @@ export function createFoundryBoard(
       return world.time.rate;
     },
     cameraFor: buildCamera,
+    capturePicture,
+    replaceOutput(camera: CameraName) { return cameras[camera].output(); },
     pictureOf(camera: CameraName) {
       return cameras[camera].read();
     },
     submitPicture,
     completePicture,
+    discardPicture(camera: CameraName, ticket: symbol) {
+      return cameras[camera].discard(ticket);
+    },
     invalidatePicture,
 
     resize(
@@ -1306,6 +1307,7 @@ export function createFoundryBoard(
       viewport: Viewport,
       mapping: DesktopMapping = { x: 0, y: 0, scale: 1 },
       nextColumns?: number,
+      publish = true,
     ) {
       cameras[camera].setConfig(viewport, mapping);
       if (nextColumns !== undefined && nextColumns !== columns) {
@@ -1316,7 +1318,7 @@ export function createFoundryBoard(
         }
         publishQueueFit();
       }
-      submitPicture(camera, true);
+      if (publish) submitPicture(camera, true);
     },
 
     setStripeOrigin(x: number) {
@@ -1428,7 +1430,6 @@ export function createFoundryBoard(
         activation = host.pointer(ended.grip.action);
         lastActivation = activation.kind;
         syncDispatchedStatus();
-        history.push(read());
       }
       return { ended, activation };
     },
@@ -1462,7 +1463,6 @@ export function createFoundryBoard(
       if (activation) {
         lastActivation = activation.kind;
         syncDispatchedStatus();
-        history.push(read());
       }
       return activation;
     },
@@ -1475,7 +1475,6 @@ export function createFoundryBoard(
       const activation = host.command(target.actionRef);
       lastActivation = activation.kind;
       syncDispatchedStatus();
-      history.push(read());
       return activation;
     },
 
@@ -1485,7 +1484,6 @@ export function createFoundryBoard(
       const activation = host.accessibility(target.actionRef);
       lastActivation = activation.kind;
       syncDispatchedStatus();
-      history.push(read());
       return activation;
     },
 

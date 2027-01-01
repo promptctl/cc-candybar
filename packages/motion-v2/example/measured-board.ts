@@ -1,4 +1,5 @@
 import { result } from "./result.js";
+import { createFoundryBoard, type RapierFork } from "./installed-surfaces/src/board.js";
 import {
   actionHost,
   activate,
@@ -39,6 +40,13 @@ interface Work {
   batches: number;
   submissions: number;
   releases: number;
+  foundrySteps: number;
+  foundryDispatches: number;
+  foundryRefits: number;
+  foundryResizes: number;
+  foundryReopens: number;
+  foundrySubmissions: number;
+  foundryCompletions: number;
 }
 function work(): Work {
   return {
@@ -52,6 +60,13 @@ function work(): Work {
     batches: 0,
     submissions: 0,
     releases: 0,
+    foundrySteps: 0,
+    foundryDispatches: 0,
+    foundryRefits: 0,
+    foundryResizes: 0,
+    foundryReopens: 0,
+    foundrySubmissions: 0,
+    foundryCompletions: 0,
   };
 }
 
@@ -389,7 +404,7 @@ export interface BoardPicture {
  * exposed to the measurement host. The engine owns live admissions, displayed
  * hit resolution and simulation ticks; the host owns OS input, capture and
  * clock correlation. */
-export function measuredBoard() {
+export function measuredBoard(fork: RapierFork) {
   const counts = work();
   const rows = sources();
   check(
@@ -402,17 +417,18 @@ export function measuredBoard() {
     unit: "simulation ms",
     value: 10,
   });
+  // [LAW:one-source-of-truth] The moving print is driven by the same admitted
+  // Rapier board as the public Foundry. Its fitted text and print inventory
+  // remain independently authored, so V12's workload is still measured.
+  let foundry = createFoundryBoard(fork);
   const moving = Symbol("supplied print movement");
   let physicalSteps = 0,
     drawCalls = 0,
-    currentPos = 0,
-    currentDirection = 1,
-    pendingFlip = false,
-    pendingImpulse = 0;
+    currentPos = 20;
   // [LAW:one-source-of-truth] Each accepted simulation tick commits an
   // immutable scalar pose. Queued inputs/interrupts affect only future ticks
   // and never mutate already-committed history or leak before eligibility.
-  const committedPoses = new Map<number, number>([[0, 0]]);
+  const committedPoses = new Map<number, number>([[0, currentPos]]);
   function poseAt(tick: number): number {
     return committedPoses.get(tick) ?? currentPos;
   }
@@ -421,21 +437,14 @@ export function measuredBoard() {
     world.trace([], (entry) => {
       if (entry.cause.kind === "interval" && entry.evaluated.length) {
         physicalSteps++;
-        if (pendingFlip) {
-          currentDirection = -currentDirection;
-          pendingFlip = false;
-        }
-        const delta = 8 + pendingImpulse * 5;
-        pendingImpulse = 0;
-        let next = currentPos + currentDirection * delta;
-        if (next > 40) {
-          next = 80 - next;
-          currentDirection = -1;
-        } else if (next < 0) {
-          next = -next;
-          currentDirection = 1;
-        }
-        currentPos = Math.max(0, Math.min(40, next));
+        const before = foundry.read().nativeSteps;
+        const step = foundry.advance(1);
+        check(step.accepted, "Foundry physics step");
+        const physical = foundry.read();
+        counts.foundrySteps += physical.nativeSteps - before;
+        // A material marker on the moving carrier drives the printed plates.
+        const carrier = physical.carriers[0]!;
+        currentPos = 20 + 20 * Math.sin(carrier.angle * 12 + (carrier.x + 1.215));
         const tick = world.time.tick.value;
         committedPoses.set(tick, currentPos);
         if (committedPoses.size > 512)
@@ -540,8 +549,17 @@ export function measuredBoard() {
     scene = 0;
   const submitted = new Map<
     number,
-    { board: Refitted<BoardInk>; scroll: number }
+    {
+      board: Refitted<BoardInk>;
+      scroll: number;
+      tickets: readonly [symbol, symbol];
+    }
   >();
+  let completedScene = 0;
+  function discard(ticket: readonly [symbol, symbol]) {
+    foundry.discardPicture("overview", ticket[0]);
+    foundry.discardPicture("detail", ticket[1]);
+  }
   // [LAW:one-source-of-truth] Pointer hits resolve only against a completed
   // picture reported by the display boundary. Keyboard actions stay live
   // through the world's admitted commands without a picture.
@@ -570,6 +588,12 @@ export function measuredBoard() {
     rows[0] = next;
     layouts.set(next.source, { source: next, layout: fit(next, counts) });
     board = refit(board, rows, layouts);
+    const carrier = foundry.read().carriers[0]!;
+    foundry.refitRowLabel(
+      carrier.routeId,
+      carrier.label.includes("•") ? "North" : "North • revised",
+    );
+    counts.foundryRefits++;
   }
 
   function at(x: number, y: number): symbol | undefined {
@@ -595,8 +619,18 @@ export function measuredBoard() {
   }
 
   function queuePhysical() {
-    pendingImpulse++;
+    const carrier = foundry.read().carriers[0]!;
+    check(foundry.strikeCarrier(carrier.routeId, 0.75, 0.2).accepted, "Foundry impulse");
     return world.time.tick.value + 1;
+  }
+
+  function dispatchCarrier() {
+    const target = foundry.read().carriers.find((c) => c.status === "waiting");
+    if (!target) return false;
+    const outcome = foundry.dispatchAccessible(target.routeId);
+    check(outcome?.kind === "completed", "Foundry dispatch");
+    counts.foundryDispatches++;
+    return true;
   }
 
   return {
@@ -604,8 +638,22 @@ export function measuredBoard() {
     height: SURFACE_HEIGHT,
     complete(presentedScene: number) {
       live();
+      if (presentedScene <= completedScene) return;
       const snapshot = submitted.get(presentedScene);
-      if (snapshot) displayed = snapshot;
+      if (snapshot) {
+        const overview = foundry.completePicture("overview", snapshot.tickets[0]);
+        const detail = foundry.completePicture("detail", snapshot.tickets[1]);
+        if (overview && detail) {
+          counts.foundryCompletions += 2;
+          displayed = snapshot;
+          completedScene = presentedScene;
+          for (const [id, pending] of submitted) {
+            if (id > presentedScene) continue;
+            if (id !== presentedScene) discard(pending.tickets);
+            submitted.delete(id);
+          }
+        }
+      }
     },
     rest() {
       live();
@@ -613,7 +661,7 @@ export function measuredBoard() {
       revision++;
     },
     work() {
-      return { physicalSteps, drawCalls };
+      return { physicalSteps, drawCalls, ...counts };
     },
     advance(elapsed: number): BoardAdvance {
       live();
@@ -673,7 +721,7 @@ export function measuredBoard() {
         if (!target) return { accepted: false };
         const outcome = activate(world, target, "pointer", () => undefined);
         if (outcome.kind !== "completed") return { accepted: false };
-        pendingFlip = !pendingFlip;
+        dispatchCarrier();
         ackCount++;
         revision++;
         const physicalTick = active ? queuePhysical() : undefined;
@@ -687,7 +735,7 @@ export function measuredBoard() {
       const outcome = host.key("Enter", [target]);
       if (outcome?.kind !== "completed") return { accepted: false };
       if (!active) setActive(true);
-      pendingFlip = !pendingFlip;
+      dispatchCarrier();
       ackCount++;
       revision++;
       return { accepted: true, external: true };
@@ -699,26 +747,57 @@ export function measuredBoard() {
     },
     reopen() {
       live();
+      foundry.replaceOutput("overview");
+      foundry.replaceOutput("detail");
+      submitted.clear();
+      counts.foundryReopens++;
+      displayed = undefined;
+      previous = "";
       scroll = 0;
       scrollEdge = "none";
       revision++;
     },
     resize() {
       live();
+      const px = (value: number) => ({ unit: "px" as const, value });
+      foundry.resize("overview", {
+        width: px(760 + (counts.foundryResizes % 2) * 40),
+        height: px(420),
+        focalLength: px(560),
+      });
+      foundry.resize("detail", {
+        width: px(320 + (counts.foundryResizes % 2) * 20),
+        height: px(240),
+        focalLength: px(720),
+      });
+      counts.foundryResizes++;
       refitLabel();
       revision++;
     },
-    dispatch() {
+    start() {
       live();
       setActive(true);
       revision++;
     },
-    interrupt() {
-      // [LAW:dataflow-not-control-flow] Interrupting a live transition queues
-      // a direction reversal for the next simulation interval without stalling
-      // or retroactively mutating committed history.
+    dispatch() {
       live();
-      pendingFlip = !pendingFlip;
+      if (!dispatchCarrier()) {
+        // A new departure board begins after all carriers have left the tray.
+        foundry.dispose();
+        submitted.clear();
+        foundry = createFoundryBoard(fork);
+        check(dispatchCarrier(), "new Foundry board dispatch");
+        displayed = undefined;
+        previous = "";
+      }
+      setActive(true);
+      revision++;
+    },
+    interrupt() {
+      // [LAW:dataflow-not-control-flow] Interrupt the live carrier through an
+      // admitted impulse, which takes effect at the next accepted tick.
+      live();
+      queuePhysical();
       revision++;
     },
     draw(simulationMs: number): BoardPicture {
@@ -841,9 +920,19 @@ export function measuredBoard() {
         previous = fingerprint;
         scene++;
       }
-      submitted.set(scene, { board, scroll });
-      if (submitted.size > 512)
-        submitted.delete(submitted.keys().next().value!);
+      if (scene > completedScene && !submitted.has(scene)) {
+        const tickets = [
+          foundry.submitPicture("overview", false),
+          foundry.submitPicture("detail", false),
+        ] as const;
+        counts.foundrySubmissions += 2;
+        submitted.set(scene, { board, scroll, tickets });
+      }
+      if (submitted.size > 512) {
+        const oldest = submitted.keys().next().value!;
+        discard(submitted.get(oldest)!.tickets);
+        submitted.delete(oldest);
+      }
       return {
         pixels: output,
         scene,
@@ -858,6 +947,7 @@ export function measuredBoard() {
       disposed = true;
       cache.dispose();
       prints.dispose();
+      foundry.dispose();
       world.dispose();
     },
   };
@@ -866,9 +956,9 @@ export function measuredBoard() {
 /** Headless verification of the measured board through installed exports:
  * cold keyboard before first picture, pointer requiring completed display,
  * slow-motion eligibility vs immediate feedback, 1-hour rest and wake. */
-export function verifyMeasuredBoard() {
-  const board = measuredBoard();
-  board.dispatch();
+export function verifyMeasuredBoard(fork: RapierFork) {
+  const board = measuredBoard(fork);
+  board.start();
   // Before any picture completes, keyboard and wheel work while pointer lacks a target.
   check(board.input("key", 0, 0).accepted, "cold keyboard before first picture");
   check(!board.input("press", 0.5, 0.5).accepted, "cold pointer without picture must refuse");
@@ -923,6 +1013,24 @@ export function verifyMeasuredBoard() {
   board.advance(10);
   const after = board.work();
   check(after.physicalSteps > quiet.physicalSteps, "wake resumed physical stepping");
+  const beforeLifecycle = board.work();
+  const outstanding = board.draw(board.advance(0).simulationMs);
+  board.reopen();
+  board.complete(outstanding.scene);
+  check(!board.input("press", 0.5, 0.5).accepted, "retired output cannot restore pointer hits");
+  board.resize();
+  board.dispatch();
+  const lifecycle = board.work();
+  check(
+    lifecycle.foundrySteps > 0 &&
+      lifecycle.foundryDispatches > 0 &&
+      lifecycle.foundryRefits > beforeLifecycle.foundryRefits &&
+      lifecycle.foundryResizes > beforeLifecycle.foundryResizes &&
+      lifecycle.foundryReopens > beforeLifecycle.foundryReopens &&
+      lifecycle.foundrySubmissions > 0 &&
+      lifecycle.foundryCompletions > 0,
+    "real Foundry lifecycle work",
+  );
 
   // Paired no-input attribution, pre-eligibility isolation, and immutable
   // committed-tick history controls (reproducing reviewer probes 1-4).
@@ -938,10 +1046,10 @@ export function verifyMeasuredBoard() {
     }
     return { above, below };
   }
-  const pairedA = measuredBoard(),
-    pairedB = measuredBoard();
-  pairedA.dispatch();
-  pairedB.dispatch();
+  const pairedA = measuredBoard(fork),
+    pairedB = measuredBoard(fork);
+  pairedA.start();
+  pairedB.start();
   pairedA.advance(40);
   pairedB.advance(40);
   pairedA.rate(0.045);
@@ -1054,5 +1162,6 @@ export function verifyMeasuredBoard() {
     slowTick: due.tick,
     quietSteps: quiet.physicalSteps - before.physicalSteps,
     wakeSteps: after.physicalSteps - quiet.physicalSteps,
+    foundry: lifecycle,
   };
 }

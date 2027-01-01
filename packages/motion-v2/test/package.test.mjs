@@ -75,6 +75,21 @@ test("a clean consumer can load the package and use its public types", (t) => {
   writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
   const core = install(cwd, ".");
   assert.ok(!core.some(({ name }) => name === "@promptctl/rapier2d-compat"));
+  // [LAW:one-way-deps] Only the independent application selects a solver.
+  const fork = new URL(
+    "../",
+    import.meta.resolve("@promptctl/rapier2d-compat"),
+  );
+  const tree = install(cwd, fileURLToPath(fork));
+  const release = tree.find(
+    ({ name }) => name === "@promptctl/rapier2d-compat",
+  );
+  assert.equal(
+    release?.version,
+    JSON.parse(readFileSync("package.json", "utf8")).devDependencies[
+      "@promptctl/rapier2d-compat"
+    ],
+  );
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
   // An extension may resolve its own copy while sharing the host's live references.
@@ -227,6 +242,7 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
     "example/raster-font.ts",
     "example/action-keyboard.ts",
     "example/measured-board-host.ts",
+    "example/measured-board.ts",
   ];
   run(
     cwd,
@@ -248,10 +264,13 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   );
   run(
     cwd,
-    browser.filter((file) => file !== "example/terminal-browser.ts"),
+    browser.filter((file) => file !== "example/terminal-browser.ts" && !file.startsWith("example/measured-board")),
     "ES2022,DOM",
   );
   run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
+  // The installed application imports the solver and has a private build.
+  // Public consumer declarations above remain checked independently.
+  run(cwd, ["example/measured-board.ts", "example/measured-board-host.ts"], "ES2022,ESNext.Disposable,DOM", false);
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
@@ -262,7 +281,8 @@ import "./example/recycled-queue.js";
 import "./example/presented-ink.js";
 import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
 import { verifyMeasuredBoard } from "./example/measured-board.js";
-console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates(), measuredBoard: verifyMeasuredBoard() }));
+import { loadRapier } from "@promptctl/candymotion/rapier";
+console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates(), measuredBoard: verifyMeasuredBoard(await loadRapier()) }));
 import "./example/terminal-cells.js";
 import "./example/refit.js";
 import "./example/displayed-input.js";
@@ -309,21 +329,6 @@ assert.throws(() => motion.sampleField(localSource, origin, {
 `,
   });
 
-  // [LAW:one-way-deps] Only the independent application selects a solver.
-  const fork = new URL(
-    "../",
-    import.meta.resolve("@promptctl/rapier2d-compat"),
-  );
-  const tree = install(cwd, fileURLToPath(fork));
-  const release = tree.find(
-    ({ name }) => name === "@promptctl/rapier2d-compat",
-  );
-  assert.equal(
-    release?.version,
-    JSON.parse(readFileSync("package.json", "utf8")).devDependencies[
-      "@promptctl/rapier2d-compat"
-    ],
-  );
   // The fork coalesces instantiation itself but decodes bytes on every init.
   execFileSync(process.execPath, ["--expose-gc", "--input-type=module"], {
     cwd,
@@ -558,7 +563,7 @@ try {
     },
     {
       folder: "installed-surfaces",
-      files: ["foundry.test.mjs"],
+      files: ["foundry.test.mjs", "browser.test.mjs"],
       evidenceFiles: ["foundry-verification.json"],
     },
   ];
@@ -593,12 +598,12 @@ try {
   }
 });
 
-function run(cwd, files, lib) {
+function run(cwd, files, lib, declaration = true) {
   execFileSync(
     "tsc",
     [
       "--strict",
-      "--declaration",
+      ...(declaration ? ["--declaration"] : []),
       "--module",
       "NodeNext",
       "--target",

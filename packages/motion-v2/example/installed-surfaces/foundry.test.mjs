@@ -588,6 +588,7 @@ test("§14.3 exact 22.5 ms across zero/one/two/irregular views × 1×/.045×/swi
         let vetoActive = true;
         const board = createFoundryBoard(fork, {
           variant,
+          recordReceipts: true,
           refuseOnTick: (tick) => vetoActive && tick === 2,
         });
         try {
@@ -656,6 +657,7 @@ test("§14.3 exact 22.5 ms across zero/one/two/irregular views × 1×/.045×/swi
 
           const sig = physicalSignature(board.read());
           const receipts = board.receipts();
+          assert.ok(receipts.length > 0, "verification must record accepted intervals");
           if (!baseline) {
             baseline = { sig, receipts };
           } else {

@@ -1,4 +1,5 @@
 import {
+  displayDevice,
   presenter,
   type Quantity,
 } from "@promptctl/candymotion";
@@ -11,6 +12,8 @@ import {
   type FoundryScene,
 } from "./board.js";
 import { liveFoundry } from "./live.js";
+import { routeControls } from "./route-controls.js";
+import { bindCanvasPointers, displayedPoint, pointerChoices } from "./canvas-input.js";
 
 const px = (value: number): Quantity<"px"> => ({ unit: "px", value });
 
@@ -225,11 +228,10 @@ function drawScene(
   board: ReturnType<typeof createFoundryBoard>,
   scene: FoundryScene,
   highlightAlpha: number,
+  pic: ReturnType<ReturnType<typeof createFoundryBoard>["capturePicture"]>,
 ) {
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const pic = board.pictureOf(camera);
-  if (!pic) return;
+  if (!ctx) throw Error("Canvas output is unavailable");
 
   const w = canvas.width;
   const h = canvas.height;
@@ -456,34 +458,93 @@ async function mount(doc: Document) {
       camera,
       { width: px(w), height: px(h), focalLength: px(focal) },
       { x: rect.left, y: rect.top, scale: dpr },
+      undefined,
+      false,
     );
     return true;
   }
 
-  // Independent presenter per camera (V12 coalescing, one submission per painted frame).
+  // [LAW:one-source-of-truth] Both canvases share the device lifetime and the
+  // board's actual output trackers. Only a successful paint completes a picture.
+  let loseDevice: ((cause: unknown) => void) | undefined;
+  const device = displayDevice(({ lose }) => {
+    loseDevice = lose;
+    return undefined;
+  }, (error) => console.error("Foundry display cleanup failed", error));
+  const openOutput = (camera: CameraName) =>
+    device.open(() => transport.board.replaceOutput(camera), () => undefined);
+  type Output = Awaited<ReturnType<typeof openOutput>>;
+  let outputs: Partial<Record<CameraName, Output>> = {};
+  let outputEpoch = 0;
+  const lostCanvases = new Set<CameraName>();
+
+  function closeOutputs() {
+    outputEpoch++;
+    outputs.overview?.dispose();
+    outputs.detail?.dispose();
+    outputs = {};
+  }
+  async function openOutputs() {
+    const epoch = ++outputEpoch;
+    const [overview, detail] = await Promise.all([openOutput("overview"), openOutput("detail")]);
+    if (epoch !== outputEpoch || lostCanvases.size) {
+      overview.dispose();
+      detail.dispose();
+      return;
+    }
+    outputs = { overview, detail };
+    overviewPresenter.request(transport.read());
+    detailPresenter.request(transport.read());
+  }
+  function render(camera: CameraName, canvas: HTMLCanvasElement) {
+    const output = outputs[camera];
+    if (!output) return;
+    syncCanvasSize(canvas, camera);
+    // A scheduled frame can outlive the scene that requested it. Capture the
+    // scene and its hit picture together at the moment of painting.
+    const scene = transport.read();
+    const picture = transport.board.capturePicture(camera);
+    const fade = transport.board.highlightOpacity(
+      Math.max(0, win.performance.now() - highlightStartedAt), 450,
+    );
+    void output.present(() => ({
+      picture,
+      submit(report) {
+        drawScene(canvas, camera, transport.board, scene, fade.opacity, picture);
+        report.displayed();
+        return { lastUse: undefined };
+      },
+    })).catch((error) => {
+      console.error("Foundry paint failed", error);
+      loseDevice?.(error);
+      closeOutputs();
+    });
+  }
+
   const scheduleFrame = (draw: () => void) => {
     const id = win.requestAnimationFrame(draw);
     return () => win.cancelAnimationFrame(id);
   };
-  const overviewPresenter = presenter<FoundryScene>(scheduleFrame, (scene) => {
-    if (!syncCanvasSize(overviewCanvas, "overview")) {
-      transport.board.submitPicture("overview", true);
-    }
-    const fade = transport.board.highlightOpacity(
-      Math.max(0, win.performance.now() - highlightStartedAt),
-      450,
-    );
-    drawScene(overviewCanvas, "overview", transport.board, scene, fade.opacity);
-  });
-  const detailPresenter = presenter<FoundryScene>(scheduleFrame, (scene) => {
-    if (!syncCanvasSize(detailCanvas, "detail")) {
-      transport.board.submitPicture("detail", true);
-    }
-    const fade = transport.board.highlightOpacity(
-      Math.max(0, win.performance.now() - highlightStartedAt),
-      450,
-    );
-    drawScene(detailCanvas, "detail", transport.board, scene, fade.opacity);
+  const overviewPresenter = presenter<FoundryScene>(scheduleFrame, () =>
+    render("overview", overviewCanvas));
+  const detailPresenter = presenter<FoundryScene>(scheduleFrame, () =>
+    render("detail", detailCanvas));
+
+  for (const [camera, canvas] of [["overview", overviewCanvas], ["detail", detailCanvas]] as const) {
+    canvas.addEventListener("contextlost", () => {
+      lostCanvases.add(camera);
+      loseDevice?.(Error("Canvas context lost"));
+      closeOutputs();
+    });
+    canvas.addEventListener("contextrestored", () => {
+      lostCanvases.delete(camera);
+      if (!lostCanvases.size) void openOutputs().catch(console.error);
+    });
+  }
+
+  const updateRoutes = routeControls(queueList, (routeId) => {
+    highlightStartedAt = win.performance.now();
+    transport.sync(() => { transport.board.selectRoute(routeId); });
   });
 
   function renderControls(scene: FoundryScene) {
@@ -513,34 +574,7 @@ async function mount(doc: Document) {
         : `Ready on ${selected.badge} · ${selected.destination}. Catch another swinging label or press Dispatch.`;
     }
 
-    // Rebuild accessible route queue buttons cleanly synced with CandyMotion actionHost state.
-    queueList.replaceChildren(
-      ...scene.carriers.map((carrier) => {
-        const btn = doc.createElement("button");
-        btn.type = "button";
-        btn.className = "route-chip";
-        btn.dataset.routeId = carrier.routeId;
-        btn.disabled = carrier.status !== "waiting";
-        btn.setAttribute("aria-pressed", String(carrier.selected));
-        if (carrier.selected) btn.classList.add("selected");
-        if (carrier.status === "dispatched") btn.classList.add("dispatched");
-        const swatch = doc.createElement("span");
-        swatch.className = "swatch";
-        swatch.style.background = toCssRgb(carrier.colourSrgb);
-        const label = doc.createElement("span");
-        label.textContent = `${carrier.badge} · ${carrier.destination}`;
-        const bay = doc.createElement("small");
-        bay.textContent = carrier.status === "dispatched" ? "Sent" : carrier.bay;
-        btn.append(swatch, label, bay);
-        btn.onclick = () => {
-          highlightStartedAt = win.performance.now();
-          transport.sync(() => {
-            transport.board.selectRoute(carrier.routeId);
-          });
-        };
-        return btn;
-      }),
-    );
+    updateRoutes(scene.carriers);
 
     // Update receiving tray ledger.
     trayEmpty.hidden = scene.ledger.length > 0;
@@ -555,35 +589,35 @@ async function mount(doc: Document) {
   }
 
   function bindCanvasInput(canvas: HTMLCanvasElement, camera: CameraName) {
-    let selectedBeforeDown: string | undefined;
-    canvas.addEventListener("pointerdown", (event) => {
-      // [LAW:one-source-of-truth] Resolve pointer hits strictly against the
-      // completed picture currently displayed on this canvas, never a fresh submission.
-      selectedBeforeDown = lastScene.selectedRouteId;
-      highlightStartedAt = win.performance.now();
-      transport.sync(() => {
-        const hit = transport.board.pointerDown(camera, event.pointerId, {
-          x: event.clientX,
-          y: event.clientY,
+    const choices = pointerChoices();
+    bindCanvasPointers(canvas, {
+      down(event) {
+        const picture = transport.board.pictureOf(camera);
+        const point = picture && displayedPoint(canvas, picture.mapping, {
+          x: event.clientX, y: event.clientY,
         });
-        if (hit.kind === "surface") {
-          canvas.setPointerCapture?.(event.pointerId);
-        }
-      });
-    });
-    canvas.addEventListener("pointerup", (event) => {
-      transport.sync(() => {
-        const currentSelected = transport.board.read().selectedRouteId;
-        const dispatchNow =
-          currentSelected !== undefined &&
-          selectedBeforeDown === currentSelected;
-        transport.board.pointerUp(camera, event.pointerId, dispatchNow);
-      });
-    });
-    canvas.addEventListener("pointercancel", (event) => {
-      transport.sync(() => {
-        transport.board.pointerCancel(camera, event.pointerId);
-      });
+        if (!point) return false;
+        const selected = lastScene.selectedRouteId;
+        highlightStartedAt = win.performance.now();
+        let captured = false;
+        transport.sync(() => {
+          const hit = transport.board.pointerDown(camera, event.pointerId, point);
+          if (hit.kind === "surface") {
+            choices.begin(event.pointerId, hit.routeId, selected);
+            captured = true;
+          }
+        });
+        return captured;
+      },
+      up(event) {
+        const dispatch = choices.end(event.pointerId);
+        if (dispatch === undefined) return;
+        transport.sync(() => { transport.board.pointerUp(camera, event.pointerId, dispatch); });
+      },
+      cancel(event) {
+        if (!choices.cancel(event.pointerId)) return;
+        transport.sync(() => { transport.board.pointerCancel(camera, event.pointerId); });
+      },
     });
   }
 
@@ -623,11 +657,13 @@ async function mount(doc: Document) {
 
   resetBtn.onclick = () => {
     stopObserve?.();
+    closeOutputs();
     transport.dispose();
     lastCanvasSize.clear();
     highlightStartedAt = win.performance.now();
     transport = openBoard();
     bindTransport();
+    if (!lostCanvases.size) void openOutputs().catch(console.error);
   };
 
   // Global keyboard shortcuts when focus is on the board stage (ArrowLeft/Right/Enter/Space).
@@ -660,6 +696,7 @@ async function mount(doc: Document) {
   win.addEventListener("pagehide", (event) => {
     if (event.persisted) return;
     ro.disconnect();
+    closeOutputs();
     overviewPresenter.dispose();
     detailPresenter.dispose();
     stopObserve?.();
@@ -667,6 +704,7 @@ async function mount(doc: Document) {
   });
 
   bindTransport();
+  await openOutputs();
   controls.disabled = false;
 }
 
