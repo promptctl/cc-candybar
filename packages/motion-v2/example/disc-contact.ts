@@ -138,6 +138,142 @@ function impulses(
     .map((t) => t.amount as DiscImpulse);
 }
 for (const paired of [false, true]) {
+  // Balanced impulses must leave exact rest, without suppressing a real
+  // independent drift elsewhere in the same population.
+  for (const [outer, centre] of [
+    [1, 3],
+    [3, 3],
+  ] as const)
+    for (const driven of [false, true])
+      for (const tiny of [false, true]) {
+        const s = setup(paired, 125, 0.125, 0, centre, outer);
+        const centerPort = s.a,
+          outerPort = s.b;
+        const middle = launch(1, 0);
+        const outside = [
+          launch(2, driven ? -0.25 : -0.4375, 0, driven ? 0 : 3),
+          launch(3, driven ? 0.25 : 0.4375, 0, driven ? 0 : -3),
+        ];
+        if (paired) {
+          result(
+            s.w.edit((d) => {
+              d.set(centerPort[0], { kind: "emit", grains: [middle] });
+              d.set(outerPort[0], { kind: "emit", grains: outside });
+            }),
+          );
+        } else {
+          result(
+            s.w.set(centerPort[0], {
+              kind: "emit",
+              grains: [middle, ...outside],
+            }),
+          );
+        }
+        if (tiny)
+          result(
+            s.w.set(outerPort[0], {
+              kind: "emit",
+              grains: [launch(4, 10, 0, 2 ** -60)],
+            }),
+          );
+        if (driven) {
+          const frame = result(s.w.read(outerPort[0]));
+          result(
+            s.w.edit((d) => {
+              for (const [number, ax] of [
+                [2, 3],
+                [3, -3],
+              ] as const)
+                d.submit(
+                  outerPort[2],
+                  "drive",
+                  { id: frame.member(number)!, value: acceleration(ax, 0) },
+                  captureGrainAcceleration,
+                );
+            }),
+          );
+        }
+        const hit = s.w.time.advance(1);
+        result(hit);
+        const payments = impulses(hit, driven ? "support" : "impact");
+        check(payments.length === 2, "balanced contact payments");
+        for (const p of payments)
+          near(
+            Math.hypot(p.x, p.y),
+            driven ? outer * 3 * 0.125 : outer * 3,
+            "balanced payment",
+          );
+        for (const [port, n] of [
+          [centerPort, 1],
+          [outerPort, 2],
+          [outerPort, 3],
+        ] as const) {
+          const f = result(s.w.read(port[0]));
+          check(f.velocity(f.member(n)!)?.xPerSecond === 0, "balanced rest");
+        }
+        check(
+          !!s.w.time.wake === tiny,
+          "only independent drift keeps the world awake",
+        );
+        if (tiny) {
+          const f = result(s.w.read(outerPort[0]));
+          check(
+            f.velocity(f.member(4)!)?.xPerSecond === 2 ** -60,
+            "tiny drift survives",
+          );
+        }
+        const coast = s.w.time.advance(4);
+        result(coast);
+        check(
+          !impulses(coast, "impact").length &&
+            !impulses(coast, "support").length,
+          "no residual payments",
+        );
+        check(!!s.w.time.wake === tiny, "rest stays asleep");
+        result(s.w.dispose());
+      }
+  // An inelastic symmetric impact can leave every velocity at zero.
+  for (const reverse of [false, true]) {
+    const s = setup(paired, 125, 0.125, 0);
+    const ports = paired
+      ? reverse
+        ? [s.b, s.a, s.b]
+        : [s.a, s.b, s.a]
+      : [s.a, s.a, s.a];
+    const numbers = paired ? [1, 1, 2] : reverse ? [3, 2, 1] : [1, 2, 3];
+    const batches = new Map<(typeof s.a)[0], Launch[]>();
+    for (let i = 0; i < 3; i++) {
+      const state = ports[i]![0],
+        grains = batches.get(state) ?? [];
+      grains.push(launch(numbers[i]!, (i - 1) * 0.375, 0, (1 - i) * 2));
+      batches.set(state, grains);
+    }
+    result(
+      s.w.edit((d) => {
+        for (const [state, grains] of batches)
+          d.set(state, { kind: "emit", grains });
+      }),
+    );
+    const hit = s.w.time.advance(1);
+    result(hit);
+    const payments = impulses(hit, "impact");
+    check(payments.length === 2, "two symmetric impulses");
+    for (const p of payments)
+      near(Math.hypot(p.x, p.y), 2, "symmetric impulse");
+    for (let i = 0; i < 3; i++)
+      particle(
+        result(s.w.read(ports[i]![0])),
+        numbers[i]!,
+        (i - 1) * 0.25,
+        0,
+        0,
+        0,
+      );
+    const coast = s.w.time.advance(1);
+    result(coast);
+    check(!impulses(coast, "impact").length, "no second symmetric impulse");
+    result(s.w.dispose());
+  }
   // A common perpendicular translation or velocity cannot change encounter
   // time or suppress a small, representable normal impulse.
   for (const y of [0, 2 ** 20])
@@ -492,6 +628,50 @@ for (const reverse of [false, true]) {
   result(setDiscContact(s.w, s.a, s.b, s.options));
   result(s.w.dispose());
 }
+{
+  // Stopping and reinstalling local contact retains only the witnessed
+  // positions, even when the rounded distance is slightly below the radius.
+  const w = createTimedWorld(Symbol(), ms(100));
+  const f = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: kg(1) })),
+  );
+  const installed = result(discs(w, f, contact(0.1, 0)));
+  result(
+    w.set(f[0], {
+      kind: "emit",
+      grains: [launch(1, 0, 0, 200), launch(2, 0.5)],
+    }),
+  );
+  result(w.time.advance(1));
+  result(installed.stop());
+  const again = result(discs(w, f, contact(0.1, 0)));
+  check(!installed.stop().accepted, "old stop cannot remove the new policy");
+  result(again.stop());
+  result(w.dispose());
+}
+for (const base of [0, 2 ** 20])
+  for (const move of ["left", "right"] as const)
+    for (const reverse of [false, true]) {
+      const s = setup(true, 125, 0.125, 0);
+      add(s, launch(s.an, base, 0, 2), launch(s.bn, base + 0.5, 0, -2));
+      result(s.w.time.advance(1));
+      result(setDiscContact(s.w, s.a, s.b, undefined));
+      const [first, second] = reverse ? [s.b, s.a] : [s.a, s.b];
+      result(setDiscContact(s.w, first, second, s.options));
+      result(setDiscContact(s.w, first, second, undefined));
+      pay(
+        s,
+        move === "left" ? "a" : "b",
+        (move === "left" ? 1 : -1) * 2 ** -22,
+        0,
+      );
+      result(s.w.time.advance(1));
+      check(
+        !setDiscContact(s.w, first, second, s.options).accepted,
+        "moved overlap cannot reuse witness",
+      );
+      result(s.w.dispose());
+    }
 {
   const w = createTimedWorld(Symbol(), ms(100));
   const flight = result(

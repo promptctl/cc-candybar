@@ -45,7 +45,9 @@ export interface DiscBody {
   readonly ax: number;
   readonly ay: number;
 }
-export type Witnesses = ReadonlyArray<readonly [GrainId, GrainId, number]>;
+export type Witnesses = ReadonlyArray<
+  readonly [GrainId, GrainId, number, number, number, number, number]
+>;
 // A burst can request many grains at one site. The grid bounds each query
 // to the neighbouring cells, and a blocked batch needs no ordinal loop.
 export function discSites(diameter: number) {
@@ -217,8 +219,9 @@ function arrivalError(a: DiscBody, b: DiscBody, t: number, diameter: number) {
   if (error > diameter * 1e-6) throw RangeError("unresolvable disc spacing");
   return error;
 }
-function witnessIndex(witnesses: Witnesses) {
+function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
   const index = new Map<GrainId, Map<GrainId, number>>();
+  const positions = new Map(bodies.map((b) => [b.id, b]));
   let padding = 0;
   function add(a: GrainId, b: GrainId, error: number) {
     if (!index.has(a)) index.set(a, new Map());
@@ -228,7 +231,17 @@ function witnessIndex(witnesses: Witnesses) {
     index.get(b)!.set(a, bound);
     padding = Math.max(padding, bound);
   }
-  for (const [a, b, error] of witnesses) add(a, b, error);
+  for (const [a, b, error, ax, ay, bx, by] of witnesses) {
+    const first = positions.get(a),
+      second = positions.get(b);
+    if (
+      first?.x === ax &&
+      first.y === ay &&
+      second?.x === bx &&
+      second.y === by
+    )
+      add(a, b, error);
+  }
   return {
     get: (a: DiscBody, b: DiscBody) => index.get(a.id)?.get(b.id),
     get padding() {
@@ -258,7 +271,7 @@ export function validateDiscs(
   witnesses: Witnesses = [],
   work?: DiscWork,
 ) {
-  const known = witnessIndex(witnesses);
+  const known = witnessIndex(witnesses, bodies);
   candidates(
     bodies,
     0,
@@ -520,6 +533,49 @@ function speedTolerance(c: Contact) {
 function closingSpeed(c: Contact) {
   return normal(c, velocityVector) < -speedTolerance(c);
 }
+// Reconstruct each value once from its original value and the net contact
+// impulse. Only cancellation of actual corrections can erase a residual;
+// a small independent velocity with no correction is preserved.
+function corrected(
+  contacts: readonly Contact[],
+  input: ReadonlyMap<DiscBody, { x: number; y: number }>,
+  impulses: readonly number[],
+) {
+  const sums = new Map<
+    DiscBody,
+    { x: number; y: number; ax: number; ay: number }
+  >();
+  for (const [i, c] of contacts.entries()) {
+    const x = c.nx * impulses[i]!,
+      y = c.ny * impulses[i]!;
+    for (const [body, sign] of [
+      [c.a, -1],
+      [c.b, 1],
+    ] as const) {
+      const sum = sums.get(body) ?? { x: 0, y: 0, ax: 0, ay: 0 };
+      sum.x += sign * x;
+      sum.y += sign * y;
+      sum.ax += Math.abs(x);
+      sum.ay += Math.abs(y);
+      sums.set(body, sum);
+    }
+  }
+  const result = new Map(input);
+  for (const [body, sum] of sums) {
+    const prior = input.get(body)!;
+    function component(value: number, impulse: number, magnitude: number) {
+      const next = value + impulse / body.mass;
+      const error =
+        4 * Number.EPSILON * (Math.abs(value) + magnitude / body.mass);
+      return magnitude && Math.abs(next) <= error ? 0 : next;
+    }
+    result.set(body, {
+      x: component(prior.x, sum.x, sum.ax),
+      y: component(prior.y, sum.y, sum.ay),
+    });
+  }
+  return result;
+}
 // Project onto the intersection of normal half spaces in the mass metric.
 // The dual coordinates are impulses; revisiting a constraint can release an
 // earlier impulse, unlike a sequence of independent pair collisions.
@@ -562,7 +618,8 @@ function project(
       if (Math.abs(delta) * effective > 2 * Number.EPSILON * scale)
         converged = false;
     }
-    if (converged) return { values, impulses };
+    if (converged)
+      return { values: corrected(contacts, input, impulses), impulses };
   }
   throw RangeError("disc contact projection did not converge");
 }
@@ -679,14 +736,17 @@ function impact(
   );
   const final = project(closed, rebound, undefined, work);
   const payments: DiscImpulse[] = [];
+  const net: number[] = [];
   for (const [i, c] of closed.entries()) {
     const j = (1 + restitution) * compressed.impulses[i]! + final.impulses[i]!;
+    net.push(j);
     const effective = 1 / c.a.mass + 1 / c.b.mass;
     if (j > speedTolerance(c) / effective)
       payments.push(payment(c, j, "impact"));
   }
+  const resolved = corrected(closed, before, net);
   for (const b of bodies) {
-    const v = final.values.get(b)!;
+    const v = resolved.get(b)!;
     b.vx = finite(v.x);
     b.vy = finite(v.y);
   }
@@ -699,7 +759,7 @@ export function moveDiscs(
   witnesses: Witnesses = [],
 ) {
   const diameter = 2 * policy.radius,
-    known = witnessIndex(witnesses);
+    known = witnessIndex(witnesses, bodies);
   const work: DiscWork = {
     axisComparisons: 0,
     boundChecks: 0,
@@ -790,12 +850,16 @@ export function moveDiscs(
     }
     if (first === undefined) break;
   }
-  const saved: Array<readonly [GrainId, GrainId, number]> = [];
+  const saved: Array<Witnesses[number]> = [];
   for (const c of touchingSet(bodies, diameter, known, work))
     saved.push([
       c.a.id,
       c.b.id,
       known.get(c.a, c.b) ?? roundoff(c.a, c.b, diameter),
+      c.a.x,
+      c.a.y,
+      c.b.x,
+      c.b.y,
     ]);
   return { payments, witnesses: saved, work };
 }

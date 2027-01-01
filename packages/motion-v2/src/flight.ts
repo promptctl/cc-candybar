@@ -163,6 +163,7 @@ interface FlightModel {
 interface ContactState {
   readonly owner: symbol;
   readonly coupled?: true;
+  readonly released?: true;
   readonly policy?: ContactPolicy;
   readonly base: { readonly x: number; readonly y: number };
   readonly witnesses: Witnesses;
@@ -291,28 +292,25 @@ function amend<P extends symbol>(
       const current = prior.contact;
       if (
         change.action === "install"
-          ? !!current
-          : current?.owner !== change.owner
+          ? !!current && !current.released
+          : current?.owner !== change.owner || !!current.released
       )
         throw RangeError("inactive or conflicting disc contact");
       const base = current?.base ?? model.law.constantAcceleration?.();
       if (!base || model.mass === undefined)
         throw RangeError("disc contact requires a massive ballistic flight");
-      const contact =
-        change.action === "stop"
-          ? undefined
-          : Object.freeze({
-              owner: change.owner,
-              coupled: current?.coupled,
-              base,
-              policy: change.policy,
-              witnesses:
-                !change.policy ||
-                current?.witnessRadius === change.policy.radius
-                  ? (current?.witnesses ?? [])
-                  : [],
-              witnessRadius: change.policy?.radius ?? current?.witnessRadius,
-            });
+      const contact = Object.freeze({
+        owner: change.owner,
+        coupled: current?.coupled,
+        released: change.action === "stop" ? (true as const) : undefined,
+        base,
+        policy: change.policy,
+        witnesses:
+          !change.policy || current?.witnessRadius === change.policy.radius
+            ? (current?.witnesses ?? [])
+            : [],
+        witnessRadius: change.policy?.radius ?? current?.witnessRadius,
+      });
       if (contact?.policy)
         validateDiscs(
           bodiesFor(prior, undefined, undefined, 0, base),
@@ -602,9 +600,7 @@ function integrate<P extends symbol>(
           witnesses: resolved.witnesses,
           witnessRadius: contact.policy?.radius,
         })
-      : contact && !contact.policy && positions !== prior.positions
-        ? Object.freeze({ ...contact, witnesses: [] })
-        : contact;
+      : contact;
   // A one shot input can cancel a continuing interaction for this step.
   // If the result rests, wake once more when the continuing terms can move it.
   const continuing =
