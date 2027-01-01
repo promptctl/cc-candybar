@@ -681,10 +681,37 @@ test("§14.4 reattach image, highlight expiry over sleeping carriers, 360,000 qu
   const board = createFoundryBoard(fork, { variant: "text" });
   let settledTick = 0;
   try {
-    // Dispatch all 5 swinging carriers so they land in the tray and sleep.
-    for (const c of board.read().carriers) {
+    // [LAW:behavior-not-structure] Release East Pier, then Relay Gate while
+    // the queue is closing. Two ledger entries alone cannot prove either landed.
+    assert.equal(board.advance(20).accepted, true);
+    const initial = board.read().carriers;
+    assert.equal(initial.length, 5);
+    assert.ok(initial.every((c) => Math.abs(c.angle) > 0.01));
+    const [north, east, relay] = initial;
+    assert.equal(board.dispatchAccessible(east.routeId)?.kind, "completed");
+    assert.equal(board.advance(50).accepted, true);
+    assert.equal(board.selectRoute(relay.routeId), true);
+    assert.equal(board.pressKey("Enter")?.kind, "completed");
+    assert.equal(board.advance(300).accepted, true);
+    const pair = board.read();
+    assert.deepEqual(pair.ledger.map((entry) => entry.routeId), [east.routeId, relay.routeId]);
+    assert.equal(pair.selectedRouteId, north.routeId);
+    const waiting = pair.carriers.filter((c) => c.status === "waiting");
+    assert.equal(waiting.length, 3);
+    for (const [index, c] of waiting.entries()) {
+      near(c.anchorX, initial[index + 1].anchorX, 0.01);
+      assert.ok(Math.abs(c.angle) < Math.PI / 4 && Math.abs(c.spin) < 3);
+    }
+    const inTray = (c) =>
+      Math.abs(c.x) < BOARD_GEOMETRY.trayHalfW &&
+      c.y > BOARD_GEOMETRY.trayY && c.y < 0;
+    assert.ok(inTray(pair.carriers[1]) && inTray(pair.carriers[2]));
+
+    // Rapid sends must still leave five bodies on the tray floor or stacked.
+    for (const c of waiting) {
       assert.equal(board.selectRoute(c.routeId), true);
       assert.equal(board.dispatchSelected()?.kind, "completed");
+      assert.equal(board.advance(15).accepted, true);
     }
     // Step until every carrier settles and world.time.wake becomes undefined.
     let steps = 0;
@@ -695,6 +722,7 @@ test("§14.4 reattach image, highlight expiry over sleeping carriers, 360,000 qu
     const settled = board.read();
     assert.equal(board.wake, undefined, "all tray carriers must settle to sleep");
     assert.ok(settled.carriers.every((c) => c.sleeping), "all carriers sleeping");
+    assert.ok(settled.carriers.every(inTray));
     settledTick = settled.tick;
 
     // Reattach view and verify first reattached image reflects current accepted state.

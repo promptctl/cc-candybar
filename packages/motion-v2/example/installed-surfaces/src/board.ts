@@ -1,4 +1,5 @@
 import {
+  accepted,
   actionHost,
   argumentContract,
   beginRefit,
@@ -23,6 +24,7 @@ import {
   Region,
   retained,
   samplePosition,
+  skipContribution,
   straightInk,
   stripePhase,
   type ActionRef,
@@ -36,6 +38,7 @@ import {
   type Face,
   type GestureId,
   type LinearRGB,
+  type Lifetime,
   type LiveAction,
   type Picture,
   type PictureCamera,
@@ -56,6 +59,7 @@ import {
   loadRapier,
   type AssemblyFrame,
   type Body,
+  type BodyForce,
   type BodyImpulse,
 } from "@promptctl/candymotion/rapier";
 import {
@@ -225,7 +229,7 @@ interface CarrierRuntime<W extends symbol> {
   readonly pinKey: symbol;
   readonly source: symbol;
   readonly face: Face<symbol>;
-  anchorX: number;
+  readonly drive: Lifetime<W>;
   actionRef: ActionRef<W>;
   argRef: ArgumentActionRef<W, DispatchArgument>;
   handlerTag: string;
@@ -258,7 +262,7 @@ export const BOARD_GEOMETRY = Object.freeze({
   backingZ: 3.32,
   rearBayZ: 3.45,
   railY: 0.86,
-  hangY: 0.34,
+  hangY: 0.51,
   trayY: -0.82,
   trayHalfW: 1.75,
   trayWallH: 0.24,
@@ -278,6 +282,10 @@ const REAR_BAY_Z = BOARD_GEOMETRY.rearBayZ;
 const RAIL_Y = BOARD_GEOMETRY.railY;
 const HANG_Y = BOARD_GEOMETRY.hangY;
 const TRAY_Y = BOARD_GEOMETRY.trayY;
+const TROLLEY_HALF_H = 0.03;
+const RAIL_HALF_H = 0.02;
+const TROLLEY_MASS = 2;
+const SUSPENSION = RAIL_Y - HANG_Y;
 
 export const DEFAULT_TEXT_ROUTES: readonly RouteSpec[] = Object.freeze([
   {
@@ -519,8 +527,9 @@ export function createFoundryBoard(
     {
       id: railKey,
       x: 0,
-      y: RAIL_Y,
-      shape: { kind: "box", halfWidth: 1.9, halfHeight: 0.05 },
+      y: RAIL_Y - TROLLEY_HALF_H - RAIL_HALF_H,
+      shape: { kind: "box", halfWidth: 1.9, halfHeight: RAIL_HALF_H },
+      friction: 0,
       motion: { kind: "fixed" },
     },
     {
@@ -552,18 +561,37 @@ export function createFoundryBoard(
     const anchorX = slotAnchorX(index, routes.length);
     const bodyKey = Symbol(`carrier:${spec.id}`);
     const pinKey = Symbol(`pin:${spec.id}`);
+    const trolleyKey = Symbol(`trolley:${spec.id}`);
+    const halfWidth = 0.08;
+    bodies.push({
+      id: trolleyKey,
+      x: anchorX,
+      y: RAIL_Y,
+      shape: { kind: "box", halfWidth, halfHeight: TROLLEY_HALF_H },
+      friction: 0,
+      motion: {
+        kind: "dynamic",
+        density: TROLLEY_MASS / (4 * halfWidth * TROLLEY_HALF_H),
+      },
+    });
     // Gentle staggered horizontal velocity sets the route tags visibly swinging.
     const swingVx = (index % 2 === 0 ? 1 : -1) * (0.22 + index * 0.03);
     bodies.push({
       id: bodyKey,
-      x: anchorX + (index % 2 === 0 ? 0.025 : -0.025),
+      x: anchorX,
       y: HANG_Y,
       shape: { kind: "box", halfWidth: CARD_HALF_W, halfHeight: CARD_HALF_H },
       friction: 0.72,
       restitution: 0.15,
-      motion: { kind: "dynamic", density: 1.4, vx: swingVx, spin: 0 },
+      // Match the centre velocity to a stationary hinge from the first step.
+      motion: {
+        kind: "dynamic",
+        density: 1.4,
+        vx: swingVx,
+        spin: swingVx / SUSPENSION,
+      },
     });
-    return { spec, index, anchorX, bodyKey, pinKey };
+    return { spec, index, trolleyKey, bodyKey, pinKey };
   });
 
   const [rigidState, rigidActuation] = unwrap(
@@ -574,22 +602,6 @@ export function createFoundryBoard(
       }),
     ),
   );
-
-  // Pin each carrier to the overhead rail so it swings like a pendulum.
-  const initialRigid = unwrap(world.read(rigidState));
-  const railMember = initialRigid.member(railKey)!;
-  for (const item of carrierSpecs) {
-    const carrierMember = initialRigid.member(item.bodyKey)!;
-    unwrap(
-      world.set(rigidState, {
-        kind: "pin",
-        key: item.pinKey,
-        a: { frame: { local: railMember }, x: item.anchorX, y: 0 },
-        b: { frame: { local: carrierMember }, x: 0, y: CARD_HALF_H + 0.18 },
-        contacts: false,
-      }),
-    );
-  }
 
   // Admitted ledger state in the same world so dispatches and physics commit atomically.
   const initialLedger: BoardLedgerState = Object.freeze({
@@ -684,10 +696,13 @@ export function createFoundryBoard(
       throw Error(`carrier already dispatched: ${runtime.spec.id}`);
     }
     const frame = unwrap(world.read(rigidState));
-    const pin = frame.connection(runtime.pinKey);
-    if (pin) {
-      draft.set(rigidState, { kind: "release", id: pin.id });
-    }
+    const pin = frame.connection(runtime.pinKey)!;
+    draft.set(rigidState, {
+      kind: "release and remove",
+      id: pin.a.frame.local,
+      connection: pin.id,
+    });
+    draft.withdraw(runtime.drive);
     const entry: DispatchedEntry = Object.freeze({
       sequence: prev.nextSequence,
       routeId: runtime.spec.id,
@@ -813,42 +828,64 @@ export function createFoundryBoard(
       };
     });
     const res = finishRefit(pending, pending.request, items, (ink) => ink);
-    if (res.kind !== "fitted") return waiting;
+    if (res.kind !== "fitted") return;
     currentFit = res.fit;
     departedPlacements = res.departed.map((p) => ({
       identity: p.identity,
       routeId: p.ink.routeId,
     }));
     inkCache.keep(waiting.map((c) => c.source));
-    return waiting;
   }
 
-  function syncQueueRefit() {
-    const waiting = publishQueueFit();
-    // Shift remaining rail pins smoothly to close up the departure queue gap!
-    for (const c of waiting) {
-      const frame = unwrap(world.read(rigidState));
-      const railId = frame.member(railKey);
-      const bodyId = frame.member(c.bodyKey);
-      if (!railId || !bodyId) continue;
-      const targetX = slotAnchorX(c.slotIndex, Math.max(1, waiting.length));
-      c.anchorX = targetX;
-      const existingPin = frame.connection(c.pinKey);
-      if (existingPin) {
-        world.set(rigidState, { kind: "release", id: existingPin.id });
-      }
-      world.set(rigidState, {
+  const startPoseFrame = unwrap(world.read(rigidState));
+  function suspend(item: (typeof carrierSpecs)[number]) {
+    const bodyId = startPoseFrame.member(item.bodyKey)!;
+    const trolley = startPoseFrame.member(item.trolleyKey)!;
+    // [LAW:one-source-of-truth] Refitting changes the slot destination. Moving
+    // the pin there instantaneously would kick the next tag out of the tray.
+    const [drive] = unwrap(world.edit((draft) => {
+      draft.set(rigidState, {
         kind: "pin",
-        key: c.pinKey,
-        a: { frame: { local: railId }, x: targetX, y: 0 },
-        b: { frame: { local: bodyId }, x: 0, y: CARD_HALF_H + 0.18 },
+        key: item.pinKey,
+        a: { frame: { local: trolley }, x: 0, y: 0 },
+        b: { frame: { local: bodyId }, x: 0, y: SUSPENSION },
         contacts: false,
       });
-    }
+      const motor = draft.contribute(
+        rigidActuation,
+        { source: `slide:${item.spec.id}`, decide: () => "once" },
+        (force: number): BodyForce => ({
+          target: { id: trolley, accepts: "N" },
+          at: { frame: { local: trolley }, x: 0, y: 0 },
+          x: { unit: "N", value: force },
+          y: { unit: "N", value: 0 },
+        }),
+        ["support", "target"],
+        {
+          support: accepted(rigidState, (frame) => frame.get(trolley)!, Object.is),
+          target: accepted(ledgerState, ({ dispatched }) => {
+            const waiting = carrierSpecs.filter(
+              (c) => !dispatched.some((entry) => entry.routeId === c.spec.id),
+            );
+            return slotAnchorX(waiting.indexOf(item), waiting.length);
+          }),
+        },
+        (support, target) => {
+          const dx = target - support.x;
+          // Ease in below 0.5 m/s, disengage within 2 mm at rest so the rail sleeps.
+          if (Math.abs(dx) < 0.002 && Math.abs(support.vx) < 0.005)
+            return skipContribution;
+          const speed = Math.max(-0.5, Math.min(0.5, 3 * dx));
+          return TROLLEY_MASS * 8 * (speed - support.vx);
+        },
+        captureLoad,
+      );
+      return [motor] as const;
+    }));
+    return drive;
   }
 
   // Initialize carriers and install their actions.
-  const startPoseFrame = unwrap(world.read(rigidState));
   for (const item of carrierSpecs) {
     const source = Symbol(`source:${item.spec.id}`);
     const bodyId = startPoseFrame.member(item.bodyKey)!;
@@ -868,7 +905,7 @@ export function createFoundryBoard(
         representation: cardFrame,
         domain: "face" as const,
       }),
-      anchorX: item.anchorX,
+      drive: suspend(item),
       actionRef: undefined as unknown as ActionRef<WorldScope>,
       argRef: undefined as unknown as ArgumentActionRef<WorldScope, DispatchArgument>,
       handlerTag: commandProvider.defaultHandlerTag,
@@ -894,7 +931,7 @@ export function createFoundryBoard(
     carrierOrder.push(runtime);
   }
 
-  // Initial queue fit without re-pinning (pins already match initial anchors).
+  // Publish the initial layout.
   publishQueueFit();
 
   // Focus first waiting route by default.
@@ -1008,7 +1045,7 @@ export function createFoundryBoard(
       }
     }
     if (newlyDispatched) {
-      syncQueueRefit();
+      publishQueueFit();
       // Move focus/selection to the next waiting carrier if current was dispatched.
       const nextWaiting = carrierOrder.find((c) => c.status === "waiting");
       if (nextWaiting && selectedRouteId && doneIds.has(selectedRouteId)) {
@@ -1190,7 +1227,7 @@ export function createFoundryBoard(
         bodyLife: String(c.bodyKey.description ?? c.spec.id),
         placementIdentity: placementBySource.get(c.source) ?? c.source,
         slotIndex: c.slotIndex,
-        anchorX: c.anchorX,
+        anchorX: pose.x - Math.sin(pose.angle) * SUSPENSION,
         x: pose.x,
         y: pose.y,
         angle: pose.angle,
