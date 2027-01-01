@@ -556,13 +556,14 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         value: unknown,
         direction?: Flow<unknown>["direction"],
         coupled = false,
+        details?: unknown,
       ) {
         const target = recipient(plan.steps, owner);
         if (!target) throw Error("lost receiver");
         const { step: receiver, inbox } = target;
         calculated ??= new Map();
         const batch = calculated.get(receiver) ?? [];
-        const input = inbox.input(owner, value, direction);
+        const input = inbox.input(owner, value, direction, details);
         batch.push(
           coupled && direction ? jointPayment(input as Flow<unknown>) : input,
         );
@@ -575,18 +576,19 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         coupled: boolean,
       ): PreparedEvolution & { resolve?: Consequence<W> } {
         checkActive();
-        for (const offer of offers)
-          transfers.push(
-            distribute(
-              offer,
-              { kind: "computed", owner },
-              coupled
-                ? (owner, value, direction) =>
-                    deliver(owner, value, direction, true)
-                : deliver,
-              checkActive,
-            ),
+        for (const offer of offers) {
+          const receipt = distribute(
+            offer,
+            { kind: "computed", owner },
+            coupled
+              ? (owner, value, direction, details) =>
+                  deliver(owner, value, direction, true, details)
+              : (owner, value, direction, details) =>
+                  deliver(owner, value, direction, false, details),
+            checkActive,
           );
+          if (receipt) transfers.push(receipt);
+        }
         // [LAW:one-source-of-truth] The accepted consequence releases the
         // sender only if the entire interval publishes.
         const resolve: Consequence<W> | undefined = finish

@@ -99,12 +99,20 @@ export function checkEmission(
 // No new membership index is needed until someone enters or leaves.
 export function changes<P extends symbol>(prior: Population<P>) {
   let members: Members<P> | undefined, rows: GrainRows | undefined;
+  const touched = new Set<number>();
+  let finished: Population<P> | undefined;
   const writable = () => (rows ??= prior.rows.copy());
+  function touch(number: number) {
+    touched.add(number);
+    finished = undefined;
+  }
   return {
+    changed: () => touched,
     put(name: number, x: number, y: number) {
       if (!Number.isFinite(x) || !Number.isFinite(y))
         throw Error("invalid grain position");
       completed(writable().put(name, x, y));
+      touch(name);
     },
     emit(number: number, { frame, x, y }: Point<"world">, kilograms?: number) {
       checkEmission(number, frame, x, y);
@@ -112,15 +120,22 @@ export function changes<P extends symbol>(prior: Population<P>) {
         kilograms === undefined ? number : { number, kilograms },
       );
       completed(writable().put(number, x, y));
+      touch(number);
       return id;
     },
     retire(id: GrainId<P>) {
       if (!(members ?? prior.members).has(id)) throw Error("inactive grain");
       const n = grainNumber((members ??= prior.members.copy()).remove(id));
       completed(writable().remove(n));
+      touch(n);
       return n;
     },
-    finish: () => (rows ? snapshot(members ?? prior.members, rows) : prior),
+    finish() {
+      if (!rows) return prior;
+      if (finished) return finished;
+      const next = snapshot(members ?? prior.members, rows);
+      return (finished = next);
+    },
   };
 }
 
