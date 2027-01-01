@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
+      "timestamp": "2027-01-01T14:11:01.677Z",
+      "commits": [
+        {
+          "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:06:02-07:00",
+          "message": "fix(motion-v2): restore the playground canvas and measure all artwork colors (#1465)\n\n* Measure all visible color channels in Foundry captures\n\n* Document native artwork color controls\n\n* Record second Foundry capture consistency pass\n\n* Check the second cropped artwork row\n\n* fix(motion): restore the public playground canvas\n\n* Keep canvas shortcuts inactive while the playground is lost\n\n* Wait for installed browser checks to report their result\n\n* Repaint the held playground scene and check the first resumed frame"
+        }
+      ]
+    },
+    {
       "version": "pr-1468",
       "ref": "refs/pull/1468/merge",
       "sha": "8dbc82792e4f3272fbe335cfa868041831cbb8b8",
@@ -623,21 +638,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T06:51:18-07:00",
           "message": "feat(qwen): port mini-swe-agent to a live, editable browser workspace\n\nGive each Qwen starter a conversational DefaultAgent with a swappable model, browser environment and context manager. Let actions edit the whole tab and their own harness, await a user gesture or a new document, and export project files and trajectories.\n\nLit candybar-browser-motion-5qef.bco\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
-      "timestamp": "2027-01-01T13:40:27.258Z",
-      "commits": [
-        {
-          "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T13:37:03Z",
-          "message": "chore(release): set `package.json` to 1.456.1\n\n## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)\n\n### Bug Fixes\n\n* **shatter:** report Metal deadlines and active canvas dimensions ([#1467](https://github.com/promptctl/cc-candybar/issues/1467)) ([7626291](https://github.com/promptctl/cc-candybar/commit/7626291cf8ff14ef98e389ead57af47f24b2187f))\n"
         }
       ]
     },
