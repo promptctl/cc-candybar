@@ -214,6 +214,112 @@ for (const mode of ["throw", "change", "dispose"] as const) {
   if (mode !== "dispose") result(w.dispose());
 }
 
+// A get-only provider must return the requested body's usable motion at both
+// binding and request time. A bad reading must never queue work in the world.
+{
+  const fixed = { ...rotating, motion: { kind: "fixed" } } as const;
+  const { w, id, pose } = setup([fixed], 10);
+  const original = pose();
+  const frame = (value: unknown) => ({
+    get: (body: symbol) =>
+      body === id ? (value as typeof original) : undefined,
+  });
+  const [config, state] = result(
+    w.edit((d) => {
+      const config = d.install(
+        { id: Symbol("changeable pose input"), initial: frame(original) },
+        (v) => v,
+      );
+      const state = d.install(
+        { id: Symbol("changeable pose view"), initial: frame(original) },
+        (v) => v,
+      );
+      d.derive(
+        whole(state, Object.is),
+        (v: ReturnType<typeof frame>) => v,
+        [0],
+        [accepted(config, (v) => v, Object.is)],
+        (v) => v,
+      );
+      return [config, state] as const;
+    }),
+  );
+  const sparks = result(
+    emitter(
+      w,
+      result(
+        w.edit((d) =>
+          flight(
+            d,
+            Symbol("mount admission"),
+            ballistic({ frame: "world", x: zero, y: zero }),
+          ),
+        ),
+      ),
+    ),
+  );
+  const nozzle = result(mountedEmitter(w, sparks.grains, state, id));
+  const mark = { frame: { local: id }, x: 0, y: 0 };
+  const other = Symbol("other body");
+  const invalid = [
+    { ...original, id: other },
+    { frame: "world", x: 0, y: 0 },
+    { id, x: 0, y: 0 },
+    { ...original, angle: undefined },
+    { ...original, x: Infinity },
+    { ...original, vy: undefined },
+    { ...original, spin: NaN },
+    { ...original, mass: { centre: { frame: { local: other }, x: 0, y: 0 } } },
+    { ...original, mass: { centre: { frame: { local: id }, x: NaN, y: 0 } } },
+    { ...original, mass: { centre: { frame: "world", x: 0, y: 0 } } },
+  ];
+  for (const [index, value] of invalid.entries()) {
+    result(w.set(config, frame(value)));
+    result(w.time.advance(1));
+    const revision = w.revision;
+    check(
+      !mountedEmitter(w, sparks.grains, state, id).accepted,
+      `invalid mount pose ${index}`,
+    );
+    check(!nozzle.spray(mark, 1, local).accepted, "invalid burst pose");
+    check(
+      !nozzle.sprayStream(mark, rate(10), local).accepted,
+      "invalid stream pose",
+    );
+    check(w.revision === revision, "invalid pose published work");
+    result(w.time.advance(1));
+    check(
+      !result(w.read(sparks.grains.state)).member(0),
+      "invalid pose launched",
+    );
+  }
+  const usable = {
+    ...original,
+    x: 7,
+    mass: {
+      centre: { frame: { local: id }, x: 0, y: 0 },
+      get mass(): number {
+        throw Error("unused mass");
+      },
+      get inertia(): number {
+        throw Error("unused inertia");
+      },
+    },
+    get sleeping(): boolean {
+      throw Error("unused sleeping");
+    },
+  };
+  result(w.set(config, frame(usable)));
+  result(w.time.advance(1));
+  result(nozzle.spray(mark, 1, local));
+  result(w.time.advance(1));
+  close(sample(result(w.read(sparks.grains.state)), 0).slice(0, 2), [
+    7,
+    original.y,
+  ]);
+  result(w.dispose());
+}
+
 // The simpler boxes provider supplies poses without assembly capabilities.
 {
   const w = createTimedWorld(Symbol("box nozzle"), {
