@@ -71,17 +71,20 @@ export function emitter<W extends symbol, P extends symbol>(
     return installed.accepted ? emitter(world, installed.result) : installed;
   }
 
-  const inspection = world.inspect();
-  if (!inspection.accepted) return inspection;
   // [LAW:types-are-the-program] The creation overload is selected by arity.
-  // JavaScript callers supplying an invalid binding must never create a flight.
+  // Capture each entry once before inspecting the live world: a tuple getter
+  // can withdraw the receiver while the pair is being read.
+  const [state, launches] = Array.isArray(grains)
+    ? [grains[0], grains[1]]
+    : [undefined, undefined];
   if (
-    !Array.isArray(grains) ||
-    !grains[0] ||
-    typeof grains[0] !== "object" ||
-    !grains[1] ||
-    typeof grains[1] !== "object"
-  )
+    !state ||
+    typeof state !== "object" ||
+    !launches ||
+    typeof launches !== "object"
+  ) {
+    const inspection = world.inspect();
+    if (!inspection.accepted) return inspection;
     return {
       accepted: false,
       cause: "incompatible endpoint",
@@ -89,9 +92,11 @@ export function emitter<W extends symbol, P extends symbol>(
       role: "flight",
       revision: inspection.revision,
     };
-  const [state, launches] = grains;
+  }
   const reading = world.read(state);
   if (!reading.accepted) return reading;
+  const inspection = world.inspect();
+  if (!inspection.accepted) return inspection;
   const owner = receivingOwner(launches);
   const paired = inspection.result.work.some(
     (work) =>

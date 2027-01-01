@@ -25,6 +25,47 @@ const at = (x: number, y: number): Point<"world"> => ({ frame: "world", x, y });
 const right = { frame: "world", xPerSecond: 2, yPerSecond: 0 } as const;
 const step = { unit: "simulation ms", value: 100 } as const;
 
+// Read each part of the pair once, then validate it against the live world.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const installed = result(
+    w.edit((d) =>
+      flight(
+        d,
+        Symbol(),
+        ballistic({
+          frame: "world",
+          x: { unit: "m/s²", value: 0 },
+          y: { unit: "m/s²", value: 0 },
+        }),
+      ),
+    ),
+  );
+  const pair = [...installed] as [(typeof installed)[0], (typeof installed)[1]];
+  const reads = [0, 0];
+  for (const i of [0, 1] as const)
+    Object.defineProperty(pair, i, {
+      get() {
+        if (++reads[i]! > 1) throw Error("a tuple entry was read twice");
+        return installed[i];
+      },
+    });
+  result(emitter(w, pair));
+  check(reads[0] === 1 && reads[1] === 1, "capture the pair once");
+  const revoking = [...installed] as [
+    (typeof installed)[0],
+    (typeof installed)[1],
+  ];
+  Object.defineProperty(revoking, 1, {
+    get() {
+      result(w.withdraw(installed[1]));
+      return installed[1];
+    },
+  });
+  check(!emitter(w, revoking).accepted, "a withdrawn receiver cannot bind");
+  result(w.dispose());
+}
+
 // A button needs only a point and count. A new flight uses the default fan.
 {
   const w = createTimedWorld(Symbol(), step);
