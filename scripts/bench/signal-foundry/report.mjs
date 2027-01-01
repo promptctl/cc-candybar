@@ -374,7 +374,7 @@ function controls(
   };
 }
 
-function traceInputs(rows, windows, submitted, observed, need, check) {
+function traceInputs(rows, windows, submitted, observed, need, check, clockErrorMs) {
   const inputs = rows("input");
   const key = (e) => (stamp(e.input) ? e.input : undefined);
   const incoming = unique(inputs, key, need);
@@ -400,7 +400,8 @@ function traceInputs(rows, windows, submitted, observed, need, check) {
     need(
       text(effect.routeId) && effect.routeId === accepts.get(id)?.routeId &&
         receipt?.routeId === effect.routeId && text(receipt?.name) &&
-        accepts.get(id)?.ms <= receipt.ms && receipt.ms <= effect.ms,
+        accepts.get(id)?.ms <= receipt.ms + clockErrorMs &&
+        receipt.ms <= effect.ms + clockErrorMs,
       "external completion belongs to the accepted displayed route",
     );
   }
@@ -730,7 +731,8 @@ export function analyze(events, config = {}) {
     need,
   );
   const observed = observe(ordered, submitted, slots, period, need);
-  const traces = traceInputs(rows, windows, submitted, observed, need, check);
+  const traces = traceInputs(rows, windows, submitted, observed, need, check,
+    config.calibration?.errorMs ?? 0);
   const memory = rows("memory").filter(
     (e) => e.gpuAttributed === true && Number.isFinite(e.mib) && e.mib > 0,
   );

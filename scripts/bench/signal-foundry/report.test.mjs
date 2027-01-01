@@ -186,6 +186,20 @@ test("an external acknowledgment needs the matching receiver's receipt", () => {
   assert.ok(refused.missing.includes("external effect delivery"));
 });
 
+test("cross-process receipt ordering respects the measured clock uncertainty", () => {
+  function setReceiptOffset(events, delta) {
+    const receipt = events.find((e) => e.kind === "effectReceipt");
+    assert.ok(receipt);
+    const accepted = events.find((e) => e.kind === "accept" && e.input === receipt.input);
+    assert.ok(accepted);
+    receipt.ms = accepted.ms + delta;
+  }
+  const within = modify((events) => setReceiptOffset(events, -0.05));
+  assert.ok(!within.missing.includes("external completion belongs to the accepted displayed route"));
+  const outside = modify((events) => setReceiptOffset(events, -0.2));
+  assert.ok(outside.missing.includes("external completion belongs to the accepted displayed route"));
+});
+
 test("a 50 ms stall fails pacing while every rolling second still clears 60", () => {
   const r = modify((events) => {
     for (const e of events)

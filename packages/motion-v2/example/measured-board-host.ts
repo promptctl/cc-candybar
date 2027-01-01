@@ -96,6 +96,17 @@ export async function startMeasuredBoardHost(): Promise<void> {
     events.push({ kind, ms, ...fields });
 
   async function calibrate() {
+    // [LAW:effects-at-boundaries] WebKit can quantize performance.now() to
+    // whole milliseconds. Include that resolution in the cross-process bound.
+    const started = performance.now();
+    let previous = started;
+    let resolution = Infinity;
+    while (performance.now() - started < 5) {
+      const current = performance.now();
+      if (current > previous) resolution = Math.min(resolution, current - previous);
+      previous = current;
+    }
+    if (!Number.isFinite(resolution)) throw Error("browser clock resolution unavailable");
     let best = Infinity;
     for (let i = 0; i < 7; i++) {
       const before = performance.now();
@@ -106,7 +117,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
         offset = remote - (before + after) / 2;
       }
     }
-    errorMs = best / 2;
+    errorMs = best / 2 + resolution;
   }
 
   let flushing: Promise<void> = Promise.resolve();
