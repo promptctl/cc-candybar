@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "aad44c2df65f0263ca8176277078d2e2ee358e46",
-      "timestamp": "2027-01-01T14:44:44.781Z",
-      "commits": [
-        {
-          "sha": "aad44c2df65f0263ca8176277078d2e2ee358e46",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T07:40:42-07:00",
-          "message": "feat(qwen): port mini-swe-agent to an editable browser workspace (#1469)\n\n* feat(qwen): port mini-swe-agent to a live, editable browser workspace\n\nGive each Qwen starter a conversational DefaultAgent with a swappable model, browser environment and context manager. Let actions edit the whole tab and their own harness, await a user gesture or a new document, and export project files and trajectories.\n\nLit candybar-browser-motion-5qef.bco\n\n* fix(qwen): preserve cached messages, interrupted results and saved projects\n\nKeep chat delimiters and literal JavaScript intact on warm and cold prefills. Stop pending hooks and retain completed action results across interruptions. Keep model selection tied to the active session. Resolve project paths before publishing and keep client assets apart from kit modules."
-        }
-      ]
-    },
-    {
       "version": "pr-1468",
       "ref": "refs/pull/1468/merge",
-      "sha": "a39da6a77c0f158267048b2f9d141d1cd2629158",
-      "timestamp": "2027-01-01T14:38:08.312Z",
+      "sha": "755d61b0f29ba315ab2790d9e3694f29b7b32f46",
+      "timestamp": "2027-01-01T14:47:18.338Z",
       "commits": [
         {
-          "sha": "a39da6a77c0f158267048b2f9d141d1cd2629158",
+          "sha": "755d61b0f29ba315ab2790d9e3694f29b7b32f46",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T14:32:15Z",
-          "message": "Merge 8162121639f0ba1790b41160b7f15c3d4722d49d into 172b1f89b7e53d6e382041396de675562e1342d7\n"
+          "timestamp": "2027-01-01T14:42:38Z",
+          "message": "Merge 637742b56236a29e4b94e5d28f47983058a98e0d into aad44c2df65f0263ca8176277078d2e2ee358e46\n"
+        },
+        {
+          "sha": "637742b56236a29e4b94e5d28f47983058a98e0d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:42:07-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         },
         {
           "sha": "8162121639f0ba1790b41160b7f15c3d4722d49d",
@@ -651,6 +643,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "aad44c2df65f0263ca8176277078d2e2ee358e46",
+      "timestamp": "2027-01-01T14:44:44.781Z",
+      "commits": [
+        {
+          "sha": "aad44c2df65f0263ca8176277078d2e2ee358e46",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:40:42-07:00",
+          "message": "feat(qwen): port mini-swe-agent to an editable browser workspace (#1469)\n\n* feat(qwen): port mini-swe-agent to a live, editable browser workspace\n\nGive each Qwen starter a conversational DefaultAgent with a swappable model, browser environment and context manager. Let actions edit the whole tab and their own harness, await a user gesture or a new document, and export project files and trajectories.\n\nLit candybar-browser-motion-5qef.bco\n\n* fix(qwen): preserve cached messages, interrupted results and saved projects\n\nKeep chat delimiters and literal JavaScript intact on warm and cold prefills. Stop pending hooks and retain completed action results across interruptions. Keep model selection tied to the active session. Resolve project paths before publishing and keep client assets apart from kit modules."
         }
       ]
     },
