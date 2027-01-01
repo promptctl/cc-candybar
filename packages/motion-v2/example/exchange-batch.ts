@@ -191,6 +191,46 @@ const refill = w.time.elapse(ms(0));
 result(refill);
 if (refill.transfers.length !== 1 || flask.read() !== 12)
   throw Error("a valid external input did not arrive");
+
+// A finish decision applies to the sender after the entire accepted batch.
+for (const [choices, delivered, repeats] of [
+  [["once", "repeat"], 3, true],
+  [["finish", "repeat"], 3, false],
+  [["repeat", "finish"], 3, false],
+  [["wait", "finish"], 2, false],
+] as const) {
+  const from = tank(10),
+    to = tank(0);
+  const [batch] = result(
+    w.edit(
+      (d) =>
+        [
+          d.transferEach(
+            { from: from.port, to: to.port },
+            { source: "mixed decisions", decide: ([n]) => choices[n - 1]! },
+            (): readonly Dose[] => [
+              [1, 0],
+              [2, 0],
+            ],
+            [0],
+            [accepted(ready)],
+            (open) => open,
+            capture,
+          ),
+        ] as const,
+    ),
+  );
+  result(w.time.advance(1));
+  if (from.read() !== 10 - delivered || to.read() !== delivered)
+    throw Error("the decision lost part of the batch");
+  result(w.time.advance(1));
+  const withdrawn = w.withdraw(batch);
+  if (
+    to.read() !== delivered * (repeats ? 2 : 1) ||
+    withdrawn.accepted !== repeats
+  )
+    throw Error("the sender lifetime disagrees with the batch decision");
+}
 result(w.dispose());
 
 const signed = (port: typeof supply.port) =>

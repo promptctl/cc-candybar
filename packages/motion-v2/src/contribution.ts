@@ -63,7 +63,7 @@ export type SupplyProjection<Args extends unknown[], I> = (
 ) => I | typeof skipContribution;
 export interface Supply<Q> {
   readonly source: string;
-  readonly decide: (amount: Q) => "once" | "repeat" | "wait";
+  readonly decide: (amount: Q) => "once" | "repeat" | "wait" | "finish";
 }
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
@@ -85,6 +85,7 @@ export interface Incoming<W extends symbol> {
 export interface Delivery<W extends symbol> {
   readonly offers: ReadonlyArray<Contribution<W>>;
   readonly needs: readonly AdvanceNeed[];
+  readonly finish?: true;
 }
 
 export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
@@ -106,6 +107,7 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
       check();
       const offers: Array<Contribution<W>> = [];
       let repeat = false;
+      let finish = false;
       if (input !== skipContribution) {
         const amounts = operation(input);
         check();
@@ -117,11 +119,13 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
           offers.push(submitted(path, source, amount, policy));
           check();
           if (choice === "repeat") repeat = true;
+          if (choice === "finish") finish = true;
         }
       }
       return {
         offers,
-        needs: repeat ? [{ kind: "advance", cause: source }] : [],
+        needs: repeat && !finish ? [{ kind: "advance", cause: source }] : [],
+        finish: finish || undefined,
       };
     },
   };

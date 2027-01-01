@@ -765,6 +765,27 @@ Its contribution reads the spinning mark's current pose at tick 4, inherits
 leave without changing the flight. A direct queued launch reserves its local
 number until delivery. See `example/grain-arrival.ts` for competing senders.
 
+For a point and count, use `emitter(w)`. Its `emit(at, count)` queues a
+one-shot burst and returns a lifetime that can cancel it before publication.
+Zero returns `undefined` and adds no work. Counts must be nonnegative whole
+safe integers. The default launches form a 60° fan about world +Y at 2 m/s;
+the new flight uses acceleration (0, −10) m/s². A single grain travels along
++Y. Give `emit` a world `Velocity` to launch all grains with that velocity.
+The pending handle ends when the burst is accepted. Each accepted spark lives
+until explicit retirement or world teardown. Read its grain ID from
+`sparks.grains.state` and retire it with
+`w.set(sparks.grains.state, { kind: "retire", id })`. Default gravity keeps the
+flight awake while sparks remain live.
+
+To share a flight, pass the result of `w.edit(d => flight(d, scope, law))` or
+`acceleratedFlight` to `emitter(w, installation)`. The first two results
+identify the state and its launch receiver. The emitter verifies they belong
+to the same live flight and retains that pair. The flight keeps its own law.
+It reserves numbered arrivals before allocating burst
+numbers in request order. New grains start at the end of the accepting
+interval, and a refused interval allocates no lasting identities. See
+`example/grain-burst.ts` for cancellation, retry and the measured flight.
+
 ## Find neighbors in a single reading
 
 Build `const index = neighbors(b)` over a grain frame or a `Positions`
@@ -966,7 +987,9 @@ Use `draft.contribute(body, supply, operation, roles, inputs, project, copy)`
 to send the operation's result to that same receiver during an interval.
 The supply names the source and decides what the amount means. Return
 `"once"` to send it this interval, `"repeat"` to send it and request the
-next interval, or `"wait"` to send nothing. A changed input wakes a waiting
+next interval, or `"wait"` to send nothing. Return `"finish"` to send the
+batch and withdraw the sender when the interval is accepted. A refused
+interval retains the sender and its input for retry. A changed input wakes a waiting
 sender. The receiver can keep evolving independently. In `example/forces.ts`
 two opposite loads turn the plate, a lamp switches off and a separate
 zero-valued measurement is delivered once.
@@ -995,6 +1018,9 @@ Use `draft.transferEach` with the same arguments when one operation
 produces an iterable of amounts for the two owners. Each amount has its
 own decision, capture and transfer record. A repeat requests another
 evaluation of the operation. Empty output requests no further work.
+If any amount returns `"finish"`, the sender withdraws after the whole batch
+is accepted, even if another amount requested `"repeat"`. A `"wait"` amount
+is omitted from that batch.
 An exception partway through refuses the whole interval. In
 `example/exchange-batch.ts` a dispenser reuses a row for separate
 cyan and yellow doses. Ordinary `transfer` sends one premixed tuple.

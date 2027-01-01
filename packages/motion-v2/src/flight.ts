@@ -1,7 +1,9 @@
 import {
   computedInput,
   externalInput,
+  inputRoute,
   pairedInput,
+  relatedInput,
   type Local,
   type Reference,
   type Receiving,
@@ -25,6 +27,11 @@ import {
   type GrainAcceleration,
 } from "./grain-acceleration.js";
 import type { TimedEdit } from "./edit.js";
+import {
+  allocateBursts,
+  captureBurst,
+  type GrainBurst,
+} from "./grain-burst.js";
 import type { Velocity } from "./placement.js";
 import {
   acceleratedTrajectory,
@@ -244,6 +251,7 @@ function visitFlight<P extends symbol>(
 
 type FlightInput<P extends symbol> =
   | { readonly kind: "launch"; readonly grain: Launch }
+  | { readonly kind: "burst"; readonly burst: GrainBurst }
   | Flow<GrainImpulse>
   | { readonly kind: "stock"; readonly birth: StockBirth }
   | { readonly kind: "accelerate"; readonly field: GrainAcceleration<P> };
@@ -255,6 +263,23 @@ type Flying<W extends symbol, P extends symbol> = readonly [
   Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
   Local<Receiving<W, Launch>>,
 ];
+
+const flightLaunch = Symbol.for("@promptctl/candymotion/flight-launch");
+
+// [LAW:one-source-of-truth] A burst view addresses the same inbox as the
+// numbered launches. No second flight or allocation policy is installed.
+export function flightBursts<W extends symbol>(launches: Receiving<W, Launch>) {
+  const route = inputRoute(launches);
+  if (route?.kind !== "external" || route.purpose !== flightLaunch)
+    return undefined;
+  return relatedInput(
+    launches,
+    (burst: GrainBurst): FlightInput<symbol> => ({
+      kind: "burst",
+      burst: captureBurst(burst),
+    }),
+  );
+}
 export function flight<W extends symbol, const P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
   scope: P,
@@ -369,10 +394,14 @@ export function stockedFlight<W extends symbol, const P extends symbol>(
 function birthInput<W extends symbol, P extends symbol>(
   owner: Local<Receiving<W, FlightInput<P>>>,
 ) {
-  return externalInput(owner, (grain: Launch) => ({
-    kind: "launch" as const,
-    grain: captureLaunch(grain),
-  }));
+  return externalInput(
+    owner,
+    (grain: Launch): FlightInput<P> => ({
+      kind: "launch",
+      grain: captureLaunch(grain),
+    }),
+    flightLaunch,
+  );
 }
 
 function installFlight<W extends symbol, P extends symbol>(
@@ -416,6 +445,7 @@ function installFlight<W extends symbol, P extends symbol>(
   const incoming: Receiver<FlightInput<P>, Arrivals, readonly [Flight<P>]> = {
     submissionKey(value) {
       if (!("kind" in value)) return undefined;
+      if (value.kind === "burst") return undefined;
       if (value.kind === "stock") return value.birth.grain.number;
       return value.kind === "launch" ? value.grain.number : value.field.id;
     },
@@ -423,6 +453,7 @@ function installFlight<W extends symbol, P extends symbol>(
       output: 0,
       check(value, frame) {
         if (!("kind" in value)) return;
+        if (value.kind === "burst") return;
         if (value.kind === "accelerate") {
           if (!frame.get(value.field.id))
             throw Error("inactive acceleration target");
@@ -435,14 +466,26 @@ function installFlight<W extends symbol, P extends symbol>(
     },
     receive(batch) {
       const births: Launch[] = [];
+      let bursts: GrainBurst[] | undefined;
       let stock: StockBirth[] | undefined;
       let pulses: Array<Flow<GrainImpulse>> | undefined;
       let forces: Array<GrainAcceleration<P>> | undefined;
       for (const input of batch) {
         if (!("kind" in input)) (pulses ??= []).push(input);
         else if (input.kind === "launch") births.push(input.grain);
+        else if (input.kind === "burst") (bursts ??= []).push(input.burst);
         else if (input.kind === "stock") (stock ??= []).push(input.birth);
         else (forces ??= []).push(input.field);
+      }
+      if (bursts) {
+        const reserved = births.map((grain) => grain.number);
+        if (stock) for (const birth of stock) reserved.push(birth.grain.number);
+        for (const grain of allocateBursts(
+          store.current.positions,
+          reserved,
+          bursts,
+        ))
+          births.push(grain);
       }
       if (!pulses && !forces) return { births, stock };
       if (pulses && kg === undefined) throw Error("missing grain mass");
