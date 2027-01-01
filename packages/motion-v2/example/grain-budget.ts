@@ -36,6 +36,31 @@ function receipt(
   check(Object.isFrozen(actual), "receipt is an accepted immutable reading");
 }
 
+function copiedDuring(action: () => void) {
+  const NativeMap = Map,
+    NativeSet = Set;
+  let copied = 0;
+  function track<T extends typeof Map | typeof Set>(native: T) {
+    return new Proxy(native, {
+      construct(target, args, receiver) {
+        const entries = args[0];
+        if (entries instanceof NativeMap || entries instanceof NativeSet)
+          copied += entries.size;
+        return Reflect.construct(target, args, receiver);
+      },
+    });
+  }
+  try {
+    globalThis.Map = track(NativeMap);
+    globalThis.Set = track(NativeSet);
+    action();
+  } finally {
+    globalThis.Map = NativeMap;
+    globalThis.Set = NativeSet;
+  }
+  return copied;
+}
+
 // Expire first, then spend capacity in request order. Numbered lives and a
 // second producer do not consume this producer's budget.
 {
@@ -328,27 +353,7 @@ for (const retire of ["receiver", "state"] as const) {
     }
     result(w.time.advance(1));
     result(active.emit(at(0), 4, still));
-    const NativeMap = Map,
-      NativeSet = Set;
-    let copied = 0;
-    function track<T extends typeof Map | typeof Set>(native: T) {
-      return new Proxy(native, {
-        construct(target, args, receiver) {
-          const entries = args[0];
-          if (entries instanceof NativeMap || entries instanceof NativeSet)
-            copied += entries.size;
-          return Reflect.construct(target, args, receiver);
-        },
-      });
-    }
-    try {
-      globalThis.Map = track(NativeMap);
-      globalThis.Set = track(NativeSet);
-      result(w.time.advance(1));
-    } finally {
-      globalThis.Map = NativeMap;
-      globalThis.Set = NativeSet;
-    }
+    const copied = copiedDuring(() => result(w.time.advance(1)));
     receipt(result(active.read()), 0, 0n, 4n);
     result(w.dispose());
     return copied;
@@ -382,27 +387,7 @@ for (const retire of ["receiver", "state"] as const) {
       );
     result(w.time.advance(1));
     result(limited.emit(at(0), 1, still));
-    const NativeMap = Map,
-      NativeSet = Set;
-    let copied = 0;
-    function track<T extends typeof Map | typeof Set>(native: T) {
-      return new Proxy(native, {
-        construct(target, args, receiver) {
-          const entries = args[0];
-          if (entries instanceof NativeMap || entries instanceof NativeSet)
-            copied += entries.size;
-          return Reflect.construct(target, args, receiver);
-        },
-      });
-    }
-    try {
-      globalThis.Map = track(NativeMap);
-      globalThis.Set = track(NativeSet);
-      result(w.time.advance(1));
-    } finally {
-      globalThis.Map = NativeMap;
-      globalThis.Set = NativeSet;
-    }
+    const copied = copiedDuring(() => result(w.time.advance(1)));
     receipt(result(limited.read()), 1, 1n, 0n);
     const frame = result(w.read(pair[0]));
     const first = frame.member(0)!;
