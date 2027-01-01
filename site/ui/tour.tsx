@@ -50,7 +50,7 @@ function firstRequest({ requirement, progress, loaded, project }: Workspace) {
     project.act +
     ". " +
     (loaded ? "" : "Your next message will reload Qwen. ") +
-    "Edit the request in the terminal and press Enter. Then try the preview again."
+    "Send a message in the terminal or type /idea for a starting point."
   );
 }
 
@@ -144,8 +144,8 @@ export function useTour(workspace: Workspace) {
           )}
           {stage === 2 && (
             <p>
-              Only Qwen can edit index.html. Use Candybar to track Qwen’s session, the app’s status and test
-              results. Select a reading to rerun tests or restart the server.
+              Qwen can edit this whole page, the project files and its own tools. Follow its actions in
+              Candybar. Select a reading to rerun tests or restart the server.
             </p>
           )}
           {stage === 3 && (

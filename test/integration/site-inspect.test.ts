@@ -70,7 +70,7 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
     const checked=readings(copied).find(r=>r.key===tests.key);
     assert.equal(checked.motion.signal.value,"4/0");
     assert.match(copied.ansi(),/pass/);
-    assert.doesNotMatch(text(copied),/Stop Qwen|Undo index.html/);
+    assert.doesNotMatch(text(copied),/Stop Qwen|Undo save/);
 
     // Only the inspected value changes. A byte-only follower can keep its
     // previous ANSI, but the browser has to publish the new observation.

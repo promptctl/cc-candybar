@@ -1,7 +1,7 @@
 import { stageName } from "../load-stage";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { QwenModel } from "../activity";
-import type { Completion, Inference, InferenceRequest, Report } from "../repair";
+import type { Completion, Inference, InferenceRequest, Report } from "./qwen-model";
 
 // [LAW:effects-at-boundaries] Some browsers expose WebGPU without a usable
 // adapter. The q4f16 variants need half precision. Checking downloads no weights.
@@ -37,14 +37,13 @@ export class Engine {
     if (!this.ready) await this.request({ type: "load" });
   }
 
-  infer: Inference = async (request, stream) => {
-    const response = await this.request(request, stream);
+  infer: Inference = async (request) => {
+    const response = await this.request(request);
     if (response.type !== "done") throw new Error("Qwen did not return a response.");
-    if (request.grammar) this.progress("Thinking…");
     return response;
   };
 
-  private request(request: InferenceRequest | { type: "load" }, stream?: (text: string) => void) {
+  private request(request: InferenceRequest | { type: "load" }) {
     if (this.reject) throw new Error("Qwen is already working.");
     const agent = (this.worker ??= new Worker(
       new URL("./qwen.js" + new URL(import.meta.url).search, import.meta.url),
@@ -65,11 +64,7 @@ export class Engine {
             });
             break;
           case "chunk":
-            this.progress(
-              "grammar" in request && request.grammar ? "Thinking…" : stream ? "Editing…" : "Writing…",
-              { kind: "output" },
-            );
-            stream?.(data.text);
+            this.progress("Writing…", { kind: "output" });
             break;
           case "error":
             this.fail(data.message);

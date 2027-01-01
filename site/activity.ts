@@ -6,9 +6,10 @@ import type { ToolCall } from "../src/utils/transcript-activity";
 function qwen<S extends string>(size: S, download: string) {
   return { size, download, name: `Qwen3.5 ${size}`, id: `Qwen3.5-${size}-q4f16_1-MLC` } as const;
 }
+export const defaultQwen = qwen("4B", "2.4 GB");
 export const qwenModels = [
   qwen("9B", "5.1 GB"),
-  qwen("4B", "2.4 GB"),
+  defaultQwen,
   qwen("2B", "1.1 GB"),
   qwen("0.8B", "440 MB"),
 ] as const;
@@ -25,8 +26,6 @@ export type Observation = { at: number } & (
       kind: "response";
       model?: string;
       usage?: UsageCounts;
-      /** Short internal classifier call that omits workspace context. */
-      auxiliary?: boolean;
       message?: string;
       request?: string;
       stop?: string;

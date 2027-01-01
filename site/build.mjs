@@ -84,7 +84,8 @@ const files = [
     Object.values(assets).map(file => `examples/plugins/${name}/${file}`)),
   "README.md", "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
   "docs/feeder-authoring.md", "docs/harmony.md", "examples/harmony.json5", "src/config/shell-env.ts",
-  "docs/live-sessions.md", "site/activity.ts", "site/live-session.ts", "site/connector.ts", "site/repair.ts", "site/ui/qwen.worker.ts",
+  "docs/live-sessions.md", "site/activity.ts", "site/live-session.ts", "site/connector.ts", "site/agent.ts",
+  "site/ui/qwen-model.ts", "site/ui/browser-environment.ts", "site/ui/context.ts", "site/ui/session.ts", "site/ui/qwen.worker.ts",
 ];
 const parser = path.join(here, "..", "examples", "plugins", "service", catalog.plugins.service.parser);
 const license = readFileSync(path.join(here, "..", "node_modules", "parse5", "LICENSE"), "utf8");
@@ -132,6 +133,7 @@ const ctx = await context({
       "motion-style": path.join(here, "motion.css"),
       qwen: path.join(here, "ui", "qwen.worker.ts"),
       "web-llm": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "lib", "index.js") + "?download",
+      "MINI-SWE-AGENT-LICENSE": path.join(here, "MINI-SWE-AGENT-LICENSE"),
       "WEBLLM-LICENSE": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "LICENSE"),
       style: path.join(here, "style.css"),
       pointer: path.join(here, "..", "src", "window-app", "pointer.css"),

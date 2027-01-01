@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { defaultProject, projects, starter, type Project as Chosen } from "../../examples/plugins/service/projects.mjs";
 import { diagnosticMessage } from "../../src/utils/describe-value";
-import { qwenModels, type QwenModel } from "../activity";
+import { defaultQwen, qwenModels, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
 import { Icon } from "./icons";
 import { openSession, type View } from "./session";
@@ -19,12 +19,15 @@ interface Props extends WorkspaceOptions {
   player: Player;
   screen: Screen | null;
   guide: Guide;
+  page: { config: string; apply(text: string): boolean; [key: string]: unknown };
   files: Files;
   reset: () => void;
 }
 
 export function Qwen({
   guide,
+  page,
+  settings,
   files,
   reset,
   player,
@@ -41,7 +44,7 @@ export function Qwen({
   const shell = useRef<ReturnType<typeof openConsole> | null>(null);
   const [folded, fold] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const [model, selectModel] = useState<QwenModel>(qwenModels[0]);
+  const [selected, selectModel] = useState<QwenModel>(defaultQwen);
   const [project, chooseProject] = useState<Chosen>(defaultProject);
   // [LAW:one-source-of-truth] The chosen project's starter files replace the
   // saved page, stylesheet and project.json. The session reads only these.
@@ -49,6 +52,7 @@ export function Qwen({
   const [launched, launch] = useState(false);
   const session = useRef<ReturnType<typeof openSession> | null>(null);
   const [view, show] = useState<View>();
+  const model = view?.model ?? selected;
   const [error, fail] = useState("");
   const [requirement, report] = useState<string>();
   const [ready, setReady] = useState(false);
@@ -59,12 +63,22 @@ export function Qwen({
     loaded: view?.loaded,
     project,
   });
+  // [LAW:no-ambient-temporal-coupling] Read the latest committed controls
+  // without restarting the agent every time the statusline draws a frame.
+  const controls = { ...settings, player, screen, viewport, map, font, light, columns, speed, setSpeed,
+    site, tour, model, changeModel, project, fold, reset, page };
+  const live = useRef(controls);
+  useLayoutEffect(() => { live.current = controls; });
+
   useLayoutEffect(() => {
     let disposed = false;
     void modelRequirement().then((result) => {
       if (!disposed) report(result);
     });
-    const app = openSession(guide, workspace, show, (progress, choice, lost) => new Engine(progress, choice, lost));
+    const app = openSession(guide, workspace, show,
+      (progress, choice, lost) => new Engine(progress, choice, lost),
+      () => ({ ...live.current, ...live.current.page }),
+    );
     session.current = app;
     import("./console")
       .then(({ openConsole }) => {
@@ -94,6 +108,13 @@ export function Qwen({
   }, [tour.map]);
 
   useLayoutEffect(() => {
+    if (!launched) return;
+    // Pages Qwen creates can keep talking to the same agent from a button.
+    const tab = window as Window & { qwen?: typeof session.current };
+    tab.qwen = session.current;
+    return () => { delete tab.qwen; };
+  }, [launched]);
+  useLayoutEffect(() => {
     if (launched) {
       site.dialog.ref.current!.scrollIntoView({ block: "start" });
       shell.current!.focus();
@@ -108,9 +129,7 @@ export function Qwen({
   }
   function changeModel(id: string) {
     const next = qwenModels.find((choice) => choice.id === id);
-    if (!next || next === model || view?.progress) return;
-    selectModel(next);
-    void session.current!.load(next);
+    return next ? session.current!.load(next) : false;
   }
   const title = (launched && !requirement ? model.name : "Qwen") + " · " + project.title;
   const status = error
@@ -162,7 +181,7 @@ export function Qwen({
         <div className="launch">
           <div className="launch-copy">
             <fieldset>
-              <legend>Choose a project</legend>
+              <legend>Pick a starting page</legend>
               <div className="projects">
                 {projects.map((choice) => (
                   <label key={choice.id}>
@@ -200,6 +219,10 @@ export function Qwen({
                 </div>
               </fieldset>
             )}
+            <span className="launch-access">
+              Chat about anything or let Qwen change this whole page, including its own tools.
+              Its JavaScript runs with this tab’s access to storage, the network and browser APIs.
+            </span>
             <span id="launch-size" aria-live="polite">
               {requirement || `WebGPU · ~${model.download} on first launch`}
             </span>
@@ -272,6 +295,12 @@ export function Qwen({
           </aside>
         )}
         {tour.panel}
+        {view?.activation && (
+          <div className="agent-activation">
+            <button type="button" onClick={view.activation.click}>{view.activation.label}</button>
+            <button type="button" onClick={() => session.current!.interrupt()}>Cancel</button>
+          </div>
+        )}
         <div className="stage">
           <div className="session-layer">
             <div className={site.home ? "session-window floating" : "session-window"}>
@@ -313,7 +342,6 @@ export function Qwen({
               leave={site.leave}
               view={view}
               project={project}
-              styles={workspace["poster.css"]}
               navigate={navigate}
             />
           )}

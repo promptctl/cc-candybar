@@ -1,16 +1,12 @@
 // The kit builds this module with its parser so the exported server runs offline.
-import parser from "parse5/lib/parser/index.js";
-import Tokenizer from "parse5/lib/tokenizer/index.js";
+import parse5 from "parse5";
 
-// parse5 6 ships no types for its parser class.
-/** @type {new (options: object) => { parse(source: string): any, _processInputToken(token: { type: string }): void }} */
-const Parser = /** @type {any} */ (parser);
 export const posterStylesheet = "/poster.css";
 // The host every project's pages are served from, in the preview and the kit.
 export const origin = "https://afterglow.local";
 
 // [LAW:one-source-of-truth] Resolve document links the same way for the
-// preview, the service and edit validation.
+// preview and the service.
 export function route(href, from = "/") {
   const base = from.startsWith("/") ? new URL(from, origin).href : origin;
   if (!URL.canParse(href, base)) return href;
@@ -18,62 +14,24 @@ export function route(href, from = "/") {
   return url.origin === origin ? url.pathname + url.search + url.hash : href;
 }
 
-export const pathname = (location) => location.split(/[?#]/, 1)[0];
-
-// [LAW:one-source-of-truth] A poster link must resolve to the same stylesheet
-// in the preview and the exported server, whose origin is chosen at launch.
-/** @param {string | null | undefined} rel @param {string | null | undefined} href */
-export function linksPosterStylesheet(rel, href, from = "/") {
-  const address = href?.replace(/[\t\n\r]/g, "").trim();
-  return !!address && rel?.trim().toLowerCase() === "stylesheet" &&
-    !URL.canParse(address) && !/^[\\/]{2}/.test(address) &&
-    pathname(route(address, from)) === posterStylesheet;
-}
-
-// The parser ignores every doctype after the first and merges a second
-// document's body into the first, leaving no trace in the tree. So count
-// doctype tokens as the parser receives them: text that only looks like a
-// doctype, in a script, a title, a comment or an attribute, is no token.
-// [LAW:locality-or-seam] exception: parse5 6 has no public token hook, so
-// this overrides its token entry point. package.json pins the version.
-class DocumentParser extends Parser {
-  doctypes = 0;
-  /** @override @param {{ type: string }} token */
-  _processInputToken(token) {
-    if (token.type === Tokenizer.DOCTYPE_TOKEN) this.doctypes++;
-    super._processInputToken(token);
+export function pathname(location) {
+  const path = location.split(/[?#]/, 1)[0];
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
   }
 }
 
-// [LAW:one-source-of-truth] The edit check and the review read a document
-// as the sandboxed preview shows it, where scripts never run.
-/** @param {string} source @param {(error: { code: string }) => void} [onParseError] */
-function parseDocument(source, onParseError) {
-  const parser = new DocumentParser({ scriptingEnabled: false, sourceCodeLocationInfo: true, onParseError });
-  return { document: parser.parse(source), doctypes: parser.doctypes };
-}
-
-// [LAW:parse-dont-validate] Keep the accepted source verbatim so parsing an
-// edit can establish that it is a page without reformatting the user's file.
-/** @param {string} source */
-export function parsePage(source) {
-  let unfinished = false;
-  const { document, doctypes } = parseDocument(source, ({ code }) => { if (code.startsWith("eof-")) unfinished = true; });
-  if (doctypes > 1)
-    throw new Error("Qwen returned more than one HTML document. The file is unchanged.");
-  const html = document.childNodes.find((node) => node.tagName === "html");
-  const head = html?.childNodes.find((node) => node.tagName === "head");
-  const body = html?.childNodes.find((node) => node.tagName === "body");
-  const stylesheet = head?.childNodes.some((node) => {
-    if (node.tagName !== "link") return false;
-    const attribute = (name) => node.attrs.find((attr) => attr.name === name)?.value;
-    return attribute("disabled") === undefined &&
-      linksPosterStylesheet(attribute("rel"), attribute("href"));
-  });
-  const end = body?.sourceCodeLocation?.endTag ?? html?.sourceCodeLocation?.endTag;
-  if (!/^<!doctype\s+html\s*>/i.test(source) || !stylesheet || !end || unfinished)
-    throw new Error("Qwen did not return a complete HTML page with poster.css. The file is unchanged.");
-  return { source };
+// The preview embeds project assets. The exported server sends the same
+// bytes as separate resources with the same media types.
+export function contentType(path) {
+  if (path === "/health" || path.endsWith(".json")) return "application/json";
+  if (/\.m?js$/i.test(path)) return "text/javascript";
+  if (path.endsWith(".css")) return "text/css";
+  if (path.endsWith(".svg")) return "image/svg+xml";
+  if (path.endsWith(".txt")) return "text/plain";
+  return "text/html";
 }
 
 /**
@@ -110,6 +68,6 @@ export function readPage(html) {
   /** @param {any} node @param {Element[]} ancestors */
   const shown = (node, ancestors) =>
     node.childNodes.map((child) => visit(child, ancestors)).join("").replace(/\s+/g, " ").trim();
-  visit(parseDocument(html).document, []);
+  visit(parse5.parse(html), []);
   return { elements, styles: [...sheets, ...inline].join("\n") };
 }
