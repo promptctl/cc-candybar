@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+/** @typedef {Parameters<typeof import("../src/index.js").wind>[1]} WindFlight */
 function take(outcome) {
   assert.ok(outcome.accepted, String(outcome.cause));
   return outcome.result;
@@ -23,6 +24,7 @@ export function verifyWindCopies(home, remote) {
             q("simulation ms", 125),
           );
           const law = host.ballistic({ frame: "world", x: zero, y: zero });
+          /** @type {WindFlight} */
           let flight;
           if (layout === "local") {
             flight = take(
@@ -61,7 +63,7 @@ export function verifyWindCopies(home, remote) {
             },
           ];
           const installed = take(
-            author.wind(world, flight, {
+            author.wind?.(world, flight, {
               sources,
               response: author.linearDrag(q("kg/s", 1)),
               time: "steady",
@@ -137,6 +139,7 @@ export function verifyWindCopies(home, remote) {
             x: q("m/s²", -(2 ** 54)),
             y: zero,
           });
+          /** @type {WindFlight} */
           let preciseFlight;
           if (layout === "local") {
             preciseFlight = take(
@@ -160,7 +163,7 @@ export function verifyWindCopies(home, remote) {
             preciseFlight = layout === "first" ? [as, al, ad] : [bs, bl, bd];
           }
           take(
-            author.wind(preciseWorld, preciseFlight, {
+            author.wind?.(preciseWorld, preciseFlight, {
               sources: [
                 {
                   id: east,
@@ -186,6 +189,7 @@ export function verifyWindCopies(home, remote) {
             }),
           );
           const preciseId = take(preciseWorld.read(preciseFlight[0])).member(0);
+          assert.ok(preciseId);
           take(
             preciseWorld.edit((d) =>
               d.submit(
