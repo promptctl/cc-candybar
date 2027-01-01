@@ -4,15 +4,22 @@
     {
       "version": "pr-1471",
       "ref": "refs/pull/1471/merge",
-      "sha": "c62ff1a6e82b6b41ef25f34c4db12f1a7d4d16fd",
-      "timestamp": "2027-01-01T15:49:14.983Z",
+      "sha": "23bf8c07b59ef3c4b75181203621fe803eb53a15",
+      "timestamp": "2027-01-01T15:55:39.999Z",
       "commits": [
         {
-          "sha": "c62ff1a6e82b6b41ef25f34c4db12f1a7d4d16fd",
+          "sha": "23bf8c07b59ef3c4b75181203621fe803eb53a15",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T15:45:07Z",
-          "message": "Merge d4a158dc491738dc9303ddb2afe2bbee08683cfe into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+          "timestamp": "2027-01-01T15:51:56Z",
+          "message": "Merge cb0ee95282c30712ddae350cab66608a261f2818 into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+        },
+        {
+          "sha": "cb0ee95282c30712ddae350cab66608a261f2818",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:51:44-07:00",
+          "message": "test(afterglow): aim at the currently visible canvas\n"
         },
         {
           "sha": "d4a158dc491738dc9303ddb2afe2bbee08683cfe",
