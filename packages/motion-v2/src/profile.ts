@@ -1,18 +1,127 @@
+import { fraction } from "./binary.js";
+import { nearest } from "./rim.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { materialFrame, plateFrame } from "./placement.js";
 import { finite, positive, inertial } from "./native.js";
 
-import { Region, plateMass } from "./region.js";
+import { Region, locate, plateMass } from "./region.js";
 import type { CutEdge } from "./cut.js";
-import { order, across, turn } from "./planar.js";
+import {
+  order,
+  across,
+  constructed,
+  coordinates,
+  pointAlong,
+  turn,
+} from "./planar.js";
 import { partition } from "./triangles.js";
+
+// [LAW:one-source-of-truth] Project within the measured native subshape,
+// then interpolate its source vertices. A rounded world-space projection
+// can choose the wrong side of a material corner.
+export function surfacePoint(
+  plate: { readonly region: Region<symbol>; readonly rim: SurfaceRim<symbol> },
+  subshape: number,
+  point: R.Vector,
+  feature: number,
+) {
+  const surface = plate.rim[subshape];
+  if (!surface?.vertices.length) throw Error("missing plate subshape");
+  const { kind, vertices: rim } = surface;
+  // Parry packs a vertex as 01 and a face as 11. Its cuboid IDs use
+  // sign bits, and its polygon support features use alternating IDs.
+  const code = feature & 0x3fffffff;
+  const type = feature >>> 30;
+  const vertex =
+    type !== 1
+      ? -1
+      : kind === "cuboid"
+        ? ([2, 3, 1, 0][code] ?? -1)
+        : kind === "polygon"
+          ? code / 2
+          : code;
+  const cuboidFace = (id: number) => {
+    if (id < 4) return [1, 2, 3, 0][id] ?? -1;
+    // The support face packs its two sign-bit vertex IDs into the payload.
+    const ends = ((id >> 2) & 3) * 4 + (id & 3);
+    return ({ 4: 2, 8: 1, 13: 3, 14: 0 } as Record<number, number>)[ends] ?? -1;
+  };
+  const face =
+    type !== 3
+      ? -1
+      : kind === "cuboid"
+        ? cuboidFace(code)
+        : kind === "polygon"
+          ? (code - 1) / 2
+          : code;
+  let at: Point<symbol> | undefined = rim[vertex]?.at;
+  if (!at && vertex < 0)
+    at = rim.find(({ native: p }) => p.x === point.x && p.y === point.y)?.at;
+  if (!at) {
+    let best: { distance: number; index: number; along: number } | undefined;
+    for (let i = 0; i < rim.length; i++) {
+      if (
+        Number.isInteger(face) &&
+        face >= 0 &&
+        face < rim.length &&
+        i !== face
+      )
+        continue;
+      const a = rim[i]!.native,
+        b = rim[(i + 1) % rim.length]!.native;
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const along = Math.max(
+        0,
+        Math.min(
+          1,
+          ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy),
+        ),
+      );
+      const distance =
+        (point.x - (a.x + along * dx)) ** 2 +
+        (point.y - (a.y + along * dy)) ** 2;
+      if (!best || distance < best.distance)
+        best = { distance, index: i, along };
+    }
+    if (!best) throw Error("missing plate face");
+    at = pointAlong(
+      rim[best.index]!.at,
+      rim[(best.index + 1) % rim.length]!.at,
+      fraction(best.along),
+    );
+  }
+  return locate(plate.region, at) === "boundary"
+    ? at
+    : nearest(plate.region, at).points[0];
+}
 
 type Shapes = Pick<
   typeof R,
   "Compound" | "CompoundFlags" | "Triangle" | "Cuboid"
 >;
+
+// [LAW:one-source-of-truth] A native vertex retains the material point that
+// produced it. The solver's rounded coordinates alone cannot recover a corner.
+export type SurfaceRim<S extends symbol> = ReadonlyArray<{
+  readonly kind: "cuboid" | "triangle" | "polygon";
+  readonly vertices: ReadonlyArray<{
+    readonly native: R.Vector;
+    readonly at: Point<S>;
+  }>;
+}>;
+
+function vertex<S extends symbol>(at: Point<S>, p: R.Vector) {
+  return { at, native: { x: finite(p.x), y: finite(p.y) } };
+}
+
+function corner<S extends symbol>(a: Point<S>, b: Point<S>) {
+  const [x, , xz] = coordinates(a),
+    [, y, yz] = coordinates(b);
+  return constructed(a.frame, x * yz, y * xz, xz * yz);
+}
 
 // [LAW:parse-dont-validate] Rapier stores a centre and a half-extent.
 // Their rounded sum or difference can close a hole even when the two
@@ -81,19 +190,29 @@ function cuboids<S extends symbol>(
   rectangles: Iterable<readonly [Point<S>, Point<S>]>,
   metres: (at: Point<S>) => Point<unknown>,
 ) {
-  const cells = Array.from(
-    rectangles,
-    ([a, b]) => [metres(a), metres(b)] as const,
-  );
+  const source = Array.from(rectangles);
+  const cells = source.map(([a, b]) => [metres(a), metres(b)] as const);
   const x = cuboidAxis("x", cells),
     y = cuboidAxis("y", cells);
   if (!x || !y) return undefined;
   return x.map((width, i) => {
     const height = y[i]!;
+    const [a, b] = source[i]!;
+    const w = width.half,
+      h = height.half;
     positive(4 * width.half * height.half);
     return {
       shape: new rapier.Cuboid(width.half, height.half),
       position: { x: width.centre, y: height.centre },
+      rim: {
+        kind: "cuboid" as const,
+        vertices: [
+          vertex(a, { x: -w, y: -h }),
+          vertex(corner(b, a), { x: w, y: -h }),
+          vertex(b, { x: w, y: h }),
+          vertex(corner(a, b), { x: -w, y: h }),
+        ],
+      },
     };
   });
 }
@@ -121,9 +240,18 @@ export function collision<S extends symbol>(
   return { shape, ...placement };
 }
 
+export function fixedProfile<S extends symbol>(
+  rapier: Shapes,
+  region: Region<S>,
+  metresPerUnit: number,
+) {
+  const { shape, rim } = profile(rapier, region, { metresPerUnit });
+  return { shape, rim };
+}
+
 type CutProfile<S extends symbol> = (
-  metres: (at: Point<S>) => Point<unknown>,
-) => { shape: R.Compound; angle: number };
+  placement: ReturnType<typeof materialFrame<S>>,
+) => { shape: R.Compound; angle: number; rim: SurfaceRim<S> };
 function profile<S extends symbol>(
   rapier: Shapes,
   region: Region<S>,
@@ -143,7 +271,7 @@ function profile<S extends symbol>(
   }
   const { rectangles, triangles } = partition(region);
   const boxes = rectangles && cuboids(rapier, rectangles, placement.metres);
-  if (!boxes && cut) return { placement, ...cut(placement.metres) };
+  if (!boxes && cut) return { placement, ...cut(placement) };
   // [LAW:parse-dont-validate] Check the actual physical coordinates. Two
   // walls can be distinct on the sheet yet coincide in the native solver.
   new Region(
@@ -160,6 +288,10 @@ function profile<S extends symbol>(
       return {
         shape: new rapier.Triangle(p, q, r),
         position: { x: 0, y: 0 },
+        rim: {
+          kind: "triangle" as const,
+          vertices: [vertex(a, p), vertex(b, q), vertex(c, r)],
+        },
       };
     });
   const shape = new rapier.Compound(
@@ -168,7 +300,7 @@ function profile<S extends symbol>(
     parts.map(() => 0),
     rapier.CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return { shape, placement, angle: 0 };
+  return { shape, placement, angle: 0, rim: parts.map((p) => p.rim) };
 }
 
 export interface Material<S extends symbol> extends Scale<S> {
@@ -180,7 +312,8 @@ export function lamina<S extends symbol>(
   region: Region<S>,
   material: Material<NoInfer<S>>,
 ) {
-  return massive(rapier, region, material);
+  const { rim, ...result } = massive(rapier, region, material);
+  return result;
 }
 
 function massive<S extends symbol>(
@@ -199,7 +332,7 @@ function massive<S extends symbol>(
     kilogramsPerSquareMetre: material.kilogramsPerSquareMetre,
   });
   const { origin = sourceCentre } = material;
-  const { placement, shape, angle } = profile(
+  const { placement, shape, angle, rim } = profile(
     rapier,
     region,
     { metresPerUnit: scale, origin },
@@ -212,7 +345,7 @@ function massive<S extends symbol>(
     inertial(inertia),
   );
   if (angle) collider.setRotation(angle);
-  return { shape, ...placement, collider };
+  return { shape, ...placement, collider, rim };
 }
 
 type Dynamic = Shapes & Pick<typeof R, "ColliderDesc" | "ConvexPolygon">;
@@ -224,12 +357,13 @@ export function plateCollider<S extends symbol>(
   seams: ReadonlyArray<CutEdge<S>> = [],
 ) {
   const seam = seams[0];
-  return massive(
+  const { collider, rim } = massive(
     rapier,
     region,
     material,
-    seam && ((metres) => cutShape(rapier, region, metres, seams)),
-  ).collider;
+    seam && ((placement) => cutShape(rapier, region, placement, seams)),
+  );
+  return { collider, rim };
 }
 
 function polygon(
@@ -248,20 +382,41 @@ function polygon(
     if ((corners?.[i] ?? true) && nativeTurn(p, q, r) <= 0) return undefined;
   }
   if (points.length === 3)
-    return new rapier.Triangle(points[0]!, points[1]!, points[2]!);
+    return {
+      shape: new rapier.Triangle(points[0]!, points[1]!, points[2]!),
+      kind: "triangle" as const,
+      order: [0, 1, 2],
+    };
   const shape = new rapier.ConvexPolygon(
     Float32Array.from(points.flatMap((p) => [p.x, p.y])),
     true,
   );
   const raw = shape.intoRaw();
   if (!raw) return undefined;
-  raw.free();
-  return shape;
+  try {
+    // Parry may remove collinear or shallow vertices while constructing the
+    // polygon. Feature IDs index this actual polygon in its native order.
+    const native = raw.vertices();
+    if (!native || native.length < 6 || native.length % 2) return undefined;
+    const order: number[] = [];
+    for (let i = 0; i < native.length; i += 2) {
+      const index = points.findIndex(
+        (p) => finite(p.x) === native[i] && finite(p.y) === native[i + 1],
+      );
+      if (index < 0 || order.includes(index))
+        throw RangeError("native polygon has no material vertex");
+      order.push(index);
+    }
+    return { shape, kind: "polygon" as const, order };
+  } finally {
+    raw.free();
+  }
 }
 
-function compound(
+function compound<S extends symbol>(
   rapier: Dynamic,
   shapes: Array<R.Triangle | R.ConvexPolygon>,
+  rim: SurfaceRim<S>,
   angle = 0,
 ) {
   return {
@@ -272,6 +427,7 @@ function compound(
       rapier.CompoundFlags.FIX_INTERNAL_EDGES,
     ),
     angle,
+    rim,
   };
 }
 
@@ -282,9 +438,10 @@ function compound(
 function cutShape<S extends symbol>(
   rapier: Dynamic,
   region: Region<S>,
-  metres: (p: Point<S>) => Point<unknown>,
+  placement: ReturnType<typeof materialFrame<S>>,
   seams: ReadonlyArray<CutEdge<S>>,
 ) {
+  const { metres } = placement;
   // A convex piece has one boundary, however many fresh walls it carries.
   // Keep that boundary intact so no seam is privileged by the native shape.
   const [outline] = region.contours;
@@ -298,13 +455,24 @@ function cutShape<S extends symbol>(
       ),
     }));
     if (corners.every((corner) => corner.turn >= 0)) {
-      const shape = polygon(
-        rapier,
-        corners
-          .filter((corner) => corner.turn > 0)
-          .map(({ point }) => metres(point)),
-      );
-      if (shape) return compound(rapier, [shape]);
+      const vertices = corners
+        .filter((corner) => corner.turn > 0)
+        .map(({ point }) => point);
+      const native = vertices.map(metres);
+      const polygonShape = polygon(rapier, native);
+      if (polygonShape)
+        return compound(
+          rapier,
+          [polygonShape.shape],
+          [
+            {
+              kind: polygonShape.kind,
+              vertices: polygonShape.order.map((i) =>
+                vertex(vertices[i]!, native[i]!),
+              ),
+            },
+          ],
+        );
     }
   }
   const seam = seams[0]!;
@@ -325,14 +493,29 @@ function cutShape<S extends symbol>(
     slot,
     sheet.contours.map((loop) => loop.map(local)),
   );
-  const shapes = Array.from(partition(sheet).convex, (cell) => {
+  const bodyFrame = metres(region.contours[0]![0]!).frame;
+  const parts = Array.from(partition(sheet).convex, (cell) => {
     const corners = cell.map(
       (p, i) =>
         turn(p, cell[(i + 1) % cell.length]!, cell[(i + 2) % cell.length]!) > 0,
     );
-    const shape = polygon(rapier, cell.map(local), corners);
-    if (!shape) throw RangeError("unsupported convex plate");
-    return shape;
+    const native = cell.map(local);
+    const polygonShape = polygon(rapier, native, corners);
+    if (!polygonShape) throw RangeError("unsupported convex plate");
+    const vertices = polygonShape.order.map((i) => {
+      const at = placement.material(sweep.unproject(bodyFrame, cell[i]!));
+      return vertex(at, native[i]!);
+    });
+    const rim = {
+      kind: polygonShape.kind,
+      vertices,
+    };
+    return { shape: polygonShape.shape, rim };
   });
-  return compound(rapier, shapes, sweep.angle);
+  return compound(
+    rapier,
+    parts.map((p) => p.shape),
+    parts.map((p) => p.rim),
+    sweep.angle,
+  );
 }

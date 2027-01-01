@@ -2,6 +2,9 @@ import { exchange, sampleFormat, type Exchange } from "./evolution.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Interval, Point, Step } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
+import type { Impact } from "./impact.js";
+import { surfacePoint } from "./profile.js";
+import { compare } from "./planar.js";
 
 interface Pair {
   readonly from: BodyId;
@@ -67,7 +70,7 @@ function patches<T extends Gap>(
   world: R.World,
   a: R.Collider,
   b: R.Collider,
-  read: (m: R.TempContactManifold, i: number) => T,
+  read: (m: R.TempContactManifold, i: number, flipped: boolean) => T,
 ) {
   const patches: Array<Patch<T>> = [];
   borrowed(
@@ -78,7 +81,7 @@ function patches<T extends Gap>(
       const { x, y } = m.normal();
       const normal = flipped ? vector(-x, -y) : vector(x, y);
       const points = Array.from({ length: count }, (_, i) =>
-        Object.freeze(read(m, i)),
+        Object.freeze(read(m, i, flipped)),
       );
       const solverPoints: Array<Point<"world">> = [];
       for (let i = 0; i < m.numSolverContacts(); i++) {
@@ -111,8 +114,22 @@ function reaction(m: R.TempContactManifold, i: number): Reaction {
 
 // The queue's totalForce omits friction. Each geometric slot owns its
 // normal impulse and signed component along the positive tangent (-ny,nx).
-function solved(world: R.World, a: R.Collider, b: R.Collider) {
-  const measured = patches(world, a, b, reaction);
+function solved(
+  world: R.World,
+  a: R.Collider,
+  b: R.Collider,
+  sample?: (
+    m: R.TempContactManifold,
+    i: number,
+    flipped: boolean,
+    point: Reaction,
+  ) => void,
+) {
+  const measured = patches(world, a, b, (m, i, flipped) => {
+    const point = reaction(m, i);
+    sample?.(m, i, flipped, point);
+    return point;
+  });
   let x = 0,
     y = 0;
   for (const { normal: n, points } of measured) {
@@ -135,21 +152,44 @@ function solved(world: R.World, a: R.Collider, b: R.Collider) {
 }
 
 export const quiet: readonly Contact[] = Object.freeze([]);
+export type PendingContacts = ReadonlyMap<
+  string,
+  { readonly from: BodyId; readonly to: BodyId }
+>;
+export const unarmed: PendingContacts = new Map();
+
+// [LAW:no-ambient-temporal-coupling] Retire an onset with its endpoint.
+// Quiet steps can then reuse the pending state without inspecting it.
+export function forgetContacts(
+  prior: PendingContacts,
+  id: symbol,
+): PendingContacts {
+  let next:
+    | Map<string, { readonly from: BodyId; readonly to: BodyId }>
+    | undefined;
+  for (const [key, { from, to }] of prior) {
+    if (from !== id && to !== id) continue;
+    (next ??= new Map(prior)).delete(key);
+  }
+  return next ?? prior;
+}
 
 // A sleeping pair can retain nonzero impulses indefinitely. Only an
 // event from this step licenses reading them as a new exchange.
 export function records(
   world: R.World,
   events: R.EventQueue,
-  bodies: Pick<Roster, "identity">,
+  bodies: Pick<Roster, "identity" | "surface" | "precedes">,
   interval: Interval,
   offset = interval.step,
-): readonly Contact[] {
+  prior: PendingContacts = unarmed,
+) {
   interface Entry {
     a: number;
     b: number;
     began: boolean;
     solved: boolean;
+    touching?: boolean;
   }
   let pairs: Map<string, Entry> | undefined;
   function pair(a: number, b: number) {
@@ -160,7 +200,9 @@ export function records(
     return entry;
   }
   events.drainCollisionEvents((a, b, start) => {
-    if (start) pair(a, b).began = true;
+    const entry = pair(a, b);
+    if (start) entry.began = true;
+    entry.touching = start;
   });
   borrowed(
     (use) => events.drainContactForceEvents(use),
@@ -168,30 +210,133 @@ export function records(
       pair(event.collider1(), event.collider2()).solved = true;
     },
   );
-  if (!pairs) return quiet;
+  let changed:
+    | Map<string, { readonly from: BodyId; readonly to: BodyId }>
+    | undefined;
+  const pending = () => changed ?? prior;
+  function disarm(key: string) {
+    if (pending().has(key)) (changed ??= new Map(prior)).delete(key);
+  }
+  function arm(key: string, ends: { from: BodyId; to: BodyId }) {
+    if (!pending().has(key)) (changed ??= new Map(prior)).set(key, ends);
+  }
   function identity(c: R.Collider) {
     const body = c.parent();
     if (!body) throw Error("missing contact endpoint");
     return bodies.identity(body.handle);
   }
   const facts: Contact[] = [];
-  for (const entry of pairs.values()) {
+  const impacts: Impact[] = [];
+  for (const [key, entry] of pairs ?? []) {
+    if (!entry.began && !entry.solved) {
+      if (entry.touching === false) disarm(key);
+      continue;
+    }
     const a = world.getCollider(entry.a),
       b = world.getCollider(entry.b);
     const ends = { from: identity(a), to: identity(b), interval, offset };
+    const fresh = entry.began || pending().has(key);
+    const witnesses =
+      fresh && !a.isSensor() && !b.isSensor()
+        ? [
+            { id: ends.from, first: true },
+            { id: ends.to, first: false },
+          ].flatMap(({ id, first }) => {
+            const plate = bodies.surface(id);
+            return plate
+              ? [
+                  {
+                    id,
+                    first,
+                    plate,
+                    weight: 0,
+                    at: undefined as Impact["at"] | undefined,
+                  },
+                ]
+              : [];
+          })
+        : [];
     const fact: Contact = entry.solved
       ? {
           ...ends,
           kind: "solved",
           began: entry.began,
-          ...solved(world, a, b),
+          ...solved(
+            world,
+            a,
+            b,
+            witnesses.length
+              ? (m, i, flipped, pointReading) => {
+                  const weight = pointReading.normal;
+                  if (!(weight > 0)) return;
+                  for (const witness of witnesses) {
+                    if (weight < witness.weight) continue;
+                    const first = witness.first !== flipped;
+                    const point = first
+                      ? m.localContactPoint1(i)
+                      : m.localContactPoint2(i);
+                    if (!point) throw Error("missing solved contact witness");
+                    const at = surfacePoint(
+                      witness.plate,
+                      first ? m.subshape1() : m.subshape2(),
+                      point,
+                      first ? m.contactFid1(i) : m.contactFid2(i),
+                    );
+                    if (
+                      weight > witness.weight ||
+                      !witness.at ||
+                      compare(at, witness.at) < 0
+                    ) {
+                      witness.weight = weight;
+                      witness.at = at;
+                    }
+                  }
+                }
+              : undefined,
+          ),
         }
       : a.isSensor() || b.isSensor()
         ? { ...ends, kind: "overlap" }
         : { ...ends, kind: "contact", patches: patches(world, a, b, gap) };
     facts.push(Object.freeze(fact));
+    let consumed = false;
+    if (fact.kind === "solved" && fresh) {
+      const normal = fact.patches.reduce(
+        (sum, patch) =>
+          sum +
+          patch.points.reduce((s, point) => s + Math.max(0, point.normal), 0),
+        0,
+      );
+      if (normal > 0) {
+        consumed = true;
+        disarm(key);
+        for (const { id, first, at } of witnesses)
+          if (at)
+            impacts.push(
+              Object.freeze({
+                on: id,
+                other: first ? ends.to : ends.from,
+                at,
+                normal: Object.freeze({ unit: "N s", value: normal }),
+                interval,
+                offset,
+              }),
+            );
+      }
+    }
+    if (entry.touching === false) disarm(key);
+    else if (entry.began && !consumed && witnesses.length)
+      arm(key, { from: ends.from, to: ends.to });
   }
-  return Object.freeze(facts);
+  // [LAW:one-source-of-truth] Native event order is not admission order.
+  impacts.sort(
+    (a, b) => bodies.precedes(a.on, b.on) || bodies.precedes(a.other, b.other),
+  );
+  return {
+    contacts: facts.length ? Object.freeze(facts) : quiet,
+    impacts: Object.freeze(impacts),
+    pending: pending(),
+  };
 }
 
 const none: ReadonlyArray<Exchange<symbol, symbol>> = Object.freeze([]);

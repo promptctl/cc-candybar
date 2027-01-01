@@ -1,3 +1,10 @@
+## [1.453.0](https://github.com/promptctl/cc-candybar/compare/v1.452.0...v1.453.0) (2027-01-01)
+
+### Features
+
+* **motion-v2:** bound Night Shift shadow work per view ([#1459](https://github.com/promptctl/cc-candybar/issues/1459)) ([a48f668](https://github.com/promptctl/cc-candybar/commit/a48f668cd0dc671cebbfc0465583c09ccd45198f))
+* **motion:** break plates on rated impacts ([#1460](https://github.com/promptctl/cc-candybar/issues/1460)) ([4829487](https://github.com/promptctl/cc-candybar/commit/48294878749578df524cca8e1b9b2218fc4bb494))
+
 ## [1.452.0](https://github.com/promptctl/cc-candybar/compare/v1.451.0...v1.452.0) (2027-01-01)
 
 ### Features

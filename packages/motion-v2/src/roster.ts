@@ -3,10 +3,15 @@ import type { BoxShape } from "./box.js";
 import { plateFrame } from "./placement.js";
 import type { Point } from "./description.js";
 import { sameRegion, type Region } from "./region.js";
+import type { SurfaceRim } from "./profile.js";
 
-export interface Plate {
+export interface PlateGeometry {
   readonly region: Region<symbol>;
   readonly metresPerUnit: number;
+  readonly rim: SurfaceRim<symbol>;
+}
+
+export interface Plate extends PlateGeometry {
   readonly density: number;
   readonly friction?: number;
   readonly restitution?: number;
@@ -21,24 +26,33 @@ export type BodyId<S extends symbol = symbol> = symbol & BodyIdentity<S>;
 
 export type Profile =
   | BoxShape
-  | { readonly kind: "plate"; readonly plate: Plate };
+  | { readonly kind: "plate"; readonly plate: Plate }
+  | { readonly kind: "fixed plate"; readonly plate: PlateGeometry };
 
 interface Member {
   readonly key: symbol;
   readonly handle: number;
   readonly dynamic: boolean;
   readonly profile?: Profile;
+  readonly order: bigint;
 }
 
 // Only membership edits replace this index. No native resource belongs to it.
 export class Roster {
   readonly #bodies: Admissions<symbol, BodyId, Member>;
   readonly #handles: Map<number, BodyId>;
+  #nextOrder: bigint;
   readonly member: (key: symbol) => BodyId | undefined;
   readonly has = (id: symbol) => this.#bodies.has(id);
   readonly plate = (id: BodyId) => {
     const profile = this.get(id)?.profile;
     return profile?.kind === "plate" ? profile.plate : undefined;
+  };
+  readonly surface = (id: BodyId) => {
+    const profile = this.get(id)?.profile;
+    return profile?.kind === "plate" || profile?.kind === "fixed plate"
+      ? profile.plate
+      : undefined;
   };
   readonly canReceive = (id: symbol, source?: Region<symbol>) => {
     const member = this.get(id);
@@ -56,6 +70,7 @@ export class Roster {
       ? prior.#bodies.copy()
       : new Admissions((body) => body.key);
     this.#handles = new Map(prior && prior.#handles);
+    this.#nextOrder = prior ? prior.#nextOrder : 0n;
     this.member = this.#bodies.member;
   }
 
@@ -63,6 +78,13 @@ export class Roster {
     const id = this.#handles.get(handle);
     if (!id) throw Error("missing body identity");
     return id;
+  }
+
+  // [LAW:one-source-of-truth] Equal contacts use the roster's admission
+  // order, independent of the native event order or reusable handles.
+  precedes(a: BodyId, b: BodyId) {
+    if (a === b) return 0;
+    return this.require(a).order < this.require(b).order ? -1 : 1;
   }
 
   // Use the established roster order when several members leave together.
@@ -90,10 +112,11 @@ export class Roster {
     return plateFrame(plate.region, plate.metresPerUnit).on(id, at);
   }
 
-  add(body: Member) {
-    const live = this.#bodies.add(body);
+  add(body: Omit<Member, "order">) {
+    const live = this.#bodies.add({ ...body, order: this.#nextOrder++ });
     this.#handles.set(body.handle, live);
-    if (body.profile?.kind === "plate") Object.freeze(body.profile.plate);
+    if (body.profile?.kind === "plate" || body.profile?.kind === "fixed plate")
+      Object.freeze(body.profile.plate);
     return live;
   }
 
