@@ -220,6 +220,9 @@ function correlateInputs(events, missing, errorMs) {
       }
       const e = candidates[0];
       used.add(e);
+      if (command.routeId && (type === "pointerdown" || type === "pointerup") &&
+          !events.some((a) => a.kind === "accept" && a.input === e.input && a.routeId === command.routeId))
+        missing.add("aimed Foundry route was not pressed");
       e.domMs = e.ms;
       e.ms = os.ms;
       e.osId = os.id;
@@ -441,7 +444,8 @@ async function main(args) {
     missing = [],
     timers = new Set();
   const duration = flag ? 8000 : 300000;
-  let screen, window, application, capture, driver, locator, clockReply, targets, pressedPoint;
+  let screen, window, application, capture, driver, locator, clockReply, pressedPoint;
+  let aimWaiter, aimPending, commands = Promise.resolve();
   let ready = false,
     displayed = 0,
     serial = 0;
@@ -542,42 +546,64 @@ async function main(args) {
       }
     }
   }
-  function drive(actions, origin) {
+  // [LAW:effects-at-boundaries] A long poll requests the last completed
+  // picture only for an impending aim. Moving tags cannot use cached centers.
+  function deliverAim() {
+    if (!aimWaiter || !aimPending) return;
+    const waiter = aimWaiter;
+    aimWaiter = undefined;
+    waiter.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+    waiter.end(JSON.stringify({ id: aimPending.id }));
+  }
+  function requestAim() {
+    const id = ++serial;
+    const pending = Promise.withResolvers();
+    const timeout = setTimeout(() => {
+      if (aimPending?.id === id) aimPending = undefined;
+      pending.reject(Error("displayed target unavailable"));
+    }, 1000);
+    aimPending = { id, resolve: pending.resolve };
+    deliverAim();
+    return pending.promise.finally(() => clearTimeout(timeout));
+  }
+  function drive(actions, origin, liveTargets = true) {
     for (const a of actions) {
       const targetMs = origin + a.at;
       schedule(targetMs - now(), () => {
-        const route = a.kind === "move" && a.x === 25
-          ? targets?.routes.find((r) => r.id !== targets.selected)
-          : targets?.routes.find((r) => r.id === targets.selected) ?? targets?.routes[0];
-        const fallback = { x: a.x === 25 ? 189 : 113, y: 90 };
-        const point = a.kind === "up" && pressedPoint ? pressedPoint : route ?? fallback;
-        const workload = a.kind === "wheel" || a.surface === "workload";
-        const cssX = workload ? 552 + (a.x === 25 ? 565 - 552 : 1) : Math.round(point.x);
-        const cssY = workload ? 1 : Math.round(point.y);
-        if (a.kind === "press") pressedPoint = { x: cssX, y: cssY };
-        if (a.kind === "up") pressedPoint = undefined;
-        const id = ++serial;
-        const x = window.x + locator.x + cssX;
-        const y = window.y + locator.y + 8 + cssY;
-        record({
-          kind: "command",
-          id,
-          inputKind: a.kind,
-          ms: now(),
-          targetMs,
-          cssX,
-          cssY,
-          x,
-          y,
-          delta: a.delta,
-        });
-        tell({ kind: a.kind, id, x, y, delta: a.delta });
+        // Preserve press/up order while an aim request crosses the boundary.
+        commands = commands.then(async () => {
+          if (stopping) return;
+          const workload = a.kind === "wheel" || a.surface === "workload";
+          let route;
+          if (liveTargets && !workload && (a.kind === "move" || a.kind === "press")) {
+            const targets = await requestAim();
+            route = a.x === 25
+              ? targets?.routes.find((r) => r.id !== targets.selected)
+              : targets?.routes.find((r) => r.id === targets.selected);
+            route ??= targets?.routes[0];
+            if (!route) throw Error("no displayed Foundry route to aim at");
+            record({ kind: "aim", ms: now(), scene: targets.scene, routeId: route.id, x: route.x, y: route.y });
+          }
+          const fallback = { x: a.x === 25 ? 189 : 113, y: 90 };
+          const point = a.kind === "up" && pressedPoint ? pressedPoint : route ?? fallback;
+          const cssX = workload ? 552 + (a.x === 25 ? 565 - 552 : 1) : Math.round(point.x);
+          const cssY = workload ? 1 : Math.round(point.y);
+          if (a.kind === "press") pressedPoint = { x: cssX, y: cssY, routeId: route?.id };
+          const routeId = route?.id ?? (a.kind === "up" ? pressedPoint?.routeId : undefined);
+          if (a.kind === "up") pressedPoint = undefined;
+          const id = ++serial;
+          const x = window.x + locator.x + cssX;
+          const y = window.y + locator.y + 8 + cssY;
+          record({ kind: "command", id, inputKind: a.kind, ms: now(), targetMs,
+            cssX, cssY, x, y, delta: a.delta, routeId });
+          tell({ kind: a.kind, id, x, y, delta: a.delta });
+        }).catch((error) => stop(String(error)));
       });
     }
   }
   const gate = firstPictureGate((point, actions) => {
     locator = point;
-    drive(actions, now());
+    drive(actions, now(), false);
     schedule(5000, () => {
       if (!gate.released) stop("missing cold input: " + gate.pending.join(", "));
     });
@@ -629,7 +655,6 @@ async function main(args) {
   function fromPage(e) {
     record(e);
     if (stopping) return;
-    if (e.kind === "targets") targets = e;
     if (e.kind === "open" || e.kind === "input") gate.observe(e);
     if (e.kind === "active") {
       if (!gate.released) stop("active trial preceded cold probes");
@@ -646,6 +671,31 @@ async function main(args) {
       response.end(body);
     }
     switch (request.url) {
+      case "/aim": {
+        if (request.method === "GET") {
+          aimWaiter = response;
+          response.on("close", () => { if (aimWaiter === response) aimWaiter = undefined; });
+          deliverAim();
+          return;
+        }
+        let body = "";
+        request.setEncoding("utf8");
+        request.on("data", (chunk) => { body += chunk; });
+        request.on("end", () => {
+          try {
+            const reply = JSON.parse(body);
+            if (!aimPending || reply.id !== aimPending.id) throw Error("unexpected aim reply");
+            const pending = aimPending;
+            aimPending = undefined;
+            pending.resolve(reply.targets);
+            send("ok");
+          } catch (error) {
+            response.writeHead(400);
+            response.end(String(error));
+          }
+        });
+        return;
+      }
       case "/effect":
         void receiveEffect(request, response, (effect) =>
           record({ kind: "effectReceipt", ms: now(), ...effect }));

@@ -206,6 +206,19 @@ test("an unhandled up, a misdirected down and missing end correlation retain the
   assert.ok(events.find((e) => e.kind === "input")?.unmatched);
 });
 
+test("an aimed route must match the accepted route on both pointer edges", () => {
+  const raw = rawCapture();
+  raw.find((e) => e.kind === "command" && e.id === 11).routeId = "east";
+  raw.find((e) => e.kind === "command" && e.id === 12).routeId = "east";
+  raw.push({ kind: "accept", ms: 410, input: 1, routeId: "east" });
+  const missingUp = normalize(raw).missing;
+  assert.ok(missingUp.includes("aimed Foundry route was not pressed"));
+  raw.push({ kind: "accept", ms: 460, input: 2, routeId: "west" });
+  assert.ok(normalize(raw).missing.includes("aimed Foundry route was not pressed"));
+  raw.at(-1).routeId = "east";
+  assert.ok(!normalize(raw).missing.includes("aimed Foundry route was not pressed"));
+});
+
 test("incidental pointer movement cannot borrow a command or change the board unnoticed", () => {
   const raw = rawCapture();
   raw.push(

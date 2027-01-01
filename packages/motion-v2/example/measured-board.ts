@@ -565,12 +565,14 @@ export function measuredBoard(
     scrollCue = 0,
     scrollEdge: "none" | "top" | "bottom" = "none",
     ackCount = 0,
-    held: symbol | undefined,
     hover: symbol | undefined,
     disposed = false;
   let revision = 0,
     previous = "",
     scene = 0;
+  // [LAW:no-ambient-temporal-coupling] Each pointer owns its pressed control
+  // until that same pointer releases or loses capture.
+  const held = new Map<number, symbol>();
   const submitted = new Map<
     number,
     {
@@ -701,6 +703,7 @@ export function measuredBoard(
       if (!displayed) return undefined;
       const projection = displayed.overview.projection;
       return {
+        scene: completedScene,
         selected: displayed.foundryScene.selectedRouteId,
         routes: displayed.foundryScene.carriers.flatMap((carrier) => {
           if (carrier.status !== "waiting") return [];
@@ -721,9 +724,10 @@ export function measuredBoard(
         return { accepted: true, routeId };
       }
       if (kind === "press") {
+        if (foundryGrips.has(pointer)) return { accepted: false };
         const selected = foundry.read().selectedRouteId;
         const hit = foundry.pointerDown("overview", pointer, { x, y });
-        if (hit.kind !== "surface") return { accepted: false };
+        if (hit.kind !== "surface" || !hit.gestureId) return { accepted: false };
         foundryGrips.set(pointer, { activate: hit.routeId === selected, routeId: hit.routeId });
         revision++;
         return { accepted: true, routeId: hit.routeId };
@@ -750,6 +754,14 @@ export function measuredBoard(
       revision++;
       return { accepted: true, physicalTick: world.time.tick.value + 1, external: true, ...(routeId ? { routeId } : {}) };
     },
+    cancelPointer(surface: "foundry" | "workload", pointer: number) {
+      live();
+      if (surface === "foundry") {
+        if (!foundryGrips.delete(pointer)) return;
+        foundry.pointerCancel("overview", pointer);
+      } else if (!held.delete(pointer)) return;
+      revision++;
+    },
     rest() {
       live();
       setActive(false);
@@ -775,6 +787,7 @@ export function measuredBoard(
       x: number,
       y: number,
       delta = 0,
+      pointer = 1,
     ): InputOutcome {
       live();
       if (kind === "wheel") {
@@ -800,15 +813,15 @@ export function measuredBoard(
       }
       if (kind === "press") {
         const target = at(x, y);
-        if (target === undefined) return { accepted: false };
-        held = target;
+        if (target === undefined || held.has(pointer)) return { accepted: false };
+        held.set(pointer, target);
         revision++;
         return { accepted: true };
       }
       if (kind === "release") {
-        if (held === undefined) return { accepted: false };
-        const released = held;
-        held = undefined;
+        const released = held.get(pointer);
+        if (released === undefined) return { accepted: false };
+        held.delete(pointer);
         const target = actions.get(released);
         if (!target) return { accepted: false };
         const outcome = activate(world, target, "pointer", () => undefined);
@@ -834,9 +847,11 @@ export function measuredBoard(
     },
     reopen() {
       live();
+      for (const pointer of foundryGrips.keys()) foundry.pointerCancel("overview", pointer);
       foundry.replaceOutput("overview");
       foundry.replaceOutput("detail");
       foundryGrips.clear();
+      held.clear();
       submitted.clear();
       counts.foundryReopens++;
       displayed = undefined;
@@ -941,8 +956,8 @@ export function measuredBoard(
             }
         }
       }
-      markControl(held, "both");
-      if (hover !== held) markControl(hover, "bottom");
+      for (const target of new Set(held.values())) markControl(target, "both");
+      if (hover !== undefined && ![...held.values()].includes(hover)) markControl(hover, "bottom");
       const thumbY = Math.min(BOARD_HEIGHT - 2, scroll * 2);
       for (let yy = thumbY; yy < thumbY + 2; yy++)
         for (let xx = BOARD_WIDTH + 2; xx < BOARD_WIDTH + 6; xx++)
@@ -1131,6 +1146,29 @@ export function verifyMeasuredBoard(fork: RapierFork) {
   a.advance(10); b.advance(10);
   check(JSON.stringify(pose(a.foundryState())) !== JSON.stringify(pose(b.foundryState())),
     "dispatch changes the same route's physical continuation");
+
+  // [LAW:no-ambient-temporal-coupling] An interrupted pointer cannot release
+  // a later pointer's route, even when its ID is reused after another selection.
+  const effects: string[] = [];
+  const interrupted = measuredBoard(fork, (_name, route) => effects.push(route));
+  interrupted.start();
+  const initial = interrupted.draw(0);
+  interrupted.complete(initial.scene);
+  const choices = interrupted.targets()!;
+  const firstRoute = choices.routes.find((r) => r.id === choices.selected)!;
+  const secondRoute = choices.routes.find((r) => r.id !== firstRoute.id)!;
+  check(interrupted.foundryInput("press", firstRoute.x, firstRoute.y, 7).accepted, "first pointer pressed");
+  check(!interrupted.foundryInput("release", firstRoute.x, firstRoute.y, 8).accepted, "unowned release rejected");
+  interrupted.cancelPointer("foundry", 7);
+  check(interrupted.foundryInput("press", secondRoute.x, secondRoute.y, 8).accepted, "second pointer pressed");
+  check(interrupted.foundryInput("release", secondRoute.x, secondRoute.y, 8).accepted, "second pointer selected");
+  const selectedAgain = interrupted.draw(0);
+  interrupted.complete(selectedAgain.scene);
+  check(interrupted.foundryInput("press", secondRoute.x, secondRoute.y, 7).accepted, "reused pointer pressed");
+  const released = interrupted.foundryInput("release", secondRoute.x, secondRoute.y, 7);
+  check(released.accepted && released.external && released.routeId === secondRoute.id &&
+    effects.length === 1 && effects[0] === secondRoute.id, "reused pointer dispatches only its own route");
+  interrupted.dispose();
   a.dispose(); b.dispose(); board.dispose();
   let threw = false;
   try { board.advance(10); } catch { threw = true; }

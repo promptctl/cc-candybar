@@ -59,6 +59,11 @@ export async function startMeasuredBoardHost(): Promise<void> {
     finishing = false;
   let targetSignature = "";
   let keyboardSurface: "foundry" | "workload" = "foundry";
+  // [LAW:no-ambient-temporal-coupling] A captured pointer keeps the surface
+  // that accepted its press even when it moves across the canvas or window.
+  type Surface = "foundry" | "workload";
+  const captured = new Map<number, Surface>();
+  const aimLifetime = new AbortController();
 
   const mirror = document.querySelector<HTMLCanvasElement>("#mirror")!;
   const mirrorContext = mirror.getContext("2d")!;
@@ -315,6 +320,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
     const cycle = age - phase * period;
     if (cycle >= 100 && dispatched !== phase) {
       dispatched = phase;
+      cancelPointers();
       board.dispatch();
       board.reopen();
       board.resize();
@@ -391,6 +397,8 @@ export async function startMeasuredBoardHost(): Promise<void> {
     clearInterval(pollTimer);
     secondary?.dispose();
     secondary = undefined;
+    aimLifetime.abort();
+    cancelPointers();
     board.dispose();
     board = undefined;
     log("release");
@@ -442,14 +450,15 @@ export async function startMeasuredBoardHost(): Promise<void> {
     boardX = 0,
     boardY = 0,
     delta = 0,
-  ) {
-    if (!event.isTrusted || !board || finishing) return;
+    owner?: Surface,
+  ): boolean {
+    if (!event.isTrusted || !board || finishing) return false;
     const id = ++input;
     const receiptMs = now();
     const eventMs = event.timeStamp + offset;
     const inputKind = kind === "release" ? "press" : kind;
-    const surface = kind === "wheel" ? "workload" : kind === "key" ? keyboardSurface
-      : boardX >= 552 ? "workload" : "foundry";
+    const surface = owner ?? (kind === "wheel" ? "workload" : kind === "key" ? keyboardSurface
+      : boardX >= 552 ? "workload" : "foundry");
     if (kind === "press") keyboardSurface = surface;
     const coords =
       cssX !== undefined && cssY !== undefined ? { cssX, cssY } : {};
@@ -462,9 +471,12 @@ export async function startMeasuredBoardHost(): Promise<void> {
     collectingEffects = true;
     let outcome: ReturnType<NonNullable<typeof board>["foundryInput"]>;
     try {
-      outcome = kind === "wheel" || surface === "workload"
-        ? board.input(kind, boardX - 552, boardY / 2, delta)
-        : board.foundryInput(kind, boardX, boardY, event instanceof PointerEvent ? event.pointerId : 1);
+      const pointer = event instanceof PointerEvent ? event.pointerId : 1;
+      // An unmatched release cannot consume another pointer's gesture.
+      outcome = kind === "release" && !owner ? { accepted: false }
+        : kind === "wheel" || surface === "workload"
+          ? board.input(kind, boardX - 552, boardY / 2, delta, pointer)
+          : board.foundryInput(kind, boardX, boardY, pointer);
     } finally {
       collectingEffects = false;
     }
@@ -481,6 +493,19 @@ export async function startMeasuredBoardHost(): Promise<void> {
       }
     }
     if (!coldReleased) void flush().catch(console.error);
+    return outcome.accepted;
+  }
+
+  function cancelPointer(pointer: number) {
+    const surface = captured.get(pointer);
+    if (!surface) return;
+    captured.delete(pointer);
+    board?.cancelPointer(surface, pointer);
+    if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+  }
+
+  function cancelPointers() {
+    for (const pointer of captured.keys()) cancelPointer(pointer);
   }
 
   function coords(e: MouseEvent) {
@@ -494,15 +519,26 @@ export async function startMeasuredBoardHost(): Promise<void> {
 
   canvas.addEventListener("pointerdown", (e) => {
     const [cx, cy, bx, by] = coords(e);
-    handle("press", e, cx, cy, bx, by);
+    if (!e.isTrusted) return;
+    cancelPointer(e.pointerId);
+    const surface = bx >= 552 ? "workload" : "foundry";
+    if (handle("press", e, cx, cy, bx, by)) {
+      captured.set(e.pointerId, surface);
+      canvas.setPointerCapture(e.pointerId);
+    }
   });
   canvas.addEventListener("pointerup", (e) => {
     const [cx, cy, bx, by] = coords(e);
-    handle("release", e, cx, cy, bx, by);
+    if (!e.isTrusted) return;
+    const surface = captured.get(e.pointerId);
+    captured.delete(e.pointerId);
+    handle("release", e, cx, cy, bx, by, 0, surface);
   });
+  canvas.addEventListener("pointercancel", (e) => { if (e.isTrusted) cancelPointer(e.pointerId); });
+  canvas.addEventListener("lostpointercapture", (e) => { if (e.isTrusted) cancelPointer(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     const [cx, cy, bx, by] = coords(e);
-    handle("move", e, cx, cy, bx, by);
+    handle("move", e, cx, cy, bx, by, 0, captured.get(e.pointerId));
   });
   canvas.addEventListener(
     "wheel",
@@ -525,6 +561,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
     log("rateSwitch", { rate });
   });
   window.addEventListener("pagehide", () => {
+    aimLifetime.abort();
     clearInterval(flushTimer);
     clearInterval(pollTimer);
   });
@@ -554,5 +591,22 @@ export async function startMeasuredBoardHost(): Promise<void> {
     opened,
   );
   await flush();
+  // [LAW:effects-at-boundaries] The driver asks for a target only when it is
+  // about to aim. The reply comes from the last completed displayed picture.
+  async function serveAim() {
+    while (board && !aimLifetime.signal.aborted) {
+      const request = await fetch("/aim", { signal: aimLifetime.signal });
+      if (!request.ok) throw Error("aim request refused");
+      const { id } = await request.json();
+      const reply = await fetch("/aim", {
+        method: "POST", body: JSON.stringify({ id, targets: board?.targets() ?? null }),
+        signal: aimLifetime.signal,
+      });
+      if (!reply.ok) throw Error("aim reply refused");
+    }
+  }
+  void serveAim().catch((error: unknown) => {
+    if (!aimLifetime.signal.aborted) console.error(error);
+  });
   requestAnimationFrame(frame);
 }

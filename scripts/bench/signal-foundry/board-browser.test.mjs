@@ -27,7 +27,7 @@ async function until(predicate, message) {
 }
 
 test("the measured canvas dispatches the displayed Foundry route in a browser", {
-  skip: chrome ? false : "Chrome is unavailable", timeout: 30000,
+  skip: chrome ? false : "Chrome is unavailable", timeout: 60000,
 }, async () => {
   const bundle = await build({
     stdin: {
@@ -41,10 +41,18 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
   const html = readFileSync(join(root, "scripts/bench/signal-foundry/index.html"));
   const events = [];
   let displayed = 0;
+  let aimWaiter, aimReply, aimId = 0;
   const server = createServer((req, res) => {
     if (req.url === "/effect") {
       void receiveEffect(req, res, (effect) =>
         events.push({ kind: "effectReceipt", ms: performance.now(), ...effect }));
+      return;
+    }
+    if (req.url === "/aim") {
+      if (req.method === "GET") { aimWaiter = res; return; }
+      let body = "";
+      req.on("data", (chunk) => { body += chunk; });
+      req.on("end", () => { aimReply = JSON.parse(body); res.end("ok"); });
       return;
     }
     if (req.url === "/events") {
@@ -110,26 +118,74 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
       pending.set(id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params }));
     });
-    const evaluate = async (expression) =>
-      (await send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
-    const targets = await until(() => events.findLast((e) => e.kind === "targets" && e.routes.length),
-      "completed Foundry picture");
+    const evaluate = async (expression) => {
+      const result = await send("Runtime.evaluate", { expression, returnByValue: true });
+      assert.ok(!result.exceptionDetails, JSON.stringify(result.exceptionDetails));
+      return result.result.value;
+    };
+    async function aim() {
+      const waiter = await until(() => aimWaiter, "browser aim poll");
+      aimWaiter = undefined;
+      aimReply = undefined;
+      const id = ++aimId;
+      waiter.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      waiter.end(JSON.stringify({ id }));
+      const reply = await until(() => aimReply, "browser aim reply");
+      assert.equal(reply.id, id);
+      assert.ok(reply.targets?.scene > 0);
+      return reply.targets;
+    }
+    // Wait for the first scheduled board reset before exercising a held gesture.
+    const targets = await until(() => {
+      const dispatch = events.findLast((e) => e.kind === "dispatch");
+      return dispatch && events.findLast((e) => e.kind === "targets" &&
+        e.ms >= dispatch.ms && e.routes.length);
+    }, "completed Foundry picture after the first dispatch");
     const target = targets.routes.find((r) => r.id === targets.selected);
     assert.ok(target);
+    const firstAim = await aim();
+    assert.equal(firstAim.selected, target.id);
     const rect = await evaluate('(() => { const r = document.querySelector("#art").getBoundingClientRect(); return {x:r.left,y:r.top}; })()');
     const point = { x: rect.x + target.x, y: rect.y + target.y };
     const painted = await evaluate('(() => { const c = document.querySelector("#art"); const p = c.getContext("2d").getImageData(0,0,552,312).data; return p.some((v,i) => i % 4 !== 3 && v > 80); })()');
     assert.equal(painted, true, "actual Foundry artwork was painted");
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+  await evaluate(`(() => {
+    window.captureEvents = [];
+    const c = document.querySelector("#art");
+    for (const type of ["pointerdown", "gotpointercapture", "lostpointercapture", "pointerup"])
+      c.addEventListener(type, e => { window.captureEvents.push(type); window.pointerId = e.pointerId; });
+  })()`);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+  // Losing capture cancels the held route. A subsequent release cannot dispatch it.
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...point });
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, x: point.x + 1, y: point.y });
+  await evaluate('document.querySelector("#art").releasePointerCapture(window.pointerId); true');
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, ...point });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...point });
+  assert.ok((await evaluate('window.captureEvents')).includes("lostpointercapture"));
     await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...point });
-    await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...point });
-    const accepted = await until(() => events.findLast((e) =>
+  // Release over the workload. The Foundry owns this captured gesture.
+  const across = { x: rect.x + 553, y: point.y };
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, ...across });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...across });
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  const captureEvents = await evaluate('window.captureEvents');
+  const accepted = events.findLast((e) =>
       e.kind === "accept" && e.routeId === target.id &&
-      events.some((x) => x.kind === "external" && x.input === e.input && x.routeId === target.id)),
-      "displayed route did not dispatch");
+    events.some((x) => x.kind === "external" && x.input === e.input && x.routeId === target.id));
+  assert.ok(accepted, JSON.stringify({ captureEvents, target, events: events.filter((e) =>
+    ["input", "accept", "external", "effectReceipt", "externalFailure", "targets"].includes(e.kind)) }));
     assert.equal(accepted.routeId, target.id);
+  assert.ok(events.some((e) => e.kind === "input" && e.eventType === "pointerup" &&
+    e.surface === "foundry" && e.cssX === 553 && e.input === accepted.input),
+    "the captured Foundry receives its release over the workload");
     assert.ok(events.some((e) => e.kind === "effectReceipt" &&
       e.input === accepted.input && e.routeId === target.id));
+  assert.equal(events.filter((e) => e.kind === "effectReceipt").length, 1,
+    "capture loss did not dispatch a route");
+  const laterAim = await aim();
+  assert.ok(laterAim.scene > firstAim.scene, "aim replies follow the displayed scene");
+  assert.notEqual(laterAim.selected, firstAim.selected, "aim follows the dispatched route");
     const workload = { x: rect.x + 553, y: rect.y + 1 };
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...workload });
     await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...workload });
@@ -146,10 +202,11 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
     socket?.close();
     if (browser && browser.exitCode === null) {
       browser.kill();
-      await new Promise((resolve) => browser.once("close", resolve));
+      await new Promise((resolve) => browser.once("exit", resolve));
+      browser.stderr.destroy();
     }
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
