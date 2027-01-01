@@ -694,12 +694,18 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           ({ rule }) => "send" in rule && !!rule[joint] && !rule.prepare,
         );
         const work: JointWork = { members: names, full, groups: new Map() };
-        for (const member of members) {
-          jointWork.set(member, work);
-          if ("send" in member.rule)
-            member.rule.prepare?.(sample, checkActive, interval!, work);
+        try {
+          for (const member of members) {
+            jointWork.set(member, work);
+            if ("send" in member.rule)
+              member.rule.prepare?.(sample, checkActive, interval!, work);
+          }
+          for (const group of work.groups.values()) group.finish();
+        } finally {
+          // A later participant can refuse preparation. Release the earlier
+          // routes even when the interval never reaches publication.
+          for (const group of work.groups.values()) group.release();
         }
-        for (const group of work.groups.values()) group.finish();
       }
       function failed(invalid: ReturnType<typeof stale>) {
         return {

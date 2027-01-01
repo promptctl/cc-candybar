@@ -95,7 +95,7 @@ export const observe = Symbol.for("@promptctl/candymotion/observe-transfer");
 export interface JointWork {
   readonly members: ReadonlySet<symbol>;
   readonly full: boolean;
-  readonly groups: Map<symbol, { finish(): void }>;
+  readonly groups: Map<symbol, { finish(): void; release(): void }>;
 }
 // Scheduling authority travels with the internal delivery, never its amount.
 export function jointPayment(flow: Flow<unknown>): Flow<unknown> {

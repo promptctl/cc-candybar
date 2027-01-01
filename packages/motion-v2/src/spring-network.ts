@@ -29,6 +29,11 @@ function network(work: JointWork) {
   const opposite = new Map<SpringEnd, SpringEnd>();
   const matching = new WeakMap<ReadonlySet<symbol>, boolean>();
   let full = work.full;
+  function release() {
+    routes.length = 0;
+    frames.clear();
+    opposite.clear();
+  }
   function same(previous: ReadonlySet<symbol>) {
     let equal = matching.get(previous);
     if (equal === undefined) {
@@ -40,6 +45,7 @@ function network(work: JointWork) {
     return equal;
   }
   return {
+    release,
     get full() {
       return full;
     },
@@ -61,17 +67,7 @@ function network(work: JointWork) {
       return changed;
     },
     finish() {
-      // A route keeps its selected identities, never the other routes or their
-      // frames. In particular, withdrawing a link must release its old flight.
-      function release() {
-        routes.length = 0;
-        frames.clear();
-        opposite.clear();
-      }
-      if (full) {
-        release();
-        return;
-      }
+      if (full) return;
       const queue: Array<{ frame: object; id: GrainId }> = [];
       const seen = new Set<GrainId>();
       function visit(frame: object, id: GrainId) {
@@ -96,7 +92,6 @@ function network(work: JointWork) {
           end.near(id, (other) => visit(route.frame, other));
         }
       }
-      release();
     },
   };
 }

@@ -553,7 +553,7 @@ for (const {refs,retained} of streams) {
 }
 
 // Retaining a flight reading must not retain the installation's later index.
-const {ballistic,cohesion,interact,interactingFlight,captureGrainAcceleration}=await import("@promptctl/candymotion");
+const {ballistic,cohesion,interact,interactingFlight,captureGrainAcceleration,PackedGrains}=await import("@promptctl/candymotion");
 function flightRefs(stop) {
   const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:125});
   const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
@@ -604,6 +604,45 @@ global.gc();
 assert.equal(peer.old.deref(),undefined);
 assert.ok(peer.w.read(peer.c[0]).accepted);
 assert.ok(peer.w.dispose().accepted);
+
+// A failed final route must also release the routes prepared before it.
+function refusedPeers() {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:100});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const law=ballistic({frame:"world",x:{unit:"m/s²",value:0},y:{unit:"m/s²",value:0}});
+  const gate={closed:false};
+  class Rows {
+    constructor(rows=new PackedGrains()){this.rows=rows}
+    copy(){return new Rows(this.rows.copy())}
+    get(...args){if(gate.closed)throw Error("provider refused");return this.rows.get(...args)}
+    visit(...args){if(gate.closed)throw Error("provider refused");return this.rows.visit(...args)}
+    put(...args){return this.rows.put(...args)}
+    remove(...args){return this.rows.remove(...args)}
+  }
+  const make=rows=>take(w.edit(d=>interactingFlight(d,Symbol(),law,{mass:{unit:"kg",value:1}},rows)));
+  const a=make(),b=make(),c=make(new Rows()),d=make();
+  const emit=(f,number,x)=>take(w.set(f[0],{kind:"emit",grains:[{number,at:{frame:"world",x,y:0},
+    velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  emit(a,0,0);emit(b,1,1);emit(c,2,2);emit(d,3,3);
+  const link=(x,y)=>take(w.edit(edit=>[interact(edit,x,y,cohesion({reach:{unit:"m",value:1.5}}))]))[0];
+  link(b,a);const bc=link(b,c),bd=link(b,d);
+  gate.closed=true;
+  const refused=w.time.elapse({unit:"host ms",value:111});
+  assert.equal(refused.accepted,false);
+  gate.closed=false;
+  take(w.withdraw(bc));take(w.withdraw(bd));
+  const old=[c,d].map(f=>new WeakRef(take(w.read(f[0]))));
+  for(const [f,number] of [[c,2],[d,3]]) {
+    const id=take(w.read(f[0])).member(number);
+    take(w.set(f[0],{kind:"retire",id}));emit(f,number,20);
+  }
+  return {w,old};
+}
+const failed=refusedPeers();
+await new Promise(setImmediate);
+global.gc();
+assert.deepEqual(failed.old.map(ref=>ref.deref()),[undefined,undefined]);
+assert.ok(failed.w.dispose().accepted);
 `,
   });
   // The extension and the owning world have different JS constructors.
