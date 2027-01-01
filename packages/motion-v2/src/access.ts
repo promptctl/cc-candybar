@@ -31,7 +31,11 @@ class Access<W extends symbol, Use> {
     const ref = inactive<W>();
     liveInputs.set(ref, {
       target: input.target,
-      route: { kind: "external", select: (value) => select(value as Q) },
+      route: {
+        kind: "external",
+        select: (value) => select(value as Q),
+        output: input.route.output,
+      },
     });
     return ref as Receiving<W, Q>;
   }
@@ -175,6 +179,7 @@ type InputRoute<Output> =
       readonly kind: "external";
       readonly select: Selection;
       readonly purpose?: symbol;
+      readonly output?: Output;
     }
   | {
       readonly kind: "computed";
@@ -208,11 +213,13 @@ export function externalInput<W extends symbol, Q, T>(
   target: Local<Receiving<W, T>>,
   select: (value: Q) => NoInfer<T>,
   purpose?: symbol,
+  output?: Local<Reading<W, unknown>>,
 ) {
   return target[declareInput]<W, Receiving<W, Q>>({
     kind: "external",
     select: (value) => select(value as Q),
     purpose,
+    output,
   });
 }
 
@@ -264,6 +271,12 @@ export function bindInput<W extends symbol>(
     const output = names.get(route.output) as Reading<W, unknown> | undefined;
     if (!output) return undefined;
     liveInputs.set(ref, { target, route: { ...route, output } });
+  } else if (route.kind === "external") {
+    const output =
+      route.output &&
+      (names.get(route.output) as Reading<W, unknown> | undefined);
+    if (route.output && !output) return undefined;
+    liveInputs.set(ref, { target, route: { ...route, output } });
   } else liveInputs.set(ref, { target, route });
   names.set(name, ref);
   return ref;
@@ -277,7 +290,7 @@ export function receivingOwner<W extends symbol>(
 }
 
 export function inputRoute<W extends symbol>(ref: Lifetime<W>) {
-  return ref[receivingRoute]();
+  return ref?.[receivingRoute]?.();
 }
 
 export interface Association<W extends symbol> {

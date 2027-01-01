@@ -81,19 +81,17 @@ function captureVelocity(velocity: Velocity): Velocity {
 // Numbered and stock arrivals have already joined the proposed population.
 export function* allocateBursts<P extends symbol>(
   prior: Population<P>,
-  bursts: ReadonlyArray<{
-    readonly burst: GrainBurst;
-    readonly source: GrainSource;
-  }>,
-  accept: (source: GrainSource, count: number) => number,
+  bursts: readonly BurstRequest[],
+  reserve: (request: BurstRequest) => number,
 ): Generator<{ readonly grain: Launch; readonly source: GrainSource }> {
   let number = 0;
-  for (const {
-    burst: { at, count, velocity, spray, carried, rotation },
-    source,
-  } of bursts) {
-    const served = accept(source, count);
-    for (let ordinal = 0; ordinal < served; ordinal++) {
+  for (const request of bursts) {
+    const {
+      burst: { at, count, velocity, spray, carried, rotation },
+      source,
+    } = request;
+    const allowed = reserve(request);
+    for (let ordinal = 0; ordinal < allowed; ordinal++) {
       while (prior.members.member(number)) number++;
       if (!Number.isSafeInteger(number))
         throw RangeError("grain numbers exhausted");
@@ -125,4 +123,8 @@ export function* allocateBursts<P extends symbol>(
       number++;
     }
   }
+}
+export interface BurstRequest {
+  readonly burst: GrainBurst;
+  readonly source: GrainSource;
 }

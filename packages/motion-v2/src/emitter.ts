@@ -1,5 +1,6 @@
 import {
   receivingOwner,
+  inputRoute,
   type Lifetime,
   type Local,
   type Receiving,
@@ -121,7 +122,9 @@ function flightPair<W extends symbol, P extends symbol>(
   const inspection = world.inspect();
   if (!inspection.accepted) return inspection;
   const owner = receivingOwner(launches);
+  const route = inputRoute(launches);
   if (
+    (route?.kind === "external" && route.output && route.output !== state) ||
     !inspection.result.work.some(
       (work) =>
         work.kind === "receiver" &&

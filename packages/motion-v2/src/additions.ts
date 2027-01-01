@@ -1,6 +1,8 @@
 import {
   inbox,
   afterEditNeeds,
+  afterOutputs,
+  isIssuedViews,
   sender,
   reduction,
   submitted,
@@ -488,8 +490,22 @@ export function additions<W extends symbol>(
             },
             afterEditNeeds,
           );
+          const outputNeeds = isIssuedViews(receiver, resources.get)
+            ? resources.get(
+                receiver as typeof receiver & {
+                  readonly [afterOutputs]?: (
+                    values: readonly unknown[],
+                  ) => readonly Need[];
+                },
+                afterOutputs,
+              )
+            : undefined;
+          if (editedNeeds && outputNeeds)
+            throw Error("conflicting edited work policies");
           if (editedNeeds && (outputs.length !== 1 || outputs[0]?.coverage))
             throw Error("edited work requires one whole output");
+          if (outputNeeds && outputs.some((output) => output.coverage))
+            throw Error("edited work requires whole outputs");
           const reduce = reduction(receiver);
           const installed =
             integration.length === 1
@@ -513,10 +529,12 @@ export function additions<W extends symbol>(
                 );
           return Object.assign(installed, {
             receiving: inbox<W, Q, T>(owner, receiver, outputs, resources.get),
-            editedNeeds:
-              editedNeeds &&
-              ((value: unknown) =>
-                Reflect.apply(editedNeeds, receiver, [value])),
+            editedNeeds: outputNeeds
+              ? (values: readonly unknown[]) =>
+                  Reflect.apply(outputNeeds, receiver, [values])
+              : editedNeeds &&
+                ((values: readonly unknown[]) =>
+                  Reflect.apply(editedNeeds, receiver, [values[0]])),
           });
         },
       );

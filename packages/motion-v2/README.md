@@ -943,6 +943,38 @@ the connected survivors for their next step.
 intervals, and sparse and dense populations; `example/grain-interaction-contract.ts`
 checks the public types and captured values.
 
+## Collide moving discs
+
+Give a massive flight a `ballistic` law and call
+`discs(w, flight, { radius: {unit: "m", value: 0.125}, restitution: 0.5 })`.
+Here `flight` is the tuple returned by `interactingFlight` or a massive
+`acceleratedFlight`. The radius is shared by all its grains; restitution ranges
+from 0 to 1. The returned `stop()` disables contact. For two independently owned
+populations, use `discFlights` with a scope, ballistic law and mass for each
+flight. Its result exposes `first`, `second` and `set(options)`; passing
+`undefined` to `set` disables the shared contact. `setDiscContact` can change
+the same policy using the two flight tuples. Flight and launch inputs continue
+to work while contact is off.
+
+Start-of-interval impulses and accelerations enter the motion before the
+contact search. The solver sweeps the ballistic paths to the first encounter,
+then drifts through the remaining time. At simultaneous contacts it first
+projects the incoming velocities onto the common compression constraints,
+applies restitution to that change, and projects again to prevent closing
+contacts. Reports distinguish `impact` and `support` impulses. Resting contacts
+can support a fixed normal under acceleration; a sustained contact whose normal
+must rotate is refused. Custom flight laws are not supported by this solver.
+
+A refused interval retains its work. For paired contact, turn it off with
+`set(undefined)` or `setDiscContact(w, first, second, undefined)`, then retry
+the owed time with `w.time.elapse({unit: "host ms", value: 0})`. You can also
+correct the inputs before retrying. Re-enabling contact requires nonoverlapping
+discs. For a burst at one point, contact admits at most one disc there when
+the site is clear at birth; a request for 12 can therefore report one served
+and eleven unserved. Missed births do not accumulate. See
+`example/disc-contact.ts` for both routes, simultaneous impacts, support,
+refusal and recovery, and occupied burst sites.
+
 ## Propose inputs to a receiver
 
 `propose` gives a nonempty batch of compatible inputs to the receiver's

@@ -50,8 +50,22 @@ const viewOnly = Symbol.for("@promptctl/candymotion/receiving-views");
 export const afterEditNeeds = Symbol.for(
   "@promptctl/candymotion/after-edit-needs",
 );
+// Coupled writers validate and schedule their complete proposed output tuple.
+export const afterOutputs = Symbol.for("@promptctl/candymotion/after-outputs");
+export const submissionTarget = Symbol.for(
+  "@promptctl/candymotion/submission-target",
+);
 interface ViewOnly {
   readonly [viewOnly]?: true;
+}
+export function isIssuedViews(
+  receiver: object,
+  get: ReturnType<typeof checkedAccess>,
+) {
+  return (
+    get(receiver as ViewOnly, viewOnly) === true &&
+    Object.hasOwn(receiver, viewOnly)
+  );
 }
 
 export function throughViews<R extends object>(receiver: R): R {
@@ -87,6 +101,7 @@ export interface Supply<Q> {
 }
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
+  readonly dependencies?: ReadonlyArray<Destination<W>>;
   readonly source: string;
   readonly read: () => unknown;
 }
@@ -294,6 +309,36 @@ function constraint<
   outputs: ReadonlyArray<Destination<W>>,
   get: ReturnType<typeof checkedAccess>,
 ) {
+  const routed = isIssuedViews(receiver, get)
+    ? get(
+        receiver as typeof receiver & {
+          readonly [submissionTarget]?: {
+            readonly depends: (value: Q) => readonly number[];
+            readonly checkAll: (value: Q, frames: readonly unknown[]) => void;
+          };
+        },
+        submissionTarget,
+      )
+    : undefined;
+  if (routed) {
+    return {
+      kind: "all" as const,
+      dependencies(value: unknown) {
+        return Reflect.apply(routed.depends, routed, [value]).map(
+          (i: number) => {
+            const output = outputs[i];
+            if (!output) throw Error("missing required output");
+            return output;
+          },
+        ) as Array<Destination<W>>;
+      },
+      verifyAll(value: unknown, frames: readonly unknown[]) {
+        attempt(owner, () => {
+          Reflect.apply(routed.checkAll, routed, [value, frames]);
+        });
+      },
+    };
+  }
   const rule = get(receiver, "validateSubmission");
   if (!rule) return;
   // A provider with a selected output can itself be callable.
@@ -305,6 +350,7 @@ function constraint<
   if (!target) throw Error("missing required output");
   const check = get(rule, "check");
   return {
+    kind: "output" as const,
     target,
     verify(value: unknown, source: Read<unknown> | undefined) {
       attempt(owner, () => {
@@ -370,12 +416,31 @@ export function inbox<
     },
     input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
-      if (typeof rule === "object" && rule.target === output)
-        for (const { offer } of pending?.values() ?? [])
-          rule.verify(
-            attempt(owner, () => selected(offer.to, offer.read())),
-            value,
+      if (
+        typeof rule === "object" &&
+        rule.kind === "output" &&
+        rule.target === output
+      )
+        for (const { offer } of pending?.values() ?? []) {
+          const selectedValue = attempt(owner, () =>
+            selected(offer.to, offer.read()),
           );
+          rule.verify(selectedValue, value);
+        }
+    },
+    checkProposed(
+      frames: readonly unknown[],
+      changed: (output: Destination<W>) => boolean,
+    ) {
+      if (typeof rule !== "object" || rule.kind !== "all") return;
+      for (const { offer } of pending?.values() ?? []) {
+        if (!offer.dependencies) throw Error("missing submission dependencies");
+        if (!offer.dependencies.some(changed)) continue;
+        rule.verifyAll(
+          attempt(owner, () => selected(offer.to, offer.read())),
+          frames,
+        );
+      }
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
@@ -395,14 +460,30 @@ export function inbox<
         if (!live()) return;
       }
       return {
-        item: key === undefined ? item : { ...item, key },
+        item: {
+          ...item,
+          ...(key !== undefined && { key }),
+          ...(typeof rule === "object" && rule.kind === "all"
+            ? { dependencies: attempt(owner, () => rule.dependencies(value)) }
+            : {}),
+        },
         validate(
           read: Proposed<W>,
           reserve: (key: Key, pending: boolean) => void,
         ) {
           if (key !== undefined) reserve(key, !!pending?.has(key));
-          if (typeof rule === "object")
-            rule.verify(value, read(rule.target.reading));
+          if (typeof rule === "object") {
+            if (rule.kind === "all") {
+              const frames = attempt(owner, () =>
+                outputs.map((output) => {
+                  const proposed = read(output.reading);
+                  if (!proposed) throw Error("inactive required output");
+                  return proposed.read();
+                }),
+              );
+              rule.verifyAll(value, frames);
+            } else rule.verify(value, read(rule.target.reading));
+          }
         },
       };
     },
@@ -416,12 +497,24 @@ export function inbox<
     resume(items: readonly Outstanding[]) {
       for (const { source, origin, amount } of items) {
         const { read } = attempt(owner, () => hold(amount, copy));
-        const key = identify && attempt(owner, () => identifyInput(read()));
+        const value =
+          identify || (typeof rule === "object" && rule.kind === "all")
+            ? attempt(owner, read)
+            : undefined;
+        const key = identify && attempt(owner, () => identifyInput(value));
         if (key !== undefined && pending?.has(key))
           throw new Unsupported(owner, "conflicting pending submissions");
         submit({
           origin: { ...origin },
-          offer: { to: owner, source, read, key },
+          offer: {
+            to: owner,
+            source,
+            read,
+            key,
+            ...(typeof rule === "object" && rule.kind === "all"
+              ? { dependencies: attempt(owner, () => rule.dependencies(value)) }
+              : {}),
+          },
         });
       }
     },

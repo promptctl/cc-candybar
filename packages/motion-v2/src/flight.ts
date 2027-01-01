@@ -43,6 +43,7 @@ import {
   type GrainAcceleration,
 } from "./grain-acceleration.js";
 import type { TimedEdit } from "./edit.js";
+import type { Outcome } from "./outcome.js";
 import { useReceiver } from "./declaration.js";
 import {
   allocateBursts,
@@ -89,9 +90,26 @@ import {
 } from "./grain-life.js";
 import type { GrainSource } from "./grain-source.js";
 import type { Need } from "./needs.js";
-import { afterEditNeeds } from "./contribution.js";
+import {
+  afterEditNeeds,
+  afterOutputs,
+  submissionTarget,
+} from "./contribution.js";
+import {
+  captureContact,
+  captureDiscImpulse,
+  discSites,
+  moveDiscs,
+  validateDiscs,
+  type ContactPolicy,
+  type DiscBody,
+  type DiscContact,
+  type DiscImpulse,
+  type Witnesses,
+} from "./disc-motion.js";
 
 const flightDeadline = Symbol.for("@promptctl/candymotion/flight-deadline");
+const flightContact = Symbol.for("@promptctl/candymotion/flight-contact");
 export const flightReceipt = Symbol.for(
   "@promptctl/candymotion/flight-receipt",
 );
@@ -122,6 +140,7 @@ export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly needsFlight: boolean;
   readonly [stockReading]?: GrainStock<P>;
   readonly [flightDeadline]?: number;
+  readonly [flightContact]?: ContactState;
   readonly [flightPhysical]?: symbol;
   readonly [flightReceipt]?: (source: GrainSource) => GrainReceipt;
   readonly [flightMass]?: (id: GrainId<P>) => Quantity<"kg"> | undefined;
@@ -131,10 +150,24 @@ export interface Flight<P extends symbol = symbol> extends Grains<P> {
   };
 }
 export type GrainMass = Quantity<"kg"> | ((launch: Launch) => Quantity<"kg">);
+function boundMass(mass: GrainMass, provider: object): GrainMass {
+  return typeof mass === "function"
+    ? (launch) => Reflect.apply(mass, provider, [launch])
+    : mass;
+}
 interface FlightModel {
   readonly law: Trajectory;
   readonly mass?: number | ((launch: Launch) => number);
   readonly interaction?: GrainInteraction;
+}
+interface ContactState {
+  readonly owner: symbol;
+  readonly coupled?: true;
+  readonly released?: true;
+  readonly policy?: ContactPolicy;
+  readonly base: { readonly x: number; readonly y: number };
+  readonly witnesses: Witnesses;
+  readonly witnessRadius?: number;
 }
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
@@ -148,9 +181,10 @@ function flying<P extends symbol>(
   model: FlightModel,
   stock?: GrainStock<P>,
   lives = emptyLives<P>(),
-  pairs: readonly GrainImpulse[] = [],
+  pairs: ReadonlyArray<GrainImpulse | DiscImpulse> = [],
   pending = false,
   physical = Symbol("flight reading"),
+  contact?: ContactState,
 ) {
   const { members } = positions;
   const constantMass = typeof model.mass === "number" ? model.mass : undefined;
@@ -161,6 +195,17 @@ function flying<P extends symbol>(
     pairs.map((payment) => {
       participants.add(payment.from);
       participants.add(payment.to);
+      if (
+        "kind" in payment &&
+        (payment.kind === "impact" || payment.kind === "support")
+      )
+        return exchange(
+          payment.from,
+          payment.to,
+          `disc ${payment.kind}`,
+          payment as DiscImpulse,
+          captureDiscImpulse,
+        );
       return exchange(
         payment.from,
         payment.to,
@@ -173,6 +218,7 @@ function flying<P extends symbol>(
     ...positions.frame,
     [stockReading]: stock,
     [flightDeadline]: lives.ticks[0],
+    [flightContact]: contact,
     [flightPhysical]: physical,
     [flightReceipt]: receiptReader(lives.ledger),
     [flightMass]: !hasMass
@@ -205,7 +251,7 @@ function flying<P extends symbol>(
       });
     },
   });
-  return { positions, speeds, frame, lives, pairs, pending };
+  return { positions, speeds, frame, lives, pairs, pending, contact };
 }
 type Fliers<P extends symbol> = ReturnType<typeof flying<P>>;
 function flightNeeds<P extends symbol>(
@@ -226,6 +272,12 @@ function flightNeeds<P extends symbol>(
 type FlightEdit<P extends symbol> =
   | GrainEdit<P, Launch>
   | {
+      readonly kind: "contact";
+      readonly owner: symbol;
+      readonly action: "install" | "change" | "stop";
+      readonly policy?: ContactPolicy;
+    }
+  | {
       readonly kind: "limit";
       readonly source: GrainSource;
       readonly limit: number;
@@ -236,6 +288,47 @@ function amend<P extends symbol>(
   model: FlightModel,
 ) {
   switch (change.kind) {
+    case "contact": {
+      const current = prior.contact;
+      if (
+        change.action === "install"
+          ? !!current && !current.released
+          : current?.owner !== change.owner || !!current.released
+      )
+        throw RangeError("inactive or conflicting disc contact");
+      const base = current?.base ?? model.law.constantAcceleration?.();
+      if (!base || model.mass === undefined)
+        throw RangeError("disc contact requires a massive ballistic flight");
+      const contact = Object.freeze({
+        owner: change.owner,
+        coupled: current?.coupled,
+        released: change.action === "stop" ? (true as const) : undefined,
+        base,
+        policy: change.policy,
+        witnesses:
+          !change.policy || current?.witnessRadius === change.policy.radius
+            ? (current?.witnesses ?? [])
+            : [],
+        witnessRadius: change.policy?.radius ?? current?.witnessRadius,
+      });
+      if (contact?.policy)
+        validateDiscs(
+          bodiesFor(prior, undefined, undefined, 0, base),
+          contact.policy,
+          contact.witnesses,
+        );
+      return flying(
+        prior.positions,
+        prior.speeds,
+        model,
+        prior.frame[stockReading],
+        prior.lives,
+        [],
+        prior.pending,
+        prior.frame[flightPhysical],
+        contact,
+      );
+    }
     case "limit": {
       const lives = editLives(prior.lives);
       lives.setLimit(change.source, change.limit);
@@ -259,6 +352,8 @@ function amend<P extends symbol>(
         lives.finish(),
         [],
         !!model.interaction && positions.members.size > 1,
+        undefined,
+        prior.contact,
       );
     }
     default:
@@ -274,6 +369,56 @@ interface Effects {
 interface Inputs {
   readonly impulses?: ReadonlyArray<Flow<GrainImpulse>>;
   readonly accelerated?: AppliedAccelerations;
+  readonly resolved?: ReturnType<typeof moveDiscs> & {
+    readonly bodies: readonly DiscBody[];
+  };
+  readonly keepEvidence?: boolean;
+  readonly reservations?: ReadonlyMap<BurstArrival, number>;
+}
+
+// Reserve once against the same ledger that will publish the births and
+// expirations. A disc burst has one site for all of its ordinals.
+function reserveBurst(
+  lives: Pick<ReturnType<typeof editLives<symbol>>, "capacity" | "accept">,
+  sites: ReturnType<typeof discSites> | undefined,
+  { source, burst: { at, count } }: BurstArrival,
+) {
+  const allowed = lives.capacity(source, count);
+  const served = sites
+    ? Number(allowed > 0 && !sites.blocked(at.x, at.y))
+    : allowed;
+  lives.accept(source, count, served);
+  if (served) sites?.add(at.x, at.y);
+  return served;
+}
+
+function bodiesFor<P extends symbol>(
+  prior: Fliers<P>,
+  accelerated: AppliedAccelerations | undefined,
+  impelled: ImpelledVelocities | undefined,
+  side: 0 | 1,
+  base: { x: number; y: number },
+): DiscBody[] {
+  const bodies: DiscBody[] = [];
+  prior.positions.visit((number, x, y, id) => {
+    const mass = prior.frame[flightMass]?.(id);
+    if (!mass) throw RangeError("disc contact requires a massive flight");
+    const v = impelled?.get(number) ?? prior.speeds.get(number);
+    const a = accelerated?.get(number);
+    bodies.push({
+      id,
+      side,
+      number,
+      mass: mass.value,
+      x,
+      y,
+      vx: v?.x ?? 0,
+      vy: v?.y ?? 0,
+      ax: base.x + (a?.x ?? 0),
+      ay: base.y + (a?.y ?? 0),
+    });
+  });
+  return bodies;
 }
 
 function integrate<P extends symbol>(
@@ -290,9 +435,10 @@ function integrate<P extends symbol>(
     readonly bursts?: readonly BurstArrival[];
     readonly interval: Interval;
   },
+  lives = editLives(prior.lives),
 ) {
   const { law, interaction } = model;
-  const pairs =
+  const interactions =
     seconds && interaction && arrivals && prior.positions.members.size > 1
       ? localPairs(
           prior.frame,
@@ -302,8 +448,8 @@ function integrate<P extends symbol>(
         )
       : [];
   const incoming = inputs.impulses;
-  const local = pairs.length
-    ? pairs.flatMap((amount) => [
+  const local = interactions.length
+    ? interactions.flatMap((amount) => [
         { direction: "debit" as const, amount },
         { direction: "credit" as const, amount },
       ])
@@ -323,13 +469,40 @@ function integrate<P extends symbol>(
       prior.speeds.get(name),
     );
   const { accelerated } = inputs;
+  const contact = prior.contact;
+  let resolved = inputs.resolved;
+  if (!resolved && seconds && contact?.policy) {
+    const bodies = bodiesFor(prior, accelerated, impelled, 0, contact.base);
+    resolved = {
+      bodies,
+      ...moveDiscs(bodies, seconds, contact.policy, contact.witnesses),
+    };
+  }
+  const ownIds = resolved && new Set(bodiesForIds(prior));
+  const contactPairs =
+    resolved?.payments.filter((p) => ownIds?.has(p.from) && ownIds.has(p.to)) ??
+    [];
+  const pairs = [
+    ...(inputs.keepEvidence ? prior.pairs : []),
+    ...interactions,
+    ...contactPairs,
+  ];
   const effects = { impelled, accelerated };
   const next = changes(prior.positions);
-  const lives = editLives(prior.lives);
   let membershipChanged = false;
   let speeds: PackedGrains | undefined;
   const writable = () => (speeds ??= prior.speeds.copy());
-  if (
+  if (resolved) {
+    for (const body of resolved.bodies) {
+      if (!ownIds?.has(body.id)) continue;
+      const point = prior.frame.get(body.id as GrainId<P>)!;
+      const v = prior.speeds.get(body.number);
+      if (body.x !== point.x || body.y !== point.y)
+        next.put(body.number, body.x, body.y);
+      if (body.vx !== (v?.x ?? 0) || body.vy !== (v?.y ?? 0))
+        velocity(writable(), body.number, body.vx, body.vy);
+    }
+  } else if (
     seconds &&
     (prior.frame.needsFlight || impelled?.size || accelerated?.size)
   ) {
@@ -405,10 +578,21 @@ function integrate<P extends symbol>(
   }
   if (arrivals?.bursts) {
     const born = new Map<GrainSource, ReturnType<typeof lifeAt>>();
+    const sites =
+      !inputs.reservations &&
+      contact?.policy &&
+      discSites(2 * contact.policy.radius);
+    if (sites) next.finish().visit((_, x, y) => sites.add(x, y));
     for (const { grain, source } of allocateBursts(
       next.finish(),
       arrivals.bursts,
-      (source, count) => lives.accept(source, count),
+      (request) => {
+        if (!inputs.reservations)
+          return reserveBurst(lives, sites || undefined, request);
+        const reserved = inputs.reservations.get(request);
+        if (reserved === undefined) throw Error("missing burst reservation");
+        return reserved;
+      },
     )) {
       let life = born.get(source);
       if (!life) {
@@ -425,6 +609,14 @@ function integrate<P extends symbol>(
   }
   const positions = next.finish(),
     remaining = lives.finish();
+  const nextContact =
+    contact && resolved
+      ? Object.freeze({
+          ...contact,
+          witnesses: resolved.witnesses,
+          witnessRadius: contact.policy?.radius,
+        })
+      : contact;
   // A one shot input can cancel a continuing interaction for this step.
   // If the result rests, wake once more when the continuing terms can move it.
   const continuing =
@@ -459,11 +651,12 @@ function integrate<P extends symbol>(
     positions === prior.positions &&
     stock === prior.frame[stockReading] &&
     !pairs.length &&
+    !resolved &&
     (!seconds || !prior.pairs.length) &&
     pending === prior.pending
   )
     return remaining === prior.lives ? prior : { ...prior, lives: remaining };
-  return flying(
+  const result = flying(
     positions,
     speeds ?? prior.speeds,
     model,
@@ -474,7 +667,21 @@ function integrate<P extends symbol>(
     positions === prior.positions && !speeds
       ? prior.frame[flightPhysical]
       : undefined,
+    nextContact,
   );
+  if (nextContact?.policy)
+    validateDiscs(
+      bodiesFor(result, undefined, undefined, 0, nextContact.base),
+      nextContact.policy,
+      nextContact.witnesses,
+    );
+  return result;
+}
+
+function bodiesForIds<P extends symbol>(prior: Fliers<P>) {
+  const ids: GrainId[] = [];
+  prior.positions.visit((_, _x, _y, id) => ids.push(id));
+  return ids;
 }
 
 function visitFlight<P extends symbol>(
@@ -528,6 +735,19 @@ type Flying<W extends symbol, P extends symbol> = readonly [
 ];
 
 const flightLaunch = Symbol.for("@promptctl/candymotion/flight-launch");
+const discLaunch = [
+  Symbol.for("@promptctl/candymotion/disc-launch-0"),
+  Symbol.for("@promptctl/candymotion/disc-launch-1"),
+] as const;
+
+function launchSide<W extends symbol>(launches: Receiving<W, Launch>) {
+  const route = inputRoute(launches);
+  if (route?.kind !== "external") return undefined;
+  if (route.purpose === flightLaunch) return "local" as const;
+  if (route.purpose === discLaunch[0]) return 0 as const;
+  if (route.purpose === discLaunch[1]) return 1 as const;
+  return undefined;
+}
 
 // [LAW:one-source-of-truth] A burst view addresses the same inbox as the
 // numbered launches. No second flight or allocation policy is installed.
@@ -535,17 +755,16 @@ export function flightBursts<W extends symbol>(
   launches: Receiving<W, Launch>,
   source: GrainSource,
 ) {
-  const route = inputRoute(launches);
-  if (route?.kind !== "external" || route.purpose !== flightLaunch)
-    return undefined;
-  return relatedInput(
-    launches,
-    (burst: GrainBurst): FlightInput<symbol> => ({
+  const side = launchSide(launches);
+  if (side === undefined) return undefined;
+  return relatedInput(launches, (burst: GrainBurst) => {
+    const input: FlightInput<symbol> = {
       kind: "burst",
       burst: captureBurst(burst),
       source,
-    }),
-  );
+    };
+    return side === "local" ? input : { side, input };
+  });
 }
 // The extra command is issued only through the bound flight. Its ordinary
 // public reference continues to accept the existing grain edits.
@@ -665,9 +884,7 @@ export function interactingFlight<W extends symbol, const P extends symbol>(
     scope,
     () => acceleratedTrajectory(policy),
     template,
-    typeof mass === "function"
-      ? (launch) => Reflect.apply(mass, options, [launch])
-      : mass,
+    boundMass(mass, options),
     false,
     interaction,
   );
@@ -728,14 +945,19 @@ function accelerationInput<W extends symbol, P extends symbol>(
   }));
 }
 
-function installFlight<W extends symbol, P extends symbol>(
-  d: Pick<TimedEdit<W>, "admit" | "receive">,
+function allocateFlight<W extends symbol, P extends symbol>(
+  d: Pick<TimedEdit<W>, "admit">,
   scope: P,
   policy: () => Trajectory,
   template?: GrainRows,
   mass?: GrainMass,
   receivesStock = false,
   interaction?: GrainInteraction,
+  initialContact?: {
+    readonly owner: symbol;
+    readonly policy: ContactPolicy;
+    readonly coupled: true;
+  },
 ) {
   let model: FlightModel;
   function kilograms(value: Quantity<"kg">) {
@@ -779,10 +1001,67 @@ function installFlight<W extends symbol, P extends symbol>(
           admitted: () => undefined,
         });
       }
-      return flying(initial<P>(template), new PackedGrains(), model, stock);
+      let contact: ContactState | undefined;
+      if (initialContact) {
+        const base = law.constantAcceleration?.();
+        if (!base || model.mass === undefined)
+          throw RangeError("disc contact requires a massive ballistic flight");
+        contact = Object.freeze({
+          ...initialContact,
+          base,
+          witnesses: [],
+          witnessRadius: initialContact.policy.radius,
+        });
+      }
+      return flying(
+        initial<P>(template),
+        new PackedGrains(),
+        model,
+        stock,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        contact,
+      );
     }),
   );
-  const incoming: Receiver<FlightInput<P>, Arrivals, readonly [Flight<P>]> = {
+  return { state, store, model: () => model };
+}
+type FlightStore<P extends symbol> = ReturnType<
+  typeof grainStore<P, Launch, Fliers<P>, FlightEdit<P>>
+>;
+function validateFlight<P extends symbol>(
+  value: FlightInput<P>,
+  frame: Flight<P>,
+): undefined {
+  if (!("kind" in value) || value.kind === "burst") return;
+  if (value.kind === "accelerate") {
+    if (!frame.get(value.field.id)) throw Error("inactive acceleration target");
+  } else {
+    const grain = value.kind === "stock" ? value.birth.grain : value.grain;
+    if (frame.member(grain.number)) throw Error("occupied grain number");
+    const policy = frame[flightContact]?.policy;
+    if (policy && occupied(frame, grain.at, 2 * policy.radius))
+      throw RangeError("overlapping discs");
+  }
+}
+function occupied<P extends symbol>(
+  frame: Flight<P>,
+  at: Launch["at"],
+  diameter: number,
+) {
+  let blocked = false;
+  frame.visit((_, x, y) => {
+    if (Math.hypot(at.x - x, at.y - y) < diameter) blocked = true;
+  });
+  return blocked;
+}
+function flightReceiver<P extends symbol>(
+  store: FlightStore<P>,
+  model: () => FlightModel,
+): Receiver<FlightInput<P>, Arrivals, readonly [Flight<P>]> {
+  return {
     submissionKey(value) {
       if (!("kind" in value)) return undefined;
       if (value.kind === "burst") return undefined;
@@ -791,18 +1070,7 @@ function installFlight<W extends symbol, P extends symbol>(
     },
     validateSubmission: {
       output: 0,
-      check(value, frame) {
-        if (!("kind" in value)) return;
-        if (value.kind === "burst") return;
-        if (value.kind === "accelerate") {
-          if (!frame.get(value.field.id))
-            throw Error("inactive acceleration target");
-        } else {
-          const grain =
-            value.kind === "stock" ? value.birth.grain : value.grain;
-          if (frame.member(grain.number)) throw Error("occupied grain number");
-        }
-      },
+      check: validateFlight,
     },
     receive(batch) {
       const births: Launch[] = [];
@@ -818,7 +1086,8 @@ function installFlight<W extends symbol, P extends symbol>(
         else (forces ??= []).push(input.field);
       }
       if (!pulses && !forces) return { births, stock, bursts };
-      if (pulses && model.mass === undefined) throw Error("missing grain mass");
+      if (pulses && model().mass === undefined)
+        throw Error("missing grain mass");
       return {
         births,
         stock,
@@ -832,16 +1101,38 @@ function installFlight<W extends symbol, P extends symbol>(
       };
     },
   };
+}
+function installFlight<W extends symbol, P extends symbol>(
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
+  scope: P,
+  policy: () => Trajectory,
+  template?: GrainRows,
+  mass?: GrainMass,
+  receivesStock = false,
+  interaction?: GrainInteraction,
+) {
+  const {
+    state,
+    store,
+    model: getModel,
+  } = allocateFlight(
+    d,
+    scope,
+    policy,
+    template,
+    mass,
+    receivesStock,
+    interaction,
+  );
+  const incoming = flightReceiver(store, getModel);
   const receiver = Object.assign(throughViews(incoming), {
     [afterEditNeeds]: (frame: Flight<P>) => flightNeeds(frame),
   });
-  const output = interaction
-    ? whole(state, () => true, {
-        has: (frame, id) =>
-          !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
-        exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
-      })
-    : whole(state, () => true);
+  const output = whole(state, () => true, {
+    has: (frame, id) =>
+      !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
+    exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
+  });
   const owner = d.receive([output], receiver, {
     initial: undefined,
     // The empty flight has no motion to integrate. Its inbox wakes it on
@@ -851,7 +1142,7 @@ function installFlight<W extends symbol, P extends symbol>(
     evolve(prior, additions, interval) {
       const next = integrate(
         store.current,
-        model,
+        getModel(),
         interval.step.value / 1000,
         additions?.births ?? noBirths,
         additions,
@@ -866,4 +1157,509 @@ function installFlight<W extends symbol, P extends symbol>(
     },
   });
   return [state, owner] as const;
+}
+
+type FlightWorld<W extends symbol> = Pick<
+  ReturnType<typeof createTimedWorld<W>>,
+  "edit"
+>;
+type ContactFlight<W extends symbol, P extends symbol> = readonly [
+  Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+  Receiving<W, Launch>,
+  ...unknown[],
+];
+
+/** Activate hard disc contact on a massive ballistic flight. */
+export function discs<W extends symbol, P extends symbol>(
+  world: FlightWorld<W>,
+  flight: ContactFlight<W, P>,
+  options: DiscContact,
+) {
+  const owner = Symbol("disc contact");
+  const [state, launches] = flight;
+  function useLaunches(d: Pick<TimedEdit<W>, typeof useReceiver>) {
+    if (launchSide(launches) === undefined)
+      throw RangeError("expected a flight launch port");
+    d[useReceiver](state, launches);
+  }
+  function change(action: "install" | "stop", policy?: ContactPolicy) {
+    return world.edit((d) => {
+      useLaunches(d);
+      d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
+        kind: "contact",
+        owner,
+        action,
+        policy,
+      });
+    });
+  }
+  const installed = world.edit((d) => {
+    useLaunches(d);
+    d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
+      kind: "contact",
+      owner,
+      action: "install",
+      policy: captureContact(options),
+    });
+  });
+  if (!installed.accepted) return installed;
+  return { ...installed, result: { stop: () => change("stop") } };
+}
+
+export interface DiscFlight<P extends symbol> {
+  readonly scope: P;
+  readonly law: AcceleratedFlightLaw;
+  readonly mass: GrainMass;
+  readonly rows?: GrainRows;
+}
+type DiscPorts<W extends symbol, P extends symbol> = readonly [
+  Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
+  Local<Receiving<W, Launch>>,
+  Local<Receiving<W, GrainAcceleration<P>>>,
+];
+type PairedInput<P extends symbol, Q extends symbol> =
+  | { readonly side: 0; readonly input: FlightInput<P> }
+  | { readonly side: 1; readonly input: FlightInput<Q> };
+
+function frameBodies<P extends symbol>(
+  frame: Flight<P>,
+  side: 0 | 1,
+): DiscBody[] {
+  const base = frame[flightContact]?.base;
+  if (!base) throw RangeError("missing disc contact");
+  const bodies: DiscBody[] = [];
+  frame.visit((id, x, y) => {
+    const mass = frame[flightMass]?.(id),
+      v = frame.velocity(id);
+    if (!mass || !v) throw RangeError("disc contact requires a massive flight");
+    bodies.push({
+      id,
+      side,
+      number: bodies.length,
+      mass: mass.value,
+      x,
+      y,
+      vx: v.xPerSecond,
+      vy: v.yPerSecond,
+      ax: base.x,
+      ay: base.y,
+    });
+  });
+  return bodies;
+}
+function pairedNeeds<P extends symbol, Q extends symbol>(
+  a: Flight<P>,
+  b: Flight<Q>,
+) {
+  const x = a[flightContact],
+    y = b[flightContact];
+  if (!x || !y || x.owner !== y.owner || x.policy !== y.policy)
+    throw RangeError("inconsistent disc contact");
+  if (x.policy)
+    validateDiscs(
+      [...frameBodies(a, 0), ...frameBodies(b, 1)],
+      x.policy,
+      x.witnesses,
+    );
+  return [...flightNeeds(a), ...flightNeeds(b)];
+}
+
+/** Two independent populations with one atomic contact calculation. */
+function installDiscFlights<
+  W extends symbol,
+  const P extends symbol,
+  const Q extends symbol,
+>(
+  d: Pick<TimedEdit<W>, "admit" | "receive">,
+  first: DiscFlight<P>,
+  second: DiscFlight<Q>,
+  options: DiscContact,
+) {
+  const aSpec = {
+    scope: first.scope,
+    law: first.law,
+    mass: boundMass(first.mass, first),
+    rows: first.rows,
+  };
+  const bSpec = {
+    scope: second.scope,
+    law: second.law,
+    mass: boundMass(second.mass, second),
+    rows: second.rows,
+  };
+  if (aSpec.scope === (bSpec.scope as symbol))
+    throw RangeError("disc flights require distinct scopes");
+  const owner = Symbol("coupled disc contact");
+  const policy = captureContact(options);
+  const initialContact = { owner, policy, coupled: true as const };
+  const a = allocateFlight(
+    d,
+    aSpec.scope,
+    () => acceleratedTrajectory(aSpec.law),
+    aSpec.rows,
+    aSpec.mass,
+    false,
+    undefined,
+    initialContact,
+  );
+  const b = allocateFlight(
+    d,
+    bSpec.scope,
+    () => acceleratedTrajectory(bSpec.law),
+    bSpec.rows,
+    bSpec.mass,
+    false,
+    undefined,
+    initialContact,
+  );
+  const ra = flightReceiver(a.store, a.model),
+    rb = flightReceiver(b.store, b.model);
+  function checkAll(value: PairedInput<P, Q>, frames: readonly unknown[]) {
+    const own = frames[value.side] as Flight<P> | Flight<Q>;
+    const peer = frames[1 - value.side] as Flight<P> | Flight<Q>;
+    if (value.side === 0) validateFlight(value.input, own as Flight<P>);
+    else validateFlight(value.input, own as Flight<Q>);
+    const input = value.input;
+    const policy = own[flightContact]?.policy;
+    if (
+      policy &&
+      "kind" in input &&
+      (input.kind === "launch" || input.kind === "stock")
+    ) {
+      const at =
+        input.kind === "launch" ? input.grain.at : input.birth.grain.at;
+      const blocked =
+        value.side === 0
+          ? occupied(peer as Flight<Q>, at, 2 * policy.radius)
+          : occupied(peer as Flight<P>, at, 2 * policy.radius);
+      if (blocked) throw RangeError("overlapping discs");
+    }
+  }
+  const receiver = Object.assign(
+    throughViews({
+      submissionKey(value: PairedInput<P, Q>) {
+        const input = value.input;
+        if (!("kind" in input) || input.kind === "burst") return undefined;
+        if (input.kind === "accelerate") return input.field.id;
+        return `${value.side}:${input.kind === "stock" ? input.birth.grain.number : input.grain.number}`;
+      },
+      receive(
+        batch: readonly [PairedInput<P, Q>, ...Array<PairedInput<P, Q>>],
+      ) {
+        const left: Array<FlightInput<P>> = [],
+          right: Array<FlightInput<Q>> = [];
+        const bursts: Array<{ side: 0 | 1; request: BurstArrival }> = [];
+        for (const item of batch) {
+          if (item.side === 0) left.push(item.input);
+          else right.push(item.input);
+          if ("kind" in item.input && item.input.kind === "burst")
+            bursts.push({ side: item.side, request: item.input });
+        }
+        return {
+          a: left.length
+            ? ra.receive(left as [FlightInput<P>, ...Array<FlightInput<P>>])
+            : undefined,
+          b: right.length
+            ? rb.receive(right as [FlightInput<Q>, ...Array<FlightInput<Q>>])
+            : undefined,
+          bursts,
+        };
+      },
+    }),
+    {
+      [submissionTarget]: {
+        depends({ side, input }: PairedInput<P, Q>) {
+          return "kind" in input &&
+            (input.kind === "launch" || input.kind === "stock")
+            ? [0, 1]
+            : [side];
+        },
+        checkAll,
+      },
+      [afterOutputs]: (values: readonly unknown[]) =>
+        pairedNeeds(values[0] as Flight<P>, values[1] as Flight<Q>),
+    },
+  );
+  const output = <R extends symbol>(frame: Flight<R>, id: symbol) =>
+    !!frame.get(id as GrainId<R>) || !!frame[flightPairs]?.has(id);
+  const port = d.receive(
+    [
+      whole(a.state, () => true, {
+        has: output,
+        exchanges: (f) => f[flightPairs]?.exchanges ?? [],
+      }),
+      whole(b.state, () => true, {
+        has: output,
+        exchanges: (f) => f[flightPairs]?.exchanges ?? [],
+      }),
+    ],
+    receiver,
+    {
+      initial: undefined,
+      initialNeeds: [],
+      supports: (step) => step.value / 1000 > 0,
+      evolve(prior, additions, interval) {
+        const ac = a.store.current,
+          bc = b.store.current;
+        const contact = ac.contact;
+        if (
+          !contact ||
+          !bc.contact ||
+          contact.owner !== bc.contact.owner ||
+          contact.policy !== bc.contact.policy
+        )
+          throw RangeError("inconsistent disc contact");
+        const seconds = interval.step.value / 1000;
+        let resolved: Inputs["resolved"];
+        let cross: DiscImpulse[] = [];
+        const sideOf = new Map<GrainId, 0 | 1>();
+        if (contact.policy) {
+          const bodies = [
+            ...bodiesFor(
+              ac,
+              additions?.a?.accelerated,
+              undefined,
+              0,
+              contact.base,
+            ),
+            ...bodiesFor(
+              bc,
+              additions?.b?.accelerated,
+              undefined,
+              1,
+              bc.contact.base,
+            ),
+          ];
+          resolved = {
+            bodies,
+            ...moveDiscs(bodies, seconds, contact.policy, contact.witnesses),
+          };
+          for (const body of bodies) sideOf.set(body.id, body.side);
+          cross = resolved.payments.filter(
+            (p) => sideOf.get(p.from) !== sideOf.get(p.to),
+          );
+        }
+        const ledgers = [editLives(ac.lives), editLives(bc.lives)] as const;
+        let an = integrate(
+          ac,
+          a.model(),
+          seconds,
+          additions?.a?.births ?? noBirths,
+          { ...additions?.a, resolved },
+          undefined,
+          { interval },
+          ledgers[0],
+        );
+        let bn = integrate(
+          bc,
+          b.model(),
+          seconds,
+          additions?.b?.births ?? noBirths,
+          { ...additions?.b, resolved },
+          undefined,
+          { interval },
+          ledgers[1],
+        );
+        pairedNeeds(an.frame, bn.frame);
+        const p = contact.policy;
+        // Reserve sites in inbox order after both stores have expired and
+        // admitted numbered births. Each burst uses one site for all ordinals.
+        const reservations = new Map<BurstArrival, number>();
+        const sites =
+          p && additions?.bursts.length ? discSites(2 * p.radius) : undefined;
+        if (sites) {
+          an.frame.visit((_, x, y) => sites.add(x, y));
+          bn.frame.visit((_, x, y) => sites.add(x, y));
+        }
+        for (const { side, request } of additions?.bursts ?? []) {
+          reservations.set(
+            request,
+            reserveBurst(ledgers[side], sites || undefined, request),
+          );
+        }
+        if (additions?.a?.bursts)
+          an = integrate(
+            an,
+            a.model(),
+            0,
+            noBirths,
+            { keepEvidence: true, reservations },
+            undefined,
+            { bursts: additions.a.bursts, interval },
+            ledgers[0],
+          );
+        if (additions?.b?.bursts)
+          bn = integrate(
+            bn,
+            b.model(),
+            0,
+            noBirths,
+            { keepEvidence: true, reservations },
+            undefined,
+            { bursts: additions.b.bursts, interval },
+            ledgers[1],
+          );
+        const needs = pairedNeeds(an.frame, bn.frame);
+        const exchanges = cross.map((payment) =>
+          sideOf.get(payment.from) === 0
+            ? exchange(
+                0,
+                1,
+                `disc ${payment.kind}`,
+                payment,
+                captureDiscImpulse,
+              )
+            : exchange(
+                1,
+                0,
+                `disc ${payment.kind}`,
+                payment,
+                captureDiscImpulse,
+              ),
+        );
+        return {
+          next: prior,
+          output: [a.store.stage(an), b.store.stage(bn)] as const,
+          needs,
+          exchanges,
+        };
+      },
+    },
+  );
+  function ports<R extends symbol>(
+    side: 0 | 1,
+    state: Local<Reference<W, Flight<R>, GrainEdit<R, Launch>>>,
+  ): DiscPorts<W, R> {
+    const launch = externalInput(
+      port,
+      (grain: Launch) =>
+        ({
+          side,
+          input: { kind: "launch" as const, grain: captureLaunch(grain) },
+        }) as PairedInput<P, Q>,
+      discLaunch[side],
+      state,
+    );
+    const drive = externalInput(
+      port,
+      (field: GrainAcceleration<R>) =>
+        ({
+          side,
+          input: {
+            kind: "accelerate" as const,
+            field: captureGrainAcceleration(field),
+          },
+        }) as unknown as PairedInput<P, Q>,
+      undefined,
+      state,
+    );
+    return [state, launch, drive];
+  }
+  const left = ports(0, a.state),
+    right = ports(1, b.state);
+  return [...left, ...right] as const;
+}
+
+type DiscWorld<W extends symbol> = FlightWorld<W> &
+  Pick<ReturnType<typeof createTimedWorld<W>>, "read">;
+type IssuedDiscFlight<W extends symbol, P extends symbol> = readonly [
+  Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+  Receiving<W, Launch>,
+  Receiving<W, GrainAcceleration<P>>,
+];
+export interface DiscPair<
+  W extends symbol,
+  P extends symbol,
+  Q extends symbol,
+> {
+  readonly first: IssuedDiscFlight<W, P>;
+  readonly second: IssuedDiscFlight<W, Q>;
+  readonly set: (options: DiscContact | undefined) => Outcome<undefined>;
+}
+export function discFlights<
+  W extends symbol,
+  const P extends symbol,
+  const Q extends symbol,
+>(
+  world: DiscWorld<W>,
+  first: DiscFlight<P>,
+  second: DiscFlight<Q>,
+  options: DiscContact,
+): Outcome<DiscPair<W, P, Q>>;
+export function discFlights<
+  W extends symbol,
+  const P extends symbol,
+  const Q extends symbol,
+>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  first: DiscFlight<P>,
+  second: DiscFlight<Q>,
+  options: DiscContact,
+): ReturnType<typeof installDiscFlights<W, P, Q>>;
+export function discFlights<
+  W extends symbol,
+  P extends symbol,
+  Q extends symbol,
+>(
+  target: DiscWorld<W> | Pick<TimedEdit<W>, "admit" | "receive">,
+  first: DiscFlight<P>,
+  second: DiscFlight<Q>,
+  options: DiscContact,
+) {
+  if (!("edit" in target))
+    return installDiscFlights(target, first, second, options);
+  const installed = target.edit((draft) =>
+    installDiscFlights(draft, first, second, options),
+  );
+  if (!installed.accepted) return installed;
+  const [as, al, ad, bs, bl, bd] = installed.result;
+  const a = [as, al, ad] as const,
+    b = [bs, bl, bd] as const;
+  return {
+    ...installed,
+    result: {
+      first: a,
+      second: b,
+      set: (policy: DiscContact | undefined) =>
+        setDiscContact(target, a, b, policy),
+    },
+  };
+}
+
+/** Replace or disable the shared policy without withdrawing either flight. */
+export function setDiscContact<
+  W extends symbol,
+  P extends symbol,
+  Q extends symbol,
+>(
+  world: FlightWorld<W> & Pick<ReturnType<typeof createTimedWorld<W>>, "read">,
+  left: ContactFlight<W, P>,
+  right: ContactFlight<W, Q>,
+  options: DiscContact | undefined,
+) {
+  const reading = world.read(left[0]);
+  if (!reading.accepted) return reading;
+  const current = reading.result[flightContact];
+  return world.edit((draft) => {
+    if (launchSide(left[1]) === undefined || launchSide(right[1]) === undefined)
+      throw RangeError("expected flight launch ports");
+    draft[useReceiver](left[0], left[1]);
+    draft[useReceiver](right[0], right[1]);
+    if (!current?.coupled) throw RangeError("expected coupled disc contact");
+    const policy = options === undefined ? undefined : captureContact(options);
+    const command = {
+      kind: "contact" as const,
+      owner: current.owner,
+      action: "change" as const,
+      policy,
+    };
+    draft.set(
+      left[0] as unknown as Reference<W, Flight<P>, FlightEdit<P>>,
+      command,
+    );
+    draft.set(
+      right[0] as unknown as Reference<W, Flight<Q>, FlightEdit<Q>>,
+      command,
+    );
+  });
 }
