@@ -280,6 +280,8 @@ import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import { sunlight } from "./example/sunshine.js";
 import { verifyVisits } from "./visits.mjs";
+// The burst inbox is an implementation detail; authors use emitter().
+assert.ok(!("flightBursts" in motion) && !("captureBurst" in motion));
 // A burst view resolves through the copy that issued the flight's inbox.
 for (const [host, author] of [[motion, extension], [extension, motion]]) {
   const take = o => { assert.ok(o.accepted, o.cause); return o.result; };
