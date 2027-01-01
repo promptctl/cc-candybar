@@ -31,21 +31,30 @@ stays at zero.
 
 Public CandyMotion showcases on [GitHub Pages](https://promptctl.github.io/cc-candybar/main/studies.html)
 follow the **Demo Standard** in [Public delivery](../../design-docs/motion-v2/EVOLUTION.md#public-delivery),
-modeled after [`threejsdemos.com/demos/rendering/ies`](https://threejsdemos.com/demos/rendering/ies)
-and [`threejsdemos.com/#basics`](https://threejsdemos.com/#basics):
+modeled after two reference benchmarks: [`threejsdemos.com/demos/rendering/ies`](https://threejsdemos.com/demos/rendering/ies)
+/ [`threejsdemos.com/#basics`](https://threejsdemos.com/#basics) (focused
+rendering/lighting/capability showcases) and
+[`dimforge/rapier/tree/master/examples2d`](https://github.com/dimforge/rapier/tree/master/examples2d)
+(classic, immediately recognizable physics and mechanics demos — pyramids,
+arches, bridges, multi-pendulums, rope/pin joints, tumblers, restitution,
+cutting/fracture, sensors — understood in one second without a story, upgraded
+with cohesive visual polish rather than bare debug wireframes):
 
 - Build **real, standalone, visually compelling interactive DEMOS** — not
-  legacy "study" pages, replay comparison viewers, tranche dashboards, or
-  separate demo hubs.
+  legacy "study" pages, replay comparison viewers, tranche dashboards, separate
+  demo hubs, or contrived fictional contraptions / narrative mini-apps (like
+  the Signal Foundry departure board with hanging route tags, dispatch sidebar,
+  and receiving tray invented just to check off a tranche checklist).
 - Pair one focused, art-directed interactive stage (preserving cohesive
   typography, lighting, colour polish, and useful site styles — never bare
-  wireframes) with direct canvas manipulation, compact floating parameter
+  debug wireframes) with direct canvas manipulation, compact floating parameter
   controls, and below-the-fold **How it works** notes plus copyable public-API
   code using only `@promptctl/candymotion` (and optional
   `@promptctl/candymotion/rapier`).
-- Name demos for what the visitor plays with, never by internal tranche numbers
-  or ticket IDs. Keep fault injection, replay comparisons, work counters, and
-  conformance checks strictly inside separate test suites.
+- Name demos for what the visitor plays with, never by internal tranche numbers,
+  ticket IDs, or fictional station lore. Keep fault injection, replay
+  comparisons, work counters, and conformance checks strictly inside separate
+  test suites.
 
 ## Describe a sheet and its hinge
 

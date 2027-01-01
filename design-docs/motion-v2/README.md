@@ -63,17 +63,21 @@ Run `npm run check:motion` from the repository root to check the specification, 
 
 ## Public demos (Demo Standard)
 
-Every new public CandyMotion deliverable on GitHub Pages is a **standalone, interactive DEMO** — **NOT** the deprecated "study" format (replay comparison viewers, tranche dashboards, diagnostic/counter sidebars, or test harnesses dressed up as web pages). There is no need to build a separate demo hub; make real DEMOS.
+Every new public CandyMotion deliverable on GitHub Pages is a **standalone, interactive DEMO** — **NOT** the deprecated "study" format (replay comparison viewers, tranche dashboards, diagnostic/counter sidebars, or test harnesses dressed up as web pages) and **NOT** a contrived fictional contraption or narrative mini-app (such as the Signal Foundry departure board with hanging route tags, dispatch control sidebar, and receiving tray invented just to pack a tranche checklist into one page). There is no need to build a separate demo hub; make real DEMOS.
 
-Model every public demo after [`threejsdemos.com/demos/rendering/ies`](https://threejsdemos.com/demos/rendering/ies) and [`threejsdemos.com/#basics`](https://threejsdemos.com/#basics):
+Model every public demo after two reference benchmarks:
 
-- **One focused, visually compelling scene**: A dark-stage or intentionally art-directed interactive canvas demonstrating one concrete capability or physical/rendering phenomenon, with rich lighting, depth, crisp motion, direct canvas manipulation, and compact floating parameter controls.
+- **Rendering, lighting & capability craft**: [`threejsdemos.com/demos/rendering/ies`](https://threejsdemos.com/demos/rendering/ies) and [`threejsdemos.com/#basics`](https://threejsdemos.com/#basics) — dark-stage polish, focused interactive scene, direct canvas manipulation, compact floating parameter controls, and below-the-fold **How it works** prose + copyable public-API JavaScript code.
+- **Iconic physics & mechanics clarity**: [`dimforge/rapier/tree/master/examples2d`](https://github.com/dimforge/rapier/tree/master/examples2d) — classic, immediately recognizable physical setups (pyramids, arches, bridges, multi-pendulums, rope/pin joints, tumblers/drums, restitution/damping, cutting/fracture, sensors) understood in one second without a story, upgraded with cohesive visual polish rather than bare debug wireframes.
+
+Key criteria:
+
 - **High visual craft — keep useful styles**: Preserve and refine cohesive editorial typography, thoughtful colour palettes, clean spacing, and crisp interactive surfaces. Never discard useful styles or ship bare wireframe boxes.
 - **Clean standalone page anatomy**: Title + 1-line summary + key topics at the top, a dominant responsive stage canvas with compact tweakable controls, and below the fold: concise **How it works** prose + copyable public-API JavaScript code.
 - **Strictly public library**: Built exclusively with the installed public `@promptctl/candymotion` (and optional `@promptctl/candymotion/rapier`) exports — zero private imports and zero `@promptctl/motion`.
-- **Visitor-first framing**: Named by what the visitor can play with — never by internal tranche numbers or ticket IDs. Fault injection, replay comparisons, work counters, and conformance harnesses stay strictly in separate engineering test suites.
+- **Visitor-first framing**: Named by what the visitor can play with — never by internal tranche numbers, ticket IDs, or invented station lore. Fault injection, replay comparisons, work counters, and conformance harnesses stay strictly in separate engineering test suites.
 
-See [Public delivery](EVOLUTION.md#public-delivery) for the full Demo Standard, Demo vs. Study checklist, and production verification rules. Earlier tranche pages under `studies/` reflect the historical study format and should not be repeated for new public deliverables.
+See [Public delivery](EVOLUTION.md#public-delivery) for the full Demo Standard, Demo vs. Anti-Patterns checklist, and production verification rules. Earlier tranche pages under `studies/` (including the Signal Foundry departure board) reflect deprecated formats and should not be repeated for new public deliverables.
 
 ## Order of work
 
