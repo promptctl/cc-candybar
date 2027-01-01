@@ -18,6 +18,32 @@ function disc(ctx: Pen, x: number, y: number, radius: number, fill: string) {
   ctx.fill();
 }
 
+function sunset(ctx: Pen, shore: number) {
+  const halo = ctx.createRadialGradient(0, shore - 35, 32, 0, shore - 35, 237);
+  halo.addColorStop(0, "#ffc45e");
+  halo.addColorStop(0.55, "#ff715049");
+  halo.addColorStop(1, "#ff526000");
+  ctx.fillStyle = halo;
+  ctx.fillRect(-237, shore - 272, 474, 474);
+  const radius = 56;
+  ctx.save();
+  ctx.translate(0, shore - radius);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff2a9";
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = "#ff8953";
+  for (let i = 0; i < 6; i++) ctx.fillRect(-radius, i * 10, 2 * radius, 1 + i);
+  ctx.restore();
+  // Broken bands of reflected light on the water.
+  for (let i = 0; i < 16; i++) {
+    const half = 48 - i * 2;
+    ctx.fillStyle = i < 5 ? "#ffda88" : "#ff9784";
+    ctx.fillRect(17 * Math.sin(i * 5) - half, shore + 2 + 4 * i, 2 * half, 2);
+  }
+}
+
 // A screen-space print behind the glass. The skyline stays still as the racks move.
 function skyline(ctx: Pen, width: number, height: number) {
   ctx.save();
@@ -25,29 +51,19 @@ function skyline(ctx: Pen, width: number, height: number) {
   const scale = height / 500;
   ctx.scale(scale, scale);
   const edge = width / (2 * scale);
+  const shore = 334;
   const sky = ctx.createLinearGradient(0, 0, 0, 500);
   sky.addColorStop(0, "#0c1330");
   sky.addColorStop(0.34, "#40378b");
   sky.addColorStop(0.51, "#be4687");
-  sky.addColorStop(0.66, "#ffa358");
-  sky.addColorStop(0.67, "#59366e");
+  sky.addColorStop((shore - 4) / 500, "#ffa358");
+  sky.addColorStop(shore / 500, "#59366e");
   sky.addColorStop(0.79, "#152454");
   sky.addColorStop(1, night);
   ctx.fillStyle = sky;
   ctx.fillRect(-edge, 0, 2 * edge, 500);
 
-  const halo = ctx.createRadialGradient(0, 299, 32, 0, 299, 237);
-  halo.addColorStop(0, "#ffc45e");
-  halo.addColorStop(0.55, "#ff715049");
-  halo.addColorStop(1, "#ff526000");
-  ctx.fillStyle = halo;
-  ctx.fillRect(-237, 62, 474, 438);
-  disc(ctx, 0, 278, 56, "#fff2a9");
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = "#ff8953";
-  for (let i = 0; i < 6; i++) ctx.fillRect(-56, 278 + i * 10, 112, 1 + i);
-  ctx.restore();
+  sunset(ctx, shore);
   for (let i = 0; i < 70; i++) {
     ctx.fillStyle = i % 3 ? "#f7eedd88" : "#aff6ff";
     ctx.fillRect(
@@ -59,7 +75,6 @@ function skyline(ctx: Pen, width: number, height: number) {
   }
 
   // Keep the centre channel clear between the far city and the wharves.
-  const shore = 334;
   for (const layer of [0, 1]) {
     const step = layer ? 42 : 25;
     const base = shore + 16 * layer;
@@ -92,13 +107,6 @@ function skyline(ctx: Pen, width: number, height: number) {
       }
     }
   }
-  // Broken bands of reflected light on the water.
-  for (let i = 0; i < 16; i++) {
-    const half = 48 - i * 2;
-    ctx.fillStyle = i < 5 ? "#ffda88" : "#ff9784";
-    ctx.fillRect(17 * Math.sin(i * 5) - half, shore + 2 + 4 * i, 2 * half, 2);
-  }
-
   // Portal gantries at the ends of the dock.
   for (const side of [-1, 1]) {
     ctx.save();
