@@ -292,8 +292,9 @@ for (const [host, author] of [[home, remote], [remote, home]] as const) {
   const pair=result(author.discFlights(w,{scope:Symbol(),law,mass:kg},{scope:Symbol(),law,mass:kg},policy));
   const source=result(author.emitter(w,pair.second,{lifetime:"manual",limit:1}));
   result(w.set(pair.first[0],{kind:"emit",grains:[{number:1,at:{frame:"world",x:0,y:0},velocity:{frame:"world",xPerSecond:4,yPerSecond:0}}]}));
-  result(source.emit({frame:"world",x:.5,y:0},1,{frame:"world",xPerSecond:0,yPerSecond:0}));
+result(source.emit({frame:"world",x:.75,y:0},1,{frame:"world",xPerSecond:0,yPerSecond:0}));
   result(w.time.advance(1));
+if(result(source.read()).served!==1n) throw Error("cross-copy disc birth");
   const step=w.time.advance(1); result(step);
   if(step.transfers.filter(t=>t.kind==="solved" && t.source==="disc impact").length!==1)
     throw Error("cross-copy paired contact");
