@@ -79,3 +79,10 @@ test("picking uses the rotated face and excludes its unpainted corner", (t) => {
   assert.equal(at(0.85, 0.85).id, tile.id);
   assert.equal(at(1.06, 0), undefined);
 });
+
+test("slow playback only asks for another picture after a complete step", (t) => {
+  const sim = open(t);
+  sim.rate(0.05);
+  assert.equal(sim.elapse(199), false);
+  assert.equal(sim.elapse(1), true);
+});

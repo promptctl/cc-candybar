@@ -31,9 +31,23 @@ async function start() {
     function show() {
       label.value = el.value + units;
     }
-    el.oninput = show;
+    el.addEventListener("input", show);
     show();
-    return el;
+    return {
+      get value() {
+        return el.valueAsNumber;
+      },
+      set value(n: number) {
+        el.valueAsNumber = n;
+        show();
+      },
+      onChange(apply: () => void) {
+        el.onchange = apply;
+      },
+      onInput(apply: () => void) {
+        el.oninput = apply;
+      },
+    };
   }
   const gravity = slider("gravity", " m/s²"),
     bounce = slider("bounce", ""),
@@ -42,14 +56,10 @@ async function start() {
   let aim: { pointer: number; grip: Grip; from: Point; to: Point } | undefined;
   let clock: number | undefined;
   let next: number | undefined;
+  const selected = () => scene.value as Scene;
   function open() {
-    const sim = sandbox(
-      fork,
-      scene.value as Scene,
-      gravity.valueAsNumber,
-      bounce.valueAsNumber,
-    );
-    sim.rate(rate.valueAsNumber);
+    const sim = sandbox(fork, selected(), gravity.value, bounce.value);
+    sim.rate(rate.value);
     return sim;
   }
   let sim = open();
@@ -76,10 +86,12 @@ async function start() {
     next = undefined;
     try {
       if (now > clock!) {
-        sim.elapse(now - clock!);
+        const advanced = sim.elapse(now - clock!);
         clock = now;
-        shown = sim.picture();
-        paint();
+        if (advanced) {
+          shown = sim.picture();
+          paint();
+        }
       }
       schedule();
     } catch (e) {
@@ -105,25 +117,22 @@ async function start() {
     update();
   }
   function preset() {
-    const options = scenes[scene.value as Scene];
-    gravity.valueAsNumber = options.gravity;
-    bounce.valueAsNumber = options.bounce;
-    for (const el of [gravity, bounce]) el.dispatchEvent(new Event("input"));
+    const options = scenes[selected()];
+    gravity.value = options.gravity;
+    bounce.value = options.bounce;
     restart();
   }
   scene.onchange = preset;
-  gravity.onchange = bounce.onchange = restart;
-  rate.oninput = () => {
-    document.querySelector<HTMLOutputElement>('output[for="rate"]')!.value =
-      rate.value + "×";
-    sim.rate(rate.valueAsNumber);
-  };
+  gravity.onChange(restart);
+  bounce.onChange(restart);
+  rate.onInput(() => sim.rate(rate.value));
   vectors.onchange = paint;
   function toggle() {
     paused = !paused;
     update();
   }
   function step() {
+    aim = undefined;
     paused = true;
     sim.step();
     update();
@@ -139,6 +148,7 @@ async function start() {
     update();
   }
   function kick() {
+    aim = undefined;
     const t = shown[0]!;
     strike(
       { id: t.id, offset: { x: 0, y: t.halfHeight * 0.75 } },
@@ -148,8 +158,7 @@ async function start() {
   play.onclick = toggle;
   document.querySelector<HTMLButtonElement>("#step")!.onclick = step;
   document.querySelector<HTMLButtonElement>("#reset")!.onclick = () => {
-    rate.value = "1";
-    rate.dispatchEvent(new Event("input"));
+    rate.value = 1;
     vectors.checked = false;
     preset();
   };
@@ -192,7 +201,13 @@ async function start() {
     aim.to = view.point(event);
     paint();
   };
-  new ResizeObserver(paint).observe(canvas);
+  new ResizeObserver(() => {
+    // Resizing moves the origin of a drag. A release in the new layout
+    // cannot tell us how far the pointer moved in the old one.
+    aim = undefined;
+    paint();
+    schedule();
+  }).observe(canvas);
   document.addEventListener("visibilitychange", schedule);
   update();
   loading.hidden = true;

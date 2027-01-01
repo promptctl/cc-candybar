@@ -174,7 +174,9 @@ export function sandbox(
       result(world.time.advance(1));
     },
     elapse(value: number) {
-      result(world.time.elapse({ unit: "host ms", value }));
+      const advance = world.time.elapse({ unit: "host ms", value });
+      result(advance);
+      return advance.completed > 0;
     },
     dispose() {
       result(world.dispose());
