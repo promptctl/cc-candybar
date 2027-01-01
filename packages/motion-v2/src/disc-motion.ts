@@ -194,35 +194,26 @@ function candidates(
   }
 }
 function roundoff(a: DiscBody, b: DiscBody, diameter: number) {
-  const scale = Math.max(
-    diameter,
-    Math.abs(a.x),
-    Math.abs(a.y),
-    Math.abs(b.x),
-    Math.abs(b.y),
-  );
-  const tolerance = 32 * Number.EPSILON * scale;
+  const scale = Math.max(diameter, Math.hypot(b.x - a.x, b.y - a.y));
+  const tolerance = 8 * Number.EPSILON * scale;
   if (tolerance > diameter * 1e-6)
     throw RangeError("unresolvable disc spacing");
   return tolerance;
 }
 function arrivalError(a: DiscBody, b: DiscBody, t: number, diameter: number) {
-  const scale = Math.max(
-    diameter,
-    Math.abs(a.x),
-    Math.abs(a.y),
-    Math.abs(b.x),
-    Math.abs(b.y),
-    Math.abs(a.vx * t),
-    Math.abs(a.vy * t),
-    Math.abs(b.vx * t),
-    Math.abs(b.vy * t),
-    Math.abs((a.ax * t * t) / 2),
-    Math.abs((a.ay * t * t) / 2),
-    Math.abs((b.ax * t * t) / 2),
-    Math.abs((b.ay * t * t) / 2),
+  const dx = b.x - a.x + t * (b.vx - a.vx + (t * (b.ax - a.ax)) / 2);
+  const dy = b.y - a.y + t * (b.vy - a.vy + (t * (b.ay - a.ay)) / 2);
+  const distance = Math.hypot(dx, dy);
+  const axis = (p: number, v: number, acc: number) =>
+    Math.abs(p) + Math.abs(v * t) + Math.abs((acc * t * t) / 2);
+  const x = axis(a.x, a.vx, a.ax) + axis(b.x, b.vx, b.ax);
+  const y = axis(a.y, a.vy, a.ay) + axis(b.y, b.vy, b.ay);
+  const error = finite(
+    8 *
+      Number.EPSILON *
+      (diameter +
+        (distance ? (Math.abs(dx) * x + Math.abs(dy) * y) / distance : 0)),
   );
-  const error = finite(32 * Number.EPSILON * scale);
   if (error > diameter * 1e-6) throw RangeError("unresolvable disc spacing");
   return error;
 }
@@ -255,7 +246,7 @@ function touching(
   const x = b.x - a.x,
     y = b.y - a.y;
   const distance = finite(Math.hypot(x, y));
-  const tolerance = Math.max(roundoff(a, b, diameter), witnessed ?? 0);
+  const tolerance = witnessed ?? 0;
   if (diameter - distance > tolerance) throw RangeError("overlapping discs");
   if (distance - diameter > tolerance) return undefined;
   if (!distance) throw RangeError("coincident discs");
@@ -448,6 +439,41 @@ function advance(
     b.vy = finite(b.vy + t * ay);
   }
 }
+// Only motion that we just evaluated can justify recovering an overlap.
+// A shared offset on the perpendicular axis contributes no error along the
+// separation normal, and fresh authored positions still receive strict checks.
+function recoverMotionRoundoff(
+  bodies: readonly DiscBody[],
+  before: ReadonlyMap<GrainId, DiscBody>,
+  dt: number,
+  radius: number,
+  known: ReturnType<typeof witnessIndex>,
+  work: DiscWork,
+) {
+  const diameter = 2 * radius;
+  const scale = bodies.reduce(
+    (m, b) => Math.max(m, Math.abs(b.x), Math.abs(b.y)),
+    diameter,
+  );
+  candidates(
+    bodies,
+    0,
+    radius + 32 * Number.EPSILON * scale,
+    (a, b) => {
+      const distance = Math.hypot(b.x - a.x, b.y - a.y);
+      if (distance >= diameter || diameter - distance <= (known.get(a, b) ?? 0))
+        return;
+      const error = arrivalError(
+        before.get(a.id)!,
+        before.get(b.id)!,
+        dt,
+        diameter,
+      );
+      if (diameter - distance <= error) known.add(a.id, b.id, error);
+    },
+    work,
+  );
+}
 function touchingSet(
   bodies: readonly DiscBody[],
   diameter: number,
@@ -480,11 +506,13 @@ function normal(c: Contact, vector: (b: DiscBody) => { x: number; y: number }) {
 }
 function speedTolerance(c: Contact) {
   return (
-    64 *
+    32 *
     Number.EPSILON *
     Math.max(
-      Math.hypot(c.a.vx, c.a.vy),
-      Math.hypot(c.b.vx, c.b.vy),
+      Math.abs(c.a.vx * c.nx),
+      Math.abs(c.a.vy * c.ny),
+      Math.abs(c.b.vx * c.nx),
+      Math.abs(c.b.vy * c.ny),
       Number.MIN_VALUE,
     )
   );
@@ -521,11 +549,13 @@ function project(
       b.y += (delta * c.ny) / c.b.mass;
       const initialA = input.get(c.a)!,
         initialB = input.get(c.b)!;
+      const along = (v: { x: number; y: number }) =>
+        Math.max(Math.abs(v.x * c.nx), Math.abs(v.y * c.ny));
       const scale = Math.max(
-        Math.hypot(initialA.x, initialA.y),
-        Math.hypot(initialB.x, initialB.y),
-        Math.hypot(a.x, a.y),
-        Math.hypot(b.x, b.y),
+        along(initialA),
+        along(initialB),
+        along(a),
+        along(b),
         Math.abs(bias),
         Number.MIN_VALUE,
       );
@@ -743,11 +773,13 @@ export function moveDiscs(
         if (impulse > 0) payments.push(payment(c, impulse, "support"));
       }
     }
+    const before = new Map(paths.map((b) => [b.id, { ...b }]));
     advance(
       bodies,
       dt,
       supported && bodies.map((b) => supported.values.get(b)!),
     );
+    recoverMotionRoundoff(bodies, before, dt, policy.radius, known, work);
     remaining = first === undefined ? 0 : Math.max(0, remaining - dt);
     for (const [a, b, error] of events) {
       // The selected sweep owns this pair even if world-space addition

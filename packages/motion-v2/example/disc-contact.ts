@@ -138,6 +138,40 @@ function impulses(
     .map((t) => t.amount as DiscImpulse);
 }
 for (const paired of [false, true]) {
+  // A common perpendicular translation or velocity cannot change encounter
+  // time or suppress a small, representable normal impulse.
+  for (const y of [0, 2 ** 20])
+    for (const vy of [0, 2 ** 20]) {
+      const delta = 2 ** -28;
+      const s = setup(paired, 125, 0.125, 1);
+      add(
+        s,
+        launch(s.an, 0, y, 2 * delta, vy),
+        launch(s.bn, 0.25 + delta, y, 0, vy),
+      );
+      for (let tick = 1; tick <= 5; tick++) {
+        const report = s.w.time.advance(1);
+        result(report);
+        check(
+          impulses(report, "impact").length === (tick === 4 ? 1 : 0),
+          "normal encounter tick",
+        );
+      }
+      result(s.w.dispose());
+      const overlap = setup(paired, 125, 0.125, 1);
+      const grains = [
+        launch(overlap.an, 0, y),
+        launch(overlap.bn, 0.25 - delta, y),
+      ];
+      const rejected = paired
+        ? overlap.w.edit((d) => {
+            d.set(overlap.a[0], { kind: "emit", grains: [grains[0]!] });
+            d.set(overlap.b[0], { kind: "emit", grains: [grains[1]!] });
+          })
+        : overlap.w.set(overlap.a[0], { kind: "emit", grains });
+      check(!rejected.accepted, "fresh overlapping positions are rejected");
+      result(overlap.w.dispose());
+    }
   // A long supported chain must transmit load through the middle grain in
   // either direction, then coast without paying the old drive again.
   for (const reverse of [false, true]) {

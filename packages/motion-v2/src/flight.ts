@@ -166,6 +166,7 @@ interface ContactState {
   readonly policy?: ContactPolicy;
   readonly base: { readonly x: number; readonly y: number };
   readonly witnesses: Witnesses;
+  readonly witnessRadius?: number;
 }
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
@@ -306,7 +307,11 @@ function amend<P extends symbol>(
               base,
               policy: change.policy,
               witnesses:
-                current?.policy && change.policy ? current.witnesses : [],
+                !change.policy ||
+                current?.witnessRadius === change.policy.radius
+                  ? (current?.witnesses ?? [])
+                  : [],
+              witnessRadius: change.policy?.radius ?? current?.witnessRadius,
             });
       if (contact?.policy)
         validateDiscs(
@@ -592,8 +597,14 @@ function integrate<P extends symbol>(
     remaining = lives.finish();
   const nextContact =
     contact && resolved
-      ? Object.freeze({ ...contact, witnesses: resolved.witnesses })
-      : contact;
+      ? Object.freeze({
+          ...contact,
+          witnesses: resolved.witnesses,
+          witnessRadius: contact.policy?.radius,
+        })
+      : contact && !contact.policy && positions !== prior.positions
+        ? Object.freeze({ ...contact, witnesses: [] })
+        : contact;
   // A one shot input can cancel a continuing interaction for this step.
   // If the result rests, wake once more when the continuing terms can move it.
   const continuing =
@@ -983,7 +994,12 @@ function allocateFlight<W extends symbol, P extends symbol>(
         const base = law.constantAcceleration?.();
         if (!base || model.mass === undefined)
           throw RangeError("disc contact requires a massive ballistic flight");
-        contact = Object.freeze({ ...initialContact, base, witnesses: [] });
+        contact = Object.freeze({
+          ...initialContact,
+          base,
+          witnesses: [],
+          witnessRadius: initialContact.policy.radius,
+        });
       }
       return flying(
         initial<P>(template),
