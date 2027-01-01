@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7626291cf8ff14ef98e389ead57af47f24b2187f",
-      "timestamp": "2027-01-01T13:33:45.221Z",
+      "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
+      "timestamp": "2027-01-01T13:40:27.258Z",
       "commits": [
         {
-          "sha": "7626291cf8ff14ef98e389ead57af47f24b2187f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:29:08-07:00",
-          "message": "fix(shatter): report Metal deadlines and active canvas dimensions (#1467)\n\n* test(shatter): trace Metal deadlines and GPU completion per displayed frame\n\nKeep display-link times with the drawable that reaches WebKit. Record the scheduling, GPU, and presentation callbacks independently so a skipped frame retains its own deadline. Take offscreen dimensions before the backing store is retired.\n\n* docs(shatter): document testing without taking desktop focus"
+          "sha": "c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T13:37:03Z",
+          "message": "chore(release): set `package.json` to 1.456.1\n\n## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)\n\n### Bug Fixes\n\n* **shatter:** report Metal deadlines and active canvas dimensions ([#1467](https://github.com/promptctl/cc-candybar/issues/1467)) ([7626291](https://github.com/promptctl/cc-candybar/commit/7626291cf8ff14ef98e389ead57af47f24b2187f))\n"
         }
       ]
     },
