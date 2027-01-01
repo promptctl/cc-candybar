@@ -49,11 +49,17 @@ export {
   acceleratedFlight,
   interactingFlight,
   stockedFlight,
+  discs,
+  discFlights,
+  setDiscContact,
+  type DiscFlight,
+  type DiscPair,
   captureLaunch,
   type Flight,
   type Launch,
   type GrainMass,
 } from "./flight.js";
+export type { DiscContact, DiscImpulse } from "./disc-motion.js";
 export {
   emitter,
   type Emitter,

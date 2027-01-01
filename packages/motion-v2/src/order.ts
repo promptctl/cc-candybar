@@ -30,7 +30,7 @@ export type Rule<W extends symbol> =
       ) => readonly unknown[];
     }
   | (Demand<Dependency<W>> & {
-      readonly editedNeeds?: (value: unknown) => readonly Need[];
+      readonly editedNeeds?: (values: readonly unknown[]) => readonly Need[];
       readonly receiving?: ReturnType<typeof inbox<W>>;
       readonly snapshot?: () => unknown;
       readonly initialize?: (

@@ -221,28 +221,41 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               writer.rule.editedNeeds &&
               "needs" in writer.rule
             ) {
-              if (workChanges.has(writer))
-                throw Error("conflicting work changes");
-              const requested = writer.rule.editedNeeds(proposed.read());
-              if (
-                now === undefined &&
-                requested.some((n) => n.kind === "at" || n.kind === "ending")
-              )
-                throw Error("expected a timed world");
-              const needs = resolveNeeds(
-                writer.inputs,
-                captureNeeds(requested, now ?? 0, check),
-              );
-              const change = prepareNeeds(
-                writer.rule,
-                needs,
-                writer.owner,
-                future,
-              );
-              workChanges.set(writer, change);
-              if (change.immediate && !retiring.has(writer.owner)) {
-                solving = true;
-                editedDue.push({ step: writer, reason: change.immediate });
+              const existingChange = workChanges.get(writer);
+              if (existingChange) {
+                solving =
+                  !!existingChange.immediate && !retiring.has(writer.owner);
+              } else {
+                const values = writer.outputs.map((destination) => {
+                  const edit = prepared.get(destination.reading);
+                  return edit ? edit.read() : prior(destination)();
+                });
+                if ("receiving" in writer.rule)
+                  writer.rule.receiving?.checkProposed(values);
+                const editedNeeds = writer.rule.editedNeeds;
+                const requested = attempt(writer.owner, () =>
+                  editedNeeds(values),
+                );
+                if (
+                  now === undefined &&
+                  requested.some((n) => n.kind === "at" || n.kind === "ending")
+                )
+                  throw Error("expected a timed world");
+                const needs = resolveNeeds(
+                  writer.inputs,
+                  captureNeeds(requested, now ?? 0, check),
+                );
+                const change = prepareNeeds(
+                  writer.rule,
+                  needs,
+                  writer.owner,
+                  future,
+                );
+                workChanges.set(writer, change);
+                if (change.immediate && !retiring.has(writer.owner)) {
+                  solving = true;
+                  editedDue.push({ step: writer, reason: change.immediate });
+                }
               }
             }
             if (

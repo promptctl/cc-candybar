@@ -102,7 +102,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     join(extension, "api.ts"),
     `export {
   whole, portion, accepted, acceleratedFlight, ballistic, flight, emitter,
-  interactingFlight, interact, separation,
+  interactingFlight, interact, separation, discFlights, discs, setDiscContact,
   createWorld, createTimedWorld, actionHost, installAction,
   displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
@@ -278,7 +278,31 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
 }
 `,
   );
-  files.push("consumer.ts", "action-copies.ts");
+  writeFileSync(
+    join(cwd, "disc-copies.ts"),
+    `import * as home from "@promptctl/candymotion";
+import * as remote from "./extension/api.js";
+import {result} from "./example/result.js";
+for (const [host, author] of [[home, remote], [remote, home]] as const) {
+  const w=host.createTimedWorld(Symbol(), {unit:"simulation ms",value:100});
+  const zero={unit:"m/s²",value:0} as const;
+  const law=author.ballistic({frame:"world",x:zero,y:zero});
+  const kg={unit:"kg",value:1} as const;
+  const policy={radius:{unit:"m",value:.125},restitution:1} as const;
+  const pair=result(author.discFlights(w,{scope:Symbol(),law,mass:kg},{scope:Symbol(),law,mass:kg},policy));
+  const source=result(author.emitter(w,pair.second,{lifetime:"manual",limit:1}));
+  result(w.set(pair.first[0],{kind:"emit",grains:[{number:1,at:{frame:"world",x:0,y:0},velocity:{frame:"world",xPerSecond:4,yPerSecond:0}}]}));
+  result(source.emit({frame:"world",x:.5,y:0},1,{frame:"world",xPerSecond:0,yPerSecond:0}));
+  result(w.time.advance(1));
+  const step=w.time.advance(1); result(step);
+  if(step.transfers.filter(t=>t.kind==="solved" && t.source==="disc impact").length!==1)
+    throw Error("cross-copy paired contact");
+  result(pair.set(undefined)); result(pair.set(policy));
+  result(w.dispose());
+}
+`,
+  );
+  files.push("consumer.ts", "action-copies.ts", "disc-copies.ts");
   const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
   const browser = [
     "example/assignment-view.ts",
@@ -306,6 +330,9 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   );
   execFileSync(process.execPath, ["example/impact-stock.js"], {
     cwd,
+    stdio: "inherit",
+  });
+  execFileSync(process.execPath, ["test/disc-cost.mjs"], {
     stdio: "inherit",
   });
   execFileSync(

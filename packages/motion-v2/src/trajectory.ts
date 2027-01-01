@@ -36,7 +36,9 @@ interface Components {
   readonly x: number;
   readonly y: number;
 }
+const ballisticMotion = Symbol.for("@promptctl/candymotion/ballistic-motion");
 export interface Trajectory extends FlightLaw {
+  readonly constantAcceleration?: () => Components;
   readonly sample: (
     seconds: number,
     x: number,
@@ -114,7 +116,7 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
     move("y", "vy", t, y, vy, ay, fy);
     return row;
   }
-  return {
+  const law: AcceleratedFlightLaw = {
     accelerates: ax !== 0 || ay !== 0,
     sample(t, x, y, vx, vy) {
       return advance(t, x, y, vx, vy, 0, 0);
@@ -123,18 +125,55 @@ export function ballistic(acceleration: Acceleration): AcceleratedFlightLaw {
       return advance(t, x, y, vx, vy, fx, fy);
     },
   };
+  Object.defineProperty(law, ballisticMotion, {
+    value: Object.freeze({
+      ax,
+      ay,
+      sample: law.sample,
+      accelerated: law.acceleratedSample,
+    }),
+  });
+  return law;
+}
+
+// Ordinary trajectories may be supplied by a provider. Inspect the extra
+// contract only when a contact solver actually requests a parabolic path.
+function constantMotion(
+  policy: FlightLaw,
+  sample: FlightLaw["sample"],
+  accelerated?: AcceleratedFlightLaw["acceleratedSample"],
+) {
+  return () => {
+    const motion = Object.getOwnPropertyDescriptor(policy, ballisticMotion)
+      ?.value as
+      | {
+          ax: number;
+          ay: number;
+          sample: FlightLaw["sample"];
+          accelerated: AcceleratedFlightLaw["acceleratedSample"];
+        }
+      | undefined;
+    if (
+      !motion ||
+      motion.sample !== sample ||
+      (accelerated && motion.accelerated !== accelerated)
+    )
+      throw RangeError("disc contact requires a ballistic trajectory");
+    return { x: motion.ax, y: motion.ay };
+  };
 }
 
 export function acceleratedTrajectory(
   policy: AcceleratedFlightLaw,
 ): Trajectory {
-  const { accelerates, sample } = capturePolicy(policy);
+  const { accelerates, sample, original } = capturePolicy(policy);
   const accelerated = policy.acceleratedSample;
   if (typeof accelerated !== "function")
     throw Error("expected an acceleration-aware trajectory");
   const withField = accelerated.bind(policy);
   return {
     accelerates,
+    constantAcceleration: constantMotion(policy, original, accelerated),
     sample(t, x, y, vx, vy, field) {
       return field
         ? withField(t, x, y, vx, vy, field.x, field.y)
@@ -142,16 +181,19 @@ export function acceleratedTrajectory(
     },
   };
 }
-function capturePolicy(policy: FlightLaw): FlightLaw {
+function capturePolicy(
+  policy: FlightLaw,
+): FlightLaw & { readonly original: FlightLaw["sample"] } {
   const { accelerates, sample } = policy;
   if (typeof accelerates !== "boolean" || typeof sample !== "function")
     throw Error("invalid trajectory");
-  return { accelerates, sample: sample.bind(policy) };
+  return { accelerates, sample: sample.bind(policy), original: sample };
 }
 export function trajectory(policy: FlightLaw): Trajectory {
-  const { accelerates, sample } = capturePolicy(policy);
+  const { accelerates, sample, original } = capturePolicy(policy);
   return {
     accelerates,
+    constantAcceleration: constantMotion(policy, original),
     sample(t, x, y, vx, vy, field) {
       if (field) throw Error("trajectory does not accept acceleration");
       return sample(t, x, y, vx, vy);

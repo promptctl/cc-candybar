@@ -1,0 +1,629 @@
+import {
+  ballistic,
+  captureGrainAcceleration,
+  captureLaunch,
+  createTimedWorld,
+  discFlights,
+  discs,
+  emitter,
+  interactingFlight,
+  setDiscContact,
+  type DiscImpulse,
+  type Flight,
+  type Launch,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+const ms = (value: number) => ({ unit: "simulation ms" as const, value });
+const host = (value: number) => ({ unit: "host ms" as const, value });
+const kg = (value: number) => ({ unit: "kg" as const, value });
+const acceleration = (x: number, y: number) => ({
+  frame: "world" as const,
+  x: { unit: "m/s²" as const, value: x },
+  y: { unit: "m/s²" as const, value: y },
+});
+const law = ballistic(acceleration(0, 0));
+const contact = (radius: number, restitution: number) => ({
+  radius: { unit: "m" as const, value: radius },
+  restitution,
+});
+const launch = (number: number, x: number, y = 0, vx = 0, vy = 0): Launch => ({
+  number,
+  at: { frame: "world", x, y },
+  velocity: { frame: "world", xPerSecond: vx, yPerSecond: vy },
+});
+function check(ok: unknown, message: string): asserts ok {
+  if (!ok) throw Error(message);
+}
+function near(actual: number | undefined, expected: number, label: string) {
+  check(
+    actual !== undefined && Math.abs(actual - expected) < 2e-9,
+    `${label}: expected ${expected}, got ${actual}`,
+  );
+}
+function particle(
+  frame: Flight,
+  number: number,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+) {
+  const id = frame.member(number);
+  check(id, `missing ${number}`);
+  near(frame.get(id)?.x, x, "x");
+  near(frame.get(id)?.y, y, "y");
+  near(frame.velocity(id)?.xPerSecond, vx, "vx");
+  near(frame.velocity(id)?.yPerSecond, vy, "vy");
+}
+function setup(
+  paired: boolean,
+  step: number,
+  radius: number,
+  e: number,
+  m1 = 1,
+  m2 = 1,
+) {
+  const w = createTimedWorld(Symbol(), ms(step));
+  const options = contact(radius, e);
+  if (paired) {
+    const [as, al, ad, bs, bl, bd] = result(
+      w.edit((d) =>
+        discFlights(
+          d,
+          { scope: Symbol(), law, mass: kg(m1) },
+          { scope: Symbol(), law, mass: kg(m2) },
+          options,
+        ),
+      ),
+    );
+    return {
+      w,
+      a: [as, al, ad] as const,
+      b: [bs, bl, bd] as const,
+      an: 1,
+      bn: 1,
+      options,
+    };
+  }
+  const a = result(
+    w.edit((d) =>
+      interactingFlight(d, Symbol(), law, {
+        mass: (p) => kg(p.number === 1 ? m1 : m2),
+      }),
+    ),
+  );
+  result(discs(w, a, options));
+  return { w, a, b: a, an: 1, bn: 2, options };
+}
+function add(s: ReturnType<typeof setup>, a: Launch, b: Launch) {
+  if (s.a[0] === s.b[0])
+    result(s.w.set(s.a[0], { kind: "emit", grains: [a, b] }));
+  else
+    result(
+      s.w.edit((d) => {
+        d.set(s.a[0], { kind: "emit", grains: [a] });
+        d.set(s.b[0], { kind: "emit", grains: [b] });
+      }),
+    );
+}
+function pay(
+  s: ReturnType<typeof setup>,
+  which: "a" | "b",
+  x: number,
+  y: number,
+) {
+  const p = s[which],
+    n = which === "a" ? s.an : s.bn;
+  const id = result(s.w.read(p[0])).member(n)!;
+  result(
+    s.w.edit((d) => {
+      d.submit(
+        p[2],
+        "drive",
+        { id, value: acceleration(x, y) },
+        captureGrainAcceleration,
+      );
+    }),
+  );
+}
+function impulses(
+  report: {
+    transfers: ReadonlyArray<{ kind: string; source: string; amount: unknown }>;
+  },
+  kind: DiscImpulse["kind"],
+) {
+  return report.transfers
+    .filter((t) => t.kind === "solved" && t.source === `disc ${kind}`)
+    .map((t) => t.amount as DiscImpulse);
+}
+for (const paired of [false, true]) {
+  // Encounter time, not a start impulse, determines the remaining displacement.
+  for (const [e, ax, bx, av, bv] of [
+    [1, 0.3, 0.6, 0, 4],
+    [0, 0.35, 0.55, 2, 2],
+    [0.5, 0.325, 0.575, 1, 3],
+  ]) {
+    const s = setup(paired, 100, 0.1, e);
+    add(s, launch(s.an, 0, 0, 4), launch(s.bn, 0.5));
+    const report = s.w.time.advance(1);
+    result(report);
+    check(impulses(report, "impact").length === 1, "one impact");
+    particle(result(s.w.read(s.a[0])), s.an, ax, 0, av, 0);
+    particle(result(s.w.read(s.b[0])), s.bn, bx, 0, bv, 0);
+    const next = s.w.time.advance(1);
+    result(next);
+    check(impulses(next, "impact").length === 0, "no repeated impact");
+    result(s.w.dispose());
+  }
+  // Oblique, unequal masses; reject a reading after the solve and pay it once.
+  {
+    const s = setup(paired, 125, 5 / 32, 0.5, 1, 2);
+    add(s, launch(s.an, 0, 0, 4, 2), launch(s.bn, 0.4375, 0.375));
+    pay(s, "a", 0, -8);
+    pay(s, "b", 0, -8);
+    const [guard] = result(
+      s.w.edit(
+        (d) =>
+          [
+            d.connect(
+              [
+                {
+                  role: "target",
+                  accepts: (f: Flight) => f.get(f.member(s.bn)!)?.x === 0.4375,
+                },
+              ],
+              { target: s.b[0] },
+            ),
+          ] as const,
+      ),
+    );
+    const failed = s.w.time.elapse(host(142));
+    check(
+      !failed.accepted && failed.transfers.length === 0,
+      "veto rolls back contact",
+    );
+    particle(result(s.w.read(s.a[0])), s.an, 0, 0, 4, 2);
+    result(s.w.withdraw(guard));
+    const report = s.w.time.elapse(host(0));
+    result(report);
+    const hit = impulses(report, "impact");
+    check(hit.length === 1, "one oblique exchange on retry");
+    near(Math.hypot(hit[0]!.x, hit[0]!.y), 4, "oblique impulse");
+    particle(result(s.w.read(s.a[0])), s.an, 0.35, -0.0125, 1.6, -2.2);
+    particle(result(s.w.read(s.b[0])), s.bn, 0.5125, 0.4125, 1.2, 0.6);
+    result(s.w.dispose());
+  }
+  // A parabola can hit and return even though its endpoints coincide.
+  for (const [target, hit] of [
+    [1, 1],
+    [1.25, 0],
+    [1.375, 0],
+  ]) {
+    const s = setup(paired, 500, 0.125, 1, 1, 3);
+    add(s, launch(s.an, 0, 0, 8), launch(s.bn, target!));
+    pay(s, "a", -32, 0);
+    const report = s.w.time.advance(1);
+    result(report);
+    check(impulses(report, "impact").length === hit, "turning sweep");
+    if (hit) {
+      particle(result(s.w.read(s.a[0])), s.an, -2.25, 0, -14, 0);
+      particle(result(s.w.read(s.b[0])), s.bn, 1.75, 0, 2, 0);
+    } else particle(result(s.w.read(s.a[0])), s.an, 0, 0, -8, 0);
+    result(s.w.dispose());
+  }
+  // Free tangent versus rotating support; disabling the policy releases owed time.
+  for (const vy of [2, 1.25, 1, 0.5]) {
+    const s = setup(paired, 500, 0.125, 0);
+    add(s, launch(s.an, 0, 0, 0, vy), launch(s.bn, 0.25));
+    pay(s, "a", 4, 0);
+    const report = s.w.time.elapse(host(515));
+    if (vy === 0.5) {
+      check(!report.accepted, "rotating support is refused");
+      if (paired) {
+        result(setDiscContact(s.w, s.a, s.b, undefined));
+        const retry = s.w.time.elapse(host(0));
+        result(retry);
+        particle(result(s.w.read(s.a[0])), s.an, 0.5, 0.25, 2, 0.5);
+      }
+    } else {
+      result(report);
+      check(
+        impulses(report, "impact").length === 0 &&
+          impulses(report, "support").length === 0,
+        "free tangent",
+      );
+      particle(result(s.w.read(s.a[0])), s.an, 0.5, vy / 2, 2, vy);
+    }
+    result(s.w.dispose());
+  }
+  // Translating the same sweep must retain the selected pair.
+  for (const [offset, radius, speed, distance] of [
+    [0, 0.01, 200, 10],
+    [1000, 0.01, 200, 10],
+    [-10, 0.01, 200, 10],
+    [0, 0.05, 200, 10],
+    [0, 0.125, 400, 20],
+  ]) {
+    const s = setup(paired, 100, radius!, 1);
+    add(s, launch(s.an, offset!, 0, speed!), launch(s.bn, offset! + distance!));
+    const report = s.w.time.advance(1);
+    result(report);
+    check(impulses(report, "impact").length === 1, "translated sweep");
+    particle(
+      result(s.w.read(s.a[0])),
+      s.an,
+      offset! + distance! - 2 * radius!,
+      0,
+      0,
+      0,
+    );
+    particle(
+      result(s.w.read(s.b[0])),
+      s.bn,
+      offset! + speed! / 10 + 2 * radius!,
+      0,
+      speed!,
+      0,
+    );
+    const continued = s.w.time.advance(1);
+    result(continued);
+    check(
+      impulses(continued, "impact").length === 0,
+      "fast pair continues without another impact",
+    );
+    particle(
+      result(s.w.read(s.b[0])),
+      s.bn,
+      offset! + (2 * speed!) / 10 + 2 * radius!,
+      0,
+      speed!,
+      0,
+    );
+    result(s.w.dispose());
+  }
+  // Tangency is not a tiny collision; shallow entry remains a collision.
+  for (const dy of [0.2, 0.2 + 1e-8, 0.2 - 1e-8]) {
+    const s = setup(paired, 125, 0.1, 1);
+    add(s, launch(s.an, 0, 0, 6), launch(s.bn, 0.45, dy));
+    const report = s.w.time.advance(1);
+    result(report);
+    check(
+      impulses(report, "impact").length === (dy < 0.2 ? 1 : 0),
+      "graze versus shallow hit",
+    );
+    result(s.w.dispose());
+  }
+  // Resting support has its own receipt, including after an impact in the step.
+  {
+    const s = setup(paired, 500, 0.125, 0);
+    add(s, launch(s.an, 0), launch(s.bn, 0.25));
+    pay(s, "a", 2, 0);
+    const report = s.w.time.advance(1);
+    result(report);
+    const support = impulses(report, "support");
+    check(support.length === 1, "support receipt");
+    near(Math.hypot(support[0]!.x, support[0]!.y), 0.5, "support impulse");
+    particle(result(s.w.read(s.a[0])), s.an, 0.125, 0, 0.5, 0);
+    particle(result(s.w.read(s.b[0])), s.bn, 0.375, 0, 0.5, 0);
+    result(s.w.dispose());
+  }
+}
+for (const reverse of [false, true]) {
+  const w = createTimedWorld(Symbol(), ms(125));
+  const f = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: kg(1) })),
+  );
+  result(discs(w, f, contact(0.125, 0)));
+  result(
+    w.set(f[0], {
+      kind: "emit",
+      grains: (reverse ? [2, 1, 0] : [0, 1, 2]).map((i) => launch(i, i / 4)),
+    }),
+  );
+  const frame = result(w.read(f[0]));
+  result(
+    w.edit((d) =>
+      d.submit(
+        f[2],
+        "drive",
+        {
+          id: frame.member(0)!,
+          value: acceleration(3, 0),
+        },
+        captureGrainAcceleration,
+      ),
+    ),
+  );
+  const step = w.time.advance(1);
+  if (!step.accepted) throw Error("chain failed", { cause: step });
+  for (let i = 0; i < 3; i++)
+    particle(result(w.read(f[0])), i, i / 4 + 0.0078125, 0, 0.125, 0);
+  result(w.dispose());
+}
+// A numbered conflict at the accepted end can be recovered with contact off.
+{
+  const s = setup(true, 100, 0.125, 1);
+  result(
+    s.w.edit((d) => {
+      d.submit(s.a[1], "a", launch(1, 0), captureLaunch);
+      d.submit(s.b[1], "b", launch(1, 0), captureLaunch);
+    }),
+  );
+  check(
+    !s.w.time.elapse(host(100)).accepted,
+    "conflicting end launches refused",
+  );
+  result(setDiscContact(s.w, s.a, s.b, undefined));
+  result(s.w.time.elapse(host(0)));
+  check(
+    !setDiscContact(s.w, s.a, s.b, s.options).accepted,
+    "overlap prevents reactivation",
+  );
+  const b = result(s.w.read(s.b[0])).member(1)!;
+  result(s.w.set(s.b[0], { kind: "retire", id: b }));
+  result(setDiscContact(s.w, s.a, s.b, s.options));
+  result(s.w.dispose());
+}
+// Scheduled sites occupied at the end are unserved, without accumulated debt.
+{
+  const s = setup(false, 100, 0.125, 1);
+  const source = result(
+    emitter(s.w, s.a, {
+      lifetime: { unit: "simulation ms", value: 1000 },
+      limit: 10,
+    }),
+  );
+  result(source.emit({ frame: "world", x: 0, y: 0 }, 3));
+  result(s.w.time.advance(1));
+  const receipt = result(source.read());
+  check(
+    receipt.served === 1n && receipt.unserved === 2n,
+    "occupied burst site",
+  );
+  result(s.w.dispose());
+}
+// A return to an initially separating contact is followed by sustained force.
+for (const paired of [false, true]) {
+  const s = setup(paired, 375, 0.125, 0);
+  add(s, launch(s.an, 0, 0, -1), launch(s.bn, 0.25));
+  pay(s, "a", 8, 0);
+  const report = s.w.time.advance(1);
+  result(report);
+  const impact = impulses(report, "impact"),
+    support = impulses(report, "support");
+  check(impact.length === 1 && support.length === 1, "impact then support");
+  near(Math.hypot(impact[0]!.x, impact[0]!.y), 0.5, "return impulse");
+  near(
+    Math.hypot(support[0]!.x, support[0]!.y),
+    0.5,
+    "support over remaining time",
+  );
+  particle(result(s.w.read(s.a[0])), s.an, 0.09375, 0, 1, 0);
+  particle(result(s.w.read(s.b[0])), s.bn, 0.34375, 0, 1, 0);
+  result(s.w.dispose());
+}
+for (const paired of [false, true]) {
+  const s = setup(paired, 62.5, 5 / 32, 0);
+  add(s, launch(s.an, 0, 0, 4, 2), launch(s.bn, 0.4375, 0.375));
+  const first = s.w.time.advance(1);
+  result(first);
+  check(
+    impulses(first, "impact").length === 1,
+    "impact exactly at interval end",
+  );
+  const second = s.w.time.advance(1);
+  result(second);
+  check(
+    impulses(second, "impact").length === 0,
+    "no duplicate at the next boundary",
+  );
+  result(s.w.dispose());
+}
+// Simultaneous oblique contacts use the same incoming velocity for both.
+{
+  const w = createTimedWorld(Symbol(), ms(125));
+  const f = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: kg(1) })),
+  );
+  result(discs(w, f, contact(5 / 32, 0.5)));
+  result(
+    w.set(f[0], {
+      kind: "emit",
+      grains: [
+        launch(0, 0),
+        launch(1, 0.375, 0.5, -3, -4),
+        launch(2, 0.375, -0.5, -3, 4),
+      ],
+    }),
+  );
+  const report = w.time.advance(1);
+  result(report);
+  const hits = impulses(report, "impact");
+  check(hits.length === 2, "two simultaneous impulses");
+  for (const hit of hits)
+    near(Math.hypot(hit.x, hit.y), 375 / 86, "simultaneous impulse");
+  result(w.dispose());
+}
+// Both proposed outputs of a direct edit are checked together.
+{
+  const s = setup(true, 100, 0.125, 1);
+  const refused = s.w.edit((d) => {
+    d.set(s.a[0], { kind: "emit", grains: [launch(1, 0)] });
+    d.set(s.b[0], { kind: "emit", grains: [launch(1, 0)] });
+  });
+  check(!refused.accepted, "overlapping direct births refused atomically");
+  check(
+    !result(s.w.read(s.a[0])).member(1) && !result(s.w.read(s.b[0])).member(1),
+    "neither direct birth published",
+  );
+  add(s, launch(1, 0), launch(1, 1));
+  result(s.w.dispose());
+}
+// An edit on the other output must respect queued launches, while disabling
+// both outputs must remain possible with the inputs still reserved.
+for (const reverse of [false, true]) {
+  const s = setup(true, 125, 0.125, 1);
+  const [a, b] = reverse ? [s.b, s.a] : [s.a, s.b];
+  result(
+    s.w.edit((d) => d.submit(a[1], "queued", launch(1, 0), captureLaunch)),
+  );
+  const revision = s.w.revision;
+  check(
+    !s.w.set(b[0], { kind: "emit", grains: [launch(2, 0)] }).accepted,
+    "peer edit respects queued launch",
+  );
+  check(s.w.revision === revision, "refusal leaves revision unchanged");
+  result(s.w.set(b[0], { kind: "emit", grains: [launch(2, 1)] }));
+  const id = result(s.w.read(b[0])).member(2)!;
+  result(
+    s.w.edit((d) =>
+      d.submit(
+        b[2],
+        "drive",
+        { id, value: acceleration(0, 0) },
+        captureGrainAcceleration,
+      ),
+    ),
+  );
+  result(s.w.time.elapse(host(142)));
+  check(result(s.w.read(a[0])).member(1), "queued launch publishes");
+  result(s.w.dispose());
+}
+for (const reverse of [false, true]) {
+  const s = setup(true, 100, 0.125, 1);
+  const [a, b] = reverse ? [s.b, s.a] : [s.a, s.b];
+  result(s.w.set(a[0], { kind: "emit", grains: [launch(8, 0)] }));
+  const source = result(emitter(s.w, b, { lifetime: ms(100), limit: 1 }));
+  result(source.emit({ frame: "world", x: 0, y: 0 }, 3));
+  result(source.emit({ frame: "world", x: 0.5, y: 0 }, 1));
+  const [guard] = result(
+    s.w.edit(
+      (d) =>
+        [
+          d.connect(
+            [{ role: "target", accepts: (f: Flight) => !f.member(0) }],
+            { target: b[0] },
+          ),
+        ] as const,
+    ),
+  );
+  check(
+    !s.w.time.elapse(host(100)).accepted,
+    "veto before producer publication",
+  );
+  result(s.w.withdraw(guard));
+  result(s.w.time.elapse(host(0)));
+  let receipt = result(source.read());
+  check(
+    receipt.live === 1 && receipt.served === 1n && receipt.unserved === 3n,
+    "initial ledger",
+  );
+  const previous = result(s.w.read(b[0])).member(0)!;
+  result(source.emit({ frame: "world", x: 0.5, y: 0 }, 2));
+  result(s.w.time.advance(1));
+  receipt = result(source.read());
+  check(
+    receipt.live === 1 && receipt.served === 2n && receipt.unserved === 4n,
+    "expiry and rebirth ledger",
+  );
+  check(
+    result(s.w.read(b[0])).member(0) !== previous,
+    "new life has a fresh identity",
+  );
+  result(s.w.time.advance(1));
+  receipt = result(source.read());
+  check(
+    receipt.live === 0 && receipt.served === 2n && receipt.unserved === 4n,
+    "expiry releases budget",
+  );
+  result(s.w.dispose());
+}
+{
+  const s = setup(true, 100, 0.125, 1);
+  check(
+    !emitter(s.w, [s.a[0], s.b[1]], { lifetime: "manual", limit: 3 }).accepted,
+    "mixed producer route",
+  );
+  check(
+    !setDiscContact(s.w, [s.a[0], s.b[1]], s.b, undefined).accepted,
+    "mixed policy route",
+  );
+  result(s.w.dispose());
+}
+{
+  class Spec {
+    readonly scope = Symbol();
+    readonly law = law;
+    readonly #kg = 2;
+    mass() {
+      return kg(this.#kg);
+    }
+  }
+  const w = createTimedWorld(Symbol(), ms(100));
+  const pair = result(
+    discFlights(w, new Spec(), new Spec(), contact(0.125, 1)),
+  );
+  result(w.set(pair.first[0], { kind: "emit", grains: [launch(1, 0, 0, 2)] }));
+  result(w.set(pair.second[0], { kind: "emit", grains: [launch(1, 0.375)] }));
+  const report = w.time.advance(1);
+  result(report);
+  check(impulses(report, "impact").length === 1, "bound mass provider");
+  result(pair.set(undefined));
+  result(pair.set(contact(0.125, 0)));
+  result(w.dispose());
+}
+// A submission and a peer edit in the same draft use both proposed frames.
+for (const reverse of [false, true]) {
+  for (const retire of [false, true]) {
+    const s = setup(true, 100, 0.125, 1);
+    const [a, b] = reverse ? [s.b, s.a] : [s.a, s.b];
+    if (retire) result(s.w.set(b[0], { kind: "emit", grains: [launch(1, 0)] }));
+    const old = result(s.w.read(b[0])).member(1);
+    const edit = s.w.edit((d) => {
+      if (retire) d.set(b[0], { kind: "retire", id: old! });
+      else d.set(b[0], { kind: "emit", grains: [launch(1, 0)] });
+      d.submit(a[1], "launch", launch(1, 0), captureLaunch);
+    });
+    check(edit.accepted === retire, "new input checks proposed peer");
+    if (retire) {
+      result(s.w.time.advance(1));
+      check(
+        result(s.w.read(a[0])).member(1) && !result(s.w.read(b[0])).member(1),
+        "retired peer",
+      );
+    } else {
+      result(s.w.set(b[0], { kind: "emit", grains: [launch(1, 1)] }));
+      result(s.w.time.advance(1));
+    }
+    result(s.w.dispose());
+  }
+}
+// Competing burst sites follow request order across independent stores.
+for (const reverse of [false, true]) {
+  const s = setup(true, 125, 0.125, 1);
+  const [a, b] = reverse ? [s.b, s.a] : [s.a, s.b];
+  const first = result(emitter(s.w, b, { lifetime: ms(125), limit: 1 }));
+  const second = result(emitter(s.w, a, { lifetime: ms(125), limit: 1 }));
+  result(
+    first.emit({ frame: "world", x: 0, y: 0 }, 1, {
+      frame: "world",
+      xPerSecond: -1,
+      yPerSecond: 0,
+    }),
+  );
+  result(
+    second.emit({ frame: "world", x: 0.125, y: 0 }, 1, {
+      frame: "world",
+      xPerSecond: 1,
+      yPerSecond: 0,
+    }),
+  );
+  result(s.w.time.advance(1));
+  check(
+    result(first.read()).served === 1n && result(second.read()).unserved === 1n,
+    "request order",
+  );
+  particle(result(s.w.read(b[0])), 0, 0, 0, -1, 0);
+  result(s.w.dispose());
+}

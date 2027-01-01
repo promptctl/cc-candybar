@@ -50,8 +50,22 @@ const viewOnly = Symbol.for("@promptctl/candymotion/receiving-views");
 export const afterEditNeeds = Symbol.for(
   "@promptctl/candymotion/after-edit-needs",
 );
+// Coupled writers validate and schedule their complete proposed output tuple.
+export const afterOutputs = Symbol.for("@promptctl/candymotion/after-outputs");
+export const submissionTarget = Symbol.for(
+  "@promptctl/candymotion/submission-target",
+);
 interface ViewOnly {
   readonly [viewOnly]?: true;
+}
+export function isIssuedViews(
+  receiver: object,
+  get: ReturnType<typeof checkedAccess>,
+) {
+  return (
+    get(receiver as ViewOnly, viewOnly) === true &&
+    Object.hasOwn(receiver, viewOnly)
+  );
 }
 
 export function throughViews<R extends object>(receiver: R): R {
@@ -294,6 +308,44 @@ function constraint<
   outputs: ReadonlyArray<Destination<W>>,
   get: ReturnType<typeof checkedAccess>,
 ) {
+  const routed = isIssuedViews(receiver, get)
+    ? get(
+        receiver as typeof receiver & {
+          readonly [submissionTarget]?: {
+            readonly position: (value: Q) => number;
+            readonly check: (value: Q, frame: T[number]) => void;
+            readonly checkAll?: (value: Q, frames: readonly unknown[]) => void;
+          };
+        },
+        submissionTarget,
+      )
+    : undefined;
+  if (routed) {
+    const target = (value: unknown) => {
+      const output = outputs[Reflect.apply(routed.position, routed, [value])];
+      if (!output) throw Error("missing required output");
+      return output;
+    };
+    return {
+      target,
+      verifyAll:
+        routed.checkAll &&
+        ((value: unknown, frames: readonly unknown[]) => {
+          attempt(owner, () =>
+            Reflect.apply(routed.checkAll!, routed, [value, frames]),
+          );
+        }),
+      verify(value: unknown, source: Read<unknown> | undefined) {
+        attempt(owner, () => {
+          if (!source) throw Error("inactive required output");
+          Reflect.apply(routed.check, routed, [
+            value,
+            target(value).select(source.read()),
+          ]);
+        });
+      },
+    };
+  }
   const rule = get(receiver, "validateSubmission");
   if (!rule) return;
   // A provider with a selected output can itself be callable.
@@ -370,12 +422,32 @@ export function inbox<
     },
     input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
-      if (typeof rule === "object" && rule.target === output)
-        for (const { offer } of pending?.values() ?? [])
-          rule.verify(
-            attempt(owner, () => selected(offer.to, offer.read())),
-            value,
+      if (typeof rule === "object" && "verifyAll" in rule && rule.verifyAll)
+        return;
+      if (
+        typeof rule === "object" &&
+        (typeof rule.target === "function" || rule.target === output)
+      )
+        for (const { offer } of pending?.values() ?? []) {
+          const selectedValue = attempt(owner, () =>
+            selected(offer.to, offer.read()),
           );
+          if (
+            (typeof rule.target === "function"
+              ? rule.target(selectedValue)
+              : rule.target) === output
+          )
+            rule.verify(selectedValue, value);
+        }
+    },
+    checkProposed(frames: readonly unknown[]) {
+      if (typeof rule !== "object" || !("verifyAll" in rule) || !rule.verifyAll)
+        return;
+      for (const { offer } of pending?.values() ?? [])
+        rule.verifyAll(
+          attempt(owner, () => selected(offer.to, offer.read())),
+          frames,
+        );
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
@@ -401,8 +473,27 @@ export function inbox<
           reserve: (key: Key, pending: boolean) => void,
         ) {
           if (key !== undefined) reserve(key, !!pending?.has(key));
-          if (typeof rule === "object")
-            rule.verify(value, read(rule.target.reading));
+          if (typeof rule === "object") {
+            if ("verifyAll" in rule && rule.verifyAll) {
+              const frames = attempt(owner, () =>
+                outputs.map((output) => {
+                  const proposed = read(output.reading);
+                  if (!proposed) throw Error("inactive required output");
+                  return proposed.read();
+                }),
+              );
+              rule.verifyAll(value, frames);
+            } else
+              rule.verify(
+                value,
+                read(
+                  (typeof rule.target === "function"
+                    ? rule.target(value)
+                    : rule.target
+                  ).reading,
+                ),
+              );
+          }
         },
       };
     },

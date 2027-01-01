@@ -6,6 +6,7 @@ import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import { Refusal, type provision } from "./provision.js";
 import {
+  inputRoute,
   receivingOwner,
   type registry,
   type Lifetime,
@@ -96,11 +97,16 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       [useReceiver](target, receiver) {
         guard();
         const owner = receivingOwner(receiver);
+        const route = inputRoute(receiver);
         function paired() {
           const step = graph.installed.steps.get(owner);
           return (
             !!members.get(owner) &&
             !retiring.has(owner) &&
+            (!route ||
+              route.kind !== "external" ||
+              !route.output ||
+              route.output === target) &&
             !!step &&
             "receiving" in step.rule &&
             !!step.rule.receiving &&

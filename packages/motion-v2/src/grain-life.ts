@@ -72,10 +72,14 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
   let ticks: number[] | undefined;
   let updates: Map<GrainSource, Producer> | undefined;
   function status(source: GrainSource) {
-    return updates?.get(source) ?? producer(prior.ledger, source);
+    return (
+      updates?.get(source) ??
+      prior.updates?.get(source) ??
+      producer(prior.ledger, source)
+    );
   }
   function update(source: GrainSource, value: Producer) {
-    (updates ??= new Map()).set(source, value);
+    (updates ??= new Map(prior.updates)).set(source, value);
   }
   const buckets = new Set<number>();
   function writableLives() {
@@ -96,21 +100,21 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
     // [LAW:single-enforcer] Admit against the surviving lives at this end.
     // Store only the fractional stream phase elsewhere; missed whole requests
     // are reported here and never scheduled again.
-    accept(source: GrainSource, count: number) {
+    capacity(source: GrainSource, count: number) {
       if (source.initialLimit === undefined) return count;
       const current = status(source);
+      return Math.min(count, Math.max(0, current.limit - current.receipt.live));
+    },
+    accept(source: GrainSource, count: number, served: number) {
+      if (source.initialLimit === undefined) return;
+      const current = status(source);
       const priorReceipt = current.receipt;
-      const served = Math.min(
-        count,
-        Math.max(0, current.limit - priorReceipt.live),
-      );
       const next = Object.freeze({
         live: priorReceipt.live + served,
         served: priorReceipt.served + BigInt(served),
         unserved: priorReceipt.unserved + BigInt(count - served),
       });
       update(source, { limit: current.limit, receipt: next });
-      return served;
     },
     setLimit(source: GrainSource, limit: number) {
       const current = status(source);
