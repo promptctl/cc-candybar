@@ -4,15 +4,22 @@
     {
       "version": "pr-1471",
       "ref": "refs/pull/1471/merge",
-      "sha": "23bf8c07b59ef3c4b75181203621fe803eb53a15",
-      "timestamp": "2027-01-01T15:55:39.999Z",
+      "sha": "232e3e89e30743c9ec03d74603be9f7233695b72",
+      "timestamp": "2027-01-01T16:05:51.637Z",
       "commits": [
         {
-          "sha": "23bf8c07b59ef3c4b75181203621fe803eb53a15",
+          "sha": "232e3e89e30743c9ec03d74603be9f7233695b72",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T15:51:56Z",
-          "message": "Merge cb0ee95282c30712ddae350cab66608a261f2818 into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+          "timestamp": "2027-01-01T16:01:56Z",
+          "message": "Merge 05a788628e85281a148c2d618572fb8ce32bb671 into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+        },
+        {
+          "sha": "05a788628e85281a148c2d618572fb8ce32bb671",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T09:01:45-07:00",
+          "message": "test(afterglow): report what covers a blocked control\n"
         },
         {
           "sha": "cb0ee95282c30712ddae350cab66608a261f2818",
