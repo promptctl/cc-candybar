@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1465",
+      "ref": "refs/pull/1465/merge",
+      "sha": "8bb5fa454c489078bbb51255f8452da51159f235",
+      "timestamp": "2027-01-01T12:50:59.245Z",
+      "commits": [
+        {
+          "sha": "8bb5fa454c489078bbb51255f8452da51159f235",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:46:45-07:00",
+          "message": "Merge cf5a7f408d738ca7d606e86b98a0d1a2c3c2375e into e22deb94e6a17fdd0aa692238ab0a5df1a4c054e\n"
+        },
+        {
+          "sha": "cf5a7f408d738ca7d606e86b98a0d1a2c3c2375e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:44:11-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/signal-foundry-artwork-color\n"
+        },
+        {
+          "sha": "72a8c530a904cdc2b5f0af644ee827dac18bfe2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:43:28-07:00",
+          "message": "Check the second cropped artwork row\n"
+        },
+        {
+          "sha": "132bd6bcf99e04ff17588eacc4b38e4c2384800c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:42:36-07:00",
+          "message": "Record second Foundry capture consistency pass\n"
+        },
+        {
+          "sha": "733ea0dfe179fe93f222588c2326b006d9d1c292",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:39:32-07:00",
+          "message": "Document native artwork color controls\n"
+        },
+        {
+          "sha": "46e37cf9a115165326b4a81d59794e0cd2b03450",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:38:30-07:00",
+          "message": "Measure all visible color channels in Foundry captures\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "0ba5354c5e87ceec1c138449b5b69daddea36816",
