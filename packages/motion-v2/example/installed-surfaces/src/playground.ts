@@ -1,9 +1,9 @@
+import { pick } from "./block-face.js";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import { bindCanvasPointers } from "./canvas-input.js";
 import {
   sandbox,
   scenes,
-  pick,
   type Scene,
   type Grip,
   type Point,

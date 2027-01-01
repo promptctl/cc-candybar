@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadRapier } from "@promptctl/candymotion/rapier";
-import { pick, sandbox } from "./build/sandbox.js";
+import { pick } from "./build/block-face.js";
+import { sandbox } from "./build/sandbox.js";
 
 const fork = await loadRapier();
 function open(t, gravity = 0, bounce = 1, scene = "drift") {
@@ -58,4 +59,23 @@ test("rate changes elapsed host time, gravity changes velocity and bounce change
     soft = rebound(0);
   assert.deepEqual(hard.before, soft.before);
   assert.ok(hard.before.vy < 0 && hard.after.vy > 4 && soft.after.vy < 1);
+});
+
+test("picking uses the rotated face and excludes its unpainted corner", (t) => {
+  const tiles = open(t).picture();
+  const tile = tiles[1];
+  const at = (dx, dy) =>
+    pick(tiles, {
+      x:
+        tile.x +
+        tile.halfWidth *
+          (dx * Math.cos(tile.angle) - dy * Math.sin(tile.angle)),
+      y:
+        tile.y +
+        tile.halfHeight *
+          (dy * Math.cos(tile.angle) + dx * Math.sin(tile.angle)),
+    });
+  assert.equal(at(0.98, 0.98), undefined);
+  assert.equal(at(0.85, 0.85).id, tile.id);
+  assert.equal(at(1.06, 0), undefined);
 });

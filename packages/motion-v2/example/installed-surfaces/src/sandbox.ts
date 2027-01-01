@@ -1,8 +1,4 @@
-import {
-  createTimedWorld,
-  materialFrame,
-  type Outcome,
-} from "@promptctl/candymotion";
+import { createTimedWorld, type Outcome } from "@promptctl/candymotion";
 import {
   assembly,
   captureLoad,
@@ -101,21 +97,9 @@ export interface Tile extends Pose<BodyId> {
   readonly halfWidth: number;
   readonly halfHeight: number;
 }
-const face = materialFrame({ frame: Symbol("block"), x: 0, y: 0 }, 1);
 export interface Grip {
   id: BodyId;
   offset: Point;
-}
-
-// [LAW:one-source-of-truth] Pick from the poses and extents used in the last paint.
-export function pick(tiles: readonly Tile[], point: Point): Grip | undefined {
-  for (let i = tiles.length - 1; i >= 0; i--) {
-    const tile = tiles[i]!;
-    const { x, y } = face.fromWorld({ frame: "world", ...point }, tile);
-    if (Math.abs(x) <= tile.halfWidth && Math.abs(y) <= tile.halfHeight)
-      return { id: tile.id, offset: { x, y } };
-  }
-  return undefined;
 }
 
 export function sandbox(

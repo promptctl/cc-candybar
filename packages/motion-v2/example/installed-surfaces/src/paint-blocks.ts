@@ -1,3 +1,4 @@
+import { cornerRadius } from "./block-face.js";
 import { type Point, type Tile, width, height } from "./sandbox.js";
 
 const colours = [
@@ -31,7 +32,7 @@ function sprite(tile: Tile, scale: number) {
       -h / 2 + inset,
       w - 2 * inset,
       h - 2 * inset,
-      size * 0.145 - inset / 2,
+      cornerRadius(tile) * scale - inset / 2,
     );
     pen.fillStyle = fill;
     pen.fill();
