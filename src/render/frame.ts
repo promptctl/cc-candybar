@@ -11,6 +11,7 @@ import {
   type Attributes,
   type UnderlineKind,
   type ColorSpec,
+  type Palette,
 } from "@promptctl/rich-js";
 import type { ColorCompatibility } from "../themes/policy.js";
 import { compareStructural } from "mobx";
@@ -200,9 +201,14 @@ function drawnColor(spec: ColorSpec): string {
 }
 
 // The look a style draws at a depth that has one.
-function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
+function lookOf(
+  style: Style,
+  depth: ColorDepth,
+  palette?: Palette,
+): Omit<Run, "text" | "link"> {
   const { color, bgcolor, underlineColor } = style.drawnColors(depth);
-  const foreground = drawnErrorRed(style, bgcolor, depth) ?? color;
+  const foreground =
+    (palette && drawnErrorRed(style, palette, bgcolor, depth)) ?? color;
   const attrs = ATTRIBUTE_NAMES.filter((name) => style[name] === true);
   return {
     ...(foreground !== undefined && { fg: drawnColor(foreground) }),
@@ -213,13 +219,31 @@ function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
   };
 }
 
-export function runOf({ text, style }: Segment, depth: ColorDepth | null): Run {
+function readRun(
+  { text, style }: Segment,
+  depth: ColorDepth | null,
+  palette?: Palette,
+): Run {
   const link = style === undefined ? undefined : linkFromStyle(style);
   return {
     text,
-    ...(style !== undefined && depth !== null && lookOf(style, depth)),
+    ...(style !== undefined && depth !== null && lookOf(style, depth, palette)),
     ...(link !== undefined && { link }),
   };
+}
+
+// [LAW:decomposition] Unplaced text is already colored. Placed text also
+// resolves semantic colors using the palette of its owner.
+export function runOf(segment: Segment, depth: ColorDepth | null): Run {
+  return readRun(segment, depth);
+}
+
+export function runOnPalette(
+  segment: Segment,
+  depth: ColorDepth | null,
+  palette: Palette,
+): Run {
+  return readRun(segment, depth, palette);
 }
 
 // Rich-js segments as the runs of each line they draw. Control segments and

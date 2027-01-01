@@ -2,16 +2,22 @@ import {
   Animation,
   cellLen,
   ColorDepth,
-  DEFAULT_TERMINAL_THEME,
   Effected,
   getThemePalette,
   Palette,
   parseRgbHex,
   RichText,
+  Segment,
   Style,
 } from "@promptctl/rich-js";
 import { plainOf, type Run } from "../../src/render/frame";
-import { STILL, type RowMotion } from "../../src/render/effect";
+import { SessionEffects, STILL, type RowMotion } from "../../src/render/effect";
+import { fittedRuns } from "../../src/render/fitted-runs";
+import { instantOf, type Tick } from "../../src/utils/instant";
+import { segmentPanel } from "../../src/render/panel-viewer";
+import { resolvedStyle } from "../../src/render/rich-theme";
+import { MANUAL_SCROLL } from "../../src/render/text-panel";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { fitRow, fittedRow } from "../../src/render/fill";
 import {
   drawPlacedCells,
@@ -19,9 +25,12 @@ import {
   drawStripCells,
   type BuildLineOptions,
 } from "../../src/render/strip";
-import type { LaidCell } from "../../src/template-engine/layout";
+import { heldCell, type LaidCell } from "../../src/template-engine/layout";
 import { DOOR_CLOSE_GLYPH } from "../../src/config/glyph-library";
-import { createActiveSegmentRef, openSegment } from "../../src/render/active-segment";
+import {
+  createActiveSegmentRef,
+  openSegment,
+} from "../../src/render/active-segment";
 import { actionTarget } from "../../src/render/drawn-link";
 import { styleWithLink } from "../../src/render/link-style";
 import { segmentColorFuncs } from "../../src/render/segment-color";
@@ -55,7 +64,7 @@ function placed(
       effect: "bar",
       preset: "test",
       segment: "label",
-      ground: DEFAULT_TERMINAL_THEME.backgroundColor,
+      palette: getThemePalette("nord")!,
     },
   };
 }
@@ -102,7 +111,7 @@ function drawn(cells: readonly LaidCell[], options = opts) {
   return drawPlacedCells(fitRow(cells, options), options).lines;
 }
 
-test("the fitted close mark uses the new palette when equal resting reds diverge on a lit background", () => {
+describe("semantic text uses its placement's palette", () => {
   const ground = parseRgbHex("000000");
   const lit = parseRgbHex("484848");
   const restingRed = parseRgbHex("e53236");
@@ -123,7 +132,11 @@ test("the fitted close mark uses the new palette when equal resting reds diverge
   const close = button.text.withFormat({
     style: styleWithLink(new Style({ bgcolor: ground.hex }), actionTarget([])),
   });
-  const withRed = (litRed: string): LaidCell => {
+  const withRed = (
+    litRed: string,
+    label = DOOR_CLOSE_GLYPH,
+    linked = true,
+  ): LaidCell => {
     const roles = new Map([
       ["text-error", restingRed],
       ["error", parseRgbHex(litRed)],
@@ -131,7 +144,9 @@ test("the fitted close mark uses the new palette when equal resting reds diverge
     const palette = new Palette(
       litRed,
       true,
-      getThemePalette("nord").mapRoles((color, role) => roles.get(role) ?? color),
+      getThemePalette("nord").mapRoles(
+        (color, role) => roles.get(role) ?? color,
+      ),
     );
     const ref = createActiveSegmentRef(() => ColorDepth.TRUECOLOR);
     openSegment(
@@ -145,23 +160,156 @@ test("the fitted close mark uses the new palette when equal resting reds diverge
     const text: unknown = Reflect.apply(
       segmentColorFuncs(ref).errorRedText!.fn,
       undefined,
-      [close],
+      [
+        linked
+          ? new RichText(label, { style: resolvedStyle(close.style) })
+          : new RichText(label, {
+              style: new Style({ bgcolor: ground.hex }),
+            }),
+      ],
     );
     if (!(text instanceof RichText)) throw new Error("Missing close mark");
-    return { ...button, text };
+    return {
+      ...button,
+      text,
+      placement: { ...button.placement, id: label, palette },
+    };
   };
-  const old = fittedRow([withRed("ffc1c1")], opts);
-  const next = [withRed("ffa1a1")];
-  const fresh = fittedRow(next, opts);
-  const reused = fittedRow(next, opts, old);
-  const ink = (row: typeof old, lighting: RowMotion) =>
-    drawPreparedStrip(row.strip, opts, lighting)
-      .lines.flat()
-      .find((run) => run.text === DOOR_CLOSE_GLYPH)?.fg;
-  expect(ink(old, STILL)).toBe(restingRed.hex);
-  expect(ink(fresh, STILL)).toBe(restingRed.hex);
-  expect(ink(old, motion)).toBe("#ffc1c1");
-  expect(ink(reused, motion)).toBe("#ffa1a1");
+  const clock = new SessionEffects("test").clockAt(instantOf(new Date(0)), 1);
+  const draw = (
+    row: ReturnType<typeof fittedRow>,
+    cells: readonly LaidCell[],
+    lighting: RowMotion,
+    publish = false,
+  ) => {
+    const items = row.owners.map((owner, i) => ({
+      owner,
+      placement: cells[row.origins[i]!]!.placement,
+    }));
+    return drawPreparedStrip(
+      row.strip,
+      opts,
+      lighting,
+      false,
+      undefined,
+      fittedRuns(items, publish ? { clock, transitions: false } : undefined),
+    ).lines.flat();
+  };
+
+  test("a reused row picks the current palette when equal resting reds diverge under light", () => {
+    const before = [withRed("ffc1c1")];
+    const old = fittedRow(before, opts);
+    const next = [withRed("ffa1a1")];
+    const fresh = fittedRow(next, opts);
+    const reused = fittedRow(next, opts, old);
+    const ink = (
+      row: typeof old,
+      cells: readonly LaidCell[],
+      lighting: RowMotion,
+    ) =>
+      draw(row, cells, lighting).find((run) => run.text === DOOR_CLOSE_GLYPH)
+        ?.fg;
+    expect(reused).toBe(old);
+    expect(ink(old, before, STILL)).toBe(restingRed.hex);
+    expect(ink(fresh, next, STILL)).toBe(restingRed.hex);
+    expect(ink(old, before, motion)).toBe("#ffc1c1");
+    expect(ink(reused, next, motion)).toBe("#ffa1a1");
+  });
+
+  test.each([false, true])(
+    "adjacent placements keep their own palettes with published parts %s",
+    (publish) => {
+      const cells = [withRed("ffc1c1", "A"), withRed("ffa1a1", "B")];
+      const runs = draw(fittedRow(cells, opts), cells, motion, publish);
+      expect(runs.find((run) => run.text === "A")?.fg).toBe("#ffc1c1");
+      expect(runs.find((run) => run.text === "B")?.fg).toBe("#ffa1a1");
+    },
+  );
+
+  test("placements can share text without sharing their palette", () => {
+    const left = withRed("ffc1c1");
+    const right = withRed("ffa1a1");
+    const cells = [
+      { ...left, placement: { ...left.placement, id: "left" } },
+      {
+        ...right,
+        text: left.text,
+        placement: { ...right.placement, id: "right" },
+      },
+    ];
+    const runs = draw(fittedRow(cells, opts), cells, motion);
+    expect(
+      runs.filter((run) => run.text === DOOR_CLOSE_GLYPH).map((run) => run.fg),
+    ).toEqual(["#ffc1c1", "#ffa1a1"]);
+  });
+
+  test.each([false, true])(
+    "a dissolving placement retains color intent and removes links, in spans %s",
+    (inSpan) => {
+      const marked = withRed("ffc1c1");
+      const cell = inSpan
+        ? {
+            ...marked,
+            text: RichText.fromFragments([new RichText(" "), marked.text]),
+          }
+        : marked;
+      const held = heldCell(cell);
+      const glyph = draw(fittedRow([held], opts), [held], motion).find(
+        (run) => run.text === DOOR_CLOSE_GLYPH,
+      );
+      expect(glyph?.fg).toBe("#ffc1c1");
+      expect(glyph?.link).toBeUndefined();
+    },
+  );
+
+  test("semantic text cannot be painted without its placement", () => {
+    const marked = withRed("ffa1a1");
+    const unplaced = new Segment(
+      DOOR_CLOSE_GLYPH,
+      resolvedStyle(marked.text.style),
+    );
+    expect(() => fittedRuns([])(unplaced, ColorDepth.TRUECOLOR)).toThrow(
+      "Semantic text has no fitted placement",
+    );
+  });
+
+  test("adjacent unlinked text with the same resting color keeps its own intent", () => {
+    const marked = withRed("ffa1a1", "A", false);
+    const plain = new RichText("B", {
+      style: new Style({ bgcolor: ground.hex, color: restingRed.hex }),
+    });
+    const cell = {
+      ...marked,
+      text: RichText.fromFragments([marked.text, plain]),
+    };
+    const runs = draw(fittedRow([cell], opts), [cell], motion);
+    expect(runs.find((run) => run.text === "A")?.fg).toBe("#ffa1a1");
+    expect(runs.find((run) => run.text === "B")?.fg).toBe(restingRed.hex);
+  });
+
+  test("a panel resolves semantic text against its supplied palette", () => {
+    const old = withRed("ffc1c1");
+    const current = withRed("ffa1a1");
+    const content = old.text.withFormat({
+      style: resolvedStyle(old.text.style).add(new Style({ bgcolor: lit.hex })),
+    });
+    const panel = segmentPanel({
+      segment: "test",
+      content: [content],
+      style: new Style({ bgcolor: lit.hex }),
+      palette: current.placement.palette,
+      scroll: MANUAL_SCROLL,
+      sessionId: sessionIdOf("test"),
+      by: "request",
+      geometry: { width: 80, rows: 5, colorCompatibility: "truecolor" },
+      time: { at: instantOf(new Date(0)), tick: 0 as Tick },
+    });
+    expect(
+      panel.rows
+        .flatMap((row) => row.runs)
+        .find((run) => run.text === DOOR_CLOSE_GLYPH)?.fg,
+    ).toBe("#ffa1a1");
+  });
 });
 
 test("the outgoing placement's seam meets its current neighbour and physical edges use their own endcaps", () => {

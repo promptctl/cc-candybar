@@ -10,7 +10,7 @@ import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { textOf } from "../../src/render/frame";
 import {
-  FlexStrip, DEFAULT_TERMINAL_THEME, RichText, Style, cellLen, type Renderable,
+  FlexStrip, DEFAULT_TERMINAL_THEME, getThemePalette, RichText, Style, cellLen, type Renderable,
   EASES, EFFECT_CATALOGUE, GlyphEffected, Effected, typewriter, scramble,
 } from "@promptctl/rich-js";
 import { drawPreparedStrip, prepareStrip, type BuildLineOptions } from "../../src/render/strip";
@@ -116,7 +116,7 @@ describe("a fade runs at the session's animation speed", () => {
       effect: "bar",
       preset: "test",
       segment: "label",
-      ground: DEFAULT_TERMINAL_THEME.backgroundColor,
+      palette: getThemePalette("nord")!,
       leftEndcap: "bar", rightEndcap: "bar",
     },
   });

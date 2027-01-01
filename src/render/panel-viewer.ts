@@ -4,7 +4,7 @@
 // and copying through the same bounded viewer primitives.
 // [LAW:effects-at-boundaries] Pure: (content, style, geometry, scroll) → rows.
 
-import { RichText, Style } from "@promptctl/rich-js";
+import { RichText, Style, type Palette } from "@promptctl/rich-js";
 import {
   VERB_COPY_PANEL,
   VERB_SCROLL_PANEL,
@@ -23,7 +23,8 @@ import type { Readings } from "../utils/instant.js";
 import { isControlChar } from "./diagnostic-text.js";
 import { actionTarget, type DrawnLink } from "./drawn-link.js";
 import { frameDeadline } from "./frame-deadline.js";
-import type { Row } from "./frame.js";
+import { runOf, runOnPalette, type Row } from "./frame.js";
+import { STILL } from "./effect.js";
 import { styleWithLink } from "./link-style.js";
 import { resolvedStyle } from "./rich-theme.js";
 import {
@@ -98,6 +99,7 @@ export function panelText(
 export interface StandInPanelOptions {
   readonly content: readonly RichText[];
   readonly style: Style;
+  readonly palette?: Palette;
   readonly leading: RichText;
   readonly scrollVerb: ViewerScrollVerb;
   readonly key: string;
@@ -146,7 +148,16 @@ export function renderStandInPanel(o: StandInPanelOptions): RenderedPanel {
     extraControls: o.extraControls,
   });
   const options = viewerOptions(o.geometry);
-  const drawn = panel.rows.map((row) => drawStripCells([row], options));
+  const { palette } = o;
+  const convert = palette
+    ? (
+        segment: Parameters<typeof runOf>[0],
+        depth: Parameters<typeof runOf>[1],
+      ) => runOnPalette(segment, depth, palette)
+    : runOf;
+  const drawn = panel.rows.map((row) =>
+    drawStripCells([row], options, STILL, convert),
+  );
   return {
     top: panel.top,
     rows: drawn.flatMap((strip) =>
@@ -190,6 +201,7 @@ export interface EvaluatedPanel {
   readonly segment: string;
   readonly content: readonly RichText[];
   readonly style: Style;
+  readonly palette: Palette;
   readonly copyText: string;
   readonly nextChange: number;
   readonly pending: readonly string[];
@@ -260,6 +272,7 @@ export function segmentPanel(o: {
   readonly trigger?: string | null;
   readonly content: readonly RichText[];
   readonly style: Style;
+  readonly palette: Palette;
   readonly scroll: PanelScroll;
   readonly sessionId: string;
   readonly by: Drawing["by"];
@@ -282,6 +295,7 @@ export function segmentPanel(o: {
   return renderStandInPanel({
     content: o.content,
     style: o.style,
+    palette: o.palette,
     leading: panelText(o.style, "")
       .append(panelText(o.style, "✕", closeLink))
       .append("  "),

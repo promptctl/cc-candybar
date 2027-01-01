@@ -14,6 +14,7 @@ import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import {
   contrastRatio,
   DEFAULT_TERMINAL_THEME,
+  getThemePalette,
   RichText,
   resolveColorRef,
 } from "@promptctl/rich-js";
@@ -422,7 +423,7 @@ describe("a render that throws leaves the last drawn frame to compare against", 
       effect: "bar",
       preset: "test",
       segment: "label",
-      ground: DEFAULT_TERMINAL_THEME.backgroundColor,
+      palette: getThemePalette("nord")!,
       leftEndcap: "bar", rightEndcap: "bar",
     },
   });
