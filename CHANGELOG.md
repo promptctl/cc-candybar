@@ -1,3 +1,9 @@
+## [1.459.0](https://github.com/promptctl/cc-candybar/compare/v1.458.0...v1.459.0) (2027-01-01)
+
+### Features
+
+* **motion:** exchange momentum between neighboring grains ([#1473](https://github.com/promptctl/cc-candybar/issues/1473)) ([a0fca5b](https://github.com/promptctl/cc-candybar/commit/a0fca5be1517a3aa485cd63f18c1783c1a565f18))
+
 ## [1.458.0](https://github.com/promptctl/cc-candybar/compare/v1.457.0...v1.458.0) (2027-01-01)
 
 ### Features
