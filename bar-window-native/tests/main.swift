@@ -118,7 +118,8 @@ do {
 #endif
 
 do {
-    let drain = DrawableDrain()
+    var expire: (() -> Void)?
+    let drain = DrawableDrain { expire = $0 }
     let first = drain.submit()!
     let last = drain.submit()!
     var completions = 0
@@ -127,26 +128,38 @@ do {
     expect(completions == 0, "The last completion may arrive with an older drawable still outstanding")
     expect(drain.submit() == nil, "Draining closes submission to that playback")
     drain.settled(first)
-    drain.cancel()
+    expire?()
     expect(completions == 1, "A drained playback releases its reply once")
 
-    let interrupted = DrawableDrain()
+    let interrupted = DrawableDrain { expire = $0 }
     let pending = interrupted.submit()!
     interrupted.drain { completions += 1 }
     interrupted.cancel()
     interrupted.settled(pending)
     expect(completions == 2, "Occlusion releases a waiter even before Metal settles")
+
+    let missing = DrawableDrain { expire = $0 }
+    let unreported = missing.submit()!
+    missing.drain { completions += 1 }
+    expire?()
+    missing.settled(unreported)
+    expect(completions == 3 && missing.submit() == nil,
+           "A missing callback gives control back without making a late reply twice")
 }
 
 do {
     var playback = MetalPlaybackClock()
     expect(playback.elapsed(at: 1) == 0, "The first drawable holds the prepared pose")
     playback.presented(at: 0)
-    expect(playback.elapsed(at: 2) == 0, "Discarded drawables do not start motion")
+    expect(playback.elapsed(at: 1.125) == 0, "Discarded drawables do not start motion")
     playback.presented(at: 2.5)
     expect(playback.elapsed(at: 3) == 0, "The first target after presentation establishes the origin")
     playback.presented(at: 3.05)
     expect(playback.elapsed(at: 3.125) == 125, "Later presentations cannot reset elapsed time")
+
+    var unavailable = MetalPlaybackClock()
+    expect(unavailable.elapsed(at: 1) == 0 && unavailable.elapsed(at: 1.5) == nil,
+           "A surface that cannot display its first pose yields to WebKit")
 }
 
 // A hidden view will never refresh. Removing its document must settle

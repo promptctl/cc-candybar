@@ -496,7 +496,13 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                 let result = panel.canvas?.token ?? "declined"
                 reportShatterTiming("canvas \(width)x\(height) exposed=\(exposed) display=\(rate) Hz result=\(result)")
 #endif
-                replyHandler(panel.canvas?.token as Any? ?? NSNull(), nil)
+                guard let token = panel.canvas?.token else {
+                    replyHandler(NSNull(), nil)
+                    return
+                }
+                // A string remains the grant for older panel bundles.
+                if size["canDrain"] == 1 { replyHandler(["token": token], nil) }
+                else { replyHandler(token, nil) }
             } else if let draining = (message.body as? [String: String])?["drain"] {
                 guard let canvas = panel.canvas, canvas.token == draining else {
                     replyHandler(NSNull(), nil)

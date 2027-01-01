@@ -63,27 +63,28 @@ final class CanvasUploads: NSObject, WKURLSchemeHandler {
 
 // A new layer may discard its first drawables. Keep showing the prepared
 // pose until its first actual presentation, then use display target time.
+private let canvasPresentationLimit = 0.25
+
 struct MetalPlaybackClock {
     private enum Phase {
-        case preparing
+        case preparing(firstTarget: Double?)
         case presented
         case playing(origin: Double)
     }
-    private var phase = Phase.preparing
-
-    var preparing: Bool {
-        if case .preparing = phase { return true }
-        return false
-    }
+    private var phase = Phase.preparing(firstTarget: nil)
 
     mutating func presented(at timestamp: Double) {
         // Metal reports zero for discarded drawables.
-        if preparing && timestamp > 0 { phase = .presented }
+        if case .preparing = phase, timestamp > 0 { phase = .presented }
     }
 
-    mutating func elapsed(at target: Double) -> Double {
+    mutating func elapsed(at target: Double) -> Double? {
         switch phase {
-        case .preparing: return 0
+        case .preparing(nil):
+            phase = .preparing(firstTarget: target)
+            return 0
+        case let .preparing(.some(firstTarget)):
+            return target - firstTarget < canvasPresentationLimit ? 0 : nil
         case .presented:
             phase = .playing(origin: target)
             return 0
@@ -101,8 +102,15 @@ final class DrawableDrain {
         case retired
     }
     private var state = State.accepting
+    private let watchdog: (@escaping () -> Void) -> Void
     private var next = 0
     private var submitted = Set<Int>()
+
+    init(watchdog: @escaping (@escaping () -> Void) -> Void = { expire in
+        DispatchQueue.main.asyncAfter(deadline: .now() + canvasPresentationLimit, execute: expire)
+    }) {
+        self.watchdog = watchdog
+    }
 
     func submit() -> Int? {
         guard case .accepting = state else { return nil }
@@ -120,6 +128,7 @@ final class DrawableDrain {
         guard case .accepting = state else { return reply() }
         state = .draining(reply)
         if submitted.isEmpty { cancel() }
+        else { watchdog { [weak self] in self?.cancel() } }
     }
 
     func cancel() {
@@ -176,7 +185,11 @@ final class MetalCanvas: NSView {
     func frames() -> FrameRequests {
         PanelRefresh(layer: display) { [weak self] frame in
             guard let self else { return nil }
-            let elapsed = playback.elapsed(at: frame.target)
+            guard let elapsed = playback.elapsed(at: frame.target) else {
+                cancelPresentations()
+                removeFromSuperview()
+                return nil
+            }
 #if SHATTER_TIMING
             pending = DrawRequest(frame: frame, requested: CACurrentMediaTime(), elapsed: elapsed)
 #else
@@ -209,6 +222,13 @@ final class MetalCanvas: NSView {
             DispatchQueue.main.async { [weak self] in
                 self?.playback.presented(at: timestamp)
                 self?.presentations.settled(submission)
+            }
+        }
+        command.addCompletedHandler { [weak self] buffer in
+            if buffer.status == .error {
+                DispatchQueue.main.async { [weak self] in
+                    self?.presentations.settled(submission)
+                }
             }
         }
         command.present(drawable)

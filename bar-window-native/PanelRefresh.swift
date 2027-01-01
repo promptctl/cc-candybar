@@ -94,7 +94,12 @@ final class PanelRefresh: NSObject, FrameRequests, CAMetalDisplayLinkDelegate {
     private func elapsed(for opportunity: Opportunity) -> Double? {
         switch opportunity {
         case let .display(elapsed): return elapsed
-        case let .metal(frame): return supply?(frame)
+        case let .metal(frame):
+            guard let elapsed = supply?(frame) else {
+                stop()
+                return nil
+            }
+            return elapsed
         }
     }
 

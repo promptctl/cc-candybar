@@ -47,10 +47,31 @@ test("a scrolled panel transfers the original pixel buffer and retires on refusa
   expect(await presentation.submit()).toBe(false);
   presentation.dispose();
   expect(postMessage.mock.calls).toEqual([
-    [{ width: 400, height: 120 }],
+    [{ width: 400, height: 120, canDrain: 1 }],
     [{ end: "first" }],
   ]);
 });
+
+test.each([
+  { grant: "legacy", drains: false },
+  { grant: { token: "current" }, drains: true },
+])(
+  "only a helper granting the drain capability receives the request",
+  async ({ grant, drains }) => {
+    const postMessage = jest
+      .fn()
+      .mockResolvedValueOnce(grant)
+      .mockResolvedValue(null);
+    const fetch = jest.fn().mockResolvedValue({ ok: true });
+    const presentation = metalCanvas({ fetch }, { postMessage }, surface());
+    await Promise.resolve();
+    expect(await presentation.submit()).toBe(true);
+    await presentation.drain();
+    if (drains)
+      expect(postMessage).toHaveBeenLastCalledWith({ drain: "current" });
+    else expect(postMessage).toHaveBeenCalledTimes(1);
+  },
+);
 
 test("a late grant releases its own surface after a replacement starts", async () => {
   const display = surface();
