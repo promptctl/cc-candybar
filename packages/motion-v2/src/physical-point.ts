@@ -17,7 +17,9 @@ interface MaterialAnchor {
   readonly at: Point<symbol>;
   readonly body: Point<LocalFrame<symbol>>;
 }
-type MaterialPoint = { readonly [material]?: MaterialAnchor };
+interface MaterialPoint {
+  readonly [material]?: MaterialAnchor;
+}
 
 // [LAW:one-source-of-truth] Carry the declared stock point with its body
 // projection. A bare body offset has no material association.
