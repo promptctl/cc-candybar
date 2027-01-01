@@ -343,18 +343,43 @@ function indexedFlight(radius: number) {
   };
 }
 
-// Compare accepted readings, including velocity-only edits. A missing weak
-// predecessor asks the caller to rebuild its cache from the reading.
+// Compare accepted readings, including velocity-only edits. Weak predecessors
+// accelerate the comparison; collecting a view must not change which lives
+// count as physically changed.
 function changesSince<P extends symbol>(now: Flight<P>, previous: Flight<P>) {
   const ids = new Set<GrainId>();
   let current: Flight<P> | undefined = now;
   while (current && !samePhysical(current, previous)) {
     const delta: FlightChanges | undefined = current[flightChanges];
-    if (!delta) return undefined;
+    if (!delta) break;
     for (const id of delta.ids) ids.add(id);
     current = delta.previous.deref() as Flight<P> | undefined;
   }
-  return current ? ids : undefined;
+  if (!current || !samePhysical(current, previous)) {
+    previous.visit((id) => ids.add(id));
+    now.visit((id) => ids.add(id));
+  }
+  // A life may have moved and returned, or have been born and retired, in
+  // the intervening readings. Only the two accepted endpoints matter here.
+  for (const id of ids) {
+    const life = id as GrainId<P>;
+    const a = previous.get(life),
+      b = now.get(life);
+    if (!a || !b) {
+      if (!a && !b) ids.delete(id);
+      continue;
+    }
+    const av = previous.velocity(life),
+      bv = now.velocity(life);
+    if (
+      a.x === b.x &&
+      a.y === b.y &&
+      av?.xPerSecond === bv?.xPerSecond &&
+      av?.yPerSecond === bv?.yPerSecond
+    )
+      ids.delete(id);
+  }
+  return ids;
 }
 
 // Cache only nonzero forces. Zero-force participation is queried by identity
@@ -408,7 +433,19 @@ function springBetween<A extends symbol, B extends symbol>(
       cache && cache.step === step.value ? changesSince(a, cache.a) : undefined;
     const db =
       cache && cache.step === step.value ? changesSince(b, cache.b) : undefined;
-    const incremental = !!(cache && da && db);
+    // Changing a local spring or contact policy can expose a balanced linked
+    // force without changing position or velocity. Invalidate once per policy.
+    function matchesPolicy<X extends symbol, Y extends symbol>(
+      now: Flight<X>,
+      before: Flight<Y>,
+    ) {
+      const a = now[springFrame],
+        b = before[springFrame];
+      return a?.policy === b?.policy && a?.contact === b?.contact;
+    }
+    const samePolicy =
+      cache && matchesPolicy(a, cache.a) && matchesPolicy(b, cache.b);
+    const incremental = !!(cache && da && db && samePolicy);
     const from = new Set<GrainId>(),
       to = new Set<GrainId>();
     const removed = new Set<string>(),

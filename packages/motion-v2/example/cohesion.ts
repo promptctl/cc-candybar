@@ -8,6 +8,7 @@ import {
   cohesion,
   createTimedWorld,
   discs,
+  emitter,
   flight,
   interact,
   interactingFlight,
@@ -36,6 +37,27 @@ const launch = (number: number, x: number, y = 0, vx = 0, vy = 0): Launch => ({
   at: { frame: "world", x, y },
   velocity: { frame: "world", xPerSecond: vx, yPerSecond: vy },
 });
+// Visit rows in the opposite order to the packed provider.
+class ReversedRows implements GrainRows {
+  constructor(private readonly rows = new PackedGrains()) {}
+  copy() {
+    return new ReversedRows(this.rows.copy());
+  }
+  get(name: number, into?: { x: number; y: number }) {
+    return this.rows.get(name, into);
+  }
+  put(name: number, x: number, y: number) {
+    this.rows.put(name, x, y);
+  }
+  remove(name: number) {
+    this.rows.remove(name);
+  }
+  visit(read: (name: number, x: number, y: number) => void) {
+    const rows: Array<readonly [number, number, number]> = [];
+    this.rows.visit((name, x, y) => rows.push([name, x, y]));
+    for (const [name, x, y] of rows.reverse()) read(name, x, y);
+  }
+}
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw Error(message);
 }
@@ -261,16 +283,22 @@ function particle(
   near(f.velocity(id)?.xPerSecond, vx, "vx");
   near(f.velocity(id)?.yPerSecond, vy, "vy");
 }
-function setup(step: number, unequal = false) {
+function setup(step: number, unequal = false, reversed = false) {
   const w = createTimedWorld(Symbol(), ms(step));
   const make = () =>
     result(
       w.edit((d) =>
-        interactingFlight(d, Symbol(), law, {
-          mass: unequal
-            ? (p) => ({ unit: "kg", value: p.number === 1 ? 2 : 1 })
-            : kg,
-        }),
+        interactingFlight(
+          d,
+          Symbol(),
+          law,
+          {
+            mass: unequal
+              ? (p) => ({ unit: "kg", value: p.number === 1 ? 2 : 1 })
+              : kg,
+          },
+          reversed ? new ReversedRows() : new PackedGrains(),
+        ),
       ),
     );
   const a = make(),
@@ -294,6 +322,209 @@ function paid(report: {
   return report.transfers
     .filter((t) => t.source === "grain interaction")
     .map((t) => t.amount as { x: number; y: number });
+}
+
+// A finite payment must survive an overflowing force or relative speed.
+// Exercise both link directions and both row orders at the public boundary.
+for (const reversed of [false, true])
+  for (const mode of ["local", "forward", "backward"] as const) {
+    const m = Number.MAX_VALUE;
+    const cases = [
+      { d: 1.5, a: -m, b: m, damping: 0, expected: -0.2 },
+      { d: 1, a: -m, b: m, damping: 0.25, expected: -0.05 },
+      { d: 1, a: 0, b: m, damping: 2, expected: -0.2 },
+      { d: m / 2, a: 0, b: 0, damping: 2, expected: -0.2 },
+    ];
+    for (const { d, a: av, b: bv, damping, expected } of cases) {
+      const w = createTimedWorld(Symbol(), ms(100));
+      const make = () =>
+        result(
+          w.edit((edit) =>
+            interactingFlight(
+              edit,
+              Symbol(),
+              law,
+              { mass: kg },
+              reversed ? new ReversedRows() : new PackedGrains(),
+            ),
+          ),
+        );
+      const a = make(),
+        b = mode === "local" ? a : make();
+      const options = {
+        reach: { unit: "m", value: d > 2 ? m : 2 },
+        damping: { unit: "N s/m", value: damping },
+      } as const;
+      if (mode === "local") result(cohesion(w, a, options));
+      else
+        result(
+          w.edit((edit) => {
+            interact(
+              edit,
+              mode === "forward" ? a : b,
+              mode === "forward" ? b : a,
+              cohesion(options),
+            );
+          }),
+        );
+      const launches = [launch(0, 0, 0, av), launch(1, d, 0, bv)];
+      result(
+        w.set(a[0], {
+          kind: "emit",
+          grains: mode === "local" ? launches : [launches[0]!],
+        }),
+      );
+      if (mode !== "local")
+        result(w.set(b[0], { kind: "emit", grains: [launches[1]!] }));
+      const tick = w.time.advance(1);
+      result(tick);
+      const id = result(w.read(b[0])).member(1)!;
+      const receipts = paid(tick) as GrainImpulse[];
+      check(receipts.length === 1, "one finite payment");
+      const receipt = receipts[0]!;
+      near(
+        (receipt.to === id ? receipt.x : -receipt.x) / (d === 1.5 ? 1 : m),
+        expected,
+        "scaled payment on B",
+      );
+      near(receipt.y, 0, "axial payment");
+      result(w.dispose());
+    }
+  }
+
+// The original displacement preserves exact tangency even at large speeds.
+for (const speed of [1, 2 ** 51]) {
+  const s = setup(125);
+  result(
+    cohesion(s.w, s.a, {
+      spacing: { unit: "m", value: 5 },
+      reach: { unit: "m", value: 6 },
+    }),
+  );
+  s.emit(s.a, [launch(0, 0), launch(1, 3, 4, 4 * speed, -3 * speed)]);
+  const tick = s.w.time.advance(1);
+  result(tick);
+  check(paid(tick).length === 0, "exact tangent has no payment");
+  particle(s.read(s.a), 0, 0, 0, 0, 0);
+  result(s.w.dispose());
+}
+
+// The rest length must also stay exact for non-axis Pythagorean bearings.
+for (const [x, y, length] of [
+  [5, 12, 13],
+  [8, 15, 17],
+  [7, 24, 25],
+  [45, 108, 117],
+  [99, 20, 101],
+] as const)
+  for (const scale of [1, 2 ** 51])
+    for (const radial of [false, true]) {
+      const s = setup(125);
+      result(
+        cohesion(s.w, s.a, {
+          spacing: { unit: "m", value: length * scale },
+          reach: { unit: "m", value: (length + 1) * scale },
+        }),
+      );
+      const epsilon = radial ? 2 ** -40 : 0;
+      const vx = y + epsilon * x,
+        vy = -x + epsilon * y;
+      s.emit(s.a, [launch(0, 0), launch(1, x * scale, y * scale, vx, vy)]);
+      const tick = s.w.time.advance(1);
+      result(tick);
+      const receipt = paid(tick)[0];
+      if (!radial) check(!receipt, "Pythagorean tangent has no payment");
+      else {
+        const speed = (x * (vx - y) + y * (vy + x)) / length;
+        const expected = -2 * speed * 0.125;
+        check(
+          !!receipt &&
+            Math.abs(receipt.x / ((expected * x) / length) - 1) < 1e-12 &&
+            Math.abs(receipt.y / ((expected * y) / length) - 1) < 1e-12,
+          "small radial motion survives a Pythagorean tangent",
+        );
+      }
+      result(s.w.dispose());
+    }
+// A length can round to the rest length while its squared distance still
+// contains a real extension.
+{
+  const s = setup(125);
+  result(cohesion(s.w, s.a));
+  s.emit(s.a, [launch(0, 0), launch(1, 1, 2 ** -27)]);
+  const tick = s.w.time.advance(1);
+  result(tick);
+  const receipt = paid(tick)[0];
+  check(
+    !!receipt && Math.abs(receipt.x / -(2 ** -56) - 1) < 1e-12,
+    "small extension survives a rounded length",
+  );
+  result(s.w.dispose());
+}
+{
+  const s = setup(125);
+  result(cohesion(s.w, s.a));
+  s.emit(s.a, [launch(0, -(2 ** -54)), launch(1, 1)]);
+  const tick = s.w.time.advance(1);
+  result(tick);
+  const receipt = paid(tick)[0];
+  check(
+    !!receipt && Math.abs(receipt.x / -(2 ** -55) - 1) < 1e-12,
+    "extension uses both original positions",
+  );
+  result(s.w.dispose());
+}
+{
+  const s = setup(125),
+    speed = 2 ** 51;
+  result(
+    cohesion(s.w, s.a, {
+      spacing: { unit: "m", value: 5 },
+      reach: { unit: "m", value: 6 },
+    }),
+  );
+  s.emit(s.a, [launch(0, 0), launch(1, 3, 4, 4 * speed + 2, -3 * speed)]);
+  const tick = s.w.time.advance(1);
+  result(tick);
+  const receipt = paid(tick)[0];
+  near(receipt?.x, -0.18, "small radial component x");
+  near(receipt?.y, -0.24, "small radial component y");
+  result(s.w.dispose());
+}
+
+// A genuinely unrepresentable payment refuses publication and retains time.
+{
+  const w = createTimedWorld(Symbol(), ms(100));
+  const f = result(
+    w.edit((edit) =>
+      interactingFlight(edit, Symbol(), law, {
+        mass: { unit: "kg", value: 10 },
+      }),
+    ),
+  );
+  const spring = result(
+    cohesion(w, f, { damping: { unit: "N s/m", value: 16 } }),
+  );
+  result(
+    w.set(f[0], {
+      kind: "emit",
+      grains: [launch(0, 0), launch(1, 1, 0, Number.MAX_VALUE)],
+    }),
+  );
+  const refused = w.time.elapse(host(100));
+  check(
+    !refused.accepted && paid(refused).length === 0,
+    "unrepresentable payment refuses",
+  );
+  result(spring.stop());
+  result(w.time.elapse(host(0)));
+  const frame = result(w.read(f[0]));
+  near(
+    frame.get(frame.member(1)!)!.x / Number.MAX_VALUE,
+    0.1,
+    "owed time advances after removal",
+  );
+  result(w.dispose());
 }
 
 // Omitted and undefined quantities use the defaults; an explicit zero is a
@@ -1052,3 +1283,294 @@ if (false) {
   // @ts-expect-error A massless flight has no paired impulse port.
   cohesion(s.w, massless);
 }
+
+// A stopped component must clear its wake before an unrelated grain moves.
+for (const n of [54, 108])
+  for (const reversed of [false, true])
+    for (const reverseLink of [false, true]) {
+      const s = setup(125, false, reversed);
+      const options = {
+        pull: { unit: "N/m", value: 4 },
+        push: { unit: "N/m", value: 4 },
+        damping: { unit: "N s/m", value: 1 },
+      } as const;
+      s.emit(s.a, [
+        ...Array.from({ length: n }, (_, i) => launch(i, 0, 5 * i, 0.125)),
+        launch(n, 100),
+      ]);
+      s.emit(
+        s.b,
+        Array.from({ length: n }, (_, i) => launch(i, 1, 5 * i, 0.125)),
+      );
+      const short = { ...options, spacing: { unit: "m", value: 0.5 } } as const;
+      const long = { ...options, spacing: { unit: "m", value: 1.5 } } as const;
+      const a = reverseLink ? s.b : s.a,
+        b = reverseLink ? s.a : s.b;
+      const link = s.link(a, b, short);
+      s.link(a, b, long);
+      const pairs = [s.read(s.a), s.read(s.b)];
+      result(
+        s.w.edit((d) => {
+          for (const [index, f] of [s.a, s.b].entries())
+            for (let i = 0; i < n; i++)
+              d.submit(
+                f[2],
+                "stop",
+                { id: pairs[index]!.member(i)!, value: acceleration(-1, 0) },
+                captureGrainAcceleration,
+              );
+        }),
+      );
+      result(s.w.time.advance(1));
+      result(s.w.time.advance(1));
+      result(s.w.time.advance(360000));
+      const isolated = s.read(s.a).member(n)!;
+      result(
+        s.w.edit((d) =>
+          d.submit(
+            s.a[2],
+            "drive",
+            { id: isolated, value: acceleration(1, 0) },
+            captureGrainAcceleration,
+          ),
+        ),
+      );
+      result(s.w.time.advance(1));
+      for (let i = 0; i < 3; i++) {
+        const tick = s.w.time.advance(1);
+        result(tick);
+        check(
+          paid(tick).length === 0,
+          "unrelated drive leaves balanced pairs asleep",
+        );
+      }
+      result(s.w.withdraw(link));
+      const tick = s.w.time.advance(1);
+      result(tick);
+      check(
+        paid(tick).length === n,
+        "removing one link wakes the surviving pairs",
+      );
+      result(s.w.dispose());
+    }
+
+// A one-shot replay must not select just one side of a balanced component.
+for (const amount of [-0.125, 0]) {
+  const s = setup(125);
+  const options = {
+    pull: { unit: "N/m", value: 2 },
+    damping: { unit: "N s/m", value: 1 },
+  } as const;
+  result(cohesion(s.w, s.a, options));
+  s.emit(s.a, [launch(0, 0), launch(1, 0.75)]);
+  s.emit(s.b, [launch(1, 1.5)]);
+  s.link(s.a, s.b, options);
+  result(s.w.time.advance(1));
+  const from = s.read(s.a).member(0)!,
+    to = s.read(s.b).member(1)!;
+  result(
+    s.w.edit((d) => {
+      d.transferEach(
+        { from: s.a[3], to: s.b[3] },
+        { source: "replay", decide: () => "finish" },
+        () => [
+          {
+            from,
+            to,
+            frame: "world",
+            unit: "N s",
+            x: amount,
+            y: 0,
+          } as GrainImpulse,
+        ],
+        [0],
+        [accepted(s.a[0], (f) => f, Object.is)],
+        () => true,
+        captureGrainImpulse,
+      );
+    }),
+  );
+  result(s.w.time.advance(1));
+  particle(s.read(s.a), 0, amount ? 0.015625 : 0, 0, amount ? 0.125 : 0, 0);
+  particle(s.read(s.a), 1, 0.75, 0, 0, 0);
+  particle(s.read(s.b), 1, amount ? 1.484375 : 1.5, 0, amount ? -0.125 : 0, 0);
+  result(s.w.dispose());
+}
+
+// The final payment from an expiring life remains valid for its surviving peer.
+for (const reverse of [false, true]) {
+  const s = setup(125);
+  s.emit(s.a, [launch(0, 0)]);
+  s.emit(s.b, [launch(1, 1)]);
+  s.link(s.a, s.b);
+  const sparks = result(emitter(s.w, s.a, { lifetime: ms(125) }));
+  result(
+    sparks.emit({ frame: "world", x: 10, y: 0 }, 1, {
+      frame: "world",
+      xPerSecond: 0,
+      yPerSecond: 0,
+    }),
+  );
+  result(s.w.time.advance(1));
+  const a = s.read(s.a),
+    b = s.read(s.b);
+  let spark: ReturnType<Flight["member"]>;
+  a.visit((id, x) => {
+    if (x === 10) spark = id;
+  });
+  check(spark, "expiring spark is live");
+  const peer = b.member(1)!;
+  const from = reverse ? peer : spark,
+    to = reverse ? spark : peer;
+  result(
+    s.w.edit((d) => {
+      d.transferEach(
+        { from: reverse ? s.b[3] : s.a[3], to: reverse ? s.a[3] : s.b[3] },
+        { source: "last kick", decide: () => "finish" },
+        () => [
+          {
+            from,
+            to,
+            frame: "world",
+            unit: "N s",
+            x: reverse ? -0.125 : 0.125,
+            y: 0,
+          } as GrainImpulse,
+        ],
+        [0],
+        [accepted(s.a[0], (f) => f, Object.is)],
+        () => true,
+        captureGrainImpulse,
+      );
+    }),
+  );
+  result(s.w.time.advance(1));
+  check(!s.read(s.a).get(spark), "spark expires after the kick");
+  result(s.w.time.advance(1));
+  particle(s.read(s.a), 0, 0.0048828125, 0, 0.0390625, 0);
+  particle(s.read(s.b), 1, 1.0263671875, 0, 0.0859375, 0);
+  result(s.w.dispose());
+}
+
+// Policy changes invalidate linked balances even after intervening edits or
+// sparse activity. A refused proposal must keep that invalidation on retry.
+for (const reverse of [false, true])
+  for (const reinstall of [false, true]) {
+    const s = setup(100);
+    const options = {
+      pull: { unit: "N/m", value: 2 },
+      damping: { unit: "N s/m", value: 2 },
+    } as const;
+    const local = result(cohesion(s.w, s.a, options));
+    s.emit(s.a, [launch(0, 0), launch(1, 0.75)]);
+    s.emit(s.b, [launch(2, 1.5)]);
+    s.link(reverse ? s.b : s.a, reverse ? s.a : s.b, options);
+    result(s.w.time.advance(1));
+    result(s.w.time.advance(360000));
+    result(local.stop());
+    if (reinstall) {
+      const replacement = result(cohesion(s.w, s.a, options));
+      check(!local.stop().accepted, "stale stop cannot remove the replacement");
+      result(replacement.stop());
+      const guard = result(
+        s.w.connect(
+          [
+            {
+              role: "grain",
+              accepts: (f: Flight) => f.get(f.member(0)!)?.x === 0,
+            },
+          ] as const,
+          { grain: s.a[0] },
+        ),
+      );
+      const refused = s.w.time.elapse(host(100));
+      check(!refused.accepted, "vetoed policy change");
+      result(s.w.withdraw(guard));
+      result(s.w.time.elapse(host(0)));
+    } else result(s.w.time.advance(1));
+    particle(s.read(s.a), 0, 0.01, 0, 0.1, 0);
+    particle(s.read(s.a), 1, 0.74, 0, -0.1, 0);
+    particle(s.read(s.b), 2, 1.5, 0, 0, 0);
+    result(s.w.dispose());
+  }
+
+for (const reverse of [false, true]) {
+  const s = setup(100);
+  const options = {
+    pull: { unit: "N/m", value: 2 },
+    damping: { unit: "N s/m", value: 2 },
+  } as const;
+  const local = result(cohesion(s.w, s.a, options));
+  s.emit(
+    s.a,
+    [0, 1, 2].flatMap((i) => [
+      launch(2 * i, 0, 6 * i),
+      launch(2 * i + 1, 0.75, 6 * i),
+    ]),
+  );
+  s.emit(
+    s.b,
+    [0, 1, 2].map((i) => launch(i, 1.5, 6 * i)),
+  );
+  s.link(reverse ? s.b : s.a, reverse ? s.a : s.b, options);
+  result(s.w.time.advance(1));
+  const id = s.read(s.a).member(1)!;
+  result(
+    s.w.edit((d) =>
+      d.submit(
+        s.a[2],
+        "drive",
+        { id, value: acceleration(4, 0) },
+        captureGrainAcceleration,
+      ),
+    ),
+  );
+  result(s.w.time.advance(2));
+  result(local.stop());
+  result(s.w.time.advance(1));
+  particle(s.read(s.a), 2, 0.01, 6, 0.1, 0);
+  particle(s.read(s.a), 3, 0.74, 6, -0.1, 0);
+  particle(s.read(s.b), 1, 1.5, 6, 0, 0);
+  result(s.w.dispose());
+}
+
+for (const reversed of [false, true])
+  for (const reverse of [false, true]) {
+    const s = setup(125, false, reversed);
+    const contact = result(
+      discs(s.w, s.a, { radius: { unit: "m", value: 1 }, restitution: 0 }),
+    );
+    s.emit(s.a, [launch(0, -1), launch(1, 1)]);
+    s.emit(s.b, [launch(2, 0)]);
+    s.link(reverse ? s.b : s.a, reverse ? s.a : s.b, {
+      spacing: { unit: "m", value: 0.5 },
+      reach: { unit: "m", value: 1.25 },
+      damping: { unit: "N s/m", value: 1 },
+    });
+    result(s.w.time.advance(1));
+    result(s.w.time.advance(360000));
+    result(contact.stop());
+    const guard = result(
+      s.w.connect(
+        [
+          {
+            role: "grain",
+            accepts: (f: Flight) => f.get(f.member(0)!)?.x === -1,
+          },
+        ] as const,
+        { grain: s.a[0] },
+      ),
+    );
+    const refused = s.w.time.elapse(host(125));
+    check(!refused.accepted, "contact release can be vetoed");
+    result(s.w.withdraw(guard));
+    const retry = s.w.time.elapse(host(0));
+    result(retry);
+    check(
+      paid(retry).length === 2,
+      "released contact exposes both linked springs",
+    );
+    particle(s.read(s.a), 0, -0.96875, 0, 0.25, 0);
+    particle(s.read(s.a), 1, 0.96875, 0, -0.25, 0);
+    result(s.w.dispose());
+  }

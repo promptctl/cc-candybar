@@ -60,12 +60,11 @@ export function springFlow(
 export function springAffected(payments: ReadonlyArray<Flow<GrainImpulse>>) {
   const affected = new Set<GrainId>();
   for (const flow of payments) {
-    const { direction, amount } = flow;
+    const { direction } = flow;
     const route = paymentDetails(flow);
     if (route)
       for (const id of direction === "credit" ? route.to : route.from)
         affected.add(id as GrainId);
-    else affected.add(direction === "credit" ? amount.to : amount.from);
   }
   return affected;
 }

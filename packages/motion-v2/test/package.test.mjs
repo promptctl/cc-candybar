@@ -580,6 +580,43 @@ for(const {start,middle} of flights) {
   assert.equal(middle.deref(),undefined);
 }
 
+// A collected intermediate view cannot turn a small edit into a full spring
+// replay. Reusing a number still changes the issued life at that location.
+function balancedEdit(keep, edit) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:125});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const law=ballistic({frame:"world",x:{unit:"m/s²",value:0},y:{unit:"m/s²",value:0}});
+  const make=()=>take(w.edit(d=>interactingFlight(d,Symbol(),law,{mass:{unit:"kg",value:1}})));
+  const a=make(), b=make(), held=[];
+  const launch=(number,x,y)=>({number,at:{frame:"world",x,y},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}});
+  for(const [f,x] of [[a,0],[b,1]])
+    take(w.set(f[0],{kind:"emit",grains:Array.from({length:54},(_,i)=>launch(i,x,5*i))}));
+  for(const spacing of [0.5,1.5])
+    take(w.edit(d=>{interact(d,a,b,cohesion({spacing:{unit:"m",value:spacing},damping:{unit:"N s/m",value:1}}))}));
+  take(w.time.advance(1));
+  const hold=()=>{if(keep)held.push(take(w.read(a[0])))};
+  if(edit==="reuse") {
+    const id=take(w.read(a[0])).member(1);
+    take(w.set(a[0],{kind:"retire",id}));hold();
+    take(w.set(a[0],{kind:"emit",grains:[launch(1,0,5)]}));
+  } else {
+    for(let i=0;i<(edit==="twice"?2:1);i++) {
+      take(w.set(a[0],{kind:"emit",grains:[launch(100+i,100+i,0)]}));hold();
+      const id=take(w.read(a[0])).member(100+i);
+      take(w.set(a[0],{kind:"retire",id}));
+    }
+  }
+  return {w,held};
+}
+const edits=[false,true].flatMap(keep=>["once","twice","reuse"].map(edit=>({edit,...balancedEdit(keep,edit)})));
+await new Promise(setImmediate);
+global.gc();
+for(const {w,held,edit} of edits) {
+  const tick=w.time.advance(1);assert.ok(tick.accepted,tick.cause);
+  assert.equal(tick.transfers.filter(t=>t.source==="grain interaction").length,edit==="reuse"?2:0);
+  assert.ok(Array.isArray(held));assert.ok(w.dispose().accepted);
+}
+
 // Removing one link must release its peer reading while the other link lives.
 function withdrawnPeer() {
   const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:100});

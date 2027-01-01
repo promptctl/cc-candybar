@@ -8,6 +8,8 @@ const networkKey = Symbol.for("@promptctl/candymotion/spring-network");
 // neighbors. Neither needs to know which other owners share the interval.
 export interface SpringFrame {
   readonly full: boolean;
+  readonly policy?: symbol;
+  readonly contact?: object;
   readonly activity?: ReadonlySet<GrainId>;
   readonly neighbors: (frame: object, id: GrainId) => readonly GrainId[];
 }

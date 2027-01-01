@@ -14,20 +14,20 @@ const {
 } = await import("@promptctl/candymotion");
 /** @template {string} U @param {U} unit @param {number} value */
 const q = (unit, value) => ({ unit, value });
-/** @returns {import("@promptctl/candymotion").Acceleration} */
+/** @returns {import("../src/index.js").Acceleration} */
 const acceleration = (x, y = 0) => ({
   frame: "world",
   x: q("m/s²", x),
   y: q("m/s²", y),
 });
 const law = ballistic(acceleration(0));
-/** @returns {import("@promptctl/candymotion").Launch} */
+/** @returns {import("../src/index.js").Launch} */
 const launch = (number, x, y = 0) => ({
   number,
   at: { frame: "world", x, y },
   velocity: { frame: "world", xPerSecond: 0, yPerSecond: 0 },
 });
-/** @template T @param {import("@promptctl/candymotion").Outcome<T>} outcome @returns {T} */
+/** @template T @param {import("../src/index.js").Outcome<T>} outcome @returns {T} */
 const take = (outcome) => {
   if (!outcome.accepted) throw Error(outcome.cause);
   return outcome.result;
@@ -133,7 +133,7 @@ test("actual spring solver work follows changed neighborhoods", (t) => {
               {
                 role: "grain",
                 accepts: (
-                  /** @type {import("@promptctl/candymotion").Flight} */ f,
+                  /** @type {import("../src/index.js").Flight} */ f,
                 ) => {
                   const member = f.member(1);
                   return !!member && f.get(member)?.x === 1.125;
@@ -347,9 +347,8 @@ test("connected spring components wake across three owners and mixed installatio
             [
               {
                 role: "grain",
-                accepts: (
-                  /** @type {import("@promptctl/candymotion").Flight} */ f,
-                ) => f.get(id)?.x === 0.77,
+                accepts: (/** @type {import("../src/index.js").Flight} */ f) =>
+                  f.get(id)?.x === 0.77,
               },
             ],
             { grain: s.owners[1][0] },
@@ -419,9 +418,8 @@ test("spring topology changes during refusal wake untouched rows", () => {
           [
             {
               role: "grain",
-              accepts: (
-                /** @type {import("@promptctl/candymotion").Flight} */ f,
-              ) => f.get(id)?.x === 0.77,
+              accepts: (/** @type {import("../src/index.js").Flight} */ f) =>
+                f.get(id)?.x === 0.77,
             },
           ],
           {
@@ -538,9 +536,8 @@ test("retirement and reuse during refusal preserve the other spring lives", () =
           [
             {
               role: "grain",
-              accepts: (
-                /** @type {import("@promptctl/candymotion").Flight} */ f,
-              ) => f.get(driven)?.x === 0.77,
+              accepts: (/** @type {import("../src/index.js").Flight} */ f) =>
+                f.get(driven)?.x === 0.77,
             },
           ],
           { grain: s.owners[1][0] },
@@ -621,4 +618,48 @@ test("cohesion rejects supplied nulls and missing installation endpoints", () =>
   const installed = take(cohesion(world, flight, undefined));
   take(installed.stop());
   take(world.dispose());
+});
+
+test("dense local batches do not depend on the function argument limit", () => {
+  const n = 512;
+  for (const spring of [false, true]) {
+    const world = createTimedWorld(Symbol(), q("simulation ms", 10));
+    /** @type {import("../src/index.js").GrainInteraction} */
+    const interaction = {
+      range: q("m", 1.25),
+      impulse() {
+        return { frame: "world", unit: "N s", x: 1e-8, y: 0 };
+      },
+    };
+    const flight = take(
+      world.edit((d) =>
+        interactingFlight(d, Symbol(), law, {
+          mass: q("kg", 1),
+          interaction: spring ? undefined : interaction,
+        }),
+      ),
+    );
+    if (spring)
+      take(
+        cohesion(world, flight, {
+          reach: q("m", 1.25),
+          pull: q("N/m", 1),
+          push: q("N/m", 1),
+          damping: q("N s/m", 0),
+        }),
+      );
+    take(
+      world.set(flight[0], {
+        kind: "emit",
+        grains: Array.from({ length: n }, (_, i) => launch(i, i / 1024)),
+      }),
+    );
+    const tick = world.time.advance(1);
+    take(tick);
+    assert.equal(
+      tick.transfers.filter((t) => t.source === "grain interaction").length,
+      (n * (n - 1)) / 2,
+    );
+    take(world.dispose());
+  }
 });

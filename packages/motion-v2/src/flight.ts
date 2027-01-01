@@ -207,10 +207,14 @@ function springReading<P extends symbol>(
   rule: WeakRef<GrainInteraction> | undefined,
   full: boolean,
   activity?: ReadonlySet<GrainId>,
+  policy?: symbol,
+  contact?: ContactPolicy,
 ): SpringFrame {
   return {
     full,
     activity,
+    policy,
+    contact,
     neighbors(frame, id) {
       const installed = rule?.deref();
       return installed ? localNeighbors(installed, frame as Flight<P>, id) : [];
@@ -272,8 +276,10 @@ function flying<P extends symbol>(
       !!model.interaction ||
         !!contact?.policy ||
         model.law.accelerates ||
-        (!!cohesion?.rule && !cohesion.activity),
+        (!!cohesion?.rule && (!cohesion.activity || !cohesion.seeds)),
       activity ?? cohesion?.activity,
+      cohesion?.rule ? cohesion.owner : undefined,
+      contact?.policy,
     ),
     [flightNumber]: (id: GrainId<P>) => {
       const member = members.get(id);
@@ -374,7 +380,7 @@ function amend<P extends symbol>(
         prior.frame[stockReading],
         prior.lives,
         [],
-        (!!model.interaction || !!change.rule) &&
+        (!!model.interaction || !!change.rule || !!current?.rule) &&
           prior.positions.members.size > 1,
         undefined,
         prior.contact,
@@ -558,13 +564,16 @@ function integrate<P extends symbol>(
   const localRules = [interaction, prior.cohesion?.rule].filter(
     (rule): rule is GrainInteraction => !!rule,
   );
-  const interactions: GrainImpulse[] = [];
+  let interactions: GrainImpulse[] = [];
   let springPayments: GrainImpulse[] = [];
   if (seconds && arrivals && prior.positions.members.size > 1) {
     const step = arrivals.interval.step;
     if (interaction)
-      interactions.push(
-        ...localPairs(prior.frame, prior.positions, interaction, step),
+      interactions = localPairs(
+        prior.frame,
+        prior.positions,
+        interaction,
+        step,
       );
     const spring = prior.cohesion?.rule;
     if (spring) {
@@ -578,10 +587,6 @@ function integrate<P extends symbol>(
         recheck || !priorSeeds ? undefined : new Set(scoped ? [] : priorSeeds);
       if (seeds) {
         for (const id of springAffected(incoming ?? [])) seeds.add(id);
-        for (const amount of interactions) {
-          seeds.add(amount.from);
-          seeds.add(amount.to);
-        }
       }
       springPayments = localPairs(
         prior.frame,
@@ -590,24 +595,16 @@ function integrate<P extends symbol>(
         step,
         seeds,
       );
-      interactions.push(...springPayments);
     }
   }
-  const local = interactions.length
-    ? [
-        ...interactions
-          .slice(0, interactions.length - springPayments.length)
-          .flatMap((amount) => [
-            { direction: "debit" as const, amount },
-            { direction: "credit" as const, amount },
-          ]),
-        ...springPayments.flatMap((amount) => [
-          springFlow("debit", amount),
-          springFlow("credit", amount),
-        ]),
-      ]
-    : undefined;
-  const payments = local ? [...(incoming ?? []), ...local] : incoming;
+  const local: Array<Flow<GrainImpulse>> = [];
+  for (const amount of interactions) {
+    local.push({ direction: "debit", amount }, { direction: "credit", amount });
+  }
+  for (const amount of springPayments) {
+    local.push(springFlow("debit", amount), springFlow("credit", amount));
+  }
+  const payments = local.length ? [...(incoming ?? []), ...local] : incoming;
   function mass(id: GrainId) {
     const mass = prior.frame[flightMass]?.(id as GrainId<P>);
     if (!mass) throw Error("missing grain mass");
@@ -640,6 +637,7 @@ function integrate<P extends symbol>(
   const pairs = [
     ...(inputs.keepEvidence ? prior.pairs : []),
     ...interactions,
+    ...springPayments,
     ...contactPairs,
   ];
   const effects = { impelled, accelerated };
@@ -779,9 +777,9 @@ function integrate<P extends symbol>(
   // A one shot input can cancel a continuing interaction for this step.
   // If the result rests, wake once more when the continuing terms can move it.
   const continuing =
-    seconds && (local || incoming?.some(isJoint))
+    seconds && (local.length || incoming?.some(isJoint))
       ? [
-          ...(local ?? []),
+          ...local,
           ...(incoming?.filter(isJoint) ?? []),
           ...contactPairs
             .filter((p) => {
@@ -828,6 +826,8 @@ function integrate<P extends symbol>(
     (!membershipChanged && continuingMotion) ||
     stopped;
   let nextCohesion = prior.cohesion;
+  if (seconds && nextCohesion && !nextCohesion.rule && nextCohesion.activity)
+    nextCohesion = Object.freeze({ ...nextCohesion, activity: undefined });
   if ((seconds || membershipChanged) && nextCohesion?.rule) {
     const seeds =
       !seconds && nextCohesion.seeds
@@ -847,7 +847,7 @@ function integrate<P extends symbol>(
           prior.frame,
           old,
         ))
-          if (positions.members.get(neighbor)) seeds.add(neighbor);
+          if (positions.members.has(neighbor)) seeds.add(neighbor);
       }
     }
     for (const number of continuingNames ?? []) {
@@ -864,7 +864,7 @@ function integrate<P extends symbol>(
       ]);
       for (const number of impelledNames(localForces, mass, resolve)) {
         const id = prior.positions.members.member(number);
-        if (id && positions.members.get(id)) seeds.add(id);
+        if (id && positions.members.has(id)) seeds.add(id);
       }
     }
     nextCohesion = Object.freeze({
@@ -885,11 +885,11 @@ function integrate<P extends symbol>(
     const id = positions.members.member(number);
     if (id) springActivity.add(id);
   }
-  for (const flow of incoming ?? [])
-    if (!isSpringFlow(flow))
-      springActivity.add(
-        flow.direction === "credit" ? flow.amount.to : flow.amount.from,
-      );
+  for (const flow of incoming ?? []) {
+    if (isSpringFlow(flow)) continue;
+    const id = flow.direction === "credit" ? flow.amount.to : flow.amount.from;
+    if (positions.members.has(id)) springActivity.add(id);
+  }
   if (
     !speeds &&
     positions === prior.positions &&
@@ -899,7 +899,8 @@ function integrate<P extends symbol>(
     (!seconds || !prior.pairs.length) &&
     pending === prior.pending &&
     nextCohesion?.linked === prior.cohesion?.linked &&
-    !springActivity.size
+    !springActivity.size &&
+    !prior.frame[springFrame]?.activity?.size
   )
     return remaining === prior.lives ? prior : { ...prior, lives: remaining };
   const result = flying(
