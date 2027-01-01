@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8ce976cfc2133690d87d417d05fd57d10e0372a8",
+      "timestamp": "2027-01-01T16:24:26.289Z",
+      "commits": [
+        {
+          "sha": "8ce976cfc2133690d87d417d05fd57d10e0372a8",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T16:19:00Z",
+          "message": "chore(release): set `package.json` to 1.457.0\n\n## [1.457.0](https://github.com/promptctl/cc-candybar/compare/v1.456.2...v1.457.0) (2027-01-01)\n\n### Features\n\n* **motion:** add shaped and mounted sprays ([#1468](https://github.com/promptctl/cc-candybar/issues/1468)) ([8249cf9](https://github.com/promptctl/cc-candybar/commit/8249cf94b23d72ca893bec7b45e23a26eb67ebae))\n* **qwen:** port mini-swe-agent to an editable browser workspace ([#1469](https://github.com/promptctl/cc-candybar/issues/1469)) ([aad44c2](https://github.com/promptctl/cc-candybar/commit/aad44c2df65f0263ca8176277078d2e2ee358e46))\n\n### Bug Fixes\n\n* **panel:** keep live refit hits with their painted frame ([#1471](https://github.com/promptctl/cc-candybar/issues/1471)) ([dc3197c](https://github.com/promptctl/cc-candybar/commit/dc3197c20c8e158d7c0fdfed3ef438709197e848))\n* **shatter:** present live WebKit animations at display cadence ([#1470](https://github.com/promptctl/cc-candybar/issues/1470)) ([172b1f8](https://github.com/promptctl/cc-candybar/commit/172b1f89b7e53d6e382041396de675562e1342d7))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1472",
       "ref": "refs/pull/1472/merge",
       "sha": "e269c284335d533b0547c065419b41dc9983bfc0",
@@ -706,21 +721,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "dc3197c20c8e158d7c0fdfed3ef438709197e848",
-      "timestamp": "2027-01-01T16:13:50.562Z",
-      "commits": [
-        {
-          "sha": "dc3197c20c8e158d7c0fdfed3ef438709197e848",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T09:08:47-07:00",
-          "message": "fix(panel): keep live refit hits with their painted frame (#1471)\n\n* fix(panel): keep live refit hits with their painted frame\n\n* fix(panel): carry queued fits across renderer handoff\n\n* fix(panel): paint queued blinking with the next fit\n\n* fix(panel): preserve redraw and resize timing through refits\n\n* fix(panel): clear refits on synchronous frame failure\n\n* test(panel): verify a refused resize settles\n\n* fix(panel): keep observer refits synchronous\n\n* test(shatter): report the retained-label frame on failure\n\n* fix(shatter): resize the overlay only when painting\n\n* test(afterglow): aim at the currently visible canvas\n\n* test(afterglow): report what covers a blocked control"
         }
       ]
     },
