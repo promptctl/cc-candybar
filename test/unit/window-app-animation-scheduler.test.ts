@@ -36,18 +36,29 @@ test("a display supplies target times on demand and a retired request cannot adv
   const fail = (error: Error) => {
     throw error;
   };
-  const retire = playFrames(child, displayFrame, (at) => draws.push(at), fail);
+  const retire = playFrames(child, displayFrame, {
+    paint(at) {
+      draws.push(at);
+      return true;
+    },
+    complete: unexpected,
+    failed: fail,
+  });
   expect(requests).toEqual(["next"]);
   retire();
   const stop = playFrames(
     child,
     displayFrame,
-    (at) => {
-      expect(pending).toHaveLength(0);
-      draws.push(at);
-      if (draws.length === 3) stop();
+    {
+      paint(at) {
+        expect(pending).toHaveLength(0);
+        draws.push(at);
+        if (draws.length === 3) stop();
+        return true;
+      },
+      complete: unexpected,
+      failed: fail,
     },
-    fail,
   );
   pending.shift()!(900);
   await Promise.resolve();
@@ -78,15 +89,18 @@ test("a transfer holds at most one display request and cancellation wins a late 
     clearTimeout: jest.fn(),
   };
   const postMessage = jest.fn().mockResolvedValue(8);
-  const paint = jest.fn();
+  const paint = jest.fn().mockReturnValue(true);
   const stop = playFrames(
     child,
     { postMessage },
-    paint,
-    (e) => {
-      throw e;
+    {
+      paint,
+      complete: jest.fn(),
+      failed(e) {
+        throw e;
+      },
     },
-    () => transfer.promise,
+    { submit: () => transfer.promise, drain: jest.fn() },
   );
   await Promise.resolve();
   expect(paint).toHaveBeenCalledWith(8);
@@ -125,14 +139,19 @@ test.each(["first request", "next request", "upload"])(
           return targets.shift() ?? null;
         },
       },
-      (at) => {
-        draws.push(at);
-        if (draws.length === expected.length) stop();
+      {
+        paint(at) {
+          draws.push(at);
+          return draws.length < expected.length;
+        },
+        complete: jest.fn(),
+        failed(error) {
+          throw error;
+        },
       },
-      (error) => {
-        throw error;
-      },
-      failure === "upload" ? async () => false : undefined,
+      failure === "upload"
+        ? { submit: async () => false, drain: jest.fn() }
+        : undefined,
     );
     if (failure !== "first request") {
       now = 3000;
@@ -145,6 +164,57 @@ test.each(["first request", "next request", "upload"])(
     frames.shift()!();
     expect(draws).toEqual(expected);
     expect(frames).toHaveLength(0);
+    stop();
+  },
+);
+
+test.each([false, true])(
+  "the final pose is submitted before draining, with cancellation=%s",
+  async (interrupted) => {
+    const sent = Promise.withResolvers<boolean>();
+    const drainStarted = Promise.withResolvers<void>();
+    const presented = Promise.withResolvers<void>();
+    const unexpected = () => {
+      throw Error("Unexpected browser wake");
+    };
+    const child = {
+      document: Object.assign(new EventTarget(), {
+        visibilityState: "visible" as const,
+      }),
+      performance: { now: () => 0 },
+      requestAnimationFrame: unexpected,
+      cancelAnimationFrame: unexpected,
+      setTimeout: unexpected,
+      clearTimeout: unexpected,
+    };
+    const postMessage = jest.fn().mockResolvedValue(8);
+    const paint = jest.fn().mockReturnValue(false);
+    const complete = jest.fn();
+    const submit = jest.fn(() => sent.promise);
+    const stop = playFrames(
+      child,
+      { postMessage },
+      { paint, complete, failed: unexpected },
+      {
+        submit,
+        drain() {
+          drainStarted.resolve();
+          return presented.promise;
+        },
+      },
+    );
+    await Promise.resolve();
+    expect(paint).toHaveBeenCalledWith(8);
+    expect(submit).toHaveBeenCalledTimes(1);
+    sent.resolve(true);
+    await drainStarted.promise;
+    expect(postMessage.mock.calls).toEqual([["next"]]);
+    expect(complete).not.toHaveBeenCalled();
+    if (interrupted) stop();
+    presented.resolve();
+    await presented.promise;
+    expect(postMessage.mock.calls).toEqual([["next"], ["stop"]]);
+    expect(complete).toHaveBeenCalledTimes(interrupted ? 0 : 1);
   },
 );
 

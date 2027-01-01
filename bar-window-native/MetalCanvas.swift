@@ -92,6 +92,44 @@ struct MetalPlaybackClock {
     }
 }
 
+// Serial on the AppKit run loop. A drawable can settle out of order, and
+// retiring the surface must release a waiter even if Metal still owns it.
+final class DrawableDrain {
+    private enum State {
+        case accepting
+        case draining(() -> Void)
+        case retired
+    }
+    private var state = State.accepting
+    private var next = 0
+    private var submitted = Set<Int>()
+
+    func submit() -> Int? {
+        guard case .accepting = state else { return nil }
+        next += 1
+        submitted.insert(next)
+        return next
+    }
+
+    func settled(_ id: Int) {
+        submitted.remove(id)
+        if submitted.isEmpty, case .draining = state { cancel() }
+    }
+
+    func drain(_ reply: @escaping () -> Void) {
+        guard case .accepting = state else { return reply() }
+        state = .draining(reply)
+        if submitted.isEmpty { cancel() }
+    }
+
+    func cancel() {
+        let prior = state
+        state = .retired
+        submitted.removeAll()
+        if case let .draining(reply) = prior { reply() }
+    }
+}
+
 // The web view stays in place and continues to own input. Only a new
 // transition gets a fresh layer, so an old drawable can never paint over it.
 final class MetalCanvas: NSView {
@@ -107,6 +145,7 @@ final class MetalCanvas: NSView {
     private var pending: DrawRequest?
     private let copy: CanvasCopy
     private var playback = MetalPlaybackClock()
+    private let presentations = DrawableDrain()
 #if SHATTER_TIMING
     private lazy var timing = CanvasTiming(token)
 #endif
@@ -129,6 +168,9 @@ final class MetalCanvas: NSView {
     }
     required init?(coder: NSCoder) { nil }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func drain(_ reply: @escaping () -> Void) { presentations.drain(reply) }
+    func cancelPresentations() { presentations.cancel() }
 
     @available(macOS 14.0, *)
     func frames() -> FrameRequests {
@@ -161,12 +203,12 @@ final class MetalCanvas: NSView {
             removeFromSuperview()
             return false
         }
-        if playback.preparing {
-            drawable.addPresentedHandler { [weak self] drawable in
-                let timestamp = drawable.presentedTime
-                DispatchQueue.main.async { [weak self] in
-                    self?.playback.presented(at: timestamp)
-                }
+        guard let submission = presentations.submit() else { return false }
+        drawable.addPresentedHandler { [weak self] drawable in
+            let timestamp = drawable.presentedTime
+            DispatchQueue.main.async { [weak self] in
+                self?.playback.presented(at: timestamp)
+                self?.presentations.settled(submission)
             }
         }
         command.present(drawable)

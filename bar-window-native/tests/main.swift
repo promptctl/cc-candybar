@@ -118,6 +118,27 @@ do {
 #endif
 
 do {
+    let drain = DrawableDrain()
+    let first = drain.submit()!
+    let last = drain.submit()!
+    var completions = 0
+    drain.drain { completions += 1 }
+    drain.settled(last)
+    expect(completions == 0, "The last completion may arrive with an older drawable still outstanding")
+    expect(drain.submit() == nil, "Draining closes submission to that playback")
+    drain.settled(first)
+    drain.cancel()
+    expect(completions == 1, "A drained playback releases its reply once")
+
+    let interrupted = DrawableDrain()
+    let pending = interrupted.submit()!
+    interrupted.drain { completions += 1 }
+    interrupted.cancel()
+    interrupted.settled(pending)
+    expect(completions == 2, "Occlusion releases a waiter even before Metal settles")
+}
+
+do {
     var playback = MetalPlaybackClock()
     expect(playback.elapsed(at: 1) == 0, "The first drawable holds the prepared pose")
     playback.presented(at: 0)

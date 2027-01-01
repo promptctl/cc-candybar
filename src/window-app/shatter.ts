@@ -100,11 +100,11 @@ export function shatterDisplay(
     }
     function animate(elapsedMs: number) {
       try {
-        if (draw(elapsedMs / 1000)) return;
+        return draw(elapsedMs / 1000);
       } catch (error) {
-        return fail(error);
+        fail(error);
+        return false;
       }
-      finish();
     }
 
     function finish() {
@@ -133,9 +133,8 @@ export function shatterDisplay(
         const cancel = playFrames(
           clock,
           host?.displayFrame,
-          animate,
-          fail,
-          presenter?.submit,
+          { paint: animate, complete: finish, failed: fail },
+          presenter,
           now,
         );
         state = { kind: "playing", cancel };

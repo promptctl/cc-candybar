@@ -36,7 +36,8 @@ private final class RelatedPanel {
             // [LAW:no-ambient-temporal-coupling] A display link owns its Metal
             // layer even after the canvas is removed. Retire it before the
             // next canvas (or WebKit itself) starts serving frame requests.
-            endFrames()
+            stopRefresh()
+            oldValue?.cancelPresentations()
             oldValue?.removeFromSuperview()
         }
     }
@@ -81,9 +82,13 @@ private final class RelatedPanel {
         exposure = watch
         watch.update()
     }
-    func endFrames() {
+    private func stopRefresh() {
         refresh?.stop()
         refresh = nil
+    }
+    func endFrames() {
+        stopRefresh()
+        canvas?.cancelPresentations()
     }
     func leave() {
         exposure = nil
@@ -492,6 +497,12 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                 reportShatterTiming("canvas \(width)x\(height) exposed=\(exposed) display=\(rate) Hz result=\(result)")
 #endif
                 replyHandler(panel.canvas?.token as Any? ?? NSNull(), nil)
+            } else if let draining = (message.body as? [String: String])?["drain"] {
+                guard let canvas = panel.canvas, canvas.token == draining else {
+                    replyHandler(NSNull(), nil)
+                    return
+                }
+                canvas.drain { replyHandler(NSNull(), nil) }
             } else if let end = (message.body as? [String: String])?["end"] {
                 if panel.canvas?.token == end { panel.canvas = nil }
                 replyHandler(NSNull(), nil)

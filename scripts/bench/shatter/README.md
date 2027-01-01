@@ -77,6 +77,8 @@ Compare `submitted - requested` with 1/120 s for the work through encoding. Chec
 
 For visible cadence, sort the distinct positive `presented` times, count the intervals and divide by the time between the first and last. Report the zeros, repeated times and long intervals separately, including any skips at startup.
 
+Use `elapsedMs` to check whether skipped drawables carried the initial pose or a moving pose. Include skipped moving poses when judging coverage through the end of the transition. On normal completion the panel submits the final pose and waits for Metal to settle the outstanding drawables before handing the image back to WebKit.
+
 ## Observe the installed bar from another process
 
 On macOS 14 or later, bring the Claude Code session with the WebKit bar into view. Build the observer once, then run it from another shell that has Screen Recording access. Keep the bar visible and open and close its menu during the capture.

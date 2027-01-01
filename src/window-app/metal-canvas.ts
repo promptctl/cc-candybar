@@ -1,6 +1,9 @@
 export interface CanvasHost {
   postMessage(
-    request: { width: number; height: number } | { end: string },
+    request:
+      | { width: number; height: number }
+      | { end: string }
+      | { drain: string },
   ): Promise<string | null>;
 }
 
@@ -68,5 +71,8 @@ export function metalCanvas(
     dispose();
     return false;
   }
-  return { submit, dispose };
+  async function drain() {
+    if (token) await host.postMessage({ drain: token });
+  }
+  return { submit, drain, dispose };
 }
