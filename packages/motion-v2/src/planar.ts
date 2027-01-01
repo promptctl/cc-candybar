@@ -141,6 +141,15 @@ export function across(a: Place, b: Place) {
       const [i, j, k] = coordinates(p);
       return constructed(frame, u * i + v * j, -v * i + u * j, k * scale);
     },
+    unproject<F>(destination: F, p: Place) {
+      const [i, j, k] = coordinates(p);
+      return constructed(
+        destination,
+        (u * i - v * j) * scale,
+        (v * i + u * j) * scale,
+        k * (u * u + v * v),
+      );
+    },
   };
 }
 

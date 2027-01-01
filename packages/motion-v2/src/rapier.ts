@@ -55,6 +55,7 @@ export type {
   Pin,
 } from "./connection.js";
 export { contactOf, type Contact } from "./contacts.js";
+export { impactOn, ratedImpact, type Impact } from "./impact.js";
 
 export {
   captureReception,
