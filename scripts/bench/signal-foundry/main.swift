@@ -143,12 +143,8 @@ private final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         // Hash only the board artwork. The marker, browser chrome, cursor and
         // unrelated pixels cannot create a fresh artwork sample.
-        var hash: UInt64 = 14695981039346656037
-        for yy in (y + 8)..<(y + 320) {
-            for xx in x..<(x + 1104) {
-                hash = (hash ^ UInt64(bytes[yy * stride + xx * 4])) &* 1099511628211
-            }
-        }
+        let hash = artworkHash(UnsafeRawPointer(base), bytesPerRow: stride,
+                               x: x, y: y + 8, width: 1104, height: 312)
         emit(["kind": "present", "ms": ms, "status": "complete", "scene": String(scene), "pixels": String(hash)])
     }
 }
