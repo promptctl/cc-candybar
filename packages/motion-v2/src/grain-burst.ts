@@ -79,30 +79,28 @@ function captureVelocity(velocity: Velocity): Velocity {
 
 // [LAW:single-enforcer] Only the flight knows its live and reserved names.
 // Numbered and stock arrivals have already joined the proposed population.
-export function allocateBursts<P extends symbol>(
+export function* allocateBursts<P extends symbol>(
   prior: Population<P>,
   bursts: ReadonlyArray<{
     readonly burst: GrainBurst;
     readonly source: GrainSource;
   }>,
-): Array<{ readonly grain: Launch; readonly source: GrainSource }> {
-  const births: Array<{
-    readonly grain: Launch;
-    readonly source: GrainSource;
-  }> = [];
+  accept: (source: GrainSource, count: number) => number,
+): Generator<{ readonly grain: Launch; readonly source: GrainSource }> {
   let number = 0;
   for (const {
     burst: { at, count, velocity, spray, carried, rotation },
     source,
   } of bursts) {
-    for (let ordinal = 0; ordinal < count; ordinal++) {
+    const served = accept(source, count);
+    for (let ordinal = 0; ordinal < served; ordinal++) {
       while (prior.members.member(number)) number++;
       if (!Number.isSafeInteger(number))
         throw RangeError("grain numbers exhausted");
       const angle =
         count === 1 ? 0 : ((2 * ordinal) / (count - 1) - 1) * (Math.PI / 6);
       const kick = spray && sprayVelocity(spray, ordinal, count, rotation);
-      births.push({
+      yield {
         source,
         grain: {
           number,
@@ -123,9 +121,8 @@ export function allocateBursts<P extends symbol>(
                   yPerSecond: 2 * Math.cos(angle),
                 }),
         },
-      });
+      };
       number++;
     }
   }
-  return births;
 }

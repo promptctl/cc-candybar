@@ -10,6 +10,13 @@ export interface EmitterOptions {
 export const grainSource = Symbol.for("@promptctl/candymotion/grain-source");
 export interface GrainSource {
   readonly lifetime: Duration | undefined;
+  /** The initial setting; subsequent changes belong to the flight. */
+  readonly initialLimit?: number;
+}
+export function limitValue(value: number) {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw RangeError("expected a nonnegative whole live limit");
+  return value;
 }
 export function source(options?: EmitterOptions): GrainSource {
   const lifetime =

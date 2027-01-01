@@ -174,7 +174,11 @@ export function grainStore<
   P extends symbol,
   Seed extends Emission,
   State extends { frame: Grains<P> },
->(change: (prior: State, edit: GrainEdit<P, Seed>) => State) {
+  Command extends { readonly kind: string } = GrainEdit<P, Seed>,
+>(
+  change: (prior: State, edit: Command) => State,
+  commit: (state: State) => void = () => {},
+) {
   let current: State;
   const output = ownedOutput<State["frame"]>(() => current.frame);
   return {
@@ -185,24 +189,26 @@ export function grainStore<
       return {
         read: output.read,
         retain: output.retain,
-        prepare(command: GrainEdit<P, Seed> | State["frame"]) {
+        prepare(command: Command | State["frame"]) {
           if (!("kind" in command)) return output.prepare(command);
           const next = change(current, command);
           return {
             read: (): State["frame"] => next.frame,
             publish() {
+              commit(next);
               current = next;
             },
           };
         },
         retire() {},
-      } satisfies Location<State["frame"], GrainEdit<P, Seed> | State["frame"]>;
+      } satisfies Location<State["frame"], Command | State["frame"]>;
     },
     get current() {
       return current;
     },
     stage(next: State) {
       return output.stage(next.frame, () => {
+        commit(next);
         current = next;
       });
     },

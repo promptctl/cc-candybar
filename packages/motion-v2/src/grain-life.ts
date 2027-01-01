@@ -1,11 +1,36 @@
 import type { Step } from "./description.js";
-import { checkBirth, type GrainSource } from "./grain-source.js";
+import { checkBirth, limitValue, type GrainSource } from "./grain-source.js";
 import type { GrainId } from "./grains.js";
 
 interface Life {
   readonly source: GrainSource;
   readonly born: number;
   readonly due?: number;
+}
+/** Counts since this producer was bound. Missed requests never become debt. */
+export interface GrainReceipt {
+  readonly live: number;
+  readonly served: bigint;
+  readonly unserved: bigint;
+}
+const emptyReceipt: GrainReceipt = Object.freeze({
+  live: 0,
+  served: 0n,
+  unserved: 0n,
+});
+interface Producer {
+  readonly limit: number;
+  readonly receipt: GrainReceipt;
+}
+type Ledger = WeakMap<GrainSource, Producer>;
+function producer(ledger: Ledger, source: GrainSource): Producer {
+  const initial = source.initialLimit;
+  if (initial === undefined) throw RangeError("expected a limited producer");
+  return ledger.get(source) ?? { limit: initial, receipt: emptyReceipt };
+}
+// Capture only the ledger. A saved frame must not retain the flight or world.
+export function receiptReader(ledger: Ledger) {
+  return (source: GrainSource) => producer(ledger, source).receipt;
 }
 // All lives born from this source at this boundary share the same deadline.
 export function lifeAt(source: GrainSource, tick: number, step: Step): Life {
@@ -15,9 +40,18 @@ interface Lives<P extends symbol> {
   readonly lives: ReadonlyMap<GrainId<P>, Life>;
   readonly due: ReadonlyMap<number, ReadonlySet<GrainId<P>>>;
   readonly ticks: readonly number[];
+  readonly ledger: Ledger;
+  readonly updates?: Map<GrainSource, Producer>;
 }
 export function emptyLives<P extends symbol>(): Lives<P> {
-  return { lives: new Map(), due: new Map(), ticks: [] };
+  return { lives: new Map(), due: new Map(), ticks: [], ledger: new WeakMap() };
+}
+// Only publication changes the ledger. Staging touches the producers used
+// by this edit, regardless of how many old producers have been abandoned.
+export function commitLives<P extends symbol>(lives: Lives<P>) {
+  if (!lives.updates) return;
+  for (const [source, value] of lives.updates) lives.ledger.set(source, value);
+  lives.updates.clear();
 }
 function insertion(ticks: readonly number[], value: number) {
   let lo = 0,
@@ -36,6 +70,13 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
   let lives: Map<GrainId<P>, Life> | undefined;
   let due: Map<number, ReadonlySet<GrainId<P>>> | undefined;
   let ticks: number[] | undefined;
+  let updates: Map<GrainSource, Producer> | undefined;
+  function status(source: GrainSource) {
+    return updates?.get(source) ?? producer(prior.ledger, source);
+  }
+  function update(source: GrainSource, value: Producer) {
+    (updates ??= new Map()).set(source, value);
+  }
   const buckets = new Set<number>();
   function writableLives() {
     return (lives ??= new Map(prior.lives));
@@ -52,6 +93,29 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
     return index.get(tick) as Set<GrainId<P>>;
   }
   return {
+    // [LAW:single-enforcer] Admit against the surviving lives at this end.
+    // Store only the fractional stream phase elsewhere; missed whole requests
+    // are reported here and never scheduled again.
+    accept(source: GrainSource, count: number) {
+      if (source.initialLimit === undefined) return count;
+      const current = status(source);
+      const priorReceipt = current.receipt;
+      const served = Math.min(
+        count,
+        Math.max(0, current.limit - priorReceipt.live),
+      );
+      const next = Object.freeze({
+        live: priorReceipt.live + served,
+        served: priorReceipt.served + BigInt(served),
+        unserved: priorReceipt.unserved + BigInt(count - served),
+      });
+      update(source, { limit: current.limit, receipt: next });
+      return served;
+    },
+    setLimit(source: GrainSource, limit: number) {
+      const current = status(source);
+      update(source, { ...current, limit: limitValue(limit) });
+    },
     born(id: GrainId<P>, life: Life) {
       const end = life.due;
       writableLives().set(id, life);
@@ -68,6 +132,16 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
       const life = (lives ?? prior.lives).get(id);
       if (!life) return;
       writableLives().delete(id);
+      if (life.source.initialLimit !== undefined) {
+        const current = status(life.source);
+        update(life.source, {
+          ...current,
+          receipt: Object.freeze({
+            ...current.receipt,
+            live: current.receipt.live - 1,
+          }),
+        });
+      }
       if (life.due !== undefined) {
         const members = bucket(life.due);
         members.delete(id);
@@ -86,8 +160,14 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
         : [];
     },
     finish(): Lives<P> {
-      return lives
-        ? { lives, due: due ?? prior.due, ticks: ticks ?? prior.ticks }
+      return lives || updates
+        ? {
+            lives: lives ?? prior.lives,
+            due: due ?? prior.due,
+            ticks: ticks ?? prior.ticks,
+            ledger: prior.ledger,
+            updates,
+          }
         : prior;
     },
   };

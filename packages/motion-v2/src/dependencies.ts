@@ -24,7 +24,13 @@ import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import { overlaps, type Span } from "./coverage.js";
 import { attempt, NumericalFault } from "./provision.js";
-import { work, type Queued, type Trigger, type Due } from "./work.js";
+import {
+  work,
+  type DemandTrigger,
+  type Queued,
+  type Trigger,
+  type Due,
+} from "./work.js";
 import type {
   Lifetime,
   Reading,
@@ -65,7 +71,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   let latest: { to: Lifetime<W> } | undefined;
   const ready = new Map<Calculation<W>, Queued<W>>();
   const timed = new Map<Calculation<W>, Queued<W>>();
-  function demand(reason: Trigger<W>) {
+  function demand(reason: Trigger<W>): reason is DemandTrigger<W> {
     return reason.kind === "advance" || reason.kind === "deadline";
   }
   function schedule(step: Calculation<W>, reason: Queued<W>) {
@@ -105,7 +111,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   }
   function trigger(step: Calculation<W>): Trigger<W> | undefined {
     const pending = queued(step);
-    if (!pending?.signal) return pending;
+    if (!pending || !demand(pending) || !pending.signal) return pending;
     const { signal: _signal, ...first } = pending;
     return first;
   }

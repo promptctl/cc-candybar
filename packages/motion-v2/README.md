@@ -812,6 +812,15 @@ numbers in request order. New grains start at the end of the accepting
 interval, and a refused interval allocates no lasting identities. See
 `example/grain-burst.ts` for cancellation, retry and the measured flight.
 
+To bound a producer, bind it with `{ lifetime: "manual", limit: 3 }` (or a
+simulation duration). Its `setLimit(2)` changes future admissions without
+retiring survivors. `read()` returns the accepted `live` count and cumulative
+`served` and `unserved` counts as big integers. Fixed and mounted requests and
+streams from that binding share the limit; another binding has its own budget.
+Expiry happens before admission at the same boundary. Missed requests are
+reported once and never replayed. A refused interval changes neither lives nor
+counts. See `example/grain-budget.ts` and `example/rapier-mounted-spray.ts`.
+
 Use `const stream = sparks.stream(at, { unit: "1/s", value: 25 })` for a
 steady source. Check the outcome and call `stream.result.setRate(...)` after
 acceptance to change its rate. The fraction of a birth already earned carries

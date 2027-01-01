@@ -1,7 +1,7 @@
 import type { Identity, Lifetime, Reading, registry } from "./access.js";
 import type { Calculation, Dependency } from "./order.js";
 import { resolveNeeds, type Need } from "./needs.js";
-import type { Queued } from "./work.js";
+import type { Queued, Signal } from "./work.js";
 import type { Outstanding, Recipients } from "./contribution.js";
 import { destinations, type OutputBinding } from "./output.js";
 import { endpoint, type Endpoint } from "./requirements.js";
@@ -164,28 +164,35 @@ export function orderSteps<W extends symbol>(
     added[saved.index] = step;
   }
 }
-function translate<W extends symbol>(
-  queued: Queued<symbol>,
+function translateSignal<W extends symbol>(
+  trigger: Signal<symbol>,
   resolve: (old: Key) => Identity<W>,
-): Queued<W> {
-  const { signal, ...trigger } = queued;
-  const translated = signal && translate(signal, resolve);
+): Signal<W> {
   switch (trigger.kind) {
     case "input":
       return {
         ...trigger,
         endpoint: resolve(trigger.endpoint),
-        signal: translated,
       };
     case "override":
       return {
         ...trigger,
         target: resolve(trigger.target),
-        signal: translated,
       };
     default:
-      return { ...trigger, signal: translated };
+      return { ...trigger };
   }
+}
+function translate<W extends symbol>(
+  queued: Queued<symbol>,
+  resolve: (old: Key) => Identity<W>,
+): Queued<W> {
+  if (queued.kind !== "advance" && queued.kind !== "deadline")
+    return translateSignal(queued, resolve);
+  const { signal, ...demand } = queued;
+  return signal
+    ? { ...demand, signal: translateSignal(signal, resolve) }
+    : demand;
 }
 export function prepareFrontier<W extends symbol>(
   seed: {

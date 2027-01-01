@@ -53,18 +53,29 @@ import {
 } from "./grains.js";
 import { PackedGrains, type GrainRows } from "./grain-rows.js";
 import { whole } from "./output.js";
+import type { createTimedWorld } from "./membership.js";
 import {
   captureStockBirth,
   stockReading,
   type GrainStock,
   type StockBirth,
 } from "./grain-stock.js";
-import { editLives, emptyLives, lifeAt } from "./grain-life.js";
+import {
+  editLives,
+  emptyLives,
+  lifeAt,
+  commitLives,
+  receiptReader,
+  type GrainReceipt,
+} from "./grain-life.js";
 import type { GrainSource } from "./grain-source.js";
 import type { Need } from "./needs.js";
 import { afterEditNeeds } from "./evolution.js";
 
 const flightDeadline = Symbol.for("@promptctl/candymotion/flight-deadline");
+export const flightReceipt = Symbol.for(
+  "@promptctl/candymotion/flight-receipt",
+);
 
 export interface Launch extends Emission {
   readonly velocity: Velocity;
@@ -92,6 +103,7 @@ export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly needsFlight: boolean;
   readonly [stockReading]?: GrainStock<P>;
   readonly [flightDeadline]?: number;
+  readonly [flightReceipt]?: (source: GrainSource) => GrainReceipt;
 }
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
@@ -111,6 +123,7 @@ function flying<P extends symbol>(
     ...positions.frame,
     [stockReading]: stock,
     [flightDeadline]: lives.ticks[0],
+    [flightReceipt]: receiptReader(lives.ledger),
     needsFlight: speeds.size > 0 || (accelerates && members.size > 0),
     velocity(id: GrainId<P>) {
       const n = members.get(id);
@@ -141,12 +154,24 @@ function flightNeeds<P extends symbol>(
         },
       ];
 }
+type FlightEdit<P extends symbol> =
+  | GrainEdit<P, Launch>
+  | {
+      readonly kind: "limit";
+      readonly source: GrainSource;
+      readonly limit: number;
+    };
 function amend<P extends symbol>(
   prior: Fliers<P>,
-  change: GrainEdit<P, Launch>,
+  change: FlightEdit<P>,
   law: Trajectory,
 ) {
   switch (change.kind) {
+    case "limit": {
+      const lives = editLives(prior.lives);
+      lives.setLimit(change.source, change.limit);
+      return { ...prior, lives: lives.finish() };
+    }
     case "emit":
       return integrate(prior, law, 0, change.grains);
     case "retire": {
@@ -269,6 +294,7 @@ function integrate<P extends symbol>(
     for (const { grain, source } of allocateBursts(
       next.finish(),
       arrivals.bursts,
+      (source, count) => lives.accept(source, count),
     )) {
       let life = born.get(source);
       if (!life) {
@@ -285,18 +311,19 @@ function integrate<P extends symbol>(
   }
   const positions = next.finish(),
     remaining = lives.finish();
-  return speeds ||
-    positions !== prior.positions ||
-    remaining !== prior.lives ||
-    stock !== prior.frame[stockReading]
-    ? flying(
-        positions,
-        speeds ?? prior.speeds,
-        law.accelerates,
-        stock,
-        remaining,
-      )
-    : prior;
+  if (
+    !speeds &&
+    positions === prior.positions &&
+    stock === prior.frame[stockReading]
+  )
+    return remaining === prior.lives ? prior : { ...prior, lives: remaining };
+  return flying(
+    positions,
+    speeds ?? prior.speeds,
+    law.accelerates,
+    stock,
+    remaining,
+  );
 }
 
 function visitFlight<P extends symbol>(
@@ -368,6 +395,22 @@ export function flightBursts<W extends symbol>(
       source,
     }),
   );
+}
+// The extra command is issued only through the bound flight. Its ordinary
+// public reference continues to accept the existing grain edits.
+export function setFlightLimit<W extends symbol, P extends symbol>(
+  world: Pick<ReturnType<typeof createTimedWorld<W>>, "edit">,
+  state: Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+  source: GrainSource,
+  limit: number,
+) {
+  return world.edit((d) => {
+    d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
+      kind: "limit",
+      source,
+      limit,
+    });
+  });
 }
 export function flight<W extends symbol, const P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
@@ -503,8 +546,9 @@ function installFlight<W extends symbol, P extends symbol>(
 ) {
   let kg: number | undefined;
   let law: Trajectory;
-  const store = grainStore<P, Launch, Fliers<P>>((prior, command) =>
-    amend(prior, command, law),
+  const store = grainStore<P, Launch, Fliers<P>, FlightEdit<P>>(
+    (prior, command) => amend(prior, command, law),
+    (state) => commitLives(state.lives),
   );
   const state = d.admit(() =>
     store.allocate(scope, () => {
