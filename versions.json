@@ -4,15 +4,22 @@
     {
       "version": "pr-1474",
       "ref": "refs/pull/1474/merge",
-      "sha": "86e642aa79585e7c0a98c3c97a0067d6c2a4ca3e",
-      "timestamp": "2027-01-01T19:11:57.049Z",
+      "sha": "4b32fe92754cf5be402723a44bd4d32b36c05f46",
+      "timestamp": "2027-01-01T19:17:06.968Z",
       "commits": [
         {
-          "sha": "86e642aa79585e7c0a98c3c97a0067d6c2a4ca3e",
+          "sha": "4b32fe92754cf5be402723a44bd4d32b36c05f46",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T19:05:20Z",
-          "message": "Merge a243e11df1728fe049dda55feb32055b685f1b7b into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+          "timestamp": "2027-01-01T19:13:20Z",
+          "message": "Merge 6784a912096878f5cce23f38d4ca0c72fbbdd304 into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+        },
+        {
+          "sha": "6784a912096878f5cce23f38d4ca0c72fbbdd304",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T12:13:10-07:00",
+          "message": "Preserve expiry receipts through paired burst admission\n"
         },
         {
           "sha": "a243e11df1728fe049dda55feb32055b685f1b7b",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T06:27:20-07:00",
           "message": "test(motion): exercise rotated linked fractures\n"
-        },
-        {
-          "sha": "0b60e358ee82fffd220800d39cc3a93ca7cf2bb8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:23:26-07:00",
-          "message": "fix(motion): keep plate frame declarations portable\n"
         }
       ]
     },
