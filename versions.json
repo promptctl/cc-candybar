@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "deeb1b108aeaf484bb1a18258e28dffe59fe0b84",
-      "timestamp": "2027-01-01T12:24:08.398Z",
-      "commits": [
-        {
-          "sha": "deeb1b108aeaf484bb1a18258e28dffe59fe0b84",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:19:12-07:00",
-          "message": "fix(motion-v2): clarify selected routes on the Signal Foundry board (#1464)\n\n* Clarify the selected departure against a sunset harbour\n\n* Anchor the sunset and its reflection to the same waterline"
-        }
-      ]
-    },
-    {
       "version": "pr-1463",
       "ref": "refs/pull/1463/merge",
-      "sha": "0d6bb398e2e08b991eefbb939c9e7a966aed149d",
-      "timestamp": "2027-01-01T12:12:37.459Z",
+      "sha": "5d00f265fe30883a84a7ea5133af9541171cc948",
+      "timestamp": "2027-01-01T12:27:20.949Z",
       "commits": [
         {
-          "sha": "0d6bb398e2e08b991eefbb939c9e7a966aed149d",
+          "sha": "5d00f265fe30883a84a7ea5133af9541171cc948",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T12:05:50Z",
-          "message": "Merge 3a21cf5db3ba0cc2db6c59dca8d422f464646dad into 2b1bdc9d132f42fbb5f556ae6e49eeee8894f352\n"
+          "timestamp": "2027-01-01T12:22:34Z",
+          "message": "Merge 97fdb266bae130173941cb81d13ace9561097eca into deeb1b108aeaf484bb1a18258e28dffe59fe0b84\n"
+        },
+        {
+          "sha": "97fdb266bae130173941cb81d13ace9561097eca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:21:23-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         },
         {
           "sha": "3a21cf5db3ba0cc2db6c59dca8d422f464646dad",
@@ -518,6 +510,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "deeb1b108aeaf484bb1a18258e28dffe59fe0b84",
+      "timestamp": "2027-01-01T12:24:08.398Z",
+      "commits": [
+        {
+          "sha": "deeb1b108aeaf484bb1a18258e28dffe59fe0b84",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T05:19:12-07:00",
+          "message": "fix(motion-v2): clarify selected routes on the Signal Foundry board (#1464)\n\n* Clarify the selected departure against a sunset harbour\n\n* Anchor the sunset and its reflection to the same waterline"
         }
       ]
     },
