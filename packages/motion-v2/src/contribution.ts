@@ -22,9 +22,13 @@ import { hold, isScalar, type Capture } from "./values.js";
 import { completed } from "./operation.js";
 import { inputRoute, receivingOwner } from "./access.js";
 
+export const deliveryDetails = Symbol.for(
+  "@promptctl/candymotion/delivery-details",
+);
 export interface Flow<Q> {
   readonly direction: "debit" | "credit";
   readonly amount: Q;
+  readonly [deliveryDetails]?: unknown;
 }
 export type Port<W extends symbol, Q> =
   | Receiving<W, Q>
@@ -84,6 +88,15 @@ export const finishContribution = Symbol.for(
 // Joint transfers are recalculated together when any connected endpoint
 // changes. Ordinary contributions retain their individual scheduling policy.
 export const joint = Symbol.for("@promptctl/candymotion/joint-transfer");
+// Some routed inputs carry participation facts even when their observation is
+// zero. Deliver them to receivers without publishing a fictitious transfer.
+export const observe = Symbol.for("@promptctl/candymotion/observe-transfer");
+// Joint calculations can prepare shared, interval-local work before delivery.
+export interface JointWork {
+  readonly members: ReadonlySet<symbol>;
+  readonly full: boolean;
+  readonly groups: Map<symbol, { finish(): void; release(): void }>;
+}
 // Scheduling authority travels with the internal delivery, never its amount.
 export function jointPayment(flow: Flow<unknown>): Flow<unknown> {
   return { ...flow, [joint]: true } as Flow<unknown>;
@@ -98,12 +111,21 @@ export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait" | "finish";
   readonly [joint]?: readonly [PropertyKey, PropertyKey];
+  readonly [observe]?: {
+    readonly visible: (amount: Q) => boolean;
+    readonly public: (amount: Q) => Q;
+    readonly details?: (amount: Q) => unknown;
+    readonly prepare?: (input: unknown, work: JointWork) => void;
+  };
 }
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
   readonly dependencies?: ReadonlyArray<Destination<W>>;
   readonly source: string;
   readonly read: () => unknown;
+  readonly observed?: boolean;
+  readonly present?: (amount: unknown) => unknown;
+  readonly details?: unknown;
 }
 export type Proposed<W extends symbol> = (
   ref: Reading<W, unknown>,
@@ -137,11 +159,28 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
     jointRoles =
       path.from && Object.getOwnPropertyDescriptor(supply, joint)
         ? get(supply, joint)
+        : undefined,
+    visible =
+      jointRoles && Object.getOwnPropertyDescriptor(supply, observe)
+        ? get(supply, observe)
         : undefined;
   return {
     path,
     [joint]: jointRoles,
     needs: [],
+    prepare: visible?.prepare
+      ? (
+          sample: Sample,
+          check: () => void,
+          interval: Interval,
+          work: JointWork,
+        ) => {
+          const input = project(...select(sample, check), interval);
+          check();
+          visible.prepare!(input, work);
+          check();
+        }
+      : undefined,
     send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
       const input = project(...select(sample, check), interval);
       check();
@@ -156,7 +195,17 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
           const choice = Reflect.apply(decide, supply, [amount]);
           check();
           if (choice === "wait") continue;
-          offers.push(submitted(path, source, amount, policy));
+          const offer = submitted(path, source, amount, policy);
+          offers.push(
+            visible
+              ? {
+                  ...offer,
+                  observed: visible.visible(amount),
+                  present: (value: unknown) => visible.public(value as Q),
+                  details: visible.details?.(amount),
+                }
+              : offer,
+          );
           check();
           if (choice === "repeat") repeat = true;
           if (choice === "finish") finish = true;
@@ -265,25 +314,27 @@ export function distribute<W extends symbol>(
     owner: Lifetime<W>,
     value: unknown,
     direction?: Flow<unknown>["direction"],
+    details?: unknown,
   ) => void,
   check: () => void,
-): Applied {
+): Applied | undefined {
   const { to, from, source, read } = offer;
   const amount = read();
   check();
   if (from) {
-    deliver(from, read(), "debit");
+    deliver(from, read(), "debit", offer.details);
     check();
-    deliver(to, read(), "credit");
+    deliver(to, read(), "credit", offer.details);
   } else deliver(to, read());
   check();
+  if (offer.observed === false) return undefined;
   const receipt: Delivered = {
     kind: "contribution",
     origin,
     from,
     to,
     source,
-    amount,
+    amount: offer.present ? offer.present(amount) : amount,
   };
   const receiver = receivingOwner(to);
   const donor = from && receivingOwner(from);
@@ -383,8 +434,14 @@ export function inbox<
     ref: Lifetime<W>,
     amount: unknown,
     direction?: Flow<unknown>["direction"],
+    details?: unknown,
   ) {
-    if (direction) return { direction, amount };
+    if (direction)
+      return {
+        direction,
+        amount,
+        ...(details !== undefined && { [deliveryDetails]: details }),
+      };
     const value = selected(ref, amount);
     validateExternal(value);
     return value;
@@ -528,14 +585,13 @@ export function inbox<
       const values: unknown[] = [];
       for (const { offer, origin } of pending.values()) {
         check();
-        transfers.push(
-          distribute(
-            offer,
-            origin,
-            (ref, value) => values.push(selected(ref, value)),
-            check,
-          ),
+        const receipt = distribute(
+          offer,
+          origin,
+          (ref, value) => values.push(selected(ref, value)),
+          check,
         );
+        if (receipt) transfers.push(receipt);
       }
       return calculated ? values.concat(calculated) : values;
     },

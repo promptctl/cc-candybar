@@ -943,6 +943,45 @@ the connected survivors for their next step.
 intervals, and sparse and dense populations; `example/grain-interaction-contract.ts`
 checks the public types and captured values.
 
+### Add cohesion to a flight
+
+Call `cohesion(world, flight, options)` to install a spring on a massive
+flight. The returned `stop()` removes the spring while the grains continue
+moving. To couple two independently owned flights, use
+`interact(d, firstFlight, secondFlight, cohesion(options))` and withdraw the
+returned link to release it.
+
+The defaults are spacing 1 m, reach 2 m, pull and push 4 N/m, and radial
+damping 2 N s/m. Set `spacing`, `reach`, `pull`, `push` and `damping` with
+their corresponding quantities. Set `pull` or `push` to zero for repulsion
+or attraction only. The spring acts strictly inside reach; at coincidence
+the ordered pair uses the positive x axis. Tangential velocity is unchanged
+by damping.
+
+For each pair, let `n` point from the first grain to the second, `d` be their
+distance, and `s = (v₂ − v₁) · n` be their radial separation speed. The force
+on the second grain is `−n × ((d − spacing) × k + damping × s)`, where `k`
+is `push` below the spacing and `pull` at or above it. When only one direction
+is enabled, the complete scalar force is clamped to that direction after
+damping. At coincidence the lower numbered grain is first for a local pair;
+the declared first flight is first for a link.
+
+The solver samples at the start of the fixed interval and applies the impulse
+`force × h` once before the flight drifts. Disc contact, when active, resolves
+the resulting motion during that same interval. For example, with 1 kg grains
+at `(0, 0)` and `(1.5, 0)`, the default spring and a 100 ms step give the first
+grain `+0.2 N s` and the second `−0.2 N s`.
+
+Each fixed step checks the combined spring load on each grain, including
+zero force pairs. With step duration `h` in seconds, the sum of
+`h² × stiffness + 2h × damping` must not exceed the grain's mass in kg;
+stiffness is the larger of pull and push for each pair. This conservative
+screen includes local and linked springs. If it refuses an interval, stop or
+withdraw a spring, then retry the owed time with
+`world.time.elapse({unit: "host ms", value: 0})`. The screen is not a guarantee
+of stability for arbitrary nonlinear motion. See `example/cohesion.ts` for
+the local and linked controls, including refusal and recovery.
+
 ## Collide moving discs
 
 Give a massive flight a `ballistic` law and call

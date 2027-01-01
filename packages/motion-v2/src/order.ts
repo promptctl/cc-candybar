@@ -1,4 +1,10 @@
-import { joint, type inbox, type Delivery, type Path } from "./contribution.js";
+import {
+  joint,
+  type inbox,
+  type Delivery,
+  type JointWork,
+  type Path,
+} from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Demand } from "./needs.js";
 import type { PreparedEvolution } from "./evolution.js";
@@ -17,6 +23,12 @@ export type Rule<W extends symbol> =
   | (Demand<Dependency<W>> & {
       readonly path: Path<W>;
       readonly [joint]?: readonly [PropertyKey, PropertyKey];
+      readonly prepare?: (
+        sample: Sample<W>,
+        check: () => void,
+        interval: Interval,
+        work: JointWork,
+      ) => void;
       readonly send: (
         sample: Sample<W>,
         check: () => void,

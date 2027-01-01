@@ -22,7 +22,12 @@ import {
 } from "./contribution.js";
 import {
   captureGrainImpulse,
-  hasImpelledVelocity,
+  checkSpringLoads,
+  springAffected,
+  springFlow,
+  isSpringFlow,
+  scopedSpringFlow,
+  impelledNames,
   impelledVelocities,
   type GrainImpulse,
   type ImpelledVelocities,
@@ -30,11 +35,22 @@ import {
 import {
   captureInteraction,
   flightMass,
+  flightNumber,
+  flightChanges,
+  type FlightChanges,
   flightPairs,
   flightPhysical,
   localPairs,
+  localNeighbors,
   type GrainInteraction,
 } from "./grain-interaction.js";
+import {
+  captureCohesion,
+  springInteraction,
+  type Cohesion,
+  type CohesionOptions,
+} from "./cohesion.js";
+import { springFrame, type SpringFrame } from "./spring-network.js";
 import { exchange, type Exchange } from "./evolution.js";
 import {
   appliedAccelerations,
@@ -144,6 +160,9 @@ export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly [flightPhysical]?: symbol;
   readonly [flightReceipt]?: (source: GrainSource) => GrainReceipt;
   readonly [flightMass]?: (id: GrainId<P>) => Quantity<"kg"> | undefined;
+  readonly [flightNumber]?: (id: GrainId<P>) => number | undefined;
+  readonly [flightChanges]?: FlightChanges;
+  readonly [springFrame]?: SpringFrame;
   readonly [flightPairs]?: {
     readonly has: (id: symbol) => boolean;
     readonly exchanges: ReadonlyArray<Exchange<symbol, symbol>>;
@@ -169,11 +188,38 @@ interface ContactState {
   readonly witnesses: Witnesses;
   readonly witnessRadius?: number;
 }
+interface CohesionState {
+  readonly owner: symbol;
+  readonly rule?: GrainInteraction;
+  // Undefined requests the initial full neighborhood evaluation.
+  readonly seeds?: ReadonlySet<GrainId>;
+  readonly activity?: ReadonlySet<GrainId>;
+  readonly linked?: boolean;
+}
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
     throw Error("invalid grain velocity");
   if (vx || vy) speeds.put(n, vx, vy);
   else if (speeds.get(n)) speeds.remove(n);
+}
+// A public reading must not keep an installation (and its later index) alive.
+function springReading<P extends symbol>(
+  rule: WeakRef<GrainInteraction> | undefined,
+  full: boolean,
+  activity?: ReadonlySet<GrainId>,
+  policy?: symbol,
+  contact?: ContactPolicy,
+): SpringFrame {
+  return {
+    full,
+    activity,
+    policy,
+    contact,
+    neighbors(frame, id) {
+      const installed = rule?.deref();
+      return installed ? localNeighbors(installed, frame as Flight<P>, id) : [];
+    },
+  };
 }
 function flying<P extends symbol>(
   positions: Population<P>,
@@ -185,14 +231,18 @@ function flying<P extends symbol>(
   pending = false,
   physical = Symbol("flight reading"),
   contact?: ContactState,
+  cohesion?: CohesionState,
+  delta?: FlightChanges,
+  activity?: ReadonlySet<GrainId>,
 ) {
   const { members } = positions;
   const constantMass = typeof model.mass === "number" ? model.mass : undefined;
   const hasMass = model.mass !== undefined;
-  const participants = pairs.length ? new Set<symbol>() : undefined;
+  const observed = pairs.filter((p) => p.x || p.y);
+  const participants = observed.length ? new Set<symbol>() : undefined;
   const exchanges =
     participants &&
-    pairs.map((payment) => {
+    observed.map((payment) => {
       participants.add(payment.from);
       participants.add(payment.to);
       if (
@@ -220,6 +270,21 @@ function flying<P extends symbol>(
     [flightDeadline]: lives.ticks[0],
     [flightContact]: contact,
     [flightPhysical]: physical,
+    [flightChanges]: delta,
+    [springFrame]: springReading<P>(
+      cohesion?.rule ? new WeakRef(cohesion.rule) : undefined,
+      !!model.interaction ||
+        !!contact?.policy ||
+        model.law.accelerates ||
+        (!!cohesion?.rule && (!cohesion.activity || !cohesion.seeds)),
+      activity ?? cohesion?.activity,
+      cohesion?.rule ? cohesion.owner : undefined,
+      contact?.policy,
+    ),
+    [flightNumber]: (id: GrainId<P>) => {
+      const member = members.get(id);
+      return member === undefined ? undefined : grainNumber(member);
+    },
     [flightReceipt]: receiptReader(lives.ledger),
     [flightMass]: !hasMass
       ? undefined
@@ -251,7 +316,7 @@ function flying<P extends symbol>(
       });
     },
   });
-  return { positions, speeds, frame, lives, pairs, pending, contact };
+  return { positions, speeds, frame, lives, pairs, pending, contact, cohesion };
 }
 type Fliers<P extends symbol> = ReturnType<typeof flying<P>>;
 function flightNeeds<P extends symbol>(
@@ -272,6 +337,12 @@ function flightNeeds<P extends symbol>(
 type FlightEdit<P extends symbol> =
   | GrainEdit<P, Launch>
   | {
+      readonly kind: "cohesion";
+      readonly owner: symbol;
+      readonly action: "install" | "stop";
+      readonly rule?: GrainInteraction;
+    }
+  | {
       readonly kind: "contact";
       readonly owner: symbol;
       readonly action: "install" | "change" | "stop";
@@ -288,6 +359,34 @@ function amend<P extends symbol>(
   model: FlightModel,
 ) {
   switch (change.kind) {
+    case "cohesion": {
+      const current = prior.cohesion;
+      if (
+        change.action === "install"
+          ? !!current?.rule
+          : current?.owner !== change.owner || !current.rule
+      )
+        throw RangeError("inactive or conflicting cohesion");
+      if (model.mass === undefined || prior.contact?.coupled)
+        throw RangeError("cohesion requires a locally owned massive flight");
+      const cohesion = Object.freeze({
+        owner: change.owner,
+        rule: change.rule,
+      });
+      return flying(
+        prior.positions,
+        prior.speeds,
+        model,
+        prior.frame[stockReading],
+        prior.lives,
+        [],
+        (!!model.interaction || !!change.rule || !!current?.rule) &&
+          prior.positions.members.size > 1,
+        undefined,
+        prior.contact,
+        cohesion,
+      );
+    }
     case "contact": {
       const current = prior.contact;
       if (
@@ -324,9 +423,13 @@ function amend<P extends symbol>(
         prior.frame[stockReading],
         prior.lives,
         [],
-        prior.pending,
-        prior.frame[flightPhysical],
+        prior.pending ||
+          (!!(model.interaction || prior.cohesion?.rule) &&
+            prior.positions.members.size > 1),
+        undefined,
         contact,
+        prior.cohesion &&
+          Object.freeze({ ...prior.cohesion, seeds: undefined }),
       );
     }
     case "limit": {
@@ -344,6 +447,22 @@ function amend<P extends symbol>(
       const lives = editLives(prior.lives);
       lives.retire(change.id);
       const positions = next.finish();
+      let cohesion = prior.cohesion;
+      if (cohesion?.rule && cohesion.seeds) {
+        const seeds = new Set(cohesion.seeds);
+        const activity = new Set(cohesion.activity);
+        seeds.delete(change.id);
+        activity.delete(change.id);
+        for (const id of localNeighbors(
+          cohesion.rule,
+          prior.frame,
+          change.id,
+        )) {
+          seeds.add(id);
+          activity.add(id);
+        }
+        cohesion = Object.freeze({ ...cohesion, seeds, activity });
+      }
       return flying(
         positions,
         speeds,
@@ -351,9 +470,12 @@ function amend<P extends symbol>(
         prior.frame[stockReading],
         lives.finish(),
         [],
-        !!model.interaction && positions.members.size > 1,
+        (!!model.interaction || !!prior.cohesion?.rule) &&
+          positions.members.size > 1,
         undefined,
         prior.contact,
+        cohesion,
+        { previous: new WeakRef(prior.frame), ids: new Set([change.id]) },
       );
     }
     default:
@@ -438,23 +560,51 @@ function integrate<P extends symbol>(
   lives = editLives(prior.lives),
 ) {
   const { law, interaction } = model;
-  const interactions =
-    seconds && interaction && arrivals && prior.positions.members.size > 1
-      ? localPairs(
-          prior.frame,
-          prior.positions.admitted,
-          interaction,
-          arrivals.interval.step,
-        )
-      : [];
   const incoming = inputs.impulses;
-  const local = interactions.length
-    ? interactions.flatMap((amount) => [
-        { direction: "debit" as const, amount },
-        { direction: "credit" as const, amount },
-      ])
-    : undefined;
-  const payments = local ? [...(incoming ?? []), ...local] : incoming;
+  const localRules = [interaction, prior.cohesion?.rule].filter(
+    (rule): rule is GrainInteraction => !!rule,
+  );
+  let interactions: GrainImpulse[] = [];
+  let springPayments: GrainImpulse[] = [];
+  if (seconds && arrivals && prior.positions.members.size > 1) {
+    const step = arrivals.interval.step;
+    if (interaction)
+      interactions = localPairs(
+        prior.frame,
+        prior.positions,
+        interaction,
+        step,
+      );
+    const spring = prior.cohesion?.rule;
+    if (spring) {
+      const priorSeeds = prior.cohesion?.seeds;
+      const scoped = !!incoming && scopedSpringFlow(incoming);
+      // A removed link can expose a previously balanced local force. A full
+      // delivery or the disappearance of the last link rechecks this flight.
+      const recheck =
+        !scoped && (prior.cohesion?.linked || incoming?.some(isSpringFlow));
+      const seeds =
+        recheck || !priorSeeds ? undefined : new Set(scoped ? [] : priorSeeds);
+      if (seeds) {
+        for (const id of springAffected(incoming ?? [])) seeds.add(id);
+      }
+      springPayments = localPairs(
+        prior.frame,
+        prior.positions,
+        spring,
+        step,
+        seeds,
+      );
+    }
+  }
+  const local: Array<Flow<GrainImpulse>> = [];
+  for (const amount of interactions) {
+    local.push({ direction: "debit", amount }, { direction: "credit", amount });
+  }
+  for (const amount of springPayments) {
+    local.push(springFlow("debit", amount), springFlow("credit", amount));
+  }
+  const payments = local.length ? [...(incoming ?? []), ...local] : incoming;
   function mass(id: GrainId) {
     const mass = prior.frame[flightMass]?.(id as GrainId<P>);
     if (!mass) throw Error("missing grain mass");
@@ -463,6 +613,8 @@ function integrate<P extends symbol>(
   function resolve(id: GrainId) {
     return grainNumber(prior.positions.members.require(id));
   }
+  if (seconds && payments && arrivals)
+    checkSpringLoads(payments, mass, arrivals.interval.step.value);
   const impelled =
     payments &&
     impelledVelocities(payments, mass, resolve, (name) =>
@@ -485,13 +637,19 @@ function integrate<P extends symbol>(
   const pairs = [
     ...(inputs.keepEvidence ? prior.pairs : []),
     ...interactions,
+    ...springPayments,
     ...contactPairs,
   ];
   const effects = { impelled, accelerated };
   const next = changes(prior.positions);
   let membershipChanged = false;
   let speeds: PackedGrains | undefined;
+  const changedSpeeds = new Set<number>();
   const writable = () => (speeds ??= prior.speeds.copy());
+  function setVelocity(name: number, x: number, y: number) {
+    changedSpeeds.add(name);
+    velocity(writable(), name, x, y);
+  }
   if (resolved) {
     for (const body of resolved.bodies) {
       if (!ownIds?.has(body.id)) continue;
@@ -500,7 +658,7 @@ function integrate<P extends symbol>(
       if (body.x !== point.x || body.y !== point.y)
         next.put(body.number, body.x, body.y);
       if (body.vx !== (v?.x ?? 0) || body.vy !== (v?.y ?? 0))
-        velocity(writable(), body.number, body.vx, body.vy);
+        setVelocity(body.number, body.vx, body.vy);
     }
   } else if (
     seconds &&
@@ -523,8 +681,7 @@ function integrate<P extends symbol>(
           vy: uy,
         } = law.sample(seconds, x, y, u, v, ax);
         if (!Object.is(px, x) || !Object.is(py, y)) next.put(name, px, py);
-        if (!Object.is(ux, vx) || !Object.is(uy, vy))
-          velocity(writable(), name, ux, uy);
+        if (!Object.is(ux, vx) || !Object.is(uy, vy)) setVelocity(name, ux, uy);
       },
     );
   }
@@ -555,7 +712,7 @@ function integrate<P extends symbol>(
     membershipChanged = true;
     const { frame, xPerSecond, yPerSecond } = captured.velocity;
     if (frame !== "world") throw Error("expected world velocity");
-    velocity(writable(), number, xPerSecond, yPerSecond);
+    setVelocity(number, xPerSecond, yPerSecond);
     return id;
   }
   for (const grain of births) launch(grain);
@@ -620,21 +777,43 @@ function integrate<P extends symbol>(
   // A one shot input can cancel a continuing interaction for this step.
   // If the result rests, wake once more when the continuing terms can move it.
   const continuing =
+    seconds && (local.length || incoming?.some(isJoint))
+      ? [
+          ...local,
+          ...(incoming?.filter(isJoint) ?? []),
+          ...contactPairs
+            .filter((p) => {
+              if (p.kind === "support") return true;
+              // A kick into a touching pair may be classified as an impact
+              // even when both grains began and ended at rest.
+              const resting = (id: GrainId) => {
+                const name = resolve(id);
+                return (
+                  !prior.speeds.get(name) && !(speeds ?? prior.speeds).get(name)
+                );
+              };
+              return resting(p.from) && resting(p.to);
+            })
+            .flatMap((amount) => [
+              { direction: "debit" as const, amount },
+              { direction: "credit" as const, amount },
+            ]),
+        ]
+      : undefined;
+  const continuingNames = continuing?.length
+    ? impelledNames(continuing, mass, resolve)
+    : undefined;
+  const continuingMotion = !!(
     !membershipChanged &&
-    seconds &&
     !(speeds ?? prior.speeds).size &&
     !law.accelerates &&
-    (local || incoming?.some(isJoint))
-      ? [...(local ?? []), ...(incoming?.filter(isJoint) ?? [])]
-      : undefined;
-  const continuingMotion = !!(
-    continuing?.length && hasImpelledVelocity(continuing, mass, resolve)
+    continuingNames?.size
   );
   // Motion can enter the interaction range on the very step it stops.
   // Evaluate that final accepted instant once even if no pair was in range.
   const stopped = !!(
     seconds &&
-    interaction &&
+    localRules.length &&
     positions.members.size > 1 &&
     !membershipChanged &&
     !law.accelerates &&
@@ -643,9 +822,74 @@ function integrate<P extends symbol>(
   );
   const pending =
     (!seconds && prior.pending) ||
-    (!!interaction && positions.members.size > 1 && membershipChanged) ||
+    (!!localRules.length && positions.members.size > 1 && membershipChanged) ||
     (!membershipChanged && continuingMotion) ||
     stopped;
+  let nextCohesion = prior.cohesion;
+  if (seconds && nextCohesion && !nextCohesion.rule && nextCohesion.activity)
+    nextCohesion = Object.freeze({ ...nextCohesion, activity: undefined });
+  if ((seconds || membershipChanged) && nextCohesion?.rule) {
+    const seeds =
+      !seconds && nextCohesion.seeds
+        ? new Set(nextCohesion.seeds)
+        : new Set<GrainId>();
+    const initial = !seconds && !nextCohesion.seeds;
+    for (const number of [...next.changed(), ...changedSpeeds]) {
+      const id = positions.members.member(number);
+      if (id) seeds.add(id);
+      const old = prior.positions.members.member(number);
+      if (old) {
+        if (old !== id) seeds.delete(old);
+        // A changed edge can release a force between former neighbours,
+        // even when they remain within the new reach.
+        for (const neighbor of localNeighbors(
+          nextCohesion.rule,
+          prior.frame,
+          old,
+        ))
+          if (positions.members.has(neighbor)) seeds.add(neighbor);
+      }
+    }
+    for (const number of continuingNames ?? []) {
+      const id = positions.members.member(number);
+      if (id) seeds.add(id);
+    }
+    const activity = new Set(seeds);
+    // Preserve a local resultant balanced by another route. Withdrawing that
+    // route can make the local force visible without changing any positions.
+    if (seconds && springPayments.length) {
+      const localForces = springPayments.flatMap((amount) => [
+        { direction: "debit" as const, amount },
+        { direction: "credit" as const, amount },
+      ]);
+      for (const number of impelledNames(localForces, mass, resolve)) {
+        const id = prior.positions.members.member(number);
+        if (id && positions.members.has(id)) seeds.add(id);
+      }
+    }
+    nextCohesion = Object.freeze({
+      ...nextCohesion,
+      seeds: initial ? undefined : seeds,
+      activity: initial ? undefined : activity,
+      linked: seconds ? incoming?.some(isSpringFlow) : nextCohesion.linked,
+    });
+  }
+  // A drive or a one-shot payment can cancel a continuing spring without
+  // moving its recipient. Wake that life even when the physical reading is
+  // unchanged; the connected spring component will supply its other terms.
+  const springActivity = new Set(nextCohesion?.activity);
+  for (const number of [
+    ...(inputs.accelerated?.keys() ?? []),
+    ...(continuingNames ?? []),
+  ]) {
+    const id = positions.members.member(number);
+    if (id) springActivity.add(id);
+  }
+  for (const flow of incoming ?? []) {
+    if (isSpringFlow(flow)) continue;
+    const id = flow.direction === "credit" ? flow.amount.to : flow.amount.from;
+    if (positions.members.has(id)) springActivity.add(id);
+  }
   if (
     !speeds &&
     positions === prior.positions &&
@@ -653,7 +897,10 @@ function integrate<P extends symbol>(
     !pairs.length &&
     !resolved &&
     (!seconds || !prior.pairs.length) &&
-    pending === prior.pending
+    pending === prior.pending &&
+    nextCohesion?.linked === prior.cohesion?.linked &&
+    !springActivity.size &&
+    !prior.frame[springFrame]?.activity?.size
   )
     return remaining === prior.lives ? prior : { ...prior, lives: remaining };
   const result = flying(
@@ -668,6 +915,19 @@ function integrate<P extends symbol>(
       ? prior.frame[flightPhysical]
       : undefined,
     nextContact,
+    nextCohesion,
+    {
+      previous: new WeakRef(prior.frame),
+      ids: new Set(
+        [...next.changed(), ...changedSpeeds].flatMap((number) =>
+          [
+            prior.positions.members.member(number),
+            positions.members.member(number),
+          ].filter((id): id is GrainId<P> => id !== undefined),
+        ),
+      ),
+    },
+    springActivity,
   );
   if (nextContact?.policy)
     validateDiscs(
@@ -1168,6 +1428,96 @@ type ContactFlight<W extends symbol, P extends symbol> = readonly [
   Receiving<W, Launch>,
   ...unknown[],
 ];
+
+type PairedFlightPort<W extends symbol> =
+  | TransferEnd<W, GrainImpulse>
+  | Local<TransferEnd<W, GrainImpulse>>;
+// Massive flights issue a paired port, either immediately after launches or
+// after the acceleration input. Local cohesion only uses the first two ports.
+type CohesionFlight<W extends symbol, P extends symbol> =
+  | readonly [
+      Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+      Receiving<W, Launch>,
+      PairedFlightPort<W>,
+      ...unknown[],
+    ]
+  | readonly [
+      Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+      Receiving<W, Launch>,
+      (
+        | Receiving<W, GrainAcceleration<P>>
+        | Local<Receiving<W, GrainAcceleration<P>>>
+      ),
+      PairedFlightPort<W>,
+      ...unknown[],
+    ];
+
+/** A supplied spring rule for a link, or a removable local installation. */
+export function cohesion(options?: CohesionOptions): Cohesion;
+export function cohesion<W extends symbol, P extends symbol>(
+  world: FlightWorld<W>,
+  flight: CohesionFlight<W, P>,
+  options?: CohesionOptions,
+): ReturnType<typeof installCohesion<W, P>>;
+export function cohesion<W extends symbol, P extends symbol>(
+  worldOrOptions?: FlightWorld<W> | CohesionOptions,
+  flight?: CohesionFlight<W, P>,
+  options: CohesionOptions = {},
+) {
+  return arguments.length > 1
+    ? installCohesion(worldOrOptions as FlightWorld<W>, flight, options)
+    : captureCohesion(
+        (worldOrOptions === undefined ? {} : worldOrOptions) as CohesionOptions,
+      );
+}
+
+function installCohesion<W extends symbol, P extends symbol>(
+  world: FlightWorld<W>,
+  flight: CohesionFlight<W, P> | undefined,
+  options: CohesionOptions,
+) {
+  const owner = Symbol("cohesion");
+  const endpoints: {
+    pair?: readonly [CohesionFlight<W, P>[0], CohesionFlight<W, P>[1]];
+  } = {};
+  const installed = world.edit((d) => {
+    if (!flight) throw RangeError("expected a local massive flight");
+    const [state, launches] = flight;
+    endpoints.pair = [state, launches];
+    if (launchSide(launches) !== "local")
+      throw RangeError("expected a local flight launch port");
+    d[useReceiver](state, launches);
+    d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
+      kind: "cohesion",
+      owner,
+      action: "install",
+      rule: springInteraction(captureCohesion(options)),
+    });
+  });
+  if (!installed.accepted) return installed;
+  const [state, launches] = endpoints.pair!;
+  return {
+    ...installed,
+    result: { stop: stopCohesion(world, state, launches, owner) },
+  };
+}
+
+function stopCohesion<W extends symbol, P extends symbol>(
+  world: FlightWorld<W>,
+  state: CohesionFlight<W, P>[0],
+  launches: CohesionFlight<W, P>[1],
+  owner: symbol,
+) {
+  return () =>
+    world.edit((d) => {
+      d[useReceiver](state, launches);
+      d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
+        kind: "cohesion",
+        owner,
+        action: "stop",
+      });
+    });
+}
 
 /** Activate hard disc contact on a massive ballistic flight. */
 export function discs<W extends symbol, P extends symbol>(

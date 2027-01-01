@@ -52,6 +52,7 @@ export {
   discs,
   discFlights,
   setDiscContact,
+  cohesion,
   type DiscFlight,
   type DiscPair,
   captureLaunch,
@@ -59,6 +60,7 @@ export {
   type Launch,
   type GrainMass,
 } from "./flight.js";
+export type { Cohesion, CohesionOptions } from "./cohesion.js";
 export type { DiscContact, DiscImpulse } from "./disc-motion.js";
 export {
   emitter,

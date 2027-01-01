@@ -3,7 +3,13 @@ import type { Appointment, Timing } from "./schedule.js";
 import { isScalar } from "./values.js";
 import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
-import { distribute, joint, jointPayment, solved } from "./contribution.js";
+import {
+  distribute,
+  joint,
+  jointPayment,
+  solved,
+  type JointWork,
+} from "./contribution.js";
 import {
   prepareNeeds,
   cancelDeadline,
@@ -85,6 +91,7 @@ function listening<W extends symbol>(
 }
 export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   let plan = empty<W>();
+  const jointNames = new WeakMap<Calculation<W>, symbol>();
   const noInput: readonly unknown[] = [];
   let latest: { to: Lifetime<W> } | undefined;
   const ready = new Map<Calculation<W>, Queued<W>>();
@@ -556,13 +563,14 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         value: unknown,
         direction?: Flow<unknown>["direction"],
         coupled = false,
+        details?: unknown,
       ) {
         const target = recipient(plan.steps, owner);
         if (!target) throw Error("lost receiver");
         const { step: receiver, inbox } = target;
         calculated ??= new Map();
         const batch = calculated.get(receiver) ?? [];
-        const input = inbox.input(owner, value, direction);
+        const input = inbox.input(owner, value, direction, details);
         batch.push(
           coupled && direction ? jointPayment(input as Flow<unknown>) : input,
         );
@@ -575,18 +583,19 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         coupled: boolean,
       ): PreparedEvolution & { resolve?: Consequence<W> } {
         checkActive();
-        for (const offer of offers)
-          transfers.push(
-            distribute(
-              offer,
-              { kind: "computed", owner },
-              coupled
-                ? (owner, value, direction) =>
-                    deliver(owner, value, direction, true)
-                : deliver,
-              checkActive,
-            ),
+        for (const offer of offers) {
+          const receipt = distribute(
+            offer,
+            { kind: "computed", owner },
+            coupled
+              ? (owner, value, direction, details) =>
+                  deliver(owner, value, direction, true, details)
+              : (owner, value, direction, details) =>
+                  deliver(owner, value, direction, false, details),
+            checkActive,
           );
+          if (receipt) transfers.push(receipt);
+        }
         // [LAW:one-source-of-truth] The accepted consequence releases the
         // sender only if the entire interval publishes.
         const resolve: Consequence<W> | undefined = finish
@@ -601,6 +610,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         const { rule } = step;
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
+        if ("send" in rule && rule.prepare) prepareJoint(step);
         const result =
           "send" in rule
             ? send(
@@ -667,6 +677,36 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           return input.select(value);
         };
       };
+      const jointWork = new Map<Calculation<W>, JointWork>();
+      function prepareJoint(start: Calculation<W>) {
+        if (jointWork.has(start)) return;
+        const members = new Set<Calculation<W>>();
+        visitJoint(start, plan.joints, members, () => {});
+        const names = new Set<symbol>();
+        for (const member of members) {
+          let name = jointNames.get(member);
+          if (!name) jointNames.set(member, (name = Symbol()));
+          names.add(name);
+        }
+        // An arbitrary joint may affect any endpoint. Its supplied routes
+        // cannot safely restrict their work to a spring component.
+        const full = [...members].some(
+          ({ rule }) => "send" in rule && !!rule[joint] && !rule.prepare,
+        );
+        const work: JointWork = { members: names, full, groups: new Map() };
+        try {
+          for (const member of members) {
+            jointWork.set(member, work);
+            if ("send" in member.rule)
+              member.rule.prepare?.(sample, checkActive, interval!, work);
+          }
+          for (const group of work.groups.values()) group.finish();
+        } finally {
+          // A later participant can refuse preparation. Release the earlier
+          // routes even when the interval never reaches publication.
+          for (const group of work.groups.values()) group.release();
+        }
+      }
       function failed(invalid: ReturnType<typeof stale>) {
         return {
           evidence: undefined,
