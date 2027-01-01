@@ -118,6 +118,9 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
     },
     born(id: GrainId<P>, life: Life) {
       const end = life.due;
+      // Manual, unlimited grains need neither a deadline nor a receipt.
+      // Their identity and position already belong to the population.
+      if (end === undefined && life.source.initialLimit === undefined) return;
       writableLives().set(id, life);
       if (end !== undefined) {
         const members = bucket(end);

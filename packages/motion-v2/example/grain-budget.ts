@@ -360,6 +360,63 @@ for (const retire of ["receiver", "state"] as const) {
   );
 }
 
+// Unlimited manual births have no lifetime work. A later limited birth
+// should copy the same indexes as it does with ordinary numbered residents.
+{
+  function cost(manual: boolean) {
+    const w = createTimedWorld(Symbol(), ms(50));
+    const pair = result(w.edit((d) => flight(d, Symbol(), law)));
+    const residents = result(emitter(w, pair, { lifetime: "manual" }));
+    const limited = result(emitter(w, pair, { lifetime: "manual", limit: 1 }));
+    if (manual) result(residents.emit(at(0), 64, still));
+    else
+      result(
+        w.set(pair[0], {
+          kind: "emit",
+          grains: Array.from({ length: 64 }, (_, number) => ({
+            number,
+            at: at(0),
+            velocity: still,
+          })),
+        }),
+      );
+    result(w.time.advance(1));
+    result(limited.emit(at(0), 1, still));
+    const NativeMap = Map,
+      NativeSet = Set;
+    let copied = 0;
+    function track<T extends typeof Map | typeof Set>(native: T) {
+      return new Proxy(native, {
+        construct(target, args, receiver) {
+          const entries = args[0];
+          if (entries instanceof NativeMap || entries instanceof NativeSet)
+            copied += entries.size;
+          return Reflect.construct(target, args, receiver);
+        },
+      });
+    }
+    try {
+      globalThis.Map = track(NativeMap);
+      globalThis.Set = track(NativeSet);
+      result(w.time.advance(1));
+    } finally {
+      globalThis.Map = NativeMap;
+      globalThis.Set = NativeSet;
+    }
+    receipt(result(limited.read()), 1, 1n, 0n);
+    const frame = result(w.read(pair[0]));
+    const first = frame.member(0)!;
+    check(first && frame.get(first), "manual resident survives admission");
+    result(w.set(pair[0], { kind: "retire", id: first }));
+    check(!result(w.read(pair[0])).get(first), "manual resident retires");
+    result(w.dispose());
+    return copied;
+  }
+  const numbered = cost(false),
+    manual = cost(true);
+  check(manual === numbered, `manual ${manual}, numbered ${numbered} copies`);
+}
+
 // Saved frames, including empty frames after expiry or denial, contain no path
 // back to the world. Run with --expose-gc to check the installed package.
 const gc = (globalThis as typeof globalThis & { gc?: () => void }).gc;
