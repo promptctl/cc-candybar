@@ -38,7 +38,7 @@ export interface FrameSource {
 // rows, whether a menu it dropped or a body it opened hangs under them — a
 // placement that leaves with one open goes at once with what it opened rather
 // than leaving an open trigger over nothing — and the ground it fades in from
-// and dissolves into (`CellPlacement.ground`).
+// and dissolves into (the background of `CellPlacement.palette`).
 export interface Drawing<Line> {
   readonly own: readonly Line[];
   readonly opened: boolean;

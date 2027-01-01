@@ -22,6 +22,7 @@ import type { Template } from "@promptctl/go-template-js";
 import { evaluatePlain } from "./engine.js";
 import type { CellPlacement } from "../render/effect.js";
 import { resolvedStyle } from "../render/rich-theme.js";
+import { heldColorStyle } from "../render/segment-color.js";
 import { ROW_MARK } from "../render/row-marks.js";
 import { readPending, type PendingRead } from "../var-system/types.js";
 
@@ -219,10 +220,10 @@ export function heldCell({ text, placement, lead, trail }: LaidCell): LaidCell {
 function unlinked(text: RichText): RichText {
   const copy = text
     .blankCopy(text.plain)
-    .withFormat({ style: resolvedStyle(text.style).clearMetaAndLinks() })
+    .withFormat({ style: heldColorStyle(resolvedStyle(text.style)) })
     .toBuilder();
   for (const { start, end, style } of text.spans)
-    copy.stylize(resolvedStyle(style).clearMetaAndLinks(), start, end);
+    copy.stylize(heldColorStyle(resolvedStyle(style)), start, end);
   return copy.finish();
 }
 

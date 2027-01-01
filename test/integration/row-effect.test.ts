@@ -16,6 +16,7 @@ import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import {
   ColorSpec,
   DEFAULT_TERMINAL_THEME,
+  getThemePalette,
   EFFECT_CATALOGUE,
   RichText,
   ColorDepth,
@@ -302,7 +303,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
         rightEndcap: "bar" as const,
         preset: "test",
         segment: "label",
-        ground: lights[0]!,
+        palette: getThemePalette("nord")!,
         light: lights[i % lights.length]!,
       },
     }));

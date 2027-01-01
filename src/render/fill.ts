@@ -41,7 +41,7 @@ import {
   type Placed,
 } from "./strip.js";
 import { linkFromStyle } from "./link-style.js";
-import { errorRedPalette } from "./segment-color.js";
+import { isErrorRed } from "./segment-color.js";
 import { plainOf } from "./frame.js";
 import { ROW_MARK, blank } from "./row-marks.js";
 import { type CellPlacement, type RowItem } from "./effect.js";
@@ -327,14 +327,14 @@ function sameStyle(a: TextStyle, b: TextStyle): boolean {
     );
   // A link marker encodes its target. Only a marker with a matching proof
   // can become an action; an authored string with the same bytes cannot.
-  // [LAW:one-source-of-truth] The close palette also affects the fitted
-  // style. Identical resting red can draw differently after an effect.
+  // [LAW:one-source-of-truth] rich-js style equality omits metadata. Preserve
+  // the text's color intent and the proof of any linked action on reuse.
   return (
     a.equals(b) &&
+    isErrorRed(a) === isErrorRed(b) &&
     (a.meta === b.meta ||
       (typeof linkFromStyle(a) === "object" &&
-        typeof linkFromStyle(b) === "object" &&
-        errorRedPalette(a) === errorRedPalette(b)))
+        typeof linkFromStyle(b) === "object"))
   );
 }
 
@@ -397,7 +397,12 @@ export function fittedRow(
   const sized = new Map<LaidCell, RichText>();
   const wrapped = new Map<LaidCell, readonly number[]>();
   const origins: number[] = [];
-  const items = fitRow(cells, options, wrapped, sized, origins);
+  // [LAW:types-are-the-program] rich-js anchors name the text object. Each
+  // fitted item needs its own identity even when two placements share text.
+  const items = fitRow(cells, options, wrapped, sized, origins).map((item) => ({
+    ...item,
+    owner: item.owner.copy(),
+  }));
   const owners = items.map((item) => item.owner);
   return {
     cells,

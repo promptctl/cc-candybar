@@ -434,8 +434,16 @@ export function drawStripCells(
   cells: readonly RichText[],
   options: BuildLineOptions,
   motion: RowMotion = STILL,
+  convert?: Parameters<typeof runLines>[2],
 ): DrawnRow {
-  return drawPreparedStrip(prepareStrip(cells, options), options, motion);
+  return drawPreparedStrip(
+    prepareStrip(cells, options),
+    options,
+    motion,
+    false,
+    undefined,
+    convert,
+  );
 }
 
 export function drawPlacedCells(
