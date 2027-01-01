@@ -261,7 +261,27 @@ export {
 } from "./ink.js";
 export { stripePhase } from "./stripe.js";
 export * from "./terminal.js";
-export * from "./actions.js";
+export {
+  activate,
+  actionHost,
+  actionPresentation,
+  argumentContract,
+  displayAction,
+  displayCommand,
+  installAction,
+  installArgumentAction,
+  type ActionInput,
+  type ActionPresentation,
+  type ActionRef,
+  type ActionWorld,
+  type Activation,
+  type ArgumentAction,
+  type ArgumentActionRef,
+  type ArgumentContract,
+  type DisplayedAction,
+  type LiveAction,
+  type PickedAction,
+} from "./actions.js";
 export * from "./refit.js";
 
 export * from "./picking.js";
@@ -269,3 +289,6 @@ export * from "./picking.js";
 export * from "./gestures.js";
 export * from "./retained.js";
 export * from "./presentation.js";
+
+export * from "./raster.js";
+export * from "./display-device.js";

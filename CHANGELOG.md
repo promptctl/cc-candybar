@@ -1,3 +1,19 @@
+## [1.452.0](https://github.com/promptctl/cc-candybar/compare/v1.451.0...v1.452.0) (2027-01-01)
+
+### Features
+
+* **motion-v2:** recover retained and projected displays ([#1451](https://github.com/promptctl/cc-candybar/issues/1451)) ([bc7cad5](https://github.com/promptctl/cc-candybar/commit/bc7cad577fb2833ffb1b97fec029eec4be657689))
+
+## [1.451.0](https://github.com/promptctl/cc-candybar/compare/v1.450.2...v1.451.0) (2027-01-01)
+
+### Features
+
+* **motion:** replace live plates and retain their pins ([#1455](https://github.com/promptctl/cc-candybar/issues/1455)) ([501fcfb](https://github.com/promptctl/cc-candybar/commit/501fcfb5e9b9f0f414bb6740cc33091da9aea620))
+
+### Bug Fixes
+
+* **colors:** resolve semantic text from placement palettes ([1b21379](https://github.com/promptctl/cc-candybar/commit/1b2137919490fe1d6377e333396c5ecb832175b5))
+
 ## [1.450.2](https://github.com/promptctl/cc-candybar/compare/v1.450.1...v1.450.2) (2026-12-31)
 
 ### Bug Fixes
