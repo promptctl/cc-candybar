@@ -50,7 +50,8 @@ export function captureInteraction(rule: GrainInteraction): GrainInteraction {
   if (typeof impulse !== "function") throw TypeError("expected a pair impulse");
   return Object.freeze({
     range: Object.freeze({ unit: "m" as const, value: range }),
-    impulse,
+    impulse: (...args: Parameters<GrainInteraction["impulse"]>) =>
+      Reflect.apply(impulse, rule, args),
   });
 }
 

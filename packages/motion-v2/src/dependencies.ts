@@ -404,7 +404,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (ordered.plan.steps.get(step.owner) === step)
           wakes.push({
             step,
-            reason: { kind: "advance", cause: "joint transfer removed" },
+            reason: { kind: "topology", cause: "joint transfer removed" },
           });
       return {
         cause: undefined,

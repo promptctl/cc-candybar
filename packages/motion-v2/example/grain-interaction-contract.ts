@@ -6,6 +6,7 @@ import {
   separation,
   type Flight,
   type GrainInteraction,
+  type GrainSample,
   type Launch,
 } from "@promptctl/candymotion";
 import {
@@ -23,6 +24,64 @@ import {
   refused,
 } from "./grain-interaction-fixture.js";
 import { result } from "./result.js";
+
+// Captured methods keep their declaring instance, including private fields.
+class Repel implements GrainInteraction {
+  #kick = 0.6;
+  readonly range = range;
+  impulse(a: GrainSample, b: GrainSample) {
+    return {
+      frame: "world" as const,
+      unit: "N s" as const,
+      x: this.#kick * Math.sign(b.at.x - a.at.x),
+      y: 0,
+    };
+  }
+}
+class Measured {
+  #kg = 1;
+  #reads = 0;
+  constructor(readonly interaction?: GrainInteraction) {}
+  get mass() {
+    this.#reads++;
+    return this.measure;
+  }
+  get reads() {
+    return this.#reads;
+  }
+  private measure(_launch: Launch) {
+    return mass(this.#kg);
+  }
+}
+for (const linked of [false, true]) {
+  const w = createTimedWorld(Symbol(), ms(100));
+  const repel = new Repel();
+  const options = new Measured(linked ? undefined : repel);
+  const a = result(w.edit((d) => interactingFlight(d, Symbol(), law, options)));
+  const b = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, new Measured())),
+  );
+  if (linked)
+    result(
+      w.edit((d) => {
+        interact(d, a, b, repel);
+      }),
+    );
+  result(
+    w.set(a[0], {
+      kind: "emit",
+      grains: linked ? [launch(0, 0)] : [launch(1, 0.5), launch(0, 0)],
+    }),
+  );
+  if (linked) result(w.set(b[0], { kind: "emit", grains: [launch(1, 0.5)] }));
+  const step = w.time.advance(1);
+  result(step);
+  check(step.transfers.length === 1, "class rule issues one pair");
+  grain(result(w.read(a[0])), 0, -0.06, -0.6);
+  grain(result(w.read(linked ? b[0] : a[0])), 1, 0.56, 0.6);
+  check(options.reads === 1, "the mass getter is captured once");
+  result(w.dispose());
+}
 
 // The rule owns only the vector. Structural extra fields cannot replace the
 // selected IDs, and unrelated getters must never be evaluated.

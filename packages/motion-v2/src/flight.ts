@@ -450,9 +450,8 @@ function integrate<P extends symbol>(
     !(speeds ?? prior.speeds).size
   );
   const pending =
-    (!!interaction &&
-      positions.members.size > 1 &&
-      (membershipChanged || (!seconds && prior.pending))) ||
+    (!seconds && prior.pending) ||
+    (!!interaction && positions.members.size > 1 && membershipChanged) ||
     (!membershipChanged && continuingMotion) ||
     stopped;
   if (
@@ -666,7 +665,9 @@ export function interactingFlight<W extends symbol, const P extends symbol>(
     scope,
     () => acceleratedTrajectory(policy),
     template,
-    mass,
+    typeof mass === "function"
+      ? (launch) => Reflect.apply(mass, options, [launch])
+      : mass,
     false,
     interaction,
   );

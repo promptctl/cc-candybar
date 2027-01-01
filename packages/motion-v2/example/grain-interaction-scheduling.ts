@@ -4,8 +4,10 @@ import {
   captureGrainAcceleration,
   captureGrainImpulse,
   createTimedWorld,
+  emitter,
   interact,
   interactingFlight,
+  separation,
   type Flight,
   type GrainInteraction,
   type GrainImpulse,
@@ -408,6 +410,103 @@ const restoring: GrainInteraction = {
     };
   },
 };
+
+// A no-op edit must preserve continuing work from a linked interaction, even
+// when each owner is edited before the next interval.
+for (const edits of ["none", "one", "separate", "together"] as const) {
+  const w = createTimedWorld(Symbol(), ms(100));
+  const a = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: mass(1) })),
+  );
+  const b = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: mass(2) })),
+  );
+  result(
+    w.edit((d) => {
+      interact(d, a, b, separation(range, { unit: "N s", value: 0.5 }));
+    }),
+  );
+  result(w.set(a[0], { kind: "emit", grains: [launch(0, 0)] }));
+  result(w.set(b[0], { kind: "emit", grains: [launch(1, 0.5)] }));
+  const from = result(w.read(a[0])).member(0)!;
+  const to = result(w.read(b[0])).member(1)!;
+  result(
+    w.edit((d) => {
+      d.transferEach(
+        { from: a[3], to: b[3] },
+        { source: "temporary cancellation", decide: () => "finish" },
+        (): GrainImpulse[] => [
+          { from, to, frame: "world", unit: "N s", x: -0.5, y: 0 },
+        ],
+        [0],
+        [accepted(a[0], (f) => f, Object.is)],
+        () => true,
+        captureGrainImpulse,
+      );
+    }),
+  );
+  const first = w.time.advance(1);
+  result(first);
+  check(first.transfers.length === 2 && w.time.wake, "continuing link is due");
+  if (edits === "one" || edits === "separate")
+    result(w.set(a[0], { kind: "emit", grains: [] }));
+  if (edits === "separate") result(w.set(b[0], { kind: "emit", grains: [] }));
+  if (edits === "together")
+    result(
+      w.edit((d) => {
+        d.set(a[0], { kind: "emit", grains: [] });
+        d.set(b[0], { kind: "emit", grains: [] });
+      }),
+    );
+  const next = w.time.advance(1);
+  result(next);
+  check(
+    next.transfers.length === 1,
+    "the continuing link survives empty edits",
+  );
+  grain(result(w.read(a[0])), 0, -0.05, -0.5);
+  grain(result(w.read(b[0])), 1, 0.525, 0.25);
+  result(w.dispose());
+}
+
+// Removing a balancing link is a topology signal. Refreshing the surviving
+// owner's limits or issuing an empty edit cannot replace that signal.
+for (const editTogether of [false, true]) {
+  const w = createTimedWorld(Symbol(), ms(100));
+  const a = result(
+    w.edit((d) =>
+      interactingFlight(d, Symbol(), law, {
+        mass: mass(1),
+        interaction: restoring,
+      }),
+    ),
+  );
+  const b = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: mass(1) })),
+  );
+  const [link] = result(w.edit((d) => [interact(d, a, b, restoring)] as const));
+  const source = result(emitter(w, a, { lifetime: "manual", limit: 5 }));
+  result(w.set(a[0], { kind: "emit", grains: [launch(0, 0), launch(2, 2)] }));
+  result(w.set(b[0], { kind: "emit", grains: [launch(1, 1)] }));
+  const first = w.time.advance(1);
+  result(first);
+  check(first.transfers.length === 3 && !w.time.wake, "the group balances");
+  if (editTogether)
+    result(
+      w.edit((d) => {
+        d.withdraw(link);
+        d.set(a[0], { kind: "emit", grains: [] });
+      }),
+    );
+  else result(w.withdraw(link));
+  result(source.setLimit(3));
+  const next = w.time.advance(1);
+  result(next);
+  check(next.transfers.length === 1, "unlink wakes the remaining local pair");
+  grain(result(w.read(a[0])), 0, 0.06, 0.6);
+  grain(result(w.read(a[0])), 2, 1.94, -0.6);
+  result(w.dispose());
+}
 
 // A computed delivery can wake a sleeping group during the round. An empty
 // offer does not wake it, and a refused delivery leaves the whole group intact.
