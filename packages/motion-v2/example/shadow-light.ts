@@ -65,22 +65,22 @@ export function authorSparks(rows: Iterable<Spark>) {
     comparisons++;
     return a.order - b.order;
   });
-  return { sparks: Object.freeze(sparks), visits, comparisons };
+  return {
+    sparks: Object.freeze(sparks),
+    has: (id: symbol) => ids.has(id),
+    visits,
+    comparisons,
+  };
 }
 
 export type SparkSet = ReturnType<typeof authorSparks>;
 
-export function budgetedPaths({ sparks }: SparkSet, nominated?: symbol) {
+export function budgetedPaths({ sparks, has }: SparkSet, nominated?: symbol) {
   const selected = new Set<symbol>();
   let selectionVisits = 0;
   if (nominated !== undefined) {
-    for (const spark of sparks) {
-      selectionVisits++;
-      if (spark.id === nominated) {
-        selected.add(nominated);
-        break;
-      }
-    }
+    selectionVisits++;
+    if (has(nominated)) selected.add(nominated);
   }
   for (const spark of sparks) {
     if (selected.size === 8) break;

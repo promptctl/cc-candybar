@@ -29,6 +29,10 @@ async function compare(count: number) {
   near(lowerSwatch.bounded.value, 1 - 7 / count);
   near(lowerSwatch.bounded.value - lowerSwatch.exact.value, 1 - 8 / count);
   check(record.acquisition.visits === count, "source count changed");
+  check(
+    record.acquisition.selectionVisits === 8,
+    "nomination scanned unrelated sources",
+  );
   for (const { exact, bounded } of [...upper, ...lower]) {
     check(exact.work.rays === count, "meter skipped an exact shadow path");
     check(bounded.work.rays === 8, "view exceeded its shadow budget");
@@ -61,6 +65,10 @@ async function compare(count: number) {
   near(worst.error, 1 - 8 / count);
 
   const retained = await retainedBudgetWitness(count);
+  check(
+    retained.bounded.selectionVisits === 8,
+    "a caster edit rebuilt the source selection",
+  );
   check(
     retained.bounded.uploads === retained.bounded.released,
     "bounded ink leaked",
