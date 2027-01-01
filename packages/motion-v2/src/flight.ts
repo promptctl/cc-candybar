@@ -1362,12 +1362,28 @@ type ContactFlight<W extends symbol, P extends symbol> = readonly [
   ...unknown[],
 ];
 
-type CohesionFlight<W extends symbol, P extends symbol> = readonly [
-  Reference<W, Flight<P>, GrainEdit<P, Launch>>,
-  Receiving<W, Launch>,
-  Receiving<W, GrainAcceleration<P>>,
-  TransferEnd<W, GrainImpulse>,
-];
+type PairedFlightPort<W extends symbol> =
+  | TransferEnd<W, GrainImpulse>
+  | Local<TransferEnd<W, GrainImpulse>>;
+// Massive flights issue a paired port, either immediately after launches or
+// after the acceleration input. Local cohesion only uses the first two ports.
+type CohesionFlight<W extends symbol, P extends symbol> =
+  | readonly [
+      Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+      Receiving<W, Launch>,
+      PairedFlightPort<W>,
+      ...unknown[],
+    ]
+  | readonly [
+      Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+      Receiving<W, Launch>,
+      (
+        | Receiving<W, GrainAcceleration<P>>
+        | Local<Receiving<W, GrainAcceleration<P>>>
+      ),
+      PairedFlightPort<W>,
+      ...unknown[],
+    ];
 
 /** A supplied spring rule for a link, or a removable local installation. */
 export function cohesion(options?: CohesionOptions): Cohesion;

@@ -1,5 +1,6 @@
 import {
   accepted,
+  acceleratedFlight,
   ballistic,
   captureGrainAcceleration,
   captureGrainImpulse,
@@ -7,10 +8,12 @@ import {
   cohesion,
   createTimedWorld,
   discs,
+  flight,
   interact,
   interactingFlight,
   PackedGrains,
   separation,
+  stockedFlight,
   type CohesionOptions,
   type Flight,
   type GrainImpulse,
@@ -988,4 +991,42 @@ for (const stopLocal of [false, true])
   result(s.w.time.advance(1));
   check(s.read(s.a).member(8), "ordinary supply admits a grain");
   result(s.w.dispose());
+}
+
+// Every massive flight exposes a paired port, at different tuple positions.
+// Local installation uses only its state and launch ports.
+for (const kind of [
+  "flight",
+  "stocked",
+  "accelerated",
+  "interacting",
+] as const) {
+  const w = createTimedWorld(Symbol(), ms(125));
+  const f =
+    kind === "flight"
+      ? result(w.edit((d) => flight(d, Symbol(), law, undefined, kg)))
+      : kind === "stocked"
+        ? result(w.edit((d) => stockedFlight(d, Symbol(), law, undefined, kg)))
+        : kind === "accelerated"
+          ? result(
+              w.edit((d) => acceleratedFlight(d, Symbol(), law, undefined, kg)),
+            )
+          : result(
+              w.edit((d) => interactingFlight(d, Symbol(), law, { mass: kg })),
+            );
+  const spring = result(cohesion(w, f));
+  result(w.set(f[0], { kind: "emit", grains: [launch(0, 0), launch(1, 1.5)] }));
+  const first = w.time.advance(1);
+  result(first);
+  near(paid(first)[0]?.x, -0.25, "massive constructor spring");
+  result(spring.stop());
+  result(w.time.advance(1));
+  particle(result(w.read(f[0])), 0, 0.0625, 0, 0.25, 0);
+  result(w.dispose());
+}
+if (false) {
+  const s = setup(125);
+  const massless = result(s.w.edit((d) => acceleratedFlight(d, Symbol(), law)));
+  // @ts-expect-error A massless flight has no paired impulse port.
+  cohesion(s.w, massless);
 }
