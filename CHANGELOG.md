@@ -1,3 +1,9 @@
+## [1.454.0](https://github.com/promptctl/cc-candybar/compare/v1.453.0...v1.454.0) (2027-01-01)
+
+### Features
+
+* **motion:** emit bursts into live flights ([#1462](https://github.com/promptctl/cc-candybar/issues/1462)) ([3d26788](https://github.com/promptctl/cc-candybar/commit/3d267880e8c3b2d21c4b96947d2a73ee98464935))
+
 ## [1.453.0](https://github.com/promptctl/cc-candybar/compare/v1.452.0...v1.453.0) (2027-01-01)
 
 ### Features
