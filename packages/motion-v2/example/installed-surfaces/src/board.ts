@@ -223,6 +223,8 @@ interface BoardLedgerState {
   readonly nextSequence: number;
 }
 
+type CommittedCarrierPose = CommittedPosition & { readonly angle: number };
+
 interface CarrierRuntime<W extends symbol> {
   spec: RouteSpec;
   readonly bodyKey: symbol;
@@ -239,8 +241,8 @@ interface CarrierRuntime<W extends symbol> {
   layout: CellLayout | undefined;
   emblemRegion: Region<symbol> | undefined;
   layoutRevision: number;
-  committedPrev: CommittedPosition | undefined;
-  committedCurr: CommittedPosition;
+  committedPrev: CommittedCarrierPose | undefined;
+  committedCurr: CommittedCarrierPose;
 }
 
 interface CarrierInkRecord {
@@ -890,10 +892,11 @@ export function createFoundryBoard(
     const source = Symbol(`source:${item.spec.id}`);
     const bodyId = startPoseFrame.member(item.bodyKey)!;
     const pose = startPoseFrame.get(bodyId)!;
-    const initialCommitted: CommittedPosition = Object.freeze({
+    const initialCommitted: CommittedCarrierPose = Object.freeze({
       id: item.bodyKey,
       at: { unit: "simulation ms" as const, value: 0 },
       point: { frame: "world" as const, x: pose.x, y: pose.y },
+      angle: pose.angle,
     });
     const runtime: CarrierRuntime<WorldScope> = {
       spec: item.spec,
@@ -1069,12 +1072,25 @@ export function createFoundryBoard(
           id: c.bodyKey,
           at: { unit: "simulation ms" as const, value: simMs },
           point: { frame: "world" as const, x: pose.x, y: pose.y },
+          angle: pose.angle,
         });
       }
     }
   }
 
-  function buildCamera(camera: CameraName): PictureCamera {
+  // [LAW:one-source-of-truth] Pixels and picking use the same committed
+  // interpolation. No future pose is inferred across a simulation boundary.
+  function carrierPose(c: CarrierRuntime<WorldScope>, atMs?: number) {
+    const before = c.committedPrev, after = c.committedCurr;
+    if (atMs === undefined || !before || before.at.value === after.at.value)
+      return { x: after.point.x, y: after.point.y, angle: after.angle };
+    const sampled = samplePosition(before, after, { unit: "simulation ms", value: atMs });
+    const fraction = (sampled.at.value - before.at.value) / (after.at.value - before.at.value);
+    const turn = Math.atan2(Math.sin(after.angle - before.angle), Math.cos(after.angle - before.angle));
+    return { x: sampled.point.x, y: sampled.point.y, angle: before.angle + fraction * turn };
+  }
+
+  function buildCamera(camera: CameraName, atMs?: number): PictureCamera {
     if (camera === "overview") {
       return { eye: [0, 0.02, 0], viewport: cameras.overview.viewport };
     }
@@ -1083,16 +1099,14 @@ export function createFoundryBoard(
       (selectedRouteId ? carriers.get(selectedRouteId) : undefined) ??
       carrierOrder.find((c) => c.status === "waiting") ??
       carrierOrder[0];
-    const frame = unwrap(world.read(rigidState));
-    const bodyId = target ? frame.member(target.bodyKey) : undefined;
-    const pose = bodyId ? frame.get(bodyId) : undefined;
+    const pose = target ? carrierPose(target, atMs) : undefined;
     return {
       eye: [pose ? pose.x : 0, pose ? pose.y : HANG_Y, 0.9],
       viewport: cameras.detail.viewport,
     };
   }
 
-  function buildLayers(camera: CameraName): readonly PictureLayer<symbol, typeof worldScope>[] {
+  function buildLayers(camera: CameraName, atMs?: number): readonly PictureLayer<symbol, typeof worldScope>[] {
     const frame = unwrap(world.read(rigidState));
     const layers: PictureLayer<symbol, typeof worldScope>[] = [];
     for (const c of carrierOrder) {
@@ -1100,6 +1114,7 @@ export function createFoundryBoard(
       if (!bodyId) continue;
       const pose = frame.get(bodyId);
       if (!pose) continue;
+      const position = atMs === undefined ? pose : carrierPose(c, atMs);
       // Warm retained cache per visible carrier.
       const revKey = `${c.layoutRevision}/${c.status}/${c.available}/${stripeOriginX}`;
       let created = false;
@@ -1121,7 +1136,7 @@ export function createFoundryBoard(
           : undefined;
       layers.push({
         face: c.face,
-        plane: bodyPlane(cardFrame, pose.x, pose.y, pose.angle, CARD_Z),
+        plane: bodyPlane(cardFrame, position.x, position.y, position.angle, CARD_Z),
         region: cardRegion,
         rule: { kind: "surface", action: displayed },
       });
@@ -1158,8 +1173,8 @@ export function createFoundryBoard(
     return layers;
   }
 
-  function capturePicture(camera: CameraName) {
-    return cameras[camera].capture(buildCamera(camera), buildLayers(camera));
+  function capturePicture(camera: CameraName, atMs?: number) {
+    return cameras[camera].capture(buildCamera(camera, atMs), buildLayers(camera, atMs));
   }
 
   /** Submit and optionally complete a fresh picture for one camera. */
@@ -1175,7 +1190,7 @@ export function createFoundryBoard(
     cameras[camera].invalidate();
   }
 
-  function read(): FoundryScene {
+  function read(atMs?: number): FoundryScene {
     const frame = unwrap(world.read(rigidState));
     const ledger = unwrap(world.read(ledgerState));
     const matStripe = materialStripe();
@@ -1194,6 +1209,7 @@ export function createFoundryBoard(
     const snapshots: CarrierSnapshot[] = carrierOrder.map((c) => {
       const id = frame.member(c.bodyKey)!;
       const pose = frame.get(id)!;
+      const position = atMs === undefined ? pose : carrierPose(c, atMs);
       const pres = host.presentation(c.actionRef);
       const focused = pres?.focused ?? false;
       const selected = selectedRouteId === c.spec.id;
@@ -1227,16 +1243,16 @@ export function createFoundryBoard(
         bodyLife: String(c.bodyKey.description ?? c.spec.id),
         placementIdentity: placementBySource.get(c.source) ?? c.source,
         slotIndex: c.slotIndex,
-        anchorX: pose.x - Math.sin(pose.angle) * SUSPENSION,
-        x: pose.x,
-        y: pose.y,
-        angle: pose.angle,
+        anchorX: position.x - Math.sin(position.angle) * SUSPENSION,
+        x: position.x,
+        y: position.y,
+        angle: position.angle,
         vx: pose.vx,
         vy: pose.vy,
         spin: pose.spin,
         sleeping: pose.sleeping,
         stripeMaterial: matStripe({ frame: cardFrame, x: 0.1, y: 0 }),
-        stripeWorld: worldStripe({ frame: "world", x: pose.x, y: pose.y }),
+        stripeWorld: worldStripe({ frame: "world", x: position.x, y: position.y }),
         colourLinear: composited.colour,
         colourSrgb: Object.freeze({ r: srgb.r, g: srgb.g, b: srgb.b }),
         layout: c.layout,

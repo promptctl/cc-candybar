@@ -444,6 +444,7 @@ export function measuredBoard(
     return next;
   }
   let foundry = openFoundry();
+  let foundryOriginTick = world.time.tick.value;
   const foundryGrips = new Map<number, { activate: boolean; routeId: string }>();
   const moving = Symbol("supplied print movement");
   let physicalSteps = 0,
@@ -470,6 +471,9 @@ export function measuredBoard(
         const carrier = physical.carriers[0]!;
         currentPos = 20 + 20 * Math.sin(carrier.angle * 12 + (carrier.x + 1.215));
         const tick = world.time.tick.value;
+        // Quiet intervals may advance the outer clock without advancing the
+        // sleeping Foundry. Rejoin their clocks when motion resumes.
+        foundryOriginTick = tick - physical.tick;
         committedPoses.set(tick, currentPos);
         if (committedPoses.size > 512)
           committedPoses.delete(committedPoses.keys().next().value!);
@@ -680,6 +684,7 @@ export function measuredBoard(
     foundry.dispose();
     submitted.clear();
     foundry = openFoundry();
+    foundryOriginTick = world.time.tick.value;
     foundryGrips.clear();
     displayed = undefined;
     previous = "";
@@ -1033,9 +1038,11 @@ export function measuredBoard(
       const output = pixels.slice();
       let hash = 2166136261;
       for (const byte of output) hash = Math.imul(hash ^ byte, 16777619);
-      const foundryScene = foundry.read();
-      const overview = foundry.capturePicture("overview");
-      const detail = foundry.capturePicture("detail");
+      // A new departure board starts its own clock at the current world tick.
+      const foundryMs = Math.max(0, simulationMs - foundryOriginTick * 10);
+      const foundryScene = foundry.read(foundryMs);
+      const overview = foundry.capturePicture("overview", foundryMs);
+      const detail = foundry.capturePicture("detail", foundryMs);
       // [LAW:one-source-of-truth] The composite includes the actual projected
       // carriers and their selection, hover and material mark.
       const visual = JSON.stringify([
@@ -1067,7 +1074,9 @@ export function measuredBoard(
         scene,
         fingerprint,
         revision,
-        tick: world.time.tick.value,
+        // [LAW:one-source-of-truth] A sampled segment first contains its
+        // right endpoint after the left boundary, including at slow rates.
+        tick: Math.min(world.time.tick.value, Math.max(0, Math.ceil(simulationMs / 10))),
         work: { ...counts },
         foundryScene,
         overview,
@@ -1131,6 +1140,15 @@ export function verifyMeasuredBoard(fork: RapierFork) {
   board.advance(10);
   const after = board.work();
   check(after.physicalSteps > quiet.physicalSteps, "wake resumed physical stepping");
+  board.advance(20);
+  const resumedMs = board.advance(0).simulationMs;
+  const resumedBoundary = Math.floor(resumedMs / 10) * 10;
+  const resumedLeft = board.draw(resumedBoundary - 10), resumedMid = board.draw(resumedBoundary - 5),
+    resumedRight = board.draw(resumedBoundary);
+  const resumedPose = (p: BoardPicture) => p.foundryScene.carriers[0]!;
+  const rl = resumedPose(resumedLeft), rm = resumedPose(resumedMid), rr = resumedPose(resumedRight);
+  check((rl.x !== rr.x || rl.y !== rr.y) && Math.abs(rm.x - (rl.x + rr.x) / 2) < 1e-10 &&
+    Math.abs(rm.y - (rl.y + rr.y) / 2) < 1e-10, "quiet wake preserves committed interpolation");
   const outstanding = board.draw(board.advance(0).simulationMs);
   board.reopen();
   check(!board.complete(outstanding.scene), "retired output cannot restore hits");
@@ -1168,6 +1186,24 @@ export function verifyMeasuredBoard(fork: RapierFork) {
   check(JSON.stringify(pose(a.foundryState())) !== JSON.stringify(pose(b.foundryState())),
     "dispatch changes the same route's physical continuation");
 
+  // A half-tick picture must move the visible tag and its hit plane together.
+  b.advance(20);
+  const left = b.draw(20), middle = b.draw(25), right = b.draw(30);
+  const carrierAt = (picture: BoardPicture) => picture.foundryScene.carriers.find((c) => c.routeId === target.id)!;
+  const l = carrierAt(left), m = carrierAt(middle), r = carrierAt(right);
+  const turn = Math.atan2(Math.sin(r.angle - l.angle), Math.cos(r.angle - l.angle));
+  check(left.tick === 2 && middle.tick === 3 && right.tick === 3 &&
+    Math.abs(m.x - (l.x + r.x) / 2) < 1e-10 &&
+    Math.abs(m.y - (l.y + r.y) / 2) < 1e-10 &&
+    Math.abs(Math.sin(m.angle - l.angle - turn / 2)) < 1e-10 &&
+    (l.x !== r.x || l.y !== r.y) && middle.scene > left.scene,
+    "committed half-tick presentation");
+  check(b.complete(middle.scene), "interpolated picture completes");
+  const shown = b.targets()!.routes.find((route) => route.id === target.id)!;
+  const hit = b.foundryInput("press", shown.x, shown.y, 42);
+  check(hit.accepted && hit.routeId === target.id, "interpolated picture owns its hit plane");
+  b.cancelPointer("foundry", 42);
+
   // [LAW:no-ambient-temporal-coupling] An interrupted pointer cannot release
   // a later pointer's route, even when its ID is reused after another selection.
   const effects: string[] = [];
@@ -1197,11 +1233,18 @@ export function verifyMeasuredBoard(fork: RapierFork) {
     "keyboard dispatch follows the live selected route");
   for (let i = 0; i < choices.routes.length && interrupted.hasWaitingRoutes(); i++)
     check(interrupted.foundryInput("key", 0, 0).accepted, "remaining route dispatch");
+  interrupted.advance(100);
   check(!interrupted.hasWaitingRoutes() && interrupted.replenish(), "exhausted board replenishes");
   check(!interrupted.replenish(), "a live board cannot be discarded");
   const fresh = interrupted.draw(0);
   interrupted.complete(fresh.scene);
   check(interrupted.targets()?.routes.length === choices.routes.length, "new board has its full set of routes");
+  interrupted.advance(30);
+  const freshLeft = interrupted.draw(120), freshMid = interrupted.draw(125), freshRight = interrupted.draw(130);
+  const freshPose = (p: BoardPicture) => p.foundryScene.carriers[0]!;
+  const fl = freshPose(freshLeft), fm = freshPose(freshMid), fr = freshPose(freshRight);
+  check((fl.x !== fr.x || fl.y !== fr.y) && Math.abs(fm.x - (fl.x + fr.x) / 2) < 1e-10 &&
+    Math.abs(fm.y - (fl.y + fr.y) / 2) < 1e-10, "replacement board uses its own committed clock");
   interrupted.dispose();
   a.dispose(); b.dispose(); board.dispose();
   let threw = false;
