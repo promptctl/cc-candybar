@@ -306,7 +306,10 @@ test("the public playground restores a lost canvas without reviving a gesture or
         return draw(...args);
       };
       const snapshot = () => JSON.stringify(poses.splice(0));
-      const pixel = () => ctx.getImageData(82, 630, 1, 1).data[3];
+      const pixel = () => ctx.getImageData(
+        Math.floor(canvas.width * (7 / 6) / 14),
+        Math.floor(canvas.height * (1 - 1 / 10)), 1, 1,
+      ).data[3];
       const lose = () => {
         canvas.dispatchEvent(new Event('contextlost'));
         canvas.width = canvas.width;
@@ -330,6 +333,7 @@ test("the public playground restores a lost canvas without reviving a gesture or
       poses.length = 0;
       lose();
       pointer('pointerdown');
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' }));
       check(poses.length === 0 && frames.size === 0, 'lost canvas accepted a press');
       restore();
       check(snapshot() === initial && pixel() > 200, 'paused canvas did not restore');

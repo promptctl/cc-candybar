@@ -178,6 +178,7 @@ async function start() {
   };
   document.querySelector<HTMLButtonElement>("#kick")!.onclick = kick;
   canvas.onkeydown = (e) => {
+    if (canvasLost) return;
     if (e.key === " ") toggle();
     else if (e.key === "ArrowRight") step();
     else if (e.key.toLowerCase() === "k") kick();
