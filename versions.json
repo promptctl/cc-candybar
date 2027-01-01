@@ -4,15 +4,50 @@
     {
       "version": "pr-1476",
       "ref": "refs/pull/1476/merge",
-      "sha": "7fbf881d083ac5cbd904f1a68428c6249793282f",
-      "timestamp": "2027-01-01T22:50:08.603Z",
+      "sha": "9c16758d37b41bfd7f690a6abf679992aa94ee10",
+      "timestamp": "2027-01-01T23:10:13.053Z",
       "commits": [
         {
-          "sha": "7fbf881d083ac5cbd904f1a68428c6249793282f",
+          "sha": "9c16758d37b41bfd7f690a6abf679992aa94ee10",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T15:45:07-07:00",
-          "message": "Merge 232dde1cfb1e3b388c7da2b5c38bfdfecd8cfbc5 into 3dad180dae558db808f44e1f06fead1d0997a962\n"
+          "timestamp": "2027-01-01T23:05:53Z",
+          "message": "Merge 203aefcc39e5f36f8add98e93037c0a51cbc163c into 3dad180dae558db808f44e1f06fead1d0997a962\n"
+        },
+        {
+          "sha": "203aefcc39e5f36f8add98e93037c0a51cbc163c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T16:05:32-07:00",
+          "message": "test(motion): type wind fixtures through public flight ports\n"
+        },
+        {
+          "sha": "ef2a85cf1aed3b9ad86f3704fcff96c0fb39fdde",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T16:02:38-07:00",
+          "message": "fix(motion): preserve passive flight readers\n"
+        },
+        {
+          "sha": "73331e97ba37d24025eedb3986f6f1bbfa66f219",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T16:01:45-07:00",
+          "message": "fix(motion): scope precision and wind lifecycle to their owners\n"
+        },
+        {
+          "sha": "1b04a74106929ad8f4a4adc0d4c9cc0d6c3ceec8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T15:58:40-07:00",
+          "message": "fix(motion): preserve wind evidence and independent acceleration terms\n"
+        },
+        {
+          "sha": "d0b43a6e9d21a4e52f75cbbd4aabc55a8190cdc8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T15:50:25-07:00",
+          "message": "fix(motion): preserve wind wake for each stopped grain\n"
         },
         {
           "sha": "232dde1cfb1e3b388c7da2b5c38bfdfecd8cfbc5",
@@ -671,41 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T03:19:26-07:00",
           "message": "Give each burst a flight-owned set of live births\n"
-        },
-        {
-          "sha": "b32221107f620e0e87a17eba37382c4e8b06117e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:06:58-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
-        },
-        {
-          "sha": "4445f6b7dadf2970b3d4614603a80bb4af7b026d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:50:14-07:00",
-          "message": "fix(motion): follow native polygon vertices on subsequent impacts\n"
-        },
-        {
-          "sha": "ffbdc81764c3a7aa83ec278ef7d52bf051a0161f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:44:48-07:00",
-          "message": "fix(motion): keep the owed impact split in an owned output\n"
-        },
-        {
-          "sha": "12c4cfe59d3c7c6d31c623e32fa0544704df93e1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:41:02-07:00",
-          "message": "fix(motion): retain the admitted frame through impact binding\n"
-        },
-        {
-          "sha": "a9f22814a9e50e12de9d2352de6fecec6e498836",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:35:34-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         }
       ]
     },
