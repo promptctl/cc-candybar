@@ -671,6 +671,21 @@ export function measuredBoard(
     return true;
   }
 
+  function hasWaitingRoutes() {
+    return foundry.read().carriers.some((carrier) => carrier.status === "waiting");
+  }
+
+  function replaceFoundry() {
+    for (const pointer of foundryGrips.keys()) foundry.pointerCancel("overview", pointer);
+    foundry.dispose();
+    submitted.clear();
+    foundry = openFoundry();
+    foundryGrips.clear();
+    displayed = undefined;
+    previous = "";
+    revision++;
+  }
+
   return {
     width: SURFACE_WIDTH,
     height: SURFACE_HEIGHT,
@@ -714,6 +729,13 @@ export function measuredBoard(
     },
     foundryState() {
       return foundry.read();
+    },
+    hasWaitingRoutes,
+    replenish() {
+      live();
+      if (hasWaitingRoutes()) return false;
+      replaceFoundry();
+      return true;
     },
     foundryInput(kind: "press" | "release" | "move" | "key", x: number, y: number, pointer = 1): InputOutcome {
       live();
@@ -882,16 +904,12 @@ export function measuredBoard(
       live();
       if (!dispatchCarrier()) {
         // A new departure board begins after all carriers have left the tray.
-        foundry.dispose();
-        submitted.clear();
-        foundry = openFoundry();
-        foundryGrips.clear();
+        replaceFoundry();
         check(dispatchCarrier(), "new Foundry board dispatch");
-        displayed = undefined;
-        previous = "";
       }
       setActive(true);
       revision++;
+      return world.time.tick.value + 1;
     },
     interrupt() {
       // [LAW:dataflow-not-control-flow] Interrupt the live carrier through an
@@ -1118,7 +1136,10 @@ export function verifyMeasuredBoard(fork: RapierFork) {
   check(!board.complete(outstanding.scene), "retired output cannot restore hits");
   check(!board.foundryInput("press", selected.x, selected.y).accepted, "retired overview rejects pointer");
   board.resize();
-  board.dispatch();
+  const beforeScheduled = board.advance(0).tick;
+  const scheduledTick = board.dispatch();
+  check(scheduledTick === beforeScheduled + 1 && board.advance(10).tick >= scheduledTick,
+    "scheduled dispatch identifies its next physical tick");
   const lifecycle = board.work();
   check(lifecycle.foundrySteps > 0 && lifecycle.foundryDispatches > 0 &&
     lifecycle.foundryRefits > 0 && lifecycle.foundryResizes > 0 &&
@@ -1168,6 +1189,19 @@ export function verifyMeasuredBoard(fork: RapierFork) {
   const released = interrupted.foundryInput("release", secondRoute.x, secondRoute.y, 7);
   check(released.accepted && released.external && released.routeId === secondRoute.id &&
     effects.length === 1 && effects[0] === secondRoute.id, "reused pointer dispatches only its own route");
+  const next = interrupted.foundryState().selectedRouteId;
+  check(!interrupted.foundryInput("press", secondRoute.x, secondRoute.y, 7).accepted &&
+    interrupted.foundryState().selectedRouteId === next, "retired displayed tag cannot steal focus");
+  const keyboard = interrupted.foundryInput("key", 0, 0);
+  check(keyboard.accepted && keyboard.routeId === next && effects.at(-1) === next,
+    "keyboard dispatch follows the live selected route");
+  for (let i = 0; i < choices.routes.length && interrupted.hasWaitingRoutes(); i++)
+    check(interrupted.foundryInput("key", 0, 0).accepted, "remaining route dispatch");
+  check(!interrupted.hasWaitingRoutes() && interrupted.replenish(), "exhausted board replenishes");
+  check(!interrupted.replenish(), "a live board cannot be discarded");
+  const fresh = interrupted.draw(0);
+  interrupted.complete(fresh.scene);
+  check(interrupted.targets()?.routes.length === choices.routes.length, "new board has its full set of routes");
   interrupted.dispose();
   a.dispose(); b.dispose(); board.dispose();
   let threw = false;

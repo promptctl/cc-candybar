@@ -347,7 +347,7 @@ function metadata(
   };
 }
 
-export function reduceCapture(events, config, missing) {
+export function reduceCapture(events, config, missing, attributedMemory = false) {
   const info = events.find((e) => e.kind === "captureStarted");
   const result = analyze(events, config);
   const extra = [...missing];
@@ -370,7 +370,7 @@ export function reduceCapture(events, config, missing) {
     extra.push("host shutdown not observed");
   if (!events.some((e) => e.kind === "locator"))
     extra.push("first-picture locator not observed");
-  if (events.some((e) => e.kind === "processMemory" && !e.gpuAttributed))
+  if (!attributedMemory && events.some((e) => e.kind === "processMemory" && !e.gpuAttributed))
     extra.push("attributed GPU and shared WebKit memory");
   return finalizeVerdict(result, extra, { invalidateCalibration });
 }

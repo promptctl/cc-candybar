@@ -1417,8 +1417,11 @@ export function createFoundryBoard(
         lastActivation = res?.kind;
         return { kind: "rear-bay" as const, routeId: undefined, activation: res };
       }
+      // [LAW:single-enforcer] The displayed face can outlive its live action.
+      // A retired tag cannot take selection while keyboard focus stays elsewhere.
+      if (carrier.status !== "waiting" || !host.focus(carrier.actionRef))
+        return { kind: "blocked" as const, routeId: undefined };
       selectedRouteId = carrier.spec.id;
-      host.focus(carrier.actionRef);
       const matStripe = materialStripe();
       pickedMark = Object.freeze({
         routeId: carrier.spec.id,

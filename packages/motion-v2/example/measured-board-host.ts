@@ -57,6 +57,8 @@ export async function startMeasuredBoardHost(): Promise<void> {
     removedAt = -1,
     dispatched = -1,
     finishing = false;
+  let exhausted = false, exhaustedScene = -1, refillReady = false;
+  let scheduledDepartureTick: number | undefined;
   let targetSignature = "";
   let keyboardSurface: "foundry" | "workload" = "foundry";
   // [LAW:no-ambient-temporal-coupling] A captured pointer keeps the surface
@@ -239,7 +241,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
       submitMs,
     );
     pendingResponses = [];
-    return { scene: picture.scene, submitMs };
+    return { scene: picture.scene, tick: picture.tick, submitMs };
   }
 
   function frame() {
@@ -272,6 +274,17 @@ export async function startMeasuredBoardHost(): Promise<void> {
       lastAge = 0;
       log("active", { name: "board", end: activeStart + duration }, activeStart);
       void flush().catch(console.error);
+    }
+
+    // [LAW:no-ambient-temporal-coupling] Keep the last departure alive until
+    // its physical response has been displayed, then open the next board.
+    if (refillReady) {
+      cancelPointers("foundry");
+      if (board.replenish()) log("replenish");
+      exhausted = false;
+      exhaustedScene = -1;
+      refillReady = false;
+      scheduledDepartureTick = undefined;
     }
 
     const age = host - activeStart;
@@ -318,12 +331,17 @@ export async function startMeasuredBoardHost(): Promise<void> {
       log("interrupt", { phase }, host);
     }
     const cycle = age - phase * period;
-    if (cycle >= 100 && dispatched !== phase) {
+    // A scheduled dispatch must not replace an exhausted world while its
+    // final command is still waiting for a physical display.
+    if (cycle >= 100 && dispatched !== phase && !exhausted) {
       dispatched = phase;
       cancelPointers();
-      board.dispatch();
+      scheduledDepartureTick = board.dispatch();
       board.reopen();
       board.resize();
+      exhausted = !board.hasWaitingRoutes();
+      exhaustedScene = -1;
+      refillReady = false;
       log("dispatch", { phase }, host);
     }
     if (!secondary && removedAt >= 0 && host - removedAt > 1000) {
@@ -335,6 +353,10 @@ export async function startMeasuredBoardHost(): Promise<void> {
 
     const sampleMs = Math.max(0, step.simulationMs - 10);
     const shown = submitPicture(sampleMs, host);
+    if (exhausted && exhaustedScene < 0 && shown &&
+        (scheduledDepartureTick === undefined || shown.tick >= scheduledDepartureTick) &&
+        !awaitingEligible.length && !awaitingPhysicalDisplay.length)
+      exhaustedScene = shown.scene;
     // Remove the secondary readout while a submitted scene is actively in
     // flight, before WindowServer presents it.
     if (shown && secondary && !viewRemovedOnce && shown.scene > firstScene) {
@@ -425,6 +447,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
       .then((s) => {
         const n = Number(s);
         if (board && n > 0) {
+          if (exhaustedScene > 0 && n >= exhaustedScene) refillReady = true;
           if (board.complete(n)) {
             const targets = board.targets();
             if (targets) {
@@ -487,6 +510,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
         awaitingEligible.push({ input: id, targetTick: outcome.physicalTick });
       }
       if (outcome.external) {
+        if (surface === "foundry" && !board.hasWaitingRoutes()) exhausted = true;
         const effect = effects.find((e) => e.routeId === outcome.routeId);
         if (effect) completeEffect(id, effect);
         else log("externalFailure", { input: id, reason: "dispatch emitted no matching effect" });
@@ -504,8 +528,8 @@ export async function startMeasuredBoardHost(): Promise<void> {
     if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
   }
 
-  function cancelPointers() {
-    for (const pointer of captured.keys()) cancelPointer(pointer);
+  function cancelPointers(surface?: Surface) {
+    for (const [pointer, owner] of captured) if (!surface || owner === surface) cancelPointer(pointer);
   }
 
   function coords(e: MouseEvent) {
@@ -598,8 +622,14 @@ export async function startMeasuredBoardHost(): Promise<void> {
       const request = await fetch("/aim", { signal: aimLifetime.signal });
       if (!request.ok) throw Error("aim request refused");
       const { id } = await request.json();
+      let targets = board?.targets();
+      const deadline = performance.now() + 750;
+      while (board && !targets?.routes.length && performance.now() < deadline && !aimLifetime.signal.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, 16));
+        targets = board?.targets();
+      }
       const reply = await fetch("/aim", {
-        method: "POST", body: JSON.stringify({ id, targets: board?.targets() ?? null }),
+        method: "POST", body: JSON.stringify({ id, targets: targets ?? null }),
         signal: aimLifetime.signal,
       });
       if (!reply.ok) throw Error("aim reply refused");
