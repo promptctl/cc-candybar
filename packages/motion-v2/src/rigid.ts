@@ -1078,8 +1078,15 @@ function played(
           return configuration;
         }
         // A native end edit is replayed after the solved snapshot.
-        if (rest.value > 0) evolving = receiveAtMeeting(program, evolving);
-        else finishReception = receiveAtMeeting;
+        if (rest.value > 0) {
+          // [LAW:one-source-of-truth] The first substep may have armed
+          // contacts. Retire the departing body's onsets with that state.
+          evolving = receiveAtMeeting(program, {
+            ...evolving,
+            pendingContacts,
+          });
+          pendingContacts = evolving.pendingContacts;
+        } else finishReception = receiveAtMeeting;
       } else
         reception = accepted({
           kind: "miss",
