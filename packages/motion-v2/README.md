@@ -27,6 +27,26 @@ same horizontal measurement.
 After a quarter second the moving body reaches x = 0.75 and the fixed body
 stays at zero.
 
+## Public interactive demos
+
+Public CandyMotion showcases on [GitHub Pages](https://promptctl.github.io/cc-candybar/main/studies.html)
+follow the **Demo Standard** in [Public delivery](../../design-docs/motion-v2/EVOLUTION.md#public-delivery),
+modeled after [`threejsdemos.com/demos/rendering/ies`](https://threejsdemos.com/demos/rendering/ies)
+and [`threejsdemos.com/#basics`](https://threejsdemos.com/#basics):
+
+- Build **real, standalone, visually compelling interactive DEMOS** — not
+  legacy "study" pages, replay comparison viewers, tranche dashboards, or
+  separate demo hubs.
+- Pair one focused, art-directed interactive stage (preserving cohesive
+  typography, lighting, colour polish, and useful site styles — never bare
+  wireframes) with direct canvas manipulation, compact floating parameter
+  controls, and below-the-fold **How it works** notes plus copyable public-API
+  code using only `@promptctl/candymotion` (and optional
+  `@promptctl/candymotion/rapier`).
+- Name demos for what the visitor plays with, never by internal tranche numbers
+  or ticket IDs. Keep fault injection, replay comparisons, work counters, and
+  conformance checks strictly inside separate test suites.
+
 ## Describe a sheet and its hinge
 
 A symbol in the `id` field identifies a subject within a description. Authors choose their own data
@@ -1726,8 +1746,9 @@ without interrupting the live simulation. See `example/rapier-loss.ts`.
 
 ### Watch a supported box
 
-Open the [public studies and demos](https://promptctl.github.io/cc-candybar/main/studies.html)
-for the live examples and recorded comparisons from each CandyMotion tranche.
+Open the [public demos and historical studies](https://promptctl.github.io/cc-candybar/main/studies.html)
+for standalone interactive CandyMotion demos alongside archived early tranche
+studies.
 
 From the repository root run `npm --prefix packages/motion-v2 run demo`,
 then open [the local example](http://127.0.0.1:4173/). The checkout

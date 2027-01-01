@@ -61,6 +61,20 @@ Authors use `@promptctl/candymotion` directly. The existing package keeps its na
 
 Run `npm run check:motion` from the repository root to check the specification, workflows and package boundary and exercise the [public example](../../packages/motion-v2/README.md) in a clean installation. The repository typecheck also checks both dependency directions.
 
+## Public demos (Demo Standard)
+
+Every new public CandyMotion deliverable on GitHub Pages is a **standalone, interactive DEMO** — **NOT** the deprecated "study" format (replay comparison viewers, tranche dashboards, diagnostic/counter sidebars, or test harnesses dressed up as web pages). There is no need to build a separate demo hub; make real DEMOS.
+
+Model every public demo after [`threejsdemos.com/demos/rendering/ies`](https://threejsdemos.com/demos/rendering/ies) and [`threejsdemos.com/#basics`](https://threejsdemos.com/#basics):
+
+- **One focused, visually compelling scene**: A dark-stage or intentionally art-directed interactive canvas demonstrating one concrete capability or physical/rendering phenomenon, with rich lighting, depth, crisp motion, direct canvas manipulation, and compact floating parameter controls.
+- **High visual craft — keep useful styles**: Preserve and refine cohesive editorial typography, thoughtful colour palettes, clean spacing, and crisp interactive surfaces. Never discard useful styles or ship bare wireframe boxes.
+- **Clean standalone page anatomy**: Title + 1-line summary + key topics at the top, a dominant responsive stage canvas with compact tweakable controls, and below the fold: concise **How it works** prose + copyable public-API JavaScript code.
+- **Strictly public library**: Built exclusively with the installed public `@promptctl/candymotion` (and optional `@promptctl/candymotion/rapier`) exports — zero private imports and zero `@promptctl/motion`.
+- **Visitor-first framing**: Named by what the visitor can play with — never by internal tranche numbers or ticket IDs. Fault injection, replay comparisons, work counters, and conformance harnesses stay strictly in separate engineering test suites.
+
+See [Public delivery](EVOLUTION.md#public-delivery) for the full Demo Standard, Demo vs. Study checklist, and production verification rules. Earlier tranche pages under `studies/` reflect the historical study format and should not be repeated for new public deliverables.
+
 ## Order of work
 
 Apply `motion-v2` and exactly one workflow label to each ticket. Use `motion-spec` for specification work and `motion-build` for implementation. Run the [lit-workflow skill](../../.agents/skills/lit-workflow/SKILL.md) at each phase.
