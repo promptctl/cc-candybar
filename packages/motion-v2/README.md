@@ -2261,6 +2261,20 @@ child lives. The children inherit the solved parent's motion at their own
 centres. `example/rapier-impact-motion.ts` checks the handoff against an
 intact moving peer and tests opening and closure at every rotated seam.
 
+Use `breakOnImpact(world, state, port, id, region, rating)` to install a
+response for a live plate. The rating is an impulse in `N s`. A new solved
+normal reaction strictly above it selects a fracture for the next interval.
+The collision has already changed the body's motion, so the break adds no
+second impulse. An optional `FractureLayout` controls the cut.
+
+The result contains a `plan` query and a `withdraw(draft)` operation. Read
+the plan with `world.evaluate(response.plan)` to find the issued split and
+its child keys, including after a host call has crossed the break. A pin
+on the new seam can follow that split before retrying a refused interval.
+Withdraw the response to retire its private work and pending plan.
+`example/rapier-impact-response.ts` exercises the automatic and commanded
+breaks, both refusal boundaries, pin selection and withdrawal.
+
 Pins follow a unique surviving piece automatically. For a pin on a fresh
 seam, select its destination with a `follow` edit before accepting the break.
 `example/rapier-impact-joints.ts` checks two departing panels, a rejected

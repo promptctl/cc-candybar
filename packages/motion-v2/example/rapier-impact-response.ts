@@ -104,6 +104,7 @@ function choosePin(
   s: ReturnType<typeof scene>,
   split: Separation<typeof stock>,
   point: Point<typeof stock>,
+  side: 0 | 1 = 0,
 ) {
   const pose = s.read().get(s.id)!;
   const worldPoint = plateFrame(region, 1).world(point, pose);
@@ -131,10 +132,10 @@ function choosePin(
     }),
   );
   const pin = s.read().connection(catchKey)!;
-  const part = [...split.division.parts].sort(
+  const parts = [...split.division.parts].sort(
     (a, b) => centroid(a.region).x - centroid(b.region).x,
-  )[0]!;
-  return { pin, part };
+  );
+  return { pin, part: parts[side]!, other: parts[side === 0 ? 1 : 0]! };
 }
 
 function poses(s: ReturnType<typeof scene>, split: Separation<typeof stock>) {
@@ -152,6 +153,8 @@ function run(
   mode: "automatic" | "command",
   veto?: "hit" | "break",
   pin = false,
+  side: 0 | 1 = 0,
+  rechoose = false,
 ) {
   const s = scene(mode === "automatic");
   const { world, state, read, id, response } = s;
@@ -193,7 +196,9 @@ function run(
   }
   assert.ok(point && split, "a real hit must select a split");
   const joint =
-    pin && veto !== "break" ? choosePin(s, split, point) : undefined;
+    pin && (veto !== "break" || rechoose)
+      ? choosePin(s, split, point, rechoose ? 0 : side)
+      : undefined;
   if (joint)
     result(
       world.set(state, {
@@ -219,20 +224,22 @@ function run(
     blocked = false;
   } else result(step);
   if (pin && veto === "break") {
-    const retryJoint = choosePin(s, split, point);
-    const ambiguous = world.time.elapse(elapsed(0));
-    assert.equal(
-      ambiguous.accepted,
-      false,
-      "a pin on the new seam needs a choice",
-    );
-    assert.ok(read().get(id));
+    const retryJoint = joint ?? choosePin(s, split, point, side);
+    if (!rechoose) {
+      const ambiguous = world.time.elapse(elapsed(0));
+      assert.equal(
+        ambiguous.accepted,
+        false,
+        "a pin on the new seam needs a choice",
+      );
+      assert.ok(read().get(id));
+    }
     result(
       world.set(state, {
         kind: "follow",
         id: retryJoint.pin.id,
         split,
-        part: retryJoint.part.id,
+        part: rechoose ? retryJoint.other.id : retryJoint.part.id,
         at: point,
       }),
     );
@@ -254,6 +261,9 @@ assert.deepEqual(run("automatic", "break"), clean);
 const pinned = run("automatic", "break", true);
 assert.deepEqual(run("automatic", undefined, true), pinned);
 assert.deepEqual(run("command", undefined, true), pinned);
+const changedPin = run("automatic", "break", true, 1, true);
+assert.deepEqual(run("automatic", undefined, true, 1), changedPin);
+assert.deepEqual(run("command", undefined, true, 1), changedPin);
 
 // Withdrawing the response also retires its private pending plan, including
 // after a hit has been accepted but before the break is due.
