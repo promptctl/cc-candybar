@@ -1449,12 +1449,18 @@ async function measure(): Promise<string> {
     state: "ready",
     reason: "on screen",
   } as const;
+  // WindowServer can initially report the covered panel as occluded
+  // while AppKit is ordering it in, before it becomes exposed.
+  await fresh.update({ ...source, kind: "panelExposure", exposed: false });
   await fresh.update(ready);
   if (targets)
     throw Error("Startup spent display time before the first visible paint");
   if (assembly() !== prepared)
     throw Error("Replaced the prepared startup image");
+  await fresh.update({ ...source, kind: "panelExposure", exposed: true });
   if (warnings.length) throw Error(warnings.join(" "));
+  await until("startup resumes on exposure", () => targets > 0 || !assembly());
+  if (!targets) throw Error("The first exposure discarded the prepared entrance");
   let built = false;
   await until("startup settles", () => {
     const layer = assembly();
@@ -1473,8 +1479,28 @@ async function measure(): Promise<string> {
   if (startup.reads < 2) throw Error("Startup revealed an expired reading");
   await fresh.update(ready);
   if (assembly()) throw Error("A second presentation replayed startup");
-  child.cancelAnimationFrame(turn);
   fresh.dispose();
+
+  // The window can accept an ordinary frame before the renderer delivers
+  // its startup. Receiving the initial menu state must not spend that offer.
+  startupSeed = undefined;
+  const delayed = page.attach(child, source, tell, () => ++sequence, 0);
+  await delayed.ready();
+  await delayed.update(ready);
+  if (assembly()) throw Error("Startup played before the renderer offered it");
+  const beforeOffer = targets;
+  startupSeed = 56;
+  changed(SESSION);
+  await until("startup offered after the first ordinary frame", () => {
+    return assembly() !== null && targets > beforeOffer;
+  });
+  await until("late startup settles", () => !assembly());
+  changed(SESSION);
+  await nextFrame();
+  if (assembly()) throw Error("A repeated startup offer replayed the animation");
+  delayed.dispose();
+
+  child.cancelAnimationFrame(turn);
   return JSON.stringify({
     initial,
     warnings,

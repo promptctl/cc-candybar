@@ -711,7 +711,7 @@ export function controls(
       const resume = world.suspend();
       // The current transition can leave its last image in place. The
       // next accepted fit replaces it when the panel can draw again.
-      transitionView?.finish();
+      transitionView?.suspend();
       return () => {
         suspended = false;
         resume();
