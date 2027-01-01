@@ -641,7 +641,9 @@ export function additions<W extends symbol>(
           ),
       );
     },
-    admit,
+    admit(allocate) {
+      return admit(allocate);
+    },
     [admitStamped]: admit,
     slot<T>(description: Description<T>, ...policy: Retention<T>) {
       return initial(pending.slot<T>(), description, policy);
