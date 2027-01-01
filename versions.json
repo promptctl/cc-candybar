@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
-      "timestamp": "2027-01-01T14:11:01.677Z",
-      "commits": [
-        {
-          "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T07:06:02-07:00",
-          "message": "fix(motion-v2): restore the playground canvas and measure all artwork colors (#1465)\n\n* Measure all visible color channels in Foundry captures\n\n* Document native artwork color controls\n\n* Record second Foundry capture consistency pass\n\n* Check the second cropped artwork row\n\n* fix(motion): restore the public playground canvas\n\n* Keep canvas shortcuts inactive while the playground is lost\n\n* Wait for installed browser checks to report their result\n\n* Repaint the held playground scene and check the first resumed frame"
-        }
-      ]
-    },
-    {
       "version": "pr-1468",
       "ref": "refs/pull/1468/merge",
-      "sha": "8dbc82792e4f3272fbe335cfa868041831cbb8b8",
-      "timestamp": "2027-01-01T14:07:09.639Z",
+      "sha": "f30d9ddaab7e2232a0b052b7ac1bda80a5a7795d",
+      "timestamp": "2027-01-01T14:11:53.273Z",
       "commits": [
         {
-          "sha": "8dbc82792e4f3272fbe335cfa868041831cbb8b8",
+          "sha": "f30d9ddaab7e2232a0b052b7ac1bda80a5a7795d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T14:02:54Z",
-          "message": "Merge 55904b78f8943746ba3de0014f9fbcec89b85866 into c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f\n"
+          "timestamp": "2027-01-01T14:07:18Z",
+          "message": "Merge 13bd44bcd30f4b953f0e147bb67884ee35c52131 into ab51e64fe53d0df88e2e704e4561d1ace607a4ee\n"
+        },
+        {
+          "sha": "13bd44bcd30f4b953f0e147bb67884ee35c52131",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:06:58-07:00",
+          "message": "Validate and capture mounted body motion at admission\n"
         },
         {
           "sha": "55904b78f8943746ba3de0014f9fbcec89b85866",
@@ -616,6 +608,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
+      "timestamp": "2027-01-01T14:11:01.677Z",
+      "commits": [
+        {
+          "sha": "ab51e64fe53d0df88e2e704e4561d1ace607a4ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:06:02-07:00",
+          "message": "fix(motion-v2): restore the playground canvas and measure all artwork colors (#1465)\n\n* Measure all visible color channels in Foundry captures\n\n* Document native artwork color controls\n\n* Record second Foundry capture consistency pass\n\n* Check the second cropped artwork row\n\n* fix(motion): restore the public playground canvas\n\n* Keep canvas shortcuts inactive while the playground is lost\n\n* Wait for installed browser checks to report their result\n\n* Repaint the held playground scene and check the first resumed frame"
         }
       ]
     },
