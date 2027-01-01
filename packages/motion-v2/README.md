@@ -2771,6 +2771,43 @@ Jie for 界. The original single-glyph fixture `example/fonts/signal-jie.woff2`
 embeds the project’s MIT license. At 12 px its advance is 13 px in a 16 px
 allocation. Retained ink still identifies the wide action after both faces retire.
 
+### Repaint the changed part of a flat board
+
+Use one `rasterSurface` per view. Each `RasterUpload` copies a byte plane
+and its integer local bounds. A `retained` cache can own those uploads by
+source and revision. Include every paint input in that revision. Call
+`keep` with the remaining keys and release each departed upload with
+`dispose`. Releases run synchronously. If one release fails, the cache
+finishes the other releases and reports the failure. Revising a handle
+in place requires its entry to survive the update. A picture can still
+be displayed after its uploads retire.
+
+Supply layers to `rasterPicture` in back-to-front order. The upload and
+its ordered target regions share a destination. The integer clip uses
+backing coordinates and excludes the right and bottom edges. Targets
+describe continuous hit geometry across the clip, so two points inside
+the same sampled pixel can hit different controls. A space or blocker
+may have a target and an empty upload. A decorative layer needs no targets.
+`over` blends opacity bytes. `replace nonzero` stamps sampled ink.
+
+Pass `surface.read()` as the optional last argument to compare with
+the displayed picture. `damage` encloses the old and new areas of changed
+layers. `batches` counts actual blits there, including overlapping layers.
+A changed image copies its previous backing plane once (`copiedBytes`).
+Each call to `pixels()` returns its own copy for the caller. An action-only
+change can reuse the entire image while carrying new targets.
+
+Keep the ticket from `surface.submit(picture)`. The host calls
+`complete(ticket)` on actual display or `discard(ticket)` if it abandons
+that submission. Both flat and perspective surfaces use this convention.
+`pick` uses the completed picture's desktop origin, scale and clip.
+`invalidate()` retires the displayed and pending frames together.
+
+See `example/retained-board.ts` for two independently scheduled views,
+a wrapping edit, same-colour scrolling and separate per-view counts.
+`example/raster-input.ts` changes the hit rules of a keyboard overlay
+without repainting and tests translucency over a changed ground.
+
 ### Publish a completed refit
 
 For changing layouts, give each layout its own `liveRefit<Ink>()`. Call
@@ -2817,3 +2854,55 @@ if (counter.accepted) {
 
 See `example/action-life.ts` for retirement, key reuse, accessible activation
 and an external failure after acceptance.
+
+### Pick a command from a completed picture
+
+Use `displayCommand` for a command without an argument or `displayAction` to
+retain an argument with the displayed command. Put that value in the hit rule
+of a picture. Submit the picture before drawing and complete its submission
+when the host displays it. Resolve the incoming desktop point in logical
+pixels with `pictureSurface.pick`. The picked action retains the command
+admission and checks the current handler when delivered. Retiring the surface
+or command prevents an earlier press from firing.
+
+An argument contract must produce a detached copy or immutable value, including
+when called with an already captured argument. Use a new action admission for
+a different contract. See `example/displayed-input.ts` for the same held action
+through redraw, a changed handler, and surface loss.
+
+### Recover output after display loss
+
+Share a `displayDevice` across the surfaces that use the same backend.
+Concurrent `open` calls share acquisition. Each backend factory registers
+its resources with `defer` as it acquires them. Both callers receive the
+original cause if device acquisition fails. A surface failure ends its own
+output. Device loss ends every output from that acquisition. Report either
+loss through the corresponding factory's `lose`.
+
+Give `open` a fresh tracker factory such as `() => pictureSurface(view)`.
+Call `present` to prepare a captured picture and supply its native
+submission. The backend calls `report.displayed()` when the frame actually
+appears, or `report.discard()` when it will not appear. It returns
+`{ lastUse }` to hold resources through the last backend use. For a
+synchronous paint, call `report.displayed()` after the paint and return
+`{ lastUse: undefined }`.
+
+`read` and `pick` follow the actual display reports. `present` resolves
+after the backend's last use and the display outcome. Its boolean tells
+whether the frame ever held displayed authority. When a surface ends,
+its hits expire immediately and pending frames lose their display
+authority. Reopen a surface and sample the current accepted reading for
+the new picture. Observe `ended` for the cause of a loss.
+
+Custom trackers receive an `active` predicate in `pick`. Use it when
+resolving the query and again when delivering any retained action.
+Device loss ends every affected surface before tracker cleanup begins.
+
+The installed test runs `example/display-recovery.ts` with one world and
+two independent worlds, both disposal orders, and a deterministic host
+clock for a delayed output handoff.
+
+The installed `example/retained-display-recovery.ts` composes the same
+device with both projected and retained raster output. A held raster press
+refuses during device-wide teardown while the old upload remains live
+through its final backend use.

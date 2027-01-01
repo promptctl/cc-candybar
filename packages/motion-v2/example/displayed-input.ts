@@ -306,11 +306,16 @@ faceAt(120, faceB.id);
 surface.complete(surface.submit(masked("block")));
 faceAt(100, faceB.id);
 check(pick(120).kind === "blocked", "explicit blocker");
+class Highlight {
+  get kind() {
+    return "pass" as const;
+  }
+}
 surface.complete(
   surface.submit(
     make([
       back,
-      { face: mask, plane: near, region: card, rule: { kind: "pass" } },
+      { face: mask, plane: near, region: card, rule: new Highlight() },
     ]),
   ),
 );
@@ -344,6 +349,203 @@ check(
     afterRestore.action.activate(world, effect).kind === "completed",
   "restored surface accepts new hits",
 );
+const changedView = make([layer(faceB, flat, b, 19)]);
+const interrupted = surface.pick({
+  get x() {
+    surface.invalidate();
+    surface.complete(surface.submit(changedView));
+    return 100;
+  },
+  y: 60,
+});
+check(interrupted.kind === "miss", "mapping invalidated during input");
+faceAt(100, faceB.id);
+const interruptedWithSamePicture = surface.pick(
+  new Proxy(
+    { x: 100, y: 60 },
+    {
+      has(_desktop, property) {
+        if (property === "frame") {
+          surface.invalidate();
+          surface.complete(surface.submit(changedView));
+        }
+        return false;
+      },
+    },
+  ),
+);
+check(
+  interruptedWithSamePicture.kind === "miss",
+  "a new surface generation can display the same picture",
+);
+faceAt(100, faceB.id);
+check(
+  // @ts-expect-error A backing or material point is not a desktop press.
+  surface.pick({ frame, x: 100, y: 60 }).kind === "miss",
+  "a point from another frame cannot select displayed ink",
+);
+
+const issued = shown(restored, 11);
+const retargeted = { kind: "surface" as const, action: issued };
+surface.complete(surface.submit(make([{ ...back, rule: retargeted }])));
+retargeted.action = shown(b, 42);
+result(world.withdraw(restored));
+const retired = pick(100);
+const priorEffects = effects;
+check(
+  retired.kind === "surface" &&
+    retired.action?.activate(world, effect).kind === "refused" &&
+    effects === priorEffects,
+  "changing the source rule cannot redirect a held command",
+);
+let delegated = false;
+try {
+  const action = { ...issued };
+  // @ts-expect-error A copied callback cannot issue a displayed admission.
+  make([{ ...back, rule: { kind: "surface", action } }]);
+} catch {
+  delegated = true;
+}
+check(delegated, "reject delegated callbacks at picture capture");
+
+const copying = argumentContract((a: { n: number }) => ({ n: a.n }));
+const baseCommand: ArgumentAction<typeof scope, { n: number }> = {
+  ...handler(0),
+  contract: copying,
+  edit(draft, arg) {
+    draft.set(value, arg.n);
+    arg.n++;
+  },
+};
+const alternate = result(
+  world.install({ id: Symbol(), initial: baseCommand }, (action) => action),
+);
+const mutableArgument = { n: 7 };
+const repeated = displayAction(world, alternate, mutableArgument)!;
+mutableArgument.n = 99;
+for (const expected of [7, 7]) {
+  check(
+    repeated.activate(world, effect).kind === "completed" &&
+      result(world.read(value)) === expected,
+    "each handler receives an independent copy of the stored argument",
+  );
+}
+const alternateContract = argumentContract((a: { n: number }) => ({ n: a.n }));
+result(world.set(alternate, { ...baseCommand, contract: alternateContract }));
+const beforeIncompatible = world.revision;
+check(
+  repeated.activate(world, effect).kind === "refused" &&
+    world.revision === beforeIncompatible,
+  "alternate storage cannot authorize a different argument contract",
+);
+check(
+  displayAction(world, alternate, { n: 42 })?.activate(world, effect).kind ===
+    "completed" && result(world.read(value)) === 42,
+  "a fresh picture can select the new handler and its contract",
+);
+
+// These callbacks run at different points in a real proposal. The action
+// must keep the same accepted input through the last preparation.
+for (const interruption of [
+  "available",
+  "effect",
+  "capture",
+  "prepare",
+  "view",
+  "peer",
+] as const) {
+  let interrupt: (() => void) | undefined;
+  function at(stage: "available" | "effect" | "capture" | "prepare") {
+    if (
+      stage === interruption ||
+      (stage === "capture" &&
+        (interruption === "view" || interruption === "peer"))
+    ) {
+      const before = interrupt;
+      interrupt = undefined;
+      before?.();
+    }
+  }
+  const destination = result(
+    world.install({ id: Symbol(), initial: { n: 0 } }, (sample) => {
+      at("prepare");
+      return { n: sample.n };
+    }),
+  );
+  const sibling = result(world.install({ id: Symbol(), initial: 0 }));
+  const command: ArgumentAction<typeof scope, number> = {
+    name: "Show",
+    contract: argumentContract((n) => {
+      at("capture");
+      return n;
+    }),
+    get available() {
+      at("available");
+      return true;
+    },
+    get effect() {
+      at("effect");
+      return "sent";
+    },
+    edit(draft, n) {
+      draft.set(value, n);
+      draft.set(destination, { n });
+    },
+  };
+  const target =
+    interruption === "available" || interruption === "effect"
+      ? result(world.install({ id: Symbol(), initial: command }, (v) => v))
+      : result(
+          world.edit(
+            (draft) => [installArgumentAction(draft, command)] as const,
+          ),
+        )[0];
+  const ink = make([
+    {
+      ...back,
+      rule: { kind: "surface", action: displayAction(world, target, 73) },
+    },
+  ]);
+  surface.complete(surface.submit(ink));
+  const press = pick(100);
+  check(
+    press.kind === "surface" && press.action,
+    "picked interruption control",
+  );
+  const oldValue = result(world.read(value));
+  const oldEffects = effects;
+  const revision = world.revision;
+  interrupt = () => {
+    if (interruption === "view") {
+      surface.invalidate();
+      check(
+        surface.complete(surface.submit(ink)),
+        "same picture in the next view generation",
+      );
+    } else if (interruption === "peer") result(world.set(sibling, 1));
+    else result(world.withdraw(target));
+  };
+  const outcome = press.action.activate(world, effect);
+  if (interruption === "peer") {
+    check(
+      outcome.kind === "completed" &&
+        world.revision === revision + 2 &&
+        effects === oldEffects + 1 &&
+        result(world.read(value)) === 73,
+      "an unrelated accepted edit does not interrupt the selected command",
+    );
+  } else {
+    check(
+      outcome.kind === (interruption === "view" ? "invalidated" : "refused") &&
+        world.revision === revision + (interruption === "view" ? 0 : 1) &&
+        effects === oldEffects &&
+        result(world.read(value)) === oldValue &&
+        result(world.read(destination)).n === 0,
+      "a retired command or view cannot publish its captured action",
+    );
+    if (interruption === "view") fire(100, 73);
+  }
+}
 surface.dispose();
 check(
   afterRestore.action.activate(world, effect).kind === "invalidated",

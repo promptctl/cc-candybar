@@ -236,7 +236,13 @@ export interface Additions<W extends symbol> {
   ): Local<Lifetime<W>>;
 }
 
+export const useReading = Symbol.for("@promptctl/candymotion/edit-reading");
+
 export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
+  [useReading](
+    reading: Reading<W, unknown>,
+    active?: () => boolean,
+  ): () => undefined;
   withdraw(target: Lifetime<W>): undefined;
   replace<T>(
     target: Lifetime<W>,

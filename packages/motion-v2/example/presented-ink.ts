@@ -1,3 +1,5 @@
+import "./raster-input.js";
+import "./retained-lifetime.js";
 import {
   fadeAt,
   createTimedWorld,
@@ -173,7 +175,28 @@ const reattached = presenter(schedule, (age: number) => {
 reattached.request(200);
 callbacks[5]!();
 reattached.dispose();
-surface.dispose();
+const prior = surface.read()!;
+const abandoned = surface.submit(prior);
+let refusedDuringSubmit = false;
+try {
+  surface.submit(
+    new Proxy(prior, {
+      get(target, key, receiver) {
+        if (key === "view") surface.dispose();
+        return Reflect.get(target, key, receiver);
+      },
+    }),
+  );
+} catch {
+  refusedDuringSubmit = true;
+}
+check(
+  refusedDuringSubmit &&
+    !surface.complete(abandoned) &&
+    !surface.read() &&
+    !pick(100 + slow.point.x * 2000),
+  "disposal during projected submission",
+);
 check(
   draws === 2 &&
     world.time.tick.value === tick &&
@@ -229,7 +252,9 @@ check(refused && retryDraws.join() === "2", "retry failed host schedule");
 retry.dispose();
 
 const discarded: number[] = [];
-const closing = retained<symbol, number, number>((n) => discarded.push(n));
+const closing = retained<symbol, number, number>((n) => {
+  discarded.push(n);
+});
 const closingKey = Symbol();
 closing.get(closingKey, 1, () => 1);
 let closed = false;
