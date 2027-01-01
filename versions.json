@@ -4,22 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "91e3d2fac390e930dfed34d4882ae5aacf78a4a7",
-      "timestamp": "2027-01-01T13:05:59.369Z",
+      "sha": "3917c10f123f1f48b306b53f7844c9cce588f0da",
+      "timestamp": "2027-01-01T13:14:37.454Z",
       "commits": [
         {
-          "sha": "91e3d2fac390e930dfed34d4882ae5aacf78a4a7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:01:26-07:00",
-          "message": "feat(motion): replace the departure board with a rigid body playground (#1466)\n\n* feat(motion): replace the departure board with a rigid body playground\n\n* refactor(motion): share the painted block outline with picking\n\n* refactor(motion): couple redraws to physics steps and isolate the demo launcher\n\n* fix(motion): account for elapsed time before playground input\n\n* fix(motion): aim a kick from the current simulation position"
-        },
-        {
-          "sha": "e22deb94e6a17fdd0aa692238ab0a5df1a4c054e",
+          "sha": "3917c10f123f1f48b306b53f7844c9cce588f0da",
           "author_name": "semantic-release-bot",
           "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T12:38:21Z",
-          "message": "chore(release): set `package.json` to 1.455.0\n\n## [1.455.0](https://github.com/promptctl/cc-candybar/compare/v1.454.0...v1.455.0) (2027-01-01)\n\n### Features\n\n* **motion-v2:** deliver integrated Signal Foundry tranche ([#1461](https://github.com/promptctl/cc-candybar/issues/1461)) ([2b1bdc9](https://github.com/promptctl/cc-candybar/commit/2b1bdc9d132f42fbb5f556ae6e49eeee8894f352))\n* **motion:** add steady grain streams ([#1463](https://github.com/promptctl/cc-candybar/issues/1463)) ([0ba5354](https://github.com/promptctl/cc-candybar/commit/0ba5354c5e87ceec1c138449b5b69daddea36816))\n\n### Bug Fixes\n\n* **motion-v2:** clarify selected routes on the Signal Foundry board ([#1464](https://github.com/promptctl/cc-candybar/issues/1464)) ([deeb1b1](https://github.com/promptctl/cc-candybar/commit/deeb1b108aeaf484bb1a18258e28dffe59fe0b84))\n"
+          "timestamp": "2027-01-01T13:10:07Z",
+          "message": "chore(release): set `package.json` to 1.456.0\n\n## [1.456.0](https://github.com/promptctl/cc-candybar/compare/v1.455.0...v1.456.0) (2027-01-01)\n\n### Features\n\n* **motion:** replace the departure board with a rigid body playground ([#1466](https://github.com/promptctl/cc-candybar/issues/1466)) ([91e3d2f](https://github.com/promptctl/cc-candybar/commit/91e3d2fac390e930dfed34d4882ae5aacf78a4a7))\n"
         }
       ]
     },
