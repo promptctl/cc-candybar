@@ -98,8 +98,8 @@ test("the playable board restores both real canvas outputs and keeps dispatch us
       bundle: true, format: "iife", platform: "browser", write: false,
     }).outputFiles[0].text;
     writeFileSync(join(dir, "app.js"), bundle);
-    copyFileSync(join(here, "view", "study.css"), join(dir, "study.css"));
-    const html = readFileSync(join(here, "view", "index.html"), "utf8")
+    copyFileSync(join(here, "fixture", "study.css"), join(dir, "study.css"));
+    const html = readFileSync(join(here, "fixture", "index.html"), "utf8")
       .replace("./app/study.css", "./study.css")
       .replace('<script type="module" src="./app/live-display.js"></script>', `
 <pre id="result">pending</pre>
