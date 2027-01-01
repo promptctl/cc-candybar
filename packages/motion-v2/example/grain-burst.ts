@@ -1,0 +1,179 @@
+import {
+  ballistic,
+  captureLaunch,
+  createTimedWorld,
+  emitter,
+  flightPopulation,
+  type Flight,
+  type Point,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) throw Error(message);
+}
+function close(actual: number | undefined, expected: number) {
+  check(
+    actual !== undefined && Math.abs(actual - expected) < 1e-12,
+    `expected ${expected}, got ${actual}`,
+  );
+}
+const at = (x: number, y: number): Point<"world"> => ({ frame: "world", x, y });
+const right = { frame: "world", xPerSecond: 2, yPerSecond: 0 } as const;
+const step = { unit: "simulation ms", value: 100 } as const;
+
+// A button needs only a point and count. A new flight uses the default fan.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const sparks = result(emitter(w));
+  result(w.time.advance(1)); // Settle the flight's installation.
+  check(
+    result(sparks.emit(at(3, 4), 0)) === undefined,
+    "empty burst has no handle",
+  );
+  check(w.time.wake === undefined, "empty burst must leave the world asleep");
+  check(!sparks.emit(at(3, 4), 0.5).accepted, "fractional count must fail");
+  result(sparks.emit(at(3, 4), 3));
+  result(w.time.advance(1));
+  const born = result(w.read(sparks.grains.state));
+  const first = born.member(0)!,
+    middle = born.member(1)!,
+    last = born.member(2)!;
+  check(first && middle && last && first !== last, "three independent lives");
+  close(born.get(first)?.x, 3);
+  close(born.velocity(first)?.xPerSecond, -1);
+  close(born.velocity(middle)?.yPerSecond, 2);
+  close(born.velocity(last)?.xPerSecond, 1);
+  result(w.time.advance(1));
+  close(result(w.read(sparks.grains.state)).get(middle)?.y, 4.15);
+  result(w.dispose());
+}
+
+// A measuring instrument can use an existing flight and a specified velocity.
+// Two identical requests stay distinct, and a later numbered launch reserves 2.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const gravity = ballistic({
+    frame: "world",
+    x: { unit: "m/s²", value: 0 },
+    y: { unit: "m/s²", value: -10 },
+  });
+  const grains = result(flightPopulation(w, Symbol(), gravity));
+  const spray = result(emitter(w, grains));
+  const read = () => result(w.read(grains.state));
+  result(
+    w.set(grains.state, {
+      kind: "emit",
+      grains: [{ number: 0, at: at(0, 0), velocity: right }],
+    }),
+  );
+  const resident = read().member(0)!;
+  const mark = { frame: "world" as const, x: 2, y: 1 };
+  result(spray.emit(mark, 3, right));
+  result(spray.emit(mark, 3, right));
+  const cancelled = result(spray.emit(mark, 2, right));
+  check(cancelled, "nonempty burst has a cancellation handle");
+  mark.x = 99; // The request owns the point captured at admission.
+  result(
+    w.edit((d) =>
+      d.submit(
+        grains.launches,
+        "numbered launch",
+        {
+          number: 2,
+          at: at(8, 8),
+          velocity: right,
+        },
+        captureLaunch,
+      ),
+    ),
+  );
+
+  let refused: symbol | undefined;
+  const guard = result(
+    w.connect(
+      [
+        {
+          role: "flight" as const,
+          accepts(frame: Flight) {
+            refused = frame.member(1);
+            return !refused;
+          },
+        },
+      ] as const,
+      { flight: grains.state },
+    ),
+  );
+  check(
+    !w.time.elapse({ unit: "host ms", value: 137 }).accepted,
+    "publication must be refused",
+  );
+  check(refused, "the guard saw a speculative life");
+  close(read().get(resident)?.x, 0);
+  result(w.withdraw(guard));
+  result(w.withdraw(cancelled)); // Cancel only this request after refusal.
+  const retry = w.time.elapse({ unit: "host ms", value: 0 });
+  result(retry);
+  check(
+    retry.accepted &&
+      retry.transfers.filter((t) => t.source === "Grain burst").length === 2,
+    "each live burst contributes once",
+  );
+  const born = read();
+  check(
+    born.member(1) !== refused && born.member(1),
+    "retry issues a fresh life",
+  );
+  for (const n of [1, 3, 4, 5, 6, 7]) {
+    const id = born.member(n);
+    check(id, `missing birth ${n}`);
+    close(born.get(id)?.x, 2);
+    close(born.get(id)?.y, 1);
+  }
+  check(!born.member(8), "cancelled burst must not arrive");
+  close(born.get(born.member(2)!)?.x, 8);
+  close(born.get(resident)?.x, 0.2);
+  close(born.get(resident)?.y, -0.05);
+  const travel = w.time.advance(1);
+  result(travel);
+  check(
+    travel.accepted &&
+      !travel.transfers.some((t) => t.source === "Grain burst"),
+    "accepted bursts must not repeat",
+  );
+  const later = read(),
+    first = born.member(1)!;
+  close(later.get(first)?.x, 2.2);
+  close(later.get(first)?.y, 0.95);
+  close(later.velocity(first)?.yPerSecond, -1);
+  close(later.get(resident)?.x, 0.4);
+  result(w.dispose());
+}
+
+// An existing flight retains its own law, even when it differs from the default.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const zero = { unit: "m/s²", value: 0 } as const;
+  const grains = result(
+    flightPopulation(
+      w,
+      Symbol(),
+      ballistic({ frame: "world", x: zero, y: zero }),
+    ),
+  );
+  const spray = result(emitter(w, grains));
+  result(spray.emit(at(1, 2), 1, right));
+  result(w.time.advance(1));
+  const id = result(w.read(grains.state)).member(0)!;
+  result(w.time.advance(1));
+  const frame = result(w.read(grains.state));
+  close(frame.get(id)?.x, 1.2);
+  close(frame.get(id)?.y, 2);
+  close(frame.velocity(id)?.yPerSecond, 0);
+  check(!spray.emit(at(Infinity, 0), 1).accepted, "nonfinite point must fail");
+  check(
+    !spray.emit(at(0, 0), 1, { ...right, xPerSecond: NaN }).accepted,
+    "nonfinite velocity must fail",
+  );
+  result(w.dispose());
+}
