@@ -105,15 +105,14 @@ export async function mount(scene: Instrument, all: Instrument[]) {
   }
   btn("undo").onclick = () => walk(undo, redo);
   btn("redo").onclick = () => walk(redo, undo);
-  function load(t: Take) {
+  function load(t: Take, focus = Object.keys(t.ramps)[0]) {
     commit(t);
-    const ramp = Object.keys(t.ramps)[0];
-    if (ramp) inspect.focus(ramp);
+    if (focus) inspect.focus(focus);
     clock.seek(0);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) clock.restart();
   }
   const markRecipe = startingPoints(scene, load);
-  const relay = motionShelf(all, scene, (curve) => load(mapped(scene, curve, take)), clock);
+  const relay = motionShelf(all, scene, (curve) => load(mapped(scene, curve, take), scene.motion.key), clock);
   const showMotion = relay.select;
   const tools = toolbox(scene, store, openCode, clock, showMotion);
   btn("roll").onclick = () => rollGroup(store, items);

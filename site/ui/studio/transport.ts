@@ -23,10 +23,11 @@ export function timeline(scene: Instrument, store: Binding, render: (time: numbe
     render(t);
   }
   let request: number | undefined;
+  const active = () => playing && !document.hidden && !document.querySelector("dialog[open]");
   function schedule() {
     if (request !== undefined) cancelAnimationFrame(request);
     last = performance.now();
-    request = playing && !document.hidden && !document.querySelector("dialog[open]")
+    request = active()
       ? requestAnimationFrame(frame) : undefined;
   }
   function run(on: boolean) {
@@ -93,7 +94,7 @@ export function timeline(scene: Instrument, store: Binding, render: (time: numbe
     request = undefined;
     const elapsed = Math.max(0, now - last);
     last = now;
-    if (playing && !document.hidden && !document.querySelector("dialog[open]")) {
+    if (active()) {
       const next = at + (elapsed / 1000) * Number(speed.value);
       if (next >= duration && loop.ariaPressed !== "true") seek(duration);
       else {
@@ -157,7 +158,6 @@ export function timeline(scene: Instrument, store: Binding, render: (time: numbe
     restart,
     seek,
     start() {
-      draw(0);
       run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     },
   };

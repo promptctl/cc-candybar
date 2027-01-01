@@ -15,6 +15,12 @@ export interface Take {
   actions: number[];
 }
 export const controls = (scene: Tracks) => scene.panels.flatMap((p) => p.controls);
+export function motionControl(scene: Tracks) {
+  const target = controls(scene).find(c => c.key === scene.motion.key);
+  if (target?.kind !== "range") throw Error(scene.title + " needs a continuous motion target.");
+  return target;
+}
+
 export function limits(c: Control) {
   return c.kind === "range"
     ? c

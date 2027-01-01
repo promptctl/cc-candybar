@@ -1,5 +1,5 @@
 import { btn, $, el, button, icon, fill } from "./ui";
-import { controls, roll } from "./settings";
+import { controls, motionControl, roll } from "./settings";
 import type { Instrument } from "./instrument";
 import type { Curve } from "./easing";
 import { row, toggleLock, type Binding } from "./controls";
@@ -70,7 +70,7 @@ export function toolbox(
     return sample;
   }
   const all = controls(scene);
-  const target = all.find((c) => c.key === scene.motion.key)!;
+  const target = motionControl(scene);
   const field = card(
     "01",
     "Value & curve",

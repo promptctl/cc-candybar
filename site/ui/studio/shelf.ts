@@ -5,7 +5,7 @@ import { rampAt, type Curve } from "./easing";
 import { destination, shatterTrack, withCurve } from "./links";
 import type { timeline } from "./transport";
 import type { Instrument } from "./instrument";
-import { initial, controls, player, mapped, type Take } from "./settings";
+import { initial, motionControl, player, mapped, type Take } from "./settings";
 import { formatUnit } from "./controls";
 import { $, el, button, icon, stage, paint, fill } from "./ui";
 
@@ -130,8 +130,7 @@ export function motionShelf(
     () => location.href = withCurve(shatter.file, chosen));
   const previews = scenes.map((scene) => {
     const { key, from, to } = scene.motion;
-    const c = controls(scene).find((c) => c.key === key);
-    if (c?.kind !== "range") throw Error("Choose a continuous input.");
+    const c = motionControl(scene);
     const { context, reading } = track(scene.title, scene.accent,
       c.label + " · " + from + " → " + to + formatUnit(c.unit), () => {
         if (current === scene) {
