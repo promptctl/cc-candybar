@@ -253,6 +253,7 @@ export interface Additions<W extends symbol> {
 }
 
 export const useReading = Symbol.for("@promptctl/candymotion/edit-reading");
+export const useReceiver = Symbol.for("@promptctl/candymotion/edit-receiver");
 export const useTime = Symbol.for("@promptctl/candymotion/edit-time");
 export const admitStamped = Symbol.for(
   "@promptctl/candymotion/stamped-admission",
@@ -269,6 +270,10 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
   [useReading](
     reading: Reading<W, unknown>,
     active?: () => boolean,
+  ): () => undefined;
+  [useReceiver](
+    reading: Reading<W, unknown>,
+    receiver: Lifetime<W>,
   ): () => undefined;
   withdraw(target: Lifetime<W>): undefined;
   replace<T>(

@@ -258,15 +258,30 @@ export function emitter<W extends symbol, P extends symbol>(
       flightLaunches = launches;
     control = {
       setLimit(value) {
-        const live = flightPair(world, flightState, flightLaunches);
-        if (!live.accepted) return live;
-        return setFlightLimit(world, flightState, producer, value);
+        return setFlightLimit(
+          world,
+          flightState,
+          flightLaunches,
+          producer,
+          value,
+        );
       },
       read() {
         const frame = world.read(flightState);
-        return frame.accepted
-          ? { ...frame, result: frame.result[flightReceipt]!(producer) }
-          : frame;
+        if (!frame.accepted) return frame;
+        const receipt = frame.result[flightReceipt]!(producer);
+        // A forwarding reader may publish after returning its snapshot. The
+        // ledger belongs to the live flight, so validate the sampled revision.
+        const current = world.read(flightState);
+        if (!current.accepted) return current;
+        if (current.revision !== frame.revision)
+          return {
+            accepted: false as const,
+            cause: "stale calculation" as const,
+            target: flightState,
+            revision: current.revision,
+          };
+        return { ...frame, result: receipt };
       },
     };
   }

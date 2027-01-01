@@ -27,6 +27,7 @@ import {
   type GrainAcceleration,
 } from "./grain-acceleration.js";
 import type { TimedEdit } from "./edit.js";
+import { useReceiver } from "./declaration.js";
 import {
   allocateBursts,
   captureBurst,
@@ -70,7 +71,7 @@ import {
 } from "./grain-life.js";
 import type { GrainSource } from "./grain-source.js";
 import type { Need } from "./needs.js";
-import { afterEditNeeds } from "./evolution.js";
+import { afterEditNeeds } from "./contribution.js";
 
 const flightDeadline = Symbol.for("@promptctl/candymotion/flight-deadline");
 export const flightReceipt = Symbol.for(
@@ -401,10 +402,12 @@ export function flightBursts<W extends symbol>(
 export function setFlightLimit<W extends symbol, P extends symbol>(
   world: Pick<ReturnType<typeof createTimedWorld<W>>, "edit">,
   state: Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+  launches: Receiving<W, Launch>,
   source: GrainSource,
   limit: number,
 ) {
   return world.edit((d) => {
+    d[useReceiver](state, launches);
     d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
       kind: "limit",
       source,
@@ -634,12 +637,14 @@ function installFlight<W extends symbol, P extends symbol>(
       };
     },
   };
-  const owner = d.receive([whole(state, () => true)], throughViews(incoming), {
+  const receiver = Object.assign(throughViews(incoming), {
+    [afterEditNeeds]: (frame: Flight<P>) => flightNeeds(frame),
+  });
+  const owner = d.receive([whole(state, () => true)], receiver, {
     initial: undefined,
     // The empty flight has no motion to integrate. Its inbox wakes it on
     // the first arrival, including a burst at an interval end.
     initialNeeds: [],
-    [afterEditNeeds]: ([frame]) => flightNeeds(frame),
     supports: (step) => step.value / 1000 > 0,
     evolve(prior, additions, interval) {
       const next = integrate(

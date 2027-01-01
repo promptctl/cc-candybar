@@ -180,8 +180,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         Calculation<W>,
         ReturnType<typeof prepareNeeds<W, Dependency<W>>>
       >();
+      const editedDue: Array<Due<W>> = [];
       for (const [reading, proposed] of prepared) {
         let changedOutput = false;
+        let solving = false;
         if (overrides || retiring.size)
           for (const { step: writer, output } of plan.writers.get(reading) ??
             []) {
@@ -213,10 +215,17 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 writer.inputs,
                 captureNeeds(requested, now ?? 0, check),
               );
-              workChanges.set(
-                writer,
-                prepareNeeds(writer.rule, needs, writer.owner, future),
+              const change = prepareNeeds(
+                writer.rule,
+                needs,
+                writer.owner,
+                future,
               );
+              workChanges.set(writer, change);
+              if (change.immediate && !retiring.has(writer.owner)) {
+                solving = true;
+                editedDue.push({ step: writer, reason: change.immediate });
+              }
             }
             if (
               differs(
@@ -244,6 +253,12 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         let compare = false;
         for (const { input, step } of uses) {
           if (retiring.has(step.owner) || !responds(step, input)) continue;
+          // The solve will publish the current value. Retain a comparison
+          // signal in case its independently replaceable demand is cancelled.
+          if (input.when === "current" && solving) {
+            compare = true;
+            continue;
+          }
           if (
             input.when === "current" &&
             (!overrides || changedOutput || existing || compare)
@@ -288,14 +303,19 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           if (earlier) previous.push([reading, earlier]);
         }
       }
+      // Direct edits replace demand before notifying readers. Include their
+      // immediate work in validation in the same order as publication.
+      if (editedDue.length) {
+        const notifications = due.splice(0);
+        for (const item of editedDue) due.push(item);
+        for (const item of notifications) due.push(item);
+      }
       return () => {
         for (const [step, change] of workChanges) {
           // A contribution or input still owns a real wake. Only the prior
           // calculation's obsolete appointment may be replaced here.
           replaceDemand(step);
           change.publish();
-          if (change.immediate && !retiring.has(step.owner))
-            schedule(step, change.immediate);
         }
         if (!overrides && overridden.size)
           for (const reading of prepared.keys()) overridden.delete(reading);

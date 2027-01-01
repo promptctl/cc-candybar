@@ -1,5 +1,6 @@
 import {
   inbox,
+  afterEditNeeds,
   sender,
   reduction,
   submitted,
@@ -16,7 +17,7 @@ import type { Receiver, SubmissionKey } from "./description.js";
 import { Portion, type Destination } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
-import { captureNeeds, resolveNeeds, type Demand } from "./needs.js";
+import { captureNeeds, resolveNeeds, type Demand, type Need } from "./needs.js";
 import {
   checkDeadline,
   source,
@@ -26,7 +27,6 @@ import {
 } from "./schedule.js";
 import { tickValue, type Interval, type Tick } from "./description.js";
 import {
-  afterEditNeeds,
   history,
   eventPayload,
   periodic,
@@ -482,9 +482,12 @@ export function additions<W extends symbol>(
         integration.length === 1 ? undefined : integration[0],
         integration[1] ?? receiver,
         (inputs, owner, outputs) => {
-          const definition =
-            integration.length === 1 ? integration[0] : integration[3];
-          const editedNeeds = resources.get(definition, afterEditNeeds);
+          const editedNeeds = resources.get(
+            receiver as typeof receiver & {
+              readonly [afterEditNeeds]?: (value: T[number]) => readonly Need[];
+            },
+            afterEditNeeds,
+          );
           if (editedNeeds && (outputs.length !== 1 || outputs[0]?.coverage))
             throw Error("edited work requires one whole output");
           const reduce = reduction(receiver);
@@ -513,7 +516,7 @@ export function additions<W extends symbol>(
             editedNeeds:
               editedNeeds &&
               ((value: unknown) =>
-                Reflect.apply(editedNeeds, definition, [[value]])),
+                Reflect.apply(editedNeeds, receiver, [value])),
           });
         },
       );

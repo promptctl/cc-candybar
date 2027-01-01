@@ -22,11 +22,6 @@ import {
 } from "./values.js";
 
 import { captureNeeds, type Need } from "./needs.js";
-// [LAW:locality-or-seam] Only a writer can opt into replacing its work when
-// its single whole output is edited directly.
-export const afterEditNeeds = Symbol.for(
-  "@promptctl/candymotion/after-edit-needs",
-);
 export function eventPayload(value: unknown): Scalar {
   if (!isScalar(value)) throw TypeError("expected a scalar occurrence");
   return value;
@@ -144,7 +139,6 @@ export type Evolution<
   readonly initial: S;
   /** Work needed before the first evaluation; omitted rules run on installation. */
   readonly initialNeeds?: ReadonlyArray<Need<K>>;
-  readonly [afterEditNeeds]?: (output: O) => ReadonlyArray<Need<K>>;
   readonly continuation?: "exact";
   readonly supports?: Operation<Step, boolean>;
   readonly evolve: (

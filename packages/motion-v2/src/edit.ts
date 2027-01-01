@@ -17,6 +17,7 @@ import { additions } from "./additions.js";
 import {
   admitStamped,
   useReading,
+  useReceiver,
   useTime,
   type Edit,
   type EvolutionEdit,
@@ -91,6 +92,22 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         }
         (inputChecks ??= []).push(check);
         return check;
+      },
+      [useReceiver](target, receiver) {
+        guard();
+        const owner = receivingOwner(receiver);
+        function paired() {
+          const step = graph.installed.steps.get(owner);
+          return (
+            !!members.get(owner) &&
+            !!step &&
+            "receiving" in step.rule &&
+            !!step.rule.receiving &&
+            step.outputs.some((output) => output.reading === target)
+          );
+        }
+        if (!paired()) throw new Refusal(receiver, Error("receiver retired"));
+        return draft[useReading](target, paired);
       },
       [useTime]() {
         guard();

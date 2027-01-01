@@ -46,6 +46,10 @@ interface Ends<End> {
 export type Path<W extends symbol> = Ends<Lifetime<W>>;
 export type Recipients<W extends symbol> = Ends<Identity<W>>;
 const viewOnly = Symbol.for("@promptctl/candymotion/receiving-views");
+// A receiver can replace its work when its whole output is edited directly.
+export const afterEditNeeds = Symbol.for(
+  "@promptctl/candymotion/after-edit-needs",
+);
 interface ViewOnly {
   readonly [viewOnly]?: true;
 }

@@ -10,6 +10,7 @@ import {
   flight,
   whole,
   type Flight,
+  type Evolution,
   type GrainId,
   type Point,
 } from "@promptctl/candymotion";
@@ -27,6 +28,151 @@ const law = ballistic({ frame: "world", x: zero, y: zero });
 const lifetime = (value: number) => ({ unit: "simulation ms" as const, value });
 const rate = (value: number) => ({ unit: "1/s" as const, value });
 const host = (value: number) => ({ unit: "host ms" as const, value });
+
+// Current projections observe the solved flight, independent of the order in
+// which the projections were declared. The unsolved launch has no heading.
+for (const headingFirst of [false, true]) {
+  const { w, pair, read } = scene(10);
+  const [count, heading] = result(
+    w.edit((d) => {
+      const count = d.install({ id: Symbol(), initial: -1 });
+      const heading = d.install({ id: Symbol(), initial: -1 });
+      const addCount = () =>
+        d.derive(
+          whole(count, Object.is),
+          Number,
+          [0],
+          [current(pair[0], (f) => +!!f.member(7))],
+          (n) => n,
+        );
+      const addHeading = () =>
+        d.derive(
+          whole(heading, Object.is),
+          Number,
+          [0],
+          [
+            current(pair[0], (f) => {
+              const point = f.get(f.member(7)!);
+              if (!point) return -1;
+              const length = Math.hypot(point.x, point.y);
+              if (!length) throw Error("unsolved launch has no heading");
+              return point.x / length;
+            }),
+          ],
+          (n) => n,
+        );
+      if (headingFirst) {
+        addHeading();
+        addCount();
+      } else {
+        addCount();
+        addHeading();
+      }
+      return [count, heading] as const;
+    }),
+  );
+  result(w.time.advance(1));
+  result(
+    w.set(pair[0], {
+      kind: "emit",
+      grains: [{ number: 7, at: at(0), velocity: { ...still, xPerSecond: 2 } }],
+    }),
+  );
+  result(w.time.advance(1));
+  check(
+    read().get(read().member(7)!)?.x === 0.02 &&
+      result(w.read(count)) === 1 &&
+      result(w.read(heading)) === 1,
+    "current projections see the solved launch",
+  );
+  result(w.dispose());
+}
+
+// A public evolution may return a narrower output than its caller expects.
+{
+  const pulse: Evolution<number, undefined, readonly [0 | 1]> = {
+    initial: 0,
+    evolve(n) {
+      return { next: n + 1, output: [n % 2 === 0 ? 0 : 1], needs: [] };
+    },
+  };
+  const wide: Evolution<number, undefined, readonly [number]> = pulse;
+  function rejectReverse(value: typeof wide) {
+    // @ts-expect-error A general number is not necessarily 0 or 1.
+    const narrow: typeof pulse = value;
+    return narrow;
+  }
+  void rejectReverse;
+  const w = createTimedWorld(Symbol(), lifetime(10));
+  const target = result(w.install({ id: Symbol(), initial: 7 }));
+  result(
+    w.edit((d) => {
+      d.evolve([target], pulse, [], [], () => undefined);
+    }),
+  );
+  result(w.time.advance(1));
+  check(result(w.read(target)) === 0, "narrow public evolution is accepted");
+  result(w.dispose());
+}
+
+// A direct edit at the final tick may leave a resting grain, but it cannot
+// require a successor interval. The same rule applies at the end of an advance.
+for (const beforeEnd of [false, true]) {
+  for (const moving of [false, true]) {
+    const w = createTimedWorld(Symbol(), lifetime(10));
+    const [state] = result(w.edit((d) => flight(d, Symbol(), law)));
+    const end = Number.MAX_SAFE_INTEGER;
+    result(w.time.advance(end - Number(beforeEnd)));
+    const revision = w.revision;
+    const launch = {
+      kind: "emit" as const,
+      grains: [
+        {
+          number: 0,
+          at: at(0),
+          velocity: { ...still, xPerSecond: Number(moving) },
+        },
+      ],
+    };
+    const issued = w.set(state, launch);
+    if (moving && !beforeEnd) {
+      check(
+        !issued.accepted &&
+          issued.cause === "unrepresentable interval" &&
+          w.revision === revision &&
+          !result(w.read(state)).member(0) &&
+          !w.time.wake,
+        "a moving launch at the last tick must leave no state or work",
+      );
+    } else {
+      result(issued);
+      const id = result(w.read(state)).member(0)!;
+      check(id, "accepted launch");
+      if (moving) {
+        check(w.time.wake?.tick.value === end, "last reachable interval");
+        const final = w.time.advance(1);
+        check(
+          !final.accepted &&
+            final.cause === "unrepresentable interval" &&
+            w.time.tick.value === end - 1 &&
+            result(w.read(state)).get(id)?.x === 0,
+          "a moving result cannot request a successor past the last tick",
+        );
+        result(w.set(state, { kind: "retire", id }));
+        result(w.time.advance(1));
+        check(
+          w.time.tick.value === end && !w.time.wake,
+          "retirement releases work",
+        );
+      } else {
+        check(!w.time.wake, "resting launch needs no successor");
+        if (beforeEnd) result(w.time.advance(1));
+        check(result(w.read(state)).get(id)?.x === 0, "resting grain survives");
+      }
+    }
+    result(w.dispose());
+  }
+}
 
 function scene(step: number) {
   const w = createTimedWorld(Symbol(), lifetime(step));

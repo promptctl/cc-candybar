@@ -402,6 +402,107 @@ for (const retire of ["receiver", "state"] as const) {
   check(manual === numbered, `manual ${manual}, numbered ${numbered} copies`);
 }
 
+// A forwarding reader can publish immediately after its own snapshot. A
+// receipt must belong to the reported revision even when the frame is reused.
+for (const mode of ["birth", "denial", "expiry", "retire"] as const) {
+  const w = createTimedWorld(Symbol(), ms(100));
+  const pair = result(w.edit((d) => flight(d, Symbol(), law)));
+  let afterRead: (() => void) | undefined;
+  const facade: Pick<typeof w, "edit" | "read" | "inspect"> = {
+    edit: w.edit,
+    inspect: w.inspect,
+    read(ref) {
+      const snapshot = w.read(ref);
+      const action = afterRead;
+      afterRead = undefined;
+      action?.();
+      return snapshot;
+    },
+  };
+  const source = result(
+    emitter(facade, pair, {
+      lifetime: ms(100),
+      limit: mode === "denial" ? 0 : 1,
+    }),
+  );
+  result(source.emit(at(0), 1, still));
+  if (mode === "expiry" || mode === "retire") result(w.time.advance(1));
+  const id = result(w.read(pair[0])).member(0);
+  afterRead = () => {
+    if (mode === "retire") result(w.set(pair[0], { kind: "retire", id: id! }));
+    else result(w.time.advance(1));
+  };
+  const sample = source.read();
+  check(
+    !sample.accepted &&
+      sample.cause === "stale calculation" &&
+      sample.revision === w.revision,
+    `mixed ${mode} receipt`,
+  );
+  receipt(
+    result(source.read()),
+    mode === "birth" ? 1 : 0,
+    mode === "denial" ? 0n : 1n,
+    mode === "denial" ? 1n : 0n,
+  );
+  result(w.dispose());
+}
+
+// The receiver may retire before the forwarded edit starts, including in
+// the edit getter. A retirement after publication leaves the write valid.
+for (const mode of ["getter", "before", "during", "after"] as const) {
+  const w = createTimedWorld(Symbol(), ms(100));
+  const pair = result(w.edit((d) => flight(d, Symbol(), law)));
+  let armed = false;
+  const retire = () => {
+    if (!armed) return;
+    armed = false;
+    result(w.withdraw(pair[1]));
+  };
+  const edit = new Proxy(w.edit, {
+    apply(target, receiver, args) {
+      if (mode === "before") retire();
+      if (mode === "during") {
+        const [describe] = args;
+        return Reflect.apply(target, receiver, [
+          (draft: unknown) => {
+            const result = Reflect.apply(describe, undefined, [draft]);
+            retire();
+            return result;
+          },
+        ]);
+      }
+      const outcome = Reflect.apply(target, receiver, args);
+      if (mode === "after") retire();
+      return outcome;
+    },
+  });
+  const facade: Pick<typeof w, "edit" | "read" | "inspect"> = {
+    get edit() {
+      if (mode === "getter") retire();
+      return edit;
+    },
+    read: w.read,
+    inspect: w.inspect,
+  };
+  const source = result(
+    emitter(facade, pair, { lifetime: "manual", limit: 1 }),
+  );
+  result(source.emit(at(0), 1, still));
+  result(w.time.advance(1));
+  const revision = w.revision;
+  armed = true;
+  const changed = source.setLimit(4);
+  check(changed.accepted === (mode === "after"), `receiver retirement ${mode}`);
+  check(
+    w.revision === revision + (mode === "after" ? 2 : 1),
+    "only accepted writes publish",
+  );
+  check(!source.setLimit(5).accepted, "retired receiver cannot write");
+  receipt(result(source.read()), 1, 1n, 0n);
+  result(w.dispose());
+}
+
 // Saved frames, including empty frames after expiry or denial, contain no path
 // back to the world. Run with --expose-gc to check the installed package.
 const gc = (globalThis as typeof globalThis & { gc?: () => void }).gc;
