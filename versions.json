@@ -2,102 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1461",
-      "ref": "refs/pull/1461/merge",
-      "sha": "486a69defb9288ebaf98cc066e43277975521a34",
-      "timestamp": "2027-01-01T10:53:22.187Z",
-      "commits": [
-        {
-          "sha": "486a69defb9288ebaf98cc066e43277975521a34",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T10:48:17Z",
-          "message": "Merge df1bb185f0bf28fb3f2a280689d740c52b873983 into 545ecec4f1146a326c0eb7e689281c1d41dc68a2\n"
-        },
-        {
-          "sha": "df1bb185f0bf28fb3f2a280689d740c52b873983",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:47:59-07:00",
-          "message": "fix(motion-v2): account for browser clock resolution in measurement\n"
-        },
-        {
-          "sha": "1629131a2db6366bf3ac45ebb393a1d58d032b4d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:32:17-07:00",
-          "message": "feat(motion-v2): dispatch legible hanging route tags over a sunset harbour\n"
-        },
-        {
-          "sha": "9e8aebad6243f13bbb7bcbe0e49b98238732984b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:32:17-07:00",
-          "message": "fix(motion-v2): slide the hangers to close gaps without launching released tags\n"
-        },
-        {
-          "sha": "36b56e5bf5f7c456d33f94ce74f94832e72677b8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:29:23-07:00",
-          "message": "fix(motion-v2): invalidate unusable picks before delivery and prove capture loss\n"
-        },
-        {
-          "sha": "2287bdb1d8ffe99892f08116be750aed8f070533",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:41:29-07:00",
-          "message": "fix(motion-v2): measure displayed routes and isolate surface recovery\n"
-        },
-        {
-          "sha": "af53223c43659f3f1c1c485fb09631a78b70e49b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:07:11-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-foundry-delivery\n"
-        },
-        {
-          "sha": "fe88add670e763fa72eed92abfe202ae7bbfa9e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:07:10-07:00",
-          "message": "fix(motion-v2): connect Foundry measurement and display recovery\n"
-        },
-        {
-          "sha": "65df60b5cb19695b428e62bc91a19e1d7cd62150",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:43:03-07:00",
-          "message": "feat(motion-v2): deliver measured Signal Foundry board and shared recovery proof\n"
-        },
-        {
-          "sha": "e9986d4f847d8f83472cd1dc5a8c1e45e25d7934",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:37:36-07:00",
-          "message": "feat(motion-v2): retain independent grips through material refits\n"
-        },
-        {
-          "sha": "8d6325f0cbd8ee98100c7d14a8169dd25bfc025f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T21:37:24-07:00",
-          "message": "fix(motion-v2): retain live command status for recycled pointer picks\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1462",
       "ref": "refs/pull/1462/merge",
-      "sha": "19c490da70bf2ede481d1d42956a4309e9757f48",
-      "timestamp": "2027-01-01T10:50:18.728Z",
+      "sha": "a9c2a37519bf0b4bf90206900d007b34b6626d1f",
+      "timestamp": "2027-01-01T10:54:19.689Z",
       "commits": [
         {
-          "sha": "19c490da70bf2ede481d1d42956a4309e9757f48",
+          "sha": "a9c2a37519bf0b4bf90206900d007b34b6626d1f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:46:01-07:00",
-          "message": "Merge 0b1d48780fa4c93ea93d098cec9032056f8eadd0 into 545ecec4f1146a326c0eb7e689281c1d41dc68a2\n"
+          "timestamp": "2027-01-01T10:50:32Z",
+          "message": "Merge fb3f586fdf6e71569ed5a37605511986439ff721 into 545ecec4f1146a326c0eb7e689281c1d41dc68a2\n"
+        },
+        {
+          "sha": "fb3f586fdf6e71569ed5a37605511986439ff721",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:49:56-07:00",
+          "message": "Keep burst inbox views internal to the emitter\n"
         },
         {
           "sha": "0b1d48780fa4c93ea93d098cec9032056f8eadd0",
@@ -497,6 +419,91 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1461",
+      "ref": "refs/pull/1461/merge",
+      "sha": "486a69defb9288ebaf98cc066e43277975521a34",
+      "timestamp": "2027-01-01T10:53:22.187Z",
+      "commits": [
+        {
+          "sha": "486a69defb9288ebaf98cc066e43277975521a34",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T10:48:17Z",
+          "message": "Merge df1bb185f0bf28fb3f2a280689d740c52b873983 into 545ecec4f1146a326c0eb7e689281c1d41dc68a2\n"
+        },
+        {
+          "sha": "df1bb185f0bf28fb3f2a280689d740c52b873983",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:47:59-07:00",
+          "message": "fix(motion-v2): account for browser clock resolution in measurement\n"
+        },
+        {
+          "sha": "1629131a2db6366bf3ac45ebb393a1d58d032b4d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:32:17-07:00",
+          "message": "feat(motion-v2): dispatch legible hanging route tags over a sunset harbour\n"
+        },
+        {
+          "sha": "9e8aebad6243f13bbb7bcbe0e49b98238732984b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:32:17-07:00",
+          "message": "fix(motion-v2): slide the hangers to close gaps without launching released tags\n"
+        },
+        {
+          "sha": "36b56e5bf5f7c456d33f94ce74f94832e72677b8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:29:23-07:00",
+          "message": "fix(motion-v2): invalidate unusable picks before delivery and prove capture loss\n"
+        },
+        {
+          "sha": "2287bdb1d8ffe99892f08116be750aed8f070533",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:41:29-07:00",
+          "message": "fix(motion-v2): measure displayed routes and isolate surface recovery\n"
+        },
+        {
+          "sha": "af53223c43659f3f1c1c485fb09631a78b70e49b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:07:11-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-foundry-delivery\n"
+        },
+        {
+          "sha": "fe88add670e763fa72eed92abfe202ae7bbfa9e9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T03:07:10-07:00",
+          "message": "fix(motion-v2): connect Foundry measurement and display recovery\n"
+        },
+        {
+          "sha": "65df60b5cb19695b428e62bc91a19e1d7cd62150",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:43:03-07:00",
+          "message": "feat(motion-v2): deliver measured Signal Foundry board and shared recovery proof\n"
+        },
+        {
+          "sha": "e9986d4f847d8f83472cd1dc5a8c1e45e25d7934",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:37:36-07:00",
+          "message": "feat(motion-v2): retain independent grips through material refits\n"
+        },
+        {
+          "sha": "8d6325f0cbd8ee98100c7d14a8169dd25bfc025f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T21:37:24-07:00",
+          "message": "fix(motion-v2): retain live command status for recycled pointer picks\n"
         }
       ]
     },
