@@ -47,81 +47,81 @@ export function studies(landscape) {
           "Strike or laser-slice a suspended plate into polygonal rigid bodies with glowing fracture seams, bullet-time clock, and ricocheting ballistic sparks."),
         demo("magnetic", "demo-magnetic", "Magnetic Coils & Vector Fields",
           "Drag wound dipole coils, spin their axes, and guide ferromagnetic probes through live superposed vector fields and flux streamlines."),
+        demo("pendulum", "demo-pendulum", "Multi-Pendulum & Chain Joints",
+          "Drag and fling multi-link revolute pin chains, bounce glowing spheres on a suspension bridge, swing a wrecking bob, and trace double-pendulum chaos."),
+        demo("structures", "demo-structures", "Pyramids, Arches & Card Houses",
+          "Launch brass cannonballs or drop forged weights into stone pyramids, self-supporting Roman arches, friction-balanced card houses, and twin towers."),
+        demo("tumbler", "demo-tumbler", "Rotating Tumbler & Collision Lab",
+          "Tumble mixed polygons in a motorized hexagonal drum, stir counter-rotating spinners, compare restitution columns, and cascade disks through brass pachinko pegs."),
       ],
-    },
-    {
-      id: "tranche-5", topic: "CandyMotion · Tranche 5", title: "Signal Foundry",
-      entries: [{
-        ...page("packages/motion-v2/example/installed-surfaces/view/index.html", "studies/surfaces/",
-          "Signal Foundry · Departure board", "Catch a swinging route label with a pointer or keyboard, then dispatch its carrier into the tray."),
-        entryPoint: "packages/motion-v2/example/installed-surfaces/src/live-display.ts",
-      }],
-    },
-    {
-      id: "tranche-4", topic: "CandyMotion · Tranche 4", title: "Lantern Relay",
-      entries: [{
-        ...page("packages/motion-v2/example/installed-lantern/view/index.html", lanternPress,
-          "Lantern Relay · Live press", "Run the press from opening through pickup and collection, then compare the recorded run."),
-        entryPoint: "packages/motion-v2/example/installed-lantern/src/live-display.ts",
-      }],
-      retained: ["crossing", "pickup", "collection", "path", "rail", "pitch"].map(name => bookmark(
-        `packages/motion-v2/example/lantern/${name}.html`, `studies/lantern/${name}.html`, lanternPress,
-      )),
-    },
-    {
-      id: "tranche-3", topic: "CandyMotion · Tranche 3", title: "Glasswing",
-      entries: [{
-        ...page("packages/motion-v2/example/installed-glasswing/view/index.html", "studies/glasswing/index.html",
-          "Glasswing", "Reverse the coils, open the shutters and flash one window to see how its view recovers."),
-        entryPoint: "packages/motion-v2/example/installed-glasswing/src/live-display.ts",
-      }],
-      retained: [{
-        ...page("packages/motion-v2/example/glasswing/nearest.html", "studies/glasswing/nearest.html",
-          "Glasswing · Nearest rim", "Move the probe across the rim, then reverse the source rows and compare the highlighted ties."),
-        entryPoint: "packages/motion-v2/example/nearest-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/glasswing/ray.html", "studies/glasswing/ray.html",
-          "Glasswing · First exit", "Switch to the solid pane or shorten the ray. Compare a grazing touch with a departure."),
-        entryPoint: "packages/motion-v2/example/ray-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/glasswing/combine.html", "studies/glasswing/combine.html",
-          "Glasswing · Combine panes", "Change the selected material and follow the highlighted rim back to either original pane."),
-        entryPoint: "packages/motion-v2/example/combine-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/glasswing/footprint.html", "studies/glasswing/footprint.html",
-          "Glasswing · Blocked footprint", "Move the end shutters, duplicate one and compare the same measured touch under two clearance choices."),
-        entryPoint: "packages/motion-v2/example/footprint-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/glasswing/approach.html", "studies/glasswing/approach.html",
-          "Glasswing · Approach clearance", "Open the shutters in sequence, then retry the final opening and watch the parked body move."),
-        entryPoint: "packages/motion-v2/example/rapier-approach-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/glasswing/assignment.html", "studies/glasswing/assignment.html",
-          "Glasswing · Assign pieces", "Fill 25 vacant seats, then reorder the rows, exchange two assigned pieces, and restore the accepted layout."),
-        entryPoint: "packages/motion-v2/example/assignment-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/glasswing/steering.html", "studies/glasswing/steering.html",
-          "Glasswing · Redirect in flight", "Exchange two live goals, then retry a refused step while a separate push remains pending."),
-        entryPoint: "packages/motion-v2/example/rapier-steering-view.ts",
-      }, {
-        ...page("packages/motion-v2/example/glasswing/magnetic-field.html", "studies/glasswing/magnetic-field.html",
-          "Glasswing · Magnetic field", "Move a coil and its travelling probe, turn their axes, and compare tesla readings from the same field."),
-        entryPoint: "packages/motion-v2/example/magnetic-field-view.ts",
-      }],
-    },
-    {
-      id: "tranche-2", topic: "CandyMotion · Tranche 2", title: "Interactions",
-      entries: [plate("live.html", "Suspended Plate", "Separate the plate, retry a refused step, and strike after rest. Compare the plate, moving sign and neon star in the recordings.")],
+      // [LAW:one-source-of-truth] Keep legacy study URLs and bookmarks built and
+      // verified without exposing deprecated tranche pages in the public listing.
       retained: [
+        {
+          ...page("packages/motion-v2/example/installed-surfaces/view/index.html", "studies/surfaces/",
+            "Signal Foundry · Departure board", "Catch a swinging route label with a pointer or keyboard, then dispatch its carrier into the tray."),
+          entryPoint: "packages/motion-v2/example/installed-surfaces/src/live-display.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/installed-lantern/view/index.html", lanternPress,
+            "Lantern Relay · Live press", "Run the press from opening through pickup and collection, then compare the recorded run."),
+          entryPoint: "packages/motion-v2/example/installed-lantern/src/live-display.ts",
+        },
+        ...["crossing", "pickup", "collection", "path", "rail", "pitch"].map(name => bookmark(
+          `packages/motion-v2/example/lantern/${name}.html`, `studies/lantern/${name}.html`, lanternPress,
+        )),
+        {
+          ...page("packages/motion-v2/example/installed-glasswing/view/index.html", "studies/glasswing/index.html",
+            "Glasswing", "Reverse the coils, open the shutters and flash one window to see how its view recovers."),
+          entryPoint: "packages/motion-v2/example/installed-glasswing/src/live-display.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/nearest.html", "studies/glasswing/nearest.html",
+            "Glasswing · Nearest rim", "Move the probe across the rim, then reverse the source rows and compare the highlighted ties."),
+          entryPoint: "packages/motion-v2/example/nearest-view.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/ray.html", "studies/glasswing/ray.html",
+            "Glasswing · First exit", "Switch to the solid pane or shorten the ray. Compare a grazing touch with a departure."),
+          entryPoint: "packages/motion-v2/example/ray-view.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/combine.html", "studies/glasswing/combine.html",
+            "Glasswing · Combine panes", "Change the selected material and follow the highlighted rim back to either original pane."),
+          entryPoint: "packages/motion-v2/example/combine-view.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/footprint.html", "studies/glasswing/footprint.html",
+            "Glasswing · Blocked footprint", "Move the end shutters, duplicate one and compare the same measured touch under two clearance choices."),
+          entryPoint: "packages/motion-v2/example/footprint-view.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/approach.html", "studies/glasswing/approach.html",
+            "Glasswing · Approach clearance", "Open the shutters in sequence, then retry the final opening and watch the parked body move."),
+          entryPoint: "packages/motion-v2/example/rapier-approach-view.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/assignment.html", "studies/glasswing/assignment.html",
+            "Glasswing · Assign pieces", "Fill 25 vacant seats, then reorder the rows, exchange two assigned pieces, and restore the accepted layout."),
+          entryPoint: "packages/motion-v2/example/assignment-view.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/steering.html", "studies/glasswing/steering.html",
+            "Glasswing · Redirect in flight", "Exchange two live goals, then retry a refused step while a separate push remains pending."),
+          entryPoint: "packages/motion-v2/example/rapier-steering-view.ts",
+        },
+        {
+          ...page("packages/motion-v2/example/glasswing/magnetic-field.html", "studies/glasswing/magnetic-field.html",
+            "Glasswing · Magnetic field", "Move a coil and its travelling probe, turn their axes, and compare tesla readings from the same field."),
+          entryPoint: "packages/motion-v2/example/magnetic-field-view.ts",
+        },
+        plate("live.html", "Suspended Plate", "Separate the plate, retry a refused step, and strike after rest. Compare the plate, moving sign and neon star in the recordings."),
         plate("index.html", "Suspended Plate · Replay", "Step through a centred cut and an offset cut. Compare where the first grain appears."),
         ...Object.entries({ duet: "index.html?scene=joint", comets: "index.html?scene=star", press: "live.html" })
           .map(([name, target]) => bookmark(`packages/motion-v2/example/${name}.html`,
             `studies/examples/${name}.html`, `studies/interactions/view/${target}`)),
+        example("index.html", "Foundations", "Follow a supported box, a cut piece and a marked plate. Slow down impacts and detach and rejoin the view."),
       ],
-    },
-    {
-      id: "tranche-1", topic: "CandyMotion · Tranche 1", title: "Foundations",
-      entries: [example("index.html", "Foundations", "Follow a supported box, a cut piece and a marked plate. Slow down impacts and detach and rejoin the view.")],
     },
     {
       id: "motion", topic: "Physical experiments", title: "Motion playground",

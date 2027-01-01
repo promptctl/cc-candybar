@@ -31,10 +31,12 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(catalogue).toContain('href="./shatter.html"');
   expect(catalogue).toContain('href="./release.html"');
   for (const study of [
-    "studies/lantern/press.html",
-    "studies/glasswing/index.html",
-    "studies/interactions/view/live.html",
-    "studies/examples/index.html",
+    "demos/photometric/",
+    "demos/fracture/",
+    "demos/magnetic/",
+    "demos/pendulum/",
+    "demos/structures/",
+    "demos/tumbler/",
     "photon-wheel.html",
     "split-star.html",
     "landscape/index.html",
@@ -43,6 +45,11 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
       `href="https://promptctl.github.io/cc-candybar/main/${study}"`,
     );
   for (const retiredLink of [
+    "studies/surfaces/",
+    "studies/lantern/press.html",
+    "studies/glasswing/index.html",
+    "studies/interactions/view/live.html",
+    "studies/examples/index.html",
     "studies/examples/index.html?study",
     "studies/examples/comets.html",
     "studies/interactions/view/index.html",
@@ -51,6 +58,7 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
     expect(catalogue).not.toContain(
       `href="https://promptctl.github.io/cc-candybar/main/${retiredLink}"`,
     );
+  expect(catalogue).not.toMatch(/Tranche [1-5]/);
   // [LAW:verifiable-goals] Each public entry to the study must reach the
   // page whose assets were built for this revision.
   expect(deployed("index.html")).toContain('href="./shatter.html"');
@@ -396,7 +404,8 @@ describe("the dev server", () => {
     expect(index.headers.get("x-candybar-connector")).toBe("1");
     expect(await index.text()).toContain("guide.js");
     const studies = await (await fetch(origin + "/studies.html")).text();
-    expect(studies).toContain("https://promptctl.github.io/cc-candybar/main/studies/interactions/view/live.html");
+    expect(studies).toContain("https://promptctl.github.io/cc-candybar/main/demos/photometric/");
+    expect(studies).toContain("https://promptctl.github.io/cc-candybar/main/demos/tumbler/");
     expect(studies).toContain('href="./motion.html#scene=thermal"');
     expect((await fetch(origin + "/projects/sample/chosen.jsonl")).status).toBe(404);
     const address = origin.replace("http:", "ws:") + "/activity";

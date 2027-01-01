@@ -135,8 +135,8 @@ export function studyPage(template, tag, groups, online) {
     tag, home: "./", base: "./", skip: "studies",
     head: "<title>Studies &amp; demos · cc-candybar</title>",
     body: `<main class="wrap studies" id="studies"><h1>Studies <em>&amp; demos</em></h1>
-      <p>Run a simulation or step through a recorded comparison. Each replay uses readings from the original run.</p>
-      <nav aria-label="Jump to studies">${navigation.join("")}</nav>
+      <p>Play with standalone CandyMotion physics and lighting demos built with the public library, alongside Candybar rendering experiments.</p>
+      <nav aria-label="Jump to demos and studies">${navigation.join("")}</nav>
       ${sections.join("")}</main>`,
   });
 }

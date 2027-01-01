@@ -172,6 +172,9 @@ const installedSurfaces = packedExamples + "installed-surfaces/";
 const demoPhotometric = packedExamples + "demo-photometric/";
 const demoFracture = packedExamples + "demo-fracture/";
 const demoMagnetic = packedExamples + "demo-magnetic/";
+const demoPendulum = packedExamples + "demo-pendulum/";
+const demoStructures = packedExamples + "demo-structures/";
+const demoTumbler = packedExamples + "demo-tumbler/";
 const exemptions = {
   [installedStudy]: "The installed consumer test builds the study project with DOM and Disposable declarations and runs its headless entry.",
   [installedLantern]: "The installed package test builds the live Lantern author and runs its mechanical and transport proofs.",
@@ -180,6 +183,9 @@ const exemptions = {
   [demoPhotometric]: "Standalone Photometric Lamps & Apertures demo compiled against @promptctl/candymotion and bundled for GitHub Pages.",
   [demoFracture]: "Standalone Plate Fracture & Ballistic Bursts demo compiled against @promptctl/candymotion and @promptctl/candymotion/rapier and bundled for GitHub Pages.",
   [demoMagnetic]: "Standalone Magnetic Coils & Vector Fields demo compiled against @promptctl/candymotion and bundled for GitHub Pages.",
+  [demoPendulum]: "Standalone Multi-Pendulum & Chain Joints demo compiled against @promptctl/candymotion and @promptctl/candymotion/rapier and bundled for GitHub Pages.",
+  [demoStructures]: "Standalone Pyramids, Arches & Card Houses demo compiled against @promptctl/candymotion and @promptctl/candymotion/rapier and bundled for GitHub Pages.",
+  [demoTumbler]: "Standalone Rotating Tumbler & Collision Lab demo compiled against @promptctl/candymotion and @promptctl/candymotion/rapier and bundled for GitHub Pages.",
   [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "design-docs/motion-v2/impact-lab/": "The standalone Impact Lab trials build against a historical packed package through impact-lab/check.sh.",
