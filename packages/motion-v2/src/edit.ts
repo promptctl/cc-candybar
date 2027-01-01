@@ -412,6 +412,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         retiring,
         round ? undefined : changes.covers,
         round?.evidence && round.responds,
+        interval?.end.value ?? timing?.tick().value,
+        resources.checkActive,
       );
       // A final instant can still accept commands and resting results.
       // Only a surviving request for another interval needs a successor.

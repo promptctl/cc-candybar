@@ -142,7 +142,8 @@ function scene(ms: number) {
   const installed = result(
     w.edit((d) => flight(d, Symbol(), law, addressed())),
   );
-  const sparks = result(emitter(w, installed));
+  // These trials measure stream credit across long clock gaps.
+  const sparks = result(emitter(w, installed, { lifetime: "manual" }));
   const count = () => {
     let n = 0;
     result(w.read(sparks.grains.state)).visit(() => n++);

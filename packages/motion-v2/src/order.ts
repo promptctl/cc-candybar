@@ -2,6 +2,7 @@ import type { inbox, Delivery, Path } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Demand } from "./needs.js";
 import type { PreparedEvolution } from "./evolution.js";
+import type { Need } from "./needs.js";
 import { receivingOwner, type Lifetime } from "./access.js";
 import type { InputAt } from "./input.js";
 import { overlaps } from "./coverage.js";
@@ -28,6 +29,7 @@ export type Rule<W extends symbol> =
       ) => readonly unknown[];
     }
   | (Demand<Dependency<W>> & {
+      readonly editedNeeds?: (value: unknown) => readonly Need[];
       readonly receiving?: ReturnType<typeof inbox<W>>;
       readonly snapshot?: () => unknown;
       readonly initialize?: (

@@ -26,6 +26,7 @@ import {
 } from "./schedule.js";
 import { tickValue, type Interval, type Tick } from "./description.js";
 import {
+  afterEditNeeds,
   history,
   eventPayload,
   periodic,
@@ -481,6 +482,11 @@ export function additions<W extends symbol>(
         integration.length === 1 ? undefined : integration[0],
         integration[1] ?? receiver,
         (inputs, owner, outputs) => {
+          const definition =
+            integration.length === 1 ? integration[0] : integration[3];
+          const editedNeeds = resources.get(definition, afterEditNeeds);
+          if (editedNeeds && (outputs.length !== 1 || outputs[0]?.coverage))
+            throw Error("edited work requires one whole output");
           const reduce = reduction(receiver);
           const installed =
             integration.length === 1
@@ -504,6 +510,10 @@ export function additions<W extends symbol>(
                 );
           return Object.assign(installed, {
             receiving: inbox<W, Q, T>(owner, receiver, outputs, resources.get),
+            editedNeeds:
+              editedNeeds &&
+              ((value: unknown) =>
+                Reflect.apply(editedNeeds, definition, [[value]])),
           });
         },
       );

@@ -16,6 +16,12 @@ export type Trigger<W extends symbol> =
   | { readonly kind: "deadline"; readonly tick: Tick; readonly cause: string }
   | AdvanceNeed;
 
+// A demand may lead a delivery. Keep the delivery with that queue entry so
+// replacing demand cannot erase independently scheduled work.
+export type Queued<W extends symbol> = Trigger<W> & {
+  readonly signal?: Trigger<W>;
+};
+
 export interface Due<W extends symbol> {
   readonly step: Calculation<W>;
   readonly reason: Trigger<W>;

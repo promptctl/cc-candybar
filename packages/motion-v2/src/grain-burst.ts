@@ -4,6 +4,7 @@ import type { Population } from "./grains.js";
 import type { Velocity } from "./placement.js";
 import { captureWorldPoint } from "./physical-point.js";
 import { sprayVelocity, type CapturedSpray } from "./spray.js";
+import type { GrainSource } from "./grain-source.js";
 
 export type OrientedSpray =
   | { readonly spray: CapturedSpray<"world">; readonly rotation?: never }
@@ -82,12 +83,21 @@ function captureVelocity(velocity: Velocity): Velocity {
 export function allocateBursts<P extends symbol>(
   prior: Population<P>,
   reserved: Iterable<number>,
-  bursts: readonly GrainBurst[],
-): Launch[] {
+  bursts: readonly {
+    readonly burst: GrainBurst;
+    readonly source: GrainSource;
+  }[],
+): Array<{ readonly grain: Launch; readonly source: GrainSource }> {
   const taken = new Set(reserved);
-  const births: Launch[] = [];
+  const births: Array<{
+    readonly grain: Launch;
+    readonly source: GrainSource;
+  }> = [];
   let number = 0;
-  for (const { at, count, velocity, spray, carried, rotation } of bursts) {
+  for (const {
+    burst: { at, count, velocity, spray, carried, rotation },
+    source,
+  } of bursts) {
     for (let ordinal = 0; ordinal < count; ordinal++) {
       while (taken.has(number) || prior.members.member(number)) number++;
       if (!Number.isSafeInteger(number))
@@ -96,23 +106,26 @@ export function allocateBursts<P extends symbol>(
         count === 1 ? 0 : ((2 * ordinal) / (count - 1) - 1) * (Math.PI / 6);
       const kick = spray && sprayVelocity(spray, ordinal, count, rotation);
       births.push({
-        number,
-        at,
-        velocity:
-          velocity ??
-          (kick
-            ? carried
-              ? {
+        source,
+        grain: {
+          number,
+          at,
+          velocity:
+            velocity ??
+            (kick
+              ? carried
+                ? {
+                    frame: "world",
+                    xPerSecond: kick.xPerSecond + carried.xPerSecond,
+                    yPerSecond: kick.yPerSecond + carried.yPerSecond,
+                  }
+                : kick
+              : {
                   frame: "world",
-                  xPerSecond: kick.xPerSecond + carried.xPerSecond,
-                  yPerSecond: kick.yPerSecond + carried.yPerSecond,
-                }
-              : kick
-            : {
-                frame: "world",
-                xPerSecond: 2 * Math.sin(angle),
-                yPerSecond: 2 * Math.cos(angle),
-              }),
+                  xPerSecond: 2 * Math.sin(angle),
+                  yPerSecond: 2 * Math.cos(angle),
+                }),
+        },
       });
       number++;
     }

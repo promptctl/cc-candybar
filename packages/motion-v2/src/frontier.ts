@@ -1,7 +1,7 @@
 import type { Identity, Lifetime, Reading, registry } from "./access.js";
 import type { Calculation, Dependency } from "./order.js";
 import { resolveNeeds, type Need } from "./needs.js";
-import type { Trigger } from "./work.js";
+import type { Queued } from "./work.js";
 import type { Outstanding, Recipients } from "./contribution.js";
 import { destinations, type OutputBinding } from "./output.js";
 import { endpoint, type Endpoint } from "./requirements.js";
@@ -14,12 +14,12 @@ export type Earlier<W extends symbol> = WeakMap<
   (() => unknown) | { readonly selected: unknown }
 >;
 export interface Resumed<W extends symbol> {
-  pending: ReadonlyMap<Calculation<W>, Trigger<W>>;
+  pending: ReadonlyMap<Calculation<W>, Queued<W>>;
   overridden: ReadonlyMap<Reading<W, unknown>, Earlier<W>>;
 }
 export interface Execution<W extends symbol> {
   steps: ReadonlyMap<Lifetime<W>, Calculation<W>>;
-  trigger: (step: Calculation<W>) => Trigger<W> | undefined;
+  trigger: (step: Calculation<W>) => Queued<W> | undefined;
   overridden: ReadonlyMap<Reading<W, unknown>, Earlier<W>>;
 }
 type Participant =
@@ -44,7 +44,7 @@ type Pending = Participant & {
     }
   >;
   outputs: ReadonlyArray<OutputBinding<symbol>>;
-  trigger?: Trigger<symbol>;
+  trigger?: Queued<symbol>;
 };
 export interface Frontier {
   steps: Map<Key, Pending>;
@@ -165,16 +165,26 @@ export function orderSteps<W extends symbol>(
   }
 }
 function translate<W extends symbol>(
-  trigger: Trigger<symbol>,
+  queued: Queued<symbol>,
   resolve: (old: Key) => Identity<W>,
-): Trigger<W> {
+): Queued<W> {
+  const { signal, ...trigger } = queued;
+  const translated = signal && translate(signal, resolve);
   switch (trigger.kind) {
     case "input":
-      return { ...trigger, endpoint: resolve(trigger.endpoint) };
+      return {
+        ...trigger,
+        endpoint: resolve(trigger.endpoint),
+        signal: translated,
+      };
     case "override":
-      return { ...trigger, target: resolve(trigger.target) };
+      return {
+        ...trigger,
+        target: resolve(trigger.target),
+        signal: translated,
+      };
     default:
-      return trigger;
+      return { ...trigger, signal: translated };
   }
 }
 export function prepareFrontier<W extends symbol>(
@@ -186,7 +196,7 @@ export function prepareFrontier<W extends symbol>(
   steps: ReadonlyArray<Calculation<W>>,
   retain: (ref: Reading<W, unknown>, value: unknown) => () => unknown,
 ): Resumed<W> {
-  const pending = new Map<Calculation<W>, Trigger<W>>();
+  const pending = new Map<Calculation<W>, Queued<W>>();
   const overridden = new Map<Reading<W, unknown>, Earlier<W>>();
   for (const key of seed.frontier.overridden)
     overridden.set(seed.binding(key) as Reading<W, unknown>, new WeakMap());

@@ -7,7 +7,7 @@ import {
 } from "./access.js";
 import { accepted } from "./input.js";
 import type { Point, Quantity } from "./description.js";
-import type { TimedEdit } from "./declaration.js";
+import { useTime, type TimedEdit } from "./declaration.js";
 import { flight, flightBursts, type Flight, type Launch } from "./flight.js";
 import { captureBurst, type GrainBurst } from "./grain-burst.js";
 import type { GrainEdit } from "./grains.js";
@@ -17,6 +17,13 @@ import type { Velocity } from "./placement.js";
 import { ballistic } from "./trajectory.js";
 import { steadyStream, type GrainStream } from "./stream.js";
 import { worldSpray, type Spray } from "./spray.js";
+import {
+  checkBirth,
+  grainSource,
+  source,
+  type EmitterOptions,
+  type GrainSource,
+} from "./grain-source.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
@@ -89,6 +96,11 @@ export function emitter<W extends symbol>(
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
+  options: EmitterOptions,
+): Outcome<ShapedStreamingEmitter<W, P>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: TimedWorld<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
 ): Outcome<ShapedStreamingEmitter<W, P>>;
 
 export function emitter<W extends symbol>(
@@ -97,10 +109,16 @@ export function emitter<W extends symbol>(
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
+  options: EmitterOptions,
+): Outcome<ShapedEmitter<W, P>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: World<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
 ): Outcome<ShapedEmitter<W, P>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains?: FlightPopulation<W, P>,
+  options?: EmitterOptions,
 ): Outcome<ShapedEmitter<W, P> | ShapedEmitter<W, symbol>> {
   if (arguments.length === 1) {
     const installed = world.edit((d) =>
@@ -139,6 +157,13 @@ export function emitter<W extends symbol, P extends symbol>(
       revision: inspection.revision,
     };
   }
+  let origin: GrainSource | undefined, failure: unknown;
+  try {
+    origin = source(options);
+  } catch (error) {
+    failure = error;
+  }
+  // An authored getter can change or dispose the world, even when it throws.
   const reading = world.read(state);
   if (!reading.accepted) return reading;
   const inspection = world.inspect();
@@ -150,7 +175,16 @@ export function emitter<W extends symbol, P extends symbol>(
       work.owner === owner &&
       work.outputs.some((output) => output.target === state),
   );
-  const bursts = paired && flightBursts(launches);
+  if (!origin) {
+    return {
+      accepted: false,
+      cause: "provider refused",
+      target: options ?? world,
+      error: failure,
+      revision: inspection.revision,
+    };
+  }
+  const bursts = paired && flightBursts(launches, origin);
   if (!bursts)
     return {
       accepted: false,
@@ -161,7 +195,7 @@ export function emitter<W extends symbol, P extends symbol>(
     };
   return {
     ...reading,
-    result: bindEmitter(world, state, launches, bursts),
+    result: bindEmitter(world, state, launches, bursts, origin),
   };
 }
 
@@ -189,6 +223,7 @@ function bindEmitter<W extends symbol, P extends symbol>(
   state: State<W, P>,
   launches: Receiving<W, Launch>,
   bursts: Receiving<W, GrainBurst>,
+  origin: GrainSource,
 ): ShapedEmitter<W, P> {
   function submit(
     makeBurst: () => GrainBurst,
@@ -196,6 +231,8 @@ function bindEmitter<W extends symbol, P extends symbol>(
     const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
       const burst = makeBurst();
       if (!burst.count) return [];
+      const { tick, step } = d[useTime]();
+      checkBirth(origin, tick.value + 1, step);
       // [LAW:no-ambient-temporal-coupling] The contribution owns the pending
       // request. Withdrawal before an accepted solve cancels the whole burst.
       return [pendingBurst(d, bursts, state, burst)];
@@ -205,16 +242,20 @@ function bindEmitter<W extends symbol, P extends symbol>(
       : installed;
   }
   return Object.freeze({
-    grains: Object.freeze({ state, launches }),
+    grains: Object.freeze({
+      state,
+      launches,
+      [grainSource]: Object.freeze({ state, launches, source: origin }),
+    }),
     stream(at: Point<"world">, rate: Quantity<"1/s">) {
-      return steadyStream(world, bursts, at, rate);
+      return steadyStream(world, bursts, origin, at, rate);
     },
     sprayStream(
       at: Point<"world">,
       rate: Quantity<"1/s">,
       pattern: Spray<"world">,
     ) {
-      return steadyStream(world, bursts, at, rate, pattern);
+      return steadyStream(world, bursts, origin, at, rate, pattern);
     },
     emit(at: Point<"world">, count: number, velocity?: Velocity) {
       return submit(() => captureBurst({ kind: "burst", at, count, velocity }));
