@@ -1,6 +1,8 @@
 declare const scope: unique symbol;
 declare const authority: unique symbol;
 const receivingResult = Symbol.for("@promptctl/candymotion/receiving-result");
+const receivingTarget = Symbol.for("@promptctl/candymotion/receiving-target");
+const receivingRoute = Symbol.for("@promptctl/candymotion/receiving-route");
 
 // [LAW:types-are-the-program] An issued reference can be passed with only
 // the authority needed by its recipient. Resolution preserves that restriction.
@@ -11,6 +13,14 @@ class Access<W extends symbol, Use> {
 
   [receivingResult]() {
     return computedResult(liveInputs.get(this)?.route);
+  }
+
+  [receivingTarget]() {
+    return liveInputs.get(this)?.target;
+  }
+
+  [receivingRoute]() {
+    return liveInputs.get(this)?.route;
   }
 }
 
@@ -148,7 +158,11 @@ export class Local<Ref> {
 type Selection = (value: unknown) => unknown;
 type InputRoute<Output> =
   | { readonly kind: "paired" }
-  | { readonly kind: "external"; readonly select: Selection }
+  | {
+      readonly kind: "external";
+      readonly select: Selection;
+      readonly purpose?: symbol;
+    }
   | {
       readonly kind: "computed";
       readonly select: Selection;
@@ -180,10 +194,12 @@ export function pairedInput<W extends symbol, Q>(target: Local<Lifetime<W>>) {
 export function externalInput<W extends symbol, Q, T>(
   target: Local<Receiving<W, T>>,
   select: (value: Q) => NoInfer<T>,
+  purpose?: symbol,
 ) {
   return target[declareInput]<W, Receiving<W, Q>>({
     kind: "external",
     select: (value) => select(value as Q),
+    purpose,
   });
 }
 
@@ -234,11 +250,12 @@ export function bindInput<W extends symbol>(
 export function receivingOwner<W extends symbol>(
   ref: Lifetime<W>,
 ): Lifetime<W> {
-  return (liveInputs.get(ref)?.target as Lifetime<W> | undefined) ?? ref;
+  // [LAW:one-source-of-truth] Resolve views through their issuing copy.
+  return (ref?.[receivingTarget]?.() as Lifetime<W> | undefined) ?? ref;
 }
 
 export function inputRoute<W extends symbol>(ref: Lifetime<W>) {
-  return liveInputs.get(ref)?.route;
+  return ref[receivingRoute]();
 }
 
 export interface Association<W extends symbol> {

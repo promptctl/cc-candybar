@@ -1,10 +1,14 @@
 import {
   contactEvents,
+  forgetContacts,
   records,
   quiet,
   reactions,
+  unarmed,
   type Contact,
+  type PendingContacts,
 } from "./contacts.js";
+import { noImpacts, type Impact } from "./impact.js";
 import {
   combine,
   command,
@@ -26,7 +30,7 @@ import {
 } from "./connection.js";
 import { ownedOutput } from "./owned-output.js";
 import { Roster, type BodyId, type Plate, type Profile } from "./roster.js";
-import { plateCollider, collision } from "./profile.js";
+import { plateCollider, fixedProfile } from "./profile.js";
 import type { Separation } from "./separation.js";
 import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
@@ -50,7 +54,7 @@ import { whole } from "./output.js";
 import { exchange, type Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
 import type { Interval, Receiver, Step } from "./description.js";
-import { computedInput, externalInput } from "./access.js";
+import { computedInput, externalInput, inputRoute } from "./access.js";
 import {
   departingStock,
   StockDeparture,
@@ -100,7 +104,7 @@ export interface Scene {
 }
 
 type Fork = Native &
-  Parameters<typeof collision>[0] &
+  Parameters<typeof fixedProfile>[0] &
   Pick<typeof R, "EventQueue" | "ActiveEvents" | "JointData" | "ConvexPolygon">;
 interface InertialMotion {
   readonly kind: "dynamic with mass";
@@ -213,6 +217,7 @@ const plateOf = Symbol("carrier material");
 const receptionBody = Symbol("reception body");
 const requireUnattached = Symbol.for("@promptctl/candymotion/unattached-body");
 const received = Symbol("reception result");
+const loadView = Symbol.for("@promptctl/candymotion/assembly-load-view");
 interface ReceptionBody {
   readonly handle: number;
   readonly shape: BoxShape;
@@ -234,7 +239,16 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly participated: (id: symbol) => boolean;
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
+  readonly impacts: readonly Impact[];
   readonly applied: (actuation: AnyActuation) => boolean;
+}
+
+// [LAW:single-enforcer] The load view and the direct inbox are distinct
+// capabilities even when reception and stock share the same native owner.
+export function assemblyLoadPort(port: Lifetime<symbol>) {
+  const route = inputRoute(port);
+  // The receiver checks whether its own raw inbox accepts submissions.
+  return !route || (route.kind === "external" && route.purpose === loadView);
 }
 
 interface Configuration {
@@ -242,9 +256,11 @@ interface Configuration {
   readonly links: Connections;
   readonly moving: Map<symbol, Pose<BodyId>>;
   readonly still: Map<symbol, Pose<BodyId>>;
+  pendingContacts: PendingContacts;
 }
 interface Observation {
   readonly contacts?: readonly Contact[];
+  readonly impacts?: readonly Impact[];
   readonly applied?: ReadonlySet<AnyActuation>;
   readonly participants?: Roster;
   readonly reception?: Received;
@@ -258,6 +274,7 @@ function frame(
   state: Configuration,
   {
     contacts = quiet,
+    impacts = noImpacts,
     applied,
     participants,
     reception,
@@ -282,10 +299,18 @@ function frame(
     participated: participants?.has ?? noActuation,
     connection: links.connection,
     contacts,
+    impacts,
     applied: applied?.has.bind(applied) ?? noActuation,
     get: (id: symbol) => poseOf(state, id),
   });
-  return { moving, still, bodies, links, value };
+  return {
+    moving,
+    still,
+    bodies,
+    links,
+    pendingContacts: state.pendingContacts,
+    value,
+  };
 }
 
 // A finite vector can still produce infinite squared speed in Rapier's
@@ -365,11 +390,13 @@ function populate(
     still: new Map(prior?.still),
     bodies,
     links,
+    pendingContacts: prior?.pendingContacts ?? unarmed,
   };
   return {
     current,
     remove(id: symbol) {
       changes.local(removeBody(bodies.remove(id)));
+      current.pendingContacts = forgetContacts(current.pendingContacts, id);
       current.moving.delete(id);
       current.still.delete(id);
     },
@@ -499,20 +526,18 @@ function configured(
 
 function dynamicPlate(
   rapier: Fork,
-  plate: Plate,
+  material: Omit<Plate, "rim">,
   seams: ReadonlyArray<CutEdge<symbol>> = [],
 ) {
-  const { region, metresPerUnit, density } = plate;
-  return configured(
+  const { region, metresPerUnit, density } = material;
+  const { collider, rim } = plateCollider(
     rapier,
-    plateCollider(
-      rapier,
-      region,
-      { metresPerUnit, kilogramsPerSquareMetre: density },
-      seams,
-    ),
-    plate,
+    region,
+    { metresPerUnit, kilogramsPerSquareMetre: density },
+    seams,
   );
+  const plate: Plate = { ...material, rim };
+  return { desc: configured(rapier, collider, plate), plate };
 }
 
 function insert(
@@ -547,13 +572,20 @@ function insert(
   if (motion.kind === "dynamic with mass")
     throw RangeError("a divided plate needs a material density");
   if (motion.kind === "fixed") {
-    const desc = new rapier.ColliderDesc(
-      collision(rapier, region, { metresPerUnit }).shape,
-    );
-    return draft.add(spec, angle, configured(rapier, desc, surface));
+    const { shape: native, rim } = fixedProfile(rapier, region, metresPerUnit);
+    const desc = new rapier.ColliderDesc(native);
+    return draft.add(spec, angle, configured(rapier, desc, surface), {
+      kind: "fixed plate",
+      plate: { region, metresPerUnit, rim },
+    });
   }
-  const plate = { ...surface, region, metresPerUnit, density: motion.density };
-  draft.add(spec, angle, dynamicPlate(rapier, plate), { kind: "plate", plate });
+  const { desc, plate } = dynamicPlate(rapier, {
+    ...surface,
+    region,
+    metresPerUnit,
+    density: motion.density,
+  });
+  draft.add(spec, angle, desc, { kind: "plate", plate });
 }
 
 // A carrier's geometry and material cannot change under the same live
@@ -564,12 +596,16 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
   const children = Array.from(
     split.successors(),
     ({ key, region, newEdges }) => {
-      const plate = { ...source, region };
+      const { desc, plate } = dynamicPlate(
+        rapier,
+        { ...source, region },
+        newEdges,
+      );
       return {
         key,
         plate,
         centre: centroid(region),
-        desc: dynamicPlate(rapier, plate, newEdges),
+        desc,
       };
     },
   );
@@ -611,6 +647,7 @@ function amend(
       still: base.still,
       bodies,
       links: apply(changes),
+      pendingContacts: base.pendingContacts,
     });
   }
   if (kind === "follow") return links.follow(edit, bodies);
@@ -751,7 +788,13 @@ function readPoses(
     if (active) moving.set(id, pose);
     else moving.delete(id);
   }
-  return { moving, still, bodies: current.bodies, links: current.links };
+  return {
+    moving,
+    still,
+    bodies: current.bodies,
+    links: current.links,
+    pendingContacts: current.pendingContacts,
+  };
 }
 
 type AssemblyCommand = AssemblyInput | Reception | StockDeparture;
@@ -943,6 +986,7 @@ function remainingForces(
 interface ObservedAssembly {
   readonly configuration: Configuration;
   readonly contacts: readonly Contact[];
+  readonly impacts: readonly Impact[];
   readonly reception?: Received;
   readonly stock?: ReadonlyMap<StockDeparture, StockOffer>;
 }
@@ -960,6 +1004,7 @@ function played(
   const planned = input?.reception;
   startMotion(program, pushes.impulses);
   let contacts = quiet;
+  const impacts: Impact[] = [];
   let evolving: Configuration = active;
   let forces = pushes.forces;
   let reception: Received | undefined;
@@ -969,13 +1014,18 @@ function played(
   function run(step: Step, offset = step) {
     program.advance(seconds(step), forces, events);
     if (events) {
-      const hits = records(
+      const observed = records(
         program.world,
         events,
         evolving.bodies,
         interval,
         offset,
+        evolving.pendingContacts,
       );
+      const hits = observed.contacts;
+      if (observed.pending !== evolving.pendingContacts)
+        evolving = { ...evolving, pendingContacts: observed.pending };
+      impacts.push(...observed.impacts);
       if (hits.length)
         contacts = contacts.length ? [...contacts, ...hits] : hits;
     }
@@ -1037,8 +1087,11 @@ function played(
           return configuration;
         }
         // A native end edit is replayed after the solved snapshot.
-        if (rest.value > 0) evolving = receiveAtMeeting(program, evolving);
-        else finishReception = receiveAtMeeting;
+        if (rest.value > 0) {
+          // [LAW:one-source-of-truth] The first substep may have armed
+          // contacts. Retire the departing body's onsets with that state.
+          evolving = receiveAtMeeting(program, evolving);
+        } else finishReception = receiveAtMeeting;
       } else
         reception = accepted({
           kind: "miss",
@@ -1049,7 +1102,12 @@ function played(
     }
   }
   const configuration = observe(evolving, program.world, pushes, active.bodies);
-  const reading: ObservedAssembly = { configuration, contacts, reception };
+  const reading: ObservedAssembly = {
+    configuration,
+    contacts,
+    impacts: impacts.length ? Object.freeze(impacts) : noImpacts,
+    reception,
+  };
   const finishTopology =
     rapier && (input?.releases || input?.splits)
       ? consequence(
@@ -1069,7 +1127,7 @@ function played(
           if (finishReception)
             configuration = finishReception(changes, configuration);
           if (!departures || !rapier)
-            return { configuration, contacts: solved.contacts, reception };
+            return { ...solved, configuration, reception };
           const draft = populate(rapier, changes, configuration);
           const stock = new Map<StockDeparture, StockOffer>();
           for (const [id, request] of configuration.bodies.ordered(
@@ -1081,8 +1139,8 @@ function played(
             draft.remove(id);
           }
           return {
+            ...solved,
             configuration: draft.current,
-            contacts: solved.contacts,
             reception,
             stock,
           };
@@ -1272,9 +1330,11 @@ function participant<Kick extends AssemblyCommand>(
         played(rapier, active, input, interval, events, prepare, program),
       );
       if (outcome.kind === "lost state") return outcome;
-      const { configuration, contacts, reception, stock } = outcome.reading;
+      const { configuration, contacts, impacts, reception, stock } =
+        outcome.reading;
       const proposed = frame(configuration, {
         contacts,
+        impacts,
         participants: active.bodies,
         applied: input?.applied,
         reception,
@@ -1409,11 +1469,15 @@ function receptionPorts<W extends symbol>(
   owner: Local<Receiving<W, AssemblyCommand>>,
 ) {
   // [LAW:decomposition] Each command shares the same native owner.
-  const loads = externalInput(owner, (load: AssemblyInput) => {
-    if (Reception.is(load) || StockDeparture.is(load))
-      throw RangeError("expected a point load");
-    return load;
-  });
+  const loads = externalInput(
+    owner,
+    (load: AssemblyInput) => {
+      if (Reception.is(load) || StockDeparture.is(load))
+        throw RangeError("expected a point load");
+      return load;
+    },
+    loadView,
+  );
   const receptions = externalInput(owner, (request: Reception) =>
     captureReception(request),
   );

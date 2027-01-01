@@ -137,6 +137,21 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   const world = hostAPI.createWorld(scope);
   const { installAction: install, actionHost: makeHost } = author;
   const stock = result(world.install({ id: Symbol(), initial: 7 }));
+  // A spread does not issue a reference, even when it copies a live one.
+  const copied = { ...stock } as never;
+  const revisionBeforeCopy = world.revision;
+  for (const invalid of [copied, null as never, undefined as never]) {
+    for (const attempt of [
+      world.read(invalid),
+      world.replace(invalid, { id: Symbol(), initial: 8 }),
+      world.withdraw(invalid),
+    ]) {
+      if (attempt.accepted || attempt.cause !== "inactive reference" || attempt.target !== invalid)
+        throw Error("an unissued reference must remain inactive");
+    }
+  }
+  if (world.revision !== revisionBeforeCopy || result(world.read(stock)) !== 7)
+    throw Error("a copied reference changed the world");
   const reason = Error("out of stock");
   class Deliver {
     readonly key = "parcel";
@@ -406,14 +421,50 @@ assert.ok(timed.dispose().accepted);
     cwd,
     input: `
 import assert from "node:assert/strict";
-import { ballistic, skipContribution, stockedFlight } from "@promptctl/candymotion";
-import { loadRapier, offerStockToGrains } from "@promptctl/candymotion/rapier";
+import { ballistic, createTimedWorld, Region, skipContribution, stockedFlight } from "@promptctl/candymotion";
+import { assemblyWithReception, loadRapier, offerStockToGrains } from "@promptctl/candymotion/rapier";
 import "./example/rapier-gesture.js";
+import "./example/rapier-impact-profile.js";
+import "./example/rapier-impact-selection.js";
+import "./example/rapier-impact-motion.js";
+import "./example/rapier-impact-joints.js";
+import "./example/rapier-impact-latch.js";
+import "./example/rapier-impact-retirement.js";
+import "./example/rapier-impact-response.js";
 import { grainScene } from "./example/rapier-lantern-grains.js";
-import { offerStockToGrains as extendStock } from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
+import { breakOnImpact as extendBreak, offerStockToGrains as extendStock } from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
 import { captureStockBirth } from "./extension/node_modules/@promptctl/candymotion/dist/index.js";
 
 assert.notEqual(offerStockToGrains, extendStock);
+// A receiving view belongs to its issuing package copy. The extension must
+// still pair it with the original assembly's published frame.
+{
+  const world = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const stock = Symbol(), panel = Symbol();
+  const at = (x, y) => ({ frame: stock, x, y });
+  const region = new Region(stock, [[at(0, 0), at(4, 0), at(4, 2), at(0, 2)]]);
+  const native = await loadRapier();
+  const made = world.edit(d => assemblyWithReception(d, native, {
+    gravity: { x: 0, y: 0 }, bodies: [{ id: panel, x: 2, y: 1,
+      shape: { kind: "plate", region, metresPerUnit: 1 }, motion: { kind: "dynamic", density: 1, vy: -2 } },
+      { id: Symbol(), x: 2, y: -0.25, shape: { kind: "box", halfWidth: 0.125, halfHeight: 0.25 }, motion: { kind: "fixed" } }],
+  }));
+  assert.ok(made.accepted);
+  const [state, port] = made.result;
+  const frame = world.read(state);
+  assert.ok(frame.accepted);
+  const installed = extendBreak(world, state, port, frame.result.member(panel), region, { unit: "N s", value: 1 });
+  assert.ok(installed.accepted);
+  assert.ok(world.time.elapse({ unit: "host ms", value: 23 }).accepted);
+  const plan = world.evaluate(installed.result.plan);
+  assert.ok(plan.accepted && plan.result);
+  const after = world.read(state);
+  assert.ok(after.accepted && !after.result.get(frame.result.member(panel)));
+  for (const part of plan.result.split.division.parts)
+    assert.ok(after.result.member(plan.result.split.key(part.id)));
+  assert.ok(world.edit(d => installed.result.withdraw(d)).accepted);
+  assert.ok(world.dispose().accepted);
+}
 const scene = grainScene(await loadRapier());
 const { world, credits: credit, donor, departure } = scene;
 const layout = { numbers: [101, 102], axis: [1, 0] };
