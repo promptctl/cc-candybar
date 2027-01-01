@@ -1,5 +1,5 @@
 import { defaultProject, projects } from "../../examples/plugins/service/projects.mjs";
-import { aimAt, centre, click, drag, fail, handClock, key, mouse, named, pageBounds, panelDocument, panelOf, pickOnBar, press, shatterOf, surfaceOf, typed, until, type Point } from "./runner";
+import { centre, click, drag, fail, handClock, key, mouse, named, pageBounds, panelDocument, panelOf, pickOnBar, press, shatterOf, surfaceOf, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
 // page only through its DOM and moves it through the browser's trusted
@@ -187,6 +187,17 @@ export async function afterglow() {
     });
   }
 
+  function paintedPoint(button: Element) {
+    const child = button.ownerDocument;
+    const at = centre(button);
+    const local = button.getBoundingClientRect();
+    const frame = child.defaultView!.frameElement;
+    const under = child.elementFromPoint(local.x + local.width / 2, local.y + local.height / 2);
+    if (!frame || document.elementFromPoint(at.x, at.y) !== frame ||
+      !under?.matches("canvas[data-motion-view]")) return;
+    return at;
+  }
+
   // [LAW:no-ambient-temporal-coupling] The bar moves while it is pressed:
   // when a label widens, the bar wraps onto another line and the controls
   // above the wrap shift a row. A click aimed just before that redraw
@@ -199,10 +210,26 @@ export async function afterglow() {
   // move the bar on the first attempt. Return how many clicks it displaced.
   async function clicked(what: string, is: (control: Element) => boolean, first: (at: Point) => Promise<unknown> = click) {
     for (let displaced = 0; ; displaced++) {
-      await until(what + " to be ready", () => ready(is));
-      const aimed = controls().find(is)!;
-      const at = aimAt(aimed);
-      aim = { control: aimed, at };
+      let target: { control: Element; at: Point } | undefined;
+      let scrolled: Element | undefined;
+      // Font changes can move the iframe again between two presses.
+      // Scroll to an offscreen label once, then wait for its painted aim.
+      await until(what + " to have a painted target", () => {
+        if (!ready(is)) return false;
+        const control = controls().find(is)!;
+        const at = paintedPoint(control);
+        if (at) {
+          target = { control, at };
+          return true;
+        }
+        if (scrolled !== control) {
+          scrolled = control;
+          control.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+        return false;
+      });
+      const { control: aimed, at } = target!;
+      aim = target;
       const press = displaced ? click : first;
       const { at: arrived, reached, covered } = (await landed(what, () => press(at)))!;
       aim = undefined;
