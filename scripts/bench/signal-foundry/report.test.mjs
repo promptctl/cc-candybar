@@ -47,8 +47,9 @@ function fixture(mode = "reference120", stride = 1) {
     record("memory", ms + 500, { mib: 1536, gpuAttributed: true });
   }
   function press(input, inputKind, ms, accepted = true) {
-    record("input", ms, { input, inputKind, domMs: ms + 1 });
-    if (accepted) record("accept", ms + 2, { input });
+    const surface = inputKind === "wheel" || input % 2 ? "workload" : "foundry";
+    record("input", ms, { input, inputKind, surface, domMs: ms + 1 });
+    if (accepted) record("accept", ms + 2, { input, routeId: "route-" + input });
   }
   press(201, "key", 50);
   press(202, "press", 100, false);
@@ -123,7 +124,8 @@ function fixture(mode = "reference120", stride = 1) {
     record("eligible", eligible, { input: id, delayMs: slow ? 10 / 0.045 : 0 });
     const j = Math.ceil((eligible + 1 - start) / (stride * periodMs)) * stride;
     submissions.get(j + 1).physical.push(id);
-    record("external", ms + 500, { input: id });
+    record("effectReceipt", ms + 400, { input: id, routeId: "route-" + id, name: "dispatch" });
+    record("external", ms + 500, { input: id, routeId: "route-" + id });
   }
   return { config, events };
 }
@@ -170,6 +172,19 @@ for (const mode of ["reference120", "fixed60"]) {
     },
   );
 }
+
+test("an external acknowledgment needs the matching receiver's receipt", () => {
+  const missing = modify((events) => {
+    events.find((e) => e.kind === "effectReceipt").routeId = "another-route";
+  });
+  assert.equal(missing.certified, false);
+  assert.ok(missing.missing.includes("external completion belongs to the accepted displayed route"));
+  const refused = modify((events) => {
+    events.push({ kind: "externalFailure", ms: start + 1, reason: "receiver refused" });
+  });
+  assert.equal(refused.certified, false);
+  assert.ok(refused.missing.includes("external effect delivery"));
+});
 
 test("a 50 ms stall fails pacing while every rolling second still clears 60", () => {
   const r = modify((events) => {

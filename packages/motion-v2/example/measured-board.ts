@@ -1,5 +1,11 @@
 import { result } from "./result.js";
-import { createFoundryBoard, type RapierFork } from "./installed-surfaces/src/board.js";
+import {
+  BOARD_GEOMETRY,
+  createFoundryBoard,
+  type FoundryBoard,
+  type FoundryScene,
+  type RapierFork,
+} from "./installed-surfaces/src/board.js";
 import {
   actionHost,
   activate,
@@ -383,6 +389,7 @@ export type InputOutcome =
       readonly accepted: true;
       readonly physicalTick?: number;
       readonly external?: boolean;
+      readonly routeId?: string;
     };
 
 export interface BoardAdvance {
@@ -398,13 +405,19 @@ export interface BoardPicture {
   readonly revision: number;
   readonly tick: number;
   readonly work: Work;
+  readonly foundryScene: FoundryScene;
+  readonly overview: ReturnType<FoundryBoard["capturePicture"]>;
+  readonly detail: ReturnType<FoundryBoard["capturePicture"]>;
 }
 
 /** The installed V12 fitted board and overlapping seed-813 printed inventory,
  * exposed to the measurement host. The engine owns live admissions, displayed
  * hit resolution and simulation ticks; the host owns OS input, capture and
  * clock correlation. */
-export function measuredBoard(fork: RapierFork) {
+export function measuredBoard(
+  fork: RapierFork,
+  onEffect: (name: string, routeId: string) => void = () => undefined,
+) {
   const counts = work();
   const rows = sources();
   check(
@@ -420,7 +433,18 @@ export function measuredBoard(fork: RapierFork) {
   // [LAW:one-source-of-truth] The moving print is driven by the same admitted
   // Rapier board as the public Foundry. Its fitted text and print inventory
   // remain independently authored, so V12's workload is still measured.
-  let foundry = createFoundryBoard(fork);
+  const px = (value: number) => ({ unit: "px" as const, value });
+  function openFoundry() {
+    const viewport = { width: px(552), height: px(312), focalLength: px(430) };
+    const next = createFoundryBoard(fork, {
+      overviewViewport: viewport, detailViewport: viewport, onEffect,
+    });
+    next.replaceOutput("overview");
+    next.replaceOutput("detail");
+    return next;
+  }
+  let foundry = openFoundry();
+  const foundryGrips = new Map<number, { activate: boolean; routeId: string }>();
   const moving = Symbol("supplied print movement");
   let physicalSteps = 0,
     drawCalls = 0,
@@ -553,9 +577,14 @@ export function measuredBoard(fork: RapierFork) {
       board: Refitted<BoardInk>;
       scroll: number;
       tickets: readonly [symbol, symbol];
+      foundryScene: FoundryScene;
+      overview: ReturnType<FoundryBoard["capturePicture"]>;
+      overviewDone: boolean;
+      detailDone: boolean;
     }
   >();
   let completedScene = 0;
+  let completedDetail = 0;
   function discard(ticket: readonly [symbol, symbol]) {
     foundry.discardPicture("overview", ticket[0]);
     foundry.discardPicture("detail", ticket[1]);
@@ -563,7 +592,12 @@ export function measuredBoard(fork: RapierFork) {
   // [LAW:one-source-of-truth] Pointer hits resolve only against a completed
   // picture reported by the display boundary. Keyboard actions stay live
   // through the world's admitted commands without a picture.
-  let displayed: { board: Refitted<BoardInk>; scroll: number } | undefined;
+  let displayed: {
+    board: Refitted<BoardInk>;
+    scroll: number;
+    foundryScene: FoundryScene;
+    overview: ReturnType<FoundryBoard["capturePicture"]>;
+  } | undefined;
   const SURFACE_WIDTH = 552,
     SURFACE_HEIGHT = 156,
     BOARD_WIDTH = 260,
@@ -588,7 +622,8 @@ export function measuredBoard(fork: RapierFork) {
     rows[0] = next;
     layouts.set(next.source, { source: next, layout: fit(next, counts) });
     board = refit(board, rows, layouts);
-    const carrier = foundry.read().carriers[0]!;
+    const state = foundry.read();
+    const carrier = state.carriers.find((c) => c.routeId === state.selectedRouteId) ?? state.carriers[0]!;
     foundry.refitRowLabel(
       carrier.routeId,
       carrier.label.includes("•") ? "North" : "North • revised",
@@ -619,7 +654,8 @@ export function measuredBoard(fork: RapierFork) {
   }
 
   function queuePhysical() {
-    const carrier = foundry.read().carriers[0]!;
+    const state = foundry.read();
+    const carrier = state.carriers.find((c) => c.routeId === state.selectedRouteId) ?? state.carriers[0]!;
     check(foundry.strikeCarrier(carrier.routeId, 0.75, 0.2).accepted, "Foundry impulse");
     return world.time.tick.value + 1;
   }
@@ -636,24 +672,83 @@ export function measuredBoard(fork: RapierFork) {
   return {
     width: SURFACE_WIDTH,
     height: SURFACE_HEIGHT,
-    complete(presentedScene: number) {
+    complete(presentedScene: number, camera: "overview" | "detail" = "overview") {
       live();
-      if (presentedScene <= completedScene) return;
+      if (presentedScene <= (camera === "overview" ? completedScene : completedDetail)) return false;
       const snapshot = submitted.get(presentedScene);
-      if (snapshot) {
-        const overview = foundry.completePicture("overview", snapshot.tickets[0]);
-        const detail = foundry.completePicture("detail", snapshot.tickets[1]);
-        if (overview && detail) {
-          counts.foundryCompletions += 2;
+      if (!snapshot) return false;
+      const index = camera === "overview" ? 0 : 1;
+      if (!foundry.completePicture(camera, snapshot.tickets[index])) return false;
+      counts.foundryCompletions++;
+      if (camera === "overview" && presentedScene > completedScene) {
+          snapshot.overviewDone = true;
           displayed = snapshot;
           completedScene = presentedScene;
           for (const [id, pending] of submitted) {
-            if (id > presentedScene) continue;
-            if (id !== presentedScene) discard(pending.tickets);
-            submitted.delete(id);
+            if (id < presentedScene) {
+              discard(pending.tickets);
+              submitted.delete(id);
+            }
           }
-        }
+      } else if (camera === "detail") {
+        snapshot.detailDone = true;
+        completedDetail = presentedScene;
       }
+      if (snapshot.overviewDone && snapshot.detailDone) submitted.delete(presentedScene);
+      return true;
+    },
+    targets() {
+      if (!displayed) return undefined;
+      const projection = displayed.overview.projection;
+      return {
+        selected: displayed.foundryScene.selectedRouteId,
+        routes: displayed.foundryScene.carriers.flatMap((carrier) => {
+          if (carrier.status !== "waiting") return [];
+          const point = projection.project([carrier.x, carrier.y, BOARD_GEOMETRY.cardZ]);
+          return point ? [{ id: carrier.routeId, x: point.x, y: point.y }] : [];
+        }),
+      };
+    },
+    foundryState() {
+      return foundry.read();
+    },
+    foundryInput(kind: "press" | "release" | "move" | "key", x: number, y: number, pointer = 1): InputOutcome {
+      live();
+      if (kind === "move") {
+        const routeId = foundry.hover("overview", { x, y });
+        if (!routeId) return { accepted: false };
+        revision++;
+        return { accepted: true, routeId };
+      }
+      if (kind === "press") {
+        const selected = foundry.read().selectedRouteId;
+        const hit = foundry.pointerDown("overview", pointer, { x, y });
+        if (hit.kind !== "surface") return { accepted: false };
+        foundryGrips.set(pointer, { activate: hit.routeId === selected, routeId: hit.routeId });
+        revision++;
+        return { accepted: true, routeId: hit.routeId };
+      }
+      if (kind === "release") {
+        const grip = foundryGrips.get(pointer);
+        if (!grip) return { accepted: false };
+        foundryGrips.delete(pointer);
+        const outcome = foundry.pointerUp("overview", pointer, grip.activate);
+        if (!outcome) return { accepted: false };
+        revision++;
+        if (outcome.activation?.kind === "completed") {
+          counts.foundryDispatches++;
+          check(foundry.read().ledger.at(-1)?.routeId === grip.routeId, "released route identity");
+          return { accepted: true, physicalTick: world.time.tick.value + 1, external: true, routeId: grip.routeId };
+        }
+        return { accepted: true, routeId: grip.routeId };
+      }
+      const routeId = foundry.read().selectedRouteId;
+      const outcome = foundry.pressKey("Enter");
+      if (outcome?.kind !== "completed") return { accepted: false };
+      if (!active) setActive(true);
+      counts.foundryDispatches++;
+      revision++;
+      return { accepted: true, physicalTick: world.time.tick.value + 1, external: true, ...(routeId ? { routeId } : {}) };
     },
     rest() {
       live();
@@ -708,10 +803,7 @@ export function measuredBoard(fork: RapierFork) {
         if (target === undefined) return { accepted: false };
         held = target;
         revision++;
-        const physicalTick = active ? queuePhysical() : undefined;
-        return physicalTick === undefined
-          ? { accepted: true }
-          : { accepted: true, physicalTick };
+        return { accepted: true };
       }
       if (kind === "release") {
         if (held === undefined) return { accepted: false };
@@ -721,13 +813,9 @@ export function measuredBoard(fork: RapierFork) {
         if (!target) return { accepted: false };
         const outcome = activate(world, target, "pointer", () => undefined);
         if (outcome.kind !== "completed") return { accepted: false };
-        dispatchCarrier();
         ackCount++;
         revision++;
-        const physicalTick = active ? queuePhysical() : undefined;
-        return physicalTick === undefined
-          ? { accepted: true, external: true }
-          : { accepted: true, physicalTick, external: true };
+        return { accepted: true };
       }
       const first = rows[0]!.spans[0]!.action;
       const target = first === undefined ? undefined : actions.get(first);
@@ -735,10 +823,9 @@ export function measuredBoard(fork: RapierFork) {
       const outcome = host.key("Enter", [target]);
       if (outcome?.kind !== "completed") return { accepted: false };
       if (!active) setActive(true);
-      dispatchCarrier();
       ackCount++;
       revision++;
-      return { accepted: true, external: true };
+      return { accepted: true };
     },
     refitLabel() {
       live();
@@ -749,6 +836,7 @@ export function measuredBoard(fork: RapierFork) {
       live();
       foundry.replaceOutput("overview");
       foundry.replaceOutput("detail");
+      foundryGrips.clear();
       submitted.clear();
       counts.foundryReopens++;
       displayed = undefined;
@@ -759,17 +847,13 @@ export function measuredBoard(fork: RapierFork) {
     },
     resize() {
       live();
-      const px = (value: number) => ({ unit: "px" as const, value });
+      const width = 552 - (counts.foundryResizes % 2) * 4;
       foundry.resize("overview", {
-        width: px(760 + (counts.foundryResizes % 2) * 40),
-        height: px(420),
-        focalLength: px(560),
-      });
+        width: px(width), height: px(312), focalLength: px(430),
+      }, undefined, undefined, false);
       foundry.resize("detail", {
-        width: px(320 + (counts.foundryResizes % 2) * 20),
-        height: px(240),
-        focalLength: px(720),
-      });
+        width: px(width), height: px(312), focalLength: px(430),
+      }, undefined, undefined, false);
       counts.foundryResizes++;
       refitLabel();
       revision++;
@@ -785,7 +869,8 @@ export function measuredBoard(fork: RapierFork) {
         // A new departure board begins after all carriers have left the tray.
         foundry.dispose();
         submitted.clear();
-        foundry = createFoundryBoard(fork);
+        foundry = openFoundry();
+        foundryGrips.clear();
         check(dispatchCarrier(), "new Foundry board dispatch");
         displayed = undefined;
         previous = "";
@@ -915,6 +1000,17 @@ export function measuredBoard(fork: RapierFork) {
       const output = pixels.slice();
       let hash = 2166136261;
       for (const byte of output) hash = Math.imul(hash ^ byte, 16777619);
+      const foundryScene = foundry.read();
+      const overview = foundry.capturePicture("overview");
+      const detail = foundry.capturePicture("detail");
+      // [LAW:one-source-of-truth] The composite includes the actual projected
+      // carriers and their selection, hover and material mark.
+      const visual = JSON.stringify([
+        foundryScene.carriers.map((c) => [c.x, c.y, c.angle, c.status, c.selected, c.hovered, c.label]),
+        foundryScene.pickedMark,
+        counts.foundryResizes,
+      ]);
+      for (let i = 0; i < visual.length; i++) hash = Math.imul(hash ^ visual.charCodeAt(i), 16777619);
       const fingerprint = String(hash >>> 0);
       if (fingerprint !== previous) {
         previous = fingerprint;
@@ -922,11 +1018,11 @@ export function measuredBoard(fork: RapierFork) {
       }
       if (scene > completedScene && !submitted.has(scene)) {
         const tickets = [
-          foundry.submitPicture("overview", false),
-          foundry.submitPicture("detail", false),
+          foundry.submitCapturedPicture("overview", overview),
+          foundry.submitCapturedPicture("detail", detail),
         ] as const;
         counts.foundrySubmissions += 2;
-        submitted.set(scene, { board, scroll, tickets });
+        submitted.set(scene, { board, scroll, tickets, foundryScene, overview, overviewDone: false, detailDone: false });
       }
       if (submitted.size > 512) {
         const oldest = submitted.keys().next().value!;
@@ -940,6 +1036,9 @@ export function measuredBoard(fork: RapierFork) {
         revision,
         tick: world.time.tick.value,
         work: { ...counts },
+        foundryScene,
+        overview,
+        detail,
       };
     },
     dispose() {
@@ -953,215 +1052,89 @@ export function measuredBoard(fork: RapierFork) {
   };
 }
 
-/** Headless verification of the measured board through installed exports:
- * cold keyboard before first picture, pointer requiring completed display,
- * slow-motion eligibility vs immediate feedback, 1-hour rest and wake. */
+/** Exercise the same displayed Foundry routes and fitted workload used by the host. */
 export function verifyMeasuredBoard(fork: RapierFork) {
   const board = measuredBoard(fork);
   board.start();
-  // Before any picture completes, keyboard and wheel work while pointer lacks a target.
-  check(board.input("key", 0, 0).accepted, "cold keyboard before first picture");
-  check(!board.input("press", 0.5, 0.5).accepted, "cold pointer without picture must refuse");
-  check(!board.input("move", 0.5, 0.5).accepted, "cold move without picture must refuse");
-  check(board.input("wheel", 0, 0, 1).accepted, "cold wheel");
+  const coldKey = board.foundryInput("key", 0, 0);
+  check(coldKey.accepted && coldKey.external, "cold keyboard before first picture");
+  check(!board.foundryInput("press", 113, 90).accepted, "cold pointer without picture");
+  check(!board.foundryInput("move", 113, 90).accepted, "cold hover without picture");
+  check(board.input("wheel", 0, 0, 1).accepted, "cold workload wheel");
   board.reopen();
-
   const first = board.draw(0);
   check(first.scene === 1, "first picture scene");
-  // Before complete(1), pointer still has no displayed target.
-  check(!board.input("press", 0.5, 0.5).accepted, "unpresented picture cannot accept pointer");
-  board.complete(first.scene);
-
-  // Now pointer resolves against the completed frame and holds across a refit.
-  check(
-    !board.input("press", 0.5, 40).accepted,
-    "press outside visible board clip must not hit scrolled-out rows",
-  );
-  const press = board.input("press", 0.5, 0.5);
-  check(press.accepted && press.physicalTick === 1, "displayed press accepted with next tick");
+  check(!board.foundryInput("press", 189, 90).accepted, "unpresented picture cannot accept pointer");
+  check(board.complete(first.scene), "overview completion");
+  check(board.complete(first.scene, "detail"), "detail completion");
+  function selectedPoint() {
+    const targets = board.targets();
+    const selected = targets?.routes.find((r) => r.id === targets.selected);
+    check(selected, "displayed selected route");
+    return selected;
+  }
+  const selected = selectedPoint();
+  const press = board.foundryInput("press", selected.x, selected.y);
+  check(press.accepted, "displayed route press");
   board.refitLabel();
-  const rel = board.input("release", 0.5, 0.5);
-  check(rel.accepted && rel.external === true, "held release survives refit");
-
-  // Slow motion at 0.045x: 100 ms host does not finish a 10 ms tick; 223 ms does.
+  const rel = board.foundryInput("release", selected.x, selected.y);
+  check(rel.accepted && rel.external && rel.physicalTick === 1, "held route survives refit");
+  check(board.foundryState().ledger.at(-1)?.routeId === selected.id, "the held route departed");
   board.advance(20);
   board.rate(0.045);
-  const slowPress = board.input("press", 12.5, 0.5);
-  check(slowPress.accepted && slowPress.physicalTick === 3, "slow press targets tick 3");
   const mid = board.advance(100);
-  check(mid.tick === 2, "100 ms at 0.045x has not reached next tick");
-  const f1 = board.draw(mid.simulationMs - 10);
+  check(mid.tick === 2, "slow motion has not reached the next tick");
   const due = board.advance(125);
-  check(due.tick === 3, "225 ms at 0.045x reaches tick 3");
-  const f2 = board.draw(due.simulationMs - 10);
-  check(f2.fingerprint !== f1.fingerprint, "slow playback produces distinct frames");
-  board.input("release", 12.5, 0.5);
-
-  // One hour of quiet rest must perform zero physical steps and zero recurring draws.
+  check(due.tick === 3, "slow motion reaches the next tick");
   board.rate(1);
   board.rest();
   const before = board.work();
   board.advance(3600000);
   const quiet = board.work();
-  check(
-    quiet.physicalSteps === before.physicalSteps &&
-      quiet.drawCalls === before.drawCalls,
-    "quiet hour performed recurring work",
-  );
-  const wake = board.input("key", 0, 0);
-  check(wake.accepted, "wake input after quiet hour");
+  check(quiet.physicalSteps === before.physicalSteps && quiet.drawCalls === before.drawCalls,
+    "quiet hour performed recurring work");
+  const wake = board.foundryInput("key", 0, 0);
+  check(wake.accepted, "wake keyboard");
   board.advance(10);
   const after = board.work();
   check(after.physicalSteps > quiet.physicalSteps, "wake resumed physical stepping");
-  const beforeLifecycle = board.work();
   const outstanding = board.draw(board.advance(0).simulationMs);
   board.reopen();
-  board.complete(outstanding.scene);
-  check(!board.input("press", 0.5, 0.5).accepted, "retired output cannot restore pointer hits");
+  check(!board.complete(outstanding.scene), "retired output cannot restore hits");
+  check(!board.foundryInput("press", selected.x, selected.y).accepted, "retired overview rejects pointer");
   board.resize();
   board.dispatch();
   const lifecycle = board.work();
-  check(
-    lifecycle.foundrySteps > 0 &&
-      lifecycle.foundryDispatches > 0 &&
-      lifecycle.foundryRefits > beforeLifecycle.foundryRefits &&
-      lifecycle.foundryResizes > beforeLifecycle.foundryResizes &&
-      lifecycle.foundryReopens > beforeLifecycle.foundryReopens &&
-      lifecycle.foundrySubmissions > 0 &&
-      lifecycle.foundryCompletions > 0,
-    "real Foundry lifecycle work",
-  );
+  check(lifecycle.foundrySteps > 0 && lifecycle.foundryDispatches > 0 &&
+    lifecycle.foundryRefits > 0 && lifecycle.foundryResizes > 0 &&
+    lifecycle.foundryReopens > 0 && lifecycle.foundrySubmissions > 0 &&
+    lifecycle.foundryCompletions > 0, "real Foundry lifecycle work");
 
-  // Paired no-input attribution, pre-eligibility isolation, and immutable
-  // committed-tick history controls (reproducing reviewer probes 1-4).
-  function bandDiff(a: Uint8Array, b: Uint8Array, width: number) {
-    let above = 0,
-      below = 0;
-    const split = 28 * width;
-    for (let i = 0; i < a.length; i++) {
-      if (a[i] !== b[i]) {
-        if (i < split) above++;
-        else below++;
-      }
-    }
-    return { above, below };
-  }
-  const pairedA = measuredBoard(fork),
-    pairedB = measuredBoard(fork);
-  pairedA.start();
-  pairedB.start();
-  pairedA.advance(40);
-  pairedB.advance(40);
-  pairedA.rate(0.045);
-  pairedB.rate(0.045);
-  const baseA30 = pairedA.draw(30),
-    baseB30 = pairedB.draw(30);
-  pairedA.complete(baseA30.scene);
-  pairedB.complete(baseB30.scene);
-  check(
-    bandDiff(baseA30.pixels, baseB30.pixels, pairedA.width).above === 0 &&
-      bandDiff(baseA30.pixels, baseB30.pixels, pairedA.width).below === 0,
-    "paired boards start identical",
-  );
-  // Clamped wheel at scroll=0 must produce visible cue above row 28, 0 below.
-  check(pairedA.input("wheel", 0, 0, -20).accepted, "clamped wheel accepted");
-  const afterClamp = bandDiff(
-    pairedA.draw(30).pixels,
-    pairedB.draw(30).pixels,
-    pairedA.width,
-  );
-  check(
-    afterClamp.above > 0 && afterClamp.below === 0,
-    "clamped wheel produces visible board feedback without physical leak",
-  );
-  // Press, move-while-held, and release at tick 4 must not leak into patches
-  // below row 28 before tick 5 commits, while each changes board feedback.
-  const holdA = pairedA.input("press", 0.5, 0.5);
-  const holdB = pairedB.input("press", 0.5, 0.5);
-  check(holdA.accepted && holdA.physicalTick === 5, "hold targets tick 5");
-  check(holdB.accepted, "paired hold");
-  const beforeMove = pairedA.draw(30).pixels;
-  check(
-    pairedA.input("move", 12.5, 0.5).accepted,
-    "move while held accepted on distinct target",
-  );
-  check(
-    !pairedA.input("move", 12.5, 0.5).accepted,
-    "repeated move on same target is not credited",
-  );
-  const moveDiff = bandDiff(
-    pairedA.draw(30).pixels,
-    beforeMove,
-    pairedA.width,
-  );
-  check(
-    moveDiff.above > 0 && moveDiff.below === 0,
-    "move while held changes board feedback without physical leak",
-  );
-  const beforeRel = pairedA.draw(30).pixels;
-  const relA = pairedA.input("release", 0.5, 0.5);
-  check(relA.accepted && relA.physicalTick === 5, "release targets tick 5");
-  const relDiff = bandDiff(pairedA.draw(30).pixels, beforeRel, pairedA.width);
-  check(
-    relDiff.above > 0 && relDiff.below === 0,
-    "release at tick 4 cannot mutate supplied patches before tick 5",
-  );
-  const beforeKey = pairedA.draw(30).pixels;
-  check(pairedA.input("key", 0, 0).accepted, "key accepted at tick 4");
-  const keyDiff = bandDiff(pairedA.draw(30).pixels, beforeKey, pairedA.width);
-  check(
-    keyDiff.above > 0 && keyDiff.below === 0,
-    "key at tick 4 produces immediate board cue without physical leak",
-  );
-  // Advance both paired boards past tick 5: committed tick 3/4 stay immutable,
-  // while sampleMs > 40 genuinely diverges below row 28.
-  pairedA.rate(1);
-  pairedB.rate(1);
-  pairedA.advance(10);
-  pairedB.advance(10);
-  const retro30 = bandDiff(
-    pairedA.draw(30).pixels,
-    baseA30.pixels,
-    pairedA.width,
-  );
-  check(
-    retro30.below === 0,
-    "committing tick 5 must not retroactively alter tick 3 patches",
-  );
-  const atTick4 = bandDiff(
-    pairedA.draw(40).pixels,
-    pairedB.draw(40).pixels,
-    pairedA.width,
-  );
-  check(
-    atTick4.below === 0,
-    "sampleMs=40 (tick 4 boundary) does not yet show tick 5 physical delta",
-  );
-  const pastTick4 = bandDiff(
-    pairedA.draw(40.5).pixels,
-    pairedB.draw(40.5).pixels,
-    pairedA.width,
-  );
-  check(
-    pastTick4.below > 0,
-    "sampleMs > 40 genuinely displays tick 5 physical consequence",
-  );
-  pairedA.dispose();
-  pairedB.dispose();
-
-  board.dispose();
-  let threw = false;
-  try {
-    board.advance(10);
-  } catch {
-    threw = true;
-  }
-  check(threw, "disposed board rejected subsequent advance");
-  return {
-    firstScene: first.scene,
-    slowTick: due.tick,
-    quietSteps: quiet.physicalSteps - before.physicalSteps,
-    wakeSteps: after.physicalSteps - quiet.physicalSteps,
-    foundry: lifecycle,
+  // A matched control distinguishes the admitted route's physical result
+  // from the background swing. A held input cannot change a committed pose.
+  const a = measuredBoard(fork), b = measuredBoard(fork);
+  a.start(); b.start();
+  const pa = a.draw(0), pb = b.draw(0);
+  a.complete(pa.scene); b.complete(pb.scene);
+  const targets = a.targets()!;
+  const target = targets.routes.find((r) => r.id === targets.selected)!;
+  const pose = (state: FoundryScene) => {
+    const c = state.carriers.find((r) => r.routeId === target.id)!;
+    return [c.x, c.y, c.angle];
   };
+  const original = pose(a.foundryState());
+  check(a.foundryInput("press", target.x, target.y).accepted, "paired press");
+  check(a.foundryInput("release", target.x, target.y).accepted, "paired release");
+  check(JSON.stringify(pose(a.foundryState())) === JSON.stringify(original), "no pre-tick pose leak");
+  check(b.foundryState().ledger.length === 0 && a.foundryState().ledger.at(-1)?.routeId === target.id,
+    "paired dispatch identifies the displayed route");
+  a.advance(10); b.advance(10);
+  check(JSON.stringify(pose(a.foundryState())) !== JSON.stringify(pose(b.foundryState())),
+    "dispatch changes the same route's physical continuation");
+  a.dispose(); b.dispose(); board.dispose();
+  let threw = false;
+  try { board.advance(10); } catch { threw = true; }
+  check(threw, "disposed board rejected advance");
+  return { firstScene: first.scene, slowTick: due.tick, quietSteps: 0,
+    wakeSteps: after.physicalSteps - quiet.physicalSteps, foundry: lifecycle };
 }

@@ -381,6 +381,8 @@ function traceInputs(rows, windows, submitted, observed, need, check) {
   const accepts = unique(rows("accept"), key, need);
   const eligible = unique(rows("eligible"), key, need);
   const external = unique(rows("external"), key, need);
+  const receipts = unique(rows("effectReceipt"), key, need);
+  need(!rows("externalFailure").length, "external effect delivery");
   for (const e of inputs)
     need(
       !e.unmatched && Number.isFinite(e.domMs) && e.ms <= e.domMs,
@@ -393,6 +395,17 @@ function traceInputs(rows, windows, submitted, observed, need, check) {
       accepts.get(e.input)?.ms <= e.ms,
       "accepted input before eligibility or external completion",
     );
+  for (const [id, effect] of external) {
+    const receipt = receipts.get(id);
+    need(
+      text(effect.routeId) && effect.routeId === accepts.get(id)?.routeId &&
+        receipt?.routeId === effect.routeId && text(receipt?.name) &&
+        accepts.get(id)?.ms <= receipt.ms && receipt.ms <= effect.ms,
+      "external completion belongs to the accepted displayed route",
+    );
+  }
+  for (const id of receipts.keys())
+    need(external.has(id), "external receipt acknowledged");
   const visible = new Map(),
     physical = new Map();
   const displayed = new Map(observed.fresh.map((e) => [e.submit, e.ms]));
@@ -426,6 +439,14 @@ function traceInputs(rows, windows, submitted, observed, need, check) {
     active.some((e) => external.has(e.input)),
     "external completion recorded separately",
   );
+  need(
+    ["foundry", "workload"].every((surface) =>
+      active.some((e) => e.surface === surface && accepts.has(e.input))),
+    "both displayed Foundry and fitted workload receive input",
+  );
+  for (const e of active)
+    if (e.surface === "foundry" && accepts.has(e.input))
+      need(text(accepts.get(e.input)?.routeId), "displayed Foundry route identity");
   const lifetimeMs = controls(
     rows,
     windows,

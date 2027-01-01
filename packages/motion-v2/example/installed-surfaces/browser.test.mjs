@@ -38,6 +38,11 @@ try {
     selected:false, status:"waiting", colourSrgb:{r:1,g:0,b:0}};
   update([route]);
   const button = queue.firstChild;
+  const styles = new MutationObserver(() => {});
+  styles.observe(button.firstChild, { attributes: true, attributeFilter: ["style"] });
+  update([route]);
+  check(styles.takeRecords().length === 0, "unchanged swatch rewrote its style");
+  styles.disconnect();
   button.focus();
   update([{...route, selected:true}]);
   check(document.activeElement === button && queue.firstChild === button, "wake replaced focused button");
@@ -97,7 +102,13 @@ test("the playable board restores both real canvas outputs and keeps dispatch us
     const html = readFileSync(join(here, "view", "index.html"), "utf8")
       .replace("./app/study.css", "./study.css")
       .replace('<script type="module" src="./app/live-display.js"></script>', `
-<pre id="result">pending</pre><script src="./app.js"></script>
+<pre id="result">pending</pre>
+<script>
+// Drive the application's frame callbacks on the same virtual clock as the
+// test's waits. Headless virtual time can otherwise advance without a frame.
+window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 16);
+window.cancelAnimationFrame = id => clearTimeout(id);
+</script><script src="./app.js"></script>
 <script>
 (async () => {
   const check = (value, message) => { if (!value) throw Error(message); };
@@ -122,16 +133,57 @@ test("the playable board restores both real canvas outputs and keeps dispatch us
     el("dispatch").click();
     await until(() => el("tray-list").children.length === 1, "dispatch did not reach tray");
     const a = el("overview"), b = el("detail");
+    const paints = canvas => {
+      const ctx = canvas.getContext("2d"), original = ctx.clearRect.bind(ctx);
+      let count = 0;
+      ctx.clearRect = (...args) => { count++; return original(...args); };
+      return () => count;
+    };
+    const overviewPaints = paints(a), detailPaints = paints(b);
     a.dispatchEvent(new Event("contextlost"));
+    const stopped = overviewPaints(), before = detailPaints();
+    el("queue").querySelectorAll("button")[2].click();
+    await until(() => detailPaints() > before, "healthy detail stopped after overview loss");
+    check(overviewPaints() === stopped, "lost overview still painted");
+    // The detail camera follows the selected card. Use its displayed centre
+    // through the canvas pointer binding while the overview remains lost.
+    b.setPointerCapture = () => {};
+    const rect = b.getBoundingClientRect();
+    const pointer = type => b.dispatchEvent(new PointerEvent(type, {
+      pointerId: 77, clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2, button: 0,
+    }));
+    pointer("pointerdown"); pointer("pointerup");
+    await until(() => el("tray-list").children.length === 2, "detail pointer dispatch failed with overview lost");
     b.dispatchEvent(new Event("contextlost"));
     for (const canvas of [a, b]) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
     a.dispatchEvent(new Event("contextrestored"));
-    await wait(80);
-    check(!painted(a) && !painted(b), "one restored canvas reopened a lost shared device");
+    await until(() => painted(a), "overview did not recover independently");
+    check(!painted(b), "restored overview reopened the lost detail canvas");
     b.dispatchEvent(new Event("contextrestored"));
     await until(() => painted(a) && painted(b), "both canvases did not recover");
     el("reset").click();
     await until(() => el("tray-list").children.length === 0 && painted(a) && painted(b), "reset did not reopen outputs");
+    a.dispatchEvent(new Event("contextlost"));
+    for (const canvas of [a, b]) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    el("reset").click();
+    await until(() => painted(b), "reset left healthy detail closed while overview was lost");
+    check(!painted(a), "reset reopened the lost overview");
+    a.dispatchEvent(new Event("contextrestored"));
+    await until(() => painted(a) && painted(b), "overview did not recover after reset");
+    const context = a.getContext("2d"), clear = context.clearRect.bind(context);
+    let failed = false;
+    context.clearRect = (...args) => {
+      if (!failed) { failed = true; throw Error("test paint failure"); }
+      return clear(...args);
+    };
+    const healthy = detailPaints();
+    el("next").click();
+    await until(() => failed && detailPaints() > healthy, "paint failure stopped the healthy canvas");
+    context.clearRect = clear;
+    context.clearRect(0, 0, a.width, a.height);
+    el("reset").click();
+    await until(() => painted(a), "reset did not replace the failed surface");
     el("result").textContent = "passed";
   } catch (error) { document.getElementById("result").textContent = "failed " + error.message; }
 })();

@@ -206,6 +206,26 @@ test("an unhandled up, a misdirected down and missing end correlation retain the
   assert.ok(events.find((e) => e.kind === "input")?.unmatched);
 });
 
+test("incidental pointer movement cannot borrow a command or change the board unnoticed", () => {
+  const raw = rawCapture();
+  raw.push(
+    { kind: "command", ms: 500, inputKind: "move", id: 13, cssX: 20, cssY: 30 },
+    { kind: "osInput", mach: true, ms: 401, inputKind: "move", id: 13 },
+    { kind: "input", ms: 490, eventMs: 489, input: 3, inputKind: "move",
+      eventType: "pointermove", cssX: 20, cssY: 30 },
+    { kind: "input", ms: 505, eventMs: 502, input: 4, inputKind: "move",
+      eventType: "pointermove", cssX: 20, cssY: 30 },
+  );
+  const clean = normalize(raw);
+  assert.deepEqual(clean.missing, []);
+  assert.equal(clean.events.find((e) => e.input === 3)?.kind, "incidentalInput");
+  assert.equal(clean.events.find((e) => e.input === 4)?.osId, 13);
+  const affected = normalize([...raw, { kind: "accept", ms: 491, input: 3 }]);
+  assert.ok(affected.missing.includes("uncommanded movement affected measured board"));
+  const lost = normalize(raw.filter((e) => e.kind !== "input" || e.input !== 4));
+  assert.ok(lost.missing.includes("OS and DOM counts differ for pointermove"));
+});
+
 test("loss of display targeting and RSS-only attribution cannot certify the capture", () => {
   const { events, calibration, missing } = normalize(rawCapture());
   const report = reduceCapture(

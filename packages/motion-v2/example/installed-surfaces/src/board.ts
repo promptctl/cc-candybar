@@ -147,6 +147,7 @@ export interface CarrierSnapshot {
   readonly available: boolean;
   readonly focused: boolean;
   readonly selected: boolean;
+  readonly hovered: boolean;
   readonly bodyLife: string;
   readonly placementIdentity: symbol;
   readonly slotIndex: number;
@@ -898,6 +899,7 @@ export function createFoundryBoard(
 
   // Focus first waiting route by default.
   let selectedRouteId: string | undefined = carrierOrder[0]?.spec.id;
+  let hoveredRouteId: string | undefined;
   if (carrierOrder[0]) host.focus(carrierOrder[0].actionRef);
 
   // Rear bay action exposed through the perforated backing hole!
@@ -1184,6 +1186,7 @@ export function createFoundryBoard(
         available: pres?.available ?? false,
         focused,
         selected,
+        hovered: hoveredRouteId === c.spec.id,
         bodyLife: String(c.bodyKey.description ?? c.spec.id),
         placementIdentity: placementBySource.get(c.source) ?? c.source,
         slotIndex: c.slotIndex,
@@ -1291,6 +1294,9 @@ export function createFoundryBoard(
     },
     cameraFor: buildCamera,
     capturePicture,
+    submitCapturedPicture(camera: CameraName, pic: ReturnType<typeof capturePicture>) {
+      return cameras[camera].submit(pic, false);
+    },
     replaceOutput(camera: CameraName) { return cameras[camera].output(); },
     pictureOf(camera: CameraName) {
       return cameras[camera].read();
@@ -1347,6 +1353,14 @@ export function createFoundryBoard(
     /** Pick through the completed surface picture only (zero app-local hit lookup). */
     pick(camera: CameraName, desktop: { readonly x: number; readonly y: number }) {
       return cameras[camera].pick(desktop);
+    },
+
+    hover(camera: CameraName, desktop: { readonly x: number; readonly y: number }) {
+      const hit = cameras[camera].pick(desktop);
+      const route = hit.kind === "surface" ? faceToCarrier(hit.hit.face.id)?.spec.id : undefined;
+      if (route === hoveredRouteId) return undefined;
+      hoveredRouteId = route;
+      return route;
     },
 
     pointerDown(

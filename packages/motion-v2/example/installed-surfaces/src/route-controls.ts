@@ -44,8 +44,11 @@ export function routeControls(list: HTMLElement, select: (routeId: string) => vo
       if (button.disabled !== disabled) button.disabled = disabled;
       const pressed = String(carrier.selected);
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
-      const colour = `rgb(${Math.round(Math.max(0, Math.min(1, carrier.colourSrgb.r)) * 255)} ${Math.round(Math.max(0, Math.min(1, carrier.colourSrgb.g)) * 255)} ${Math.round(Math.max(0, Math.min(1, carrier.colourSrgb.b)) * 255)})`;
-      if (swatch.style.background !== colour) swatch.style.background = colour;
+      // [LAW:polishing-by-subtraction] Compare the CSSOM's serialized form
+      // so an unchanged swatch does not write its style on every frame.
+      const channel = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 255);
+      const colour = `rgb(${channel(carrier.colourSrgb.r)}, ${channel(carrier.colourSrgb.g)}, ${channel(carrier.colourSrgb.b)})`;
+      if (swatch.style.backgroundColor !== colour) swatch.style.backgroundColor = colour;
       const name = `${carrier.badge} · ${carrier.destination}`;
       const destination = disabled ? "Sent" : carrier.bay;
       if (label.textContent !== name) label.textContent = name;

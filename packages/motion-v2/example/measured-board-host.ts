@@ -1,6 +1,7 @@
 import { presenter } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import { measuredBoard } from "./measured-board.js";
+import { drawScene } from "./installed-surfaces/src/canvas-scene.js";
 
 // [LAW:effects-at-boundaries] Browser and native WKWebView hosts share this
 // exact presentation loop, cold-start hold, secondary view removal and event
@@ -14,6 +15,24 @@ export async function startMeasuredBoardHost(): Promise<void> {
   let firstScene = 0,
     lastScene = -1,
     input = 0;
+  const effects: Array<{ readonly name: string; readonly routeId: string }> = [];
+  const pendingEffects = new Set<Promise<void>>();
+  let collectingEffects = false;
+
+  function completeEffect(input: number, effect: { readonly name: string; readonly routeId: string }) {
+    const pending = fetch("/effect", {
+      method: "POST", body: JSON.stringify({ input, ...effect }),
+    }).then(async (response) => {
+      if (!response.ok) throw Error("effect refused");
+      const receipt = await response.json();
+      if (receipt.input !== input || receipt.routeId !== effect.routeId || receipt.name !== effect.name)
+        throw Error("effect receipt mismatch");
+      log("external", { input, routeId: receipt.routeId }, now());
+    }).catch((error: unknown) => {
+      log("externalFailure", { input, reason: String(error) }, now());
+    }).finally(() => pendingEffects.delete(pending));
+    pendingEffects.add(pending);
+  }
   let pendingResponses: number[] = [];
   const awaitingEligible: Array<{
     readonly input: number;
@@ -38,22 +57,40 @@ export async function startMeasuredBoardHost(): Promise<void> {
     removedAt = -1,
     dispatched = -1,
     finishing = false;
+  let targetSignature = "";
+  let keyboardSurface: "foundry" | "workload" = "foundry";
 
   const mirror = document.querySelector<HTMLCanvasElement>("#mirror")!;
   const mirrorContext = mirror.getContext("2d")!;
+  const mirrorFrame = document.createElement("canvas");
+  mirrorFrame.width = 1104;
+  mirrorFrame.height = 312;
   const makeMirror = () =>
-    presenter<ImageData>(
+    presenter<{ canvas: HTMLCanvasElement; scene: number }>(
       (draw) => {
         const id = requestAnimationFrame(draw);
         return () => cancelAnimationFrame(id);
       },
-      (image) => mirrorContext.putImageData(image, 0, 0),
+      ({ canvas, scene }) => {
+        mirrorContext.drawImage(canvas, 0, 0);
+        board?.complete(scene, "detail");
+      },
     );
   let secondary: ReturnType<typeof makeMirror> | undefined = makeMirror();
 
   const canvas = document.querySelector<HTMLCanvasElement>("#art")!;
   const marker = document.querySelector<HTMLCanvasElement>("#marker")!;
   const ctx = canvas.getContext("2d")!;
+  const workload = document.createElement("canvas");
+  workload.width = 552;
+  workload.height = 156;
+  const workloadContext = workload.getContext("2d")!;
+  const primary = document.createElement("canvas");
+  const detail = document.createElement("canvas");
+  for (const view of [primary, detail]) {
+    view.width = 552;
+    view.height = 312;
+  }
   const mctx = marker.getContext("2d")!;
   const log = (kind: string, fields: object = {}, ms = now()) =>
     events.push({ kind, ms, ...fields });
@@ -107,7 +144,7 @@ export async function startMeasuredBoardHost(): Promise<void> {
   }
 
   let reusableImage: ImageData | undefined;
-  function paint(pixels: Uint8Array, width: number, height: number): ImageData {
+  function paint(pixels: Uint8Array, width: number, height: number): HTMLCanvasElement {
     if (
       !reusableImage ||
       reusableImage.width !== width ||
@@ -124,8 +161,8 @@ export async function startMeasuredBoardHost(): Promise<void> {
       data[at + 2] = v;
       data[at + 3] = 255;
     }
-    ctx.putImageData(reusableImage, 0, 0);
-    return reusableImage;
+    workloadContext.putImageData(reusableImage, 0, 0);
+    return workload;
   }
 
   function releaseEligible(tick: number, hostMs: number) {
@@ -140,11 +177,11 @@ export async function startMeasuredBoardHost(): Promise<void> {
     }
   }
 
-  function collectDisplayedPhysical(sampleMs: number): number[] {
+  function collectDisplayedPhysical(tick: number): number[] {
     const shown: number[] = [];
     for (let i = awaitingPhysicalDisplay.length - 1; i >= 0; i--) {
       const item = awaitingPhysicalDisplay[i]!;
-      if (sampleMs > (item.targetTick - 1) * 10) {
+      if (tick >= item.targetTick) {
         awaitingPhysicalDisplay.splice(i, 1);
         shown.push(item.input);
       }
@@ -160,10 +197,19 @@ export async function startMeasuredBoardHost(): Promise<void> {
     if (picture.scene === lastScene) return undefined;
     lastScene = picture.scene;
     const image = paint(picture.pixels, board.width, board.height);
-    secondary?.request(image);
+    drawScene(primary, "overview", picture.foundryScene, 0, picture.overview);
+    ctx.drawImage(primary, 0, 0);
+    ctx.drawImage(image, 552, 0, 552, 312);
+    if (secondary) {
+      drawScene(detail, "detail", picture.foundryScene, 0, picture.detail);
+      const mirrorPaint = mirrorFrame.getContext("2d")!;
+      mirrorPaint.drawImage(detail, 0, 0);
+      mirrorPaint.drawImage(image, 552, 0, 552, 312);
+      secondary.request({ canvas: mirrorFrame, scene: picture.scene });
+    }
     mark(picture.scene);
     const submitMs = now();
-    const physical = collectDisplayedPhysical(simulationMs);
+    const physical = collectDisplayedPhysical(picture.tick);
     log(
       "submit",
       {
@@ -296,6 +342,11 @@ export async function startMeasuredBoardHost(): Promise<void> {
     // Let any final active-window input, tick eligibility and external
     // completion settle cleanly across the window boundary before rest.
     await new Promise((r) => setTimeout(r, 120));
+    await Promise.race([
+      Promise.all([...pendingEffects]),
+      new Promise((r) => setTimeout(r, 2000)),
+    ]);
+    if (pendingEffects.size) log("externalFailure", { reason: "effect receipt timed out" });
     board.rate(1);
     if (awaitingEligible.length || awaitingPhysicalDisplay.length) {
       const drained = board.advance(15);
@@ -355,7 +406,17 @@ export async function startMeasuredBoardHost(): Promise<void> {
       .then((s) => {
         const n = Number(s);
         if (board && n > 0) {
-          board.complete(n);
+          if (board.complete(n)) {
+            const targets = board.targets();
+            if (targets) {
+              const signature = JSON.stringify([targets.selected, targets.routes.map((r) => r.id)]);
+              if (signature !== targetSignature) {
+                targetSignature = signature;
+                log("targets", targets);
+                void flush().catch(console.error);
+              }
+            }
+          }
           if (firstScene > 0 && n >= firstScene) firstDisplayed = true;
         }
       })
@@ -376,24 +437,36 @@ export async function startMeasuredBoardHost(): Promise<void> {
     const receiptMs = now();
     const eventMs = event.timeStamp + offset;
     const inputKind = kind === "release" ? "press" : kind;
+    const surface = kind === "wheel" ? "workload" : kind === "key" ? keyboardSurface
+      : boardX >= 552 ? "workload" : "foundry";
+    if (kind === "press") keyboardSurface = surface;
     const coords =
       cssX !== undefined && cssY !== undefined ? { cssX, cssY } : {};
     log(
       "input",
-      { input: id, inputKind, eventType: event.type, eventMs, ...coords },
+      { input: id, inputKind, surface, eventType: event.type, eventMs, ...coords },
       receiptMs,
     );
-    const outcome = board.input(kind, boardX, boardY, delta);
+    effects.length = 0;
+    collectingEffects = true;
+    let outcome: ReturnType<NonNullable<typeof board>["foundryInput"]>;
+    try {
+      outcome = kind === "wheel" || surface === "workload"
+        ? board.input(kind, boardX - 552, boardY / 2, delta)
+        : board.foundryInput(kind, boardX, boardY, event instanceof PointerEvent ? event.pointerId : 1);
+    } finally {
+      collectingEffects = false;
+    }
     if (outcome.accepted) {
-      log("accept", { input: id }, now());
+      log("accept", { input: id, routeId: outcome.routeId }, now());
       pendingResponses.push(id);
       if (outcome.physicalTick !== undefined) {
         awaitingEligible.push({ input: id, targetTick: outcome.physicalTick });
       }
       if (outcome.external) {
-        setTimeout(() => {
-          if (!finishing) log("external", { input: id }, now());
-        }, 60);
+        const effect = effects.find((e) => e.routeId === outcome.routeId);
+        if (effect) completeEffect(id, effect);
+        else log("externalFailure", { input: id, reason: "dispatch emitted no matching effect" });
       }
     }
     if (!coldReleased) void flush().catch(console.error);
@@ -403,8 +476,8 @@ export async function startMeasuredBoardHost(): Promise<void> {
     const r = canvas.getBoundingClientRect();
     const cssX = e.clientX - r.left;
     const cssY = e.clientY - r.top;
-    const w = board?.width ?? canvas.width;
-    const h = board?.height ?? canvas.height;
+    const w = canvas.width;
+    const h = canvas.height;
     return [cssX, cssY, (cssX * w) / r.width, (cssY * h) / r.height] as const;
   }
 
@@ -454,7 +527,9 @@ export async function startMeasuredBoardHost(): Promise<void> {
   }
   const fork = await loadRapier();
   const opened = now();
-  board = measuredBoard(fork);
+  board = measuredBoard(fork, (name, routeId) => {
+    if (collectingEffects) effects.push({ name, routeId });
+  });
   board.start();
   log(
     "open",

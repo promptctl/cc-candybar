@@ -17,6 +17,7 @@ import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { promisify } from "node:util";
 import { analyze, distribution, finalizeVerdict } from "./report.mjs";
+import { receiveEffect } from "./effect.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -80,17 +81,20 @@ export function sequence(duration) {
   const steps = [];
   const cycle = duration < 300000 ? 2000 : 10000;
   for (let base = 0; base < duration; base += cycle) {
-    const add = (at, kind, x = 1, delta = 0) =>
-      steps.push({ at: base + at, kind, x, delta });
+    const add = (at, kind, x = 1, delta = 0, surface = "foundry") =>
+      steps.push({ at: base + at, kind, x, delta, surface });
     add(250, "move", 25);
     add(450, "key");
     add(480, "keyUp");
-    add(650, "move");
+    const workloadColumn = (base / cycle) % 2 ? 25 : 1;
+    add(650, "move", workloadColumn, 0, "workload");
     add(850, "wheel", 1, -20);
-    add(1100, "press");
-    add(1150, "up");
+    add(1100, "press", workloadColumn, 0, "workload");
+    add(1150, "up", workloadColumn, 0, "workload");
     add(1400, "wheel", 1, 20);
     if (cycle === 10000) {
+      add(1800, "key", 1, 0, "workload");
+      add(1830, "keyUp", 1, 0, "workload");
       // Ten slow ticks take 2222.22 host ms. Move to the target before the
       // press so the browser does not synthesize an extra pointermove.
       add(2200, "move", 25);
@@ -191,37 +195,48 @@ function correlateInputs(events, missing, errorMs) {
   for (const [kind, type] of domEvent) {
     const posts = sent.filter((e) => e.inputKind === kind);
     const received = inputs.filter((e) => e.eventType === type);
-    // A lost press must not borrow its neighbour's OS timestamp. Never
-    // silently discard either end, including the last unhandled OS event.
-    for (const [i, e] of received.entries()) {
-      const os = posts[i],
-        command = commands.get(os?.id);
-      const target = type.startsWith("pointer");
-      if (
-        posts.length !== received.length ||
-        !os ||
-        !command ||
-        os.ms > e.ms ||
-        os.ms + errorMs < command.ms ||
-        e.eventMs > e.ms + errorMs ||
-        e.inputKind !== (kind === "up" ? "press" : kind) ||
-        !Number.isFinite(e.eventMs) ||
-        (target &&
-          !(
-            Math.abs(e.cssX - command.cssX) < 1 &&
-            Math.abs(e.cssY - command.cssY) < 1
-          ))
-      ) {
+    const used = new Set();
+    for (const os of posts) {
+      const command = commands.get(os.id);
+      // WebKit may round an event timestamp by a few milliseconds. Match
+      // within that bound and the calibrated clock error, at the posted point.
+      const tolerance = 4 + errorMs;
+      const candidates = received
+        .filter((e) =>
+          !used.has(e) && command &&
+          os.ms + errorMs >= command.ms && os.ms <= e.ms &&
+          Number.isFinite(e.eventMs) && e.eventMs <= e.ms + errorMs &&
+          Math.abs(e.eventMs - os.ms) <= tolerance &&
+          e.inputKind === (kind === "up" ? "press" : kind) &&
+          (!type.startsWith("pointer") ||
+            (Math.abs(e.cssX - command.cssX) < 1 && Math.abs(e.cssY - command.cssY) < 1)),
+        )
+        .sort((a, b) => Math.abs(a.eventMs - os.ms) - Math.abs(b.eventMs - os.ms));
+      if (!candidates.length ||
+          (candidates.length > 1 &&
+           Math.abs(candidates[0].eventMs - os.ms) === Math.abs(candidates[1].eventMs - os.ms))) {
+        missing.add("OS and DOM counts differ for " + type);
+        continue;
+      }
+      const e = candidates[0];
+      used.add(e);
+      e.domMs = e.ms;
+      e.ms = os.ms;
+      e.osId = os.id;
+    }
+    for (const e of received) {
+      if (used.has(e)) continue;
+      if (kind === "move") {
+        // Keep the observation without crediting it as a scripted input.
+        // An uncommanded change to the board invalidates the measurement.
+        e.kind = "incidentalInput";
+        if (events.some((a) => a.kind === "accept" && a.input === e.input))
+          missing.add("uncommanded movement affected measured board");
+      } else {
         e.unmatched = true;
         missing.add("unmatched trusted " + type);
-      } else {
-        e.domMs = e.ms;
-        e.ms = os.ms;
-        e.osId = os.id;
       }
     }
-    if (posts.length !== received.length)
-      missing.add("OS and DOM counts differ for " + type);
   }
 }
 
@@ -426,7 +441,7 @@ async function main(args) {
     missing = [],
     timers = new Set();
   const duration = flag ? 8000 : 300000;
-  let screen, window, application, capture, driver, locator, clockReply;
+  let screen, window, application, capture, driver, locator, clockReply, targets, pressedPoint;
   let ready = false,
     displayed = 0,
     serial = 0;
@@ -531,9 +546,17 @@ async function main(args) {
     for (const a of actions) {
       const targetMs = origin + a.at;
       schedule(targetMs - now(), () => {
-        const id = ++serial,
-          cssX = a.x ?? 1,
-          cssY = 1;
+        const route = a.kind === "move" && a.x === 25
+          ? targets?.routes.find((r) => r.id !== targets.selected)
+          : targets?.routes.find((r) => r.id === targets.selected) ?? targets?.routes[0];
+        const fallback = { x: a.x === 25 ? 189 : 113, y: 90 };
+        const point = a.kind === "up" && pressedPoint ? pressedPoint : route ?? fallback;
+        const workload = a.kind === "wheel" || a.surface === "workload";
+        const cssX = workload ? 552 + (a.x === 25 ? 565 - 552 : 1) : Math.round(point.x);
+        const cssY = workload ? 1 : Math.round(point.y);
+        if (a.kind === "press") pressedPoint = { x: cssX, y: cssY };
+        if (a.kind === "up") pressedPoint = undefined;
+        const id = ++serial;
         const x = window.x + locator.x + cssX;
         const y = window.y + locator.y + 8 + cssY;
         record({
@@ -606,6 +629,7 @@ async function main(args) {
   function fromPage(e) {
     record(e);
     if (stopping) return;
+    if (e.kind === "targets") targets = e;
     if (e.kind === "open" || e.kind === "input") gate.observe(e);
     if (e.kind === "active") {
       if (!gate.released) stop("active trial preceded cold probes");
@@ -622,6 +646,10 @@ async function main(args) {
       response.end(body);
     }
     switch (request.url) {
+      case "/effect":
+        void receiveEffect(request, response, (effect) =>
+          record({ kind: "effectReceipt", ms: now(), ...effect }));
+        return;
       case "/clock":
         return send(String(now()));
       case "/ready":

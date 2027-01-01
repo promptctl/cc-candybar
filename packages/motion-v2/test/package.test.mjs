@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -593,6 +594,10 @@ try {
 }
 `,
   });
+  // The isolated consumer uses the checkout's test bundler. The installed
+  // library and its runtime dependencies still come from the archive.
+  const bundler = fileURLToPath(new URL(".", import.meta.resolve("esbuild/package.json")));
+  symlinkSync(bundler, join(cwd, "node_modules", "esbuild"), "junction");
   const env = { ...process.env };
   // Each installed study is a new runner with executable source and evidence.
   delete env.NODE_TEST_CONTEXT;
