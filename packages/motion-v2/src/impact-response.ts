@@ -17,6 +17,7 @@ import { assemblyLoadPort, type AssemblyFrame } from "./rigid.js";
 import type { createTimedWorld } from "./membership.js";
 import type { BodyId } from "./roster.js";
 import { onCarrier, type Separation } from "./separation.js";
+import { ownedOutput } from "./owned-output.js";
 
 export interface ImpactBreak<S extends symbol> {
   readonly hit: Impact;
@@ -83,7 +84,7 @@ export function breakOnImpact<W extends symbol, S extends symbol>(
 }
 
 function declareImpactBreak<W extends symbol, S extends symbol>(
-  draft: Pick<TimedEdit<W>, "install" | "bind" | "evolve" | "contribute">,
+  draft: Pick<TimedEdit<W>, "admit" | "bind" | "evolve" | "contribute">,
   state: Reading<W, AssemblyFrame>,
   port: Receiving<W, AssemblyInput>,
   id: BodyId,
@@ -98,16 +99,22 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
   if (limit.value < 0)
     throw RangeError("expected a nonnegative impulse rating");
   const pattern = captureLayout(layout);
-  const keep = (plan: ImpactBreak<S> | undefined) => plan;
-  const ready = draft.install<ImpactBreak<S> | undefined>(
-    { id: Symbol("impact break"), initial: undefined },
-    keep,
-  );
+  // [LAW:single-enforcer] Inspection can expose the reading's identity.
+  // Only this response may publish its pending decision.
+  type Decision = { readonly plan: ImpactBreak<S> | undefined };
+  let decision: Decision = Object.freeze({ plan: undefined });
+  const store = ownedOutput(() => decision);
+  const ready = draft.admit<Decision>(() => ({
+    read: store.read,
+    retain: store.retain,
+    prepare: store.prepare,
+    retire() {},
+  }));
   const selection = draft.evolve(
     [whole(ready, Object.is)],
     {
-      initial: undefined as ImpactBreak<S> | undefined,
-      capture: keep,
+      initial: decision,
+      capture: (value) => value,
       evolve(previous, frame: AssemblyFrame, interval) {
         // [LAW:one-source-of-truth] A live identity retains its admitted
         // geometry until retirement; compare material only at installation.
@@ -125,10 +132,17 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
             : undefined;
         // [LAW:one-source-of-truth] Keep the accepted split available after
         // delivery so a caller crossing several intervals can find its pieces.
-        const plan = hit && split ? Object.freeze({ hit, split }) : previous;
+        const next =
+          hit && split
+            ? Object.freeze({ plan: Object.freeze({ hit, split }) })
+            : previous;
         return {
-          next: plan,
-          output: [plan],
+          next,
+          output: [
+            store.stage(next, () => {
+              decision = next;
+            }),
+          ],
           needs: [],
         };
       },
@@ -143,7 +157,7 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
     (split: Separation<S>) => separating(split),
     [0, 1],
     [
-      accepted(ready, (plan) => plan, Object.is),
+      accepted(ready, (value) => value.plan, Object.is),
       accepted(state, (frame) => frame.canReceive(id)),
     ],
     (plan, live, interval) =>
@@ -155,7 +169,7 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
   // [LAW:single-enforcer] The pending split belongs to the response. A query
   // can inspect it without acquiring the authority to replace the debt.
   const plan = draft.bind(
-    (value: ImpactBreak<S> | undefined) => value,
+    (value: Decision) => value.plan,
     [0],
     { 0: ready },
     (value) => value,

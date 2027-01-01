@@ -418,22 +418,46 @@ for (const replace of [false, true]) {
   result(s.world.dispose());
 }
 
-// A consumer may inspect a pending split but cannot replace or erase it.
+// A consumer may inspect a pending split but cannot replace or erase it,
+// including through the endpoint exposed by inspection after a veto.
 {
   const s = scene();
+  const spareName = Symbol("spare");
+  result(
+    s.world.set(s.state, {
+      kind: "add",
+      body: { ...bodies[0]!, id: spareName, x: 3, y: 7 },
+    }),
+  );
+  const spare = s.read().member(spareName)!;
   for (let i = 0; i < 20 && !result(s.world.evaluate(s.response!)); i++)
     result(s.world.time.elapse(elapsed(10)));
   const plan = result(s.world.evaluate(s.response!));
   assert.ok(plan);
-  const revision = s.world.revision;
-  assert.equal(
-    s.world.set(s.response! as never, undefined as never).accepted,
-    false,
+  const guard = result(
+    s.world.connect(
+      [{ role: "plate", accepts: (frame: ReturnType<typeof s.read>) => !!frame.get(s.id) }],
+      { plate: s.state },
+    ),
   );
+  assert.equal(s.world.time.elapse(elapsed(10)).accepted, false);
+  const endpoint = result(s.world.inspect()).connections.find(
+    (connection) => connection.owner === s.response,
+  )?.endpoint;
+  assert.ok(endpoint);
+  const redirected = { hit: plan.hit, split: onCarrier(spare, region, at(1, 1)) };
+  const revision = s.world.revision;
+  for (const value of [undefined, redirected, { plan: redirected }])
+    assert.equal(s.world.set(endpoint as never, value as never).accepted, false);
+  assert.equal(s.world.set(s.response! as never, undefined as never).accepted, false);
   assert.equal(s.world.revision, revision);
   assert.equal(result(s.world.evaluate(s.response!))?.split, plan.split);
-  result(s.world.time.elapse(elapsed(10)));
+  result(s.world.withdraw(guard));
+  result(s.world.time.elapse(elapsed(0)));
   assert.equal(s.read().get(s.id), undefined);
+  assert.ok(s.read().get(spare));
+  for (const part of plan.split.division.parts)
+    assert.ok(s.read().member(plan.split.key(part.id)));
   result(s.world.dispose());
 }
 
