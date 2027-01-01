@@ -4,15 +4,29 @@
     {
       "version": "pr-1471",
       "ref": "refs/pull/1471/merge",
-      "sha": "567d32b040f9d4d02211c566b3125cac17bb5d67",
-      "timestamp": "2027-01-01T15:24:46.038Z",
+      "sha": "8a608e4ca3933018e267f5e0e03e3f94c8401534",
+      "timestamp": "2027-01-01T15:28:39.369Z",
       "commits": [
         {
-          "sha": "567d32b040f9d4d02211c566b3125cac17bb5d67",
+          "sha": "8a608e4ca3933018e267f5e0e03e3f94c8401534",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T15:18:01Z",
-          "message": "Merge 19b95c818c9cc11e82115fb8eeca229fc65baa2e into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+          "timestamp": "2027-01-01T15:24:14Z",
+          "message": "Merge f3eb3760d90e2f94bbfffcd08094cd9a903ea197 into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+        },
+        {
+          "sha": "f3eb3760d90e2f94bbfffcd08094cd9a903ea197",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:24:02-07:00",
+          "message": "fix(panel): clear refits on synchronous frame failure\n"
+        },
+        {
+          "sha": "6a8c78abe6b280ceb310f7d4ea51bac9eb4eae7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:22:15-07:00",
+          "message": "fix(panel): preserve redraw and resize timing through refits\n"
         },
         {
           "sha": "19b95c818c9cc11e82115fb8eeca229fc65baa2e",
