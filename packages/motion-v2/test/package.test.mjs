@@ -226,6 +226,7 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
     "example/proof-browser.ts",
     "example/raster-font.ts",
     "example/action-keyboard.ts",
+    "example/measured-board-host.ts",
   ];
   run(
     cwd,
@@ -260,7 +261,8 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
 import "./example/recycled-queue.js";
 import "./example/presented-ink.js";
 import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
-console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates() }));
+import { verifyMeasuredBoard } from "./example/measured-board.js";
+console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates(), measuredBoard: verifyMeasuredBoard() }));
 import "./example/terminal-cells.js";
 import "./example/refit.js";
 import "./example/displayed-input.js";
@@ -553,6 +555,11 @@ try {
       folder: "installed-glasswing",
       files: ["headless.test.mjs", "live.test.mjs"],
       evidenceFiles: ["glasswing-comparisons.json", "glasswing-live.json"],
+    },
+    {
+      folder: "installed-surfaces",
+      files: ["foundry.test.mjs"],
+      evidenceFiles: ["foundry-verification.json"],
     },
   ];
   for (const { folder, files, evidenceFiles } of installed) {

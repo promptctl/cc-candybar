@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./app/study.css" />
+    <title>Signal Foundry · CandyMotion</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <nav aria-label="Site">
+          <a href="../../studies.html">← Studies</a>
+        </nav>
+        <h1>Signal Foundry</h1>
+        <p>
+          Catch a swinging route label with a pointer or focus one with the
+          keyboard, then dispatch its carrier into the tray. Choose another
+          label to watch a different carrier leave as the queue closes up.
+        </p>
+      </header>
+
+      <div class="workbench">
+        <section class="views" aria-label="Departure board cameras">
+          <figure class="stage-card">
+            <canvas
+              id="overview"
+              tabindex="0"
+              aria-label="Departure board overview showing swinging route labels and receiving tray"
+            ></canvas>
+            <figcaption>
+              <span>Board overview</span>
+              <span id="board-summary">Loading departure board…</span>
+            </figcaption>
+          </figure>
+
+          <figure class="detail-card">
+            <canvas
+              id="detail"
+              tabindex="0"
+              aria-label="Magnified close-up of the selected route label"
+            ></canvas>
+            <figcaption>
+              <span>Magnified detail</span>
+              <span id="detail-caption">Select a route label</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <aside aria-label="Departure controls">
+          <fieldset id="controls" disabled>
+            <legend>Dispatch control</legend>
+
+            <div class="primary-actions">
+              <button type="button" id="dispatch" class="primary">
+                Dispatch selected
+              </button>
+              <div class="secondary-row">
+                <button type="button" id="next">Next label</button>
+                <button type="button" id="reset">Reset board</button>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" id="quiet" />
+                <span>Quieter motion</span>
+              </label>
+            </div>
+
+            <p id="status" class="status" role="status">
+              Loading the departure board…
+            </p>
+
+            <section class="queue-section" aria-labelledby="queue-heading">
+              <h2 id="queue-heading">Waiting route labels</h2>
+              <div id="queue" class="route-list"></div>
+            </section>
+
+            <section class="tray-section" aria-labelledby="tray-heading">
+              <h2 id="tray-heading">Receiving tray</h2>
+              <p id="tray-empty" class="empty">
+                No carriers dispatched yet.
+              </p>
+              <ol id="tray-list" class="tray-list"></ol>
+            </section>
+          </fieldset>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./app/live-display.js"></script>
+  </body>
+</html>
