@@ -101,7 +101,9 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
   const pattern = captureLayout(layout);
   // [LAW:single-enforcer] Inspection can expose the reading's identity.
   // Only this response may publish its pending decision.
-  type Decision = { readonly plan: ImpactBreak<S> | undefined };
+  interface Decision {
+    readonly plan: ImpactBreak<S> | undefined;
+  }
   let decision: Decision = Object.freeze({ plan: undefined });
   const store = ownedOutput(() => decision);
   const ready = draft.admit<Decision>(() => ({
@@ -115,12 +117,7 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
     {
       initial: decision,
       capture: (value) => value,
-      evolve(previous, frame: AssemblyFrame, interval) {
-        // [LAW:one-source-of-truth] A live identity retains its admitted
-        // geometry until retirement; compare material only at installation.
-        const hit = frame.canReceive(id)
-          ? ratedImpact(frame.impacts, id, limit)
-          : undefined;
+      evolve(previous, hit: Impact | undefined, interval) {
         const split =
           hit?.interval.end.value === interval.end.value
             ? onCarrier(
@@ -148,8 +145,19 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
       },
     },
     [0],
-    [current(state, (frame) => frame, Object.is)],
-    (frame) => frame,
+    [
+      // [LAW:locality-or-seam] Unrelated assembly motion cannot change this
+      // response's decision. Select the live carrier's rated impact only.
+      current(
+        state,
+        (frame) =>
+          frame.canReceive(id)
+            ? ratedImpact(frame.impacts, id, limit)
+            : undefined,
+        Object.is,
+      ),
+    ],
+    (hit) => hit,
   );
   const response = draft.contribute(
     port,

@@ -382,15 +382,35 @@ function polygon(
     if ((corners?.[i] ?? true) && nativeTurn(p, q, r) <= 0) return undefined;
   }
   if (points.length === 3)
-    return new rapier.Triangle(points[0]!, points[1]!, points[2]!);
+    return {
+      shape: new rapier.Triangle(points[0]!, points[1]!, points[2]!),
+      kind: "triangle" as const,
+      order: [0, 1, 2],
+    };
   const shape = new rapier.ConvexPolygon(
     Float32Array.from(points.flatMap((p) => [p.x, p.y])),
     true,
   );
   const raw = shape.intoRaw();
   if (!raw) return undefined;
-  raw.free();
-  return shape;
+  try {
+    // Parry may remove collinear or shallow vertices while constructing the
+    // polygon. Feature IDs index this actual polygon in its native order.
+    const native = raw.vertices();
+    if (!native || native.length < 6 || native.length % 2) return undefined;
+    const order: number[] = [];
+    for (let i = 0; i < native.length; i += 2) {
+      const index = points.findIndex(
+        (p) => finite(p.x) === native[i] && finite(p.y) === native[i + 1],
+      );
+      if (index < 0 || order.includes(index))
+        throw RangeError("native polygon has no material vertex");
+      order.push(index);
+    }
+    return { shape, kind: "polygon" as const, order };
+  } finally {
+    raw.free();
+  }
 }
 
 function compound<S extends symbol>(
@@ -438,15 +458,18 @@ function cutShape<S extends symbol>(
       const vertices = corners
         .filter((corner) => corner.turn > 0)
         .map(({ point }) => point);
-      const shape = polygon(rapier, vertices.map(metres));
-      if (shape)
+      const native = vertices.map(metres);
+      const polygonShape = polygon(rapier, native);
+      if (polygonShape)
         return compound(
           rapier,
-          [shape],
+          [polygonShape.shape],
           [
             {
-              kind: vertices.length === 3 ? "triangle" : "polygon",
-              vertices: vertices.map((p) => vertex(p, metres(p))),
+              kind: polygonShape.kind,
+              vertices: polygonShape.order.map((i) =>
+                vertex(vertices[i]!, native[i]!),
+              ),
             },
           ],
         );
@@ -477,17 +500,17 @@ function cutShape<S extends symbol>(
         turn(p, cell[(i + 1) % cell.length]!, cell[(i + 2) % cell.length]!) > 0,
     );
     const native = cell.map(local);
-    const shape = polygon(rapier, native, corners);
-    if (!shape) throw RangeError("unsupported convex plate");
-    const vertices = cell.map((p, i) => {
-      const at = placement.material(sweep.unproject(bodyFrame, p));
+    const polygonShape = polygon(rapier, native, corners);
+    if (!polygonShape) throw RangeError("unsupported convex plate");
+    const vertices = polygonShape.order.map((i) => {
+      const at = placement.material(sweep.unproject(bodyFrame, cell[i]!));
       return vertex(at, native[i]!);
     });
     const rim = {
-      kind: cell.length === 3 ? ("triangle" as const) : ("polygon" as const),
+      kind: polygonShape.kind,
       vertices,
     };
-    return { shape, rim };
+    return { shape: polygonShape.shape, rim };
   });
   return compound(
     rapier,

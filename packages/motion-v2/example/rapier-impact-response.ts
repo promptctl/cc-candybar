@@ -1,6 +1,8 @@
 import {
+  area,
   centroid,
   createTimedWorld,
+  fracturePlate,
   plateFrame,
   Region,
   type FractureLayout,
@@ -391,6 +393,166 @@ for (const replace of [false, true]) {
   result(s.world.dispose());
 }
 
+// A child can contain collinear sweep vertices that the native polygon
+// removes. Its next impact must follow the actual loaded face.
+const secondCutAreas: number[] = [];
+for (const x of [2.75, 3.5, 4]) {
+  const shape = new Region(stock, [
+    [at(0, 0), at(6, 0), at(6, 4), at(2, 4), at(2, 2), at(0, 2.5)],
+  ]);
+  const world = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const [state, port] = result(
+    world.edit((d) =>
+      assembly(d, R, {
+        gravity: { x: 0, y: 0 },
+        bodies: [
+          {
+            id: panel,
+            x: 0,
+            y: 0,
+            friction: 0,
+            shape: { kind: "plate", region: shape, metresPerUnit: 1 },
+            motion: { kind: "dynamic", density: 1 },
+          },
+        ],
+      }),
+    ),
+  );
+  const read = () => result(world.read(state));
+  const division = fracturePlate(shape, at(5, 0), {
+    kind: "through",
+    direction: [0, 1],
+  });
+  assert.ok(division);
+  const first = onCarrier(read().member(panel)!, division);
+  const command = separating(first);
+  result(world.edit((d) => d.submit(port, "first cut", command, captureLoad)));
+  result(world.time.advance(1));
+  const left = division.parts.find((part) => area(part.region) > 10)!;
+  const right = division.parts.find((part) => part !== left)!;
+  const child = read().member(first.key(left.id))!;
+  result(
+    world.set(state, {
+      kind: "remove",
+      id: read().member(first.key(right.id))!,
+    }),
+  );
+  const location = plateFrame(left.region, 1).world(
+    at(x, 0),
+    read().get(child)!,
+  );
+  result(
+    world.set(state, {
+      kind: "add",
+      body: {
+        id: floor,
+        x: location.x,
+        y: location.y - 0.25,
+        friction: 0,
+        shape: { kind: "box", halfWidth: 0.125, halfHeight: 0.25 },
+        motion: { kind: "dynamic", density: 8, vy: 2 },
+      },
+    }),
+  );
+  const response = result(
+    breakOnImpact(world, state, port, child, left.region, {
+      unit: "N s",
+      value: 0.1,
+    }),
+  );
+  result(world.time.advance(1));
+  const plan = result(world.evaluate(response.plan));
+  assert.ok(plan);
+  assert.ok(
+    Math.abs(plan.hit.at.x - x) <= 0.126 && Math.abs(plan.hit.at.y) < 0.0001,
+    `loaded face at ${x}, got ${plan.hit.at.x},${plan.hit.at.y}`,
+  );
+  const expected = fracturePlate(
+    left.region,
+    plan.hit.at as Point<typeof stock>,
+  );
+  assert.ok(expected);
+  const areas = plan.split.division.parts
+    .map((part) => area(part.region))
+    .sort((a, b) => a - b);
+  const expectedAreas = expected.parts
+    .map((part) => area(part.region))
+    .sort((a, b) => a - b);
+  assert.deepEqual(areas, expectedAreas);
+  secondCutAreas.push(areas[0]!);
+  result(world.time.advance(1));
+  assert.equal(read().get(child), undefined);
+  result(world.dispose());
+}
+assert.ok(
+  secondCutAreas[0]! > secondCutAreas[1]! &&
+    secondCutAreas[1]! > secondCutAreas[2]!,
+  `moving the strike moves the second cut: ${secondCutAreas}`,
+);
+
+// Unrelated motion must not run every sleeping plate's response.
+function idleWork(count: number) {
+  const world = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const names = Array.from({ length: count }, () => Symbol("sleeping plate"));
+  const [state, port] = result(
+    world.edit((d) =>
+      assembly(d, R, {
+        gravity: { x: 0, y: 0 },
+        bodies: [
+          ...names.map(
+            (id, i): Body => ({
+              id,
+              x: 10 * i,
+              y: 0,
+              shape: { kind: "plate", region, metresPerUnit: 1 },
+              motion: { kind: "dynamic", density: 1 },
+            }),
+          ),
+          {
+            id: floor,
+            x: 1000,
+            y: 0,
+            shape: { kind: "box", halfWidth: 0.1, halfHeight: 0.1 },
+            motion: { kind: "dynamic", density: 1, vx: 1 },
+          },
+        ],
+      }),
+    ),
+  );
+  for (const name of names) {
+    const id = result(world.read(state)).member(name)!;
+    result(breakOnImpact(world, state, port, id, region, rating));
+  }
+  // Settle each new response's initial input before measuring recurring work.
+  result(world.time.advance(1));
+  let evaluated = 0,
+    assignments = 0;
+  result(
+    world.trace([], (entry) => {
+      evaluated += entry.evaluated.length;
+      assignments += entry.assignments.length;
+    }),
+  );
+  result(world.time.advance(20));
+  result(world.dispose());
+  return { evaluated, assignments };
+}
+const idle = idleWork(0);
+assert.deepEqual(idle, { evaluated: 20, assignments: 20 });
+for (const count of [8, 24]) {
+  const measured = idleWork(count);
+  assert.ok(
+    JSON.stringify(measured) === JSON.stringify(idle),
+    `${count} sleeping responses: ${JSON.stringify(measured)} vs ${JSON.stringify(idle)}`,
+  );
+}
+
 // Withdrawing the response also retires its private pending plan, including
 // after a hit has been accepted but before the break is due.
 {
@@ -436,7 +598,12 @@ for (const replace of [false, true]) {
   assert.ok(plan);
   const guard = result(
     s.world.connect(
-      [{ role: "plate", accepts: (frame: ReturnType<typeof s.read>) => !!frame.get(s.id) }],
+      [
+        {
+          role: "plate",
+          accepts: (frame: ReturnType<typeof s.read>) => !!frame.get(s.id),
+        },
+      ],
       { plate: s.state },
     ),
   );
@@ -445,11 +612,20 @@ for (const replace of [false, true]) {
     (connection) => connection.owner === s.response,
   )?.endpoint;
   assert.ok(endpoint);
-  const redirected = { hit: plan.hit, split: onCarrier(spare, region, at(1, 1)) };
+  const redirected = {
+    hit: plan.hit,
+    split: onCarrier(spare, region, at(1, 1)),
+  };
   const revision = s.world.revision;
   for (const value of [undefined, redirected, { plan: redirected }])
-    assert.equal(s.world.set(endpoint as never, value as never).accepted, false);
-  assert.equal(s.world.set(s.response! as never, undefined as never).accepted, false);
+    assert.equal(
+      s.world.set(endpoint as never, value as never).accepted,
+      false,
+    );
+  assert.equal(
+    s.world.set(s.response! as never, undefined as never).accepted,
+    false,
+  );
   assert.equal(s.world.revision, revision);
   assert.equal(result(s.world.evaluate(s.response!))?.split, plan.split);
   result(s.world.withdraw(guard));

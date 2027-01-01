@@ -140,13 +140,15 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   // A spread does not issue a reference, even when it copies a live one.
   const copied = { ...stock } as never;
   const revisionBeforeCopy = world.revision;
-  for (const attempt of [
-    world.read(copied),
-    world.replace(copied, { id: Symbol(), initial: 8 }),
-    world.withdraw(copied),
-  ]) {
-    if (attempt.accepted || attempt.cause !== "inactive reference" || attempt.target !== copied)
-      throw Error("a copied reference must remain inactive");
+  for (const invalid of [copied, null as never, undefined as never]) {
+    for (const attempt of [
+      world.read(invalid),
+      world.replace(invalid, { id: Symbol(), initial: 8 }),
+      world.withdraw(invalid),
+    ]) {
+      if (attempt.accepted || attempt.cause !== "inactive reference" || attempt.target !== invalid)
+        throw Error("an unissued reference must remain inactive");
+    }
   }
   if (world.revision !== revisionBeforeCopy || result(world.read(stock)) !== 7)
     throw Error("a copied reference changed the world");
