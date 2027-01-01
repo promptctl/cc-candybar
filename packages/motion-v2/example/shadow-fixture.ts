@@ -372,6 +372,12 @@ export async function retainedWitness() {
         a.cost.released === beforeFailure.released,
       "failed sample discarded completed ink",
     );
+    check(
+      a.cost.lightSamples === beforeFailure.lightSamples + 2 &&
+        a.cost.visited === beforeFailure.visited + 2 &&
+        a.cost.rays === beforeFailure.rays + 2,
+      "failed sample hid work that already ran",
+    );
     set(initial);
     check(
       (await a.paint()) && last(a.bytes).join() === before.join(),
@@ -446,6 +452,20 @@ export async function retainedWitness() {
         b.cost.released === b.cost.uploads && (await live.paint()),
         "closing exhaustive released its peer",
       );
+      set(initial);
+      const beforePreparation = { ...live.cost };
+      const displayedPictures = live.bytes.length;
+      const prepared = live.paint();
+      live.lose("surface interrupted before submission");
+      check(
+        !(await prepared) &&
+          live.cost.damagePixels === beforePreparation.damagePixels + 2 &&
+          live.cost.previousRasterBytesCopied ===
+            beforePreparation.previousRasterBytesCopied + 2 &&
+          live.cost.submittedBytes === beforePreparation.submittedBytes &&
+          live.bytes.length === displayedPictures,
+        "preparation work was lost or sent to a retired backend",
+      );
     } finally {
       live.output.dispose();
     }
@@ -460,7 +480,7 @@ export async function retainedWitness() {
       (at) => measureLight(kept.sources, at, kept.when, kept.screen).value,
     );
     check(
-      headless[0]! > 0 && headless[1] === 0,
+      headless[0] === 0 && headless[1]! > 0,
       "closing views changed headless measurement",
     );
     return {

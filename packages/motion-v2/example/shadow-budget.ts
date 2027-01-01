@@ -89,8 +89,8 @@ check(
   "lost or closed surface retained uploads",
 );
 check(
-  surfaceLoss.bounded.rays === 5 &&
+  surfaceLoss.bounded.rays === 6 &&
     surfaceLoss.exact.rays === 4 &&
-    surfaceLoss.recovered.rays === 2,
+    surfaceLoss.recovered.rays === 4,
   "view work continued after loss or disposal",
 );

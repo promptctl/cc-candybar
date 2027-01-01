@@ -10,6 +10,7 @@ import {
 } from "@promptctl/candymotion";
 import {
   shadeView,
+  shadowWork,
   type Screen,
   type SparkSet,
   type SurfaceSample,
@@ -33,10 +34,7 @@ export interface RasterTarget {
 export const shadowDrawWork = () => ({
   lightSamples: 0,
   selectionVisits: 0,
-  visited: 0,
-  rejected: 0,
-  rays: 0,
-  fillTerms: 0,
+  ...shadowWork(),
   uploads: 0,
   uploadedBytes: 0,
   released: 0,
@@ -94,16 +92,13 @@ export function shadowRaster<V extends symbol>(
           // [LAW:effects-at-boundaries] Resolve the complete lighting reading
           // before changing the retained ink. A later swatch can fail.
           const bytes = samples.map((site) => {
-            const { value, work } = selected.sample(
+            cost.lightSamples++;
+            const { value } = selected.sample(
               site,
               scene.when,
               scene.screen,
+              cost,
             );
-            cost.lightSamples++;
-            cost.visited += work.visited;
-            cost.rejected += work.rejected;
-            cost.rays += work.rays;
-            cost.fillTerms += work.fillTerms;
             return Math.round(255 * (value / (1 + value)));
           });
           const uploads = bytes.map((byte, i) => {
@@ -138,16 +133,15 @@ export function shadowRaster<V extends symbol>(
           // serve as the basis of a subsequent paint on this surface.
           surface.read(),
         );
+        cost.damagePixels +=
+          (next.damage?.width ?? 0) * (next.damage?.height ?? 0);
+        cost.previousRasterBytesCopied += next.copiedBytes;
         return {
           picture: next,
           submit(report) {
             const bytes = next.pixels();
-            const submission = target.submit(bytes, report);
-            cost.damagePixels +=
-              (next.damage?.width ?? 0) * (next.damage?.height ?? 0);
-            cost.previousRasterBytesCopied += next.copiedBytes;
             cost.submittedBytes += bytes.byteLength;
-            return submission;
+            return target.submit(bytes, report);
           },
         };
       });

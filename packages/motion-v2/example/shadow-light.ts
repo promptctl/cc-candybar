@@ -32,6 +32,13 @@ export interface ShadowWork {
   fillTerms: number;
 }
 
+export const shadowWork = (): ShadowWork => ({
+  visited: 0,
+  rejected: 0,
+  rays: 0,
+  fillTerms: 0,
+});
+
 export function authorSparks(rows: Iterable<Spark>) {
   const sparks = [];
   const ids = new Set<symbol>();
@@ -103,8 +110,8 @@ function evaluate(
   when: Tick,
   screen: Screen,
   testPath: (source: symbol) => boolean,
+  work = shadowWork(),
 ) {
-  const work: ShadowWork = { visited: 0, rejected: 0, rays: 0, fillTerms: 0 };
   function* terms(): IterableIterator<Irradiance> {
     for (const spark of sparks) {
       work.visited++;
@@ -149,7 +156,11 @@ export function shadeView(sources: SparkSet, nominated: symbol | undefined) {
       : budgetedPaths(sources, nominated);
   return {
     selectionVisits: choice.selectionVisits,
-    sample: (at: SurfaceSample, when: Tick, screen: Screen) =>
-      evaluate(sources, at, when, screen, choice.selects),
+    sample: (
+      at: SurfaceSample,
+      when: Tick,
+      screen: Screen,
+      work?: ShadowWork,
+    ) => evaluate(sources, at, when, screen, choice.selects, work),
   };
 }
