@@ -13,7 +13,7 @@ import { accepted, current } from "./input.js";
 import { whole } from "./output.js";
 import { captureLoad, separating, type AssemblyInput } from "./point-load.js";
 import type { Region } from "./region.js";
-import type { AssemblyFrame } from "./rigid.js";
+import { assemblyLoadPort, type AssemblyFrame } from "./rigid.js";
 import type { createTimedWorld } from "./membership.js";
 import type { BodyId } from "./roster.js";
 import { onCarrier, type Separation } from "./separation.js";
@@ -45,17 +45,21 @@ export function breakOnImpact<W extends symbol, S extends symbol>(
   if (!frame.accepted) return frame;
   const inspection = world.inspect();
   if (!inspection.accepted) return inspection;
-  const owner = receivingOwner(port);
-  const paired = inspection.result.work.some(
-    (work) =>
-      work.kind === "receiver" &&
-      work.owner === owner &&
-      work.outputs.some((output) => output.target === state),
-  );
   const installed = world.edit((draft) => {
     // [LAW:single-enforcer] The receiver must publish the frame containing
     // this live plate. A different inbox cannot execute its separation.
-    if (!paired || !frame.result.canReceive(id, region))
+    const owner = receivingOwner(port);
+    const paired = inspection.result.work.some(
+      (work) =>
+        work.kind === "receiver" &&
+        work.owner === owner &&
+        work.outputs.some((output) => output.target === state),
+    );
+    if (
+      !paired ||
+      !assemblyLoadPort(frame.result, port) ||
+      !frame.result.canReceive(id, region)
+    )
       throw RangeError("expected the live plate and its assembly receiver");
     return declareImpactBreak(draft, state, port, id, region, rating, layout);
   });

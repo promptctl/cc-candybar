@@ -9,6 +9,7 @@ import {
 import {
   assembly,
   assemblyWithReception,
+  assemblyWithStock,
   breakOnImpact,
   captureLoad,
   impactAt,
@@ -283,7 +284,7 @@ assert.deepEqual(run("command", undefined, true, 1), changedPin);
 // mismatched port, body or region before installing any work.
 {
   const s = scene(false);
-  const [other, port] = result(
+  const [other, port, receptions, events] = result(
     s.world.edit((d) =>
       assemblyWithReception(d, R, {
         gravity: { x: 0, y: 0 },
@@ -292,6 +293,15 @@ assert.deepEqual(run("command", undefined, true, 1), changedPin);
     ),
   );
   const otherId = result(s.world.read(other)).member(panel)!;
+  const [stockState, stockLoads, , , departures] = result(
+    s.world.edit((d) =>
+      assemblyWithStock(d, R, {
+        gravity: { x: 0, y: 0 },
+        bodies: [bodies[0]!],
+      }),
+    ),
+  );
+  const stockId = result(s.world.read(stockState)).member(panel)!;
   const different = new Region(stock, [
     [at(0, 0), at(3, 0), at(3, 2), at(0, 2)],
   ]);
@@ -308,10 +318,34 @@ assert.deepEqual(run("command", undefined, true, 1), changedPin);
     );
     assert.equal(result(s.world.inspect()).members.length, baseline);
   }
+  for (const input of [receptions, events, {}, undefined]) {
+    assert.equal(
+      breakOnImpact(s.world, other, input as never, otherId, region, rating)
+        .accepted,
+      false,
+    );
+    assert.equal(result(s.world.inspect()).members.length, baseline);
+  }
+  assert.equal(
+    breakOnImpact(
+      s.world,
+      stockState,
+      departures as never,
+      stockId,
+      region,
+      rating,
+    ).accepted,
+    false,
+  );
+  assert.equal(result(s.world.inspect()).members.length, baseline);
   const valid = result(
     breakOnImpact(s.world, other, port, otherId, region, rating),
   );
   result(s.world.edit((d) => valid.withdraw(d)));
+  const validStock = result(
+    breakOnImpact(s.world, stockState, stockLoads, stockId, region, rating),
+  );
+  result(s.world.edit((d) => validStock.withdraw(d)));
   assert.equal(result(s.world.inspect()).members.length, baseline);
   result(s.world.dispose());
 }

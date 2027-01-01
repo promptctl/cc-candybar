@@ -404,7 +404,8 @@ assert.notEqual(offerStockToGrains, extendStock);
   const native = await loadRapier();
   const made = world.edit(d => assemblyWithReception(d, native, {
     gravity: { x: 0, y: 0 }, bodies: [{ id: panel, x: 2, y: 1,
-      shape: { kind: "plate", region, metresPerUnit: 1 }, motion: { kind: "dynamic", density: 1 } }],
+      shape: { kind: "plate", region, metresPerUnit: 1 }, motion: { kind: "dynamic", density: 1, vy: -2 } },
+      { id: Symbol(), x: 2, y: -0.25, shape: { kind: "box", halfWidth: 0.125, halfHeight: 0.25 }, motion: { kind: "fixed" } }],
   }));
   assert.ok(made.accepted);
   const [state, port] = made.result;
@@ -412,6 +413,13 @@ assert.notEqual(offerStockToGrains, extendStock);
   assert.ok(frame.accepted);
   const installed = extendBreak(world, state, port, frame.result.member(panel), region, { unit: "N s", value: 1 });
   assert.ok(installed.accepted);
+  assert.ok(world.time.elapse({ unit: "host ms", value: 23 }).accepted);
+  const plan = world.evaluate(installed.result.plan);
+  assert.ok(plan.accepted && plan.result);
+  const after = world.read(state);
+  assert.ok(after.accepted && !after.result.get(frame.result.member(panel)));
+  for (const part of plan.result.split.division.parts)
+    assert.ok(after.result.member(plan.result.split.key(part.id)));
   assert.ok(world.edit(d => installed.result.withdraw(d)).accepted);
   assert.ok(world.dispose().accepted);
 }
