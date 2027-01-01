@@ -1473,8 +1473,28 @@ async function measure(): Promise<string> {
   if (startup.reads < 2) throw Error("Startup revealed an expired reading");
   await fresh.update(ready);
   if (assembly()) throw Error("A second presentation replayed startup");
-  child.cancelAnimationFrame(turn);
   fresh.dispose();
+
+  // The window can accept an ordinary frame before the renderer delivers
+  // its startup. Receiving the initial menu state must not spend that offer.
+  startupSeed = undefined;
+  const delayed = page.attach(child, source, tell, () => ++sequence, 0);
+  await delayed.ready();
+  await delayed.update(ready);
+  if (assembly()) throw Error("Startup played before the renderer offered it");
+  const beforeOffer = targets;
+  startupSeed = 56;
+  changed(SESSION);
+  await until("startup offered after the first ordinary frame", () => {
+    return assembly() !== null && targets > beforeOffer;
+  });
+  await until("late startup settles", () => !assembly());
+  changed(SESSION);
+  await nextFrame();
+  if (assembly()) throw Error("A repeated startup offer replayed the animation");
+  delayed.dispose();
+
+  child.cancelAnimationFrame(turn);
   return JSON.stringify({
     initial,
     warnings,
