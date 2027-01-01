@@ -4,6 +4,7 @@ import {
   acceleratedFlight,
   accepted,
   ballistic,
+  captureGrainAcceleration,
   captureGrainImpulse,
   cohesion,
   createTimedWorld,
@@ -569,5 +570,104 @@ test("wind and cohesion keep their separate motion and evidence when forces canc
     take(installed.set(undefined));
     assert.equal(read().wind(a), last);
     take(world.dispose());
+  }
+});
+
+test("a newly stopped grain keeps its wind wake when another moving life retires", () => {
+  for (const kind of [
+    "accelerated",
+    "interacting",
+    "disc first",
+    "disc second",
+  ]) {
+    for (const veto of [false, true]) {
+      const world = createTimedWorld(Symbol(), q("simulation ms", 500));
+      const flight = (() => {
+        if (kind === "accelerated")
+          return take(
+            world.edit((d) =>
+              acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+            ),
+          );
+        if (kind === "interacting")
+          return take(
+            world.edit((d) =>
+              interactingFlight(d, Symbol(), law, { mass: q("kg", 1) }),
+            ),
+          );
+        const pair = take(
+          discFlights(
+            world,
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { radius: q("m", 0.125), restitution: 0.5 },
+          ),
+        );
+        return kind === "disc first" ? pair.first : pair.second;
+      })();
+      const field = {
+        id: Symbol("east of the boundary"),
+        field: velocityField({
+          sample: (at) => (at.x >= 0.5 ? velocity(4) : undefined),
+        }),
+      };
+      take(wind(world, flight, config([field], linearDrag(q("kg/s", 2)))));
+      const read = () => take(world.read(flight[0]));
+      for (const [number, x, vx] of [
+        [7, 0, 2],
+        [5, -5, 1],
+      ]) {
+        take(
+          world.set(flight[0], {
+            kind: "emit",
+            grains: [{ number, at: point(x), velocity: velocity(vx) }],
+          }),
+        );
+      }
+      const stopped = present(read().member(7));
+      const retired = present(read().member(5));
+      take(
+        world.edit((d) =>
+          d.submit(
+            flight[2],
+            "stop this grain",
+            {
+              id: stopped,
+              value: { frame: "world", x: q("m/s²", -4), y: q("m/s²", 0) },
+            },
+            captureGrainAcceleration,
+          ),
+        ),
+      );
+      take(world.time.advance(1));
+      close(present(read().get(stopped)).x, 0.5);
+      close(present(read().velocity(stopped)).xPerSecond, 0);
+      take(world.set(flight[0], { kind: "retire", id: retired }));
+      if (veto) {
+        const guard = take(
+          world.connect(
+            [
+              {
+                role: "flight",
+                accepts: (f) => present(f.get(stopped)).x === 0.5,
+              },
+            ],
+            { flight: flight[0] },
+          ),
+        );
+        const refused = world.time.elapse(q("host ms", 500));
+        assert.equal(refused.accepted, false);
+        assert.equal(refused.transfers.length, 0);
+        assert.equal(read().wind(stopped), undefined);
+        take(world.withdraw(guard));
+      }
+      const step = world.time.elapse(q("host ms", veto ? 0 : 500));
+      take(step);
+      close(present(read().get(stopped)).x, 1.5);
+      close(present(read().velocity(stopped)).xPerSecond, 4);
+      assert.equal(present(read().wind(stopped)).force.x.value, 8);
+      assert.equal(step.transfers.filter((t) => t.kind === "load").length, 1);
+      take(world.dispose());
+    }
   }
 });

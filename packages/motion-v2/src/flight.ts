@@ -992,8 +992,11 @@ function integrate<P extends symbol>(
     // following interval. Newborns first sample after their birth boundary.
     const movedToRest =
       !!seconds &&
-      (positions !== prior.positions || !!speeds) &&
-      !(speeds ?? prior.speeds).size;
+      [...next.changed(), ...changedSpeeds].some(
+        (number) =>
+          positions.members.member(number) !== undefined &&
+          !(speeds ?? prior.speeds).get(number),
+      );
     nextWind = Object.freeze({
       ...nextWind,
       loads,
