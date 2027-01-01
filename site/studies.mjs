@@ -32,6 +32,14 @@ const lanternPress = "studies/lantern/press.html";
 export function studies(landscape) {
   return [
     {
+      id: "tranche-5", topic: "CandyMotion · Tranche 5", title: "Signal Foundry",
+      entries: [{
+        ...page("packages/motion-v2/example/installed-surfaces/view/index.html", "studies/surfaces/",
+          "Signal Foundry · Departure board", "Catch a swinging route label with a pointer or keyboard, then dispatch its carrier into the tray."),
+        entryPoint: "packages/motion-v2/example/installed-surfaces/src/live-display.ts",
+      }],
+    },
+    {
       id: "tranche-4", topic: "CandyMotion · Tranche 4", title: "Lantern Relay",
       entries: [{
         ...page("packages/motion-v2/example/installed-lantern/view/index.html", lanternPress,
@@ -138,6 +146,8 @@ export const comparisonFiles = ["view/study.css", "evidence/display.json", "evid
 const otherPages = new Set([
   "site/home-head.html", "site/layout.html", // fragments
   "site/live.html", // redirect to the registered inspector
+  // [LAW:domain-language] The measurement page is an internal benchmark host.
+  "scripts/bench/signal-foundry/index.html",
   "scripts/bar-web/index.html", "src/window-app/index.html", // native hosts
 ]);
 

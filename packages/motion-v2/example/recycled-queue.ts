@@ -28,9 +28,11 @@ const live = new Set<ActionRef<typeof scope>>();
 const last = result(
   world.install({ id: Symbol("last dispatch"), initial: -1 }),
 );
+let failing: number | undefined;
 const effect = (name: string) => {
   const number = Number(name);
   counts.set(number, (counts.get(number) ?? 0) + 1);
+  if (number === failing) throw Error("delivery unavailable");
   return undefined;
 };
 const host = actionHost(world, effect);
@@ -153,9 +155,12 @@ function press(s: ReturnType<typeof slot>) {
   const hit = s.pick();
   const id = pointers.begin(s.view, 1, hit.point);
   check(id, "press captured");
-  return () => {
-    const end = pointers.end(id, "up");
-    return end?.click ? hit.action.activate(world, effect) : undefined;
+  return {
+    loseCapture: () => pointers.end(id, "capture lost"),
+    up() {
+      const end = pointers.end(id, "up");
+      return end?.click ? host.pointer(hit.action) : undefined;
+    },
   };
 }
 
@@ -179,14 +184,14 @@ check(
   "same key and wording at the same bounds",
 );
 check(
-  held()?.kind === "refused" &&
+  held.up()?.kind === "refused" &&
     !counts.has(1) &&
     !counts.has(201) &&
     !counts.has(101),
   "old press cannot reach either command or the recycled slot",
 );
 check(
-  press(slots[1]!)()?.kind === "completed" && counts.get(201) === 1,
+  press(slots[1]!).up()?.kind === "completed" && counts.get(201) === 1,
   "fresh press",
 );
 check(host.focus(queue[3]!), "surviving focus");
@@ -201,6 +206,55 @@ check(
 check(
   originalPrint.layers.length === 1 && live.size === 200,
   "retained print and registrations",
+);
+const accessible = queue[4]!;
+const focused = queue[3]!;
+const priorStatus = host.presentation(focused)?.status;
+const viaAccessibility = host.accessibility(accessible);
+check(
+  viaAccessibility.kind === "completed" &&
+    host.presentation(accessible)?.status === viaAccessibility,
+  "accessible command status",
+);
+const pendingPress = press(slots[4]!);
+scroll(100);
+failing = 4;
+const revision = world.revision;
+const viaPointer = pendingPress.up();
+check(
+  viaPointer?.kind === "effect failed" &&
+    viaPointer.input === "pointer" &&
+    viaPointer.revision === revision + 1 &&
+    world.revision === revision + 1 &&
+    result(world.read(last)) === 4 &&
+    counts.get(4) === 2 &&
+    !counts.has(104) &&
+    host.presentation(accessible)?.status === viaPointer,
+  "pointer failure updates the same command after its slot is recycled",
+);
+scroll(0);
+check(
+  host.presentation(focused)?.focused &&
+    host.presentation(focused)?.status === priorStatus &&
+    host.presentation(accessible)?.status === viaPointer &&
+    Number(counts.get(4)) === 2,
+  "repainting does not repeat an effect or change the other command",
+);
+failing = undefined;
+
+const interrupted = press(slots[4]!);
+const beforeLoss = world.revision;
+for (const missing of [null, undefined, { ...slots[4]!.pick().action }]) {
+  // @ts-expect-error Neither a missing press nor its copied callback is a pick.
+  check(host.pointer(missing).kind === "invalidated", "missing picked action");
+}
+check(
+  interrupted.loseCapture()?.click === false &&
+    interrupted.up() === undefined &&
+    world.revision === beforeLoss &&
+    counts.get(4) === 2 &&
+    host.presentation(accessible)?.status === viaPointer,
+  "capture loss followed by up leaves the live command and its status alone",
 );
 
 // Swatches have no text or scroll. A press follows the live swatch across reordering.
@@ -231,7 +285,9 @@ check(
   "swatch colors reordered",
 );
 check(
-  redPress()?.kind === "completed" && counts.get(300) === 1 && !counts.has(301),
+  redPress.up()?.kind === "completed" &&
+    counts.get(300) === 1 &&
+    !counts.has(301),
   "surviving swatch follows its admission",
 );
 const replacedPress = press(swatches[1]!);
@@ -245,18 +301,27 @@ check(
   "same red ink on a new admission",
 );
 check(
-  replacedPress()?.kind === "refused" &&
+  replacedPress.up()?.kind === "refused" &&
     !counts.has(302) &&
     counts.get(300) === 1,
   "replaced swatch cancels",
 );
 check(
-  press(swatches[1]!)()?.kind === "completed" && counts.get(302) === 1,
+  press(swatches[1]!).up()?.kind === "completed" && counts.get(302) === 1,
   "new swatch",
+);
+const selectedSwatch = swatches[1]!.pick().action;
+const swatchStatus = host.presentation(replacement)?.status;
+swatches[1]!.surface.invalidate();
+check(
+  host.pointer(selectedSwatch).kind === "invalidated" &&
+    host.presentation(replacement)?.status === swatchStatus &&
+    Number(counts.get(302)) === 1,
+  "a lost output cannot dispatch or change live command status",
 );
 const pending = press(slots[0]!);
 for (const s of [...slots, ...swatches]) s.dispose();
-check(pending() === undefined, "disposed view ends its held press");
+check(pending.up() === undefined, "disposed view ends its held press");
 for (const ref of [...live]) retire(ref);
 check(
   Number(live.size) === 0 &&

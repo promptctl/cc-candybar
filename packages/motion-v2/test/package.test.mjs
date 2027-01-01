@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,6 +76,21 @@ test("a clean consumer can load the package and use its public types", (t) => {
   writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
   const core = install(cwd, ".");
   assert.ok(!core.some(({ name }) => name === "@promptctl/rapier2d-compat"));
+  // [LAW:one-way-deps] Only the independent application selects a solver.
+  const fork = new URL(
+    "../",
+    import.meta.resolve("@promptctl/rapier2d-compat"),
+  );
+  const tree = install(cwd, fileURLToPath(fork));
+  const release = tree.find(
+    ({ name }) => name === "@promptctl/rapier2d-compat",
+  );
+  assert.equal(
+    release?.version,
+    JSON.parse(readFileSync("package.json", "utf8")).devDependencies[
+      "@promptctl/rapier2d-compat"
+    ],
+  );
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
   // An extension may resolve its own copy while sharing the host's live references.
@@ -196,6 +212,7 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
       {frame,x,y}, {frame,x:x+side,y}, {frame,x:x+side,y:y+side}, {frame,x,y:y+side},
     ]]);
   const px = (value: number) => ({unit:"px" as const,value});
+  const displayed = author.displayCommand(world, dispatch)!;
   const capture = hostAPI.picture<typeof view, typeof face, typeof scope>(
     view, {x:0,y:0,scale:1}, square(view,0,0,20),
     {eye:[0,0,0], viewport:{width:px(20),height:px(20),focalLength:px(10)}},
@@ -203,13 +220,19 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
       face: {id:Symbol(), representation:face, domain:"face"},
       region: square(face,-1,-1,2),
       plane: {frame:face,origin:[0,0,4],u:[1,0,0],v:[0,1,0]},
-      rule: {kind:"surface",action:author.displayCommand(world, dispatch)},
+      rule: {kind:"surface",action:displayed},
     }],
   );
   const surface = author.pictureSurface<typeof view, typeof face, typeof scope>(view);
+  const pointerHost = hostAPI.actionHost(world, () => undefined);
+  // @ts-expect-error A submitted command has no displayed input authority.
+  if (pointerHost.pointer(displayed).kind !== "invalidated")
+    throw Error("a drawing-only command reached pointer delivery");
   surface.complete(surface.submit(capture));
   const hit = surface.pick({x:10,y:10});
-  if (hit.kind !== "surface" || hit.action?.activate(world, () => undefined).kind !== "completed" ||
+  const processed = hit.kind === "surface" && hit.action ? pointerHost.pointer(hit.action) : undefined;
+  if (processed?.kind !== "completed" ||
+      pointerHost.presentation(dispatch)?.status !== processed ||
       result(world.read(stock)) !== 6) throw Error("remote picture lost the issued command");
   surface.dispose();
   result(world.dispose());
@@ -234,6 +257,8 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
     "example/proof-browser.ts",
     "example/raster-font.ts",
     "example/action-keyboard.ts",
+    "example/measured-board-host.ts",
+    "example/measured-board.ts",
   ];
   run(
     cwd,
@@ -255,10 +280,13 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   );
   run(
     cwd,
-    browser.filter((file) => file !== "example/terminal-browser.ts"),
+    browser.filter((file) => file !== "example/terminal-browser.ts" && !file.startsWith("example/measured-board")),
     "ES2022,DOM",
   );
   run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
+  // The installed application imports the solver and has a private build.
+  // Public consumer declarations above remain checked independently.
+  run(cwd, ["example/measured-board.ts", "example/measured-board-host.ts"], "ES2022,ESNext.Disposable,DOM", false);
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
@@ -268,7 +296,9 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
 import "./example/recycled-queue.js";
 import "./example/presented-ink.js";
 import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
-console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates() }));
+import { verifyMeasuredBoard } from "./example/measured-board.js";
+import { loadRapier } from "@promptctl/candymotion/rapier";
+console.log(JSON.stringify({ retainedBoard: runRetainedBoard(), printedPlates: runPrintedPlates(), measuredBoard: verifyMeasuredBoard(await loadRapier()) }));
 import "./example/terminal-cells.js";
 import "./example/refit.js";
 import "./example/displayed-input.js";
@@ -332,21 +362,6 @@ assert.throws(() => motion.sampleField(localSource, origin, {
 `,
   });
 
-  // [LAW:one-way-deps] Only the independent application selects a solver.
-  const fork = new URL(
-    "../",
-    import.meta.resolve("@promptctl/rapier2d-compat"),
-  );
-  const tree = install(cwd, fileURLToPath(fork));
-  const release = tree.find(
-    ({ name }) => name === "@promptctl/rapier2d-compat",
-  );
-  assert.equal(
-    release?.version,
-    JSON.parse(readFileSync("package.json", "utf8")).devDependencies[
-      "@promptctl/rapier2d-compat"
-    ],
-  );
   // The fork coalesces instantiation itself but decodes bytes on every init.
   execFileSync(process.execPath, ["--expose-gc", "--input-type=module"], {
     cwd,
@@ -596,6 +611,10 @@ try {
 }
 `,
   });
+  // The isolated consumer uses the checkout's test bundler. The installed
+  // library and its runtime dependencies still come from the archive.
+  const bundler = fileURLToPath(new URL(".", import.meta.resolve("esbuild/package.json")));
+  symlinkSync(bundler, join(cwd, "node_modules", "esbuild"), "junction");
   const env = { ...process.env };
   // Each installed study is a new runner with executable source and evidence.
   delete env.NODE_TEST_CONTEXT;
@@ -614,6 +633,11 @@ try {
       folder: "installed-glasswing",
       files: ["headless.test.mjs", "live.test.mjs"],
       evidenceFiles: ["glasswing-comparisons.json", "glasswing-live.json"],
+    },
+    {
+      folder: "installed-surfaces",
+      files: ["foundry.test.mjs", "browser.test.mjs"],
+      evidenceFiles: ["foundry-verification.json"],
     },
   ];
   for (const { folder, files, evidenceFiles } of installed) {
@@ -647,12 +671,12 @@ try {
   }
 });
 
-function run(cwd, files, lib) {
+function run(cwd, files, lib, declaration = true) {
   execFileSync(
     "tsc",
     [
       "--strict",
-      "--declaration",
+      ...(declaration ? ["--declaration"] : []),
       "--module",
       "NodeNext",
       "--target",
