@@ -12,6 +12,7 @@ const {
   interact,
   interactingFlight,
 } = await import("@promptctl/candymotion");
+const { springNetwork } = await import("../dist/spring-network.js");
 /** @template {string} U @param {U} unit @param {number} value */
 const q = (unit, value) => ({ unit, value });
 /** @returns {import("@promptctl/candymotion").Acceleration} */
@@ -515,6 +516,21 @@ test("switching off disc contact restores sparse spring work", () => {
     for (let i = 3; i < 12; i++) s.motion(i, (i % 3) * 0.75, 0);
     take(s.world.dispose());
   }
+});
+
+test("a route without a local-neighbor reading uses full spring work", () => {
+  const work = { members: new Set([Symbol()]), full: false, groups: new Map() };
+  const network = springNetwork(work);
+  const end = () => ({
+    frame: {},
+    dirty: new Set(),
+    selected: new Set(),
+    near() {},
+  });
+  network.add({ first: end(), second: end() }, work.members);
+  assert.equal(network.full, true);
+  network.finish();
+  network.release();
 });
 
 test("retirement and reuse during refusal preserve the other spring lives", () => {

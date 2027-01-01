@@ -62,7 +62,9 @@ function network(work: JointWork) {
         const ends = frames.get(end.frame);
         if (ends) ends.push(end);
         else frames.set(end.frame, [end]);
-        if (end.info?.full) full = true;
+        // A flight from a provider without a spring frame cannot describe
+        // its local neighbors. Include the whole route in that case.
+        if (!end.info || end.info.full) full = true;
       }
       return changed;
     },
