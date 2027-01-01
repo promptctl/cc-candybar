@@ -24,7 +24,7 @@
     "demo": "npm run build && npm run demo:bundle -- --outdir=example/app --servedir=example --serve=127.0.0.1:4173",
     "study": "npm run build && sh example/installed-study/run-study.sh",
     "study:live": "npm run study && npm run study:bundle -- --outdir=example/installed-study/build --servedir=example/installed-study --serve=127.0.0.1:4174",
-    "test": "node --test --test-concurrency=1 test/package.test.mjs test/spatial.test.mjs",
+    "test": "node --test --test-concurrency=1 test/package.test.mjs test/spatial.test.mjs test/wind.test.mjs",
     "demo:bundle": "esbuild example/host.ts example/rapier-stage.ts example/rapier-duet.ts example/rapier-comets.ts example/rapier-press.ts example/rapier-study.ts example/rapier-part.ts example/rapier-view.ts example/rapier-screen.ts example/rapier-windows.ts example/rapier-print.ts --bundle --splitting --format=esm",
     "lantern": "npm run build && tsc --project example/installed-lantern/tsconfig.json && node --test example/installed-lantern/mechanical.test.mjs example/installed-lantern/headless.test.mjs",
     "lantern:live": "npm run lantern && mkdir -p example/installed-lantern/view/app && cp example/installed-lantern/view/study.css example/installed-lantern/evidence/press-comparisons.json example/installed-lantern/view/app/ && esbuild example/installed-lantern/src/live-display.ts --bundle --format=esm --outfile=example/installed-lantern/view/app/live-display.js --servedir=example/installed-lantern/view --serve=127.0.0.1:4175",

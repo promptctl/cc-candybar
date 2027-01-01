@@ -641,6 +641,18 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             checkActive,
             transfers,
           );
+        for (const load of result.loads ?? []) {
+          const target = step.outputs[load.output];
+          if (!target) throw Error("load outside solver coverage");
+          transfers.push({
+            kind: "load",
+            solver: step.owner,
+            to: target.reading,
+            member: load.member,
+            source: load.source,
+            amount: load.amount,
+          });
+        }
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");

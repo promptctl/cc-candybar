@@ -515,6 +515,7 @@ export function additions<W extends symbol>(
                   resources.checkActive,
                   !!seed,
                   reduced(reduce),
+                  outputs.some((output) => output.recordsLoads),
                 )
               : history<S, I, T, Dependency<W>>(
                   owner,
@@ -526,6 +527,7 @@ export function additions<W extends symbol>(
                     reduce,
                     integration[2],
                   ),
+                  outputs.some((output) => output.recordsLoads),
                 );
           return Object.assign(installed, {
             receiving: inbox<W, Q, T>(owner, receiver, outputs, resources.get),

@@ -103,6 +103,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     `export {
   whole, portion, accepted, acceleratedFlight, ballistic, flight, emitter,
   interactingFlight, interact, separation, cohesion, discFlights, discs, setDiscContact,
+  wind, velocityField, linearDrag, captureGrainAcceleration,
   createWorld, createTimedWorld, actionHost, installAction,
   displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
@@ -400,9 +401,12 @@ if(result(source.read()).served!==1n) throw Error("cross-copy disc birth");
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
+  cpSync("test/wind-copies.mjs", join(cwd, "wind-copies.mjs"));
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `import "./example/action-life.js";
+import "./example/impact-wind.js";
+import { verifyWindCopies } from "./wind-copies.mjs";
 import "./example/recycled-queue.js";
 import "./example/presented-ink.js";
 import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
@@ -414,6 +418,7 @@ import "./example/refit.js";
 import "./example/displayed-input.js";
 import * as motion from "@promptctl/candymotion";
 import * as extension from "./extension/api.js";
+verifyWindCopies(motion, extension);
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";
 import assert from "node:assert/strict";

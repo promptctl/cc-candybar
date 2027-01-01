@@ -13,6 +13,7 @@ import {
   type Interval,
   type Quantity,
   type Receiver,
+  type Tick,
 } from "./description.js";
 import {
   isJoint,
@@ -51,9 +52,15 @@ import {
   type CohesionOptions,
 } from "./cohesion.js";
 import { springFrame, type SpringFrame } from "./spring-network.js";
-import { exchange, type Exchange } from "./evolution.js";
+import {
+  appliedLoads,
+  exchange,
+  type Exchange,
+  type LoadDraft,
+} from "./evolution.js";
 import {
   appliedAccelerations,
+  combineAccelerations,
   captureGrainAcceleration,
   type AppliedAccelerations,
   type GrainAcceleration,
@@ -67,6 +74,15 @@ import {
   type GrainBurst,
 } from "./grain-burst.js";
 import type { Velocity } from "./placement.js";
+import { total } from "./total.js";
+import {
+  captureWind,
+  windLoad,
+  type WindLoad,
+  type WindOptions,
+  type WindPolicy,
+  type WindReceipt,
+} from "./wind.js";
 import {
   acceleratedTrajectory,
   trajectory,
@@ -88,7 +104,7 @@ import {
   type GrainId,
 } from "./grains.js";
 import { PackedGrains, type GrainRows } from "./grain-rows.js";
-import { whole } from "./output.js";
+import { wholeWithLoads } from "./output.js";
 import type { createTimedWorld } from "./membership.js";
 import {
   captureStockBirth,
@@ -153,6 +169,8 @@ export function captureLaunch(grain: Launch): Launch {
 
 export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly velocity: (id: GrainId<P>) => Velocity | undefined;
+  /** Last accepted wind measurement and force at the start of an interval. */
+  readonly wind?: (id: GrainId<P>) => WindLoad | undefined;
   readonly needsFlight: boolean;
   readonly [stockReading]?: GrainStock<P>;
   readonly [flightDeadline]?: number;
@@ -196,6 +214,67 @@ interface CohesionState {
   readonly activity?: ReadonlySet<GrainId>;
   readonly linked?: boolean;
 }
+interface WindState {
+  readonly owner: symbol;
+  readonly policy?: WindPolicy;
+  readonly loads?: ReadonlyMap<GrainId, WindLoad>;
+  readonly pending: boolean;
+}
+interface WindEvaluation {
+  readonly loads: ReadonlyMap<GrainId, WindLoad>;
+  readonly accelerated: AppliedAccelerations;
+  readonly active: boolean;
+}
+
+function windDrafts(
+  wind: WindEvaluation | undefined,
+  output: number,
+): LoadDraft[] {
+  if (!wind) return [];
+  const drafts: LoadDraft[] = [];
+  for (const [grain, load] of wind.loads) {
+    if (!load.force.x.value && !load.force.y.value) continue;
+    const amount: WindReceipt = Object.freeze({ grain, ...load });
+    drafts.push({ output, member: grain, source: "wind", amount });
+  }
+  return drafts;
+}
+
+function evaluateWind<P extends symbol>(
+  prior: Fliers<P>,
+  when: Tick,
+): WindEvaluation | undefined {
+  const policy = prior.wind?.policy;
+  if (!policy) return;
+  const loads = new Map<GrainId, WindLoad>();
+  const accelerated = new Map<number, { x: number; y: number }>();
+  prior.positions.visit((number, x, y, id) => {
+    const at = Object.freeze({ frame: "world" as const, x, y }),
+      velocity = prior.frame.velocity(id),
+      mass = prior.frame[flightMass]?.(id);
+    if (!velocity || !mass) throw RangeError("expected a massive grain");
+    const load = windLoad(policy, at, when, velocity, mass);
+    if (!load) return;
+    loads.set(id, load);
+    const ax = load.force.x.value / mass.value,
+      ay = load.force.y.value / mass.value;
+    if (
+      !Number.isFinite(ax) ||
+      !Number.isFinite(ay) ||
+      (!ax && !!load.force.x.value) ||
+      (!ay && !!load.force.y.value)
+    )
+      throw RangeError("unrepresentable wind acceleration");
+    if (ax || ay) accelerated.set(number, { x: ax, y: ay });
+  });
+  return {
+    loads,
+    accelerated,
+    active:
+      !!accelerated.size ||
+      (policy.time === "varying" && !!prior.positions.members.size),
+  };
+}
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
     throw Error("invalid grain velocity");
@@ -221,21 +300,39 @@ function springReading<P extends symbol>(
     },
   };
 }
+interface FlightReading<P extends symbol> {
+  readonly stock?: GrainStock<P>;
+  readonly lives?: ReturnType<typeof emptyLives<P>>;
+  readonly pairs?: ReadonlyArray<GrainImpulse | DiscImpulse>;
+  readonly pending?: boolean;
+  readonly physical?: symbol;
+  readonly contact?: ContactState;
+  readonly cohesion?: CohesionState;
+  readonly delta?: FlightChanges;
+  readonly activity?: ReadonlySet<GrainId>;
+  readonly wind?: WindState;
+}
 function flying<P extends symbol>(
   positions: Population<P>,
   speeds: PackedGrains,
   model: FlightModel,
-  stock?: GrainStock<P>,
-  lives = emptyLives<P>(),
-  pairs: ReadonlyArray<GrainImpulse | DiscImpulse> = [],
-  pending = false,
-  physical = Symbol("flight reading"),
-  contact?: ContactState,
-  cohesion?: CohesionState,
-  delta?: FlightChanges,
-  activity?: ReadonlySet<GrainId>,
+  reading: FlightReading<P> = {},
 ) {
+  const {
+    stock,
+    lives = emptyLives<P>(),
+    pairs = [],
+    pending = false,
+    physical = Symbol("flight reading"),
+    contact,
+    cohesion,
+    delta,
+    activity,
+    wind,
+  } = reading;
   const { members } = positions;
+  // A saved reading owns the measurements, not the field or its installation.
+  const windLoads = wind?.loads;
   const constantMass = typeof model.mass === "number" ? model.mass : undefined;
   const hasMass = model.mass !== undefined;
   const observed = pairs.filter((p) => p.x || p.y);
@@ -304,7 +401,13 @@ function flying<P extends symbol>(
           })
         : undefined,
     needsFlight:
-      speeds.size > 0 || (model.law.accelerates && members.size > 0) || pending,
+      speeds.size > 0 ||
+      (model.law.accelerates && members.size > 0) ||
+      pending ||
+      !!wind?.pending,
+    wind(id: GrainId<P>) {
+      return windLoads?.get(id);
+    },
     velocity(id: GrainId<P>) {
       const n = members.get(id);
       if (n === undefined) return undefined;
@@ -316,7 +419,17 @@ function flying<P extends symbol>(
       });
     },
   });
-  return { positions, speeds, frame, lives, pairs, pending, contact, cohesion };
+  return {
+    positions,
+    speeds,
+    frame,
+    lives,
+    pairs,
+    pending,
+    contact,
+    cohesion,
+    wind,
+  };
 }
 type Fliers<P extends symbol> = ReturnType<typeof flying<P>>;
 function flightNeeds<P extends symbol>(
@@ -336,6 +449,17 @@ function flightNeeds<P extends symbol>(
 }
 type FlightEdit<P extends symbol> =
   | GrainEdit<P, Launch>
+  | {
+      readonly kind: "wind";
+      readonly owner: symbol;
+      readonly action: "install" | "change";
+      readonly policy: WindPolicy;
+    }
+  | {
+      readonly kind: "wind";
+      readonly owner: symbol;
+      readonly action: "stop";
+    }
   | {
       readonly kind: "cohesion";
       readonly owner: symbol;
@@ -359,6 +483,39 @@ function amend<P extends symbol>(
   model: FlightModel,
 ) {
   switch (change.kind) {
+    case "wind": {
+      const current = prior.wind;
+      if (
+        change.action === "install"
+          ? !!current?.policy
+          : current?.owner !== change.owner || !current.policy
+      )
+        throw RangeError("inactive or conflicting wind");
+      if (model.mass === undefined || !model.law.acceptsAcceleration)
+        throw RangeError("wind requires a massive acceleration-aware flight");
+      const wind =
+        change.action === "stop"
+          ? Object.freeze({
+              owner: change.owner,
+              loads: current?.loads,
+              pending: false,
+            })
+          : Object.freeze({
+              owner: change.owner,
+              policy: change.policy,
+              loads: current?.loads,
+              pending: !!prior.positions.members.size,
+            });
+      return flying(prior.positions, prior.speeds, model, {
+        stock: prior.frame[stockReading],
+        lives: prior.lives,
+        pending: prior.pending,
+        physical: prior.frame[flightPhysical],
+        contact: prior.contact,
+        cohesion: prior.cohesion,
+        wind,
+      });
+    }
     case "cohesion": {
       const current = prior.cohesion;
       if (
@@ -373,19 +530,16 @@ function amend<P extends symbol>(
         owner: change.owner,
         rule: change.rule,
       });
-      return flying(
-        prior.positions,
-        prior.speeds,
-        model,
-        prior.frame[stockReading],
-        prior.lives,
-        [],
-        (!!model.interaction || !!change.rule || !!current?.rule) &&
+      return flying(prior.positions, prior.speeds, model, {
+        stock: prior.frame[stockReading],
+        lives: prior.lives,
+        pending:
+          (!!model.interaction || !!change.rule || !!current?.rule) &&
           prior.positions.members.size > 1,
-        undefined,
-        prior.contact,
+        contact: prior.contact,
         cohesion,
-      );
+        wind: prior.wind,
+      });
     }
     case "contact": {
       const current = prior.contact;
@@ -416,21 +570,19 @@ function amend<P extends symbol>(
           contact.policy,
           contact.witnesses,
         );
-      return flying(
-        prior.positions,
-        prior.speeds,
-        model,
-        prior.frame[stockReading],
-        prior.lives,
-        [],
-        prior.pending ||
+      return flying(prior.positions, prior.speeds, model, {
+        stock: prior.frame[stockReading],
+        lives: prior.lives,
+        pending:
+          prior.pending ||
           (!!(model.interaction || prior.cohesion?.rule) &&
             prior.positions.members.size > 1),
-        undefined,
         contact,
-        prior.cohesion &&
+        cohesion:
+          prior.cohesion &&
           Object.freeze({ ...prior.cohesion, seeds: undefined }),
-      );
+        wind: prior.wind,
+      });
     }
     case "limit": {
       const lives = editLives(prior.lives);
@@ -463,20 +615,25 @@ function amend<P extends symbol>(
         }
         cohesion = Object.freeze({ ...cohesion, seeds, activity });
       }
-      return flying(
-        positions,
-        speeds,
-        model,
-        prior.frame[stockReading],
-        lives.finish(),
-        [],
-        (!!model.interaction || !!prior.cohesion?.rule) &&
+      return flying(positions, speeds, model, {
+        stock: prior.frame[stockReading],
+        lives: lives.finish(),
+        pending:
+          (!!model.interaction || !!prior.cohesion?.rule) &&
           positions.members.size > 1,
-        undefined,
-        prior.contact,
+        contact: prior.contact,
         cohesion,
-        { previous: new WeakRef(prior.frame), ids: new Set([change.id]) },
-      );
+        delta: {
+          previous: new WeakRef(prior.frame),
+          ids: new Set([change.id]),
+        },
+        wind: prior.wind
+          ? Object.freeze({
+              ...prior.wind,
+              pending: !!positions.members.size && prior.wind.pending,
+            })
+          : prior.wind,
+      });
     }
     default:
       throw Error("unknown flight edit");
@@ -491,6 +648,7 @@ interface Effects {
 interface Inputs {
   readonly impulses?: ReadonlyArray<Flow<GrainImpulse>>;
   readonly accelerated?: AppliedAccelerations;
+  readonly wind?: WindEvaluation;
   readonly resolved?: ReturnType<typeof moveDiscs> & {
     readonly bodies: readonly DiscBody[];
   };
@@ -536,8 +694,8 @@ function bodiesFor<P extends symbol>(
       y,
       vx: v?.x ?? 0,
       vy: v?.y ?? 0,
-      ax: base.x + (a?.x ?? 0),
-      ay: base.y + (a?.y ?? 0),
+      ax: total([base.x, ...(a?.terms?.map((term) => term.x) ?? [a?.x ?? 0])]),
+      ay: total([base.y, ...(a?.terms?.map((term) => term.y) ?? [a?.y ?? 0])]),
     });
   });
   return bodies;
@@ -620,7 +778,15 @@ function integrate<P extends symbol>(
     impelledVelocities(payments, mass, resolve, (name) =>
       prior.speeds.get(name),
     );
-  const { accelerated } = inputs;
+  const wind =
+    inputs.wind ??
+    (seconds && arrivals
+      ? evaluateWind(prior, arrivals.interval.start)
+      : undefined);
+  const accelerated = combineAccelerations(
+    inputs.accelerated,
+    wind?.accelerated,
+  );
   const contact = prior.contact;
   let resolved = inputs.resolved;
   if (!resolved && seconds && contact?.policy) {
@@ -825,6 +991,30 @@ function integrate<P extends symbol>(
     (!!localRules.length && positions.members.size > 1 && membershipChanged) ||
     (!membershipChanged && continuingMotion) ||
     stopped;
+  let nextWind = prior.wind;
+  if (nextWind && (wind || membershipChanged)) {
+    const loads = wind?.loads ?? nextWind.loads;
+    // A life that stopped at a new position can enter a steady field on the
+    // following interval. Newborns first sample after their birth boundary.
+    const movedToRest =
+      !!seconds &&
+      [...next.changed(), ...changedSpeeds].some(
+        (number) =>
+          positions.members.member(number) !== undefined &&
+          !(speeds ?? prior.speeds).get(number),
+      );
+    nextWind = Object.freeze({
+      ...nextWind,
+      loads,
+      pending:
+        !!nextWind.policy &&
+        !!positions.members.size &&
+        (membershipChanged ||
+          movedToRest ||
+          !!wind?.active ||
+          (!wind && nextWind.pending)),
+    });
+  }
   let nextCohesion = prior.cohesion;
   if (seconds && nextCohesion && !nextCohesion.rule && nextCohesion.activity)
     nextCohesion = Object.freeze({ ...nextCohesion, activity: undefined });
@@ -879,7 +1069,7 @@ function integrate<P extends symbol>(
   // unchanged; the connected spring component will supply its other terms.
   const springActivity = new Set(nextCohesion?.activity);
   for (const number of [
-    ...(inputs.accelerated?.keys() ?? []),
+    ...(accelerated?.keys() ?? []),
     ...(continuingNames ?? []),
   ]) {
     const id = positions.members.member(number);
@@ -899,24 +1089,23 @@ function integrate<P extends symbol>(
     (!seconds || !prior.pairs.length) &&
     pending === prior.pending &&
     nextCohesion?.linked === prior.cohesion?.linked &&
+    nextWind === prior.wind &&
     !springActivity.size &&
     !prior.frame[springFrame]?.activity?.size
   )
     return remaining === prior.lives ? prior : { ...prior, lives: remaining };
-  const result = flying(
-    positions,
-    speeds ?? prior.speeds,
-    model,
+  const result = flying(positions, speeds ?? prior.speeds, model, {
     stock,
-    remaining,
+    lives: remaining,
     pairs,
     pending,
-    positions === prior.positions && !speeds
-      ? prior.frame[flightPhysical]
-      : undefined,
-    nextContact,
-    nextCohesion,
-    {
+    physical:
+      positions === prior.positions && !speeds
+        ? prior.frame[flightPhysical]
+        : undefined,
+    contact: nextContact,
+    cohesion: nextCohesion,
+    delta: {
       previous: new WeakRef(prior.frame),
       ids: new Set(
         [...next.changed(), ...changedSpeeds].flatMap((number) =>
@@ -927,8 +1116,9 @@ function integrate<P extends symbol>(
         ),
       ),
     },
-    springActivity,
-  );
+    activity: springActivity,
+    wind: nextWind,
+  });
   if (nextContact?.policy)
     validateDiscs(
       bodiesFor(result, undefined, undefined, 0, nextContact.base),
@@ -995,9 +1185,14 @@ type Flying<W extends symbol, P extends symbol> = readonly [
 ];
 
 const flightLaunch = Symbol.for("@promptctl/candymotion/flight-launch");
+const flightDrive = Symbol.for("@promptctl/candymotion/flight-drive");
 const discLaunch = [
   Symbol.for("@promptctl/candymotion/disc-launch-0"),
   Symbol.for("@promptctl/candymotion/disc-launch-1"),
+] as const;
+const discDrive = [
+  Symbol.for("@promptctl/candymotion/disc-drive-0"),
+  Symbol.for("@promptctl/candymotion/disc-drive-1"),
 ] as const;
 
 function launchSide<W extends symbol>(launches: Receiving<W, Launch>) {
@@ -1006,6 +1201,17 @@ function launchSide<W extends symbol>(launches: Receiving<W, Launch>) {
   if (route.purpose === flightLaunch) return "local" as const;
   if (route.purpose === discLaunch[0]) return 0 as const;
   if (route.purpose === discLaunch[1]) return 1 as const;
+  return undefined;
+}
+
+function driveSide<W extends symbol, P extends symbol>(
+  drive: Receiving<W, GrainAcceleration<P>>,
+) {
+  const route = inputRoute(drive);
+  if (route?.kind !== "external") return undefined;
+  if (route.purpose === flightDrive) return "local" as const;
+  if (route.purpose === discDrive[0]) return 0 as const;
+  if (route.purpose === discDrive[1]) return 1 as const;
   return undefined;
 }
 
@@ -1084,6 +1290,27 @@ type Driven<W extends symbol, P extends symbol> = readonly [
   Local<Receiving<W, GrainAcceleration<P>>>,
 ];
 
+// Only constructors that install mass issue this capability. The first three
+// ports of a massless accelerated flight otherwise have the same shape.
+declare const massiveFlight: unique symbol;
+export interface MassCapability {
+  readonly [massiveFlight]: true;
+}
+type Massive<T extends readonly unknown[]> = T extends readonly [
+  infer State,
+  ...infer Rest,
+]
+  ? readonly [
+      State extends Local<infer R>
+        ? Local<R & MassCapability>
+        : State & MassCapability,
+      ...Rest,
+    ]
+  : never;
+function withMass<T extends readonly unknown[]>(ports: T): Massive<T> {
+  return ports as unknown as Massive<T>;
+}
+
 export function acceleratedFlight<W extends symbol, const P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
   scope: P,
@@ -1096,7 +1323,7 @@ export function acceleratedFlight<W extends symbol, const P extends symbol>(
   policy: AcceleratedFlightLaw,
   template: GrainRows | undefined,
   mass: Quantity<"kg">,
-): readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>];
+): Massive<readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>]>;
 export function acceleratedFlight<W extends symbol, const P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
   scope: P,
@@ -1105,7 +1332,7 @@ export function acceleratedFlight<W extends symbol, const P extends symbol>(
   mass?: Quantity<"kg">,
 ):
   | Driven<W, P>
-  | readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>] {
+  | Massive<readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>]> {
   const [state, owner] = installFlight(
     d,
     scope,
@@ -1117,7 +1344,7 @@ export function acceleratedFlight<W extends symbol, const P extends symbol>(
   const drive = accelerationInput(owner);
   return mass === undefined
     ? ([state, birth, drive] as const)
-    : ([
+    : withMass([
         state,
         birth,
         drive,
@@ -1136,7 +1363,7 @@ export function interactingFlight<W extends symbol, const P extends symbol>(
     readonly interaction?: GrainInteraction;
   },
   template?: GrainRows,
-): readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>] {
+): Massive<readonly [...Driven<W, P>, Local<TransferEnd<W, GrainImpulse>>]> {
   const { mass, interaction } = options;
   if (mass === undefined) throw TypeError("expected a grain mass");
   const [state, owner] = installFlight(
@@ -1148,12 +1375,12 @@ export function interactingFlight<W extends symbol, const P extends symbol>(
     false,
     interaction,
   );
-  return [
+  return withMass([
     state,
     birthInput(owner),
     accelerationInput(owner),
     pairedInput<W, Flow<GrainImpulse>>(owner),
-  ] as const;
+  ] as const);
 }
 
 /** The same flight owns ordinary births, pair impulses and awarded stock. */
@@ -1199,10 +1426,14 @@ function birthInput<W extends symbol, P extends symbol>(
 function accelerationInput<W extends symbol, P extends symbol>(
   owner: Local<Receiving<W, FlightInput<P>>>,
 ) {
-  return externalInput(owner, (field: GrainAcceleration<P>) => ({
-    kind: "accelerate" as const,
-    field: captureGrainAcceleration(field),
-  }));
+  return externalInput(
+    owner,
+    (field: GrainAcceleration<P>) => ({
+      kind: "accelerate" as const,
+      field: captureGrainAcceleration(field),
+    }),
+    flightDrive,
+  );
 }
 
 function allocateFlight<W extends symbol, P extends symbol>(
@@ -1273,17 +1504,10 @@ function allocateFlight<W extends symbol, P extends symbol>(
           witnessRadius: initialContact.policy.radius,
         });
       }
-      return flying(
-        initial<P>(template),
-        new PackedGrains(),
-        model,
+      return flying(initial<P>(template), new PackedGrains(), model, {
         stock,
-        undefined,
-        undefined,
-        false,
-        undefined,
         contact,
-      );
+      });
     }),
   );
   return { state, store, model: () => model };
@@ -1388,7 +1612,7 @@ function installFlight<W extends symbol, P extends symbol>(
   const receiver = Object.assign(throughViews(incoming), {
     [afterEditNeeds]: (frame: Flight<P>) => flightNeeds(frame),
   });
-  const output = whole(state, () => true, {
+  const output = wholeWithLoads(state, () => true, {
     has: (frame, id) =>
       !!frame.get(id as GrainId<P>) || !!frame[flightPairs]?.has(id),
     exchanges: (frame) => frame[flightPairs]?.exchanges ?? [],
@@ -1400,12 +1624,13 @@ function installFlight<W extends symbol, P extends symbol>(
     initialNeeds: [],
     supports: (step) => step.value / 1000 > 0,
     evolve(prior, additions, interval) {
+      const wind = evaluateWind(store.current, interval.start);
       const next = integrate(
         store.current,
         getModel(),
         interval.step.value / 1000,
         additions?.births ?? noBirths,
-        additions,
+        { ...additions, wind },
         additions?.stock && { births: additions.stock, interval },
         { bursts: additions?.bursts, interval },
       );
@@ -1413,6 +1638,7 @@ function installFlight<W extends symbol, P extends symbol>(
         next: prior,
         output: [store.stage(next)],
         needs: flightNeeds(next.frame),
+        [appliedLoads]: windDrafts(wind, 0),
       };
     },
   });
@@ -1469,6 +1695,53 @@ export function cohesion<W extends symbol, P extends symbol>(
     : captureCohesion(
         (worldOrOptions === undefined ? {} : worldOrOptions) as CohesionOptions,
       );
+}
+
+/** Bind a prescribed wind to a massive, acceleration-aware flight. */
+export function wind<W extends symbol, P extends symbol>(
+  world: FlightWorld<W>,
+  flight: Massive<
+    readonly [
+      Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+      Receiving<W, Launch>,
+      Receiving<W, GrainAcceleration<P>>,
+      ...unknown[],
+    ]
+  >,
+  options: WindOptions,
+) {
+  const owner = Symbol("wind");
+  const [state, launches, drive] = flight;
+  function change(action: "install" | "change" | "stop", next?: WindOptions) {
+    return world.edit((d) => {
+      if (action !== "stop") {
+        const side = launchSide(launches);
+        if (side === undefined || driveSide(drive) !== side)
+          throw RangeError(
+            "expected the matching flight launch and drive ports",
+          );
+        d[useReceiver](state, launches);
+        d[useReceiver](state, drive);
+      }
+      const command: FlightEdit<P> =
+        action === "stop"
+          ? { kind: "wind", owner, action }
+          : { kind: "wind", owner, action, policy: captureWind(next!) };
+      d.set(
+        state as unknown as Reference<W, Flight<P>, FlightEdit<P>>,
+        command,
+      );
+    });
+  }
+  const installed = change("install", options);
+  if (!installed.accepted) return installed;
+  return {
+    ...installed,
+    result: {
+      set: (next: WindOptions | undefined) =>
+        change(next === undefined ? "stop" : "change", next),
+    },
+  };
 }
 
 function installCohesion<W extends symbol, P extends symbol>(
@@ -1562,11 +1835,13 @@ export interface DiscFlight<P extends symbol> {
   readonly mass: GrainMass;
   readonly rows?: GrainRows;
 }
-type DiscPorts<W extends symbol, P extends symbol> = readonly [
-  Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
-  Local<Receiving<W, Launch>>,
-  Local<Receiving<W, GrainAcceleration<P>>>,
-];
+type DiscPorts<W extends symbol, P extends symbol> = Massive<
+  readonly [
+    Local<Reference<W, Flight<P>, GrainEdit<P, Launch>>>,
+    Local<Receiving<W, Launch>>,
+    Local<Receiving<W, GrainAcceleration<P>>>,
+  ]
+>;
 type PairedInput<P extends symbol, Q extends symbol> =
   | { readonly side: 0; readonly input: FlightInput<P> }
   | { readonly side: 1; readonly input: FlightInput<Q> };
@@ -1734,11 +2009,11 @@ function installDiscFlights<
     !!frame.get(id as GrainId<R>) || !!frame[flightPairs]?.has(id);
   const port = d.receive(
     [
-      whole(a.state, () => true, {
+      wholeWithLoads(a.state, () => true, {
         has: output,
         exchanges: (f) => f[flightPairs]?.exchanges ?? [],
       }),
-      whole(b.state, () => true, {
+      wholeWithLoads(b.state, () => true, {
         has: output,
         exchanges: (f) => f[flightPairs]?.exchanges ?? [],
       }),
@@ -1760,6 +2035,8 @@ function installDiscFlights<
         )
           throw RangeError("inconsistent disc contact");
         const seconds = interval.step.value / 1000;
+        const aw = evaluateWind(ac, interval.start),
+          bw = evaluateWind(bc, interval.start);
         let resolved: Inputs["resolved"];
         let cross: DiscImpulse[] = [];
         const sideOf = new Map<GrainId, 0 | 1>();
@@ -1767,14 +2044,14 @@ function installDiscFlights<
           const bodies = [
             ...bodiesFor(
               ac,
-              additions?.a?.accelerated,
+              combineAccelerations(additions?.a?.accelerated, aw?.accelerated),
               undefined,
               0,
               contact.base,
             ),
             ...bodiesFor(
               bc,
-              additions?.b?.accelerated,
+              combineAccelerations(additions?.b?.accelerated, bw?.accelerated),
               undefined,
               1,
               bc.contact.base,
@@ -1795,7 +2072,7 @@ function installDiscFlights<
           a.model(),
           seconds,
           additions?.a?.births ?? noBirths,
-          { ...additions?.a, resolved },
+          { ...additions?.a, resolved, wind: aw },
           undefined,
           { interval },
           ledgers[0],
@@ -1805,7 +2082,7 @@ function installDiscFlights<
           b.model(),
           seconds,
           additions?.b?.births ?? noBirths,
-          { ...additions?.b, resolved },
+          { ...additions?.b, resolved, wind: bw },
           undefined,
           { interval },
           ledgers[1],
@@ -1872,6 +2149,7 @@ function installDiscFlights<
           output: [a.store.stage(an), b.store.stage(bn)] as const,
           needs,
           exchanges,
+          [appliedLoads]: [...windDrafts(aw, 0), ...windDrafts(bw, 1)],
         };
       },
     },
@@ -1900,10 +2178,10 @@ function installDiscFlights<
             field: captureGrainAcceleration(field),
           },
         }) as unknown as PairedInput<P, Q>,
-      undefined,
+      discDrive[side],
       state,
     );
-    return [state, launch, drive];
+    return withMass([state, launch, drive] as const);
   }
   const left = ports(0, a.state),
     right = ports(1, b.state);
@@ -1912,11 +2190,13 @@ function installDiscFlights<
 
 type DiscWorld<W extends symbol> = FlightWorld<W> &
   Pick<ReturnType<typeof createTimedWorld<W>>, "read">;
-type IssuedDiscFlight<W extends symbol, P extends symbol> = readonly [
-  Reference<W, Flight<P>, GrainEdit<P, Launch>>,
-  Receiving<W, Launch>,
-  Receiving<W, GrainAcceleration<P>>,
-];
+type IssuedDiscFlight<W extends symbol, P extends symbol> = Massive<
+  readonly [
+    Reference<W, Flight<P>, GrainEdit<P, Launch>>,
+    Receiving<W, Launch>,
+    Receiving<W, GrainAcceleration<P>>,
+  ]
+>;
 export interface DiscPair<
   W extends symbol,
   P extends symbol,
@@ -1963,8 +2243,8 @@ export function discFlights<
   );
   if (!installed.accepted) return installed;
   const [as, al, ad, bs, bl, bd] = installed.result;
-  const a = [as, al, ad] as const,
-    b = [bs, bl, bd] as const;
+  const a = withMass([as, al, ad] as const),
+    b = withMass([bs, bl, bd] as const);
   return {
     ...installed,
     result: {

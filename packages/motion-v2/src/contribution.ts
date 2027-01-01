@@ -248,7 +248,17 @@ interface Solved {
   readonly source: string;
   readonly amount: unknown;
 }
-export type Applied = Delivered | Solved;
+// A prescribed load changes one member without a simulated counterparty.
+export interface AppliedLoad {
+  readonly kind: "load";
+  readonly from?: never;
+  readonly solver: Identity<symbol>;
+  readonly to: Identity<symbol>;
+  readonly member: symbol;
+  readonly source: string;
+  readonly amount: unknown;
+}
+export type Applied = Delivered | Solved | AppliedLoad;
 
 // Solver observations name positions in the accepted output layout. They
 // never acquire a receiving capability or enter a contribution batch.

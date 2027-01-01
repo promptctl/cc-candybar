@@ -1527,6 +1527,30 @@ applicable sources before delivery with the field law you choose.
 refusal and retry on two storage layouts, then combines a launch, a
 paired impulse and a field in one interval.
 
+## Drive a flight with wind
+
+`wind(world, massiveFlight, { sources, response, time })` installs one
+prescribed wind response on a massive accelerated or interacting flight.
+Adapt a velocity field with `velocityField` and combine sources with distinct
+IDs. `linearDrag({ unit: "kg/s", value: 1 })` applies the relative velocity
+once to the combined sample. Opposing winds give a present zero; a moving
+grain still feels drag. Outside every source there is no load.
+
+The response receives the combined reading, starting velocity and the life’s
+mass. Set `time` to `"steady"` when fields and the response change only through
+`installed.set(options)`; that edit wakes stationary grains. Use `"varying"`
+for a response or field that can change with the simulation tick. Call
+`installed.set(undefined)` to stop it. The last accepted reading remains
+available through `frame.wind(id)`, including a life that expired at the end
+of that interval.
+
+Each accepted nonzero load also appears in `report.transfers` as a `"load"`
+with source `"wind"`, the receiving `member`, its `interval`, and a
+`WindReceipt` amount containing the force and sampled source IDs. Refused
+intervals publish no loads; a retry reports only the accepted result.
+`example/impact-wind.ts` runs opposing fans and moves one nozzle away to wake
+a resting grain. Its two printed observations show the force and motion.
+
 ## Report a solved exchange
 
 A joint solver that has already integrated an impulse returns its outputs

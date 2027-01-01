@@ -22,6 +22,7 @@ interface Members<T> {
 export interface Destination<W extends symbol> extends Measurement<W> {
   readonly members?: Members<unknown>;
   readonly coverage?: Span;
+  readonly recordsLoads?: true;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }
 
@@ -102,13 +103,35 @@ export function whole<W extends symbol, T>(
   same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
   members?: Members<NoInfer<T>>,
 ) {
+  return selectedWhole(target, same, members, false);
+}
+
+// Only the flight solver issues load evidence on its complete outputs.
+export function wholeWithLoads<W extends symbol, T>(
+  target: Target<W, T>,
+  same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
+  members: Members<NoInfer<T>>,
+) {
+  return selectedWhole(target, same, members, true);
+}
+
+function selectedWhole<W extends symbol, T>(
+  target: Target<W, T>,
+  same: (a: NoInfer<T>, b: NoInfer<T>) => boolean,
+  members: Members<NoInfer<T>> | undefined,
+  recordsLoads: boolean,
+) {
   const has = members?.has,
     exchanges = members?.exchanges;
   return new Portion<W, T>((owner, resolve) => {
     const output = entire(target, same, owner, resolve);
-    if (!output || !has || !exchanges) return output;
+    if (!output) return output;
+    const selected = recordsLoads
+      ? { ...output, recordsLoads: true as const }
+      : output;
+    if (!has || !exchanges) return selected;
     return {
-      ...output,
+      ...selected,
       members: {
         has: (sample, id) => Reflect.apply(has, members, [sample as T, id]),
         exchanges: (sample) => Reflect.apply(exchanges, members, [sample as T]),
