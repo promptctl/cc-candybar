@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1470",
+      "ref": "refs/pull/1470/merge",
+      "sha": "52cc5a4bffbfc7847b52acfa76242525b0eec927",
+      "timestamp": "2027-01-01T14:17:40.011Z",
+      "commits": [
+        {
+          "sha": "52cc5a4bffbfc7847b52acfa76242525b0eec927",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:11:38-07:00",
+          "message": "Merge c83127ff8348e2cda785267448e59ae44d9aca09 into ab51e64fe53d0df88e2e704e4561d1ace607a4ee\n"
+        },
+        {
+          "sha": "c83127ff8348e2cda785267448e59ae44d9aca09",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:10:44-07:00",
+          "message": "fix(shatter): present queued frames before WebKit handoff\n"
+        },
+        {
+          "sha": "3686149fd726cacab7198d594fd09b4107fc5f9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:06:30-07:00",
+          "message": "fix(shatter): start motion after Metal presents the prepared pose\n"
+        },
+        {
+          "sha": "cfba541a19d4846b6ddd9906c228ed6fdb8ed1e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:02:13-07:00",
+          "message": "fix(webkit): keep prepared Shatter through initial occlusion\n"
+        },
+        {
+          "sha": "cccc5e77752fea49094574a775ce32b68b9edf14",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:55:39-07:00",
+          "message": "test(shatter): log Metal surface and frame clock admission\n"
+        },
+        {
+          "sha": "dc707b26485a98ea388f915bda57f4817150640c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:55:38-07:00",
+          "message": "fix(webkit): accept startup after the initial panel frame\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1468",
       "ref": "refs/pull/1468/merge",
       "sha": "3a771ade6db427b8d1671d07c50466fae312f715",
