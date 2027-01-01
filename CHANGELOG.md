@@ -1,3 +1,9 @@
+## [1.462.0](https://github.com/promptctl/cc-candybar/compare/v1.461.0...v1.462.0) (2027-01-01)
+
+### Features
+
+* **motion:** drive particles from overlapping wind sources ([#1476](https://github.com/promptctl/cc-candybar/issues/1476)) ([3d3b9f6](https://github.com/promptctl/cc-candybar/commit/3d3b9f62a5ba35954a4f9d21d9953761e8aa604a))
+
 ## [1.461.0](https://github.com/promptctl/cc-candybar/compare/v1.460.0...v1.461.0) (2027-01-01)
 
 ### Features
