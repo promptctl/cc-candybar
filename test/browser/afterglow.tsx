@@ -192,10 +192,20 @@ export async function afterglow() {
     const at = centre(button);
     const local = button.getBoundingClientRect();
     const frame = child.defaultView!.frameElement;
+    const above = document.elementFromPoint(at.x, at.y);
     const under = child.elementFromPoint(local.x + local.width / 2, local.y + local.height / 2);
-    if (!frame || document.elementFromPoint(at.x, at.y) !== frame ||
-      !under?.matches("canvas[data-motion-view]")) return;
-    return at;
+    if (frame && above === frame && under?.matches("canvas[data-motion-view]")) return { at };
+    return {
+      blocked: {
+        at: spot(at),
+        above: named(above),
+        window: above?.closest(".project-window, .session-window")?.className,
+        under: named(under),
+        frame: frame?.getBoundingClientRect().toJSON(),
+        terminalScroll: shell.scrollTop,
+        pageScroll: scrollY,
+      },
+    };
   }
 
   // [LAW:no-ambient-temporal-coupling] The bar moves while it is pressed:
@@ -212,15 +222,21 @@ export async function afterglow() {
     for (let displaced = 0; ; displaced++) {
       let target: { control: Element; at: Point } | undefined;
       let scrolled: Element | undefined;
+      const blocked = new Set<string>();
       // Font changes can move the iframe again between two presses.
       // Scroll to an offscreen label once, then wait for its painted aim.
       await until(what + " to have a painted target", () => {
         if (!ready(is)) return false;
         const control = controls().find(is)!;
-        const at = paintedPoint(control);
+        const { at, blocked: obstruction } = paintedPoint(control);
         if (at) {
           target = { control, at };
           return true;
+        }
+        const detail = JSON.stringify(obstruction);
+        if (blocked.size < 4 && !blocked.has(detail)) {
+          blocked.add(detail);
+          console.info(`${what} cannot yet reach the canvas: ${detail}`);
         }
         if (scrolled !== control) {
           scrolled = control;
