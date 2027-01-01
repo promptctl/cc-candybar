@@ -15,6 +15,7 @@ import type { Outcome } from "./outcome.js";
 import type { Velocity } from "./placement.js";
 import { ballistic } from "./trajectory.js";
 import { steadyStream, type GrainStream } from "./stream.js";
+import { worldSpray, type Spray } from "./spray.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
@@ -44,7 +45,7 @@ export interface Emitter<W extends symbol, P extends symbol> {
   readonly emit: (
     at: Point<"world">,
     count: number,
-    velocity?: Velocity,
+    velocity?: Velocity | Spray<"world">,
   ) => Outcome<Lifetime<W> | undefined>;
 }
 
@@ -56,6 +57,7 @@ export interface StreamingEmitter<
   readonly stream: (
     at: Point<"world">,
     rate: Quantity<"1/s">,
+    spray?: Spray<"world">,
   ) => Outcome<GrainStream>;
 }
 
@@ -149,12 +151,20 @@ function bindEmitter<W extends symbol, P extends symbol>(
 ): Emitter<W, P> {
   return Object.freeze({
     grains: Object.freeze({ state, launches }),
-    stream(at: Point<"world">, rate: Quantity<"1/s">) {
-      return steadyStream(world, bursts, at, rate);
+    stream(at: Point<"world">, rate: Quantity<"1/s">, spray?: Spray<"world">) {
+      return steadyStream(world, bursts, at, rate, spray);
     },
-    emit(at: Point<"world">, count: number, velocity?: Velocity) {
+    emit(
+      at: Point<"world">,
+      count: number,
+      launch?: Velocity | Spray<"world">,
+    ) {
       const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
-        const burst = captureBurst({ kind: "burst", at, count, velocity });
+        const burst = captureBurst(
+          launch && "aim" in launch
+            ? { kind: "burst", at, count, spray: worldSpray(launch) }
+            : { kind: "burst", at, count, velocity: launch },
+        );
         if (!burst.count) return [];
         // [LAW:no-ambient-temporal-coupling] The contribution owns the pending
         // request. Withdrawal before an accepted solve cancels the whole burst.

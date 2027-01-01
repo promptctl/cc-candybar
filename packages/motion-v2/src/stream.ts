@@ -27,6 +27,7 @@ import type { Outcome } from "./outcome.js";
 import { whole } from "./output.js";
 import { ownedOutput } from "./owned-output.js";
 import { captureWorldPoint } from "./physical-point.js";
+import { worldSpray, type CapturedSpray, type Spray } from "./spray.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
@@ -112,6 +113,7 @@ function segment<W extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "evolve" | "contributeOnChange">,
   bursts: Receiving<W, GrainBurst>,
   at: Point<"world">,
+  spray: CapturedSpray<"world"> | undefined,
   step: Step,
   initial: Phase,
 ): readonly [
@@ -168,7 +170,9 @@ function segment<W extends symbol>(
       ),
     },
     (pulse) =>
-      pulse ? { kind: "burst", at, count: pulse.count } : skipContribution,
+      pulse
+        ? { kind: "burst", at, count: pulse.count, ...(spray && { spray }) }
+        : skipContribution,
     captureBurst,
   );
   return [phase, evolution, sender];
@@ -179,6 +183,7 @@ interface Live<W extends symbol> {
   readonly world: World<W>;
   readonly bursts: Receiving<W, GrainBurst>;
   readonly at: Point<"world">;
+  readonly spray?: CapturedSpray<"world">;
   readonly anchor: Reference<W, undefined>;
   bindings: Segment<W>;
 }
@@ -252,6 +257,7 @@ function controls<W extends symbol>(connection: Connection<W>): GrainStream {
           d,
           live.bursts,
           live.at,
+          live.spray,
           step,
           phaseAt(tick.value, speed, credit),
         );
@@ -281,20 +287,30 @@ export function steadyStream<W extends symbol>(
   bursts: Receiving<W, GrainBurst>,
   at: Point<"world">,
   rate: Quantity<"1/s">,
+  spray?: Spray<"world">,
 ): Outcome<GrainStream> {
   const connection: Connection<W> = {
     token: Object.freeze({}),
     state: { kind: "opening" },
   };
   let position!: Point<"world">;
+  let pattern: CapturedSpray<"world"> | undefined;
   const installed = world.edit((d) => {
     position = captureWorldPoint(at);
+    pattern = spray === undefined ? undefined : worldSpray(spray);
     const speed = rateValue(rate);
     const { tick, step } = d[useTime]();
     const anchor = d[admitStamped](anchorLocation, closeConnection(connection));
     return [
       anchor,
-      ...segment(d, bursts, position, step, phaseAt(tick.value, speed)),
+      ...segment(
+        d,
+        bursts,
+        position,
+        pattern,
+        step,
+        phaseAt(tick.value, speed),
+      ),
     ] as const;
   });
   if (!installed.accepted) return installed;
@@ -306,6 +322,7 @@ export function steadyStream<W extends symbol>(
       world,
       bursts,
       at: position,
+      spray: pattern,
       anchor,
       bindings,
     };
