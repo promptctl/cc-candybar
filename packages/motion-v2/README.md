@@ -958,6 +958,20 @@ or attraction only. The spring acts strictly inside reach; at coincidence
 the ordered pair uses the positive x axis. Tangential velocity is unchanged
 by damping.
 
+For each pair, let `n` point from the first grain to the second, `d` be their
+distance, and `s = (v₂ − v₁) · n` be their radial separation speed. The force
+on the second grain is `−n × ((d − spacing) × k + damping × s)`, where `k`
+is `push` below the spacing and `pull` at or above it. When only one direction
+is enabled, the complete scalar force is clamped to that direction after
+damping. At coincidence the lower numbered grain is first for a local pair;
+the declared first flight is first for a link.
+
+The solver samples at the start of the fixed interval and applies the impulse
+`force × h` once before the flight drifts. Disc contact, when active, resolves
+the resulting motion during that same interval. For example, with 1 kg grains
+at `(0, 0)` and `(1.5, 0)`, the default spring and a 100 ms step give the first
+grain `+0.2 N s` and the second `−0.2 N s`.
+
 Each fixed step checks the combined spring load on each grain, including
 zero force pairs. With step duration `h` in seconds, the sum of
 `h² × stiffness + 2h × damping` must not exceed the grain's mass in kg;
