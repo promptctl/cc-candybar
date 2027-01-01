@@ -100,19 +100,37 @@ const step = { unit: "simulation ms", value: 100 } as const;
   );
   check(w.time.wake === undefined, "empty burst must leave the world asleep");
   check(!sparks.emit(at(3, 4), 0.5).accepted, "fractional count must fail");
-  result(sparks.emit(at(3, 4), 3));
+  result(sparks.emit(at(3, 4), 12));
   result(w.time.advance(1));
   const born = result(w.read(sparks.grains.state));
-  const first = born.member(0)!,
-    middle = born.member(1)!,
-    last = born.member(2)!;
-  check(first && middle && last && first !== last, "three independent lives");
-  close(born.get(first)?.x, 3);
-  close(born.velocity(first)?.xPerSecond, -1);
-  close(born.velocity(middle)?.yPerSecond, 2);
-  close(born.velocity(last)?.xPerSecond, 1);
+  const ids = Array.from({ length: 12 }, (_, n) => {
+    const id = born.member(n);
+    check(id, `missing default spark ${n}`);
+    return id;
+  });
+  check(
+    new Set(ids).size === 12 && !born.member(12),
+    "twelve independent lives",
+  );
+  for (const [n, id] of ids.entries()) {
+    const v = born.velocity(id);
+    check(v, "a newborn has velocity");
+    close(born.get(id)?.x, 3);
+    close(born.get(id)?.y, 4);
+    close(Math.hypot(v.xPerSecond, v.yPerSecond), 2);
+    close(
+      Math.atan2(v.xPerSecond, v.yPerSecond),
+      (((2 * n) / 11 - 1) * Math.PI) / 6,
+    );
+  }
+  close(born.velocity(ids[0]!)?.xPerSecond, -1);
+  close(born.velocity(ids[11]!)?.xPerSecond, 1);
+  const middle = ids[5]!;
+  const middleVelocity = born.velocity(middle)!;
   result(w.time.advance(1));
-  close(result(w.read(sparks.grains.state)).get(middle)?.y, 4.15);
+  const later = result(w.read(sparks.grains.state));
+  close(later.get(middle)?.x, 3 + middleVelocity.xPerSecond * 0.1);
+  close(later.get(middle)?.y, 3.95 + middleVelocity.yPerSecond * 0.1);
   result(w.dispose());
 }
 
