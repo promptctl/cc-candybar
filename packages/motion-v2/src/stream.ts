@@ -287,7 +287,7 @@ export function steadyStream<W extends symbol>(
   bursts: Receiving<W, GrainBurst>,
   at: Point<"world">,
   rate: Quantity<"1/s">,
-  spray?: Spray<"world">,
+  ...spray: [] | [Spray<"world">]
 ): Outcome<GrainStream> {
   const connection: Connection<W> = {
     token: Object.freeze({}),
@@ -297,7 +297,7 @@ export function steadyStream<W extends symbol>(
   let pattern: CapturedSpray<"world"> | undefined;
   const installed = world.edit((d) => {
     position = captureWorldPoint(at);
-    pattern = spray === undefined ? undefined : worldSpray(spray);
+    pattern = spray.length ? worldSpray(spray[0]) : undefined;
     const speed = rateValue(rate);
     const { tick, step } = d[useTime]();
     const anchor = d[admitStamped](anchorLocation, closeConnection(connection));

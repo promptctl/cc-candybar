@@ -87,6 +87,34 @@ function velocity<P extends symbol>(frame: Flight<P>, number: number) {
   result(w.dispose());
 }
 
+// An explicit shaped stream requires a pattern even when called from JS.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const sparks = result(emitter(w));
+  const before = w.inspect();
+  const wake = w.time.wake;
+  const missing = Reflect.apply(sparks.sprayStream, undefined, [
+    point(0, 0),
+    rate(100),
+    undefined,
+  ]) as ReturnType<typeof sparks.sprayStream>;
+  check(!missing.accepted, "a shaped stream requires a pattern");
+  check(w.inspect().revision === before.revision, "refusal changed revision");
+  check(w.time.wake === wake, "refusal scheduled a wake");
+  const stream = result(
+    sparks.sprayStream(point(0, 0), rate(100), {
+      aim: "world",
+      speed: { unit: "m/s", value: 9 },
+      direction: [1, 0],
+      halfAngle: { unit: "rad", value: 0 },
+    }),
+  );
+  result(w.time.advance(1));
+  close(velocity(result(w.read(sparks.grains.state)), 0), [9, 0]);
+  result(stream.stop());
+  result(w.dispose());
+}
+
 // A numbered arrival changes allocation, and a veto changes the attempted
 // revision. Neither changes the three requested directions.
 for (const reverse of [false, true]) {
