@@ -232,31 +232,47 @@ function arrivalError(a: DiscBody, b: DiscBody, t: number, diameter: number) {
   return error;
 }
 function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
-  const index = new Map<GrainId, Map<GrainId, number>>();
-  const velocities = new Map<
-    GrainId,
-    Map<GrainId, readonly [number, number, number, number]>
-  >();
+  type Velocity = { readonly vx: number; readonly vy: number };
+  interface Pair {
+    readonly first: GrainId;
+    error: number;
+    solved?: { readonly first: Velocity; readonly second: Velocity };
+  }
+  const index = new Map<GrainId, Map<GrainId, Pair>>();
   const positions = new Map(bodies.map((b) => [b.id, b]));
   let padding = 0;
   function add(a: GrainId, b: GrainId, error: number) {
     if (!index.has(a)) index.set(a, new Map());
     if (!index.has(b)) index.set(b, new Map());
-    const bound = Math.max(error, index.get(a)!.get(b) ?? 0);
-    index.get(a)!.set(b, bound);
-    index.get(b)!.set(a, bound);
-    padding = Math.max(padding, bound);
+    let pair = index.get(a)!.get(b);
+    if (!pair) {
+      pair = { first: a, error };
+      index.get(a)!.set(b, pair);
+      index.get(b)!.set(a, pair);
+    } else pair.error = Math.max(error, pair.error);
+    padding = Math.max(padding, pair.error);
   }
   function settle(a: DiscBody, b: DiscBody) {
-    if (!velocities.has(a.id)) velocities.set(a.id, new Map());
-    if (!velocities.has(b.id)) velocities.set(b.id, new Map());
-    velocities.get(a.id)!.set(b.id, [a.vx, a.vy, b.vx, b.vy]);
-    velocities.get(b.id)!.set(a.id, [b.vx, b.vy, a.vx, a.vy]);
+    const pair = index.get(a.id)?.get(b.id);
+    if (!pair) throw Error("missing contact witness");
+    const velocity = ({ vx, vy }: DiscBody): Velocity => ({ vx, vy });
+    pair.solved =
+      pair.first === a.id
+        ? { first: velocity(a), second: velocity(b) }
+        : { first: velocity(b), second: velocity(a) };
   }
   function settled(a: DiscBody, b: DiscBody) {
-    const v = velocities.get(a.id)?.get(b.id);
+    const pair = index.get(a.id)?.get(b.id);
+    if (!pair?.solved) return false;
+    const [first, second] =
+      pair.first === a.id
+        ? [pair.solved.first, pair.solved.second]
+        : [pair.solved.second, pair.solved.first];
     return (
-      !!v && v[0] === a.vx && v[1] === a.vy && v[2] === b.vx && v[3] === b.vy
+      first.vx === a.vx &&
+      first.vy === a.vy &&
+      second.vx === b.vx &&
+      second.vy === b.vy
     );
   }
   for (const { a, b, error, settled: resting } of witnesses) {
@@ -280,7 +296,7 @@ function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
     }
   }
   return {
-    get: (a: DiscBody, b: DiscBody) => index.get(a.id)?.get(b.id),
+    get: (a: DiscBody, b: DiscBody) => index.get(a.id)?.get(b.id)?.error,
     get padding() {
       return padding;
     },
@@ -828,7 +844,7 @@ export function moveDiscs(
   while (true) {
     if (++passes > 10000) throw RangeError("disc encounters did not advance");
     work.segments++;
-    const closed = touchingSet(bodies, diameter, known, work);
+    let closed = touchingSet(bodies, diameter, known, work);
     for (const c of closed)
       known.add(
         c.a.id,
@@ -841,6 +857,8 @@ export function moveDiscs(
       for (const c of closed)
         if (Math.abs(normal(c, velocityVector)) <= speedTolerance(c))
           known.settle(c.a, c.b);
+    if (impacts.length)
+      closed = closed.map((c) => ({ ...c, settled: known.settled(c.a, c.b) }));
     if (!remaining) break;
     const supported = support(bodies, closed, work);
     const paths = supported

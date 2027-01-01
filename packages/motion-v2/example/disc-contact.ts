@@ -138,6 +138,29 @@ function impulses(
     .map((t) => t.amount as DiscImpulse);
 }
 for (const paired of [false, true]) {
+  // Support begins from the rounded post-impact velocities, including when
+  // the first impulse occurs at the start of the interval.
+  {
+    const s = setup(paired, 125, 0.125, 0, 1, 2);
+    add(s, launch(s.an, 0, 0, 1), launch(s.bn, 0.25));
+    pay(s, "a", 3, 0);
+    const report = s.w.time.advance(1);
+    result(report);
+    const hit = impulses(report, "impact"),
+      support = impulses(report, "support");
+    check(hit.length === 1 && support.length === 1, "impact then support");
+    near(Math.hypot(hit[0]!.x, hit[0]!.y), 2 / 3, "impact impulse");
+    near(Math.hypot(support[0]!.x, support[0]!.y), 0.25, "support impulse");
+    particle(result(s.w.read(s.a[0])), s.an, 19 / 384, 0, 11 / 24, 0);
+    particle(result(s.w.read(s.b[0])), s.bn, 115 / 384, 0, 11 / 24, 0);
+    const coast = s.w.time.advance(1);
+    result(coast);
+    check(
+      !impulses(coast, "impact").length && !impulses(coast, "support").length,
+      "no repeated payment",
+    );
+    result(s.w.dispose());
+  }
   {
     const s = setup(paired, 125, 0.125, 1);
     const boost = 2 ** 20,
