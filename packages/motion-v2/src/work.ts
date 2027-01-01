@@ -6,6 +6,7 @@ import type { Calculation } from "./order.js";
 export type Trigger<W extends symbol> =
   | { readonly kind: "installed" }
   | { readonly kind: "compare" }
+  | { readonly kind: "topology"; readonly cause: string }
   | {
       readonly kind: "input";
       readonly role: PropertyKey;

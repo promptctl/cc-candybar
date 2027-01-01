@@ -31,7 +31,14 @@ export interface Grains<P extends symbol = symbol> extends Positions<
   readonly get: (id: GrainId<P>) => Point<"world"> | undefined;
 }
 
-type Members<P extends symbol> = Admissions<number, GrainId<P>, number>;
+type Member = number | { readonly number: number; readonly kilograms: number };
+export const grainNumber = (member: Member) =>
+  typeof member === "number" ? member : member.number;
+export const grainKilograms = (member: Member | undefined) =>
+  member === undefined || typeof member === "number"
+    ? undefined
+    : member.kilograms;
+type Members<P extends symbol> = Admissions<number, GrainId<P>, Member>;
 function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
   function visit(
     read: (name: number, x: number, y: number, id: GrainId<P>) => void,
@@ -48,7 +55,7 @@ function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
     get(id: GrainId<P>) {
       const name = members.get(id);
       if (name === undefined) return undefined;
-      const row = rows.get(name);
+      const row = rows.get(grainNumber(name));
       if (!row) throw Error("missing grain position");
       return Object.freeze({ frame: "world" as const, x: row.x, y: row.y });
     },
@@ -56,12 +63,23 @@ function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
       visit((_, x, y, id) => read(id, x, y));
     },
   });
-  return { members, rows, frame, visit };
+  // Admission order is independent of the provider's packed row order.
+  const admitted: Positions<GrainId<P>> = {
+    visit(read) {
+      const point = { x: 0, y: 0 };
+      for (const [id, member] of members.entries()) {
+        const row = rows.get(grainNumber(member), point);
+        if (!row) throw Error("missing grain position");
+        read(id, row.x, row.y);
+      }
+    },
+  };
+  return { members, rows, frame, visit, admitted };
 }
 
 export function initial<P extends symbol>(template?: GrainRows) {
   const empty = template ? template.copy() : new PackedGrains();
-  const owned = snapshot<P>(new Admissions((n) => n), empty);
+  const owned = snapshot<P>(new Admissions(grainNumber), empty);
   if (template) owned.visit(() => {});
   return owned;
 }
@@ -88,15 +106,17 @@ export function changes<P extends symbol>(prior: Population<P>) {
         throw Error("invalid grain position");
       completed(writable().put(name, x, y));
     },
-    emit(number: number, { frame, x, y }: Point<"world">) {
+    emit(number: number, { frame, x, y }: Point<"world">, kilograms?: number) {
       checkEmission(number, frame, x, y);
-      const id = (members ??= prior.members.copy()).add(number);
+      const id = (members ??= prior.members.copy()).add(
+        kilograms === undefined ? number : { number, kilograms },
+      );
       completed(writable().put(number, x, y));
       return id;
     },
     retire(id: GrainId<P>) {
       if (!(members ?? prior.members).has(id)) throw Error("inactive grain");
-      const n = (members ??= prior.members.copy()).remove(id);
+      const n = grainNumber((members ??= prior.members.copy()).remove(id));
       completed(writable().remove(n));
       return n;
     },
@@ -163,7 +183,7 @@ function shift<P extends symbol>(
     const { id, x, y } = destination(move, frame);
     if (moved.has(id)) throw Error("conflicting displacements");
     moved.add(id);
-    next.put(members.require(id), x, y);
+    next.put(grainNumber(members.require(id)), x, y);
   }
   return next.finish();
 }

@@ -20,6 +20,9 @@ export class Admissions<Key, Id extends symbol, Value> {
   copy() {
     return new Admissions(this.name, this);
   }
+  entries(): IterableIterator<[Id, Value]> {
+    return this.#live.entries() as IterableIterator<[Id, Value]>;
+  }
   add(value: Value) {
     const key = this.name(value);
     if (this.#names.has(key)) throw Error("occupied member name");

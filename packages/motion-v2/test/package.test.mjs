@@ -102,6 +102,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     join(extension, "api.ts"),
     `export {
   whole, portion, accepted, acceleratedFlight, ballistic, flight, emitter,
+  interactingFlight, interact, separation,
   createWorld, createTimedWorld, actionHost, installAction,
   displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
@@ -159,6 +160,24 @@ function controlledCopy(make:typeof homeFlight, bind:typeof homeEmitter) {
 }
 controlledCopy(homeFlight,remoteEmitter);
 controlledCopy(remoteFlight,homeEmitter);
+import {interactingFlight as homeInteraction,interact as homeLink,separation} from "@promptctl/candymotion";
+import {interactingFlight as remoteInteraction,interact as remoteLink} from "./extension/api.js";
+function jointCopy(make:typeof homeInteraction, link:typeof homeLink) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:100});
+  const mass={unit:"kg",value:1} as const;
+  const a=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const b=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const rule=separation({unit:"m",value:.75},{unit:"N s",value:.6});
+  result(w.edit(d=>{link(d,a,b,rule)}));
+  for (const [f,n,x] of [[a,0,0],[b,1,.5]] as const)
+    result(w.set(f[0],{kind:"emit",grains:[{number:n,at:{frame:"world",x,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  const step=w.time.advance(1);result(step);
+  if(step.transfers.length!==1 || result(w.read(a[0])).velocity(result(w.read(a[0])).member(0)!)?.xPerSecond!==-.6)
+    throw Error("cross-package joint interaction");
+  result(w.dispose());
+}
+jointCopy(homeInteraction,remoteLink);
+jointCopy(remoteInteraction,homeLink);
 `,
   );
   writeFileSync(
@@ -300,13 +319,22 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   );
   run(
     cwd,
-    browser.filter((file) => file !== "example/terminal-browser.ts" && !file.startsWith("example/measured-board")),
+    browser.filter(
+      (file) =>
+        file !== "example/terminal-browser.ts" &&
+        !file.startsWith("example/measured-board"),
+    ),
     "ES2022,DOM",
   );
   run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
   // The installed application imports the solver and has a private build.
   // Public consumer declarations above remain checked independently.
-  run(cwd, ["example/measured-board.ts", "example/measured-board-host.ts"], "ES2022,ESNext.Disposable,DOM", false);
+  run(
+    cwd,
+    ["example/measured-board.ts", "example/measured-board-host.ts"],
+    "ES2022,ESNext.Disposable,DOM",
+    false,
+  );
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
@@ -659,7 +687,9 @@ try {
   });
   // The isolated consumer uses the checkout's test bundler. The installed
   // library and its runtime dependencies still come from the archive.
-  const bundler = fileURLToPath(new URL(".", import.meta.resolve("esbuild/package.json")));
+  const bundler = fileURLToPath(
+    new URL(".", import.meta.resolve("esbuild/package.json")),
+  );
   symlinkSync(bundler, join(cwd, "node_modules", "esbuild"), "junction");
   const env = { ...process.env };
   // Each installed study is a new runner with executable source and evidence.
