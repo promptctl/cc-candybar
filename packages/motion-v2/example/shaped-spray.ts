@@ -203,6 +203,23 @@ for (const reverse of [false, true]) {
       .accepted,
     "reject empty sequence",
   );
+  const ambiguous = {
+    aim: "world",
+    speed,
+    directions: [[1, 0]],
+    get direction(): never {
+      throw Error("read the ambiguous fan");
+    },
+    halfAngle: { unit: "rad", value: -2 },
+  } as unknown as Spray<"world">;
+  check(
+    !sparks.emit(point(0, 0), 1, ambiguous).accepted,
+    "reject two distributions in a burst",
+  );
+  check(
+    !sparks.stream(point(0, 0), rate(10), ambiguous).accepted,
+    "reject two distributions in a stream",
+  );
   if (false) {
     // @ts-expect-error A fixed source cannot aim in a body's local frame.
     sparks.emit(point(0, 0), 1, { ...fan, aim: "local" });

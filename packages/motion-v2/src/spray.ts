@@ -44,8 +44,11 @@ export function captureSpray<A extends SprayAim>(
   const metresPerSecond = inUnit("m/s", speed);
   if (metresPerSecond < 0)
     throw RangeError("expected a nonnegative spray speed");
-  const directions = spray.directions;
-  if (directions !== undefined) {
+  if ("directions" in spray) {
+    if ("direction" in spray || "halfAngle" in spray)
+      throw RangeError("expected one spray distribution");
+    const directions = spray.directions;
+    if (directions === undefined) throw RangeError("expected spray directions");
     const length = directions.length;
     if (!Number.isSafeInteger(length) || length < 1)
       throw RangeError("expected at least one spray direction");
