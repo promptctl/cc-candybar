@@ -23,6 +23,7 @@ test("captured artwork distinguishes RGB changes within its crop", {
     assert.equal(hashes.same, hashes.original);
     for (const channel of ["red", "green", "blue"])
       assert.notEqual(hashes[channel], hashes.original, channel + " must change the artwork hash");
+    assert.notEqual(hashes.laterRow, hashes.original, "the second cropped row must be included");
     assert.equal(hashes.alpha, hashes.original);
     assert.equal(hashes.outside, hashes.original);
   } finally {

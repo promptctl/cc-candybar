@@ -23,18 +23,19 @@ struct ArtworkHashFixture {
             }
         }
         let pixel = stride + 4
-        var red = original, green = original, blue = original, alpha = original
+        var red = original, green = original, blue = original, alpha = original, laterRow = original
         red[pixel + 2] = 240
         green[pixel + 1] = 200
         blue[pixel] = 180
         alpha[pixel + 3] = 0
+        laterRow[2 * stride + 2 * 4 + 2] = 240
         var outside = original
         outside[0] = 200
         outside[stride + 12] = 200
         outside[stride + 20] = 200
         let results = ["original": hash(original), "same": hash(original),
                        "red": hash(red), "green": hash(green), "blue": hash(blue),
-                       "alpha": hash(alpha), "outside": hash(outside)]
+                       "alpha": hash(alpha), "outside": hash(outside), "laterRow": hash(laterRow)]
         for (name, value) in results { print("\(name) \(value)") }
     }
 }
