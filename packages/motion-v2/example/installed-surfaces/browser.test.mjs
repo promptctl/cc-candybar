@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
+import { browserResult } from "./browser-result.mjs";
 
 const chrome = [
   process.env.CANDYMOTION_CHROME,
@@ -15,7 +15,7 @@ const chrome = [
 
 test("browser controls retain focus, retire lost capture and translate moved canvases", {
   skip: chrome ? false : "Chrome is unavailable",
-}, () => {
+}, async () => {
   const dir = mkdtempSync(join(tmpdir(), "foundry-browser-"));
   try {
     const here = fileURLToPath(new URL(".", import.meta.url));
@@ -75,13 +75,7 @@ try {
   document.querySelector("#result").textContent = "passed";
 } catch (error) { document.querySelector("#result").textContent = "failed " + error.message; }
 </script>`);
-    const html = execFileSync(chrome, [
-      "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
-      "--no-default-browser-check", "--user-data-dir=" + join(dir, "profile"),
-      "--dump-dom", pathToFileURL(page).href,
-    ], { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
-    const result = html.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];
-    assert.equal(result, "passed");
+    assert.equal(await browserResult(chrome, page, join(dir, "profile")), "passed");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -89,7 +83,7 @@ try {
 
 test("the playable board restores both real canvas outputs and keeps dispatch usable", {
   skip: chrome ? false : "Chrome is unavailable",
-}, () => {
+}, async () => {
   const dir = mkdtempSync(join(tmpdir(), "foundry-live-browser-"));
   try {
     const here = fileURLToPath(new URL(".", import.meta.url));
@@ -104,8 +98,7 @@ test("the playable board restores both real canvas outputs and keeps dispatch us
       .replace('<script type="module" src="./app/live-display.js"></script>', `
 <pre id="result">pending</pre>
 <script>
-// Drive the application's frame callbacks on the same virtual clock as the
-// test's waits. Headless virtual time can otherwise advance without a frame.
+  // Drive application frames on the same clock as the test's waits.
 window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 16);
 window.cancelAnimationFrame = id => clearTimeout(id);
 </script><script src="./app.js"></script>
@@ -190,12 +183,7 @@ window.cancelAnimationFrame = id => clearTimeout(id);
 </script>`);
     const page = join(dir, "index.html");
     writeFileSync(page, html);
-    const output = execFileSync(chrome, [
-      "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
-      "--no-default-browser-check", "--user-data-dir=" + join(dir, "profile"),
-      "--virtual-time-budget=12000", "--dump-dom", pathToFileURL(page).href,
-    ], { encoding: "utf8", timeout: 45000, stdio: ["ignore", "pipe", "pipe"] });
-    assert.equal(output.match(/<pre id="result">([^<]*)<\/pre>/)?.[1], "passed");
+    assert.equal(await browserResult(chrome, page, join(dir, "profile")), "passed");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -203,7 +191,7 @@ window.cancelAnimationFrame = id => clearTimeout(id);
 
 test("playground controls take effect at input time between frames", {
   skip: chrome ? false : "Chrome is unavailable",
-}, () => {
+}, async () => {
   const here = fileURLToPath(new URL(".", import.meta.url));
   const dir = mkdtempSync(join(tmpdir(), "playground-"));
   try {
@@ -255,12 +243,7 @@ test("playground controls take effect at input time between frames", {
   ready.observe(controls, { attributes: true });
 </script><script src="./app.js"></script>`);
     writeFileSync(page, html);
-    const output = execFileSync(chrome, [
-      "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
-      "--no-default-browser-check", "--user-data-dir=" + join(dir, "profile"),
-      "--virtual-time-budget=3000", "--dump-dom", pathToFileURL(page).href,
-    ], { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
-    assert.equal(output.match(/<pre id="result">([^<]*)<\/pre>/)?.[1], "passed");
+    assert.equal(await browserResult(chrome, page, join(dir, "profile")), "passed");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -268,7 +251,7 @@ test("playground controls take effect at input time between frames", {
 
 test("the public playground restores a lost canvas without reviving a gesture or clock", {
   skip: chrome ? false : "Chrome is unavailable",
-}, () => {
+}, async () => {
   const here = fileURLToPath(new URL(".", import.meta.url));
   const dir = mkdtempSync(join(tmpdir(), "playground-recovery-"));
   try {
@@ -377,12 +360,7 @@ test("the public playground restores a lost canvas without reviving a gesture or
   ready.observe(controls, { attributes: true });
 </script><script src="./app.js"></script>`);
     writeFileSync(page, html);
-    const output = execFileSync(chrome, [
-      "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
-      "--no-default-browser-check", "--user-data-dir=" + join(dir, "profile"),
-      "--virtual-time-budget=3000", "--dump-dom", pathToFileURL(page).href,
-    ], { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
-    assert.equal(output.match(/<pre id="result">([^<]*)<\/pre>/)?.[1], "passed");
+    assert.equal(await browserResult(chrome, page, join(dir, "profile")), "passed");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
