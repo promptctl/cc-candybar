@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "3917c10f123f1f48b306b53f7844c9cce588f0da",
-      "timestamp": "2027-01-01T13:14:37.454Z",
+      "sha": "7626291cf8ff14ef98e389ead57af47f24b2187f",
+      "timestamp": "2027-01-01T13:33:45.221Z",
       "commits": [
         {
-          "sha": "3917c10f123f1f48b306b53f7844c9cce588f0da",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T13:10:07Z",
-          "message": "chore(release): set `package.json` to 1.456.0\n\n## [1.456.0](https://github.com/promptctl/cc-candybar/compare/v1.455.0...v1.456.0) (2027-01-01)\n\n### Features\n\n* **motion:** replace the departure board with a rigid body playground ([#1466](https://github.com/promptctl/cc-candybar/issues/1466)) ([91e3d2f](https://github.com/promptctl/cc-candybar/commit/91e3d2fac390e930dfed34d4882ae5aacf78a4a7))\n"
+          "sha": "7626291cf8ff14ef98e389ead57af47f24b2187f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:29:08-07:00",
+          "message": "fix(shatter): report Metal deadlines and active canvas dimensions (#1467)\n\n* test(shatter): trace Metal deadlines and GPU completion per displayed frame\n\nKeep display-link times with the drawable that reaches WebKit. Record the scheduling, GPU, and presentation callbacks independently so a skipped frame retains its own deadline. Take offscreen dimensions before the backing store is retired.\n\n* docs(shatter): document testing without taking desktop focus"
         }
       ]
     },
