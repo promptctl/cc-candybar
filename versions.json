@@ -4,15 +4,29 @@
     {
       "version": "pr-1471",
       "ref": "refs/pull/1471/merge",
-      "sha": "8a608e4ca3933018e267f5e0e03e3f94c8401534",
-      "timestamp": "2027-01-01T15:28:39.369Z",
+      "sha": "dc6ddb818034a415e5fd415c0d661b506e585b0d",
+      "timestamp": "2027-01-01T15:32:31.806Z",
       "commits": [
         {
-          "sha": "8a608e4ca3933018e267f5e0e03e3f94c8401534",
+          "sha": "dc6ddb818034a415e5fd415c0d661b506e585b0d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T15:24:14Z",
-          "message": "Merge f3eb3760d90e2f94bbfffcd08094cd9a903ea197 into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+          "timestamp": "2027-01-01T15:28:11Z",
+          "message": "Merge 2be6baf491050903b7ce95aedd10c519e08c1ad6 into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+        },
+        {
+          "sha": "2be6baf491050903b7ce95aedd10c519e08c1ad6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:27:59-07:00",
+          "message": "fix(panel): keep observer refits synchronous\n"
+        },
+        {
+          "sha": "2816cb8dd87c3de000cf5ace6f8a8817a4f7cf43",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:24:57-07:00",
+          "message": "test(panel): verify a refused resize settles\n"
         },
         {
           "sha": "f3eb3760d90e2f94bbfffcd08094cd9a903ea197",
