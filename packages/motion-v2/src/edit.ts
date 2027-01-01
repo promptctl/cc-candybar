@@ -17,6 +17,7 @@ import { additions } from "./additions.js";
 import {
   admitStamped,
   useReading,
+  useReceiver,
   useTime,
   type Edit,
   type EvolutionEdit,
@@ -91,6 +92,23 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         }
         (inputChecks ??= []).push(check);
         return check;
+      },
+      [useReceiver](target, receiver) {
+        guard();
+        const owner = receivingOwner(receiver);
+        function paired() {
+          const step = graph.installed.steps.get(owner);
+          return (
+            !!members.get(owner) &&
+            !retiring.has(owner) &&
+            !!step &&
+            "receiving" in step.rule &&
+            !!step.rule.receiving &&
+            step.outputs.some((output) => output.reading === target)
+          );
+        }
+        if (!paired()) throw new Refusal(receiver, Error("receiver retired"));
+        return draft[useReading](target, paired);
       },
       [useTime]() {
         guard();
@@ -412,6 +430,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         retiring,
         round ? undefined : changes.covers,
         round?.evidence && round.responds,
+        interval?.end.value ?? timing?.tick().value,
+        resources.checkActive,
       );
       // A final instant can still accept commands and resting results.
       // Only a surviving request for another interval needs a successor.

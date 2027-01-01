@@ -48,6 +48,7 @@ const local: Spray<"local"> = {
 };
 const world: Spray<"world"> = { ...local, aim: "world" };
 const zero = { unit: "m/s²", value: 0 } as const;
+
 function sample<P extends symbol>(frame: Flight<P>, number: number) {
   const id = frame.member(number);
   check(id, `missing ${number}`);
@@ -76,6 +77,95 @@ const rotating = {
   shape: { kind: "box", halfWidth: 0.5, halfHeight: 0.5 },
   motion: { kind: "dynamic", density: 1, vx: 2, spin: 4 },
 } as const;
+
+// A mount and a fixed point share the bound producer's limit and receipt.
+{
+  const fixed = { ...rotating, motion: { kind: "fixed" } } as const;
+  const { w, state, id } = setup([fixed], 100);
+  const pair = result(
+    w.edit((d) =>
+      flight(d, Symbol(), ballistic({ frame: "world", x: zero, y: zero })),
+    ),
+  );
+  const source = result(emitter(w, pair, { lifetime: "manual", limit: 3 }));
+  const mount = result(mountedEmitter(w, { ...source.grains }, state, id));
+  const mark = { frame: { local: id }, x: 0, y: 0 };
+  result(source.emit({ frame: "world", x: 0, y: 0 }, 2));
+  result(mount.spray(mark, 4, local));
+  result(w.time.advance(1));
+  const first = result(source.read());
+  check(
+    first.live === 3 && first.served === 3n && first.unserved === 3n,
+    "shared mounted budget",
+  );
+  const stream = result(mount.sprayStream(mark, rate(20), local));
+  result(w.time.advance(1));
+  const full = result(source.read());
+  check(
+    full.live === 3 && full.served === 3n && full.unserved === 5n,
+    "mounted stream misses without debt",
+  );
+  result(stream.stop());
+  const frame = result(w.read(pair[0]));
+  result(w.set(pair[0], { kind: "retire", id: frame.member(0)! }));
+  result(w.time.advance(5));
+  const stopped = result(source.read());
+  check(
+    stopped.live === 2 && stopped.served === 3n && stopped.unserved === 5n,
+    "stopped stream leaves survivors",
+  );
+  result(w.dispose());
+}
+
+// A producer belongs to its original flight even when its descriptor is spread.
+{
+  const fixed = { ...rotating, motion: { kind: "fixed" } } as const;
+  const { w, state, id } = setup([fixed], 100);
+  const make = () =>
+    result(
+      w.edit((d) =>
+        flight(d, Symbol(), ballistic({ frame: "world", x: zero, y: zero })),
+      ),
+    );
+  const a = result(emitter(w, make(), { lifetime: "manual" }));
+  const b = result(
+    emitter(w, make(), { lifetime: { unit: "simulation ms", value: 200 } }),
+  );
+  const mark = { frame: { local: id }, x: 0, y: 0 };
+  const transplanted = {
+    ...a.grains,
+    state: b.grains.state,
+    launches: b.grains.launches,
+  };
+  check(
+    !mountedEmitter(w, transplanted, state, id).accepted,
+    "reject a foreign source",
+  );
+  const mount = result(mountedEmitter(w, { ...b.grains }, state, id));
+  const plain = result(
+    mountedEmitter(
+      w,
+      { state: b.grains.state, launches: b.grains.launches },
+      state,
+      id,
+    ),
+  );
+  result(b.emit({ frame: "world", x: 0, y: 0 }, 1));
+  result(mount.spray(mark, 1, local));
+  result(plain.spray(mark, 1, local));
+  result(w.time.advance(1));
+  const read = () => result(w.read(b.grains.state));
+  const ids = [0, 1, 2].map((n) => read().member(n)!);
+  check(ids.every(Boolean), "three births");
+  result(w.time.advance(2));
+  check(
+    !read().get(ids[0]!) && !read().get(ids[1]!) && read().get(ids[2]!),
+    "fixed and mounted share the bound lifetime",
+  );
+  result(w.time.advance(8));
+  check(!read().get(ids[2]!), "a two-field binding uses the default lifetime");
+  result(w.dispose());
+}
 
 // A fresh copy of a pose is not a reason to run a stream sender. The next
 // pulse still reads the latest pose, and the live identity controls retirement.
@@ -194,6 +284,7 @@ for (const hz of [0, 0.1, 25]) {
           ),
         ),
       ),
+      { lifetime: "manual" },
     ),
   );
   const nozzle = result(mountedEmitter(w, sparks.grains, view, id));

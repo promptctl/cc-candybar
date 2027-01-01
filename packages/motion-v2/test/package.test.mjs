@@ -139,6 +139,26 @@ result(grains.time.advance(1));
 if(result(grains.read(flight)).velocity(grain)?.xPerSecond!==.01)
   throw Error("cross-package receiving view");
 result(grains.dispose());
+import {emitter as homeEmitter,flight as homeFlight} from "@promptctl/candymotion";
+import {emitter as remoteEmitter,flight as remoteFlight} from "./extension/api.js";
+function controlledCopy(make:typeof homeFlight, bind:typeof homeEmitter) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+  const pair=result(w.edit(d=>make(d,Symbol(),gravity)));
+  const producer=result(bind(w,pair,{lifetime:"manual",limit:1}));
+  const at={frame:"world",x:0,y:0} as const;
+  const still={frame:"world",xPerSecond:0,yPerSecond:0} as const;
+  result(producer.emit(at,2,still));
+  result(producer.setLimit(2));
+  result(w.time.advance(1));
+  const receipt=result(producer.read());
+  if(receipt.live!==2 || receipt.served!==2n || receipt.unserved!==0n)
+    throw Error("cross-package producer limit");
+  result(w.set(pair[0],{kind:"retire",id:result(w.read(pair[0])).member(0)!}));
+  if(result(producer.read()).live!==1) throw Error("cross-package producer retirement");
+  result(w.dispose());
+}
+controlledCopy(homeFlight,remoteEmitter);
+controlledCopy(remoteFlight,homeEmitter);
 `,
   );
   writeFileSync(
@@ -717,7 +737,12 @@ function run(cwd, files, lib, declaration = true) {
     execFileSync(
       process.execPath,
       [
-        ...(file === "example/rapier-mounted-spray.ts" ? ["--expose-gc"] : []),
+        ...([
+          "example/rapier-mounted-spray.ts",
+          "example/grain-budget.ts",
+        ].includes(file)
+          ? ["--expose-gc"]
+          : []),
         file.replace(/\.ts$/, ".js"),
       ],
       {

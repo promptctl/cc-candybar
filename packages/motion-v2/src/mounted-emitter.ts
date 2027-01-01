@@ -1,11 +1,12 @@
 import type { Lifetime, Local, Reading, Receiving } from "./access.js";
 import { bodyPointVelocity } from "./body-mass.js";
 import { finishContribution, skipContribution } from "./contribution.js";
-import { useReading, type TimedEdit } from "./declaration.js";
+import { useReading, useTime, type TimedEdit } from "./declaration.js";
 import type { Point, Quantity } from "./description.js";
 import { emitter, type Emitter } from "./emitter.js";
 import { flightBursts } from "./flight.js";
 import { orientSpray, type GrainBurst } from "./grain-burst.js";
+import { checkBirth, sourceOf } from "./grain-source.js";
 import { current, type InputAt } from "./input.js";
 import type { createTimedWorld } from "./membership.js";
 import type { Outcome } from "./outcome.js";
@@ -142,7 +143,11 @@ function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
   if (!paired.accepted) return paired;
   const reading = world.read(assembly);
   if (!reading.accepted) return reading;
-  const bursts = flightBursts(launches);
+  // [LAW:composability] A mount changes placement, retaining the bound source.
+  const source =
+    sourceOf(grains, state, launches) ??
+    sourceOf(paired.result.grains, state, launches)!;
+  const bursts = flightBursts(launches, source);
   const present = readMount(reading.result, body);
   // A provider can edit or dispose the world while resolving the pose.
   const live = world.inspect();
@@ -191,6 +196,8 @@ function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
         if (!Number.isSafeInteger(count) || count < 0)
           throw RangeError("expected a nonnegative whole grain count");
         if (!count) return [];
+        const { tick, step } = d[useTime]();
+        checkBirth(source, tick.value + 1, step);
         return [pendingBurst<W, S>(d, bursts, pose, mark, pattern, count)];
       });
       return installed.accepted
@@ -201,6 +208,7 @@ function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
       return mountedStream<W, Pose<BodyId<S>> | undefined>(
         world,
         bursts,
+        source,
         rate,
         (d) => {
           d[useReading](assembly);

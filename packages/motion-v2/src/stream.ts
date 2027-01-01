@@ -28,6 +28,7 @@ import type { Outcome } from "./outcome.js";
 import { whole } from "./output.js";
 import { ownedOutput } from "./owned-output.js";
 import { captureWorldPoint } from "./physical-point.js";
+import { checkBirth, type GrainSource } from "./grain-source.js";
 import { worldSpray, type CapturedSpray, type Spray } from "./spray.js";
 
 type World<W extends symbol> = Pick<
@@ -128,6 +129,7 @@ function phaseAt(
 function segment<W extends symbol, T>(
   d: Pick<TimedEdit<W>, "admit" | "evolve" | "contributeOnChange">,
   bursts: Receiving<W, GrainBurst>,
+  source: GrainSource,
   placement: Placement<W, T>,
   step: Step,
   initial: Phase,
@@ -136,6 +138,8 @@ function segment<W extends symbol, T>(
   Local<Lifetime<W>>,
   Local<Lifetime<W>>,
 ] {
+  const needs = nextNeed(initial, step);
+  if (needs[0]) checkBirth(source, needs[0].tick.value, step);
   let value = initial;
   const store = ownedOutput(() => value);
   const phase = d.admit<Phase>(() => ({
@@ -149,7 +153,7 @@ function segment<W extends symbol, T>(
     {
       initial,
       capture: (v) => v,
-      initialNeeds: nextNeed(initial, step),
+      initialNeeds: needs,
       evolve(prior, _input, interval) {
         const { count, credit } = settle(prior, interval.end.value, step);
         const pulse = count
@@ -217,6 +221,7 @@ interface Live<W extends symbol, T> {
   readonly kind: "live";
   readonly world: World<W>;
   readonly bursts: Receiving<W, GrainBurst>;
+  readonly source: GrainSource;
   readonly placement: Placement<W, T>;
   readonly anchor: Reference<W, undefined>;
   readonly monitor?: Lifetime<W>;
@@ -293,6 +298,7 @@ function controls<W extends symbol, T>(
         return segment(
           d,
           live.bursts,
+          live.source,
           live.placement,
           step,
           phaseAt(tick.value, speed, credit),
@@ -352,6 +358,7 @@ function monitorMount<W extends symbol, T>(
 function startStream<W extends symbol, T>(
   world: World<W>,
   bursts: Receiving<W, GrainBurst>,
+  source: GrainSource,
   rate: Quantity<"1/s">,
   capture: (draft: TimedEdit<W>) => Placement<W, T>,
 ): Outcome<GrainStream> {
@@ -368,6 +375,7 @@ function startStream<W extends symbol, T>(
     const bindings = segment(
       d,
       bursts,
+      source,
       placement,
       step,
       phaseAt(tick.value, speed),
@@ -388,6 +396,7 @@ function startStream<W extends symbol, T>(
       kind: "live",
       world,
       bursts,
+      source,
       placement,
       anchor,
       bindings: [phase, evolution, sender],
@@ -399,11 +408,12 @@ function startStream<W extends symbol, T>(
 export function steadyStream<W extends symbol>(
   world: World<W>,
   bursts: Receiving<W, GrainBurst>,
+  source: GrainSource,
   at: Point<"world">,
   rate: Quantity<"1/s">,
   ...spray: [] | [Spray<"world">]
 ): Outcome<GrainStream> {
-  return startStream<W, never>(world, bursts, rate, () => ({
+  return startStream<W, never>(world, bursts, source, rate, () => ({
     kind: "fixed",
     at: captureWorldPoint(at),
     spray: spray.length ? worldSpray(spray[0]) : undefined,
@@ -413,10 +423,11 @@ export function steadyStream<W extends symbol>(
 export function mountedStream<W extends symbol, T>(
   world: World<W>,
   bursts: Receiving<W, GrainBurst>,
+  source: GrainSource,
   rate: Quantity<"1/s">,
   capture: (draft: TimedEdit<W>) => StreamMount<W, T>,
 ): Outcome<GrainStream> {
-  return startStream(world, bursts, rate, (draft) => ({
+  return startStream(world, bursts, source, rate, (draft) => ({
     kind: "mounted",
     mount: capture(draft),
   }));

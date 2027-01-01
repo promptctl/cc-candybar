@@ -334,7 +334,12 @@ const step = { unit: "simulation ms", value: 100 } as const;
   result(w.withdraw(guard));
   result(w.time.elapse({ unit: "host ms", value: 0 }));
   check(size() === baseline, "a spent burst must release its link and work");
-  check(w.time.wake === undefined, "a stationary flight must sleep");
+  check(
+    w.time.wake?.tick.value === 12,
+    "a stationary flight sleeps until expiry",
+  );
+  result(w.time.advance(10));
+  check(w.time.wake === undefined, "the expired flight must sleep");
   check(!w.withdraw(pending).accepted, "a spent lifetime has ended");
   result(w.withdraw(installed[1])); // No spent burst may retain the receiver.
   result(w.dispose());

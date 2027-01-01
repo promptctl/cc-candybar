@@ -9,6 +9,7 @@ import {
   cancelDeadline,
   resolveNeeds,
   listens,
+  captureNeeds,
   type Need,
 } from "./needs.js";
 import type { PreparedEvolution } from "./evolution.js";
@@ -23,8 +24,20 @@ import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import { overlaps, type Span } from "./coverage.js";
 import { attempt, NumericalFault } from "./provision.js";
-import { work, type Trigger, type Due } from "./work.js";
-import type { Lifetime, Reading, Sample, Read, registry } from "./access.js";
+import {
+  work,
+  type DemandTrigger,
+  type Queued,
+  type Trigger,
+  type Due,
+} from "./work.js";
+import type {
+  Lifetime,
+  Reading,
+  Sample,
+  Prepared,
+  registry,
+} from "./access.js";
 import type { Writes } from "./writes.js";
 import {
   empty,
@@ -56,24 +69,54 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   let plan = empty<W>();
   const noInput: readonly unknown[] = [];
   let latest: { to: Lifetime<W> } | undefined;
-  const ready = new Map<Calculation<W>, Trigger<W>>();
-  const timed = new Map<Calculation<W>, Trigger<W>>();
-  function schedule(step: Calculation<W>, reason: Trigger<W>) {
+  const ready = new Map<Calculation<W>, Queued<W>>();
+  const timed = new Map<Calculation<W>, Queued<W>>();
+  function demand(reason: Trigger<W>): reason is DemandTrigger<W> {
+    return reason.kind === "advance" || reason.kind === "deadline";
+  }
+  function schedule(step: Calculation<W>, reason: Queued<W>) {
     const queue = plan.timed.has(step) ? timed : ready;
     // The first trigger made this execution necessary. Later changes
     // coalesce into it without replacing that cause.
     const pending = queue.get(step);
-    if (!pending || pending.kind === "compare") queue.set(step, reason);
+    if (!pending || pending.kind === "compare") {
+      queue.set(
+        step,
+        pending?.kind === "compare" && demand(reason)
+          ? { ...reason, signal: reason.signal ?? pending }
+          : reason,
+      );
+    } else if (demand(pending)) {
+      const signal = pending.signal;
+      const incoming = demand(reason) ? reason.signal : reason;
+      if (incoming && (!signal || signal.kind === "compare"))
+        queue.set(step, { ...pending, signal: incoming });
+    }
+  }
+  function replaceDemand(step: Calculation<W>) {
+    const queue = plan.timed.has(step) ? timed : ready;
+    const pending = queue.get(step);
+    if (pending && demand(pending)) {
+      const signal = pending.signal;
+      if (signal) queue.set(step, signal);
+      else queue.delete(step);
+    }
   }
   // Only an external override separates the most recent calculated result
   // from accepted storage. Preserve that earlier reading until recalculation.
   type Earlier = Prior<W>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
-  function trigger(step: Calculation<W>) {
+  function queued(step: Calculation<W>) {
     return ready.get(step) ?? timed.get(step);
   }
+  function trigger(step: Calculation<W>): Trigger<W> | undefined {
+    const pending = queued(step);
+    if (!pending || !demand(pending) || !pending.signal) return pending;
+    const { signal: _signal, ...first } = pending;
+    return first;
+  }
   return {
-    execution: () => ({ steps: plan.steps, trigger, overridden }),
+    execution: () => ({ steps: plan.steps, trigger: queued, overridden }),
     trigger,
     get installed(): InstalledPlan<W> {
       return plan;
@@ -119,7 +162,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
     },
     invalidate(
       due: Array<Due<W>>,
-      prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
+      prepared: ReadonlyMap<Reading<W, unknown>, Prepared<unknown>>,
       {
         sample: prior,
         baseline,
@@ -129,10 +172,18 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         | ((target: Reading<W, unknown>, coverage: Span | undefined) => boolean)
         | undefined,
       responds = listening<W>,
+      now?: number,
+      check: () => void = () => {},
     ) {
       const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
+      const workChanges = new Map<
+        Calculation<W>,
+        ReturnType<typeof prepareNeeds<W, Dependency<W>>>
+      >();
+      const editedDue: Array<Due<W>> = [];
       for (const [reading, proposed] of prepared) {
         let changedOutput = false;
+        let solving = false;
         if (overrides || retiring.size)
           for (const { step: writer, output } of plan.writers.get(reading) ??
             []) {
@@ -145,6 +196,37 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             if (!overrides?.(reading, output.coverage)) continue;
             if ("receiving" in writer.rule)
               writer.rule.receiving?.checkPending(output, proposed);
+            // [LAW:one-source-of-truth] A direct edit publishes the owner's
+            // replacement needs with the reading, without running its solver.
+            if (
+              "editedNeeds" in writer.rule &&
+              writer.rule.editedNeeds &&
+              "needs" in writer.rule
+            ) {
+              if (workChanges.has(writer))
+                throw Error("conflicting work changes");
+              const requested = writer.rule.editedNeeds(proposed.read());
+              if (
+                now === undefined &&
+                requested.some((n) => n.kind === "at" || n.kind === "ending")
+              )
+                throw Error("expected a timed world");
+              const needs = resolveNeeds(
+                writer.inputs,
+                captureNeeds(requested, now ?? 0, check),
+              );
+              const change = prepareNeeds(
+                writer.rule,
+                needs,
+                writer.owner,
+                future,
+              );
+              workChanges.set(writer, change);
+              if (change.immediate && !retiring.has(writer.owner)) {
+                solving = true;
+                editedDue.push({ step: writer, reason: change.immediate });
+              }
+            }
             if (
               differs(
                 output,
@@ -155,7 +237,9 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               changedOutput = true;
               due.push({
                 step: writer,
-                reason: { kind: "override", target: reading },
+                reason: workChanges.has(writer)
+                  ? { kind: "compare" }
+                  : { kind: "override", target: reading },
               });
             }
           }
@@ -169,6 +253,12 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         let compare = false;
         for (const { input, step } of uses) {
           if (retiring.has(step.owner) || !responds(step, input)) continue;
+          // The solve will publish the current value. Retain a comparison
+          // signal in case its independently replaceable demand is cancelled.
+          if (input.when === "current" && solving) {
+            compare = true;
+            continue;
+          }
           if (
             input.when === "current" &&
             (!overrides || changedOutput || existing || compare)
@@ -213,7 +303,20 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           if (earlier) previous.push([reading, earlier]);
         }
       }
+      // Direct edits replace demand before notifying readers. Include their
+      // immediate work in validation in the same order as publication.
+      if (editedDue.length) {
+        const notifications = due.splice(0);
+        for (const item of editedDue) due.push(item);
+        for (const item of notifications) due.push(item);
+      }
       return () => {
+        for (const [step, change] of workChanges) {
+          // A contribution or input still owns a real wake. Only the prior
+          // calculation's obsolete appointment may be replaced here.
+          replaceDemand(step);
+          change.publish();
+        }
         if (!overrides && overridden.size)
           for (const reading of prepared.keys()) overridden.delete(reading);
         for (const [reading, capture] of previous)

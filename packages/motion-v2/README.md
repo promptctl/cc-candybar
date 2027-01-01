@@ -790,20 +790,36 @@ An `aim: "local"` pattern turns with the body; `aim: "world"` keeps its world
 direction. A removed or replaced body cancels future launches. Existing grains
 continue in their flight. See `example/rapier-mounted-spray.ts` for rotation,
 translation, a moving mass centre, cancellation and retry.
-The pending handle ends when the burst is accepted. Each accepted spark lives
-until explicit retirement or world teardown. Read its grain ID from
+The pending handle ends when the burst is accepted. A decorative spark expires
+after 1000 simulation ms, measured from its birth at the accepted interval end.
+Expiry rounds up to the first grid end at or after that duration. Read its grain ID from
 `sparks.grains.state` and retire it with
 `w.set(sparks.grains.state, { kind: "retire", id })`. Default gravity keeps the
-flight awake while sparks remain live.
+flight awake while sparks move. A stationary spark keeps only its expiry wake.
 
 To share a flight, pass the result of `w.edit(d => flight(d, scope, law))` or
 `acceleratedFlight` to `emitter(w, installation)`. The first two results
 identify the state and its launch receiver. The emitter verifies they belong
 to the same live flight and retains that pair. The flight keeps its own law.
+Pass `{ lifetime: { unit: "simulation ms", value: 250 } }` as the third
+argument to choose another duration, or `{ lifetime: "manual" }` to keep
+sparks until explicit retirement. Fixed and mounted launches from the same
+`sparks.grains` binding share that lifetime. Direct numbered launches remain
+manual; stock retirement belongs to the stock owner. See
+`example/grain-age.ts` for deadlines, refusal, reuse and sleeping work.
 It reserves numbered arrivals before allocating burst
 numbers in request order. New grains start at the end of the accepting
 interval, and a refused interval allocates no lasting identities. See
 `example/grain-burst.ts` for cancellation, retry and the measured flight.
+
+To bound a producer, bind it with `{ lifetime: "manual", limit: 3 }` (or a
+simulation duration). Its `setLimit(2)` changes future admissions without
+retiring survivors. `read()` returns the accepted `live` count and cumulative
+`served` and `unserved` counts as big integers. Fixed and mounted requests and
+streams from that binding share the limit; another binding has its own budget.
+Expiry happens before admission at the same boundary. Missed requests are
+reported once and never replayed. A refused interval changes neither lives nor
+counts. See `example/grain-budget.ts` and `example/rapier-mounted-spray.ts`.
 
 Use `const stream = sparks.stream(at, { unit: "1/s", value: 25 })` for a
 steady source. Check the outcome and call `stream.result.setRate(...)` after

@@ -7,9 +7,17 @@ import {
 } from "./access.js";
 import { accepted } from "./input.js";
 import type { Point, Quantity } from "./description.js";
-import type { TimedEdit } from "./declaration.js";
-import { flight, flightBursts, type Flight, type Launch } from "./flight.js";
+import { useTime, type TimedEdit } from "./declaration.js";
+import {
+  flight,
+  flightBursts,
+  flightReceipt,
+  setFlightLimit,
+  type Flight,
+  type Launch,
+} from "./flight.js";
 import { captureBurst, type GrainBurst } from "./grain-burst.js";
+import type { GrainReceipt } from "./grain-life.js";
 import type { GrainEdit } from "./grains.js";
 import type { createTimedWorld } from "./membership.js";
 import type { Outcome } from "./outcome.js";
@@ -17,6 +25,14 @@ import type { Velocity } from "./placement.js";
 import { ballistic } from "./trajectory.js";
 import { steadyStream, type GrainStream } from "./stream.js";
 import { worldSpray, type Spray } from "./spray.js";
+import {
+  checkBirth,
+  grainSource,
+  limitValue,
+  source,
+  type EmitterOptions,
+  type GrainSource,
+} from "./grain-source.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
@@ -83,9 +99,59 @@ export interface ShapedStreamingEmitter<W extends symbol, P extends symbol>
   ) => Outcome<GrainStream>;
 }
 
+export interface ControlledEmitterOptions extends EmitterOptions {
+  readonly limit: number;
+}
+export interface ControlledEmitter<
+  W extends symbol,
+  P extends symbol,
+> extends ShapedEmitter<W, P> {
+  readonly setLimit: (limit: number) => Outcome<undefined>;
+  /** Accepted live count and cumulative requests for this producer. */
+  readonly read: () => Outcome<GrainReceipt>;
+}
+export interface ControlledStreamingEmitter<W extends symbol, P extends symbol>
+  extends ControlledEmitter<W, P>, ShapedStreamingEmitter<W, P> {}
+
+function flightPair<W extends symbol, P extends symbol>(
+  world: World<W>,
+  state: State<W, P>,
+  launches: Receiving<W, Launch>,
+) {
+  const inspection = world.inspect();
+  if (!inspection.accepted) return inspection;
+  const owner = receivingOwner(launches);
+  if (
+    !inspection.result.work.some(
+      (work) =>
+        work.kind === "receiver" &&
+        work.owner === owner &&
+        work.outputs.some((output) => output.target === state),
+    )
+  )
+    return {
+      accepted: false as const,
+      cause: "incompatible endpoint" as const,
+      target: launches,
+      role: "flight",
+      revision: inspection.revision,
+    };
+  return { ...inspection, result: undefined };
+}
+
 export function emitter<W extends symbol>(
   world: TimedWorld<W>,
 ): Outcome<ShapedStreamingEmitter<W, symbol>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: TimedWorld<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
+  options: ControlledEmitterOptions,
+): Outcome<ControlledStreamingEmitter<W, P>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: TimedWorld<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
+  options: EmitterOptions,
+): Outcome<ShapedStreamingEmitter<W, P>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
@@ -97,10 +163,21 @@ export function emitter<W extends symbol>(
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
+  options: ControlledEmitterOptions,
+): Outcome<ControlledEmitter<W, P>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: World<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
+  options: EmitterOptions,
+): Outcome<ShapedEmitter<W, P>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: World<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
 ): Outcome<ShapedEmitter<W, P>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains?: FlightPopulation<W, P>,
+  options?: EmitterOptions,
 ): Outcome<ShapedEmitter<W, P> | ShapedEmitter<W, symbol>> {
   if (arguments.length === 1) {
     const installed = world.edit((d) =>
@@ -139,18 +216,33 @@ export function emitter<W extends symbol, P extends symbol>(
       revision: inspection.revision,
     };
   }
+  let origin: GrainSource | undefined, failure: unknown;
+  let limit: number | undefined;
+  try {
+    origin = source(options);
+    if (options && "limit" in options)
+      limit = limitValue((options as ControlledEmitterOptions).limit);
+  } catch (error) {
+    origin = undefined;
+    failure = error;
+  }
+  // An authored getter can change or dispose the world, even when it throws.
   const reading = world.read(state);
   if (!reading.accepted) return reading;
-  const inspection = world.inspect();
+  const inspection = flightPair(world, state, launches);
   if (!inspection.accepted) return inspection;
-  const owner = receivingOwner(launches);
-  const paired = inspection.result.work.some(
-    (work) =>
-      work.kind === "receiver" &&
-      work.owner === owner &&
-      work.outputs.some((output) => output.target === state),
-  );
-  const bursts = paired && flightBursts(launches);
+  if (!origin) {
+    return {
+      accepted: false,
+      cause: "provider refused",
+      target: options ?? world,
+      error: failure,
+      revision: inspection.revision,
+    };
+  }
+  if (limit !== undefined)
+    origin = Object.freeze({ ...origin, initialLimit: limit });
+  const bursts = flightBursts(launches, origin);
   if (!bursts)
     return {
       accepted: false,
@@ -159,9 +251,44 @@ export function emitter<W extends symbol, P extends symbol>(
       role: "flight",
       revision: inspection.revision,
     };
+  let control: Pick<ControlledEmitter<W, P>, "setLimit" | "read"> | undefined;
+  if (limit !== undefined) {
+    const producer = origin;
+    const flightState = state,
+      flightLaunches = launches;
+    control = {
+      setLimit(value) {
+        return setFlightLimit(
+          world,
+          flightState,
+          flightLaunches,
+          producer,
+          value,
+        );
+      },
+      read() {
+        const frame = world.read(flightState);
+        if (!frame.accepted) return frame;
+        const receipt = frame.result[flightReceipt]!(producer);
+        // A forwarding reader may publish after returning its snapshot. The
+        // ledger belongs to the live flight, so validate the sampled revision.
+        const current = world.read(flightState);
+        if (!current.accepted) return current;
+        if (current.revision !== frame.revision)
+          return {
+            accepted: false as const,
+            cause: "stale calculation" as const,
+            target: flightState,
+            revision: current.revision,
+          };
+        return { ...frame, result: receipt };
+      },
+    };
+  }
+  const bound = bindEmitter(world, state, launches, bursts, origin);
   return {
     ...reading,
-    result: bindEmitter(world, state, launches, bursts),
+    result: control ? Object.freeze({ ...bound, ...control }) : bound,
   };
 }
 
@@ -189,6 +316,7 @@ function bindEmitter<W extends symbol, P extends symbol>(
   state: State<W, P>,
   launches: Receiving<W, Launch>,
   bursts: Receiving<W, GrainBurst>,
+  origin: GrainSource,
 ): ShapedEmitter<W, P> {
   function submit(
     makeBurst: () => GrainBurst,
@@ -196,6 +324,8 @@ function bindEmitter<W extends symbol, P extends symbol>(
     const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
       const burst = makeBurst();
       if (!burst.count) return [];
+      const { tick, step } = d[useTime]();
+      checkBirth(origin, tick.value + 1, step);
       // [LAW:no-ambient-temporal-coupling] The contribution owns the pending
       // request. Withdrawal before an accepted solve cancels the whole burst.
       return [pendingBurst(d, bursts, state, burst)];
@@ -205,16 +335,20 @@ function bindEmitter<W extends symbol, P extends symbol>(
       : installed;
   }
   return Object.freeze({
-    grains: Object.freeze({ state, launches }),
+    grains: Object.freeze({
+      state,
+      launches,
+      [grainSource]: Object.freeze({ state, launches, source: origin }),
+    }),
     stream(at: Point<"world">, rate: Quantity<"1/s">) {
-      return steadyStream(world, bursts, at, rate);
+      return steadyStream(world, bursts, origin, at, rate);
     },
     sprayStream(
       at: Point<"world">,
       rate: Quantity<"1/s">,
       pattern: Spray<"world">,
     ) {
-      return steadyStream(world, bursts, at, rate, pattern);
+      return steadyStream(world, bursts, origin, at, rate, pattern);
     },
     emit(at: Point<"world">, count: number, velocity?: Velocity) {
       return submit(() => captureBurst({ kind: "burst", at, count, velocity }));

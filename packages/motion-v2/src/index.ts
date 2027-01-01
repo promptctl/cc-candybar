@@ -59,8 +59,13 @@ export {
   type ShapedStreamingEmitter,
   type StreamingEmitter,
   type FlightPopulation,
+  type ControlledEmitterOptions,
+  type ControlledEmitter,
+  type ControlledStreamingEmitter,
 } from "./emitter.js";
+export type { GrainReceipt } from "./grain-life.js";
 export type { GrainStream } from "./stream.js";
+export type { EmitterOptions, GrainLifetime } from "./grain-source.js";
 export type { Spray, SprayAim } from "./spray.js";
 export { captureStockBirth, type StockBirth } from "./grain-stock.js";
 export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";

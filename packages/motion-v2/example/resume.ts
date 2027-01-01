@@ -117,7 +117,7 @@ function branch(supported = true) {
     const ink = pair(color, d.install({ id, initial: "" }));
     const mount = pair(pin, d.install({ id, initial: 0 }));
     const choice = pair(target, d.install({ id, initial: "" }));
-    pair(
+    const splitWork = pair(
       split,
       d.transform(
         crack,
@@ -128,7 +128,7 @@ function branch(supported = true) {
       ),
     );
     const rule = controller(log, true);
-    pair(
+    const bodyWork = pair(
       body,
       d.evolve(
         [load],
@@ -138,7 +138,7 @@ function branch(supported = true) {
         (n) => n,
       ),
     );
-    return [sheet, load, ink, mount, choice] as const;
+    return [sheet, load, ink, mount, choice, bodyWork, splitWork] as const;
   });
   if (!outcome.accepted) return outcome;
   bound = outcome.result.bindings[4];
@@ -160,6 +160,22 @@ if (
   calls.join() !== "0"
 )
   throw Error("replayed work");
+// Public inspection must describe the same trigger before and after restore.
+for (const [world, owners] of [
+  [source, [body, split]],
+  [equal.world, equal.bindings.slice(5)],
+  [changed.world, changed.bindings.slice(5)],
+] as const) {
+  const work = result(world.inspect()).work;
+  for (const owner of owners) {
+    const trigger = work.find((item) => item.owner === owner)?.trigger;
+    if (
+      trigger?.kind !== "advance" ||
+      Reflect.ownKeys(trigger).join() !== "kind,cause"
+    )
+      throw Error("restored advance changed shape");
+  }
+}
 result(changed.world.set(changed.bindings[3], 1));
 for (const {
   world: w,
@@ -212,6 +228,76 @@ for (const {
     time.wake
   )
     throw Error("seed or history");
+  result(w.dispose());
+}
+// A pending input or override keeps its public shape and points at the
+// corresponding restored reference.
+for (const kind of ["input", "override"] as const) {
+  const w = createTimedWorld(scope, step);
+  const input = result(w.install({ id, initial: 0 }));
+  const output = result(w.install({ id, initial: 0 }));
+  const rule: Evolution<number, number, readonly [number], never, "input"> = {
+    continuation: "exact",
+    initial: 0,
+    evolve(n, value) {
+      return {
+        next: n + 1,
+        output: [value],
+        needs: [{ kind: "change", input: "input", cause: "input changed" }],
+      };
+    },
+  };
+  const owner = result(
+    w.edit(
+      (d) =>
+        [
+          d.evolve(
+            [output],
+            rule,
+            ["input"],
+            { input: accepted(input) },
+            (v) => v,
+          ),
+        ] as const,
+    ),
+  )[0];
+  result(w.time.advance(1));
+  result(kind === "input" ? w.set(input, 2) : w.set(output, 7));
+  const before = result(w.inspect()).work.find(
+    (item) => item.owner === owner,
+  )?.trigger;
+  if (before?.kind !== kind) throw Error("missing pending trigger " + kind);
+  const saved = result(w.checkpoint(exact));
+  const restored = result(
+    restore(saved, scope, version, (d, pair) => {
+      const nextInput = pair(input, d.install({ id, initial: 0 }));
+      const nextOutput = pair(output, d.install({ id, initial: 0 }));
+      const nextOwner = pair(
+        owner,
+        d.evolve(
+          [nextOutput],
+          rule,
+          ["input"],
+          { input: accepted(nextInput) },
+          (v) => v,
+        ),
+      );
+      return [nextInput, nextOutput, nextOwner] as const;
+    }),
+  );
+  const [nextInput, nextOutput, nextOwner] = restored.bindings;
+  const after = result(restored.world.inspect()).work.find(
+    (item) => item.owner === nextOwner,
+  )?.trigger;
+  if (
+    !after ||
+    Reflect.ownKeys(after).join() !== Reflect.ownKeys(before).join() ||
+    (after.kind === "input" && after.endpoint !== nextInput) ||
+    (after.kind === "override" && after.target !== nextOutput)
+  )
+    throw Error("restored pending trigger changed " + kind);
+  result(restored.world.time.advance(1));
+  result(restored.world.dispose());
   result(w.dispose());
 }
 const quiet = createTimedWorld(scope, step);

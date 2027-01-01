@@ -1,7 +1,9 @@
 import {
   PackedGrains,
   captureStockBirth,
+  emitter,
   worldPoint,
+  type Flight,
   type GrainRows,
   type StockBirth,
   type VisitRow,
@@ -220,6 +222,53 @@ function measuredCentreAfterCollection() {
     Math.abs(centre.y - pose.y) > 0.03 &&
       Math.abs(wrong[0]!.yPerSecond + wrong[1]!.yPerSecond - py) > 0.1,
     "the origin-based allocation was not distinguished from the real mass centre",
+  );
+  result(s.world.dispose());
+}
+
+// Decorative capacity cannot deny stock awards or consume their identities.
+{
+  const s = grainHandoff(R);
+  const sparks = result(
+    emitter(s.world, [s.grains, s.births], { lifetime: "manual", limit: 1 }),
+  );
+  result(
+    sparks.emit({ frame: "world", x: 0, y: 0 }, 2, {
+      frame: "world",
+      xPerSecond: 0,
+      yPerSecond: 0,
+    }),
+  );
+  const guard = result(
+    s.world.connect(
+      [{ role: "flight", accepts: (f: Flight) => !f.member(101) }],
+      { flight: s.grains },
+    ),
+  );
+  check(
+    !s.world.time.elapse({ unit: "host ms", value: 100 }).accepted,
+    "refuse stock and decoration together",
+  );
+  check(
+    result(sparks.read()).served === 0n && s.native().canReceive(s.donor),
+    "no receipt or stock on refusal",
+  );
+  result(s.world.withdraw(guard));
+  result(s.world.time.elapse({ unit: "host ms", value: 0 }));
+  const receipt = result(sparks.read());
+  check(
+    receipt.live === 1 && receipt.served === 1n && receipt.unserved === 1n,
+    "only decoration is limited",
+  );
+  balance(s, s.record);
+  check(
+    s.read().member(101) && s.read().member(102),
+    "both stock awards remain live",
+  );
+  result(s.world.time.advance(1));
+  check(
+    result(sparks.read()).live === 1,
+    "stock and decoration retire independently",
   );
   result(s.world.dispose());
 }

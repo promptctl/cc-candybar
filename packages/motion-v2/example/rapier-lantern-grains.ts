@@ -58,6 +58,7 @@ interface GrainScene {
   readonly rigid: Reference<symbol, AssemblyFrame, BodyEdit>;
   readonly loads: Receiving<symbol, AssemblyInput>;
   readonly grains: Reference<symbol, Flight, GrainEdit<symbol, Launch>>;
+  readonly births: Receiving<symbol, Launch>;
   readonly pair: TransferEnd<symbol, GrainImpulse>;
   readonly credits: ComputedReceiving<symbol, StockBirth, Flight>;
   readonly departure: ComputedReceiving<symbol, StockDeparture, AssemblyFrame>;
@@ -282,6 +283,7 @@ export function grainScene(
     rigid,
     loads,
     grains,
+    births,
     pair,
     credits,
     departure,
