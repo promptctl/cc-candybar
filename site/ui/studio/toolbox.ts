@@ -29,7 +29,7 @@ export function toolbox(
   const ctx = view.getContext("2d")!,
     master = $<HTMLCanvasElement>("#scene");
   let visible = false;
-  const play = button("Toggle playback", () => btn("play").click(), "bare", "play");
+  const play = button("Toggle playback", clock.toggle, "bare", "play");
   const time = el("input");
   time.type = "range";
   time.min = "0";
@@ -45,9 +45,9 @@ export function toolbox(
     time.value = String(clock.time);
     fill(time);
     output.textContent = clock.time.toFixed(2) + " s";
-    const state = btn("play").ariaLabel ?? "Play";
+    const state = clock.playing ? "Pause" : "Play";
     if (state !== play.title) {
-      play.title = state;
+      play.title = play.ariaLabel = state;
       play.replaceChildren(icon(state === "Play" ? "play" : "pause"));
     }
   }

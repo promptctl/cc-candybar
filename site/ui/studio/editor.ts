@@ -129,7 +129,7 @@ function openEditor(
 
   document.body.append(dialog);
   dialog.showModal();
-  const graph = curveEditor(dialog, () => {});
+  const graph = curveEditor(dialog);
   graph.show(initial);
   return { dialog, draft: graph.read, button, remove, fields };
 }

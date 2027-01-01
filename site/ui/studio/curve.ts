@@ -58,7 +58,7 @@ const fields: Record<Curve["kind"], Parameter[]> = {
   cubic: ["x1", "y1", "x2", "y2"], spring: ["mass", "stiffness", "damping"],
 };
 
-export function curveEditor(root: HTMLElement, change: (curve: Curve) => void) {
+export function curveEditor(root: HTMLElement, change?: (curve: Curve) => void) {
   const canvas = root.querySelector<HTMLCanvasElement>("#curveGraph")!;
   const controls = root.querySelector<HTMLElement>("#curveParameters")!;
   const kind = root.querySelector<HTMLElement>("#curveKind")!;
@@ -128,7 +128,7 @@ export function curveEditor(root: HTMLElement, change: (curve: Curve) => void) {
     curve = value;
     if (!initialize) gallery.select(curve);
     refresh();
-    if (!initialize) change(curve);
+    if (!initialize) change?.(curve);
   }
   reset.onclick = () => update(original);
 

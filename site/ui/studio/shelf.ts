@@ -7,7 +7,7 @@ import type { timeline } from "./transport";
 import type { Instrument } from "./instrument";
 import { initial, controls, player, mapped, type Take } from "./settings";
 import { formatUnit } from "./controls";
-import { $, btn, el, button, icon, stage, paint, fill } from "./ui";
+import { $, el, button, icon, stage, paint, fill } from "./ui";
 
 function blank(width: number) {
   const canvas = el("canvas");
@@ -55,7 +55,7 @@ export function motionShelf(
 ) {
   const root = $("#relay");
   root.innerHTML =
-    '<div class="section-title"><h2>One curve, different instruments</h2><span>Scrub all three tracks together. Open a card to apply the curve to that demo.</span></div>';
+    '<div class="section-title"><h2>One curve, different instruments</h2><span>Scrub the tracks together. Open a card to apply the curve to that demo.</span></div>';
   const graphList = el("div", "curve-cards"),
     grid = el("div", "linked"),
     line = el("div", "timeline");
@@ -81,7 +81,7 @@ export function motionShelf(
         clock.seek(clock.time);
       } else {
         clock.seek((slider.valueAsNumber / 1000) * current.duration);
-        btn("play").click();
+        clock.toggle();
         follow = true;
       }
       update();

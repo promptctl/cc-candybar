@@ -22,9 +22,16 @@ export function timeline(scene: Instrument, store: Binding, render: (time: numbe
     $("#elapsed").textContent = t.toFixed(2) + " / " + duration.toFixed(0) + " s";
     render(t);
   }
+  let request: number | undefined;
+  function schedule() {
+    if (request !== undefined) cancelAnimationFrame(request);
+    last = performance.now();
+    request = playing && !document.hidden && !document.querySelector("dialog[open]")
+      ? requestAnimationFrame(frame) : undefined;
+  }
   function run(on: boolean) {
     playing = on;
-    last = performance.now();
+    schedule();
     play.replaceChildren(icon(on ? "pause" : "play"));
     play.title = on ? "Pause (P)" : "Play (P)";
     play.setAttribute("aria-label", on ? "Pause" : "Play");
@@ -63,7 +70,11 @@ export function timeline(scene: Instrument, store: Binding, render: (time: numbe
   btn("go").onclick = fire;
   btn("step").onclick = () => seek(Math.min(duration, at + 1 / 60));
   btn("replay").onclick = restart;
-  play.onclick = () => (!playing && at >= duration ? restart() : run(!playing));
+  function toggle() {
+    if (!playing && at >= duration) restart();
+    else run(!playing);
+  }
+  play.onclick = toggle;
   slider.oninput = () => seek(slider.valueAsNumber);
   loop.onclick = () => (loop.ariaPressed = String(loop.ariaPressed !== "true"));
   expand.onclick = () => {
@@ -79,18 +90,23 @@ export function timeline(scene: Instrument, store: Binding, render: (time: numbe
     );
   // [LAW:no-ambient-temporal-coupling] Only the transport advances time. A seek samples exactly one instant.
   function frame(now: number) {
+    request = undefined;
     const elapsed = Math.max(0, now - last);
     last = now;
     if (playing && !document.hidden && !document.querySelector("dialog[open]")) {
       const next = at + (elapsed / 1000) * Number(speed.value);
       if (next >= duration && loop.ariaPressed !== "true") seek(duration);
-      else draw(next % duration);
+      else {
+        draw(next % duration);
+        request = requestAnimationFrame(frame);
+      }
     }
-    requestAnimationFrame(frame);
   }
-  document.addEventListener("visibilitychange", () => {
-    last = performance.now();
-  });
+  document.addEventListener("visibilitychange", schedule);
+  // The captured close runs before a transient editor removes its dialog.
+  document.addEventListener("close", event => {
+    if (event.target instanceof HTMLDialogElement) schedule();
+  }, true);
   window.addEventListener("keydown", (e) => {
     if (
       document.querySelector("dialog[open]") ||
@@ -137,12 +153,12 @@ export function timeline(scene: Instrument, store: Binding, render: (time: numbe
     },
     mark,
     fire,
+    toggle,
     restart,
     seek,
     start() {
       draw(0);
       run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-      requestAnimationFrame(frame);
     },
   };
 }

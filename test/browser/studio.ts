@@ -30,11 +30,21 @@ land((async () => {
   seek("#time", 4);
   seek(".timeline input", 500);
   await until("halfway readings", () => find(".timeline output").textContent === "50.0%");
-  const readings = Array.from(page().querySelectorAll(".card-info strong"), node => node.textContent);
-  if (readings.join("|") !== "0.6875×|17.25 rpm|11.25°") throw Error("Unexpected readings " + readings);
+  for (const [name, value] of [["Shatter", "0.6875×"], ["Spin Paint", "17.25 rpm"], ["Shadow Play", "11.25°"]]) {
+    const actual = find(`[aria-label="Apply to ${name}"] .card-info strong`).textContent;
+    if (actual !== value) throw Error(name + " read " + actual + " instead of " + value);
+  }
   find("#go").click();
   seek("#time", 4.1);
   if (!find("#meters").textContent?.includes("8,760")) throw Error("Missing extra paint");
+  // A transient editor removes itself when closed. Its scheduled clock must resume.
+  find("#play").click();
+  find('[aria-label="Edit curve"]').click();
+  await until("the editor is open for a frame", () => !!find("dialog[open]"));
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const frozen = find("#elapsed").textContent;
+  find("#curveCancel").click();
+  await until("movement after closing the editor", () => find("#elapsed").textContent !== frozen);
   await navigate(() => find('button[aria-label="Apply to Shadow Play"]').click(), "#code:enabled");
   seek("#time", 0);
   const initial = find("#meters strong").textContent;

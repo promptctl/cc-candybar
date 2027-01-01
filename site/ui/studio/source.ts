@@ -29,12 +29,9 @@ function syntax(text: string) {
 }
 
 function snippet(file: string) {
-  const src = file
-    .split("// snippet")[1]!
-    .split("// end-snippet")[0]!
-    .trimEnd()
-    .split("\n")
-    .slice(1);
+  const excerpt = file.match(/\/\/ snippet\n([\s\S]+?)\/\/ end-snippet/);
+  if (!excerpt) return file;
+  const src = excerpt[1]!.trimEnd().split("\n");
   const margin = Math.min(...src.filter((l) => l.trim()).map((l) => l.search(/\S/)));
   return src.map((l) => l.slice(margin)).join("\n");
 }
