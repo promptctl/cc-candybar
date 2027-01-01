@@ -849,6 +849,7 @@ export function controls(
       if (disposed) return;
       prepare?.();
       if (nodes.size) commit();
+      return undefined;
     },
     // A keyboard action belongs to its focused binding. Looking up a point
     // on the canvas could select a different label moving across that box.
