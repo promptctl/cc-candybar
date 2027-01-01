@@ -4,15 +4,22 @@
     {
       "version": "pr-1474",
       "ref": "refs/pull/1474/merge",
-      "sha": "4b32fe92754cf5be402723a44bd4d32b36c05f46",
-      "timestamp": "2027-01-01T19:17:06.968Z",
+      "sha": "208e9b2b66888210a00b83b228c4c22148b02ea5",
+      "timestamp": "2027-01-01T19:30:10.128Z",
       "commits": [
         {
-          "sha": "4b32fe92754cf5be402723a44bd4d32b36c05f46",
+          "sha": "208e9b2b66888210a00b83b228c4c22148b02ea5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T19:13:20Z",
-          "message": "Merge 6784a912096878f5cce23f38d4ca0c72fbbdd304 into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+          "timestamp": "2027-01-01T19:26:51Z",
+          "message": "Merge 0ac599ec5c57f82ebb7251d304c4d0ab4bbb8149 into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+        },
+        {
+          "sha": "0ac599ec5c57f82ebb7251d304c4d0ab4bbb8149",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T12:26:40-07:00",
+          "message": "Resolve contact islands and scope pending input checks\n"
         },
         {
           "sha": "6784a912096878f5cce23f38d4ca0c72fbbdd304",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T06:28:33-07:00",
           "message": "fix(motion): reuse validated pin destinations\n"
-        },
-        {
-          "sha": "3fdbf96e0fce71bc665e220e8522786114558f4f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:27:20-07:00",
-          "message": "test(motion): exercise rotated linked fractures\n"
         }
       ]
     },
