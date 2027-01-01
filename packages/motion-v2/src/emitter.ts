@@ -18,8 +18,17 @@ import { steadyStream, type GrainStream } from "./stream.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
-  "edit" | "read" | "inspect" | "time"
+  "edit" | "read" | "inspect"
 >;
+type TimedWorld<W extends symbol> = World<W> &
+  Pick<ReturnType<typeof createTimedWorld<W>>, "time">;
+type AvailableWorld<W extends symbol> = World<W> & Partial<TimedWorld<W>>;
+
+function timed<W extends symbol>(
+  world: AvailableWorld<W>,
+): world is TimedWorld<W> {
+  return world.time !== undefined;
+}
 type State<W extends symbol, P extends symbol> = Reference<
   W,
   Flight<P>,
@@ -44,12 +53,26 @@ export interface Emitter<W extends symbol, P extends symbol> {
     count: number,
     velocity?: Velocity,
   ) => Outcome<Lifetime<W> | undefined>;
+}
+
+export interface StreamingEmitter<
+  W extends symbol,
+  P extends symbol,
+> extends Emitter<W, P> {
   /** Start an independent stream on the simulation clock. */
   readonly stream: (
     at: Point<"world">,
     rate: Quantity<"1/s">,
   ) => Outcome<GrainStream>;
 }
+
+export function emitter<W extends symbol>(
+  world: TimedWorld<W>,
+): Outcome<StreamingEmitter<W, symbol>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: TimedWorld<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
+): Outcome<StreamingEmitter<W, P>>;
 
 export function emitter<W extends symbol>(
   world: World<W>,
@@ -59,7 +82,7 @@ export function emitter<W extends symbol, P extends symbol>(
   grains: FlightPopulation<NoInfer<W>, P>,
 ): Outcome<Emitter<W, P>>;
 export function emitter<W extends symbol, P extends symbol>(
-  world: World<W>,
+  world: AvailableWorld<W>,
   grains?: FlightPopulation<W, P>,
 ): Outcome<Emitter<W, P> | Emitter<W, symbol>> {
   if (arguments.length === 1) {
@@ -126,16 +149,18 @@ export function emitter<W extends symbol, P extends symbol>(
 }
 
 function bindEmitter<W extends symbol, P extends symbol>(
-  world: World<W>,
+  world: AvailableWorld<W>,
   state: State<W, P>,
   launches: Receiving<W, Launch>,
   bursts: Receiving<W, GrainBurst>,
 ): Emitter<W, P> {
   return Object.freeze({
     grains: Object.freeze({ state, launches }),
-    stream(at: Point<"world">, rate: Quantity<"1/s">) {
-      return steadyStream(world, bursts, at, rate);
-    },
+    ...(timed(world) && {
+      stream(at: Point<"world">, rate: Quantity<"1/s">) {
+        return steadyStream(world, bursts, at, rate);
+      },
+    }),
     emit(at: Point<"world">, count: number, velocity?: Velocity) {
       const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
         const burst = captureBurst({ kind: "burst", at, count, velocity });

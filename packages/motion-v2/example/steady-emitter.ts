@@ -4,7 +4,10 @@ import {
   createTimedWorld,
   emitter,
   flight,
+  restore,
   captureLaunch,
+  type Emitter,
+  type Evolution,
   type Flight,
   type Point,
   type Quantity,
@@ -22,6 +25,18 @@ const tick = (value: number): Tick => ({ unit: "simulation tick", value });
 const host = (value: number) => ({ unit: "host ms" as const, value });
 const zero = { unit: "m/s²", value: 0 } as const;
 const law = ballistic({ frame: "world", x: zero, y: zero });
+
+// Existing burst callers can provide only the capabilities they used before.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const facade = { edit: w.edit, read: w.read, inspect: w.inspect };
+  const bursts: Emitter<symbol, symbol> = result(emitter(facade));
+  check(!("stream" in bursts), "a burst-only facade has no clock");
+  result(bursts.emit(at(1, 2), 1));
+  result(w.time.advance(1));
+  check(result(w.read(bursts.grains.state)).member(0), "burst-only facade");
+  result(w.dispose());
+}
 
 function scene(ms: number) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: ms });
@@ -295,6 +310,55 @@ for (const kind of ["ending", "at"] as const) {
       result(w.read(output)) === 251,
       "start deadline runs in the next interval",
     );
+  }
+  result(w.dispose());
+}
+
+// An exact continuation preserves the kind and position of an end wake.
+// A restored owner can also cancel its pending wake before the interval.
+{
+  const scope = Symbol(),
+    version = "end wake";
+  const exact = { guarantee: "exact", version } as const;
+  const w = createTimedWorld(scope, { unit: "simulation ms", value: 10 });
+  const output = result(w.install({ id: Symbol(), initial: 0 }));
+  const rule: Evolution<number, undefined, readonly [number]> = {
+    initial: 0,
+    continuation: "exact",
+    initialNeeds: [{ kind: "ending", tick: tick(50), cause: "end" }],
+    evolve(_prior, _input, interval) {
+      return { next: 1, output: [interval.end.value], needs: [] };
+    },
+  };
+  const [owner] = result(
+    w.edit((d) => [d.evolve([output], rule, [], [], () => undefined)] as const),
+  );
+  result(w.time.advance(20));
+  const saved = result(w.checkpoint(exact));
+  for (const cancel of [false, true]) {
+    const fork = result(
+      restore(saved, scope, version, (d, pair) => {
+        const value = pair(output, d.install({ id: Symbol(), initial: 0 }));
+        const work = pair(
+          owner,
+          d.evolve([value], rule, [], [], () => undefined),
+        );
+        return [value, work] as const;
+      }),
+    );
+    const [value, work] = fork.bindings;
+    check(
+      result(fork.world.inspect()).scheduled[0]?.kind === "end wake",
+      "restore the end wake",
+    );
+    if (cancel) result(fork.world.withdraw(work));
+    result(fork.world.time.advance(30));
+    check(
+      result(fork.world.read(value)) === (cancel ? 0 : 50),
+      "restored wake or cancellation",
+    );
+    check(!fork.world.time.wake, "the restored wake is consumed once");
+    result(fork.world.dispose());
   }
   result(w.dispose());
 }

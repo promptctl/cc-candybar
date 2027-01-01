@@ -181,15 +181,12 @@ export function steadyStream<W extends symbol>(
   });
   if (!installed.accepted) return installed;
   let bindings: Segment<W> = installed.result;
-  let stopped = false;
   return {
     ...installed,
     result: Object.freeze({
       setRate(rate: Quantity<"1/s">) {
-        if (stopped)
-          return world.edit((d) => {
-            d.withdraw(bindings[0]);
-          });
+        const live = world.read(bindings[0]);
+        if (!live.accepted) return live;
         const updated = world.edit((d) => {
           const speed = rateValue(rate);
           const [phase] = bindings;
@@ -217,11 +214,9 @@ export function steadyStream<W extends symbol>(
         return { ...updated, result: undefined };
       },
       stop() {
-        const result = world.edit((d) => {
+        return world.edit((d) => {
           for (const binding of bindings) d.withdraw(binding);
         });
-        if (result.accepted) stopped = true;
-        return result;
       },
     }),
   };
