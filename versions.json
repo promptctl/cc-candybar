@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "172b1f89b7e53d6e382041396de675562e1342d7",
-      "timestamp": "2027-01-01T14:34:49.036Z",
-      "commits": [
-        {
-          "sha": "172b1f89b7e53d6e382041396de675562e1342d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T07:30:35-07:00",
-          "message": "fix(shatter): present live WebKit animations at display cadence (#1470)\n\n* fix(webkit): accept startup after the initial panel frame\n\n* test(shatter): log Metal surface and frame clock admission\n\n* fix(webkit): keep prepared Shatter through initial occlusion\n\n* fix(shatter): start motion after Metal presents the prepared pose\n\n* fix(shatter): present queued frames before WebKit handoff\n\n* fix(shatter): recover when Metal cannot present a frame"
-        }
-      ]
-    },
-    {
       "version": "pr-1469",
       "ref": "refs/pull/1469/merge",
-      "sha": "ebf6ba95dafa85f35c426f446db2864601f59794",
-      "timestamp": "2027-01-01T14:24:22.110Z",
+      "sha": "86ba3874e430b3f61e2e702cf7e33c198b27f7ce",
+      "timestamp": "2027-01-01T14:36:27.581Z",
       "commits": [
         {
-          "sha": "ebf6ba95dafa85f35c426f446db2864601f59794",
+          "sha": "86ba3874e430b3f61e2e702cf7e33c198b27f7ce",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T14:18:39Z",
-          "message": "Merge 2ef92096be12d44ff9ee9cef638d9960e1276d42 into f5f65cb259dfc1455fdf61a98e63f35f28c67315\n"
+          "timestamp": "2027-01-01T14:31:30Z",
+          "message": "Merge 3a9c8447dbc2282912495cd0bac6f09a07aa7264 into 172b1f89b7e53d6e382041396de675562e1342d7\n"
+        },
+        {
+          "sha": "3a9c8447dbc2282912495cd0bac6f09a07aa7264",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:31:27-07:00",
+          "message": "Merge branch 'main' into codex/qwen-browser-agent"
         },
         {
           "sha": "2ef92096be12d44ff9ee9cef638d9960e1276d42",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T06:51:18-07:00",
           "message": "feat(qwen): port mini-swe-agent to a live, editable browser workspace\n\nGive each Qwen starter a conversational DefaultAgent with a swappable model, browser environment and context manager. Let actions edit the whole tab and their own harness, await a user gesture or a new document, and export project files and trajectories.\n\nLit candybar-browser-motion-5qef.bco\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "172b1f89b7e53d6e382041396de675562e1342d7",
+      "timestamp": "2027-01-01T14:34:49.036Z",
+      "commits": [
+        {
+          "sha": "172b1f89b7e53d6e382041396de675562e1342d7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:30:35-07:00",
+          "message": "fix(shatter): present live WebKit animations at display cadence (#1470)\n\n* fix(webkit): accept startup after the initial panel frame\n\n* test(shatter): log Metal surface and frame clock admission\n\n* fix(webkit): keep prepared Shatter through initial occlusion\n\n* fix(shatter): start motion after Metal presents the prepared pose\n\n* fix(shatter): present queued frames before WebKit handoff\n\n* fix(shatter): recover when Metal cannot present a frame"
         }
       ]
     },
