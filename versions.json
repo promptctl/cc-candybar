@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "46e1d1abecf363276f63593ffd1340c690a27b03",
-      "timestamp": "2027-01-01T03:19:29.451Z",
-      "commits": [
-        {
-          "sha": "46e1d1abecf363276f63593ffd1340c690a27b03",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T03:15:38Z",
-          "message": "chore(release): set `package.json` to 1.451.0\n\n## [1.451.0](https://github.com/promptctl/cc-candybar/compare/v1.450.2...v1.451.0) (2027-01-01)\n\n### Features\n\n* **motion:** replace live plates and retain their pins ([#1455](https://github.com/promptctl/cc-candybar/issues/1455)) ([501fcfb](https://github.com/promptctl/cc-candybar/commit/501fcfb5e9b9f0f414bb6740cc33091da9aea620))\n\n### Bug Fixes\n\n* **colors:** resolve semantic text from placement palettes ([1b21379](https://github.com/promptctl/cc-candybar/commit/1b2137919490fe1d6377e333396c5ecb832175b5))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1451",
       "ref": "refs/pull/1451/merge",
-      "sha": "1f75ea018eeb418d64adcd9b08842eb18af28e0b",
-      "timestamp": "2027-01-01T03:07:42.423Z",
+      "sha": "aa418d696fd49eae5cac9407d7aa39c6099a396d",
+      "timestamp": "2027-01-01T03:22:04.487Z",
       "commits": [
         {
-          "sha": "1f75ea018eeb418d64adcd9b08842eb18af28e0b",
+          "sha": "aa418d696fd49eae5cac9407d7aa39c6099a396d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:04:03Z",
-          "message": "Merge cdfee2bd00f68a5acb3029d62c73c973adaf7be9 into 1b2137919490fe1d6377e333396c5ecb832175b5\n"
+          "timestamp": "2027-01-01T03:16:19Z",
+          "message": "Merge bbec9bdd2ce96d4a41e1a40aae4e9b02f031ac02 into 46e1d1abecf363276f63593ffd1340c690a27b03\n"
+        },
+        {
+          "sha": "bbec9bdd2ce96d4a41e1a40aae4e9b02f031ac02",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T20:16:07-07:00",
+          "message": "Merge commit '46e1d1abecf363276f63593ffd1340c690a27b03' into motion/signal-retained-ink\n"
+        },
+        {
+          "sha": "d4f1fed2e7109227c83d5b671869c87be53275e3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T20:10:18-07:00",
+          "message": "Merge commit '501fcfb5e9b9f0f414bb6740cc33091da9aea620' into motion/signal-retained-ink\n"
         },
         {
           "sha": "cdfee2bd00f68a5acb3029d62c73c973adaf7be9",
@@ -350,6 +349,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:40:19-07:00",
           "message": "fix(motion-v2): refuse pending action edits before publishing effects\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "46e1d1abecf363276f63593ffd1340c690a27b03",
+      "timestamp": "2027-01-01T03:19:29.451Z",
+      "commits": [
+        {
+          "sha": "46e1d1abecf363276f63593ffd1340c690a27b03",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T03:15:38Z",
+          "message": "chore(release): set `package.json` to 1.451.0\n\n## [1.451.0](https://github.com/promptctl/cc-candybar/compare/v1.450.2...v1.451.0) (2027-01-01)\n\n### Features\n\n* **motion:** replace live plates and retain their pins ([#1455](https://github.com/promptctl/cc-candybar/issues/1455)) ([501fcfb](https://github.com/promptctl/cc-candybar/commit/501fcfb5e9b9f0f414bb6740cc33091da9aea620))\n\n### Bug Fixes\n\n* **colors:** resolve semantic text from placement palettes ([1b21379](https://github.com/promptctl/cc-candybar/commit/1b2137919490fe1d6377e333396c5ecb832175b5))\n"
         }
       ]
     },
