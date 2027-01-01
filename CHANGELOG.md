@@ -1,3 +1,9 @@
+## [1.460.0](https://github.com/promptctl/cc-candybar/compare/v1.459.0...v1.460.0) (2027-01-01)
+
+### Features
+
+* **motion:** resolve swept disc contacts and support ([#1474](https://github.com/promptctl/cc-candybar/issues/1474)) ([539bc6c](https://github.com/promptctl/cc-candybar/commit/539bc6c958c2c8505151a1056b2358e7ccfc7fb3))
+
 ## [1.459.0](https://github.com/promptctl/cc-candybar/compare/v1.458.0...v1.459.0) (2027-01-01)
 
 ### Features
