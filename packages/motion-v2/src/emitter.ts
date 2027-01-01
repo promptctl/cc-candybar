@@ -45,14 +45,26 @@ export interface Emitter<W extends symbol, P extends symbol> {
   readonly emit: (
     at: Point<"world">,
     count: number,
-    velocity?: Velocity | Spray<"world">,
+    velocity?: Velocity,
+  ) => Outcome<Lifetime<W> | undefined>;
+}
+
+export interface ShapedEmitter<
+  W extends symbol,
+  P extends symbol,
+> extends Emitter<W, P> {
+  /** Queue a burst with an authored distribution of world directions. */
+  readonly spray: (
+    at: Point<"world">,
+    count: number,
+    pattern: Spray<"world">,
   ) => Outcome<Lifetime<W> | undefined>;
 }
 
 export interface StreamingEmitter<
   W extends symbol,
   P extends symbol,
-> extends Emitter<W, P> {
+> extends ShapedEmitter<W, P> {
   /** Start an independent stream on the simulation clock. */
   readonly stream: (
     at: Point<"world">,
@@ -71,15 +83,15 @@ export function emitter<W extends symbol, P extends symbol>(
 
 export function emitter<W extends symbol>(
   world: World<W>,
-): Outcome<Emitter<W, symbol>>;
+): Outcome<ShapedEmitter<W, symbol>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
-): Outcome<Emitter<W, P>>;
+): Outcome<ShapedEmitter<W, P>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains?: FlightPopulation<W, P>,
-): Outcome<Emitter<W, P> | Emitter<W, symbol>> {
+): Outcome<ShapedEmitter<W, P> | ShapedEmitter<W, symbol>> {
   if (arguments.length === 1) {
     const installed = world.edit((d) =>
       flight(
@@ -148,41 +160,43 @@ function bindEmitter<W extends symbol, P extends symbol>(
   state: State<W, P>,
   launches: Receiving<W, Launch>,
   bursts: Receiving<W, GrainBurst>,
-): Emitter<W, P> {
+): ShapedEmitter<W, P> {
+  function submit(
+    makeBurst: () => GrainBurst,
+  ): Outcome<Lifetime<W> | undefined> {
+    const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
+      const burst = makeBurst();
+      if (!burst.count) return [];
+      // [LAW:no-ambient-temporal-coupling] The contribution owns the pending
+      // request. Withdrawal before an accepted solve cancels the whole burst.
+      return [
+        d.contribute(
+          bursts,
+          { source: "Grain burst", decide: () => "finish" },
+          (value: GrainBurst) => value,
+          ["flight"],
+          { flight: accepted(state, () => true) },
+          () => burst,
+          captureBurst,
+        ),
+      ];
+    });
+    return installed.accepted
+      ? { ...installed, result: installed.result[0] }
+      : installed;
+  }
   return Object.freeze({
     grains: Object.freeze({ state, launches }),
     stream(at: Point<"world">, rate: Quantity<"1/s">, spray?: Spray<"world">) {
       return steadyStream(world, bursts, at, rate, spray);
     },
-    emit(
-      at: Point<"world">,
-      count: number,
-      launch?: Velocity | Spray<"world">,
-    ) {
-      const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
-        const burst = captureBurst(
-          launch && "aim" in launch
-            ? { kind: "burst", at, count, spray: worldSpray(launch) }
-            : { kind: "burst", at, count, velocity: launch },
-        );
-        if (!burst.count) return [];
-        // [LAW:no-ambient-temporal-coupling] The contribution owns the pending
-        // request. Withdrawal before an accepted solve cancels the whole burst.
-        return [
-          d.contribute(
-            bursts,
-            { source: "Grain burst", decide: () => "finish" },
-            (value: GrainBurst) => value,
-            ["flight"],
-            { flight: accepted(state, () => true) },
-            () => burst,
-            captureBurst,
-          ),
-        ];
-      });
-      return installed.accepted
-        ? { ...installed, result: installed.result[0] }
-        : installed;
+    emit(at: Point<"world">, count: number, velocity?: Velocity) {
+      return submit(() => captureBurst({ kind: "burst", at, count, velocity }));
+    },
+    spray(at: Point<"world">, count: number, pattern: Spray<"world">) {
+      return submit(() =>
+        captureBurst({ kind: "burst", at, count, spray: worldSpray(pattern) }),
+      );
     },
   });
 }

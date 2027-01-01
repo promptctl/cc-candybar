@@ -771,7 +771,8 @@ Zero returns `undefined` and adds no work. Counts must be nonnegative whole
 safe integers. The default launches form a 60° fan about world +Y at 2 m/s;
 the new flight uses acceleration (0, −10) m/s². A single grain travels along
 +Y. Give `emit` a world `Velocity` to launch all grains with that velocity.
-For an adjustable fan, give `emit` a `Spray<"world">` with `aim: "world"`,
+For an adjustable fan, call `spray(at, count, pattern)` with a `Spray<"world">`
+with `aim: "world"`,
 `speed` in m/s, a `direction` bearing and `halfAngle` in radians from 0 to π.
 The first and last requested grains lie at the two limits; a single grain
 points along the bearing. A zero half angle gives parallel travel. Instead of

@@ -5,10 +5,12 @@ import {
   emitter,
   flight,
   type Bearing,
+  type Emitter,
   type Flight,
   type GrainRows,
   type Point,
   type Spray,
+  type Velocity,
 } from "@promptctl/candymotion";
 import { addressed } from "./grain-rows.js";
 import { result } from "./result.js";
@@ -84,7 +86,7 @@ for (const reverse of [false, true]) {
       ),
     ),
   );
-  result(sparks.emit(point(3, 4), 3, fan));
+  result(sparks.spray(point(3, 4), 3, fan));
   let refused = false;
   const guard = result(
     w.connect(
@@ -123,7 +125,7 @@ for (const reverse of [false, true]) {
     const p = born.get(born.member(number)!)!;
     close([p.x, p.y], [3, 4]);
   }
-  result(sparks.emit(point(5, 6), 3, fan));
+  result(sparks.spray(point(5, 6), 3, fan));
   result(w.time.advance(1));
   const flying = result(w.read(cloud));
   const first = flying.get(flying.member(0)!)!;
@@ -181,25 +183,26 @@ for (const reverse of [false, true]) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
   const sparks = result(emitter(w));
   const parallel = { ...fan, halfAngle: { unit: "rad", value: 0 } } as const;
-  result(sparks.emit(point(0, 0), 3, parallel));
+  result(sparks.spray(point(0, 0), 3, parallel));
   check(
-    !sparks.emit(point(0, 0), 1, { ...fan, direction: [0, 0] }).accepted,
+    !sparks.spray(point(0, 0), 1, { ...fan, direction: [0, 0] } as const)
+      .accepted,
     "reject zero bearing",
   );
   check(
-    !sparks.emit(point(0, 0), 1, {
+    !sparks.spray(point(0, 0), 1, {
       ...fan,
       halfAngle: { unit: "rad", value: -1 },
-    }).accepted,
+    } as const).accepted,
     "reject angle",
   );
   check(
-    !sparks.emit(point(0, 0), 1, { ...fan, speed: { unit: "m/s", value: -1 } })
+    !sparks.spray(point(0, 0), 1, { ...fan, speed: { unit: "m/s", value: -1 } })
       .accepted,
     "reject speed",
   );
   check(
-    !sparks.emit(point(0, 0), 1, { aim: "world", speed, directions: [] })
+    !sparks.spray(point(0, 0), 1, { aim: "world", speed, directions: [] })
       .accepted,
     "reject empty sequence",
   );
@@ -207,25 +210,75 @@ for (const reverse of [false, true]) {
     aim: "world",
     speed,
     directions: [[1, 0]],
-    get direction(): never {
-      throw Error("read the ambiguous fan");
-    },
+    direction: [0, 1],
     halfAngle: { unit: "rad", value: -2 },
   } as unknown as Spray<"world">;
   check(
-    !sparks.emit(point(0, 0), 1, ambiguous).accepted,
+    !sparks.spray(point(0, 0), 1, ambiguous).accepted,
     "reject two distributions in a burst",
   );
   check(
     !sparks.stream(point(0, 0), rate(10), ambiguous).accepted,
     "reject two distributions in a stream",
   );
+  const twoLaunches = {
+    ...fan,
+    frame: "world",
+    xPerSecond: 1,
+    yPerSecond: 0,
+  } as const;
+  const old: Emitter<symbol, symbol> = {
+    grains: sparks.grains,
+    emit: (at, count, velocity?: Velocity) => sparks.emit(at, count, velocity),
+  };
+  result(old.emit(point(1, 2), 1, twoLaunches));
+  const extraMetadata = {
+    ...twoLaunches,
+    get aim(): never {
+      throw Error("legacy velocity must not inspect spray metadata");
+    },
+  };
+  result(old.emit(point(1, 2), 1, extraMetadata));
+  result(sparks.spray(point(0, 0), 1, { ...fan, directions: undefined }));
+  result(
+    sparks.spray(point(0, 0), 1, {
+      aim: "world",
+      speed,
+      directions: [[0, 1]],
+      direction: undefined,
+      halfAngle: undefined,
+    }),
+  );
   if (false) {
     // @ts-expect-error A fixed source cannot aim in a body's local frame.
-    sparks.emit(point(0, 0), 1, { ...fan, aim: "local" });
+    sparks.spray(point(0, 0), 1, { ...fan, aim: "local" });
   }
   result(w.time.advance(1));
   const frame = result(w.read(sparks.grains.state));
   for (const number of [0, 1, 2]) close(velocity(frame, number), [2, 0]);
+  for (const number of [3, 4]) close(velocity(frame, number), [1, 0]);
+  close(velocity(frame, 5), [2, 0]);
+  close(velocity(frame, 6), [0, 2]);
+  result(w.dispose());
+}
+
+// Rotating a unit vector can round a component above 1. Scaling that rounded
+// value by the largest finite speed must still produce finite launch data.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
+  const sparks = result(emitter(w));
+  const angle = (3 * Math.PI) / 2000;
+  result(
+    sparks.spray(point(0, 0), 2, {
+      aim: "world",
+      speed: { unit: "m/s", value: Number.MAX_VALUE },
+      direction: [Math.cos(angle), Math.sin(angle)],
+      halfAngle: { unit: "rad", value: angle },
+    }),
+  );
+  result(w.time.advance(1));
+  const frame = result(w.read(sparks.grains.state));
+  for (const n of [0, 1])
+    check(velocity(frame, n).every(Number.isFinite), "finite scaled fan");
   result(w.dispose());
 }

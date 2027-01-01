@@ -44,11 +44,10 @@ export function captureSpray<A extends SprayAim>(
   const metresPerSecond = inUnit("m/s", speed);
   if (metresPerSecond < 0)
     throw RangeError("expected a nonnegative spray speed");
-  if ("directions" in spray) {
-    if ("direction" in spray || "halfAngle" in spray)
+  const { directions, direction, halfAngle } = spray;
+  if (directions !== undefined) {
+    if (direction !== undefined || halfAngle !== undefined)
       throw RangeError("expected one spray distribution");
-    const directions = spray.directions;
-    if (directions === undefined) throw RangeError("expected spray directions");
     const length = directions.length;
     if (!Number.isSafeInteger(length) || length < 1)
       throw RangeError("expected at least one spray direction");
@@ -61,7 +60,6 @@ export function captureSpray<A extends SprayAim>(
       directions: Object.freeze(rows),
     });
   }
-  const { direction, halfAngle } = spray;
   const angle = inUnit("rad", halfAngle!);
   if (angle < 0 || angle > Math.PI)
     throw RangeError("expected a spray half angle from 0 to π");
@@ -85,7 +83,7 @@ export function sprayVector(
   spray: CapturedSpray,
   ordinal: number,
   count: number,
-): Bearing {
+): readonly [xPerSecond: number, yPerSecond: number] {
   let x: number, y: number;
   if (spray.kind === "sequence") {
     [x, y] = spray.directions[ordinal % spray.directions.length]!;
@@ -95,8 +93,9 @@ export function sprayVector(
     const cos = Math.cos(angle),
       sin = Math.sin(angle);
     const [u, v] = spray.direction;
-    x = u * cos - v * sin;
-    y = u * sin + v * cos;
+    // A rotation can round a component above one. Normalize before scaling
+    // so even the largest finite authored speed remains finite.
+    [x, y] = unitBearing([u * cos - v * sin, u * sin + v * cos]);
   }
   return [x * spray.speed, y * spray.speed];
 }
