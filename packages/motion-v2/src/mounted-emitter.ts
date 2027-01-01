@@ -42,11 +42,12 @@ export interface MountedEmitter<W extends symbol, S extends symbol> {
 }
 
 function place<S extends symbol>(
-  pose: MountPose<S>,
+  sample: Pose<BodyId<S>>,
   at: Mark<S>,
   pattern: CapturedSpray,
   count: number,
 ): GrainBurst {
+  const pose = mountPose(sample, at.frame.local);
   // The original local mark retains the offset even at distant world coordinates.
   return {
     kind: "burst",
@@ -60,11 +61,9 @@ function place<S extends symbol>(
 // [LAW:parse-dont-validate] Admit only the motion used by a launch. A
 // provider may return a different value on every property access.
 function mountPose<S extends symbol>(
-  frame: Pick<Frame<S>, "get">,
+  pose: Pose<BodyId<S>>,
   body: BodyId<S>,
-): MountPose<S> | undefined {
-  const pose = frame.get(body);
-  if (pose === undefined) return undefined;
+): MountPose<S> {
   const { id, x, y, angle, vx, vy, spin, mass } = pose;
   if (id !== body || ![x, y, angle, vx, vy, spin].every(Number.isFinite))
     throw RangeError("expected a finite pose on this body");
@@ -77,13 +76,21 @@ function mountPose<S extends symbol>(
   return { id, x, y, angle, vx, vy, spin, mass: centre && { centre } };
 }
 
+function readMount<S extends symbol>(
+  frame: Pick<Frame<S>, "get">,
+  body: BodyId<S>,
+) {
+  const pose = frame.get(body);
+  return pose === undefined ? undefined : mountPose(pose, body);
+}
+
 // Long lived callbacks own captured values, outside the caller's activation.
 function mountSource<W extends symbol, S extends symbol>(
-  pose: InputAt<W, MountPose<S> | undefined, "current">,
+  pose: InputAt<W, Pose<BodyId<S>> | undefined, "current">,
   alive: InputAt<W, boolean, "current">,
   mark: Mark<S>,
   pattern: CapturedSpray,
-): StreamMount<W, MountPose<S> | undefined> {
+): StreamMount<W, Pose<BodyId<S>> | undefined> {
   return {
     pose,
     alive,
@@ -95,7 +102,7 @@ function mountSource<W extends symbol, S extends symbol>(
 function pendingBurst<W extends symbol, S extends symbol>(
   d: TimedEdit<W>,
   bursts: Receiving<W, GrainBurst>,
-  pose: InputAt<W, MountPose<S> | undefined, "current">,
+  pose: InputAt<W, Pose<BodyId<S>> | undefined, "current">,
   mark: Mark<S>,
   pattern: CapturedSpray,
   count: number,
@@ -136,7 +143,7 @@ function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
   const reading = world.read(assembly);
   if (!reading.accepted) return reading;
   const bursts = flightBursts(launches);
-  const present = mountPose(reading.result, body);
+  const present = readMount(reading.result, body);
   // A provider can edit or dispose the world while resolving the pose.
   const live = world.inspect();
   if (!live.accepted) return live;
@@ -169,7 +176,7 @@ function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
   // current pose; the separate alive input owns stream retirement.
   const pose = current(
     assembly,
-    (frame) => mountPose(frame, body),
+    (frame) => frame.get(body),
     () => true,
   );
   const alive = current(assembly, (frame) => !!frame.get(body));
@@ -178,7 +185,7 @@ function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
       const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
         d[useReading](assembly);
         const live = world.read(assembly);
-        const solved = live.accepted && mountPose(live.result, body);
+        const solved = live.accepted && readMount(live.result, body);
         if (!solved) throw RangeError("expected a live mount");
         const { mark, pattern } = capture(at, spray);
         if (!Number.isSafeInteger(count) || count < 0)
@@ -191,14 +198,14 @@ function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
         : installed;
     },
     sprayStream(at, rate, spray) {
-      return mountedStream<W, MountPose<S> | undefined>(
+      return mountedStream<W, Pose<BodyId<S>> | undefined>(
         world,
         bursts,
         rate,
         (d) => {
           d[useReading](assembly);
           const live = world.read(assembly);
-          if (!live.accepted || !mountPose(live.result, body))
+          if (!live.accepted || !readMount(live.result, body))
             throw RangeError("expected a live mount");
           const { mark, pattern } = capture(at, spray);
           return mountSource<W, S>(pose, alive, mark, pattern);

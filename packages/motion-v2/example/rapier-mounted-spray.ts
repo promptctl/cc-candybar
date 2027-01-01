@@ -2,6 +2,7 @@ import {
   accepted,
   ballistic,
   createTimedWorld,
+  current,
   emitter,
   flight,
   worldPoint,
@@ -140,6 +141,75 @@ for (const hz of [0, 0.1]) {
   result(w.set(config, frame(2, true)));
   result(w.time.advance(1));
   check(w.time.wake?.tick.value === due, "pose copy changed wake");
+  result(stream.stop());
+  result(w.dispose());
+}
+
+// Comparing current inputs can sample the provider repeatedly. Only an
+// actual launch may inspect the motion fields of the returned pose.
+for (const hz of [0, 0.1, 25]) {
+  const { w, state, id, pose } = setup([rotating], 10);
+  let angles = 0,
+    spins = 0;
+  function frame(p: Pose<BodyId> | undefined) {
+    const sample = p && {
+      ...p,
+      get angle() {
+        angles++;
+        return p.angle;
+      },
+      get spin() {
+        spins++;
+        return p.spin;
+      },
+    };
+    return { get: (body: symbol) => (body === id ? sample : undefined) };
+  }
+  const initial = frame(pose());
+  const view = result(
+    w.install({ id: Symbol("counted pose"), initial }, (v) => v),
+  );
+  result(
+    w.edit((d) => {
+      d.derive(
+        whole(view, Object.is),
+        (p: Pose<BodyId> | undefined) => frame(p),
+        [0],
+        [current(state, (f) => f.get(id), Object.is)],
+        (v) => v,
+      );
+    }),
+  );
+  const sparks = result(
+    emitter(
+      w,
+      result(
+        w.edit((d) =>
+          flight(
+            d,
+            Symbol("counted spray"),
+            ballistic({ frame: "world", x: zero, y: zero }),
+          ),
+        ),
+      ),
+    ),
+  );
+  const nozzle = result(mountedEmitter(w, sparks.grains, view, id));
+  const stream = result(
+    nozzle.sprayStream({ frame: { local: id }, x: 0, y: 0 }, rate(hz), local),
+  );
+  result(w.time.advance(1));
+  angles = spins = 0;
+  result(w.time.advance(100));
+  const births = hz === 25 ? 25 : 0;
+  check(
+    angles === births && spins === births,
+    `pose reads at ${hz}/s: ${angles},${spins}`,
+  );
+  check(
+    !!result(w.read(sparks.grains.state)).member(births - 1) === !!births,
+    "counted births",
+  );
   result(stream.stop());
   result(w.dispose());
 }
