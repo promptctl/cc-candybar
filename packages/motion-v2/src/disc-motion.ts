@@ -256,16 +256,8 @@ function touching(
     y = b.y - a.y;
   const distance = finite(Math.hypot(x, y));
   const tolerance = Math.max(roundoff(a, b, diameter), witnessed ?? 0);
-  if (
-    distance < diameter &&
-    !(witnessed !== undefined && diameter - distance <= tolerance)
-  )
-    throw RangeError("overlapping discs");
-  if (
-    distance > diameter &&
-    !(witnessed !== undefined && distance - diameter <= tolerance)
-  )
-    return undefined;
+  if (diameter - distance > tolerance) throw RangeError("overlapping discs");
+  if (distance - diameter > tolerance) return undefined;
   if (!distance) throw RangeError("coincident discs");
   return { a, b, nx: x / distance, ny: y / distance } satisfies Contact;
 }
@@ -332,13 +324,15 @@ function roots(p: readonly number[], end: number): number[] {
   }
   return [...found].sort((a, b) => a - b);
 }
-function polynomial(a: DiscBody, b: DiscBody, diameter: number) {
-  const x = b.x - a.x,
-    y = b.y - a.y;
-  const u = b.vx - a.vx,
-    v = b.vy - a.vy;
-  const h = (b.ax - a.ax) / 2,
-    k = (b.ay - a.ay) / 2;
+function polynomial(
+  x: number,
+  y: number,
+  u: number,
+  v: number,
+  h: number,
+  k: number,
+  diameter: number,
+) {
   return [
     finite(dot(x, y, x, y) - diameter * diameter),
     finite(2 * dot(x, y, u, v)),
@@ -356,22 +350,50 @@ function encounter(
 ) {
   const contact = touching(a, b, diameter, known);
   if (contact && closingSpeed(contact)) return 0;
-  const p = polynomial(a, b, diameter);
-  const x = b.x - a.x,
-    y = b.y - a.y;
-  const u = b.vx - a.vx,
-    v = b.vy - a.vy;
-  const h = (b.ax - a.ax) / 2,
+  const x = contact ? contact.nx * diameter : b.x - a.x,
+    y = contact ? contact.ny * diameter : b.y - a.y;
+  let u = b.vx - a.vx,
+    v = b.vy - a.vy,
+    h = (b.ax - a.ax) / 2,
     k = (b.ay - a.ay) / 2;
+  if (contact) {
+    // A witnessed contact starts on the boundary. Remove roundoff from
+    // equal velocities and supported accelerations before predicting a root.
+    if (Math.hypot(u, v) <= speedTolerance(contact)) u = v = 0;
+    const accelerationScale = Math.max(
+      Math.hypot(a.ax, a.ay),
+      Math.hypot(b.ax, b.ay),
+      Number.MIN_VALUE,
+    );
+    if (Math.hypot(h, k) <= 32 * Number.EPSILON * accelerationScale) h = k = 0;
+  }
+  const p = polynomial(x, y, u, v, h, k, diameter);
+  if (contact) {
+    p[0] = 0;
+    if (Math.abs(normal(contact, velocityVector)) <= speedTolerance(contact))
+      p[1] = 0;
+    const aScale = Math.max(Math.hypot(a.ax, a.ay), Math.hypot(b.ax, b.ay));
+    const q2Scale = dot(u, v, u, v) + diameter * aScale;
+    if (Math.abs(p[2]!) <= 64 * Number.EPSILON * q2Scale) p[2] = 0;
+    const q3Scale = Math.hypot(u, v) * aScale;
+    if (Math.abs(p[3]!) <= 64 * Number.EPSILON * q3Scale) p[3] = 0;
+  }
+  const gap = (at: number) => {
+    let value = p[4]!;
+    for (let i = 3; i >= 0; i--) value = finite(value * at + p[i]!);
+    return value;
+  };
   const distance = (at: number) =>
     Math.hypot(x + at * (u + at * h), y + at * (v + at * k));
   const slope = (at: number) =>
-    dot(
-      x + at * (u + at * h),
-      y + at * (v + at * k),
-      u + 2 * at * h,
-      v + 2 * at * k,
-    );
+    contact
+      ? (((4 * p[4]! * at + 3 * p[3]!) * at + 2 * p[2]!) * at + p[1]!) / 2
+      : dot(
+          x + at * (u + at * h),
+          y + at * (v + at * k),
+          u + 2 * at * h,
+          v + 2 * at * k,
+        );
   const critical = roots(
     p.slice(1).map((n, i) => n * (i + 1)),
     t,
@@ -384,21 +406,28 @@ function encounter(
     // A repeated root at the minimum is a graze. Inspect the geometry
     // there instead of interpreting a rounded polynomial sign as entry.
     const round = 8 * Number.EPSILON * diameter;
-    if (endDistance >= diameter - round) {
+    if (
+      contact ? gap(hi) >= -round * diameter : endDistance >= diameter - round
+    ) {
       if (
         hi === t &&
-        Math.abs(endDistance - diameter) <= round &&
+        (contact
+          ? Math.abs(gap(hi)) <= round * diameter
+          : Math.abs(endDistance - diameter) <= round) &&
         slope(hi) < -round * Math.max(Math.hypot(u, v), Math.hypot(h, k) * t)
       )
         return hi;
       continue;
     }
-    if (slope(hi) >= 0 && distance(lo) < diameter - round)
+    if (
+      slope(hi) >= 0 &&
+      (contact ? gap(lo) < -round * diameter : distance(lo) < diameter - round)
+    )
       throw RangeError("unresolved disc entry");
     for (;;) {
       const mid = lo + (hi - lo) / 2;
       if (mid === lo || mid === hi) break;
-      if (distance(mid) > diameter) lo = mid;
+      if (contact ? gap(mid) > 0 : distance(mid) > diameter) lo = mid;
       else hi = mid;
     }
     return hi;
@@ -437,8 +466,6 @@ function touchingSet(
     0,
     padded,
     (a, b) => {
-      const distance = Math.hypot(b.x - a.x, b.y - a.y);
-      if (distance > diameter && known.get(a, b) === undefined) return;
       const c = touching(a, b, diameter, known.get(a, b));
       if (c) result.push(c);
     },
@@ -549,6 +576,8 @@ function support(
         Math.max(
           Math.hypot(c.a.ax, c.a.ay),
           Math.hypot(c.b.ax, c.b.ay),
+          Math.hypot(a.x, a.y),
+          Math.hypot(b.x, b.y),
           Math.hypot(ax, ay),
         ),
       Number.MIN_VALUE,
@@ -563,6 +592,8 @@ function support(
         Math.max(
           Math.hypot(c.a.ax, c.a.ay),
           Math.hypot(c.b.ax, c.b.ay),
+          Math.hypot(a.x, a.y),
+          Math.hypot(b.x, b.y),
           Math.hypot(ax, ay),
           Number.MIN_VALUE,
         );

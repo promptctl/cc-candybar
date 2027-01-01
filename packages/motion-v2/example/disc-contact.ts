@@ -138,6 +138,98 @@ function impulses(
     .map((t) => t.amount as DiscImpulse);
 }
 for (const paired of [false, true]) {
+  // A long supported chain must transmit load through the middle grain in
+  // either direction, then coast without paying the old drive again.
+  for (const reverse of [false, true]) {
+    const s = setup(paired, 500, 0.125, 0);
+    const ports = paired
+      ? reverse
+        ? [s.b, s.a, s.b]
+        : [s.a, s.b, s.a]
+      : [s.a, s.a, s.a];
+    const numbers = paired ? [1, 1, 2] : reverse ? [3, 2, 1] : [1, 2, 3];
+    const batches = new Map<(typeof s.a)[0], Launch[]>();
+    for (let i = 0; i < 3; i++) {
+      const state = ports[i]![0];
+      const grains = batches.get(state) ?? [];
+      grains.push(launch(numbers[i]!, i * 0.25));
+      batches.set(state, grains);
+    }
+    result(
+      s.w.edit((d) => {
+        for (const [state, grains] of batches)
+          d.set(state, { kind: "emit", grains });
+      }),
+    );
+    const driven = reverse ? 2 : 0;
+    const id = result(s.w.read(ports[driven]![0])).member(numbers[driven]!)!;
+    result(
+      s.w.edit((d) => {
+        d.submit(
+          ports[driven]![2],
+          "drive",
+          {
+            id,
+            value: acceleration(reverse ? -3 : 3, 0),
+          },
+          captureGrainAcceleration,
+        );
+      }),
+    );
+    const report = s.w.time.advance(1);
+    result(report);
+    const support = impulses(report, "support")
+      .map((p) => Math.hypot(p.x, p.y))
+      .sort((a, b) => a - b);
+    check(support.length === 2, "two chain reactions");
+    near(support[0], 0.5, "small chain reaction");
+    near(support[1], 1, "large chain reaction");
+    const sign = reverse ? -1 : 1;
+    for (let i = 0; i < 3; i++)
+      particle(
+        result(s.w.read(ports[i]![0])),
+        numbers[i]!,
+        i * 0.25 + sign * 0.125,
+        0,
+        sign * 0.5,
+        0,
+      );
+    const coast = s.w.time.advance(1);
+    result(coast);
+    check(
+      !impulses(coast, "support").length && !impulses(coast, "impact").length,
+      "free coast",
+    );
+    for (let i = 0; i < 3; i++)
+      particle(
+        result(s.w.read(ports[i]![0])),
+        numbers[i]!,
+        i * 0.25 + sign * 0.375,
+        0,
+        sign * 0.5,
+        0,
+      );
+    result(s.w.dispose());
+  }
+  // Equal motion can round a legal separation inward at a later boundary.
+  for (const x of [0.35, 1000.15]) {
+    const s = setup(paired, 100, 0.1, 0);
+    add(
+      s,
+      launch(s.an, x, 0, 2),
+      launch(s.bn, x + 0.2 + (x > 1 ? 2e-13 : 0), 0, 2),
+    );
+    for (let i = 0; i < 3; i++) {
+      const report = s.w.time.advance(1);
+      result(report);
+      check(!impulses(report, "impact").length, "coasting has no impact");
+      if (paired) {
+        result(setDiscContact(s.w, s.a, s.b, undefined));
+        result(setDiscContact(s.w, s.a, s.b, s.options));
+      }
+    }
+    result(s.w.dispose());
+  }
   // Encounter time, not a start impulse, determines the remaining displacement.
   for (const [e, ax, bx, av, bv] of [
     [1, 0.3, 0.6, 0, 4],
@@ -363,6 +455,42 @@ for (const reverse of [false, true]) {
   const b = result(s.w.read(s.b[0])).member(1)!;
   result(s.w.set(s.b[0], { kind: "retire", id: b }));
   result(setDiscContact(s.w, s.a, s.b, s.options));
+  result(s.w.dispose());
+}
+{
+  const w = createTimedWorld(Symbol(), ms(100));
+  const flight = result(
+    w.edit((d) => interactingFlight(d, Symbol(), law, { mass: kg(1) })),
+  );
+  const wrong = [flight[0], flight[2]] as unknown as readonly [
+    (typeof flight)[0],
+    (typeof flight)[1],
+  ];
+  check(
+    !discs(w, wrong, contact(0.1, 0)).accepted,
+    "acceleration port cannot install contact",
+  );
+  result(discs(w, flight, contact(0.1, 0)));
+  result(w.dispose());
+}
+{
+  const s = setup(true, 100, 0.1, 0);
+  const wrong = [s.a[0], s.a[2]] as unknown as typeof s.a;
+  check(
+    !setDiscContact(s.w, wrong, s.b, undefined).accepted,
+    "acceleration port cannot change contact",
+  );
+  add(s, launch(s.an, 0, 0, 200), launch(s.bn, 0.5));
+  const hit = s.w.time.advance(1);
+  result(hit);
+  check(impulses(hit, "impact").length === 1, "policy remains active");
+  result(setDiscContact(s.w, s.a, s.b, undefined));
+  result(setDiscContact(s.w, s.a, s.b, s.options));
+  const coast = s.w.time.advance(1);
+  result(coast);
+  check(!impulses(coast, "impact").length, "reactivated contact coasts");
+  particle(result(s.w.read(s.a[0])), s.an, 20.15, 0, 100, 0);
+  particle(result(s.w.read(s.b[0])), s.bn, 20.35, 0, 100, 0);
   result(s.w.dispose());
 }
 // Scheduled sites occupied at the end are unserved, without accumulated debt.

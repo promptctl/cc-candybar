@@ -717,23 +717,30 @@ const discLaunch = [
   Symbol.for("@promptctl/candymotion/disc-launch-1"),
 ] as const;
 
+function launchSide<W extends symbol>(launches: Receiving<W, Launch>) {
+  const route = inputRoute(launches);
+  if (route?.kind !== "external") return undefined;
+  if (route.purpose === flightLaunch) return "local" as const;
+  if (route.purpose === discLaunch[0]) return 0 as const;
+  if (route.purpose === discLaunch[1]) return 1 as const;
+  return undefined;
+}
+
 // [LAW:one-source-of-truth] A burst view addresses the same inbox as the
 // numbered launches. No second flight or allocation policy is installed.
 export function flightBursts<W extends symbol>(
   launches: Receiving<W, Launch>,
   source: GrainSource,
 ) {
-  const route = inputRoute(launches);
-  if (route?.kind !== "external") return undefined;
-  const side = discLaunch.findIndex((purpose) => purpose === route.purpose);
-  if (route.purpose !== flightLaunch && side < 0) return undefined;
+  const side = launchSide(launches);
+  if (side === undefined) return undefined;
   return relatedInput(launches, (burst: GrainBurst) => {
     const input: FlightInput<symbol> = {
       kind: "burst",
       burst: captureBurst(burst),
       source,
     };
-    return side < 0 ? input : { side, input };
+    return side === "local" ? input : { side, input };
   });
 }
 // The extra command is issued only through the bound flight. Its ordinary
@@ -1142,9 +1149,14 @@ export function discs<W extends symbol, P extends symbol>(
 ) {
   const owner = Symbol("disc contact");
   const [state, launches] = flight;
+  function useLaunches(d: Pick<TimedEdit<W>, typeof useReceiver>) {
+    if (launchSide(launches) === undefined)
+      throw RangeError("expected a flight launch port");
+    d[useReceiver](state, launches);
+  }
   function change(action: "install" | "stop", policy?: ContactPolicy) {
     return world.edit((d) => {
-      d[useReceiver](state, launches);
+      useLaunches(d);
       d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
         kind: "contact",
         owner,
@@ -1154,7 +1166,7 @@ export function discs<W extends symbol, P extends symbol>(
     });
   }
   const installed = world.edit((d) => {
-    d[useReceiver](state, launches);
+    useLaunches(d);
     d.set(state as unknown as Reference<W, Flight<P>, FlightEdit<P>>, {
       kind: "contact",
       owner,
@@ -1606,6 +1618,8 @@ export function setDiscContact<
   if (!reading.accepted) return reading;
   const current = reading.result[flightContact];
   return world.edit((draft) => {
+    if (launchSide(left[1]) === undefined || launchSide(right[1]) === undefined)
+      throw RangeError("expected flight launch ports");
     draft[useReceiver](left[0], left[1]);
     draft[useReceiver](right[0], right[1]);
     if (!current?.coupled) throw RangeError("expected coupled disc contact");
