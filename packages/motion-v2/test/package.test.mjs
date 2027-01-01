@@ -589,8 +589,8 @@ function withdrawnPeer() {
   const a=make(),b=make(),c=make();
   for(const [f,number] of [[a,0],[b,1],[c,2]])take(w.set(f[0],{kind:"emit",grains:[{
     number,at:{frame:"world",x:number*.75,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
-  take(w.edit(d=>interact(d,a,b,cohesion())));
-  const bc=take(w.edit(d=>interact(d,b,c,cohesion())));
+  take(w.edit(d=>[interact(d,a,b,cohesion())]));
+  const [bc]=take(w.edit(d=>[interact(d,b,c,cohesion())]));
   take(w.time.advance(1));
   take(w.withdraw(bc));
   const old=new WeakRef(take(w.read(c[0])));
