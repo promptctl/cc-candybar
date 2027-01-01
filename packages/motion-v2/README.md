@@ -1013,6 +1013,9 @@ Use `draft.transferEach` with the same arguments when one operation
 produces an iterable of amounts for the two owners. Each amount has its
 own decision, capture and transfer record. A repeat requests another
 evaluation of the operation. Empty output requests no further work.
+If any amount returns `"finish"`, the sender withdraws after the whole batch
+is accepted, even if another amount requested `"repeat"`. A `"wait"` amount
+is omitted from that batch.
 An exception partway through refuses the whole interval. In
 `example/exchange-batch.ts` a dispenser reuses a row for separate
 cyan and yellow doses. Ordinary `transfer` sends one premixed tuple.
