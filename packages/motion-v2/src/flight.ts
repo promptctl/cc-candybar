@@ -1396,6 +1396,7 @@ function installDiscFlights<
         const seconds = interval.step.value / 1000;
         let resolved: Inputs["resolved"];
         let cross: DiscImpulse[] = [];
+        const sideOf = new Map<GrainId, 0 | 1>();
         if (contact.policy) {
           const bodies = [
             ...bodiesFor(
@@ -1417,9 +1418,9 @@ function installDiscFlights<
             bodies,
             ...moveDiscs(bodies, seconds, contact.policy, contact.witnesses),
           };
-          const sides = new Map(bodies.map((body) => [body.id, body.side]));
+          for (const body of bodies) sideOf.set(body.id, body.side);
           cross = resolved.payments.filter(
-            (p) => sides.get(p.from) !== sides.get(p.to),
+            (p) => sideOf.get(p.from) !== sideOf.get(p.to),
           );
         }
         let an = integrate(
@@ -1485,10 +1486,7 @@ function installDiscFlights<
             undefined,
             { bursts: additions.b.bursts, interval },
           );
-        pairedNeeds(an.frame, bn.frame);
-        const sideOf = new Map(
-          resolved?.bodies.map((body) => [body.id, body.side]),
-        );
+        const needs = pairedNeeds(an.frame, bn.frame);
         const exchanges = cross.map((payment) =>
           sideOf.get(payment.from) === 0
             ? exchange(
@@ -1509,7 +1507,7 @@ function installDiscFlights<
         return {
           next: prior,
           output: [a.store.stage(an), b.store.stage(bn)] as const,
-          needs: [...flightNeeds(an.frame), ...flightNeeds(bn.frame)],
+          needs,
           exchanges,
         };
       },
