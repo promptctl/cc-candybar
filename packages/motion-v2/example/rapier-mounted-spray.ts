@@ -1,9 +1,11 @@
 import {
+  accepted,
   ballistic,
   createTimedWorld,
   emitter,
   flight,
   worldPoint,
+  whole,
   type Flight,
   type Point,
   type Spray,
@@ -73,6 +75,144 @@ const rotating = {
   shape: { kind: "box", halfWidth: 0.5, halfHeight: 0.5 },
   motion: { kind: "dynamic", density: 1, vx: 2, spin: 4 },
 } as const;
+
+// A fresh copy of a pose is not a reason to run a stream sender. The next
+// pulse still reads the latest pose, and the live identity controls retirement.
+for (const hz of [0, 0.1]) {
+  const fixed = { ...rotating, motion: { kind: "fixed" } } as const;
+  const { w, id, pose } = setup([fixed], 10);
+  const initial = pose();
+  const frame = (label: number, copy: boolean) =>
+    Object.freeze({
+      label,
+      get: (body: symbol) =>
+        body === id
+          ? copy
+            ? Object.freeze({ ...initial })
+            : initial
+          : undefined,
+    });
+  const [config, state] = result(
+    w.edit((d) => {
+      const config = d.install(
+        { id: Symbol("pose input"), initial: frame(0, false) },
+        (v) => v,
+      );
+      const state = d.install(
+        { id: Symbol("pose view"), initial: frame(0, false) },
+        (v) => v,
+      );
+      d.derive(
+        whole(state, Object.is),
+        (v: ReturnType<typeof frame>) => v,
+        [0],
+        [accepted(config, (v) => v, Object.is)],
+        (v) => v,
+      );
+      return [config, state] as const;
+    }),
+  );
+  const sparks = result(
+    emitter(
+      w,
+      result(
+        w.edit((d) =>
+          flight(
+            d,
+            Symbol("pose view"),
+            ballistic({ frame: "world", x: zero, y: zero }),
+          ),
+        ),
+      ),
+    ),
+  );
+  const beforeBinding = w.revision;
+  const nozzle = result(mountedEmitter(w, sparks.grains, state, id));
+  check(w.revision === beforeBinding, "binding published an edit");
+  const stream = result(
+    nozzle.sprayStream({ frame: { local: id }, x: 0.5, y: 0 }, rate(hz), local),
+  );
+  result(w.time.advance(1));
+  const due = w.time.wake?.tick.value;
+  result(w.set(config, frame(1, false)));
+  result(w.time.advance(1));
+  check(w.time.wake?.tick.value === due, "unrelated label changed wake");
+  result(w.set(config, frame(2, true)));
+  result(w.time.advance(1));
+  check(w.time.wake?.tick.value === due, "pose copy changed wake");
+  result(stream.stop());
+  result(w.dispose());
+}
+
+// Binding is read only and provider failures cannot escape or succeed against
+// a world changed by the provider itself.
+for (const mode of ["throw", "change", "dispose"] as const) {
+  const fixed = { ...rotating, motion: { kind: "fixed" } } as const;
+  const { w, id, pose } = setup([fixed], 10);
+  const original = pose(),
+    error = Error("frame unavailable");
+  const counter = result(w.install({ id: Symbol("counter"), initial: 0 }));
+  const state = result(
+    w.install(
+      {
+        id: Symbol("fallible pose"),
+        initial: {
+          get(body: symbol) {
+            if (mode === "throw") throw error;
+            if (mode === "change") result(w.set(counter, 1));
+            if (mode === "dispose") result(w.dispose());
+            return body === id ? original : undefined;
+          },
+        },
+      },
+      (v) => v,
+    ),
+  );
+  const sparks = result(
+    emitter(
+      w,
+      result(
+        w.edit((d) =>
+          flight(
+            d,
+            Symbol("fallible"),
+            ballistic({ frame: "world", x: zero, y: zero }),
+          ),
+        ),
+      ),
+    ),
+  );
+  const revision = w.revision;
+  const outcome = mountedEmitter(w, sparks.grains, state, id);
+  check(!outcome.accepted, `accepted ${mode} provider`);
+  if (mode === "throw") {
+    check(
+      outcome.cause === "provider refused" &&
+        outcome.error === error &&
+        w.revision === revision,
+      "lost provider error",
+    );
+    const bad = {
+      get state(): typeof sparks.grains.state {
+        throw error;
+      },
+      launches: sparks.grains.launches,
+    };
+    const refused = mountedEmitter(w, bad, state, id);
+    check(
+      !refused.accepted &&
+        refused.cause === "provider refused" &&
+        refused.error === error,
+      "lost pair error",
+    );
+  } else if (mode === "change") {
+    check(
+      outcome.cause === "provider refused" && w.revision === revision + 1,
+      "stale provider",
+    );
+  } else check(outcome.cause === "disposed world", "disposed provider");
+  if (mode !== "dispose") result(w.dispose());
+}
 
 // The simpler boxes provider supplies poses without assembly capabilities.
 {

@@ -86,12 +86,7 @@ function pendingBurst<W extends symbol, S extends symbol>(
   );
 }
 
-/** Bind launches to one live body identity in the same world as the flight. */
-export function mountedEmitter<
-  W extends symbol,
-  P extends symbol,
-  S extends symbol,
->(
+function bindMounted<W extends symbol, P extends symbol, S extends symbol>(
   world: World<W>,
   grains: Emitter<NoInfer<W>, P>["grains"],
   assembly: Reading<NoInfer<W>, Pick<Frame<S>, "get">>,
@@ -115,7 +110,19 @@ export function mountedEmitter<
   const reading = world.read(assembly);
   if (!reading.accepted) return reading;
   const bursts = flightBursts(launches);
-  if (!bursts || !reading.result.get(body))
+  const present = reading.result.get(body);
+  // A provider can edit or dispose the world while resolving the pose.
+  const live = world.inspect();
+  if (!live.accepted) return live;
+  if (live.revision !== reading.revision)
+    return {
+      accepted: false,
+      cause: "provider refused",
+      target: assembly,
+      error: Error("mount changed during binding"),
+      revision: live.revision,
+    };
+  if (!bursts || !present)
     return {
       accepted: false,
       cause: "provider refused",
@@ -132,7 +139,13 @@ export function mountedEmitter<
     const pattern = captureSpray(spray);
     return { mark, pattern };
   }
-  const pose = current(assembly, (frame) => frame.get(body), Object.is);
+  // Pose changes alone do not schedule a launch. A due pulse reads the
+  // current pose; the separate alive input owns stream retirement.
+  const pose = current(
+    assembly,
+    (frame) => frame.get(body),
+    () => true,
+  );
   const alive = current(assembly, (frame) => !!frame.get(body));
   const mount = Object.freeze<MountedEmitter<W, S>>({
     spray(at, count, spray) {
@@ -168,4 +181,30 @@ export function mountedEmitter<
     },
   });
   return { ...reading, result: mount };
+}
+
+/** Bind launches to one live body identity in the same world as the flight. */
+export function mountedEmitter<
+  W extends symbol,
+  P extends symbol,
+  S extends symbol,
+>(
+  world: World<W>,
+  grains: Emitter<NoInfer<W>, P>["grains"],
+  assembly: Reading<NoInfer<W>, Pick<Frame<S>, "get">>,
+  body: BodyId<NoInfer<S>>,
+): Outcome<MountedEmitter<W, S>> {
+  try {
+    return bindMounted(world, grains, assembly, body);
+  } catch (error) {
+    const inspection = world.inspect();
+    if (!inspection.accepted) return inspection;
+    return {
+      accepted: false,
+      cause: "provider refused",
+      target: assembly,
+      error,
+      revision: inspection.revision,
+    };
+  }
 }
