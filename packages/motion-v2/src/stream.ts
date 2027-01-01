@@ -1,6 +1,12 @@
-import type { Lifetime, Local, Reference, Receiving } from "./access.js";
+import type {
+  Lifetime,
+  Local,
+  Location,
+  Reference,
+  Receiving,
+} from "./access.js";
 import { skipContribution } from "./contribution.js";
-import { useReading, type TimedEdit } from "./declaration.js";
+import { useReading, useTime, type TimedEdit } from "./declaration.js";
 import {
   inUnit,
   type Point,
@@ -19,7 +25,7 @@ import { captureWorldPoint } from "./physical-point.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
-  "edit" | "read" | "time"
+  "edit" | "read"
 >;
 type Segment<W extends symbol> = readonly [
   Reference<W, Phase>,
@@ -77,6 +83,8 @@ function nextNeed(phase: Phase, step: Step) {
     phase.credit.units * 10n ** BigInt(places - phase.credit.places);
   const per = increment.units * 10n ** BigInt(places - increment.places);
   const steps = (one - credit + per - 1n) / per;
+  if ((credit + steps * per) / one > BigInt(Number.MAX_SAFE_INTEGER))
+    throw RangeError("unrepresentable birth count");
   const due = BigInt(phase.tick) + steps;
   if (due > BigInt(Number.MAX_SAFE_INTEGER))
     throw RangeError("unrepresentable emission deadline");
@@ -96,7 +104,7 @@ function phaseAt(
 }
 
 function segment<W extends symbol>(
-  d: Pick<TimedEdit<W>, "admit" | "evolve" | "contribute">,
+  d: Pick<TimedEdit<W>, "admit" | "evolve" | "contributeOnChange">,
   bursts: Receiving<W, GrainBurst>,
   at: Point<"world">,
   step: Step,
@@ -142,9 +150,9 @@ function segment<W extends symbol>(
     [],
     () => undefined,
   );
-  const sender = d.contribute(
+  const sender = d.contributeOnChange(
     bursts,
-    { source: "Steady grain stream", initial: "change", decide: () => "once" },
+    { source: "Steady grain stream", decide: () => "once" },
     (burst: GrainBurst) => burst,
     ["pulse"],
     {
@@ -161,63 +169,143 @@ function segment<W extends symbol>(
   return [phase, evolution, sender];
 }
 
+interface Live<W extends symbol> {
+  readonly kind: "live";
+  readonly world: World<W>;
+  readonly bursts: Receiving<W, GrainBurst>;
+  readonly at: Point<"world">;
+  readonly anchor: Reference<W, undefined>;
+  bindings: Segment<W>;
+}
+interface Connection<W extends symbol> {
+  readonly token: object;
+  state:
+    | { readonly kind: "opening" }
+    | Live<W>
+    | { readonly kind: "closed"; readonly revision: number };
+}
+const nothing = () => undefined;
+
+// The anchor survives rate changes and is retired on stop or world disposal.
+// Controls retain only the connection, which releases the world when closed.
+function anchorLocation<W extends symbol>(
+  connection: Connection<W>,
+): Location<undefined> {
+  return {
+    read: nothing,
+    retain: () => nothing,
+    prepare: () => ({ read: nothing, publish: nothing }),
+    retire(revision) {
+      connection.state = {
+        kind: "closed",
+        revision: revision ?? 0,
+      };
+      return undefined;
+    },
+  };
+}
+function inactive<W extends symbol>(connection: Connection<W>) {
+  return {
+    accepted: false as const,
+    cause: "inactive reference" as const,
+    target: connection.token,
+    revision:
+      connection.state.kind === "closed" ? connection.state.revision : 0,
+  };
+}
+function controls<W extends symbol>(connection: Connection<W>): GrainStream {
+  return Object.freeze({
+    setRate(rate: Quantity<"1/s">): Outcome<undefined> {
+      const current = connection.state;
+      if (current.kind !== "live") return inactive(connection);
+      let speed: number;
+      try {
+        speed = rateValue(rate);
+      } catch (error) {
+        return current.world.edit(() => {
+          throw error;
+        });
+      }
+      // Reading an authored rate may itself have changed or stopped the stream.
+      const live = connection.state;
+      if (live.kind !== "live") return inactive(connection);
+      const reading = live.world.read(live.bindings[0]);
+      if (!reading.accepted) return reading;
+      if (reading.result.rate === speed)
+        return {
+          accepted: true,
+          revision: reading.revision,
+          result: undefined,
+        };
+      const updated = live.world.edit((d) => {
+        const [phase] = live.bindings;
+        d[useReading](phase);
+        const prior = live.world.read(phase);
+        if (!prior.accepted) throw Error("inactive stream");
+        const { tick, step } = d[useTime]();
+        const { count, credit } = settle(prior.result, tick.value, step);
+        if (count) throw Error("unsettled grain birth");
+        for (const binding of live.bindings) d.withdraw(binding);
+        return segment(
+          d,
+          live.bursts,
+          live.at,
+          step,
+          phaseAt(tick.value, speed, credit),
+        );
+      });
+      if (!updated.accepted) return updated;
+      if (connection.state === live) {
+        live.bindings = updated.result;
+      }
+      return { ...updated, result: undefined };
+    },
+    stop(): Outcome<undefined> {
+      const live = connection.state;
+      if (live.kind !== "live") return inactive(connection);
+      const stopped = live.world.edit((d) => {
+        d.withdraw(live.anchor);
+        for (const binding of live.bindings) d.withdraw(binding);
+      });
+      if (stopped.accepted)
+        connection.state = { kind: "closed", revision: stopped.revision };
+      return stopped;
+    },
+  });
+}
+
 export function steadyStream<W extends symbol>(
   world: World<W>,
   bursts: Receiving<W, GrainBurst>,
   at: Point<"world">,
   rate: Quantity<"1/s">,
 ): Outcome<GrainStream> {
-  let position: Point<"world">;
+  const connection: Connection<W> = {
+    token: Object.freeze({}),
+    state: { kind: "opening" },
+  };
+  let position!: Point<"world">;
   const installed = world.edit((d) => {
     position = captureWorldPoint(at);
     const speed = rateValue(rate);
-    return segment(
-      d,
-      bursts,
-      position,
-      world.time.step,
-      phaseAt(world.time.tick.value, speed),
-    );
+    const { tick, step } = d[useTime]();
+    const anchor = d.admit<undefined>(() => anchorLocation(connection));
+    return [
+      anchor,
+      ...segment(d, bursts, position, step, phaseAt(tick.value, speed)),
+    ] as const;
   });
   if (!installed.accepted) return installed;
-  let bindings: Segment<W> = installed.result;
-  return {
-    ...installed,
-    result: Object.freeze({
-      setRate(rate: Quantity<"1/s">) {
-        const live = world.read(bindings[0]);
-        if (!live.accepted) return live;
-        const updated = world.edit((d) => {
-          const speed = rateValue(rate);
-          const [phase] = bindings;
-          d[useReading](phase);
-          const reading = world.read(phase);
-          if (!reading.accepted) throw Error("inactive stream");
-          const now = world.time.tick.value;
-          const { count, credit } = settle(
-            reading.result,
-            now,
-            world.time.step,
-          );
-          if (count) throw Error("unsettled grain birth");
-          for (const binding of bindings) d.withdraw(binding);
-          return segment(
-            d,
-            bursts,
-            position,
-            world.time.step,
-            phaseAt(now, speed, credit),
-          );
-        });
-        if (!updated.accepted) return updated;
-        bindings = updated.result;
-        return { ...updated, result: undefined };
-      },
-      stop() {
-        return world.edit((d) => {
-          for (const binding of bindings) d.withdraw(binding);
-        });
-      },
-    }),
-  };
+  const [anchor, ...bindings] = installed.result;
+  // A response may have disposed the world immediately after publication.
+  if (connection.state.kind === "opening")
+    connection.state = {
+      kind: "live",
+      world,
+      bursts,
+      at: position,
+      anchor,
+      bindings,
+    };
+  return { ...installed, result: controls(connection) };
 }

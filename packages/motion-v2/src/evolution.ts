@@ -227,7 +227,7 @@ export function history<S, I, O, U = never>(
   let prior: S;
   if (!restoring) prior = get(rule, "initial");
   const capture = get(rule, "capture") ?? scalar<S>;
-  const initialNeeds = get(rule, "initialNeeds");
+  const initialNeeds = restoring ? undefined : get(rule, "initialNeeds");
   function exact() {
     if (get(rule, "continuation") !== "exact")
       throw new Unsupported(owner, "evolution has no exact continuation");

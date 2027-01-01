@@ -22,13 +22,6 @@ type World<W extends symbol> = Pick<
 >;
 type TimedWorld<W extends symbol> = World<W> &
   Pick<ReturnType<typeof createTimedWorld<W>>, "time">;
-type AvailableWorld<W extends symbol> = World<W> & Partial<TimedWorld<W>>;
-
-function timed<W extends symbol>(
-  world: AvailableWorld<W>,
-): world is TimedWorld<W> {
-  return world.time !== undefined;
-}
 type State<W extends symbol, P extends symbol> = Reference<
   W,
   Flight<P>,
@@ -82,7 +75,7 @@ export function emitter<W extends symbol, P extends symbol>(
   grains: FlightPopulation<NoInfer<W>, P>,
 ): Outcome<Emitter<W, P>>;
 export function emitter<W extends symbol, P extends symbol>(
-  world: AvailableWorld<W>,
+  world: World<W>,
   grains?: FlightPopulation<W, P>,
 ): Outcome<Emitter<W, P> | Emitter<W, symbol>> {
   if (arguments.length === 1) {
@@ -149,18 +142,16 @@ export function emitter<W extends symbol, P extends symbol>(
 }
 
 function bindEmitter<W extends symbol, P extends symbol>(
-  world: AvailableWorld<W>,
+  world: World<W>,
   state: State<W, P>,
   launches: Receiving<W, Launch>,
   bursts: Receiving<W, GrainBurst>,
 ): Emitter<W, P> {
   return Object.freeze({
     grains: Object.freeze({ state, launches }),
-    ...(timed(world) && {
-      stream(at: Point<"world">, rate: Quantity<"1/s">) {
-        return steadyStream(world, bursts, at, rate);
-      },
-    }),
+    stream(at: Point<"world">, rate: Quantity<"1/s">) {
+      return steadyStream(world, bursts, at, rate);
+    },
     emit(at: Point<"world">, count: number, velocity?: Velocity) {
       const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
         const burst = captureBurst({ kind: "burst", at, count, velocity });

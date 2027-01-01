@@ -109,7 +109,9 @@ export function prepareNeeds<W extends symbol, D>(
       if (
         previous === undefined ||
         activation < previous ||
-        (activation === previous && need.kind === "at")
+        (activation === previous &&
+          need.kind === "at" &&
+          first?.kind === "ending")
       )
         first = need;
     }

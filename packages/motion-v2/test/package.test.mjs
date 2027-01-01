@@ -382,7 +382,7 @@ try { b.step(); } finally { b.free(); }
 assert.deepEqual(count(), [2, 2]);
 
 // Neither live allocation should retain the draft or its source descriptions.
-const {createTimedWorld}=await import("@promptctl/candymotion");
+const {createTimedWorld,emitter}=await import("@promptctl/candymotion");
 const world=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
 function location(n) {return {read:()=>n, retire(){}, prepare(){throw Error()}}}
 function assemble(){
@@ -400,6 +400,32 @@ global.gc();
 assert.deepEqual(inputs.map(ref=>ref.deref()), [undefined,undefined]);
 assert.ok(world.time.advance(1).accepted);
 assert.ok(world.dispose().accepted);
+
+// A retained stream control must release its world and authored inputs after
+// disposal or stop, including after replacing the stream's rate.
+function streamRefs(keep, stop) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+  const scene={view:{},at:{frame:"world",x:1,y:2}};
+  const rate={unit:"1/s",value:2,owner:scene};
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const sparks=take(emitter(w));
+  const stream=take(sparks.stream(scene.at,rate));
+  take(stream.setRate({unit:"1/s",value:3,owner:scene}));
+  if(stop)take(stream.stop());
+  take(w.dispose());
+  return {
+    refs:[w,scene,scene.at,scene.view,rate].map(value=>new WeakRef(value)),
+    retained:keep==="stream"?stream:keep==="method"?stream.setRate:sparks.grains.state,
+  };
+}
+const streams=[streamRefs("stream",false),streamRefs("method",false),
+  streamRefs("stream",true),streamRefs("method",true),streamRefs("state",false)];
+await new Promise(setImmediate);
+global.gc();
+for (const {refs,retained} of streams) {
+  assert.ok(retained);
+  assert.deepEqual(refs.map(ref=>ref.deref()),[undefined,undefined,undefined,undefined,undefined]);
+}
 `,
   });
   // The extension and the owning world have different JS constructors.

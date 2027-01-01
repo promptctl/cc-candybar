@@ -434,7 +434,7 @@ function open<W extends symbol, Timed extends boolean = false>(
           );
         observers.dispose();
         graph.dispose();
-        members.dispose();
+        members.dispose(at);
         return undefined;
       }),
     );

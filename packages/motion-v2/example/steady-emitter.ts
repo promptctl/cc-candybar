@@ -31,11 +31,50 @@ const law = ballistic({ frame: "world", x: zero, y: zero });
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
   const facade = { edit: w.edit, read: w.read, inspect: w.inspect };
   const bursts: Emitter<symbol, symbol> = result(emitter(facade));
-  check(!("stream" in bursts), "a burst-only facade has no clock");
   result(bursts.emit(at(1, 2), 1));
   result(w.time.advance(1));
   check(result(w.read(bursts.grains.state)).member(0), "burst-only facade");
   result(w.dispose());
+}
+
+// A facade's unrelated clock getter must not be read to bind a burst or
+// start a stream. The edit supplies the owning world's clock.
+for (const hazard of ["throw", "dispose"] as const) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const facade = {
+    edit: w.edit,
+    read: w.read,
+    inspect: w.inspect,
+    get time() {
+      if (hazard === "throw") throw Error("not the owning clock");
+      result(w.dispose());
+      return w.time;
+    },
+  };
+  const sparks = result(emitter(facade));
+  result(sparks.emit(at(1, 2), 1));
+  result(sparks.stream(at(3, 4), rate(2)));
+  result(w.time.advance(50));
+  check(result(w.read(sparks.grains.state)).member(1), "use the owning clock");
+  result(w.dispose());
+}
+
+// A detached control reports the revision that retired its anchor, even
+// after unrelated publications or a rate change.
+for (const changed of [false, true]) {
+  const { w, sparks } = scene(100);
+  const stream = result(sparks.stream(at(1, 2), rate(10)));
+  if (changed) result(stream.setRate(rate(20)));
+  result(w.time.advance(4));
+  result(w.install({ id: Symbol(), initial: 1 }));
+  const disposed = w.dispose();
+  check(disposed.accepted, "dispose the world");
+  for (const attempt of [stream.stop(), stream.setRate(rate(5))]) {
+    check(
+      !attempt.accepted && attempt.revision === disposed.revision,
+      "report the world retirement revision",
+    );
+  }
 }
 
 function scene(ms: number) {
@@ -107,6 +146,105 @@ for (const [speed, expected] of [
     String(totals) === expected,
     `separate pulses at ${speed}/s: ${totals}`,
   );
+  result(w.dispose());
+}
+
+// Existing supplies may carry unrelated data, including a getter. Only
+// contributeOnChange opts into waiting for the first change.
+for (const initial of [8, "change", "throw"] as const) {
+  const { w, installed, sparks } = scene(100);
+  const input = result(w.install({ id: Symbol(), initial: 8 }));
+  const supply = {
+    source: "ordinary",
+    decide: () => "once" as const,
+    get initial() {
+      if (initial === "throw") throw Error("unrelated getter");
+      return initial;
+    },
+  };
+  result(
+    w.edit((d) => {
+      d.contribute(
+        installed[1],
+        supply,
+        (n: number) => ({
+          number: n,
+          at: at(n, 0),
+          velocity: { frame: "world" as const, xPerSecond: 0, yPerSecond: 0 },
+        }),
+        ["n"],
+        { n: accepted(input) },
+        (n) => n,
+        captureLaunch,
+      );
+    }),
+  );
+  result(w.time.advance(1));
+  check(
+    result(w.read(sparks.grains.state)).member(8),
+    "ordinary supply runs on installation",
+  );
+  result(w.set(input, 9));
+  result(w.time.advance(1));
+  check(
+    result(w.read(sparks.grains.state)).member(9),
+    "ordinary supply follows input",
+  );
+  result(w.dispose());
+}
+
+// Equal rates keep the existing senders and their order, even after a veto.
+for (const veto of [false, true]) {
+  const { w, sparks } = scene(100);
+  const a = result(sparks.stream(at(1, 0), rate(10)));
+  result(sparks.stream(at(2, 0), rate(10)));
+  const guard = veto
+    ? result(
+        w.connect([{ role: "flight", accepts: (f: Flight) => !f.member(0) }], {
+          flight: sparks.grains.state,
+        }),
+      )
+    : undefined;
+  if (guard)
+    check(!w.time.elapse(host(100)).accepted, "veto the first interval");
+  const revision = w.revision;
+  result(a.setRate(rate(10)));
+  check(w.revision === revision, "equal rate is a no-op");
+  if (guard) {
+    result(w.withdraw(guard));
+    result(w.time.elapse(host(0)));
+  } else result(w.time.advance(1));
+  const frame = result(w.read(sparks.grains.state));
+  check(
+    frame.get(frame.member(0)!)?.x === 1 &&
+      frame.get(frame.member(1)!)?.x === 2,
+    "preserve stream order",
+  );
+  result(w.dispose());
+}
+
+// Reject a segment whose first count or deadline cannot be represented.
+{
+  const { w, sparks, count } = scene(10);
+  const stream = result(sparks.stream(at(0, 0), rate(2)));
+  result(w.time.elapse(host(377)));
+  const revision = w.revision;
+  for (const invalid of [Number.MAX_VALUE, 1e-24, -1]) {
+    check(
+      !stream.setRate(rate(invalid)).accepted,
+      "refuse unrepresentable edit",
+    );
+    check(
+      !sparks.stream(at(0, 0), rate(invalid)).accepted,
+      "refuse unrepresentable start",
+    );
+  }
+  check(
+    w.revision === revision && w.time.wake?.tick.value === 50,
+    "failed edits preserve the old segment",
+  );
+  result(w.time.elapse(host(123)));
+  check(count() === 1, "the old segment still delivers");
   result(w.dispose());
 }
 
@@ -314,6 +452,77 @@ for (const kind of ["ending", "at"] as const) {
   result(w.dispose());
 }
 
+// Equivalent deadlines keep the first cause; a start wins an activation tie
+// with an end without changing the interval in which either can run.
+for (const [first, second, expected] of [
+  ["at", "at", "first"],
+  ["ending", "ending", "first"],
+  ["at", "ending", "first"],
+  ["ending", "at", "second"],
+] as const) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const output = result(w.install({ id: Symbol(), initial: 0 }));
+  result(
+    w.edit((d) => {
+      d.evolve(
+        [output],
+        {
+          initial: 0,
+          initialNeeds: [
+            {
+              kind: first,
+              tick: tick(first === "at" ? 49 : 50),
+              cause: "first",
+            },
+            {
+              kind: second,
+              tick: tick(second === "at" ? 49 : 50),
+              cause: "second",
+            },
+          ],
+          evolve() {
+            return { next: 1, output: [1], needs: [] };
+          },
+        },
+        [],
+        [],
+        () => undefined,
+      );
+    }),
+  );
+  check(
+    result(w.inspect()).scheduled[0]?.cause === expected,
+    "deadline tie cause",
+  );
+  result(w.time.advance(50));
+  check(result(w.read(output)) === 1, "deadline runs once");
+  result(w.dispose());
+}
+
+// An empty flight can sleep on installation, but a direct edit before its
+// first interval must still wake motion.
+{
+  const { w, sparks } = scene(10);
+  check(!w.time.wake, "empty flight sleeps");
+  result(
+    w.set(sparks.grains.state, {
+      kind: "emit",
+      grains: [
+        {
+          number: 0,
+          at: at(0, 0),
+          velocity: { frame: "world", xPerSecond: 2, yPerSecond: 0 },
+        },
+      ],
+    }),
+  );
+  check(w.time.wake?.tick.value === 1, "direct edit wakes flight");
+  result(w.time.advance(1));
+  const frame = result(w.read(sparks.grains.state));
+  check(frame.get(frame.member(0)!)?.x === 0.02, "the resident moves");
+  result(w.dispose());
+}
+
 // An exact continuation preserves the kind and position of an end wake.
 // A restored owner can also cancel its pending wake before the interval.
 {
@@ -335,13 +544,22 @@ for (const kind of ["ending", "at"] as const) {
   );
   result(w.time.advance(20));
   const saved = result(w.checkpoint(exact));
+  const restoredRule: typeof rule = {
+    ...rule,
+    get initial(): never {
+      throw Error("replaying initial");
+    },
+    get initialNeeds(): never {
+      throw Error("replaying initialNeeds");
+    },
+  };
   for (const cancel of [false, true]) {
     const fork = result(
       restore(saved, scope, version, (d, pair) => {
         const value = pair(output, d.install({ id: Symbol(), initial: 0 }));
         const work = pair(
           owner,
-          d.evolve([value], rule, [], [], () => undefined),
+          d.evolve([value], restoredRule, [], [], () => undefined),
         );
         return [value, work] as const;
       }),

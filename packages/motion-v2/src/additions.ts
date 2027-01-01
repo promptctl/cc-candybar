@@ -288,7 +288,7 @@ export function additions<W extends symbol>(
   }
 
   function computed<Q, I, const D extends Roles, const P extends Sources<W, D>>(
-    route: { single: Port<W, Q> } | { pair: Route<W, Q> },
+    route: { single: Port<W, Q>; onChange?: true } | { pair: Route<W, Q> },
     supply: Supply<Q>,
     operation: Operation<I, Iterable<Q>>,
     roles: D,
@@ -315,15 +315,9 @@ export function additions<W extends symbol>(
         return undefined;
       }
       const select = readings<Dependency<W>, Inputs<D, P>>(inputs);
-      const initial = resources.prepare(owner.ref, () => getInitial(supply));
-      function getInitial(value: Supply<Q>) {
-        const initial = resources.get(value, "initial");
-        if (initial !== undefined && initial !== "change")
-          throw Error("invalid initial contribution demand");
-        if (initial && !inputs.length)
-          throw Error("initial contribution demand requires an input");
-        return initial;
-      }
+      const onChange = "single" in route && route.onChange;
+      if (onChange && !inputs.length)
+        throw Error("initial contribution demand requires an input");
       calculations.push({
         owner: owner.ref,
         inputs,
@@ -338,7 +332,7 @@ export function additions<W extends symbol>(
             policy,
             resources.get,
           ),
-          initial === "change"
+          onChange
             ? {
                 initialNeeds: inputs.map(({ role }) => ({
                   kind: "change" as const,
@@ -501,6 +495,25 @@ export function additions<W extends symbol>(
     contribute(to, supply, operation, roles, provider, project, ...policy) {
       return computed(
         { single: to },
+        supply,
+        single(operation),
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
+    contributeOnChange(
+      to,
+      supply,
+      operation,
+      roles,
+      provider,
+      project,
+      ...policy
+    ) {
+      return computed(
+        { single: to, onChange: true },
         supply,
         single(operation),
         roles,

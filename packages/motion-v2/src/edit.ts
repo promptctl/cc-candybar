@@ -16,6 +16,7 @@ import type { Interval } from "./description.js";
 import { additions } from "./additions.js";
 import {
   useReading,
+  useTime,
   type Edit,
   type EvolutionEdit,
   type TimedEdit,
@@ -71,7 +72,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       retiring.add(target);
     }
 
-    const draft: Edit<W> & EvolutionEdit<W> = {
+    const draft: Edit<W> &
+      EvolutionEdit<W> &
+      Pick<TimedEdit<W>, typeof useTime> = {
       ...changes.declare(
         guard,
         scope && { kind: "consequence", owner: scope.owner },
@@ -87,6 +90,11 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         }
         (inputChecks ??= []).push(check);
         return check;
+      },
+      [useTime]() {
+        guard();
+        if (!timing) throw Error("expected a timed world");
+        return { tick: timing.tick(), step: timing.step };
       },
       emitAt(tick, cause, payload) {
         return adding().emitAt(tick, cause, payload);
@@ -122,6 +130,25 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       },
       contribute(to, supply, operation, roles, provider, project, ...policy) {
         return adding().contribute(
+          to,
+          supply,
+          operation,
+          roles,
+          provider,
+          project,
+          ...policy,
+        );
+      },
+      contributeOnChange(
+        to,
+        supply,
+        operation,
+        roles,
+        provider,
+        project,
+        ...policy
+      ) {
+        return adding().contributeOnChange(
           to,
           supply,
           operation,
@@ -415,7 +442,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         }),
       );
       invalidate?.();
-      for (const target of retiring) members.retire(target);
+      for (const target of retiring) members.retire(target, revision);
       return outputs as unknown as Bindings<R>;
     },
   } as const;
