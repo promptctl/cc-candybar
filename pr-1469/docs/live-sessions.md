@@ -93,6 +93,8 @@ The [model adapter](../site/ui/qwen-model.ts) reads `<run>` blocks outside Markd
 | `window.qwen` | Call `await window.qwen.send(message)` from a page control and read the returned `submission` and `exit_status`. Use `parent.qwen` inside the preview. |
 | `window.qwen.agent` | Edit `system`, `messages`, `state`, `config`, `model`, `env`, `context`, `run`, `step`, `query` and `executeActions`. Set `output` to a function to receive a trajectory after each step. |
 
+The preview embeds project files referenced by HTML `src` and `link href` attributes. Use self-contained scripts and stylesheets or absolute URLs for imports, fetches and CSS assets. The downloaded kit serves extra files from `public/` at their original URLs. For example, `public/app.mjs` is available at `/app.mjs`, and the server keeps its own `app.mjs`.
+
 ## Inspect a reading and take it home
 
 Choose **⌖** at the right of the toolbar. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and stoplights without activating them. Press Escape to exit.

@@ -26,6 +26,21 @@ export class ConversationContext implements ContextManager {
 
 type Chat = { role: "system" | "assistant" | "user"; content: string };
 
+// [LAW:one-source-of-truth] WebLLM stops before feeding the sampled end
+// token to its cache. Put that boundary on the next role so a cached
+// continuation and a full prefill produce the same ChatML.
+const start = "<|im_start|>";
+const roleEnd = "<|im_end|>\n";
+export const chatTemplate = {
+  system_template: start + "system\n{system_message}",
+  roles: { user: roleEnd + start + "user", assistant: roleEnd + start + "assistant", tool: roleEnd + start + "tool" },
+  role_content_sep: "\n",
+  role_empty_sep: "\n",
+  seps: [""],
+  // WebLLM's role templates interpret $& and $$ inside code as replacements.
+  role_templates: {},
+};
+
 // [LAW:one-source-of-truth] WebLLM's prompt_tokens can exclude the cached
 // prefix. Count the formatted ChatML the model will see, including its header.
 export async function fitContext(
@@ -33,12 +48,15 @@ export async function fitContext(
   { system, messages, max, mode }: InferenceRequest,
 ) {
   const count = async (text: string) => (await engine.tokenize(text)).length;
-  const size = (m: Chat) => count("<|im_start|>" + m.role + "\n" + m.content + "<|im_end|>\n");
+  const size = (m: Chat) => count(start + m.role + "\n" + m.content + roleEnd);
   const instructions: Chat = { role: "system", content: system };
   const current = messages.findLastIndex((m) => m.role === "user");
   if (current < 0) throw new Error("Qwen needs a user message.");
   const request: Chat = { role: "user", content: messages[current]!.content };
-  let context = await size(instructions) + await size(request) + await count("<|im_start|>assistant\n<think>\n\n</think>\n\n");
+  let context = await size(instructions) + await size(request) + await count(start + "assistant\n<think>\n\n</think>\n\n");
+  // The system template always uses String.replace. Escape only for that
+  // final substitution, after counting the literal system text.
+  instructions.content = system.replaceAll("$", () => "$$");
   const budget = qwenContext - max;
   if (context > budget) throw new Error("This message leaves too little room for a reply. Shorten it and try again.");
 

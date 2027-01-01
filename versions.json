@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1469",
+      "ref": "refs/pull/1469/merge",
+      "sha": "c554b10028e0cc18ef311c8fe9a66e7b667ecd87",
+      "timestamp": "2027-01-01T14:14:01.290Z",
+      "commits": [
+        {
+          "sha": "c554b10028e0cc18ef311c8fe9a66e7b667ecd87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T14:08:24Z",
+          "message": "Merge 452e7644337f280199e1b6259d9268b5b89fb1e5 into ab51e64fe53d0df88e2e704e4561d1ace607a4ee\n"
+        },
+        {
+          "sha": "452e7644337f280199e1b6259d9268b5b89fb1e5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T07:07:21-07:00",
+          "message": "fix(qwen): preserve cached messages, interrupted results and saved projects\n\nKeep chat delimiters and literal JavaScript intact on warm and cold prefills. Stop pending hooks and retain completed action results across interruptions. Keep model selection tied to the active session. Resolve project paths before publishing and keep client assets apart from kit modules.\n"
+        },
+        {
+          "sha": "030e4e4fd14a03ecaf50a7bc47a2677f5cc1e35e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:51:18-07:00",
+          "message": "feat(qwen): port mini-swe-agent to a live, editable browser workspace\n\nGive each Qwen starter a conversational DefaultAgent with a swappable model, browser environment and context manager. Let actions edit the whole tab and their own harness, await a user gesture or a new document, and export project files and trajectories.\n\nLit candybar-browser-motion-5qef.bco\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1468",
       "ref": "refs/pull/1468/merge",
       "sha": "f30d9ddaab7e2232a0b052b7ac1bda80a5a7795d",
@@ -623,28 +652,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T07:06:02-07:00",
           "message": "fix(motion-v2): restore the playground canvas and measure all artwork colors (#1465)\n\n* Measure all visible color channels in Foundry captures\n\n* Document native artwork color controls\n\n* Record second Foundry capture consistency pass\n\n* Check the second cropped artwork row\n\n* fix(motion): restore the public playground canvas\n\n* Keep canvas shortcuts inactive while the playground is lost\n\n* Wait for installed browser checks to report their result\n\n* Repaint the held playground scene and check the first resumed frame"
-        }
-      ]
-    },
-    {
-      "version": "pr-1469",
-      "ref": "refs/pull/1469/merge",
-      "sha": "1f9f37c06ed3c8f6182060341da3353f94997f0f",
-      "timestamp": "2027-01-01T13:59:42.007Z",
-      "commits": [
-        {
-          "sha": "1f9f37c06ed3c8f6182060341da3353f94997f0f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:55:46-07:00",
-          "message": "Merge 030e4e4fd14a03ecaf50a7bc47a2677f5cc1e35e into c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f\n"
-        },
-        {
-          "sha": "030e4e4fd14a03ecaf50a7bc47a2677f5cc1e35e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T06:51:18-07:00",
-          "message": "feat(qwen): port mini-swe-agent to a live, editable browser workspace\n\nGive each Qwen starter a conversational DefaultAgent with a swappable model, browser environment and context manager. Let actions edit the whole tab and their own harness, await a user gesture or a new document, and export project files and trajectories.\n\nLit candybar-browser-motion-5qef.bco\n"
         }
       ]
     },

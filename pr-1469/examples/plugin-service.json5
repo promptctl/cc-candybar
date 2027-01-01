@@ -15,7 +15,7 @@
       description: "Current model context usage and remaining room",
       when: '{{ gt .context.maxTokens 0 }}',
       bg: "surface",
-      template: 'Context  {{ formatInteger .context.totalTokens }} / {{ formatInteger .context.maxTokens }} tokens ({{ .context.contextLeft }}% remaining){{ if hasKey .plugins.service.data "agent" }}\nCurrent model context: instructions, project brief, recent history, tool results and index.html.{{ end }}',
+      template: 'Context  {{ formatInteger .context.totalTokens }} / {{ formatInteger .context.maxTokens }} tokens ({{ .context.contextLeft }}% remaining){{ if hasKey .plugins.service.data "agent" }}\nThe model sees instructions, recent conversation and tool results.{{ end }}',
     },
   },
   root: { v: [

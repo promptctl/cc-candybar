@@ -4,7 +4,7 @@ import { stageOf } from "../load-stage";
 import { watchDeviceLoss } from "./device-loss";
 import { paceEnginePrefill } from "./prefill-pace";
 import type { Report } from "./qwen-model";
-import { fitContext } from "./context";
+import { chatTemplate, fitContext } from "./context";
 import type { WorkerRequest } from "./engine";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 
@@ -39,6 +39,7 @@ function loading(text: string, progress: number) {
 
 async function run(request: WorkerRequest) {
   if (!engine) {
+    const record = prebuiltAppConfig.model_list.find(entry => entry.model_id === request.model);
     const created = await CreateMLCEngine(
       request.model,
       {
@@ -47,7 +48,10 @@ async function run(request: WorkerRequest) {
         appConfig: { ...prebuiltAppConfig, cacheBackend: "opfs", opfsAccessMode: "auto" },
         initProgressCallback: ({ text, progress }) => loading(text, progress),
       },
-      { context_window_size: qwenContext },
+      {
+        context_window_size: qwenContext,
+        conv_config: { ...record?.overrides?.conv_config, ...chatTemplate },
+      },
     );
     paceEnginePrefill(created, request.model);
     engine = created;
