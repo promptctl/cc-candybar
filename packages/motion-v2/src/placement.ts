@@ -12,6 +12,7 @@ import {
 import {
   capturePhysicalPoint,
   captureWorldPoint,
+  withMaterialPoint,
   type LocalFrame,
 } from "./physical-point.js";
 
@@ -51,7 +52,14 @@ export function plateFrame<S extends symbol>(
   region: Region<S>,
   metresPerUnit: number,
 ) {
-  return materialFrame(centroid(region), metresPerUnit);
+  const frame = materialFrame(centroid(region), metresPerUnit);
+  return {
+    ...frame,
+    on<Id extends symbol>(id: Id, at: Point<S>) {
+      const mark = capturePoint(region.representation, at);
+      return withMaterialPoint(frame.on(id, mark), region, metresPerUnit, mark);
+    },
+  };
 }
 
 // A captured body origin and a length conversion suffice for a mark.

@@ -2,7 +2,8 @@ import type { CutPart } from "./cut.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { compareContours, locate } from "./region.js";
-import { Division } from "./division.js";
+import { Division, fracturePlate, type FractureLayout } from "./division.js";
+import type { Region } from "./region.js";
 import type { BodyId } from "./roster.js";
 import type { RegionId } from "./bonds.js";
 
@@ -51,6 +52,19 @@ export class Separation<S extends symbol = symbol> {
   key(id: RegionId) {
     return this.#part(id).key;
   }
+  // [LAW:one-source-of-truth] A shared boundary needs an explicit
+  // destination. Only a unique material owner can be selected automatically.
+  owner(point: Point<S>): RegionId | undefined {
+    const at = capturePoint(this.division.source.representation, point);
+    let owner: RegionId | undefined;
+    for (const { id, region } of this.division.parts) {
+      const where = locate(region, at);
+      if (where !== "boundary" && where !== "material") continue;
+      if (owner) return undefined;
+      owner = id;
+    }
+    return owner;
+  }
   destination(part: RegionId, point: Point<S>): Destination<S> {
     const { region } = this.#part(part);
     const at = capturePoint(region.representation, point);
@@ -63,6 +77,23 @@ export class Separation<S extends symbol = symbol> {
 export function onCarrier<S extends symbol>(
   carrier: BodyId,
   division: Division<S>,
+): Separation<S>;
+export function onCarrier<S extends symbol>(
+  carrier: BodyId,
+  source: Region<S>,
+  at: Point<NoInfer<S>>,
+  layout?: FractureLayout,
+): Separation<S> | undefined;
+export function onCarrier<S extends symbol>(
+  carrier: BodyId,
+  source: Division<S> | Region<S>,
+  at?: Point<NoInfer<S>>,
+  layout?: FractureLayout,
 ) {
-  return new Separation(carrier, division);
+  // [LAW:single-enforcer] Prepared patterns are always validated by
+  // Separation. Only a geometric strike can miss the material.
+  if (arguments.length === 2)
+    return new Separation(carrier, source as Division<S>);
+  const division = fracturePlate(source as Region<S>, at!, layout);
+  return division && new Separation(carrier, division);
 }

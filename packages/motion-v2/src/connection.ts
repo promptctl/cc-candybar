@@ -5,7 +5,12 @@ import type { BodyId, Roster } from "./roster.js";
 import { compare } from "./planar.js";
 import { Separation, type Destination } from "./separation.js";
 import { finite } from "./native.js";
-import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
+import {
+  capturePhysicalPoint,
+  materialPoint,
+  type LocalFrame,
+} from "./physical-point.js";
+import { sameRegion } from "./region.js";
 
 declare const admitted: unique symbol;
 export interface ConnectionIdentity<S extends symbol = symbol> {
@@ -130,18 +135,32 @@ export class Connections {
 
   // Resolve every departing end before removing any body. A pin can
   // follow two plates in the same solve. Reuse the accepted joint ID.
-  separating(splits: ReadonlyMap<BodyId, Separation>) {
+  separating(splits: ReadonlyMap<BodyId, Separation>, source: Roster) {
     function resolve(p: End<symbol>) {
       const split = splits.get(p.frame.local);
       if (!split) return () => p;
       const follow = p.follows;
-      if (follow?.split !== split)
-        throw RangeError("pin needs a surviving material point");
-      const key = split.key(follow.part);
+      // [LAW:one-source-of-truth] An explicit destination has already
+      // checked the pin's material point. Infer ownership only when needed.
+      const chosen = follow?.split === split ? follow : undefined;
+      const mark = materialPoint(p);
+      const plate = source.plate(split.carrier);
+      const at =
+        chosen?.at ??
+        (mark &&
+        plate &&
+        mark.scale === plate.metresPerUnit &&
+        sameRegion(mark.region, plate.region)
+          ? mark.at
+          : undefined);
+      if (!at) throw RangeError("pin needs a surviving material point");
+      const part = chosen?.part ?? split.owner(at);
+      if (!part) throw RangeError("pin needs a surviving material point");
+      const key = split.key(part);
       return (bodies: Roster) => {
         const id = bodies.member(key);
         if (!id) throw RangeError("missing successor");
-        return anchor(bodies.onPlate(id, follow.at));
+        return anchor(bodies.onPlate(id, at));
       };
     }
     const handles: number[] = [];
