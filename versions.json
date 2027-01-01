@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1456",
+      "ref": "refs/pull/1456/merge",
+      "sha": "ed5dd3876df3a3225b59b42b4b662f7198217ae2",
+      "timestamp": "2027-01-01T02:54:10.819Z",
+      "commits": [
+        {
+          "sha": "ed5dd3876df3a3225b59b42b4b662f7198217ae2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T02:47:05Z",
+          "message": "Merge 10ea0c46d384603a99ae966077c78b4edf3ceada into 10975f5316750ad532e909b62575a728388d6c16\n"
+        },
+        {
+          "sha": "10ea0c46d384603a99ae966077c78b4edf3ceada",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T19:46:53-07:00",
+          "message": "fix(colors): preserve palette intent in dissolves and pinned panels\n"
+        },
+        {
+          "sha": "a4f0914c38b6dfada97a2ee6ca23a3369540e1e7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:19:43-07:00",
+          "message": "Resolve semantic text colors from placement palettes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1457",
       "ref": "refs/pull/1457/merge",
       "sha": "7db309e1322c52f98b8bacbfd0d7829758ebd579",
@@ -48,28 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T05:50:49-07:00",
           "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1456",
-      "ref": "refs/pull/1456/merge",
-      "sha": "19a28ae60f7bfce8156c8e18ea932a425971ce59",
-      "timestamp": "2027-01-01T02:48:06.020Z",
-      "commits": [
-        {
-          "sha": "19a28ae60f7bfce8156c8e18ea932a425971ce59",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T19:42:15-07:00",
-          "message": "Merge a4f0914c38b6dfada97a2ee6ca23a3369540e1e7 into 10975f5316750ad532e909b62575a728388d6c16\n"
-        },
-        {
-          "sha": "a4f0914c38b6dfada97a2ee6ca23a3369540e1e7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:19:43-07:00",
-          "message": "Resolve semantic text colors from placement palettes\n"
         }
       ]
     },
