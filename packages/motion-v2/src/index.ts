@@ -6,7 +6,7 @@ export {
   type OutputBinding,
   type Output,
 } from "./output.js";
-export { skipContribution } from "./contribution.js";
+export { finishContribution, skipContribution } from "./contribution.js";
 export type { Trace, TraceChanges, Cause } from "./trace.js";
 export type { AssignmentRecord } from "./writes.js";
 export type { Trigger } from "./work.js";

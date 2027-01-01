@@ -7,6 +7,7 @@ import {
 } from "./access.js";
 import { accepted } from "./input.js";
 import type { Point, Quantity } from "./description.js";
+import type { TimedEdit } from "./declaration.js";
 import { flight, flightBursts, type Flight, type Launch } from "./flight.js";
 import { captureBurst, type GrainBurst } from "./grain-burst.js";
 import type { GrainEdit } from "./grains.js";
@@ -164,6 +165,25 @@ export function emitter<W extends symbol, P extends symbol>(
   };
 }
 
+function pendingBurst<W extends symbol, P extends symbol>(
+  d: TimedEdit<W>,
+  bursts: Receiving<W, GrainBurst>,
+  state: State<W, P>,
+  burst: GrainBurst,
+) {
+  // The sender owns the captured burst, without retaining the caller's
+  // request builder or any views used to construct it.
+  return d.contribute(
+    bursts,
+    { source: "Grain burst", decide: () => "finish" },
+    (value: GrainBurst) => value,
+    ["flight"],
+    { flight: accepted(state, () => true) },
+    () => burst,
+    captureBurst,
+  );
+}
+
 function bindEmitter<W extends symbol, P extends symbol>(
   world: World<W>,
   state: State<W, P>,
@@ -178,17 +198,7 @@ function bindEmitter<W extends symbol, P extends symbol>(
       if (!burst.count) return [];
       // [LAW:no-ambient-temporal-coupling] The contribution owns the pending
       // request. Withdrawal before an accepted solve cancels the whole burst.
-      return [
-        d.contribute(
-          bursts,
-          { source: "Grain burst", decide: () => "finish" },
-          (value: GrainBurst) => value,
-          ["flight"],
-          { flight: accepted(state, () => true) },
-          () => burst,
-          captureBurst,
-        ),
-      ];
+      return [pendingBurst(d, bursts, state, burst)];
     });
     return installed.accepted
       ? { ...installed, result: installed.result[0] }

@@ -83,6 +83,7 @@ export function sprayVector(
   spray: CapturedSpray,
   ordinal: number,
   count: number,
+  rotation?: number,
 ): readonly [xPerSecond: number, yPerSecond: number] {
   let x: number, y: number;
   if (spray.kind === "sequence") {
@@ -95,16 +96,25 @@ export function sprayVector(
     const [u, v] = spray.direction;
     // A rotation can round a component above one. Normalize before scaling
     // so even the largest finite authored speed remains finite.
-    [x, y] = unitBearing([u * cos - v * sin, u * sin + v * cos]);
+    x = u * cos - v * sin;
+    y = u * sin + v * cos;
   }
+  // Rotate only the sampled direction. A sequence can be much larger than
+  // the number of grains due in this interval.
+  if (rotation !== undefined) {
+    const cos = Math.cos(rotation),
+      sin = Math.sin(rotation);
+    [x, y] = unitBearing([x * cos - y * sin, x * sin + y * cos]);
+  } else if (spray.kind === "fan") [x, y] = unitBearing([x, y]);
   return [x * spray.speed, y * spray.speed];
 }
 
 export function sprayVelocity(
-  spray: CapturedSpray<"world">,
+  spray: CapturedSpray,
   ordinal: number,
   count: number,
+  rotation?: number,
 ): Velocity {
-  const [xPerSecond, yPerSecond] = sprayVector(spray, ordinal, count);
+  const [xPerSecond, yPerSecond] = sprayVector(spray, ordinal, count, rotation);
   return { frame: "world", xPerSecond, yPerSecond };
 }

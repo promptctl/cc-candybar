@@ -1,0 +1,173 @@
+import type { Lifetime, Reading, Receiving } from "./access.js";
+import { bodyPointVelocity } from "./body-mass.js";
+import { finishContribution, skipContribution } from "./contribution.js";
+import { useReading, type TimedEdit } from "./declaration.js";
+import type { Point, Quantity } from "./description.js";
+import { emitter, type Emitter } from "./emitter.js";
+import { flightBursts } from "./flight.js";
+import { orientSpray, type GrainBurst } from "./grain-burst.js";
+import { current, type InputAt } from "./input.js";
+import type { createTimedWorld } from "./membership.js";
+import type { Outcome } from "./outcome.js";
+import { capturePhysicalPoint } from "./physical-point.js";
+import { worldPoint } from "./placement.js";
+import type { AssemblyFrame, Pose } from "./rigid.js";
+import type { BodyId } from "./roster.js";
+import { captureSpray, type CapturedSpray, type Spray } from "./spray.js";
+import { mountedStream, type GrainStream, type StreamMount } from "./stream.js";
+
+type World<W extends symbol> = Pick<
+  ReturnType<typeof createTimedWorld<W>>,
+  "edit" | "read" | "inspect" | "time"
+>;
+type Mark<S extends symbol> = Point<{ readonly local: BodyId<S> }>;
+
+export interface MountedEmitter<W extends symbol, S extends symbol> {
+  readonly spray: (
+    at: Mark<S>,
+    count: number,
+    pattern: Spray,
+  ) => Outcome<Lifetime<W> | undefined>;
+  readonly sprayStream: (
+    at: Mark<S>,
+    rate: Quantity<"1/s">,
+    pattern: Spray,
+  ) => Outcome<GrainStream>;
+}
+
+function place<S extends symbol>(
+  pose: Pose<BodyId<S>>,
+  at: Mark<S>,
+  pattern: CapturedSpray,
+  count: number,
+): GrainBurst {
+  // The original local mark retains the offset even at distant world coordinates.
+  return {
+    kind: "burst",
+    at: worldPoint(pose, at),
+    count,
+    ...orientSpray(pattern, pose.angle),
+    carried: bodyPointVelocity(pose, at),
+  };
+}
+
+// Long lived callbacks own captured values, outside the caller's activation.
+function mountSource<W extends symbol, S extends symbol>(
+  pose: InputAt<W, Pose<BodyId<S>> | undefined, "current">,
+  alive: InputAt<W, boolean, "current">,
+  mark: Mark<S>,
+  pattern: CapturedSpray,
+): StreamMount<W, Pose<BodyId<S>> | undefined> {
+  return {
+    pose,
+    alive,
+    place: (solved, count) =>
+      solved ? place(solved, mark, pattern, count) : skipContribution,
+  };
+}
+
+function pendingBurst<W extends symbol, S extends symbol>(
+  d: TimedEdit<W>,
+  bursts: Receiving<W, GrainBurst>,
+  pose: InputAt<W, Pose<BodyId<S>> | undefined, "current">,
+  mark: Mark<S>,
+  pattern: CapturedSpray,
+  count: number,
+) {
+  return d.contribute(
+    bursts,
+    { source: "Mounted grain burst", decide: () => "finish" },
+    (burst: GrainBurst) => burst,
+    ["pose"],
+    { pose },
+    (solved) =>
+      solved ? place(solved, mark, pattern, count) : finishContribution,
+    (burst) => burst,
+  );
+}
+
+/** Bind launches to one live body identity in the same world as the flight. */
+export function mountedEmitter<
+  W extends symbol,
+  P extends symbol,
+  S extends symbol,
+>(
+  world: World<W>,
+  grains: Emitter<NoInfer<W>, P>["grains"],
+  assembly: Reading<NoInfer<W>, AssemblyFrame<S>>,
+  body: BodyId<NoInfer<S>>,
+): Outcome<MountedEmitter<W, S>> {
+  // Read each capability once. The validated pair is also the pair we use.
+  if (!grains || typeof grains !== "object") {
+    const inspection = world.inspect();
+    if (!inspection.accepted) return inspection;
+    return {
+      accepted: false,
+      cause: "incompatible endpoint",
+      target: world,
+      role: "flight",
+      revision: inspection.revision,
+    };
+  }
+  const { state, launches } = grains;
+  const paired = emitter(world, [state, launches]);
+  if (!paired.accepted) return paired;
+  const reading = world.read(assembly);
+  if (!reading.accepted) return reading;
+  const bursts = flightBursts(launches);
+  if (!bursts || !reading.result.get(body))
+    return {
+      accepted: false,
+      cause: "provider refused",
+      target: body,
+      error: RangeError("expected a live mount and flight"),
+      revision: reading.revision,
+    };
+
+  function capture(at: Mark<S>, spray: Spray) {
+    const mark = capturePhysicalPoint(at);
+    if (mark.frame.local !== body)
+      throw RangeError("expected a mark on this body");
+    Object.freeze(mark.frame);
+    const pattern = captureSpray(spray);
+    return { mark, pattern };
+  }
+  const pose = current(assembly, (frame) => frame.get(body), Object.is);
+  const alive = current(assembly, (frame) => !!frame.get(body));
+  const mount = Object.freeze<MountedEmitter<W, S>>({
+    spray(at, count, spray) {
+      const installed = world.edit(
+        (d): Array<import("./access.js").Local<Lifetime<W>>> => {
+          d[useReading](assembly);
+          const live = world.read(assembly);
+          const solved = live.accepted && live.result.get(body);
+          if (!solved) throw RangeError("expected a live mount");
+          const { mark, pattern } = capture(at, spray);
+          if (!Number.isSafeInteger(count) || count < 0)
+            throw RangeError("expected a nonnegative whole grain count");
+          if (!count) return [];
+          return [pendingBurst<W, S>(d, bursts, pose, mark, pattern, count)];
+        },
+      );
+      return installed.accepted
+        ? { ...installed, result: installed.result[0] }
+        : installed;
+    },
+    sprayStream(at, rate, spray) {
+      return mountedStream<W, Pose<BodyId<S>> | undefined>(
+        world,
+        bursts,
+        rate,
+        (d) => {
+          d[useReading](assembly);
+          const live = world.read(assembly);
+          if (!live.accepted || !live.result.get(body))
+            throw RangeError("expected a live mount");
+          const { mark, pattern } = capture(at, spray);
+          return mountSource<W, S>(pose, alive, mark, pattern);
+        },
+      );
+    },
+  });
+  return { ...reading, result: mount };
+}
