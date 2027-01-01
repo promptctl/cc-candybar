@@ -129,10 +129,8 @@ function* triangles<S extends symbol>(strips: Iterable<Strip<S>>) {
 
 function* convex<S extends symbol>(strips: Iterable<Strip<S>>) {
   for (const [west, east] of sides(strips)) {
-    // Keep a convex strip intact unless a neighbour needs an
-    // additional vertex on the shared side.
-    if (west.length <= 2 && east.length <= 2)
-      yield [west[0]!, ...east, ...west.slice(1)] as const;
-    else yield* fan(west, east);
+    // Keep shared vertices in perimeter order. Fanning a strip at those
+    // vertices gives the native solver internal edges across a flat face.
+    yield [west[0]!, ...east, ...west.slice(1).reverse()] as const;
   }
 }

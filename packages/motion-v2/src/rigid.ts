@@ -12,6 +12,7 @@ import {
   type Strike,
   type AssemblyInput,
   Actuation,
+  type AnyActuation,
   type Loads,
   type Forces,
 } from "./point-load.js";
@@ -233,7 +234,7 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly participated: (id: symbol) => boolean;
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
-  readonly applied: (actuation: Actuation) => boolean;
+  readonly applied: (actuation: AnyActuation) => boolean;
 }
 
 interface Configuration {
@@ -244,7 +245,7 @@ interface Configuration {
 }
 interface Observation {
   readonly contacts?: readonly Contact[];
-  readonly applied?: ReadonlySet<Actuation>;
+  readonly applied?: ReadonlySet<AnyActuation>;
   readonly participants?: Roster;
   readonly reception?: Received;
   readonly stock?: ReadonlyMap<StockDeparture, StockOffer>;
@@ -496,7 +497,11 @@ function configured(
   return desc;
 }
 
-function dynamicPlate(rapier: Fork, plate: Plate, seam?: CutEdge<symbol>) {
+function dynamicPlate(
+  rapier: Fork,
+  plate: Plate,
+  seams: ReadonlyArray<CutEdge<symbol>> = [],
+) {
   const { region, metresPerUnit, density } = plate;
   return configured(
     rapier,
@@ -504,7 +509,7 @@ function dynamicPlate(rapier: Fork, plate: Plate, seam?: CutEdge<symbol>) {
       rapier,
       region,
       { metresPerUnit, kilogramsPerSquareMetre: density },
-      seam,
+      seams,
     ),
     plate,
   );
@@ -564,7 +569,7 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
         key,
         plate,
         centre: centroid(region),
-        desc: dynamicPlate(rapier, plate, newEdges[0]),
+        desc: dynamicPlate(rapier, plate, newEdges),
       };
     },
   );
@@ -673,7 +678,7 @@ function consequence(
   const opening = input.releases && current.links.opening(input.releases);
   const remaining = opening?.links ?? current.links;
   const splits = input.splits;
-  const pins = splits && remaining.separating(splits);
+  const pins = splits && remaining.separating(splits, current.bodies);
 
   const replacements =
     splits &&
@@ -1194,7 +1199,7 @@ function participant<Kick extends AssemblyCommand>(
               ? input.donor
               : Actuation.is(input)
                 ? input.end?.kind === "separate"
-                  ? input.force.target.id
+                  ? input.end.split.carrier
                   : (input.release?.id ?? input)
                 : undefined
       : undefined,

@@ -1,5 +1,6 @@
 import type { Point } from "./description.js";
 import { capture, compare } from "./planar.js";
+import type { Region } from "./region.js";
 
 export interface LocalFrame<Id extends symbol> {
   readonly local: Id;
@@ -8,6 +9,48 @@ export interface LocalFrame<Id extends symbol> {
 export type PhysicalPointFrame<Id extends symbol = symbol> =
   | "world"
   | LocalFrame<Id>;
+
+const material = Symbol.for("@promptctl/candymotion/material-anchor");
+interface MaterialAnchor {
+  readonly region: Region<symbol>;
+  readonly scale: number;
+  readonly at: Point<symbol>;
+  readonly body: Point<LocalFrame<symbol>>;
+}
+interface MaterialPoint {
+  readonly [material]?: MaterialAnchor;
+}
+
+// [LAW:one-source-of-truth] Carry the declared stock point with its body
+// projection. A bare body offset has no material association.
+export function withMaterialPoint<Frame extends LocalFrame<symbol>>(
+  point: Point<Frame>,
+  region: Region<symbol>,
+  scale: number,
+  at: Point<symbol>,
+): Point<Frame> {
+  const body = capture(point.frame, point);
+  Object.freeze(body.frame);
+  const anchor = Object.freeze({
+    region,
+    scale,
+    at: capture(region.representation, at),
+    body,
+  });
+  return Object.freeze({ ...body, [material]: anchor });
+}
+
+export function materialPoint(
+  point: Point<PhysicalPointFrame>,
+): MaterialAnchor | undefined {
+  const anchor = (point as MaterialPoint)[material];
+  return anchor &&
+    point.frame !== "world" &&
+    point.frame.local === anchor.body.frame.local &&
+    compare(point, anchor.body) === 0
+    ? anchor
+    : undefined;
+}
 
 export function captureWorldPoint(point: Point<"world">): Point<"world"> {
   if (point.frame !== "world") throw RangeError("expected a world point");
@@ -36,5 +79,10 @@ export function capturePhysicalPoint(
   const local = frame?.local;
   if (typeof local !== "symbol")
     throw RangeError("expected a body frame or world coordinates");
-  return capture({ local }, point);
+  const body = capture({ local }, point);
+  const anchor = (point as MaterialPoint)[material];
+  // [LAW:one-source-of-truth] Validate against the admitted snapshot.
+  // Reading the provider again can yield a different coordinate or frame.
+  const captured = anchor && Object.freeze({ ...body, [material]: anchor });
+  return captured && materialPoint(captured) ? captured : body;
 }
