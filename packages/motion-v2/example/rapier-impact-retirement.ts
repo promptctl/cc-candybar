@@ -70,7 +70,23 @@ const descriptor = Object.getOwnPropertyDescriptor(
 )!;
 const iterator = Map.prototype[Symbol.iterator];
 let phase = 0;
+let steps = 0;
 const visits = [0, 0];
+const stepDescriptor = Object.getOwnPropertyDescriptor(
+  R.World.prototype,
+  "step",
+)!;
+const step = R.World.prototype.step;
+Object.defineProperty(R.World.prototype, "step", {
+  ...stepDescriptor,
+  value: function (
+    this: InstanceType<typeof R.World>,
+    ...args: Parameters<typeof step>
+  ) {
+    phase = steps++;
+    return Reflect.apply(step, this, args);
+  },
+});
 Object.defineProperty(Map.prototype, Symbol.iterator, {
   ...descriptor,
   value: function* (this: Map<unknown, unknown>) {
@@ -84,12 +100,12 @@ Object.defineProperty(Map.prototype, Symbol.iterator, {
 });
 try {
   result(w.time.advance(1));
-  if (read().reception(request)?.kind !== "exited" || !visits[0])
+  if (read().reception(request)?.kind !== "exited" || steps !== 2 || !visits[0])
     throw Error("the donor must touch before leaving mid-interval");
-  phase = 1;
   result(w.set(state, { kind: "remove", id: other }));
   if (visits[1]) throw Error("a retired donor remained in pending contacts");
 } finally {
+  Object.defineProperty(R.World.prototype, "step", stepDescriptor);
   Object.defineProperty(Map.prototype, Symbol.iterator, descriptor);
   result(w.dispose());
 }

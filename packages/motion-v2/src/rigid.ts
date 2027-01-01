@@ -996,7 +996,6 @@ function played(
   startMotion(program, pushes.impulses);
   let contacts = quiet;
   const impacts: Impact[] = [];
-  let pendingContacts = active.pendingContacts;
   let evolving: Configuration = active;
   let forces = pushes.forces;
   let reception: Received | undefined;
@@ -1012,10 +1011,11 @@ function played(
         evolving.bodies,
         interval,
         offset,
-        pendingContacts,
+        evolving.pendingContacts,
       );
       const hits = observed.contacts;
-      pendingContacts = observed.pending;
+      if (observed.pending !== evolving.pendingContacts)
+        evolving = { ...evolving, pendingContacts: observed.pending };
       impacts.push(...observed.impacts);
       if (hits.length)
         contacts = contacts.length ? [...contacts, ...hits] : hits;
@@ -1081,11 +1081,7 @@ function played(
         if (rest.value > 0) {
           // [LAW:one-source-of-truth] The first substep may have armed
           // contacts. Retire the departing body's onsets with that state.
-          evolving = receiveAtMeeting(program, {
-            ...evolving,
-            pendingContacts,
-          });
-          pendingContacts = evolving.pendingContacts;
+          evolving = receiveAtMeeting(program, evolving);
         } else finishReception = receiveAtMeeting;
       } else
         reception = accepted({
@@ -1096,10 +1092,7 @@ function played(
       if (rest.value > 0) run(rest, interval.step);
     }
   }
-  const configuration = {
-    ...observe(evolving, program.world, pushes, active.bodies),
-    pendingContacts,
-  };
+  const configuration = observe(evolving, program.world, pushes, active.bodies);
   const reading: ObservedAssembly = {
     configuration,
     contacts,
