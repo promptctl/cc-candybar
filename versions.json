@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8ce976cfc2133690d87d417d05fd57d10e0372a8",
-      "timestamp": "2027-01-01T16:24:26.289Z",
-      "commits": [
-        {
-          "sha": "8ce976cfc2133690d87d417d05fd57d10e0372a8",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T16:19:00Z",
-          "message": "chore(release): set `package.json` to 1.457.0\n\n## [1.457.0](https://github.com/promptctl/cc-candybar/compare/v1.456.2...v1.457.0) (2027-01-01)\n\n### Features\n\n* **motion:** add shaped and mounted sprays ([#1468](https://github.com/promptctl/cc-candybar/issues/1468)) ([8249cf9](https://github.com/promptctl/cc-candybar/commit/8249cf94b23d72ca893bec7b45e23a26eb67ebae))\n* **qwen:** port mini-swe-agent to an editable browser workspace ([#1469](https://github.com/promptctl/cc-candybar/issues/1469)) ([aad44c2](https://github.com/promptctl/cc-candybar/commit/aad44c2df65f0263ca8176277078d2e2ee358e46))\n\n### Bug Fixes\n\n* **panel:** keep live refit hits with their painted frame ([#1471](https://github.com/promptctl/cc-candybar/issues/1471)) ([dc3197c](https://github.com/promptctl/cc-candybar/commit/dc3197c20c8e158d7c0fdfed3ef438709197e848))\n* **shatter:** present live WebKit animations at display cadence ([#1470](https://github.com/promptctl/cc-candybar/issues/1470)) ([172b1f8](https://github.com/promptctl/cc-candybar/commit/172b1f89b7e53d6e382041396de675562e1342d7))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1472",
       "ref": "refs/pull/1472/merge",
-      "sha": "e269c284335d533b0547c065419b41dc9983bfc0",
-      "timestamp": "2027-01-01T16:24:01.160Z",
+      "sha": "37462313d12e68a1baba671e30d7715d3f0f336a",
+      "timestamp": "2027-01-01T16:31:48.552Z",
       "commits": [
         {
-          "sha": "e269c284335d533b0547c065419b41dc9983bfc0",
+          "sha": "37462313d12e68a1baba671e30d7715d3f0f336a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T09:18:22-07:00",
-          "message": "Merge faabed1b94ce17f7e09f072e48dd4cf1f342e742 into dc3197c20c8e158d7c0fdfed3ef438709197e848\n"
+          "timestamp": "2027-01-01T16:27:43Z",
+          "message": "Merge 7492a888cf5f099793a8656c97edcb49cd1ac2ff into 8ce976cfc2133690d87d417d05fd57d10e0372a8\n"
+        },
+        {
+          "sha": "7492a888cf5f099793a8656c97edcb49cd1ac2ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T09:27:32-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
+        },
+        {
+          "sha": "cf5d673a5bf6ed23f7cc03d78632f7335dfd3975",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T09:27:32-07:00",
+          "message": "Require the flight receiver to survive the proposed edit\n"
         },
         {
           "sha": "faabed1b94ce17f7e09f072e48dd4cf1f342e742",
@@ -707,20 +706,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:32:57-07:00",
           "message": "docs(motion): resolve approach induced by a simultaneous rebound\n"
-        },
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8ce976cfc2133690d87d417d05fd57d10e0372a8",
+      "timestamp": "2027-01-01T16:24:26.289Z",
+      "commits": [
         {
-          "sha": "ffd5a89de18859aa267312f1a5c45c8887f117b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:31:58-07:00",
-          "message": "docs(motion): exercise successive impacts and sustained contact in Impact Lab\n"
-        },
-        {
-          "sha": "3c47c43b8f4c404085c9531da0b4655e3f5686fc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T01:26:07-07:00",
-          "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+          "sha": "8ce976cfc2133690d87d417d05fd57d10e0372a8",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T16:19:00Z",
+          "message": "chore(release): set `package.json` to 1.457.0\n\n## [1.457.0](https://github.com/promptctl/cc-candybar/compare/v1.456.2...v1.457.0) (2027-01-01)\n\n### Features\n\n* **motion:** add shaped and mounted sprays ([#1468](https://github.com/promptctl/cc-candybar/issues/1468)) ([8249cf9](https://github.com/promptctl/cc-candybar/commit/8249cf94b23d72ca893bec7b45e23a26eb67ebae))\n* **qwen:** port mini-swe-agent to an editable browser workspace ([#1469](https://github.com/promptctl/cc-candybar/issues/1469)) ([aad44c2](https://github.com/promptctl/cc-candybar/commit/aad44c2df65f0263ca8176277078d2e2ee358e46))\n\n### Bug Fixes\n\n* **panel:** keep live refit hits with their painted frame ([#1471](https://github.com/promptctl/cc-candybar/issues/1471)) ([dc3197c](https://github.com/promptctl/cc-candybar/commit/dc3197c20c8e158d7c0fdfed3ef438709197e848))\n* **shatter:** present live WebKit animations at display cadence ([#1470](https://github.com/promptctl/cc-candybar/issues/1470)) ([172b1f8](https://github.com/promptctl/cc-candybar/commit/172b1f89b7e53d6e382041396de675562e1342d7))\n"
         }
       ]
     },
