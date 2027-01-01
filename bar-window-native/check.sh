@@ -17,7 +17,7 @@ helper_with() {
 }
 # Compile the helper with its test entry point and leave the desktop alone.
 check_helper() {
-    helper_with "$here/tests/main.swift" "$here/tests/TestDisplay.swift" "$here/tests/direct-panel/Probe.swift" -o "$work/expectations"
+    helper_with "$here/tests/main.swift" -D SHATTER_TIMING "$here/tests/TestDisplay.swift" "$here/tests/direct-panel/Probe.swift" -o "$work/expectations"
     "$work/expectations" "$here/tests/direct-panel/requests.json"
 }
 swiftc -target "$(uname -m)-apple-macos12.0" -typecheck "$here"/*.swift

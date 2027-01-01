@@ -63,7 +63,7 @@ final class CanvasUploads: NSObject, WKURLSchemeHandler {
 final class MetalCanvas: NSView {
     let token = UUID().uuidString
     private let display = CAMetalLayer()
-    private var drawable: CAMetalDrawable?
+    private var pending: MetalFrame?
     private let copy: CanvasCopy
 #if SHATTER_TIMING
     private lazy var timing = CanvasTiming(token)
@@ -91,8 +91,8 @@ final class MetalCanvas: NSView {
 
     @available(macOS 14.0, *)
     func frames() -> FrameRequests {
-        PanelRefresh(layer: display) { [weak self] drawable in
-            self?.drawable = drawable
+        PanelRefresh(layer: display) { [weak self] frame in
+            self?.pending = frame
 #if SHATTER_TIMING
             self?.requested = CACurrentMediaTime()
 #endif
@@ -107,21 +107,19 @@ final class MetalCanvas: NSView {
         if frame != box { frame = box }
         let size = CGSize(width: image.width, height: image.height)
         if display.drawableSize != size { display.drawableSize = size }
-        guard let drawable else { return false }
-        self.drawable = nil
+        guard let pending else { return false }
+        self.pending = nil
+        let drawable = pending.drawable
         // A resize takes effect on a subsequent display opportunity.
         guard drawable.texture.width == image.width, drawable.texture.height == image.height else { return true }
         guard let command = copy.encode(image, into: drawable.texture) else {
             removeFromSuperview()
             return false
         }
-#if SHATTER_TIMING
-        let submitted = CACurrentMediaTime()
-        drawable.addPresentedHandler { [timing, requested] result in
-            timing.record(requested, received, submitted, result.presentedTime)
-        }
-#endif
         command.present(drawable)
+#if SHATTER_TIMING
+        timing.track(pending, requested: requested, received: received, command: command)
+#endif
         command.commit()
         return true
     }
@@ -186,22 +184,57 @@ final class CanvasCopy {
 
 #if SHATTER_TIMING
 // Keep measurement I/O outside playback, including the final presentation.
-private final class CanvasTiming {
+final class CanvasTiming {
+    struct Sample {
+        let link, deadline, target, requested, received, submitted: Double
+        var scheduled, gpuStart, gpuEnd, presented: Double?
+
+        var csv: String {
+            [link, deadline, target, requested, received, submitted, scheduled, gpuStart, gpuEnd, presented]
+                .map { $0.map { String($0) } ?? "" }.joined(separator: ",")
+        }
+    }
+
     let file: URL
     private let lock = NSLock()
-    private var times = [(Double, Double, Double, Double)]()
+    private var times = [Sample]()
     init(_ token: String) {
         file = FileManager.default.temporaryDirectory
             .appendingPathComponent("cc-candybar-shatter-\(getpid())-\(token).csv")
     }
-    func record(_ requested: Double, _ received: Double, _ submitted: Double, _ presented: Double) {
-        lock.lock()
-        times.append((requested, received, submitted, presented))
-        lock.unlock()
+
+    // Metal can finish a command and report a presentation in either order.
+    // The callbacks keep their own row alive without retaining the drawable.
+    func track(_ frame: MetalFrame, requested: Double, received: Double, command: MTLCommandBuffer) {
+        let update = record(Sample(link: frame.link, deadline: frame.deadline, target: frame.target,
+                                   requested: requested, received: received, submitted: CACurrentMediaTime()))
+        command.addScheduledHandler { _ in
+            let scheduled = CACurrentMediaTime()
+            update { $0.scheduled = scheduled }
+        }
+        command.addCompletedHandler { buffer in
+            update { $0.gpuStart = buffer.gpuStartTime; $0.gpuEnd = buffer.gpuEndTime }
+        }
+        frame.drawable.addPresentedHandler { result in
+            update { $0.presented = result.presentedTime }
+        }
     }
+
+    func record(_ sample: Sample) -> ((inout Sample) -> Void) -> Void {
+        lock.lock()
+        defer { lock.unlock() }
+        let index = times.count
+        times.append(sample)
+        return { [self] edit in
+            lock.lock()
+            defer { lock.unlock() }
+            edit(&times[index])
+        }
+    }
+
     deinit {
-        let csv = "requested,received,submitted,presented\n" + times.sorted { $0.0 < $1.0 }
-            .map { "\($0.0),\($0.1),\($0.2),\($0.3)\n" }.joined()
+        let csv = "link,deadline,target,requested,received,submitted,scheduled,gpuStart,gpuEnd,presented\n"
+            + times.map { $0.csv + "\n" }.joined()
         do { try csv.write(to: file, atomically: true, encoding: .utf8) }
         catch { fputs("Writing Metal timing evidence: \(error)\n", stderr) }
     }

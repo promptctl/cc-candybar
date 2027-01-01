@@ -39,7 +39,23 @@ On macOS 14 or later, the installed bar can present its existing WebGL picture t
 
 For a local timing build, run `sh bar-window-native/build.sh bin/cc-candybar-window --shatter-timing` before installing the built runtime. Wait for the running helper to pick up the new binary. Exercise startup or open and close a menu on the high-refresh display. Leave screen recording off. The diagnostic helper writes a CSV in `$(getconf DARWIN_USER_TEMP_DIR)` named `cc-candybar-shatter-<pid>-<token>.csv` when each layer retires. Rebuild without the flag and reinstall for normal use. The build cache distinguishes the two modes.
 
-All timestamps are in seconds on the native monotonic clock. `requested` marks delivery of a display opportunity to WebKit, `received` marks arrival of the finished pixels and `submitted` marks the encoded GPU copy. Compare `submitted - requested` with 1/120 s to check work through submission. GPU execution and compositor latency come afterward. For visible cadence, sort the distinct positive `presented` timestamps from Metal, count the intervals and divide by the time between the first and last. Report the zeros, repeated presentation times and long intervals separately. A zero means the drawable never reached the display.
+Each row represents a submitted drawable. Times are seconds on the native monotonic clock. A blank field means the callback supplied no measurement.
+
+| Field | Meaning |
+|---|---|
+| `link` | The Metal display link delivered this drawable. |
+| `deadline` | Metal's [deadline for requesting presentation](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/update/targettimestamp). |
+| `target` | Estimated presentation time used to advance the animation. |
+| `requested` | The host sent the opportunity to WebKit. The gap from `link` includes any wait for the previous draw. |
+| `received` | Finished pixels arrived at the host. |
+| `submitted` | The GPU copy was encoded, before committing the command buffer. |
+| `scheduled` | The command buffer's scheduling callback ran. This is a marker near [Metal's presentation request](https://developer.apple.com/documentation/metal/mtlcommandbuffer/present(_:)). |
+| `gpuStart`, `gpuEnd` | GPU execution times for the native copy. |
+| `presented` | Actual presentation time. Zero means the drawable never reached the display. |
+
+Compare `submitted - requested` with 1/120 s for the work through encoding. Check `deadline - requested` to see how much of that interval was available. Report late scheduling separately from skipped frames whose GPU work was already complete by the deadline. GPU execution can legitimately continue past the deadline.
+
+For visible cadence, sort the distinct positive `presented` times, count the intervals and divide by the time between the first and last. Report the zeros, repeated times and long intervals separately, including any skips at startup.
 
 ## Observe the installed bar from another process
 
