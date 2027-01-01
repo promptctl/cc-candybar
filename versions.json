@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1469",
+      "ref": "refs/pull/1469/merge",
+      "sha": "1f9f37c06ed3c8f6182060341da3353f94997f0f",
+      "timestamp": "2027-01-01T13:59:42.007Z",
+      "commits": [
+        {
+          "sha": "1f9f37c06ed3c8f6182060341da3353f94997f0f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:55:46-07:00",
+          "message": "Merge 030e4e4fd14a03ecaf50a7bc47a2677f5cc1e35e into c0ac4cb349be7ceec1b71880f6b1bebdfb4e822f\n"
+        },
+        {
+          "sha": "030e4e4fd14a03ecaf50a7bc47a2677f5cc1e35e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T06:51:18-07:00",
+          "message": "feat(qwen): port mini-swe-agent to a live, editable browser workspace\n\nGive each Qwen starter a conversational DefaultAgent with a swappable model, browser environment and context manager. Let actions edit the whole tab and their own harness, await a user gesture or a new document, and export project files and trajectories.\n\nLit candybar-browser-motion-5qef.bco\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1468",
       "ref": "refs/pull/1468/merge",
       "sha": "c371225cde1065ecbf75d2e0146cd7bfd7811c15",
