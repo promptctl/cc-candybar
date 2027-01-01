@@ -77,7 +77,7 @@ export function listens<D>(needs: ReadonlyArray<Need<D>>, input: D) {
 
 export interface Demand<D> {
   needs: ReadonlyArray<Need<D>>;
-  readonly initialNeeds?: ReadonlyArray<Need>;
+  readonly initialNeeds?: readonly Need[];
   cancelDeadline?: () => undefined;
 }
 

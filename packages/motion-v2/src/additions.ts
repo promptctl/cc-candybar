@@ -753,6 +753,17 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
       reading: (ref: Reading<W, unknown>) => Read<unknown> | undefined,
     ) {
+      // Initial needs may have been captured before another provider advanced
+      // the clock. A past deadline cannot be enrolled in the live schedule.
+      if (timing && !seed)
+        for (const { rule, owner } of calculations)
+          if ("initialNeeds" in rule && rule.initialNeeds !== undefined)
+            resources.prepare(owner, () => {
+              const now = interval?.end.value ?? timing.tick().value;
+              for (const need of rule.needs)
+                if (need.kind === "at" || need.kind === "ending")
+                  checkDeadline(need.tick.value, now);
+            });
       // The interval publishes consumption before it submits a
       // consequence. An ordinary edit adds to the outstanding batch.
       let keys: Map<Lifetime<W>, Set<SubmissionKey>> | undefined;

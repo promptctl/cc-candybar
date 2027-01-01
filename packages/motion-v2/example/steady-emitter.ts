@@ -299,6 +299,46 @@ for (const kind of ["ending", "at"] as const) {
   result(w.dispose());
 }
 
+// A provider can advance the clock while its initial demand is captured.
+// Publishing a deadline that has since passed would strand the scheduler.
+for (const kind of ["ending", "at"] as const) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const output = result(w.install({ id: Symbol(), initial: 0 }));
+  const edit = w.edit((d) => {
+    d.evolve(
+      [output],
+      {
+        initial: 0,
+        initialNeeds: [
+          {
+            kind,
+            cause: "stale boundary",
+            get tick() {
+              result(w.time.advance(5));
+              return tick(3);
+            },
+          },
+        ],
+        evolve(n) {
+          return { next: n + 1, output: [n + 1], needs: [] };
+        },
+      },
+      [],
+      [],
+      () => undefined,
+    );
+  });
+  check(
+    !edit.accepted && edit.cause === "provider refused",
+    "reject the stale initial deadline",
+  );
+  check(
+    w.time.tick.value === 5 && !w.time.wake && result(w.read(output)) === 0,
+    "no past wake was published",
+  );
+  result(w.dispose());
+}
+
 // Validate unit and range at the public boundary.
 {
   const { w, sparks } = scene(10);
