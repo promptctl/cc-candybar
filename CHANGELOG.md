@@ -1,3 +1,9 @@
+## [1.458.0](https://github.com/promptctl/cc-candybar/compare/v1.457.0...v1.458.0) (2027-01-01)
+
+### Features
+
+* **motion:** bound and expire live grain streams ([#1472](https://github.com/promptctl/cc-candybar/issues/1472)) ([30f5fd8](https://github.com/promptctl/cc-candybar/commit/30f5fd8153a6528527e866c4258c52da5e4d6b3e))
+
 ## [1.457.0](https://github.com/promptctl/cc-candybar/compare/v1.456.2...v1.457.0) (2027-01-01)
 
 ### Features
