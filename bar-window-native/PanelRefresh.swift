@@ -32,12 +32,16 @@ struct MetalFrame {
 final class PanelRefresh: NSObject, FrameRequests, CAMetalDisplayLinkDelegate {
     private let origin = CACurrentMediaTime()
     private var invalidate: (() -> Void)?
-    private var supply: ((MetalFrame) -> Void)?
+    private var supply: ((MetalFrame) -> Double?)?
     private static let rate = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
+    private enum Opportunity {
+        case display(Double)
+        case metal(MetalFrame)
+    }
     private enum Demand {
         case idle
         case waiting((Double?) -> Void)
-        case latest(Double, MetalFrame?)
+        case latest(Opportunity)
     }
     private var demand = Demand.idle
 
@@ -51,7 +55,7 @@ final class PanelRefresh: NSObject, FrameRequests, CAMetalDisplayLinkDelegate {
         link.add(to: .main, forMode: .common)
     }
 
-    init(layer: CAMetalLayer, supply: @escaping (MetalFrame) -> Void) {
+    init(layer: CAMetalLayer, supply: @escaping (MetalFrame) -> Double?) {
         super.init()
         self.supply = supply
         let link = CAMetalDisplayLink(metalLayer: layer)
@@ -63,8 +67,7 @@ final class PanelRefresh: NSObject, FrameRequests, CAMetalDisplayLinkDelegate {
     }
 
     func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
-        let frame = MetalFrame(update)
-        present((frame.target - origin) * 1000, frame: frame)
+        publish(.metal(MetalFrame(update)))
     }
 
     func next(_ reply: @escaping (Double?) -> Void) {
@@ -72,10 +75,9 @@ final class PanelRefresh: NSObject, FrameRequests, CAMetalDisplayLinkDelegate {
         switch demand {
         case .idle: demand = .waiting(reply)
         case .waiting: reply(nil)
-        case let .latest(elapsed, frame):
+        case let .latest(opportunity):
             demand = .idle
-            if let frame { supply?(frame) }
-            reply(elapsed)
+            reply(elapsed(for: opportunity))
         }
     }
 
@@ -85,14 +87,24 @@ final class PanelRefresh: NSObject, FrameRequests, CAMetalDisplayLinkDelegate {
 
     // A display opportunity can arrive while the page is still drawing.
     // Keep only the most recent one, so a slow draw never creates a queue.
-    func present(_ elapsed: Double, frame: MetalFrame? = nil) {
+    func present(_ elapsed: Double) {
+        publish(.display(elapsed))
+    }
+
+    private func elapsed(for opportunity: Opportunity) -> Double? {
+        switch opportunity {
+        case let .display(elapsed): return elapsed
+        case let .metal(frame): return supply?(frame)
+        }
+    }
+
+    private func publish(_ opportunity: Opportunity) {
         guard invalidate != nil else { return }
         if case let .waiting(reply) = demand {
             demand = .idle
-            if let frame { supply?(frame) }
-            reply(elapsed)
+            reply(elapsed(for: opportunity))
         } else {
-            demand = .latest(elapsed, frame)
+            demand = .latest(opportunity)
         }
     }
 

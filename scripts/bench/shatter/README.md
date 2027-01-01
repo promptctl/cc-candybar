@@ -71,6 +71,7 @@ Each row represents a submitted drawable. Times are seconds on the native monoto
 | `scheduled` | The command buffer's scheduling callback ran. This is a marker near [Metal's presentation request](https://developer.apple.com/documentation/metal/mtlcommandbuffer/present(_:)). |
 | `gpuStart`, `gpuEnd` | GPU execution times for the native copy. |
 | `presented` | Actual presentation time. Zero means the drawable never reached the display. |
+| `elapsedMs` | Animation time passed to the panel for this drawable. Zero holds the initial pose while Metal prepares its layer. |
 
 Compare `submitted - requested` with 1/120 s for the work through encoding. Check `deadline - requested` to see how much of that interval was available. Report late scheduling separately from skipped frames whose GPU work was already complete by the deadline. GPU execution can legitimately continue past the deadline.
 

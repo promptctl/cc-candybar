@@ -96,8 +96,8 @@ do {
 func delayedPresentations() -> URL {
     var log: CanvasTiming? = CanvasTiming(UUID().uuidString)
     let file = log!.file
-    let first = log!.record(.init(link: 1, deadline: 7, target: 8, requested: 2, received: 3, submitted: 4))
-    let second = log!.record(.init(link: 9, deadline: 15, target: 16, requested: 10, received: 11, submitted: 12))
+    let first = log!.record(.init(link: 1, deadline: 7, target: 8, requested: 2, received: 3, submitted: 4, elapsed: 0))
+    let second = log!.record(.init(link: 9, deadline: 15, target: 16, requested: 10, received: 11, submitted: 12, elapsed: 8))
     log = nil
     second { $0.presented = 16 }
     first { $0.scheduled = 5; $0.gpuStart = 5.5; $0.gpuEnd = 6 }
@@ -110,12 +110,23 @@ do {
     let file = delayedPresentations()
     defer { try? FileManager.default.removeItem(at: file) }
     let rows = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
-    expect(rows == ["link,deadline,target,requested,received,submitted,scheduled,gpuStart,gpuEnd,presented",
-                    "1.0,7.0,8.0,2.0,3.0,4.0,5.0,5.5,6.0,0.0",
-                    "9.0,15.0,16.0,10.0,11.0,12.0,13.0,13.5,14.0,16.0"],
+    expect(rows == ["link,deadline,target,requested,received,submitted,scheduled,gpuStart,gpuEnd,presented,elapsedMs",
+                    "1.0,7.0,8.0,2.0,3.0,4.0,5.0,5.5,6.0,0.0,0.0",
+                    "9.0,15.0,16.0,10.0,11.0,12.0,13.0,13.5,14.0,16.0,8.0"],
            "Metal deadlines and GPU times must stay with the right frame, even when skipped")
 }
 #endif
+
+do {
+    var playback = MetalPlaybackClock()
+    expect(playback.elapsed(at: 1) == 0, "The first drawable holds the prepared pose")
+    playback.presented(at: 0)
+    expect(playback.elapsed(at: 2) == 0, "Discarded drawables do not start motion")
+    playback.presented(at: 2.5)
+    expect(playback.elapsed(at: 3) == 0, "The first target after presentation establishes the origin")
+    playback.presented(at: 3.05)
+    expect(playback.elapsed(at: 3.125) == 125, "Later presentations cannot reset elapsed time")
+}
 
 // A hidden view will never refresh. Removing its document must settle
 // the outstanding reply immediately, even without a run-loop turn.

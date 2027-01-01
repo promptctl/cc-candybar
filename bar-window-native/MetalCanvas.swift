@@ -61,16 +61,54 @@ final class CanvasUploads: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
+// A new layer may discard its first drawables. Keep showing the prepared
+// pose until its first actual presentation, then use display target time.
+struct MetalPlaybackClock {
+    private enum Phase {
+        case preparing
+        case presented
+        case playing(origin: Double)
+    }
+    private var phase = Phase.preparing
+
+    var preparing: Bool {
+        if case .preparing = phase { return true }
+        return false
+    }
+
+    mutating func presented(at timestamp: Double) {
+        // Metal reports zero for discarded drawables.
+        if preparing && timestamp > 0 { phase = .presented }
+    }
+
+    mutating func elapsed(at target: Double) -> Double {
+        switch phase {
+        case .preparing: return 0
+        case .presented:
+            phase = .playing(origin: target)
+            return 0
+        case let .playing(origin): return (target - origin) * 1000
+        }
+    }
+}
+
 // The web view stays in place and continues to own input. Only a new
 // transition gets a fresh layer, so an old drawable can never paint over it.
 final class MetalCanvas: NSView {
+    private struct DrawRequest {
+        let frame: MetalFrame
+#if SHATTER_TIMING
+        let requested: Double
+        let elapsed: Double
+#endif
+    }
     let token = UUID().uuidString
     private let display = CAMetalLayer()
-    private var pending: MetalFrame?
+    private var pending: DrawRequest?
     private let copy: CanvasCopy
+    private var playback = MetalPlaybackClock()
 #if SHATTER_TIMING
     private lazy var timing = CanvasTiming(token)
-    private var requested = 0.0
 #endif
 
     init?(view: WKWebView, width: Int, height: Int) {
@@ -95,10 +133,14 @@ final class MetalCanvas: NSView {
     @available(macOS 14.0, *)
     func frames() -> FrameRequests {
         PanelRefresh(layer: display) { [weak self] frame in
-            self?.pending = frame
+            guard let self else { return nil }
+            let elapsed = playback.elapsed(at: frame.target)
 #if SHATTER_TIMING
-            self?.requested = CACurrentMediaTime()
+            pending = DrawRequest(frame: frame, requested: CACurrentMediaTime(), elapsed: elapsed)
+#else
+            pending = DrawRequest(frame: frame)
 #endif
+            return elapsed
         }
     }
 
@@ -112,16 +154,25 @@ final class MetalCanvas: NSView {
         if display.drawableSize != size { display.drawableSize = size }
         guard let pending else { return false }
         self.pending = nil
-        let drawable = pending.drawable
+        let drawable = pending.frame.drawable
         // A resize takes effect on a subsequent display opportunity.
         guard drawable.texture.width == image.width, drawable.texture.height == image.height else { return true }
         guard let command = copy.encode(image, into: drawable.texture) else {
             removeFromSuperview()
             return false
         }
+        if playback.preparing {
+            drawable.addPresentedHandler { [weak self] drawable in
+                let timestamp = drawable.presentedTime
+                DispatchQueue.main.async { [weak self] in
+                    self?.playback.presented(at: timestamp)
+                }
+            }
+        }
         command.present(drawable)
 #if SHATTER_TIMING
-        timing.track(pending, requested: requested, received: received, command: command)
+        timing.track(pending.frame, elapsed: pending.elapsed, requested: pending.requested,
+                     received: received, command: command)
 #endif
         command.commit()
         return true
@@ -193,11 +244,11 @@ func reportShatterTiming(_ message: String) {
 // Keep measurement I/O outside playback, including the final presentation.
 final class CanvasTiming {
     struct Sample {
-        let link, deadline, target, requested, received, submitted: Double
+        let link, deadline, target, requested, received, submitted, elapsed: Double
         var scheduled, gpuStart, gpuEnd, presented: Double?
 
         var csv: String {
-            [link, deadline, target, requested, received, submitted, scheduled, gpuStart, gpuEnd, presented]
+            [link, deadline, target, requested, received, submitted, scheduled, gpuStart, gpuEnd, presented, elapsed]
                 .map { $0.map { String($0) } ?? "" }.joined(separator: ",")
         }
     }
@@ -212,9 +263,10 @@ final class CanvasTiming {
 
     // Metal can finish a command and report a presentation in either order.
     // The callbacks keep their own row alive without retaining the drawable.
-    func track(_ frame: MetalFrame, requested: Double, received: Double, command: MTLCommandBuffer) {
+    func track(_ frame: MetalFrame, elapsed: Double, requested: Double, received: Double, command: MTLCommandBuffer) {
         let update = record(Sample(link: frame.link, deadline: frame.deadline, target: frame.target,
-                                   requested: requested, received: received, submitted: CACurrentMediaTime()))
+                                   requested: requested, received: received, submitted: CACurrentMediaTime(),
+                                   elapsed: elapsed))
         command.addScheduledHandler { _ in
             let scheduled = CACurrentMediaTime()
             update { $0.scheduled = scheduled }
@@ -240,7 +292,7 @@ final class CanvasTiming {
     }
 
     deinit {
-        let csv = "link,deadline,target,requested,received,submitted,scheduled,gpuStart,gpuEnd,presented\n"
+        let csv = "link,deadline,target,requested,received,submitted,scheduled,gpuStart,gpuEnd,presented,elapsedMs\n"
             + times.map { $0.csv + "\n" }.joined()
         do { try csv.write(to: file, atomically: true, encoding: .utf8) }
         catch { fputs("Writing Metal timing evidence: \(error)\n", stderr) }
