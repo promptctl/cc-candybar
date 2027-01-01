@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./demo.css" />
+    <title>Magnetic Coils &amp; Vector Fields · CandyMotion</title>
+  </head>
+  <body>
+    <div class="page">
+      <nav class="topbar" aria-label="Breadcrumb">
+        <a class="back-link" href="../../studies.html">← Studies &amp; demos</a>
+        <div class="breadcrumb">
+          <span>Demos</span>
+          <span class="sep">/</span>
+          <span>Fields</span>
+          <span class="sep">/</span>
+          <span class="current">Magnetic Coils &amp; Vector Fields</span>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <h1>Magnetic Coils &amp; Vector Fields</h1>
+        <p class="summary">
+          Drag wound dipole coils, spin their magnetic axes, and guide
+          ferromagnetic probes through live superposed vector fields.
+        </p>
+        <div class="topics" aria-label="Key topics">
+          <span class="topics-label">Topics</span>
+          <span class="topic-chip">placedVectorField</span>
+          <span class="topic-chip">additiveField</span>
+          <span class="topic-chip">sampleField</span>
+          <span class="topic-chip">fixedMoment</span>
+          <span class="topic-chip">inducedMoment</span>
+        </div>
+      </header>
+
+      <section class="stage-shell" aria-label="Interactive magnetic field stage">
+        <canvas
+          id="magnetic-stage"
+          aria-label="Interactive magnetic coils and vector field canvas"
+        ></canvas>
+
+        <div class="stage-hint" aria-hidden="true">
+          <span class="dot"></span>
+          <span>Drag coils · Spin pole handle<span class="hint-extra"> · Double-click to invert</span></span>
+        </div>
+
+        <aside
+          id="control-drawer"
+          class="control-drawer"
+          aria-label="Field controls"
+        >
+          <button
+            id="drawer-toggle"
+            class="drawer-header"
+            type="button"
+            aria-expanded="true"
+            aria-controls="drawer-body"
+          >
+            <span>Controls</span>
+            <span class="drawer-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="drawer-body" class="drawer-body">
+            <div class="control-group">
+              <div class="control-label">
+                <span>Field Presets</span>
+              </div>
+              <div id="preset-grid" class="preset-grid"></div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Visualization</span>
+              </div>
+              <div class="toggle-list">
+                <label class="toggle-row">
+                  <span>Streamlines</span>
+                  <input id="toggle-streamlines" type="checkbox" checked />
+                </label>
+                <label class="toggle-row">
+                  <span>Compass Grid</span>
+                  <input id="toggle-compass" type="checkbox" checked />
+                </label>
+                <label class="toggle-row">
+                  <span>Flux Heatmap</span>
+                  <input id="toggle-heatmap" type="checkbox" checked />
+                </label>
+                <label class="toggle-row">
+                  <span>Induced Probes</span>
+                  <input id="toggle-probes" type="checkbox" checked />
+                </label>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="strength-slider">
+                <span>Coil Strength</span>
+                <span id="strength-value" class="control-value">1.00×</span>
+              </label>
+              <input
+                id="strength-slider"
+                class="slider-input"
+                type="range"
+                min="0.2"
+                max="2.0"
+                step="0.05"
+                value="1.0"
+              />
+            </div>
+
+            <div class="drawer-actions">
+              <button
+                id="add-coil-btn"
+                class="action-btn"
+                type="button"
+                aria-pressed="false"
+              >
+                + Add Coil
+              </button>
+              <button id="reset-btn" class="action-btn" type="button">
+                Reset
+              </button>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <article class="docs">
+        <section class="doc-section">
+          <h2>Overview</h2>
+          <p>
+            Every glowing flux streamline, compass needle, and magnitude contour
+            on the stage is evaluated directly from a live superposition of
+            placed dipole fields. Move or rotate any coil and the entire field
+            recomputes in real time, including secondary dipole distortion from
+            magnetized ferromagnetic probes.
+          </p>
+        </section>
+
+        <section class="doc-section">
+          <h2>How it works</h2>
+          <div class="cards-grid">
+            <div class="info-card">
+              <h3>Local Dipole Frames</h3>
+              <p>
+                Each coil wraps a divergence-free dipole law inside
+                <code>placedVectorField</code>. Dragging or rotating a coil only
+                updates its world placement; CandyMotion transforms every probe
+                point into the coil&apos;s local frame and rotates the measured
+                tesla vector back into world space.
+              </p>
+            </div>
+            <div class="info-card">
+              <h3>Superposed Field Sampling</h3>
+              <p>
+                Active coil fields combine inside <code>additiveField</code>,
+                which sums every contributing source in world coordinates.
+                Streamline RK2 integration, the compass-needle grid, and the
+                logarithmic flux heatmap all query <code>sampleField</code>.
+              </p>
+            </div>
+            <div class="info-card">
+              <h3>Fixed &amp; Induced Response</h3>
+              <p>
+                Mutual gradient forces between coils are evaluated with
+                <code>fixedMoment</code>. Ferromagnetic probes sample external
+                flux, calculate gradient attraction with
+                <code>inducedMoment</code>, align along local B, and emit their
+                own secondary dipole back into the superposed field.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section">
+          <h2>Exploring the demo</h2>
+          <ul class="explore-list">
+            <li>
+              <strong>Invert polarity on the fly:</strong> Double-click one coil
+              in <em>Dipole Pair</em> to flip N/S and watch the bright flux
+              bridge split into opposing lobes with a dark magnetic null between
+              them.
+            </li>
+            <li>
+              <strong>Find the magnetic null:</strong> Switch to
+              <em>Quadrupole Trap</em> and drag a ferromagnetic probe into the
+              center saddle point — its induced moment vanishes and flips
+              orientation as you cross the null.
+            </li>
+            <li>
+              <strong>Compare field shaping:</strong> Contrast the uniform
+              laminar corridor of <em>Helmholtz Uniform</em> against the
+              one-sided flux focusing of the 5-coil <em>Halbach Array</em>.
+            </li>
+            <li>
+              <strong>Build custom arrays:</strong> Click
+              <strong>+ Add Coil</strong> to place extra dipoles anywhere on the
+              stage, spin their golden pole handles, or remove a coil via its
+              corner <code>×</code> badge.
+            </li>
+          </ul>
+        </section>
+
+        <section class="doc-section">
+          <h2>JavaScript Implementation</h2>
+          <div class="code-panel">
+            <div class="code-header">
+              <span>JavaScript · @promptctl/candymotion</span>
+              <button id="copy-code-btn" class="copy-btn" type="button">
+                Copy
+              </button>
+            </div>
+            <pre><code id="implementation-code"><span class="tok-kw">import</span> {
+  additiveField,
+  captureTick,
+  fixedMoment,
+  inducedMoment,
+  placedVectorField,
+  sampleField,
+} <span class="tok-kw">from</span> <span class="tok-str">"@promptctl/candymotion"</span>;
+
+<span class="tok-com">// 1. Define a divergence-free magnetic dipole in a coil's local frame</span>
+<span class="tok-kw">function</span> <span class="tok-fn">dipoleCoilField</span>(origin, angle, moment, coreRadius = <span class="tok-num">0.25</span>) {
+  <span class="tok-kw">const</span> k = <span class="tok-num">0.095</span> * moment;
+  <span class="tok-kw">const</span> a2 = coreRadius * coreRadius;
+  <span class="tok-kw">return</span> <span class="tok-fn">placedVectorField</span>(
+    { frame: <span class="tok-fn">Symbol</span>(<span class="tok-str">"coil"</span>), origin, angle },
+    <span class="tok-str">"T"</span>,
+    (at) =&gt; {
+      <span class="tok-kw">const</span> r2 = at.x * at.x + at.y * at.y + a2;
+      <span class="tok-kw">const</span> invR5 = <span class="tok-num">1</span> / (r2 * r2 * Math.<span class="tok-fn">sqrt</span>(r2));
+      <span class="tok-kw">return</span> {
+        frame: at.frame,
+        x: { unit: <span class="tok-str">"T"</span>, value: k * (at.x * at.x - <span class="tok-num">2</span> * at.y * at.y + a2) * invR5 },
+        y: { unit: <span class="tok-str">"T"</span>, value: k * (<span class="tok-num">3</span> * at.x * at.y) * invR5 },
+      };
+    },
+  );
+}
+
+<span class="tok-com">// 2. Superpose multiple coils into one world magnetic field</span>
+<span class="tok-kw">const</span> primaryField = <span class="tok-fn">additiveField</span>(<span class="tok-str">"T"</span>, [
+  { id: <span class="tok-fn">Symbol</span>(<span class="tok-str">"c1"</span>), field: <span class="tok-fn">dipoleCoilField</span>({ frame: <span class="tok-str">"world"</span>, x: -<span class="tok-num">1.35</span>, y: <span class="tok-num">0</span> }, <span class="tok-num">0.18</span>, <span class="tok-num">1.15</span>) },
+  { id: <span class="tok-fn">Symbol</span>(<span class="tok-str">"c2"</span>), field: <span class="tok-fn">dipoleCoilField</span>({ frame: <span class="tok-str">"world"</span>, x:  <span class="tok-num">1.35</span>, y: <span class="tok-num">0</span> }, -<span class="tok-num">0.18</span>, <span class="tok-num">1.15</span>) },
+]);
+
+<span class="tok-com">// 3. Sample external flux at a ferromagnetic probe and compute induced response</span>
+<span class="tok-kw">const</span> tick = <span class="tok-fn">captureTick</span>({ unit: <span class="tok-str">"simulation tick"</span>, value: <span class="tok-num">0</span> });
+<span class="tok-kw">const</span> probeAt = { frame: <span class="tok-str">"world"</span>, x: <span class="tok-num">0</span>, y: <span class="tok-num">0.88</span> };
+<span class="tok-kw">const</span> flux = <span class="tok-fn">sampleField</span>(primaryField, probeAt, tick);
+<span class="tok-kw">const</span> bMag = Math.<span class="tok-fn">hypot</span>(flux.value.x.value, flux.value.y.value);
+
+<span class="tok-kw">const</span> probeForce = <span class="tok-fn">inducedMoment</span>({ unit: <span class="tok-str">"A·m²/T"</span>, value: <span class="tok-num">0.48</span> })(
+  { unit: <span class="tok-str">"T"</span>, value: bMag },
+  { unit: <span class="tok-str">"T/m"</span>, value: localGradientX },
+);
+
+<span class="tok-com">// 4. Compute fixed-moment mutual force on a coil and emit probe distortion</span>
+<span class="tok-kw">const</span> coilForce = <span class="tok-fn">fixedMoment</span>({ unit: <span class="tok-str">"A·m²"</span>, value: <span class="tok-num">1.15</span> })({
+  unit: <span class="tok-str">"T/m"</span>,
+  value: externalCoilGradientX,
+});</code></pre>
+          </div>
+        </section>
+      </article>
+    </div>
+
+    <script type="module" src="./app/main.js"></script>
+  </body>
+</html>
