@@ -100,6 +100,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
           const step = graph.installed.steps.get(owner);
           return (
             !!members.get(owner) &&
+            !retiring.has(owner) &&
             !!step &&
             "receiving" in step.rule &&
             !!step.rule.receiving &&

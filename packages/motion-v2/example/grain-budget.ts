@@ -7,6 +7,7 @@ import {
   type Flight,
   type Point,
   type Spray,
+  type TimedEdit,
 } from "@promptctl/candymotion";
 import { addressed } from "./grain-rows.js";
 import { result } from "./result.js";
@@ -500,6 +501,64 @@ for (const mode of ["getter", "before", "during", "after"] as const) {
   );
   check(!source.setLimit(5).accepted, "retired receiver cannot write");
   receipt(result(source.read()), 1, 1n, 0n);
+  result(w.dispose());
+}
+
+// A forwarded edit can withdraw a receiver in the same draft as a limit
+// change. The final membership must retain the receiver used by the write.
+for (const mode of ["withdraw first", "withdraw last", "unrelated"] as const) {
+  const scope = Symbol();
+  const w = createTimedWorld(scope, ms(100));
+  const [state, receiver, , other] = result(
+    w.edit(
+      (d) =>
+        [...flight(d, Symbol(), law), ...flight(d, Symbol(), law)] as const,
+    ),
+  );
+  const pair = [state, receiver] as const;
+  let armed = false;
+  const edit = new Proxy(w.edit, {
+    apply(target, thisArg, [describe]) {
+      if (!armed) return Reflect.apply(target, thisArg, [describe]);
+      armed = false;
+      return Reflect.apply(target, thisArg, [
+        (draft: TimedEdit<typeof scope>) => {
+          if (mode === "withdraw first") draft.withdraw(receiver);
+          if (mode === "unrelated") draft.withdraw(other);
+          const outcome = describe(draft);
+          if (mode === "withdraw last") draft.withdraw(receiver);
+          return outcome;
+        },
+      ]);
+    },
+  });
+  const source = result(
+    emitter({ edit, read: w.read, inspect: w.inspect }, pair, {
+      lifetime: "manual",
+      limit: 1,
+    }),
+  );
+  result(source.emit(at(0), 1, still));
+  result(w.time.advance(1));
+  const revision = w.revision;
+  armed = true;
+  const change = source.setLimit(3);
+  check(
+    change.accepted === (mode === "unrelated"),
+    `grouped withdrawal: ${mode}`,
+  );
+  check(
+    w.revision === revision + Number(change.accepted),
+    "one atomic publication",
+  );
+  result(source.emit(at(0), 4, still));
+  result(w.time.advance(1));
+  receipt(
+    result(source.read()),
+    mode === "unrelated" ? 3 : 1,
+    mode === "unrelated" ? 3n : 1n,
+    mode === "unrelated" ? 2n : 4n,
+  );
   result(w.dispose());
 }
 
