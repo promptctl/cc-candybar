@@ -778,7 +778,7 @@ The first and last requested grains lie at the two limits; a single grain
 points along the bearing. A zero half angle gives parallel travel. Instead of
 `direction` and `halfAngle`, supply `directions`, a nonempty sequence of
 bearings that repeats in requested order. Bearings are normalized and copied
-when the request is installed. `stream(at, rate, spray)` uses the same rule
+when the request is installed. `sprayStream(at, rate, pattern)` uses the same rule
 for each birth batch, including after a rate change. See
 `example/shaped-spray.ts` for an allocated and retried fan and a changing stream.
 The pending handle ends when the burst is accepted. Each accepted spark lives

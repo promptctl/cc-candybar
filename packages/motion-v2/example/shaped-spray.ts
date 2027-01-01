@@ -64,6 +64,29 @@ function velocity<P extends symbol>(frame: Flight<P>, number: number) {
   return [v.xPerSecond, v.yPerSecond] as const;
 }
 
+// The original two-argument stream ignores unrelated extra JavaScript data.
+// Only sprayStream opts into reading a shaped distribution.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
+  const sparks = result(emitter(w));
+  const extra = {
+    get aim(): never {
+      throw Error("legacy stream must not inspect spray metadata");
+    },
+  };
+  const stream = result(
+    Reflect.apply(sparks.stream, undefined, [
+      point(0, 0),
+      rate(10),
+      extra,
+    ]) as ReturnType<typeof sparks.stream>,
+  );
+  result(w.time.advance(1));
+  close(velocity(result(w.read(sparks.grains.state)), 0), [0, 2]);
+  result(stream.stop());
+  result(w.dispose());
+}
+
 // A numbered arrival changes allocation, and a veto changes the attempted
 // revision. Neither changes the three requested directions.
 for (const reverse of [false, true]) {
@@ -162,7 +185,11 @@ for (const reverse of [false, true]) {
     }),
   );
   const stream = result(
-    sparks.stream(point(0, 0), rate(30), { aim: "world", speed, directions }),
+    sparks.sprayStream(point(0, 0), rate(30), {
+      aim: "world",
+      speed,
+      directions,
+    }),
   );
   scratch[0] = 100;
   scratch[1] = 100;
@@ -219,7 +246,7 @@ for (const reverse of [false, true]) {
     "reject two distributions in a burst",
   );
   check(
-    !sparks.stream(point(0, 0), rate(10), ambiguous).accepted,
+    !sparks.sprayStream(point(0, 0), rate(10), ambiguous).accepted,
     "reject two distributions in a stream",
   );
   const twoLaunches = {
@@ -259,6 +286,8 @@ for (const reverse of [false, true]) {
   if (false) {
     // @ts-expect-error A fixed source cannot aim in a body's local frame.
     sparks.spray(point(0, 0), 1, { ...fan, aim: "local" });
+    // @ts-expect-error The legacy stream has no shaped argument.
+    oldStream.stream(point(0, 0), rate(10), fan);
   }
   result(w.time.advance(1));
   const frame = result(w.read(sparks.grains.state));

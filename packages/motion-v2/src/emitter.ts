@@ -69,12 +69,18 @@ export interface StreamingEmitter<
   readonly stream: (
     at: Point<"world">,
     rate: Quantity<"1/s">,
-    spray?: Spray<"world">,
   ) => Outcome<GrainStream>;
 }
 
 export interface ShapedStreamingEmitter<W extends symbol, P extends symbol>
-  extends StreamingEmitter<W, P>, ShapedEmitter<W, P> {}
+  extends StreamingEmitter<W, P>, ShapedEmitter<W, P> {
+  /** Start a stream with an authored distribution of world directions. */
+  readonly sprayStream: (
+    at: Point<"world">,
+    rate: Quantity<"1/s">,
+    pattern: Spray<"world">,
+  ) => Outcome<GrainStream>;
+}
 
 export function emitter<W extends symbol>(
   world: TimedWorld<W>,
@@ -190,8 +196,15 @@ function bindEmitter<W extends symbol, P extends symbol>(
   }
   return Object.freeze({
     grains: Object.freeze({ state, launches }),
-    stream(at: Point<"world">, rate: Quantity<"1/s">, spray?: Spray<"world">) {
-      return steadyStream(world, bursts, at, rate, spray);
+    stream(at: Point<"world">, rate: Quantity<"1/s">) {
+      return steadyStream(world, bursts, at, rate);
+    },
+    sprayStream(
+      at: Point<"world">,
+      rate: Quantity<"1/s">,
+      pattern: Spray<"world">,
+    ) {
+      return steadyStream(world, bursts, at, rate, pattern);
     },
     emit(at: Point<"world">, count: number, velocity?: Velocity) {
       return submit(() => captureBurst({ kind: "burst", at, count, velocity }));
