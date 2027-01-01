@@ -45,9 +45,20 @@ export interface DiscBody {
   readonly ax: number;
   readonly ay: number;
 }
-export type Witnesses = ReadonlyArray<
-  readonly [GrainId, GrainId, number, number, number, number, number]
->;
+interface WitnessBody {
+  readonly id: GrainId;
+  readonly x: number;
+  readonly y: number;
+  readonly vx: number;
+  readonly vy: number;
+}
+interface Witness {
+  readonly a: WitnessBody;
+  readonly b: WitnessBody;
+  readonly error: number;
+  readonly settled: boolean;
+}
+export type Witnesses = readonly Witness[];
 // A burst can request many grains at one site. The grid bounds each query
 // to the neighbouring cells, and a blocked batch needs no ordinal loop.
 export function discSites(diameter: number) {
@@ -86,6 +97,7 @@ interface Contact {
   readonly b: DiscBody;
   readonly nx: number;
   readonly ny: number;
+  readonly settled: boolean;
 }
 interface Bounds {
   readonly body: DiscBody;
@@ -221,6 +233,10 @@ function arrivalError(a: DiscBody, b: DiscBody, t: number, diameter: number) {
 }
 function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
   const index = new Map<GrainId, Map<GrainId, number>>();
+  const velocities = new Map<
+    GrainId,
+    Map<GrainId, readonly [number, number, number, number]>
+  >();
   const positions = new Map(bodies.map((b) => [b.id, b]));
   let padding = 0;
   function add(a: GrainId, b: GrainId, error: number) {
@@ -231,16 +247,37 @@ function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
     index.get(b)!.set(a, bound);
     padding = Math.max(padding, bound);
   }
-  for (const [a, b, error, ax, ay, bx, by] of witnesses) {
-    const first = positions.get(a),
-      second = positions.get(b);
+  function settle(a: DiscBody, b: DiscBody) {
+    if (!velocities.has(a.id)) velocities.set(a.id, new Map());
+    if (!velocities.has(b.id)) velocities.set(b.id, new Map());
+    velocities.get(a.id)!.set(b.id, [a.vx, a.vy, b.vx, b.vy]);
+    velocities.get(b.id)!.set(a.id, [b.vx, b.vy, a.vx, a.vy]);
+  }
+  function settled(a: DiscBody, b: DiscBody) {
+    const v = velocities.get(a.id)?.get(b.id);
+    return (
+      !!v && v[0] === a.vx && v[1] === a.vy && v[2] === b.vx && v[3] === b.vy
+    );
+  }
+  for (const { a, b, error, settled: resting } of witnesses) {
+    const first = positions.get(a.id),
+      second = positions.get(b.id);
     if (
-      first?.x === ax &&
-      first.y === ay &&
-      second?.x === bx &&
-      second.y === by
-    )
-      add(a, b, error);
+      first?.x === a.x &&
+      first.y === a.y &&
+      second?.x === b.x &&
+      second.y === b.y
+    ) {
+      add(a.id, b.id, error);
+      if (
+        resting &&
+        first.vx === a.vx &&
+        first.vy === a.vy &&
+        second.vx === b.vx &&
+        second.vy === b.vy
+      )
+        settle(first, second);
+    }
   }
   return {
     get: (a: DiscBody, b: DiscBody) => index.get(a.id)?.get(b.id),
@@ -248,6 +285,8 @@ function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
       return padding;
     },
     add,
+    settle,
+    settled,
   };
 }
 function touching(
@@ -255,6 +294,7 @@ function touching(
   b: DiscBody,
   diameter: number,
   witnessed: number | undefined,
+  settled = false,
 ) {
   const x = b.x - a.x,
     y = b.y - a.y;
@@ -263,7 +303,13 @@ function touching(
   if (diameter - distance > tolerance) throw RangeError("overlapping discs");
   if (distance - diameter > tolerance) return undefined;
   if (!distance) throw RangeError("coincident discs");
-  return { a, b, nx: x / distance, ny: y / distance } satisfies Contact;
+  return {
+    a,
+    b,
+    nx: x / distance,
+    ny: y / distance,
+    settled,
+  } satisfies Contact;
 }
 export function validateDiscs(
   bodies: readonly DiscBody[],
@@ -351,8 +397,9 @@ function encounter(
   t: number,
   diameter: number,
   known: number | undefined,
+  settled: boolean,
 ) {
-  const contact = touching(a, b, diameter, known);
+  const contact = touching(a, b, diameter, known, settled);
   if (contact && closingSpeed(contact)) return 0;
   const x = contact ? contact.nx * diameter : b.x - a.x,
     y = contact ? contact.ny * diameter : b.y - a.y;
@@ -363,7 +410,8 @@ function encounter(
   if (contact) {
     // A witnessed contact starts on the boundary. Remove roundoff from
     // equal velocities and supported accelerations before predicting a root.
-    if (Math.hypot(u, v) <= speedTolerance(contact)) u = v = 0;
+    if (contact.settled && Math.hypot(u, v) <= speedTolerance(contact))
+      u = v = 0;
     const accelerationScale = Math.max(
       Math.hypot(a.ax, a.ay),
       Math.hypot(b.ax, b.ay),
@@ -374,7 +422,10 @@ function encounter(
   const p = polynomial(x, y, u, v, h, k, diameter);
   if (contact) {
     p[0] = 0;
-    if (Math.abs(normal(contact, velocityVector)) <= speedTolerance(contact))
+    if (
+      contact.settled &&
+      Math.abs(normal(contact, velocityVector)) <= speedTolerance(contact)
+    )
       p[1] = 0;
     const aScale = Math.max(Math.hypot(a.ax, a.ay), Math.hypot(b.ax, b.ay));
     const q2Scale = dot(u, v, u, v) + diameter * aScale;
@@ -505,7 +556,7 @@ function touchingSet(
     0,
     padded,
     (a, b) => {
-      const c = touching(a, b, diameter, known.get(a, b));
+      const c = touching(a, b, diameter, known.get(a, b), known.settled(a, b));
       if (c) result.push(c);
     },
     work,
@@ -531,7 +582,7 @@ function speedTolerance(c: Contact) {
   );
 }
 function closingSpeed(c: Contact) {
-  return normal(c, velocityVector) < -speedTolerance(c);
+  return normal(c, velocityVector) < -(c.settled ? speedTolerance(c) : 0);
 }
 // Reconstruct each value once from its original value and the net contact
 // impulse. Only cancellation of actual corrections can erase a residual;
@@ -632,7 +683,9 @@ function support(
   work: DiscWork,
 ) {
   const resting = contacts.filter(
-    (c) => Math.abs(normal(c, velocityVector)) <= speedTolerance(c),
+    (c) =>
+      Math.abs(normal(c, velocityVector)) <=
+      (c.settled ? speedTolerance(c) : 0),
   );
   if (!resting.length) return undefined;
   const curvature = (c: Contact) => {
@@ -741,7 +794,7 @@ function impact(
     const j = (1 + restitution) * compressed.impulses[i]! + final.impulses[i]!;
     net.push(j);
     const effective = 1 / c.a.mass + 1 / c.b.mass;
-    if (j > speedTolerance(c) / effective)
+    if (j > (c.settled ? speedTolerance(c) / effective : 0))
       payments.push(payment(c, j, "impact"));
   }
   const resolved = corrected(closed, before, net);
@@ -782,7 +835,12 @@ export function moveDiscs(
         c.b.id,
         known.get(c.a, c.b) ?? roundoff(c.a, c.b, diameter),
       );
-    payments.push(...impact(bodies, closed, policy.restitution, work));
+    const impacts = impact(bodies, closed, policy.restitution, work);
+    payments.push(...impacts);
+    if (impacts.length)
+      for (const c of closed)
+        if (Math.abs(normal(c, velocityVector)) <= speedTolerance(c))
+          known.settle(c.a, c.b);
     if (!remaining) break;
     const supported = support(bodies, closed, work);
     const paths = supported
@@ -800,7 +858,14 @@ export function moveDiscs(
       policy.radius,
       (a, b) => {
         work.sweptPairs++;
-        const t = encounter(a, b, remaining, diameter, known.get(a, b));
+        const t = encounter(
+          a,
+          b,
+          remaining,
+          diameter,
+          known.get(a, b),
+          known.settled(a, b),
+        );
         if (t === undefined) return;
         const tolerance =
           64 * Number.EPSILON * Math.max(t, first ?? t, Number.MIN_VALUE);
@@ -840,6 +905,10 @@ export function moveDiscs(
       supported && bodies.map((b) => supported.values.get(b)!),
     );
     recoverMotionRoundoff(bodies, before, dt, policy.radius, known, work);
+    if (supported)
+      for (const c of supported.contacts)
+        if (Math.abs(normal(c, velocityVector)) <= speedTolerance(c))
+          known.settle(c.a, c.b);
     remaining = first === undefined ? 0 : Math.max(0, remaining - dt);
     for (const [a, b, error] of events) {
       // The selected sweep owns this pair even if world-space addition
@@ -851,15 +920,19 @@ export function moveDiscs(
     if (first === undefined) break;
   }
   const saved: Array<Witnesses[number]> = [];
+  const snapshot = ({ id, x, y, vx, vy }: DiscBody): WitnessBody => ({
+    id,
+    x,
+    y,
+    vx,
+    vy,
+  });
   for (const c of touchingSet(bodies, diameter, known, work))
-    saved.push([
-      c.a.id,
-      c.b.id,
-      known.get(c.a, c.b) ?? roundoff(c.a, c.b, diameter),
-      c.a.x,
-      c.a.y,
-      c.b.x,
-      c.b.y,
-    ]);
+    saved.push({
+      a: snapshot(c.a),
+      b: snapshot(c.b),
+      error: known.get(c.a, c.b) ?? roundoff(c.a, c.b, diameter),
+      settled: known.settled(c.a, c.b),
+    });
   return { payments, witnesses: saved, work };
 }

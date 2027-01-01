@@ -138,6 +138,22 @@ function impulses(
     .map((t) => t.amount as DiscImpulse);
 }
 for (const paired of [false, true]) {
+  {
+    const s = setup(paired, 125, 0.125, 1);
+    const boost = 2 ** 20,
+      ulp = 2 ** -32;
+    add(s, launch(s.an, 0, 0, boost + ulp), launch(s.bn, 0.25, 0, boost));
+    const hit = s.w.time.advance(1);
+    result(hit);
+    const paid = impulses(hit, "impact");
+    check(paid.length === 1 && paid[0]!.x === ulp, "one ULP closing speed");
+    const frame = result(s.w.read(s.a[0]));
+    check(
+      frame.velocity(frame.member(s.an)!)?.xPerSecond === boost,
+      "first velocity exchanged",
+    );
+    result(s.w.dispose());
+  }
   // Balanced impulses must leave exact rest, without suppressing a real
   // independent drift elsewhere in the same population.
   for (const [outer, centre] of [
