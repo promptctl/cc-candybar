@@ -1,28 +1,31 @@
 # Live sessions
 
-[Open the Qwen demo](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to fix or build a small project with a local coding agent. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session already running on your computer.
+[Open the Qwen demo](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to talk directly to a local model and give it control of the page. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session already running on your computer.
 
 ## Take the on-call shift
+
+Choose a starting page and a Qwen 3.5 model. **4B** is selected by default and downloads about **2.4 GB**. **9B** downloads about **5.1 GB**. The picker also offers **2B** and **0.8B**. All four use a 16,384-token context. Choose **Download Qwen and Launch**, then type a message in the empty prompt. If your browser lacks WebGPU, choose **Explore workspace** to work with the site and Candybar.
+
+**Qwen runs JavaScript with the page’s permissions.** The model runs locally, and the code it writes can use the network, browser storage, the live page, and browser APIs. Some operations need a real click or a browser permission prompt. Code in the project preview can reach the parent page too.
+
+Here are a few things to try.
+
+- “Find out why nobody can buy tickets. Fix it, run the tests and check /health.”
+- “Turn the preview into a drawing pad. Let me save my sketch as a PNG.”
+- “Add a button next to the prompt that asks you to explain the current page.”
+- “Give yourself a tool that changes the tab title. Use it to call this tab Night Shift.”
+
+**Box Office** starts with a broken ticket link. In **Hatchery**, name a creature, paint its egg and hatch it. **Ghost Line** is a routing puzzle. **Time Loop** needs a second ending and a replay button. Type `/idea` for the starter’s suggestion or bring your own project. The starter checks run on save, restart and undo. A failing check can keep `/health` at 503 while your new app runs.
+
+The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
+
+The floating window opens on **Preview**. Follow a link, check its address and response code, and use the house icon to return. **index.html** shows the saved homepage with changed lines in green. A save updates the project files, restarts the service, runs its checks and refreshes the preview. **Undo save** restores the previous set of files. Direct changes to the document last until it is replaced.
+
+## Compare both renderers in one session
 
 The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display or select **juiced statusline**. Juiced streams ANSI into the same xterm as your prompt. The bar shows its animation ceiling of 30 fps. The open picker shows the measured feed rate beside a moving spinner. Actions can trigger an immediate draw. You can operate the service without installing Claude Code, tmux or a window helper.
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. Open **⚙ options** beside **📺 renderer** to adjust speed and toggle transitions for the selected renderer. WebKit and juiced each have their own checkbox. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
-
-Choose a project first. **Box Office** is the on-call shift: doors open in an hour and nobody can get tickets. **Hatchery** is the easy one: name a creature, paint its egg and hatch it. **Ghost Line** is a puzzle: put a midnight train’s stops in the order its clues give, then dispatch it. **Time Loop** is the hardest: finish a story with a second ending and a button that replays it. Each project has its own checks. Candybar’s **Tests** reading runs them on every save, restart and undo, and the downloaded kit keeps them. Any model can try any project.
-
-**Qwen 3.5 9B** is selected by default. Its first download is about **5.1 GB**. Choose **4B**, **2B** or **0.8B** for a smaller download. Choose **Download Qwen and Launch** to load the selected model. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
-
-The terminal opens with the project’s brief and a request waiting at the prompt. Edit it or press Enter. For Box Office it is **“Find out why nobody can buy tickets. Fix it, run the tests and check /health.”** Small models do best with one explicit change to `index.html`. Qwen shows a plan, then chooses one action at a time. It can read the logs, routes and source, run tests, probe the server, edit selected lines or replace the page. Each result goes back to Qwen so it can revise a failed change. It can write only the static `index.html` in this tab.
-
-Try adding a second requirement, such as changing the concert name in both the title and heading. After a save, Qwen compares the edited page with your request and can keep working even when the tests pass. The terminal shows the changed lines for each save.
-
-Use Candybar to check Qwen’s work. Its readings come from the running app, so you can spot a discrepancy even if Qwen’s summary sounds convincing. Open **Activity** for the sequence of calls, then try the link in **Preview** yourself.
-
-The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
-
-The floating window opens on **Preview**, a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. Select **index.html** to see the read-only source behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
-
-## Compare both renderers in one session
 
 1. Follow **Get tickets** in the preview. Leave the failed request on screen. Ask Qwen to run the tests and explain the failures.
 2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. Watch the WebKit bar break apart. The letters scramble into the same cells Juiced prints in ANSI. The spinner beside the active task and the frame counter in the picker keep updating.
@@ -43,25 +46,54 @@ Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) term
 | Boot | Opens the startup log in Candybar's text panel. Boot shows warning and error counts when present, or **Clean** after a successful start with neither. Each start replaces the log and begins a new probe history. |
 | /health | Select the reading to probe and open the full JSON response in Candybar's text panel, or select **↻** to re-probe inline. |
 | Tests | Expands **↻ Run tests** inline plus **Results** to open individual test results in Candybar's text panel. |
-| Activity | Select the reading to open the full sequence of tools and the latest result in Candybar's scrollable text panel. **Stop Qwen** and **Undo index.html** run inline on the segment. |
+| Activity | Select the reading to open a summary of each action and the latest result in Candybar's scrollable text panel. **Stop Qwen** and **Undo save** run inline on the segment. |
 | Context | Opens the model's current context usage and remaining room in its 16,384-token window inside Candybar's text panel. Opening this reading uses no tokens. |
 
-Planning, choosing an action, writing an edit and replying each use a separate model call. The context reading shows the model's current prompt context against its 16,384-token window and ignores short planning or follow-up checks. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
+The terminal shows the JavaScript that ran, its output or error, and Qwen’s reply. Context counts the prompt that reached the model, including observations. When space runs short, the worker keeps the latest request and the newest actions that fit. Qwen can read the full results in its message history.
 
 ## Use the terminal
 
-Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU device is lost, the terminal says Qwen lost its GPU device. Send a message to retry, or choose another model. A smaller model needs less GPU memory. Start with **0.8B** for the smallest download.
+Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU device is lost, the terminal says Qwen lost its GPU device. Send a message to retry, or choose another model. A smaller model needs less GPU memory.
 
 | Input | Action |
 |---|---|
 | A message and Enter | Give Qwen a task or ask a question |
-| `/edit` followed by a request | Start the turn with a change to the open file |
+| `/idea` | Print the starter’s suggested task |
+| `/js` followed by JavaScript | Run code directly with the same `agent`, `tools` and `signal` as Qwen |
+| `/trajectory` | Download the conversation, actions, observations, usage and exit status as JSON |
 | `/source` | Print the saved file in the terminal |
 | `/help` | Show available inputs |
 | `Shift+Enter` | Add a line to your draft |
 | `Ctrl+C` | Stop Qwen while it loads or works, or clear the draft when it is idle |
 
 You can type your next message while Qwen loads or works. Press Enter after it finishes to send it. Commands such as `/help` and `/source` run right away. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
+
+**Stop Qwen** and Ctrl+C interrupt inference and tell running JavaScript to stop via `signal`. A synchronous loop can block the tab. Code already running can still have effects if it ignores that signal. Use a page reload to restore the original page and harness. Browser storage, downloads and network effects can outlive the page.
+
+### Work with the live agent
+
+The demo adapts [mini-swe-agent’s DefaultAgent](https://github.com/SWE-agent/mini-swe-agent/blob/eea7bc9f9c5eed05a176203c4eb8734c95d26e1e/src/minisweagent/agents/default.py). Each step queries the model, executes its actions in order and returns observations. Qwen can reply directly to finish the turn. The next message continues the conversation. The default loop has no step or time limit. Three consecutive malformed responses end the turn.
+
+The [model adapter](../site/ui/qwen-model.ts) reads `<run>` blocks outside Markdown code fences. The [browser environment](../site/ui/browser-environment.ts) runs each block as an async function in the top page. Use `return` or `console.log` to send values back. The [context manager](../site/ui/context.ts) chooses which messages go to inference. The [agent](../site/agent.ts) and [tools](../site/ui/session.ts) are live objects. For example, type these lines separately in the terminal.
+
+```js
+/js tools.title = text => document.title = text
+/js return tools.title("Night Shift")
+/js return Object.keys(tools.ui)
+/js return agent.step.toString()
+```
+
+| Live object | What you can do |
+|---|---|
+| `window`, `document`, `tools.preview`, `tools.bar` | Read and change the main page, the preview and the WebKit statusline document. |
+| `tools.ui`, `tools.terminal`, `tools.guide` | Use the page controls, xterm and the guide. Apply new Candybar source with `tools.apply(source)`. |
+| `tools.files`, `tools.save(changes)` | Read or assign a file by path. Save several files together, including scripts and stylesheets. Use `await tools.ready()` for the refreshed preview document. |
+| `tools.service` | Operate the live app. `tools.logs()`, `tools.routes()`, `tools.access()`, `tools.check()` and `tools.health()` report on it. |
+| `tools.onClick(label, fn)`, `tools.download(name, data, mime)` | Run a callback on a real user click or give the user a file. |
+| `window.qwen` | Call `await window.qwen.send(message)` from a page control and read the returned `submission` and `exit_status`. Use `parent.qwen` inside the preview. |
+| `window.qwen.agent` | Edit `system`, `messages`, `state`, `config`, `model`, `env`, `context`, `run`, `step`, `query` and `executeActions`. Set `output` to a function to receive a trajectory after each step. |
+
+The preview embeds project files referenced by HTML `src` and `link href` attributes. Use self-contained scripts and stylesheets or absolute URLs for imports, fetches and CSS assets. The downloaded kit serves extra files from `public/` at their original URLs. For example, `public/app.mjs` is available at `/app.mjs`, and the server keeps its own `app.mjs`.
 
 ## Inspect a reading and take it home
 
@@ -139,7 +171,7 @@ The service plugin watches process state, boot warning and error counts, test co
 
 ## Use the monitor in a real terminal
 
-Choose **Get service kit** to download the saved site, [monitor layout](../examples/plugin-service.json5), [plugin](../examples/plugins/service/plugin.json5), [control client](../examples/plugins/service/control.mjs) and [Node host](../examples/plugins/service/serve.mjs). The kit starts offline. It contains the saved file even if an edit is streaming. Your conversation, model and draft stay in the browser.
+Choose **Get service kit** to download the saved site, [monitor layout](../examples/plugin-service.json5), [plugin](../examples/plugins/service/plugin.json5), [control client](../examples/plugins/service/control.mjs) and [Node host](../examples/plugins/service/serve.mjs). The kit starts offline. It includes the saved project files. The live browser session, DOM changes and agent customizations stay in the tab.
 
 1. [Install Candybar](../README.md) with click support. Unzip the kit into an empty directory. Keep `config.json5` beside `plugins/`.
 2. Put those two items in `~/.config/cc-candybar/` or your XDG Candybar config directory. If you have a config, merge the plugin path, segments and rows with yours before using it.
@@ -179,6 +211,6 @@ The viewer is read-only. The socket carries model and usage information, timing,
 
 ## Trace a tool from call to cell
 
-The [Qwen worker](../site/ui/qwen.worker.ts) runs model inference for the [tool loop](../site/repair.ts). The connector reads complete JSONL records and [selects activity fields](../site/activity.ts) before sending them over the loopback socket. Both sources supply the same events to the [browser session](../site/live-session.ts).
+The [Qwen worker](../site/ui/qwen.worker.ts) runs model inference for the [tool loop](../site/agent.ts). The connector reads complete JSONL records and [selects activity fields](../site/activity.ts) before sending them over the loopback socket. Both sources supply the same events to the [browser session](../site/live-session.ts).
 
 Pair every call with its result using the same ID. Two concurrent calls can complete in either order. Start a fresh turn on a prompt and keep tool completion separate from the outcome of a check. Candybar's ordinary activity segment reads this stream and draws the tally. For a persistent integration, see [authoring a feeder](./feeder-authoring.md).
