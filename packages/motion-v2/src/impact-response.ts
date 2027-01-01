@@ -1,4 +1,9 @@
-import type { Query, Reading, Receiving } from "./access.js";
+import {
+  receivingOwner,
+  type Query,
+  type Reading,
+  type Receiving,
+} from "./access.js";
 import type { TimedEdit } from "./declaration.js";
 import { inUnit, type Quantity } from "./description.js";
 import { skipContribution } from "./contribution.js";
@@ -25,7 +30,10 @@ export interface ImpactResponse<W extends symbol, S extends symbol> {
 
 /** Install a rated response on a live plate. The hit is already applied. */
 export function breakOnImpact<W extends symbol, S extends symbol>(
-  world: Pick<ReturnType<typeof createTimedWorld<W>>, "edit">,
+  world: Pick<
+    ReturnType<typeof createTimedWorld<W>>,
+    "edit" | "read" | "inspect"
+  >,
   state: Reading<W, AssemblyFrame>,
   port: Receiving<W, AssemblyInput>,
   id: BodyId,
@@ -33,9 +41,24 @@ export function breakOnImpact<W extends symbol, S extends symbol>(
   rating: Quantity<"N s">,
   layout?: FractureLayout,
 ) {
-  const installed = world.edit((draft) =>
-    declareImpactBreak(draft, state, port, id, region, rating, layout),
+  const frame = world.read(state);
+  if (!frame.accepted) return frame;
+  const inspection = world.inspect();
+  if (!inspection.accepted) return inspection;
+  const owner = receivingOwner(port);
+  const paired = inspection.result.work.some(
+    (work) =>
+      work.kind === "receiver" &&
+      work.owner === owner &&
+      work.outputs.some((output) => output.target === state),
   );
+  const installed = world.edit((draft) => {
+    // [LAW:single-enforcer] The receiver must publish the frame containing
+    // this live plate. A different inbox cannot execute its separation.
+    if (!paired || !frame.result.canReceive(id, region))
+      throw RangeError("expected the live plate and its assembly receiver");
+    return declareImpactBreak(draft, state, port, id, region, rating, layout);
+  });
   if (!installed.accepted) return installed;
   const [plan, selection, response, ready] = installed.result;
   return {

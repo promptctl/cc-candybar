@@ -8,6 +8,7 @@ import {
 } from "@promptctl/candymotion";
 import {
   assembly,
+  assemblyWithReception,
   breakOnImpact,
   captureLoad,
   impactAt,
@@ -176,6 +177,8 @@ function run(
     );
   let split: Separation<typeof stock> | undefined;
   let point: Point<typeof stock> | undefined;
+  let pinIdentity: symbol | undefined;
+  let pinPiece: symbol | undefined;
   let hitTick = 0;
   for (let i = 0; i < 20 && !point; i++) {
     const step = world.time.elapse(elapsed(10));
@@ -199,7 +202,9 @@ function run(
     pin && (veto !== "break" || rechoose)
       ? choosePin(s, split, point, rechoose ? 0 : side)
       : undefined;
-  if (joint)
+  if (joint) {
+    pinIdentity = joint.pin.id;
+    pinPiece = split.key(joint.part.id);
     result(
       world.set(state, {
         kind: "follow",
@@ -209,6 +214,7 @@ function run(
         at: point,
       }),
     );
+  }
   if (mode === "command")
     result(
       world.edit((d) =>
@@ -234,12 +240,15 @@ function run(
       );
       assert.ok(read().get(id));
     }
+    const destination = rechoose ? retryJoint.other : retryJoint.part;
+    pinIdentity = retryJoint.pin.id;
+    pinPiece = split.key(destination.id);
     result(
       world.set(state, {
         kind: "follow",
         id: retryJoint.pin.id,
         split,
-        part: rechoose ? retryJoint.other.id : retryJoint.part.id,
+        part: destination.id,
         at: point,
       }),
     );
@@ -247,7 +256,12 @@ function run(
   if (veto === "break") result(world.time.elapse(elapsed(0)));
   assert.equal(read().get(id), undefined);
   assert.equal(world.time.tick.value, hitTick + 1);
-  if (pin) assert.ok(read().connection(catchKey));
+  if (pin) {
+    const catchPin = read().connection(catchKey);
+    assert.ok(catchPin && pinPiece);
+    assert.equal(catchPin.id, pinIdentity);
+    assert.equal(catchPin.a.frame.local, read().member(pinPiece));
+  }
   const outcome = { hitTick, at: point, pieces: poses(s, split) };
   if (guard) result(world.withdraw(guard));
   result(world.dispose());
@@ -264,6 +278,43 @@ assert.deepEqual(run("command", undefined, true), pinned);
 const changedPin = run("automatic", "break", true, 1, true);
 assert.deepEqual(run("automatic", undefined, true, 1), changedPin);
 assert.deepEqual(run("command", undefined, true, 1), changedPin);
+
+// The input must belong to the assembly that owns the plate. Reject a
+// mismatched port, body or region before installing any work.
+{
+  const s = scene(false);
+  const [other, port] = result(
+    s.world.edit((d) =>
+      assemblyWithReception(d, R, {
+        gravity: { x: 0, y: 0 },
+        bodies: [bodies[0]!],
+      }),
+    ),
+  );
+  const otherId = result(s.world.read(other)).member(panel)!;
+  const different = new Region(stock, [
+    [at(0, 0), at(3, 0), at(3, 2), at(0, 2)],
+  ]);
+  const baseline = result(s.world.inspect()).members.length;
+  for (const [state, input, id, material] of [
+    [s.state, port, s.id, region],
+    [s.state, s.port, otherId, region],
+    [other, port, s.id, region],
+    [s.state, s.port, s.id, different],
+  ] as const) {
+    assert.equal(
+      breakOnImpact(s.world, state, input, id, material, rating).accepted,
+      false,
+    );
+    assert.equal(result(s.world.inspect()).members.length, baseline);
+  }
+  const valid = result(
+    breakOnImpact(s.world, other, port, otherId, region, rating),
+  );
+  result(s.world.edit((d) => valid.withdraw(d)));
+  assert.equal(result(s.world.inspect()).members.length, baseline);
+  result(s.world.dispose());
+}
 
 // Withdrawing the response also retires its private pending plan, including
 // after a hit has been accepted but before the break is due.

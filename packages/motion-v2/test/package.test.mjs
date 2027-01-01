@@ -379,8 +379,8 @@ assert.ok(timed.dispose().accepted);
     cwd,
     input: `
 import assert from "node:assert/strict";
-import { ballistic, skipContribution, stockedFlight } from "@promptctl/candymotion";
-import { loadRapier, offerStockToGrains } from "@promptctl/candymotion/rapier";
+import { ballistic, createTimedWorld, Region, skipContribution, stockedFlight } from "@promptctl/candymotion";
+import { assemblyWithReception, loadRapier, offerStockToGrains } from "@promptctl/candymotion/rapier";
 import "./example/rapier-gesture.js";
 import "./example/rapier-impact-profile.js";
 import "./example/rapier-impact-selection.js";
@@ -390,10 +390,31 @@ import "./example/rapier-impact-latch.js";
 import "./example/rapier-impact-retirement.js";
 import "./example/rapier-impact-response.js";
 import { grainScene } from "./example/rapier-lantern-grains.js";
-import { offerStockToGrains as extendStock } from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
+import { breakOnImpact as extendBreak, offerStockToGrains as extendStock } from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
 import { captureStockBirth } from "./extension/node_modules/@promptctl/candymotion/dist/index.js";
 
 assert.notEqual(offerStockToGrains, extendStock);
+// A receiving view belongs to its issuing package copy. The extension must
+// still pair it with the original assembly's published frame.
+{
+  const world = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const stock = Symbol(), panel = Symbol();
+  const at = (x, y) => ({ frame: stock, x, y });
+  const region = new Region(stock, [[at(0, 0), at(4, 0), at(4, 2), at(0, 2)]]);
+  const native = await loadRapier();
+  const made = world.edit(d => assemblyWithReception(d, native, {
+    gravity: { x: 0, y: 0 }, bodies: [{ id: panel, x: 2, y: 1,
+      shape: { kind: "plate", region, metresPerUnit: 1 }, motion: { kind: "dynamic", density: 1 } }],
+  }));
+  assert.ok(made.accepted);
+  const [state, port] = made.result;
+  const frame = world.read(state);
+  assert.ok(frame.accepted);
+  const installed = extendBreak(world, state, port, frame.result.member(panel), region, { unit: "N s", value: 1 });
+  assert.ok(installed.accepted);
+  assert.ok(world.edit(d => installed.result.withdraw(d)).accepted);
+  assert.ok(world.dispose().accepted);
+}
 const scene = grainScene(await loadRapier());
 const { world, credits: credit, donor, departure } = scene;
 const layout = { numbers: [101, 102], axis: [1, 0] };

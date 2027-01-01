@@ -1,6 +1,7 @@
 declare const scope: unique symbol;
 declare const authority: unique symbol;
 const receivingResult = Symbol.for("@promptctl/candymotion/receiving-result");
+const receivingTarget = Symbol.for("@promptctl/candymotion/receiving-target");
 
 // [LAW:types-are-the-program] An issued reference can be passed with only
 // the authority needed by its recipient. Resolution preserves that restriction.
@@ -11,6 +12,10 @@ class Access<W extends symbol, Use> {
 
   [receivingResult]() {
     return computedResult(liveInputs.get(this)?.route);
+  }
+
+  [receivingTarget]() {
+    return liveInputs.get(this)?.target;
   }
 }
 
@@ -234,7 +239,8 @@ export function bindInput<W extends symbol>(
 export function receivingOwner<W extends symbol>(
   ref: Lifetime<W>,
 ): Lifetime<W> {
-  return (liveInputs.get(ref)?.target as Lifetime<W> | undefined) ?? ref;
+  // [LAW:one-source-of-truth] Resolve views through their issuing copy.
+  return (ref[receivingTarget]() as Lifetime<W> | undefined) ?? ref;
 }
 
 export function inputRoute<W extends symbol>(ref: Lifetime<W>) {
