@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1459",
-      "ref": "refs/pull/1459/merge",
-      "sha": "ba563e67a6db1f8513ea7e5c103e7a89af40fc19",
-      "timestamp": "2027-01-01T03:47:35.746Z",
-      "commits": [
-        {
-          "sha": "ba563e67a6db1f8513ea7e5c103e7a89af40fc19",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T03:39:18Z",
-          "message": "Merge b05ee1f9c8383d4606ed002335be2582d9f5a04a into b9bedf77fa14b887a5ab96b616f561a4486402ec\n"
-        },
-        {
-          "sha": "b05ee1f9c8383d4606ed002335be2582d9f5a04a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T20:38:50-07:00",
-          "message": "Count shadow and raster preparation before refusal\n"
-        },
-        {
-          "sha": "91c3bb793843039fc03b26969cb298b2f3f9b35c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T20:35:48-07:00",
-          "message": "Merge commit 'b9bedf77fa14b887a5ab96b616f561a4486402ec' into motion/night-shift-shadow\n"
-        },
-        {
-          "sha": "9398d151567f70d0ea890cb665de58dc08610e1d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T20:31:33-07:00",
-          "message": "Keep each view’s retained ink in one cache\n"
-        },
-        {
-          "sha": "faebeeda3ff836c584fa37306a25228769f1432a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T20:28:42-07:00",
-          "message": "Reuse captured membership for shadow nomination\n"
-        },
-        {
-          "sha": "1b1ce3eb2b010ebd457340b7fb7e1ee752da3d58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T20:27:22-07:00",
-          "message": "feat(motion-v2): bound retained shadow work per view\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b9bedf77fa14b887a5ab96b616f561a4486402ec",
-      "timestamp": "2027-01-01T03:36:53.965Z",
+      "sha": "a48f668cd0dc671cebbfc0465583c09ccd45198f",
+      "timestamp": "2027-01-01T03:52:22.648Z",
       "commits": [
         {
-          "sha": "b9bedf77fa14b887a5ab96b616f561a4486402ec",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T03:33:41Z",
-          "message": "chore(release): set `package.json` to 1.452.0\n\n## [1.452.0](https://github.com/promptctl/cc-candybar/compare/v1.451.0...v1.452.0) (2027-01-01)\n\n### Features\n\n* **motion-v2:** recover retained and projected displays ([#1451](https://github.com/promptctl/cc-candybar/issues/1451)) ([bc7cad5](https://github.com/promptctl/cc-candybar/commit/bc7cad577fb2833ffb1b97fec029eec4be657689))\n"
+          "sha": "a48f668cd0dc671cebbfc0465583c09ccd45198f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T20:48:11-07:00",
+          "message": "feat(motion-v2): bound Night Shift shadow work per view (#1459)\n\n* feat(motion-v2): bound retained shadow work per view\n\n* Reuse captured membership for shadow nomination\n\n* Keep each view’s retained ink in one cache\n\n* Count shadow and raster preparation before refusal"
         }
       ]
     },
