@@ -1,3 +1,9 @@
+## [1.452.0](https://github.com/promptctl/cc-candybar/compare/v1.451.0...v1.452.0) (2027-01-01)
+
+### Features
+
+* **motion-v2:** recover retained and projected displays ([#1451](https://github.com/promptctl/cc-candybar/issues/1451)) ([bc7cad5](https://github.com/promptctl/cc-candybar/commit/bc7cad577fb2833ffb1b97fec029eec4be657689))
+
 ## [1.451.0](https://github.com/promptctl/cc-candybar/compare/v1.450.2...v1.451.0) (2027-01-01)
 
 ### Features
