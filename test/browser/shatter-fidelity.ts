@@ -20,7 +20,8 @@ import {
   shatterMotion,
   type Lettering,
 } from "../../src/window-app/shatter-motion";
-import { land } from "./runner";
+import { shatterDisplay } from "../../src/window-app/shatter";
+import { handClock, land, readPixels } from "./runner";
 
 type SurfaceEffect = Exclude<AssembleEffect, "assemble">;
 
@@ -70,8 +71,7 @@ function checkLiveArtwork(
   const width = 96,
     height = 64,
     background = "#202030";
-  const resize = () =>
-    panel.resize({ width, height, background, scale: 1, left: -48, top: 0 });
+  const viewport = { width, height, background, scale: 1, left: -48, top: 0 };
   function fit(text: string, font: string, previous?: Surface) {
     const art = pictureOf([
       {
@@ -139,7 +139,7 @@ function checkLiveArtwork(
         lettering,
       })),
     };
-    panel.paint(frame, undefined, surface);
+    panel.paint(viewport, frame, undefined, surface);
     const bytes = new Uint8Array(panel.canvas.width * panel.canvas.height * 4);
     if (!panel.readPixels(bytes))
       throw Error("Shatter context lost during live artwork");
@@ -148,7 +148,6 @@ function checkLiveArtwork(
   const equal = (a: Uint8Array, b: Uint8Array) =>
     a.every((pixel, i) => pixel === b[i]);
   try {
-    resize();
     const initial = fit("HHH", "18px monospace");
     const first = paint(initial);
     if (!snapshots || !uploads)
@@ -193,7 +192,6 @@ function checkLiveArtwork(
       [...backing].some((canvas) => canvas.width !== 1 || canvas.height !== 1)
     )
       throw Error("The idle stage retained atlas backing");
-    resize();
     if (!equal(fitted, paint(face)))
       throw Error("Live redraw differed from a fresh atlas");
   } finally {
@@ -224,10 +222,86 @@ function motionError(
   return error / change;
 }
 
+// A viewport change can arrive between two display ticks. The old image
+// remains visible until the next tick has a complete picture at the new size.
+function checkResizeDuringMenu() {
+  const bar = document.createElement("main");
+  bar.style.cssText =
+    "position:relative;width:96px;height:48px;font:16px/24px monospace";
+  document.body.append(bar);
+  const time = handClock();
+  const display = shatterDisplay(bar, time.clock, time.now);
+  const project = {
+    role: "bar" as const,
+    runs: [
+      {
+        text: "project",
+        attrs: [],
+        clickable: false,
+        bg: "#2048f0",
+        [partKey]: { kind: "body" as const, key: "project" },
+      },
+    ],
+  };
+  const menu = {
+    role: "menu" as const,
+    runs: [
+      {
+        text: "menu",
+        attrs: [],
+        clickable: false,
+        bg: "#00c040",
+        [partKey]: { kind: "body" as const, key: "menu" },
+      },
+    ],
+  };
+  const terminal = { width: 8, left: 0 };
+  const playing = display.play(
+    { rows: [project], terminal },
+    { layout: "menu", seed: 12 },
+    () => {},
+    (error) => {
+      throw error;
+    },
+    "play",
+    2,
+  );
+  try {
+    const next = { rows: [menu, project], terminal };
+    if (!playing.present(next)) throw Error("The test menu did not start");
+    const overlay = bar.querySelector<HTMLCanvasElement>("[data-shatter]")!;
+    const before = readPixels(overlay);
+    const visible = (image: ImageData) =>
+      image.data.some((value, i) => i % 4 === 3 && value > 0);
+    if (!visible(before) || !time.pending())
+      throw Error("Expected the first menu picture before the next frame");
+
+    bar.style.width = "111px";
+    playing.present(next);
+    const held = readPixels(overlay);
+    if (
+      held.width !== before.width ||
+      held.height !== before.height ||
+      held.data.some((value, i) => value !== before.data[i])
+    )
+      throw Error("Resizing cleared the displayed Shatter frame before paint");
+
+    time.turn(1000 / 120);
+    const resized = readPixels(overlay);
+    if (resized.width <= before.width || !visible(resized))
+      throw Error("The next menu frame did not paint the resized buffer");
+  } finally {
+    playing.dispose();
+    display.dispose();
+    bar.remove();
+  }
+}
+
 // The original page is only an observer's reference. Drive the two
 // implementations with the same artwork and independently fitted physics.
 async function compare() {
   const cell = await grid();
+  checkResizeDuringMenu();
   const profile = contour(document),
     meter = 1317;
   const reference = document.createElement("canvas"),
@@ -260,14 +334,14 @@ async function compare() {
     const extent = Math.max(source.extent, next.extent);
     original.resize(extent);
     const scale = Math.min(width / (extent + 100), height / 330);
-    panel.resize({
+    const viewport = {
       background: "#10101a",
       width,
       height,
       scale,
       left: -width / scale / 2,
       top: 30 - height / scale / 2,
-    });
+    };
     const exit = style ?? "shatter",
       entry = style ?? "assemble";
     // The prototype editor represents y = x² with these Bézier handles.
@@ -318,7 +392,7 @@ async function compare() {
         throw Error(`Shatter at ${time}s was ${lag} ticks behind`);
       const expected = sample(actual.time);
       original.paint(expected, meter);
-      panel.paint(actual, before, after);
+      panel.paint(viewport, actual, before, after);
       const status = gl.getError();
       if (status !== gl.NO_ERROR)
         throw Error(`WebGL error ${status} at ${time}s in ${exit} → ${entry}`);
