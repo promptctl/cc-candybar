@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Photometric Lamps &amp; Apertures · CandyMotion</title>
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./demo.css" />
+  </head>
+  <body>
+    <div class="page">
+      <nav class="topbar" aria-label="Breadcrumb">
+        <a class="back-link" href="../../studies.html">← Studies &amp; demos</a>
+        <div class="breadcrumb">
+          <span>Demos</span>
+          <span aria-hidden="true">/</span>
+          <span>Lighting</span>
+          <span aria-hidden="true">/</span>
+          <strong>Photometric Lamps &amp; Apertures</strong>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <h1>Photometric Lamps &amp; Apertures</h1>
+        <p class="hero-summary">
+          Sculpt real-time gallery lighting with inverse-square apertures,
+          directional candela webs, Fresnel reflection, and Beer–Lambert glass
+          transmission.
+        </p>
+        <div class="topics" aria-label="Key topics">
+          <span class="topic-pill">Directional cones</span>
+          <span class="topic-pill">Multi-aperture strips</span>
+          <span class="topic-pill">Fresnel reflection</span>
+          <span class="topic-pill">Beer–Lambert transmission</span>
+          <span class="topic-pill">Linear-to-sRGB colour</span>
+        </div>
+      </header>
+
+      <section class="stage-shell" aria-label="Interactive photometric gallery stage">
+        <canvas
+          id="gallery-stage"
+          aria-label="Interactive architectural gallery with draggable track fixtures, aim handles, and an optical mirror or tinted glass baffle"
+        ></canvas>
+
+        <aside
+          id="controls-drawer"
+          class="controls-drawer"
+          aria-label="Lighting controls"
+        >
+          <button
+            id="drawer-toggle"
+            class="drawer-header"
+            type="button"
+            aria-expanded="true"
+            aria-controls="drawer-body"
+          >
+            <span class="drawer-title">
+              <span class="drawer-dot" aria-hidden="true"></span>
+              Lighting Controls
+            </span>
+            <span class="drawer-chevron" aria-hidden="true">▾</span>
+          </button>
+
+          <div id="drawer-body" class="drawer-body">
+            <div class="control-group">
+              <label class="control-label" for="profile-select">
+                <span>Beam Profile</span>
+              </label>
+              <select id="profile-select" class="control-select">
+                <option value="spot">Gallery Spot</option>
+                <option value="wash">Museum Wash</option>
+                <option value="grazer">Asymmetric Grazer</option>
+                <option value="flood">Wide Flood</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="cone-slider">
+                <span>Cone Width</span>
+                <span id="cone-value" class="control-val">±28°</span>
+              </label>
+              <input
+                id="cone-slider"
+                class="slider"
+                type="range"
+                min="14"
+                max="68"
+                step="1"
+                value="28"
+              />
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Optical Baffle</span>
+              <div class="segmented" role="group" aria-label="Optical baffle mode">
+                <button type="button" data-baffle-mode="mirror" aria-pressed="true">
+                  Mirror
+                </button>
+                <button type="button" data-baffle-mode="glass" aria-pressed="false">
+                  Tinted Glass
+                </button>
+                <button type="button" data-baffle-mode="open" aria-pressed="false">
+                  Open
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="kelvin-slider">
+                <span>Kelvin Warmth</span>
+                <span id="kelvin-value" class="control-val">3200 K</span>
+              </label>
+              <input
+                id="kelvin-slider"
+                class="slider slider-kelvin"
+                type="range"
+                min="2200"
+                max="6500"
+                step="50"
+                value="3200"
+              />
+            </div>
+
+            <label class="toggle-row" for="web-toggle">
+              <span>Photometric Web</span>
+              <input id="web-toggle" type="checkbox" checked />
+            </label>
+
+            <button id="reset-scene" class="reset-btn" type="button">
+              Reset Gallery
+            </button>
+          </div>
+        </aside>
+
+        <div class="stage-hud">
+          <div id="telemetry-readout" class="telemetry-pill" aria-live="polite">
+            Gallery Spot · Mirror · Drag fixtures, aim handles, or baffle
+          </div>
+          <div class="hint-pill">
+            Drag rail heads · Aim rings · Tilt baffle knobs
+          </div>
+        </div>
+      </section>
+
+      <div class="docs-grid">
+        <article class="doc-card">
+          <h2>Overview</h2>
+          <p>
+            Architectural gallery fixtures rarely behave like uniform point lights.
+            Each housing shapes its output with a directional aperture, projects
+            inverse-square irradiance across walls and plinths, and responds
+            differently when its beam meets a reflective mirror or an absorbing
+            glass slab.
+          </p>
+          <p>
+            Every beam scallop, floor specular highlight, pedestal gradient, and
+            live irradiance reading in this gallery is computed directly in
+            physical units (<code>m</code>, <code>W/sr</code>, <code>W/m²</code>,
+            and <code>1/m</code>) using <code>@promptctl/candymotion</code>.
+          </p>
+        </article>
+
+        <article class="doc-card">
+          <h2>How it works</h2>
+          <ul>
+            <li>
+              <strong>Directional apertures</strong> — each track fixture builds a
+              <code>directionalSource</code>, tests beam membership with
+              <code>cone</code>, and evaluates exact inverse-square irradiance with
+              <code>incidentLight</code> (single-point or 3-aperture
+              <code>strip</code> lamps).
+            </li>
+            <li>
+              <strong>Surface projection &amp; superposition</strong> — wall
+              scallops, floor strips, and plinth faces project each ray with
+              <code>projectIrradiance</code> and combine fixtures with
+              <code>sumIrradiance</code>.
+            </li>
+            <li>
+              <strong>Optical baffle physics</strong> — Mirror mode evaluates
+              unpolarized Fresnel reflection with <code>reflectBand</code>; Tinted
+              Glass pairs entrance reflection from <code>reflectAt</code> with
+              per-band Beer–Lambert attenuation from <code>transmit</code>.
+            </li>
+            <li>
+              <strong>Linear-to-sRGB colour</strong> — Kelvin colour temperature is
+              interpolated in linear light via <code>colourRamp</code> and encoded
+              for display with <code>colourTransform("srgb")</code>.
+            </li>
+          </ul>
+        </article>
+
+        <article class="doc-card doc-span-full">
+          <h2>Exploring the demo</h2>
+          <ul>
+            <li>
+              <strong>Slide and swivel fixtures</strong> — drag any lamp carriage
+              along the ceiling rail or pull its golden aim ring to watch wall
+              scallops, pedestal highlights, and floor Fresnel reflections shift in
+              real time.
+            </li>
+            <li>
+              <strong>Redirect or filter light with the baffle</strong> — drag the
+              baffle body across a beam and twist its brass end-knobs. Switch
+              between <strong>Mirror</strong> (redirected Fresnel reflection +
+              crisp shadow) and <strong>Tinted Glass</strong> (dichromatic
+              emerald-cyan Beer–Lambert filtration).
+            </li>
+            <li>
+              <strong>Compare photometric distributions</strong> — toggle between
+              <strong>Gallery Spot</strong>, <strong>Museum Wash</strong>
+              (3-aperture linear strip), <strong>Asymmetric Grazer</strong>, and
+              <strong>Wide Flood</strong> with the golden Photometric Web overlay
+              enabled.
+            </li>
+          </ul>
+        </article>
+      </div>
+
+      <section class="code-card" aria-labelledby="code-heading">
+        <div class="code-header">
+          <h2 id="code-heading">JavaScript Implementation</h2>
+          <div class="code-meta">
+            <span class="code-lang">TypeScript · @promptctl/candymotion</span>
+            <button id="copy-code" class="copy-btn" type="button">Copy</button>
+          </div>
+        </div>
+        <pre><code id="implementation-code">import {
+  bearingCosine,
+  captureTick,
+  captureWorldPoint,
+  colourRamp,
+  colourTransform,
+  cone,
+  directionalSource,
+  incidentLight,
+  linearRGB,
+  projectIrradiance,
+  reflectAt,
+  reflectBand,
+  sampleField,
+  sumIrradiance,
+  transmit,
+} from "@promptctl/candymotion";
+
+const at = captureWorldPoint({ frame: "world", x: 0, y: 4.56 });
+const source = directionalSource(at, [0.16, -0.99]);
+const inBeam = cone(source, Math.cos((28 * Math.PI) / 180));
+
+const lamp = incidentLight({
+  kind: "point",
+  id: Symbol("gallery-spot"),
+  at,
+  intensity: { unit: "W/sr", value: 245 },
+});
+
+const tick = captureTick({ unit: "simulation tick", value: 1 });
+const floorPt = captureWorldPoint({ frame: "world", x: 0.35, y: 0.04 });
+
+if (inBeam(floorPt)) {
+  const sample = sampleField(lamp, floorPt, tick);
+  const path = sample.paths[0];
+
+  // Surface irradiance and Fresnel reflection on a dark gallery floor (n = 1.62)
+  const cosInc = bearingCosine([0, 1], path.towardSource);
+  const floorIrradiance = projectIrradiance(path.normal, cosInc);
+  const floorReflection = reflectBand([0, 1], 1.62, [
+    {
+      source: sample.source,
+      aperture: path.kind === "finite" ? path.aperture : undefined,
+      towardSource: path.towardSource,
+      normal: path.normal,
+    },
+  ]);
+
+  // Passing the beam through 48 mm of tinted optical glass (n = 1.52)
+  const entrance = reflectAt(path.normal, cosInc, 1.52);
+  const inside = {
+    unit: "W/m²" as const,
+    value: entrance.incident.value - entrance.reflected.value,
+  };
+  const emeraldBand = transmit(
+    inside,
+    { unit: "m", value: 0.048 },
+    { unit: "1/m", value: 3.4 },
+  );
+
+  const total = sumIrradiance([floorIrradiance, emeraldBand]);
+
+  // Kelvin colour ramp in linear light -&gt; display sRGB
+  const kelvinTint = colourRamp(
+    { at: 2200, colour: linearRGB(1.0, 0.43, 0.12) },
+    { at: 4000, colour: linearRGB(1.0, 0.84, 0.62) },
+  )(3200);
+  const srgb = colourTransform("srgb").convert(kelvinTint);
+  console.log({ total, reflected: floorReflection?.reflected, srgb });
+}</code></pre>
+      </section>
+    </div>
+
+    <script type="module" src="./app/main.js"></script>
+  </body>
+</html>
