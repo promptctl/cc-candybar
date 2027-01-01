@@ -106,7 +106,9 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
       initial: undefined as ImpactBreak<S> | undefined,
       capture: keep,
       evolve(previous, frame: AssemblyFrame, interval) {
-        const hit = frame.canReceive(id, region)
+        // [LAW:one-source-of-truth] A live identity retains its admitted
+        // geometry until retirement; compare material only at installation.
+        const hit = frame.canReceive(id)
           ? ratedImpact(frame.impacts, id, limit)
           : undefined;
         const split =
@@ -139,7 +141,7 @@ function declareImpactBreak<W extends symbol, S extends symbol>(
     [0, 1],
     [
       accepted(ready, (plan) => plan, Object.is),
-      accepted(state, (frame) => frame.canReceive(id, region)),
+      accepted(state, (frame) => frame.canReceive(id)),
     ],
     (plan, live, interval) =>
       plan && live && plan.hit.interval.end.value === interval.start.value
