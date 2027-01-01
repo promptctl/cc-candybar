@@ -59,7 +59,7 @@ import {
   type GrainStock,
   type StockBirth,
 } from "./grain-stock.js";
-import { editLives, emptyLives } from "./grain-life.js";
+import { editLives, emptyLives, lifeAt } from "./grain-life.js";
 import type { GrainSource } from "./grain-source.js";
 import type { Need } from "./needs.js";
 import { afterEditNeeds } from "./evolution.js";
@@ -265,17 +265,22 @@ function integrate<P extends symbol>(
     stock = Object.freeze({ recipient, admitted: admitted.get.bind(admitted) });
   }
   if (arrivals?.bursts) {
+    const born = new Map<GrainSource, ReturnType<typeof lifeAt>>();
     for (const { grain, source } of allocateBursts(
       next.finish(),
       arrivals.bursts,
     )) {
+      let life = born.get(source);
+      if (!life) {
+        life = lifeAt(
+          source,
+          arrivals.interval.end.value,
+          arrivals.interval.step,
+        );
+        born.set(source, life);
+      }
       const id = launch(grain);
-      lives.born(
-        id,
-        source,
-        arrivals.interval.end.value,
-        arrivals.interval.step,
-      );
+      lives.born(id, life);
     }
   }
   const positions = next.finish(),

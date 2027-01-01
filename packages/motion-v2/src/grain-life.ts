@@ -7,6 +7,10 @@ interface Life {
   readonly born: number;
   readonly due?: number;
 }
+// All lives born from this source at this boundary share the same deadline.
+export function lifeAt(source: GrainSource, tick: number, step: Step): Life {
+  return { source, born: tick, due: checkBirth(source, tick, step) };
+}
 interface Lives<P extends symbol> {
   readonly lives: ReadonlyMap<GrainId<P>, Life>;
   readonly due: ReadonlyMap<number, ReadonlySet<GrainId<P>>>;
@@ -48,9 +52,9 @@ export function editLives<P extends symbol>(prior: Lives<P>) {
     return index.get(tick) as Set<GrainId<P>>;
   }
   return {
-    born(id: GrainId<P>, source: GrainSource, tick: number, step: Step) {
-      const end = checkBirth(source, tick, step);
-      writableLives().set(id, { source, born: tick, due: end });
+    born(id: GrainId<P>, life: Life) {
+      const end = life.due;
+      writableLives().set(id, life);
       if (end !== undefined) {
         const members = bucket(end);
         if (!members.size) {
