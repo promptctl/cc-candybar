@@ -4,15 +4,22 @@
     {
       "version": "pr-1474",
       "ref": "refs/pull/1474/merge",
-      "sha": "181f95e1ba0b6954f2e55bc3a37cb4a89c453fc7",
-      "timestamp": "2027-01-01T19:08:00.104Z",
+      "sha": "86e642aa79585e7c0a98c3c97a0067d6c2a4ca3e",
+      "timestamp": "2027-01-01T19:11:57.049Z",
       "commits": [
         {
-          "sha": "181f95e1ba0b6954f2e55bc3a37cb4a89c453fc7",
+          "sha": "86e642aa79585e7c0a98c3c97a0067d6c2a4ca3e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T12:04:51-07:00",
-          "message": "Merge 39540ebd0cb8426d0c2add2cef9959558eadc978 into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+          "timestamp": "2027-01-01T19:05:20Z",
+          "message": "Merge a243e11df1728fe049dda55feb32055b685f1b7b into b2526d55e40147b29ded2cb785996ad29a0a660f\n"
+        },
+        {
+          "sha": "a243e11df1728fe049dda55feb32055b685f1b7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T12:05:09-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         },
         {
           "sha": "39540ebd0cb8426d0c2add2cef9959558eadc978",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T06:23:26-07:00",
           "message": "fix(motion): keep plate frame declarations portable\n"
-        },
-        {
-          "sha": "585ab0d54a527771275004c237b14446b3502082",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:21:58-07:00",
-          "message": "test(motion): check exact ownership at a single departing pin\n"
         }
       ]
     },
