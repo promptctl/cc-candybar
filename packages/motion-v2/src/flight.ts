@@ -1,7 +1,9 @@
 import {
   computedInput,
   externalInput,
+  inputRoute,
   pairedInput,
+  relatedInput,
   type Local,
   type Reference,
   type Receiving,
@@ -262,22 +264,21 @@ type Flying<W extends symbol, P extends symbol> = readonly [
   Local<Receiving<W, Launch>>,
 ];
 
-// The additional view shares the flight's receiver without widening the
-// numbered launch contract used by existing callers.
-export function flightWithBursts<W extends symbol, const P extends symbol>(
-  d: Pick<TimedEdit<W>, "admit" | "receive">,
-  scope: P,
-  policy: FlightLaw,
-) {
-  const [state, owner] = installFlight(d, scope, () => trajectory(policy));
-  const bursts = externalInput(
-    owner,
-    (burst: GrainBurst): FlightInput<P> => ({
+const flightLaunch = Symbol.for("@promptctl/candymotion/flight-launch");
+
+// [LAW:one-source-of-truth] A burst view addresses the same inbox as the
+// numbered launches. No second flight or allocation policy is installed.
+export function flightBursts<W extends symbol>(launches: Receiving<W, Launch>) {
+  const route = inputRoute(launches);
+  if (route?.kind !== "external" || route.purpose !== flightLaunch)
+    return undefined;
+  return relatedInput(
+    launches,
+    (burst: GrainBurst): FlightInput<symbol> => ({
       kind: "burst",
       burst: captureBurst(burst),
     }),
   );
-  return [state, birthInput(owner), bursts] as const;
 }
 export function flight<W extends symbol, const P extends symbol>(
   d: Pick<TimedEdit<W>, "admit" | "receive">,
@@ -399,6 +400,7 @@ function birthInput<W extends symbol, P extends symbol>(
       kind: "launch",
       grain: captureLaunch(grain),
     }),
+    flightLaunch,
   );
 }
 

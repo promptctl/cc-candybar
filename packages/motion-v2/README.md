@@ -772,10 +772,11 @@ safe integers. The default launches form a 60° fan about world +Y at 2 m/s;
 the new flight uses acceleration (0, −10) m/s². A single grain travels along
 +Y. Give `emit` a world `Velocity` to launch all grains with that velocity.
 
-To share a flight, create it with `flightPopulation(w, scope, law)` and pass
-the result to `emitter(w, population)`. Its `state` is the flight reading;
-`launches` accepts numbered launches and `bursts` accepts batches. The flight
-keeps its own law. It reserves numbered arrivals before allocating burst
+To share a flight, pass the result of `w.edit(d => flight(d, scope, law))` or
+`acceleratedFlight` to `emitter(w, installation)`. The first two results
+identify the state and its launch receiver. The emitter verifies they belong
+to the same live flight and retains that pair. The flight keeps its own law.
+It reserves numbered arrivals before allocating burst
 numbers in request order. New grains start at the end of the accepting
 interval, and a refused interval allocates no lasting identities. See
 `example/grain-burst.ts` for cancellation, retry and the measured flight.

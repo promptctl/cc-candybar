@@ -1,4 +1,5 @@
 import {
+  receivingOwner,
   type Lifetime,
   type Local,
   type Receiving,
@@ -6,50 +7,36 @@ import {
 } from "./access.js";
 import { accepted } from "./input.js";
 import type { Point } from "./description.js";
-import { flightWithBursts, type Flight, type Launch } from "./flight.js";
+import { flight, flightBursts, type Flight, type Launch } from "./flight.js";
 import { captureBurst, type GrainBurst } from "./grain-burst.js";
 import type { GrainEdit } from "./grains.js";
 import type { createTimedWorld } from "./membership.js";
 import type { Outcome } from "./outcome.js";
 import type { Velocity } from "./placement.js";
-import { ballistic, type FlightLaw } from "./trajectory.js";
+import { ballistic } from "./trajectory.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
-  "edit" | "read"
+  "edit" | "read" | "inspect"
 >;
-/** The reading and admission route issued by the same flight. */
-class IssuedFlight<W extends symbol, P extends symbol> {
-  declare private readonly issued: void;
-  constructor(
-    readonly state: Reference<W, Flight<P>, GrainEdit<P, Launch>>,
-    readonly launches: Receiving<W, Launch>,
-    readonly bursts: Receiving<W, GrainBurst>,
-  ) {}
-}
-export type FlightPopulation<W extends symbol, P extends symbol> = IssuedFlight<
+type State<W extends symbol, P extends symbol> = Reference<
   W,
-  P
+  Flight<P>,
+  GrainEdit<P, Launch>
 >;
 
-export function flightPopulation<W extends symbol, const P extends symbol>(
-  world: World<W>,
-  scope: P,
-  law: FlightLaw,
-): Outcome<FlightPopulation<W, P>> {
-  const installed = world.edit((d) => flightWithBursts(d, scope, law));
-  if (!installed.accepted) return installed;
-  const [state, launches, bursts] = installed.result;
-  const grains = new IssuedFlight(state, launches, bursts);
-  Object.freeze(grains);
-  return {
-    ...installed,
-    result: grains,
-  };
-}
+/** The first two results of a flight installation, including driven flights. */
+export type FlightPopulation<W extends symbol, P extends symbol> = readonly [
+  State<W, P>,
+  Receiving<W, Launch>,
+  ...unknown[],
+];
 
 export interface Emitter<W extends symbol, P extends symbol> {
-  readonly grains: FlightPopulation<W, P>;
+  readonly grains: {
+    readonly state: State<W, P>;
+    readonly launches: Receiving<W, Launch>;
+  };
   /** A nonempty burst can be withdrawn until its birth is published. */
   readonly emit: (
     at: Point<"world">,
@@ -69,32 +56,56 @@ export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains?: FlightPopulation<W, P>,
 ): Outcome<Emitter<W, P> | Emitter<W, symbol>> {
-  if (grains) {
-    const reading = world.read(grains.state);
-    return reading.accepted
-      ? { ...reading, result: bindEmitter(world, grains) }
-      : reading;
+  if (!grains) {
+    const installed = world.edit((d) =>
+      flight(
+        d,
+        Symbol("emitted grains"),
+        ballistic({
+          frame: "world",
+          x: { unit: "m/s²", value: 0 },
+          y: { unit: "m/s²", value: -10 },
+        }),
+      ),
+    );
+    return installed.accepted ? emitter(world, installed.result) : installed;
   }
-  const installed = flightPopulation(
-    world,
-    Symbol("emitted grains"),
-    ballistic({
-      frame: "world",
-      x: { unit: "m/s²", value: 0 },
-      y: { unit: "m/s²", value: -10 },
-    }),
+
+  const [state, launches] = grains;
+  const reading = world.read(state);
+  if (!reading.accepted) return reading;
+  const inspection = world.inspect();
+  if (!inspection.accepted) return inspection;
+  const owner = receivingOwner(launches);
+  const paired = inspection.result.work.some(
+    (work) =>
+      work.kind === "receiver" &&
+      work.owner === owner &&
+      work.outputs.some((output) => output.target === state),
   );
-  return installed.accepted
-    ? { ...installed, result: bindEmitter(world, installed.result) }
-    : installed;
+  const bursts = paired && flightBursts(launches);
+  if (!bursts)
+    return {
+      accepted: false,
+      cause: "incompatible endpoint",
+      target: launches,
+      role: "flight",
+      revision: inspection.revision,
+    };
+  return {
+    ...reading,
+    result: bindEmitter(world, state, launches, bursts),
+  };
 }
 
 function bindEmitter<W extends symbol, P extends symbol>(
   world: World<W>,
-  grains: FlightPopulation<W, P>,
+  state: State<W, P>,
+  launches: Receiving<W, Launch>,
+  bursts: Receiving<W, GrainBurst>,
 ): Emitter<W, P> {
   return Object.freeze({
-    grains,
+    grains: Object.freeze({ state, launches }),
     emit(at: Point<"world">, count: number, velocity?: Velocity) {
       const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
         const burst = captureBurst({ kind: "burst", at, count, velocity });
@@ -103,11 +114,11 @@ function bindEmitter<W extends symbol, P extends symbol>(
         // request. Withdrawal before an accepted solve cancels the whole burst.
         return [
           d.contribute(
-            grains.bursts,
+            bursts,
             { source: "Grain burst", decide: () => "once" },
             (value: GrainBurst) => value,
             ["flight"],
-            { flight: accepted(grains.state, () => true) },
+            { flight: accepted(state, () => true) },
             () => burst,
             captureBurst,
           ),

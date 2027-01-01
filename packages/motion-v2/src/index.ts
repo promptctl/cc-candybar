@@ -45,12 +45,7 @@ export {
   type VisitGrain,
 } from "./grains.js";
 export * from "./flight.js";
-export {
-  emitter,
-  flightPopulation,
-  type Emitter,
-  type FlightPopulation,
-} from "./emitter.js";
+export { emitter, type Emitter, type FlightPopulation } from "./emitter.js";
 export { type GrainBurst, captureBurst } from "./grain-burst.js";
 export { captureStockBirth, type StockBirth } from "./grain-stock.js";
 export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";

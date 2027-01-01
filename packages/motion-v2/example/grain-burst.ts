@@ -1,9 +1,12 @@
 import {
+  acceleratedFlight,
   ballistic,
+  captureGrainAcceleration,
   captureLaunch,
   createTimedWorld,
   emitter,
-  flightPopulation,
+  flight,
+  PackedGrains,
   type Flight,
   type Point,
 } from "@promptctl/candymotion";
@@ -58,12 +61,23 @@ const step = { unit: "simulation ms", value: 100 } as const;
     x: { unit: "m/s²", value: 0 },
     y: { unit: "m/s²", value: -10 },
   });
-  const grains = result(flightPopulation(w, Symbol(), gravity));
-  const spray = result(emitter(w, grains));
-  if (false) {
-    // @ts-expect-error A copied pair cannot issue a flight population.
-    emitter(w, { ...grains });
-  }
+  const installed = result(
+    w.edit((d) => flight(d, Symbol(), gravity, new PackedGrains())),
+  );
+  const other = result(w.edit((d) => flight(d, Symbol(), gravity)));
+  const pair: [(typeof installed)[0], (typeof installed)[1]] = [
+    installed[0],
+    installed[1],
+  ];
+  const spray = result(emitter(w, pair));
+  const grains = spray.grains;
+  pair[1] = other[1]; // Binding retains the original live receiver.
+  check(
+    !emitter(w, [grains.state, other[1]]).accepted,
+    "mismatched receiver must fail",
+  );
+  result(w.withdraw(other[1]));
+  check(!emitter(w, other).accepted, "a withdrawn receiver cannot bind");
   const read = () => result(w.read(grains.state));
   result(
     w.set(grains.state, {
@@ -158,14 +172,18 @@ const step = { unit: "simulation ms", value: 100 } as const;
 {
   const w = createTimedWorld(Symbol(), step);
   const zero = { unit: "m/s²", value: 0 } as const;
-  const grains = result(
-    flightPopulation(
-      w,
-      Symbol(),
-      ballistic({ frame: "world", x: zero, y: zero }),
+  const installed = result(
+    w.edit((d) =>
+      acceleratedFlight(
+        d,
+        Symbol(),
+        ballistic({ frame: "world", x: zero, y: zero }),
+        new PackedGrains(),
+      ),
     ),
   );
-  const spray = result(emitter(w, grains));
+  const spray = result(emitter(w, installed));
+  const grains = spray.grains;
   result(spray.emit(at(1, 2), 1, right));
   result(w.time.advance(1));
   const id = result(w.read(grains.state)).member(0)!;
@@ -174,6 +192,21 @@ const step = { unit: "simulation ms", value: 100 } as const;
   close(frame.get(id)?.x, 1.2);
   close(frame.get(id)?.y, 2);
   close(frame.velocity(id)?.yPerSecond, 0);
+  result(
+    w.edit((d) =>
+      d.submit(
+        installed[2],
+        "acceleration",
+        {
+          id,
+          value: { frame: "world", x: { unit: "m/s²", value: 3 }, y: zero },
+        },
+        captureGrainAcceleration,
+      ),
+    ),
+  );
+  result(w.time.advance(1));
+  close(result(w.read(grains.state)).velocity(id)?.xPerSecond, 2.3);
   check(!spray.emit(at(Infinity, 0), 1).accepted, "nonfinite point must fail");
   check(
     !spray.emit(at(0, 0), 1, { ...right, xPerSecond: NaN }).accepted,
