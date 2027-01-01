@@ -16,6 +16,10 @@ import { menuMotion } from "./shatter-menu.js";
 import { stage } from "./shatter-view.js";
 
 type Fit = ReturnType<ReturnType<typeof measureArt>>;
+type Playback =
+  | { kind: "prepared" }
+  | { kind: "scheduled" | "playing"; cancel: () => void }
+  | { kind: "holding" };
 
 // One WebGL context for the panel lifetime. Each pass releases its own
 // atlases and instance buffers when it finishes or is interrupted.
@@ -55,9 +59,13 @@ export function shatterDisplay(
 
     let art: Fit;
     let motion: ReturnType<typeof menuMotion> | undefined;
-    let cancel: (() => void) | undefined;
+    let state: Playback = { kind: "prepared" };
     let presenter: ReturnType<typeof metalCanvas> | undefined;
-    let holding = false;
+
+    function stopClock() {
+      if (state.kind === "scheduled" || state.kind === "playing")
+        state.cancel();
+    }
 
     function retire() {
       const active = motion;
@@ -66,7 +74,8 @@ export function shatterDisplay(
     }
 
     function dispose() {
-      cancel?.();
+      stopClock();
+      state = { kind: "holding" };
       presenter?.dispose();
       overlay.remove();
       if (reservedRows) bar.style.minHeight = "";
@@ -99,18 +108,18 @@ export function shatterDisplay(
     }
 
     function finish() {
-      if (holding) return;
+      if (state.kind === "holding") return;
       // A full layout owns the whole image. Keep its last frame until
       // the interactive controls have actually produced a replacement.
       if (effect.layout) {
-        cancel?.();
-        holding = true;
+        stopClock();
+        state = { kind: "holding" };
       } else dispose();
       complete();
     }
 
     function begin() {
-      if (cancel) return false;
+      if (state.kind !== "prepared") return false;
       const child = doc.defaultView!;
       const start = () => {
         const host = child.webkit?.messageHandlers;
@@ -121,7 +130,7 @@ export function shatterDisplay(
           host.metalFrame
         )
           presenter = metalCanvas(child, host.metalFrame, display);
-        cancel = playFrames(
+        const cancel = playFrames(
           clock,
           host?.displayFrame,
           animate,
@@ -129,11 +138,16 @@ export function shatterDisplay(
           presenter?.submit,
           now,
         );
+        state = { kind: "playing", cancel };
       };
       // AppKit can order in the covered startup before WebKit is ready
       // to paint it. Let the page take that first turn at time zero.
-      if (playback === "prepare") cancel = scheduleAnimation(clock, 0, start);
-      else start();
+      if (playback === "prepare") {
+        state = {
+          kind: "scheduled",
+          cancel: scheduleAnimation(clock, 0, start),
+        };
+      } else start();
       return true;
     }
 
@@ -141,9 +155,16 @@ export function shatterDisplay(
       dispose,
       begin,
       finish,
+      suspend() {
+        if (state.kind === "playing") finish();
+        else if (state.kind === "scheduled") {
+          stopClock();
+          state = { kind: "prepared" };
+        }
+      },
       reservedRows,
       get holding() {
-        return holding;
+        return state.kind === "holding";
       },
       covers: (row: number) => art?.active[row],
       present(view: PanelArtwork) {
@@ -163,7 +184,7 @@ export function shatterDisplay(
             top: art.origin.bottom - height / scale,
           };
           display.resize(art.viewport);
-          if (!cancel) draw(0);
+          if (state.kind === "prepared") draw(0);
           return true;
         }
         const next = measure(view)(art?.surface);
@@ -194,7 +215,7 @@ export function shatterDisplay(
         }
         display.resize(next.viewport);
         art = next;
-        if (!cancel) {
+        if (state.kind === "prepared") {
           bar.append(overlay);
           // Compile and draw before starting the clock. The host can
           // also request this picture before it orders the window in.

@@ -1449,12 +1449,18 @@ async function measure(): Promise<string> {
     state: "ready",
     reason: "on screen",
   } as const;
+  // WindowServer can initially report the covered panel as occluded
+  // while AppKit is ordering it in, before it becomes exposed.
+  await fresh.update({ ...source, kind: "panelExposure", exposed: false });
   await fresh.update(ready);
   if (targets)
     throw Error("Startup spent display time before the first visible paint");
   if (assembly() !== prepared)
     throw Error("Replaced the prepared startup image");
+  await fresh.update({ ...source, kind: "panelExposure", exposed: true });
   if (warnings.length) throw Error(warnings.join(" "));
+  await until("startup resumes on exposure", () => targets > 0 || !assembly());
+  if (!targets) throw Error("The first exposure discarded the prepared entrance");
   let built = false;
   await until("startup settles", () => {
     const layer = assembly();
