@@ -5,7 +5,7 @@ Measures first usable input, visible presentation cadence, latency, slow-motion 
 ## Deterministic reducer and correlation tests
 
 ```sh
-node --test scripts/bench/signal-foundry/report.test.mjs scripts/bench/signal-foundry/run.test.mjs scripts/bench/signal-foundry/memory-evidence.test.mjs
+node --test scripts/bench/signal-foundry/report.test.mjs scripts/bench/signal-foundry/run.test.mjs scripts/bench/signal-foundry/memory-evidence.test.mjs scripts/bench/signal-foundry/artwork-hash.test.mjs
 ```
 
 These prove:

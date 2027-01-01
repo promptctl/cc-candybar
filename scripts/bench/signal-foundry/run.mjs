@@ -748,6 +748,7 @@ async function main(args) {
       "-o",
       binary,
       join(here, "main.swift"),
+      join(here, "artwork-hash.swift"),
     ]);
     bundleInstalledBoard(scratch);
     screen = chooseDisplay(lines(run(binary, ["screens"])), mode);
