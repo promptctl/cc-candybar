@@ -938,8 +938,10 @@ All pairs use the accepted start of the interval, and each flight integrates
 its combined inputs once. Withdrawing a link ends its contribution and wakes
 the connected survivors for their next step.
 
-`example/grain-interaction.ts` exercises both routes, cancellation, changing
-membership, rejected intervals, and the cost of sparse and dense populations.
+`example/grain-interaction.ts` exercises both routes and cancellation.
+`example/grain-interaction-scheduling.ts` covers changing membership, rejected
+intervals, and sparse and dense populations; `example/grain-interaction-contract.ts`
+checks the public types and captured values.
 
 ## Propose inputs to a receiver
 
