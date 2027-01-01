@@ -367,7 +367,6 @@ function springBetween<A extends symbol, B extends symbol>(
         a: Flight<A>;
         b: Flight<B>;
         step: number;
-        count: number;
         forces: Map<string, GrainImpulse>;
         incidents: Map<GrainId, Set<string>>;
         ai: Spatial<GrainId<A>>;
@@ -490,7 +489,6 @@ function springBetween<A extends symbol, B extends symbol>(
         incidents.set(id, keys);
       }
     }
-    const count = (incremental ? cache!.count - removed.size : 0) + added.size;
     const previous = cache;
     const first: SpringEnd = {
       frame: a,
@@ -523,7 +521,6 @@ function springBetween<A extends symbol, B extends symbol>(
       a,
       b,
       step: step.value,
-      count,
       forces,
       incidents,
       ai,
@@ -623,7 +620,6 @@ export function interact<W extends symbol, A extends symbol, B extends symbol>(
     a,
     b,
     step,
-    tick,
   }: {
     a: Flight<A>;
     b: Flight<B>;
