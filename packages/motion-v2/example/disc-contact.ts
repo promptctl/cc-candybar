@@ -1183,4 +1183,51 @@ for (const paired of [false, true]) {
     }
     result(s.w.dispose());
   }
+  // A loaded bend couples the last grain to the entire row. The end
+  // impulse and every horizontal impulse must reach the same projection.
+  for (const count of [32, 108, 216]) {
+    const s = setup(paired, 31.25, 5 / 32, 0);
+    const grains = Array.from({ length: count }, (_, i) =>
+      launch(
+        i,
+        (5 * i) / 16,
+        0,
+        i === 0 ? count : i === count - 1 ? 3 : 0,
+        i === count - 1 ? 4 : 0,
+      ),
+    );
+    grains.push(launch(count, (5 * (count - 1)) / 16 + 3 / 16, 0.25, -2, -4));
+    if (paired)
+      result(
+        s.w.edit((d) => {
+          d.set(s.a[0], {
+            kind: "emit",
+            grains: grains.filter((_, i) => i % 2 === 0),
+          });
+          d.set(s.b[0], {
+            kind: "emit",
+            grains: grains.filter((_, i) => i % 2 !== 0),
+          });
+        }),
+      );
+    else result(s.w.set(s.a[0], { kind: "emit", grains }));
+    const step = s.w.time.advance(1);
+    result(step);
+    check(impulses(step, "impact").length === count, "loaded bend impulses");
+    for (let i = 0; i <= count; i++) {
+      const frame = result(s.w.read((paired && i % 2 ? s.b : s.a)[0]));
+      particle(
+        frame,
+        i,
+        (5 * Math.min(i, count - 1)) / 16 + (i === count ? 3 / 16 : 0) + 1 / 32,
+        i === count ? 0.25 : 0,
+        1,
+        0,
+      );
+    }
+    const coast = s.w.time.advance(1);
+    result(coast);
+    check(!impulses(coast, "impact").length, "loaded bend coasts");
+    result(s.w.dispose());
+  }
 }

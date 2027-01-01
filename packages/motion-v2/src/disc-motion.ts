@@ -794,23 +794,33 @@ function projectIsland(
     group.push(i);
     directions.set(key, group);
   }
-  const largest = [...directions.values()].reduce<number[]>((a, b) => b.length > a.length ? b : a, []);
+  const largest = [...directions.values()].reduce<number[]>(
+    (a, b) => (b.length > a.length ? b : a),
+    [],
+  );
   if (largest.length > 1 && largest.length < contacts.length) {
-    const chains = projectChains(largest.map((i) => contacts[i]!), input, work);
+    const chains = projectChains(
+      largest.map((i) => contacts[i]!),
+      input,
+      work,
+    );
     if (chains) {
       const component = (b: DiscBody, axis: "x" | "y") =>
         chains.exact.get(b)?.[axis] ?? fraction(input.get(b)![axis]);
       const feasible = contacts.every((c) => {
         const x = subtractRatios(component(c.b, "x"), component(c.a, "x"));
         const y = subtractRatios(component(c.b, "y"), component(c.a, "y"));
-        return addRatios(
-          addRatios(product(x, fraction(c.nx)), product(y, fraction(c.ny))),
-          fraction(offset(c)),
-        )[0] >= 0n;
+        return (
+          addRatios(
+            addRatios(product(x, fraction(c.nx)), product(y, fraction(c.ny))),
+            fraction(offset(c)),
+          )[0] >= 0n
+        );
       });
       if (feasible) {
         const impulses = contacts.map(() => 0);
-        for (const [i, edge] of largest.entries()) impulses[edge] = chains.impulses[i]!;
+        for (const [i, edge] of largest.entries())
+          impulses[edge] = chains.impulses[i]!;
         return { ...chains, impulses };
       }
     }

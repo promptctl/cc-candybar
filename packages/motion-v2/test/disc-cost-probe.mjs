@@ -117,8 +117,8 @@ for (const count of [108, 216]) {
   });
   assert.equal(payments.filter((p) => p.kind === "impact").length, count);
   assert.ok(bodies.slice(0, count).every((b) => b.vx === 1));
-  assert.equal(bodies[count].vy, 0);
-  assert.equal(bodies[count + 1].vy, 0);
+  assert.equal(bodies[count]?.vy, 0);
+  assert.equal(bodies[count + 1]?.vy, 0);
 }
 // Restitution can activate a different set of constraints from compression.
 {
@@ -133,12 +133,14 @@ for (const count of [108, 216]) {
   });
   const expected = [-4, 14 / 15, 14 / 15, 14 / 15, 4 / 3, 8];
   assert.ok(
-    bodies.every((b, i) => Math.abs(b.vx - expected[i]) < 1e-12 && b.vy === -4),
+    bodies.every(
+      (b, i) => Math.abs(b.vx - (expected[i] ?? NaN)) < 1e-12 && b.vy === -4,
+    ),
   );
   const impulses = payments.filter((p) => p.kind === "impact").map((p) => p.x);
   assert.equal(impulses.length, 4);
   for (const [i, j] of [8, 62 / 15, 6 / 5, 4 / 3].entries())
-    assert.ok(Math.abs(impulses[i] - j) < 1e-12);
+    assert.ok(Math.abs((impulses[i] ?? NaN) - j) < 1e-12);
   const coast = moveDiscs(bodies, 0.125, { radius: 0.125, restitution: 1 });
   assert.equal(coast.payments.length, 0);
 }
@@ -161,7 +163,7 @@ for (const diagonal of [false, true]) {
   });
   assert.equal(payments.filter((p) => p.kind === "impact").length, count - 1);
   assert.ok(bodies.slice(0, count).every((b) => b.vx === 1 && b.vy === 0));
-  assert.equal(bodies[count].vx, diagonal ? 2 : 0);
+  assert.equal(bodies[count]?.vx, diagonal ? 2 : 0);
 }
 for (const diagonal of [false, true]) {
   const diameter = diagonal ? 5 / 16 : 1 / 4;
@@ -175,8 +177,8 @@ for (const diagonal of [false, true]) {
     restitution: 0,
   });
   assert.equal(payments.filter((p) => p.kind === "impact").length, 1);
-  assert.equal(bodies[0].vx, 2 ** -53);
-  assert.equal(bodies[1].vx, 2 ** -53);
+  assert.equal(bodies[0]?.vx, 2 ** -53);
+  assert.equal(bodies[1]?.vx, 2 ** -53);
 }
 // Two nonparallel constraints load each other. The active solution must
 // conserve momentum and leave both normal speeds nonnegative.
@@ -194,6 +196,40 @@ for (const diagonal of [false, true]) {
   assert.ok(Math.abs(bodies.reduce((sum, b) => sum + b.vx, 0)) < 1e-14);
   assert.ok(Math.abs(bodies.reduce((sum, b) => sum + b.vy, 0)) < 1e-14);
   const [a, b, c] = bodies;
+  assert.ok(a && b && c);
   assert.ok(b.vx - a.vx >= -1e-14);
   assert.ok(0.6 * (c.vx - b.vx) + 0.8 * (c.vy - b.vy) >= -1e-14);
+}
+// A loaded bend at the end of a long row is a path, not an independent
+// straight subset. Its tridiagonal projection must transmit the end impulse.
+for (const count of [32, 108, 216]) {
+  const spacing = 5 / 16;
+  const bodies = Array.from({ length: count }, (_, i) =>
+    body(
+      i,
+      i * spacing,
+      0,
+      i === 0 ? count : i === count - 1 ? 3 : 0,
+      i === count - 1 ? 4 : 0,
+    ),
+  );
+  bodies.push(body(count, (count - 1) * spacing + 3 / 16, 0.25, -2, -4));
+  const { payments, work, witnesses } = moveDiscs(bodies, 0.03125, {
+    radius: 5 / 32,
+    restitution: 0,
+  });
+  const impacts = payments.filter((p) => p.kind === "impact");
+  assert.equal(impacts.length, count);
+  for (const b of bodies) {
+    assert.ok(Math.abs(b.vx - 1) < 1e-12 && Math.abs(b.vy) < 1e-12);
+  }
+  assert.equal(
+    moveDiscs(bodies, 0.03125, { radius: 5 / 32, restitution: 0 }, witnesses)
+      .payments.length,
+    0,
+  );
+  assert.ok(work.projectionVisits < 12 * count, JSON.stringify(work));
+  process.stdout.write(
+    `loaded bent disc path ${count}: ${JSON.stringify(work)}\n`,
+  );
 }

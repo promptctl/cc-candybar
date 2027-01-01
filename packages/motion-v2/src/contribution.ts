@@ -101,7 +101,7 @@ export interface Supply<Q> {
 }
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
-  readonly dependencies?: readonly Destination<W>[];
+  readonly dependencies?: ReadonlyArray<Destination<W>>;
   readonly source: string;
   readonly read: () => unknown;
 }
@@ -330,7 +330,7 @@ function constraint<
             if (!output) throw Error("missing required output");
             return output;
           },
-        ) as Destination<W>[];
+        ) as Array<Destination<W>>;
       },
       verifyAll(value: unknown, frames: readonly unknown[]) {
         attempt(owner, () => {
