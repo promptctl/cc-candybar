@@ -198,6 +198,10 @@ async function measure() {
     const canvas = layer(),
       gl = canvas?.getContext("webgl2");
     if (!canvas || !gl) throw Error("No WebGL layer for " + label);
+    // Retiring the stage releases its backing store by resizing it to 1×1.
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+    if (width <= 1 || height <= 1)
+      throw Error("No active drawing buffer for " + label);
     const drain = () =>
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     drain();
@@ -236,8 +240,8 @@ async function measure() {
       action,
       exit: action === "startup" ? null : style.exit,
       entry: style.entry,
-      width: canvas.width,
-      height: canvas.height,
+      width,
+      height,
       seed,
       setupMs: ready - start,
       frames: cpu.length,

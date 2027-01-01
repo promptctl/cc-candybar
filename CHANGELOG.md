@@ -1,3 +1,9 @@
+## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)
+
+### Bug Fixes
+
+* **shatter:** report Metal deadlines and active canvas dimensions ([#1467](https://github.com/promptctl/cc-candybar/issues/1467)) ([7626291](https://github.com/promptctl/cc-candybar/commit/7626291cf8ff14ef98e389ead57af47f24b2187f))
+
 ## [1.456.0](https://github.com/promptctl/cc-candybar/compare/v1.455.0...v1.456.0) (2027-01-01)
 
 ### Features
