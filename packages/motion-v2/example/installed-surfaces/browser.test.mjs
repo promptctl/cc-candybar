@@ -265,3 +265,121 @@ test("playground controls take effect at input time between frames", {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the public playground restores a lost canvas without reviving a gesture or clock", {
+  skip: chrome ? false : "Chrome is unavailable",
+}, () => {
+  const here = fileURLToPath(new URL(".", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "playground-recovery-"));
+  try {
+    buildSync({
+      entryPoints: [join(here, "build", "playground.js")],
+      bundle: true, format: "iife", outfile: join(dir, "app.js"),
+    });
+    const page = join(dir, "index.html");
+    const html = readFileSync(join(here, "view", "index.html"), "utf8")
+      .replace('<script type="module" src="./app/playground.js"></script>', `
+<pre id="result">pending</pre>
+<script>
+  let now = 0, frameId = 0;
+  const frames = new Map();
+  performance.now = () => now;
+  window.matchMedia = () => ({ matches: true });
+  window.requestAnimationFrame = callback => {
+    frames.set(++frameId, callback);
+    return frameId;
+  };
+  window.cancelAnimationFrame = id => frames.delete(id);
+  const controls = document.querySelector('fieldset');
+  const ready = new MutationObserver(() => {
+    if (controls.disabled) return;
+    ready.disconnect();
+    const check = (value, message) => { if (!value) throw Error(message); };
+    const press = id => document.getElementById(id).click();
+    try {
+      const canvas = document.querySelector('canvas');
+      const ctx = canvas.getContext('2d'), draw = ctx.drawImage.bind(ctx);
+      const poses = [];
+      ctx.drawImage = (...args) => {
+        const { a, b, c, d, e, f } = ctx.getTransform();
+        poses.push([a, b, c, d, e, f]);
+        return draw(...args);
+      };
+      const snapshot = () => JSON.stringify(poses.splice(0));
+      const pixel = () => ctx.getImageData(82, 630, 1, 1).data[3];
+      const lose = () => {
+        canvas.dispatchEvent(new Event('contextlost'));
+        canvas.width = canvas.width;
+        check(pixel() === 0, 'canvas did not clear');
+      };
+      const restore = () => canvas.dispatchEvent(new Event('contextrestored'));
+      canvas.setPointerCapture = () => {};
+      const rect = canvas.getBoundingClientRect();
+      const pointer = (type, dx = 0) => canvas.dispatchEvent(new PointerEvent(type, {
+        pointerId: 7, button: 0,
+        clientX: rect.left + rect.width * (7 / 6 + dx) / 14,
+        clientY: rect.bottom - rect.height / 10,
+      }));
+
+      check(frames.size === 0, 'reduced motion started playback');
+      poses.length = 0;
+      press('reset');
+      const initial = snapshot();
+      check(initial !== '[]' && pixel() > 200, 'initial blocks were not drawn');
+      pointer('pointerdown');
+      poses.length = 0;
+      lose();
+      pointer('pointerdown');
+      check(poses.length === 0 && frames.size === 0, 'lost canvas accepted a press');
+      restore();
+      check(snapshot() === initial && pixel() > 200, 'paused canvas did not restore');
+      check(frames.size === 0, 'restoration started reduced-motion playback');
+      pointer('pointerup', 1);
+      check(poses.length === 0, 'a canceled pointer threw after restoration');
+
+      press('step');
+      const unstruck = snapshot();
+      press('reset');
+      poses.length = 0;
+      pointer('pointerdown');
+      poses.length = 0;
+      pointer('pointerup', 1);
+      const struck = snapshot();
+      check(struck !== '[]' && struck !== unstruck, 'a fresh throw did not work');
+
+      press('reset');
+      now = 1000;
+      press('play');
+      check(frames.size === 1, 'play did not schedule');
+      now = 1020;
+      lose();
+      check(frames.size === 0, 'lost canvas kept scheduling');
+      now = 2020;
+      poses.length = 0;
+      restore();
+      const resumed = snapshot();
+      check(frames.size === 1, 'active playback did not resume');
+      press('play');
+      press('reset');
+      press('step');
+      poses.length = 0;
+      press('step');
+      check(resumed === snapshot(), 'time without a canvas advanced the world');
+      document.getElementById('result').textContent = 'passed';
+    } catch (error) {
+      document.getElementById('result').textContent = 'failed ' + error.message;
+    }
+  });
+  ready.observe(controls, { attributes: true });
+</script><script src="./app.js"></script>`);
+    writeFileSync(page, html);
+    const output = execFileSync(chrome, [
+      "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
+      "--no-default-browser-check", "--user-data-dir=" + join(dir, "profile"),
+      "--virtual-time-budget=3000", "--dump-dom", pathToFileURL(page).href,
+    ], { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
+    assert.equal(output.match(/<pre id="result">([^<]*)<\/pre>/)?.[1], "passed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
