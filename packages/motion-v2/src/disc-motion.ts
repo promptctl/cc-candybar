@@ -1,6 +1,15 @@
 import type { GrainId } from "./grains.js";
 import { inUnit, type Quantity } from "./description.js";
 import { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
+import { projectPlanar } from "./disc-projection.js";
+import {
+  addRatios,
+  compareRatios,
+  fraction,
+  ratio,
+  subtractRatios,
+  type Ratio,
+} from "./binary.js";
 
 export interface DiscContact {
   readonly radius: Quantity<"m">;
@@ -646,15 +655,170 @@ function corrected(
   }
   return result;
 }
-// Project onto the intersection of normal half spaces in the mass metric.
-// The dual coordinates are impulses; revisiting a constraint can release an
-// earlier impulse, unlike a sequence of independent pair collisions.
-function project(
+
+function product([a, b]: Ratio, [c, d]: Ratio): Ratio {
+  return [a * c, b * d];
+}
+function quotient([a, b]: Ratio, [c, d]: Ratio): Ratio {
+  return [a * d, b * c];
+}
+
+// On a straight chain, the contact constraints order the normal
+// velocities. Pool adjacent violations in the mass metric. Exact moments
+// retain a small common velocity even when large opposing velocities cancel.
+function projectChains(
+  contacts: readonly Contact[],
+  input: ReadonlyMap<DiscBody, { x: number; y: number }>,
+  work?: DiscWork,
+) {
+  if (!contacts.length) return undefined;
+  const { nx, ny } = contacts[0]!;
+  const direction = (c: Contact) =>
+    c.nx === nx && c.ny === ny ? 1 : c.nx === -nx && c.ny === -ny ? -1 : 0;
+  if (!contacts.every(direction)) return undefined;
+  const ux = fraction(nx),
+    uy = fraction(ny);
+  const norm = addRatios(product(ux, ux), product(uy, uy));
+  const along = (v: { x: number; y: number }) =>
+    addRatios(product(fraction(v.x), ux), product(fraction(v.y), uy));
+  const links = new Map<
+    DiscBody,
+    { previous?: DiscBody; next?: DiscBody; edge?: number }
+  >();
+  for (const [i, c] of contacts.entries()) {
+    const [low, high] = direction(c) > 0 ? [c.a, c.b] : [c.b, c.a];
+    const left = links.get(low!) ?? {},
+      right = links.get(high!) ?? {};
+    if (left.next || right.previous) return undefined;
+    left.next = high;
+    left.edge = i;
+    right.previous = low;
+    links.set(low!, left);
+    links.set(high!, right);
+  }
+  const values = new Map(input);
+  const exact = new Map<DiscBody, { x: Ratio; y: Ratio }>();
+  const impulses = contacts.map(() => 0);
+  for (const [start, link] of links) {
+    if (link.previous) continue;
+    const chain: DiscBody[] = [];
+    for (
+      let body: DiscBody | undefined = start;
+      body;
+      body = links.get(body)?.next
+    )
+      chain.push(body);
+    const pools: Array<{
+      start: number;
+      end: number;
+      mass: Ratio;
+      moment: Ratio;
+    }> = [];
+    for (const [i, body] of chain.entries()) {
+      const mass = fraction(body.mass);
+      pools.push({
+        start: i,
+        end: i + 1,
+        mass,
+        moment: product(mass, along(input.get(body)!)),
+      });
+      while (pools.length > 1) {
+        if (work) work.projectionVisits++;
+        const right = pools[pools.length - 1]!,
+          left = pools[pools.length - 2]!;
+        if (
+          compareRatios(
+            quotient(left.moment, left.mass),
+            quotient(right.moment, right.mass),
+          ) <= 0
+        )
+          break;
+        pools.splice(pools.length - 2, 2, {
+          start: left.start,
+          end: right.end,
+          mass: addRatios(left.mass, right.mass),
+          moment: addRatios(left.moment, right.moment),
+        });
+      }
+    }
+    for (const pool of pools) {
+      const mean = quotient(pool.moment, pool.mass);
+      let impulse: Ratio = [0n, 1n];
+      for (let i = pool.start; i < pool.end; i++) {
+        if (work) work.projectionVisits++;
+        const body = chain[i]!,
+          original = input.get(body)!;
+        const speed = along(original);
+        const delta = quotient(subtractRatios(mean, speed), norm);
+        const projected = {
+          x: addRatios(fraction(original.x), product(ux, delta)),
+          y: addRatios(fraction(original.y), product(uy, delta)),
+        };
+        exact.set(body, projected);
+        values.set(body, {
+          x: ratio(...projected.x),
+          y: ratio(...projected.y),
+        });
+        impulse = addRatios(
+          impulse,
+          product(fraction(body.mass), subtractRatios(speed, mean)),
+        );
+        if (i + 1 < pool.end)
+          impulses[links.get(body)!.edge!] = ratio(...quotient(impulse, norm));
+      }
+    }
+  }
+  return { values, impulses, exact };
+}
+// Project one connected set of normal constraints in the mass metric.
+function projectIsland(
   contacts: readonly Contact[],
   input: ReadonlyMap<DiscBody, { x: number; y: number }>,
   offset: (c: Contact) => number = () => 0,
   work?: DiscWork,
 ) {
+  if (contacts.every((c) => offset(c) === 0)) {
+    const chains = projectChains(contacts, input, work);
+    if (chains) return chains;
+  }
+  // A touching neighbour may carry no impulse. Solve the largest straight
+  // subset first, then check every remaining constraint against its exact
+  // result. Feasibility plus the subset's nonnegative impulses proves the
+  // full projection; a newly loaded neighbour instead goes to the full solve.
+  const directions = new Map<string, number[]>();
+  for (const [i, c] of contacts.entries()) {
+    if (offset(c) !== 0) continue;
+    const sign = c.nx < 0 || (c.nx === 0 && c.ny < 0) ? -1 : 1;
+    const key = `${sign * c.nx},${sign * c.ny}`;
+    const group = directions.get(key) ?? [];
+    group.push(i);
+    directions.set(key, group);
+  }
+  const largest = [...directions.values()].reduce<number[]>((a, b) => b.length > a.length ? b : a, []);
+  if (largest.length > 1 && largest.length < contacts.length) {
+    const chains = projectChains(largest.map((i) => contacts[i]!), input, work);
+    if (chains) {
+      const component = (b: DiscBody, axis: "x" | "y") =>
+        chains.exact.get(b)?.[axis] ?? fraction(input.get(b)![axis]);
+      const feasible = contacts.every((c) => {
+        const x = subtractRatios(component(c.b, "x"), component(c.a, "x"));
+        const y = subtractRatios(component(c.b, "y"), component(c.a, "y"));
+        return addRatios(
+          addRatios(product(x, fraction(c.nx)), product(y, fraction(c.ny))),
+          fraction(offset(c)),
+        )[0] >= 0n;
+      });
+      if (feasible) {
+        const impulses = contacts.map(() => 0);
+        for (const [i, edge] of largest.entries()) impulses[edge] = chains.impulses[i]!;
+        return { ...chains, impulses };
+      }
+    }
+  }
+  const planar = projectPlanar(contacts, input, offset, () => {
+    if (work) work.projectionVisits++;
+  });
+  if (planar) return planar;
   const values = new Map([...input].map(([b, v]) => [b, { ...v }]));
   const impulses = contacts.map(() => 0);
   for (let pass = 0; pass < 10000; pass++) {
@@ -689,9 +853,63 @@ function project(
         converged = false;
     }
     if (converged)
-      return { values: corrected(contacts, input, impulses), impulses };
+      return {
+        values: corrected(contacts, input, impulses),
+        impulses,
+        exact: undefined,
+      };
   }
   throw RangeError("disc contact projection did not converge");
+}
+
+// Independent contact islands cannot exchange momentum. Solve each with its
+// own normals and offsets, then restore the original receipt order.
+function project(
+  contacts: readonly Contact[],
+  input: ReadonlyMap<DiscBody, { x: number; y: number }>,
+  offset: (c: Contact) => number = () => 0,
+  work?: DiscWork,
+) {
+  const adjacent = new Map<DiscBody, number[]>();
+  for (const [i, c] of contacts.entries())
+    for (const b of [c.a, c.b]) {
+      if (!adjacent.has(b)) adjacent.set(b, []);
+      adjacent.get(b)!.push(i);
+    }
+  const values = new Map(input);
+  const exact = new Map<DiscBody, { x: Ratio; y: Ratio }>();
+  const impulses = contacts.map(() => 0);
+  const visited = new Set<number>();
+  for (let first = 0; first < contacts.length; first++) {
+    if (visited.has(first)) continue;
+    const edges: number[] = [],
+      bodies = new Set<DiscBody>();
+    const todo = [first];
+    while (todo.length) {
+      const i = todo.pop()!;
+      if (visited.has(i)) continue;
+      visited.add(i);
+      edges.push(i);
+      const c = contacts[i]!;
+      for (const body of [c.a, c.b]) {
+        if (bodies.has(body)) continue;
+        bodies.add(body);
+        todo.push(...adjacent.get(body)!);
+      }
+    }
+    edges.sort((a, b) => a - b);
+    const island = projectIsland(
+      edges.map((i) => contacts[i]!),
+      new Map([...bodies].map((b) => [b, input.get(b)!])),
+      offset,
+      work,
+    );
+    for (const [b, v] of island.values) values.set(b, v);
+    if (island.exact) for (const [b, v] of island.exact) exact.set(b, v);
+    for (const [i, edge] of edges.entries())
+      impulses[edge] = island.impulses[i]!;
+  }
+  return { values, impulses, exact };
 }
 function velocityVector(b: DiscBody) {
   return { x: b.vx, y: b.vy };
@@ -797,28 +1015,38 @@ function impact(
     bodies.map((b) => {
       const v = before.get(b)!,
         c = compressed.values.get(b)!;
+      const exact = compressed.exact?.get(b);
+      function component(axis: "x" | "y") {
+        if (!exact) return c[axis] + restitution * (c[axis] - v[axis]);
+        return ratio(
+          ...addRatios(
+            exact[axis],
+            product(
+              fraction(restitution),
+              subtractRatios(exact[axis], fraction(v[axis])),
+            ),
+          ),
+        );
+      }
       return [
         b,
         {
-          x: v.x + (1 + restitution) * (c.x - v.x),
-          y: v.y + (1 + restitution) * (c.y - v.y),
+          x: component("x"),
+          y: component("y"),
         },
       ] as const;
     }),
   );
   const final = project(closed, rebound, undefined, work);
   const payments: DiscImpulse[] = [];
-  const net: number[] = [];
   for (const [i, c] of closed.entries()) {
     const j = (1 + restitution) * compressed.impulses[i]! + final.impulses[i]!;
-    net.push(j);
     const effective = 1 / c.a.mass + 1 / c.b.mass;
     if (j > (c.settled ? speedTolerance(c) / effective : 0))
       payments.push(payment(c, j, "impact"));
   }
-  const resolved = corrected(closed, before, net);
   for (const b of bodies) {
-    const v = resolved.get(b)!;
+    const v = final.values.get(b)!;
     b.vx = finite(v.x);
     b.vy = finite(v.y);
   }

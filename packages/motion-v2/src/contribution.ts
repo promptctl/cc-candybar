@@ -101,6 +101,7 @@ export interface Supply<Q> {
 }
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
+  readonly dependencies?: readonly Destination<W>[];
   readonly source: string;
   readonly read: () => unknown;
 }
@@ -312,6 +313,7 @@ function constraint<
     ? get(
         receiver as typeof receiver & {
           readonly [submissionTarget]?: {
+            readonly depends: (value: Q) => readonly number[];
             readonly checkAll: (value: Q, frames: readonly unknown[]) => void;
           };
         },
@@ -321,6 +323,15 @@ function constraint<
   if (routed) {
     return {
       kind: "all" as const,
+      dependencies(value: unknown) {
+        return Reflect.apply(routed.depends, routed, [value]).map(
+          (i: number) => {
+            const output = outputs[i];
+            if (!output) throw Error("missing required output");
+            return output;
+          },
+        ) as Destination<W>[];
+      },
       verifyAll(value: unknown, frames: readonly unknown[]) {
         attempt(owner, () => {
           Reflect.apply(routed.checkAll, routed, [value, frames]);
@@ -417,13 +428,19 @@ export function inbox<
           rule.verify(selectedValue, value);
         }
     },
-    checkProposed(frames: readonly unknown[]) {
+    checkProposed(
+      frames: readonly unknown[],
+      changed: (output: Destination<W>) => boolean,
+    ) {
       if (typeof rule !== "object" || rule.kind !== "all") return;
-      for (const { offer } of pending?.values() ?? [])
+      for (const { offer } of pending?.values() ?? []) {
+        if (!offer.dependencies) throw Error("missing submission dependencies");
+        if (!offer.dependencies.some(changed)) continue;
         rule.verifyAll(
           attempt(owner, () => selected(offer.to, offer.read())),
           frames,
         );
+      }
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
@@ -443,7 +460,13 @@ export function inbox<
         if (!live()) return;
       }
       return {
-        item: key === undefined ? item : { ...item, key },
+        item: {
+          ...item,
+          ...(key !== undefined && { key }),
+          ...(typeof rule === "object" && rule.kind === "all"
+            ? { dependencies: attempt(owner, () => rule.dependencies(value)) }
+            : {}),
+        },
         validate(
           read: Proposed<W>,
           reserve: (key: Key, pending: boolean) => void,
@@ -474,12 +497,24 @@ export function inbox<
     resume(items: readonly Outstanding[]) {
       for (const { source, origin, amount } of items) {
         const { read } = attempt(owner, () => hold(amount, copy));
-        const key = identify && attempt(owner, () => identifyInput(read()));
+        const value =
+          identify || (typeof rule === "object" && rule.kind === "all")
+            ? attempt(owner, read)
+            : undefined;
+        const key = identify && attempt(owner, () => identifyInput(value));
         if (key !== undefined && pending?.has(key))
           throw new Unsupported(owner, "conflicting pending submissions");
         submit({
           origin: { ...origin },
-          offer: { to: owner, source, read, key },
+          offer: {
+            to: owner,
+            source,
+            read,
+            key,
+            ...(typeof rule === "object" && rule.kind === "all"
+              ? { dependencies: attempt(owner, () => rule.dependencies(value)) }
+              : {}),
+          },
         });
       }
     },

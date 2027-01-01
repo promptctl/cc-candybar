@@ -231,7 +231,12 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                   return edit ? edit.read() : prior(destination)();
                 });
                 if ("receiving" in writer.rule)
-                  writer.rule.receiving?.checkProposed(values);
+                  writer.rule.receiving?.checkProposed(
+                    values,
+                    (candidate) =>
+                      prepared.has(candidate.reading) &&
+                      !!overrides?.(candidate.reading, candidate.coverage),
+                  );
                 const editedNeeds = writer.rule.editedNeeds;
                 const requested = attempt(writer.owner, () =>
                   editedNeeds(values),

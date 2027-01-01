@@ -1367,7 +1367,15 @@ function installDiscFlights<
       },
     }),
     {
-      [submissionTarget]: { checkAll },
+      [submissionTarget]: {
+        depends({ side, input }: PairedInput<P, Q>) {
+          return "kind" in input &&
+            (input.kind === "launch" || input.kind === "stock")
+            ? [0, 1]
+            : [side];
+        },
+        checkAll,
+      },
       [afterOutputs]: (values: readonly unknown[]) =>
         pairedNeeds(values[0] as Flight<P>, values[1] as Flight<Q>),
     },

@@ -611,6 +611,42 @@ for (const paired of [false, true]) {
     result(s.w.dispose());
   }
 }
+
+// An unrelated output edit cannot recapture a pending acceleration. Retiring
+// its addressed grain must still be refused until the input is consumed.
+for (const reverse of [false, true]) {
+  const s = setup(true, 100, 0.125, 0);
+  const [a, b] = reverse ? [s.b, s.a] : [s.a, s.b];
+  result(
+    s.w.edit((d) => {
+      d.set(a[0], { kind: "emit", grains: [launch(1, 0)] });
+      d.set(b[0], { kind: "emit", grains: [launch(1, 2)] });
+    }),
+  );
+  const id = result(s.w.read(a[0])).member(1)!;
+  let copying = true;
+  const capture = (value: Parameters<typeof captureGrainAcceleration>[0]) => {
+    if (!copying) throw Error("unrelated pending acceleration was copied");
+    return captureGrainAcceleration(value);
+  };
+  result(
+    s.w.edit((d) =>
+      d.submit(a[2], "drive", { id, value: acceleration(2, 0) }, capture),
+    ),
+  );
+  const source = result(emitter(s.w, b, { lifetime: "manual", limit: 1 }));
+  copying = false;
+  result(source.setLimit(2));
+  result(s.w.set(b[0], { kind: "emit", grains: [launch(2, 4)] }));
+  copying = true;
+  check(
+    !s.w.set(a[0], { kind: "retire", id }).accepted,
+    "pending target cannot retire",
+  );
+  result(s.w.time.advance(1));
+  particle(result(s.w.read(a[0])), 1, 0.01, 0, 0.2, 0);
+  result(s.w.dispose());
+}
 for (const reverse of [false, true]) {
   const w = createTimedWorld(Symbol(), ms(125));
   const f = result(
@@ -1077,3 +1113,74 @@ for (const reverse of [false, true])
     );
     result(s.w.dispose());
   }
+
+for (const paired of [false, true]) {
+  // Inelastic compression preserves the common speed, including a single
+  // representable bit of net momentum after opposing velocities cancel.
+  for (const [m1, m2, v1, v2, gap, expected] of [
+    [1, 20, 1, 0, 0.375, 1 / 21],
+    [1, 1, 1, -0.9, 0.25, 0.05],
+    [1, 1, 1, -1 + 2 ** -52, 0.25, 2 ** -53],
+  ] as const) {
+    const s = setup(paired, gap === 0.375 ? 250 : 125, 0.125, 0, m1, m2);
+    add(s, launch(s.an, 0, 0, v1), launch(s.bn, gap, 0, v2));
+    const step = s.w.time.elapse(host(gap === 0.375 ? 267 : 125));
+    result(step);
+    check(impulses(step, "impact").length === 1, "one inelastic impact");
+    for (const [port, n] of [
+      [s.a, s.an],
+      [s.b, s.bn],
+    ] as const) {
+      const frame = result(s.w.read(port[0]));
+      const velocity = frame.velocity(frame.member(n)!)!.xPerSecond;
+      if (expected === 2 ** -53)
+        check(velocity === expected, "retained net momentum");
+      else near(velocity, expected, "common inelastic speed");
+    }
+    result(s.w.dispose());
+  }
+  {
+    const s = setup(paired, 250, 0.125, 1, 1, 20);
+    add(s, launch(s.an, 0), launch(s.bn, 0.25));
+    for (let tick = 0; tick < 2; tick++) {
+      pay(s, "a", 1, 0);
+      const step = s.w.time.advance(1);
+      result(step);
+      check(!impulses(step, "impact").length, "support is not a new impact");
+      const support = impulses(step, "support");
+      check(support.length === 1, "one support per interval");
+      near(Math.hypot(support[0]!.x, support[0]!.y), 5 / 21, "support impulse");
+    }
+    result(s.w.dispose());
+  }
+  // The common projection propagates the first disc's momentum through a
+  // long touching chain in one solve, across either ownership arrangement.
+  for (const count of [108, 216]) {
+    const s = setup(paired, 125, 0.125, 0);
+    const grains = Array.from({ length: count }, (_, i) =>
+      launch(i, i / 4, 0, i === 0 ? count : 0),
+    );
+    if (paired)
+      result(
+        s.w.edit((d) => {
+          d.set(s.a[0], {
+            kind: "emit",
+            grains: grains.filter((_, i) => i % 2 === 0),
+          });
+          d.set(s.b[0], {
+            kind: "emit",
+            grains: grains.filter((_, i) => i % 2 !== 0),
+          });
+        }),
+      );
+    else result(s.w.set(s.a[0], { kind: "emit", grains }));
+    const step = s.w.time.advance(1);
+    result(step);
+    check(impulses(step, "impact").length === count - 1, "all chain impulses");
+    for (let i = 0; i < count; i++) {
+      const frame = result(s.w.read((paired && i % 2 ? s.b : s.a)[0]));
+      particle(frame, i, i / 4 + 0.125, 0, 1, 0);
+    }
+    result(s.w.dispose());
+  }
+}
