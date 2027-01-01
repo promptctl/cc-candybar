@@ -9,6 +9,7 @@ export interface Appointment<W extends symbol> {
   readonly cause: string;
   readonly owner: Lifetime<W>;
 }
+type Wake = { readonly kind: "wake" } | { readonly kind: "end wake" };
 
 export type Scheduled<W extends symbol> = {
   readonly owner: Identity<W>;
@@ -20,13 +21,15 @@ export type Scheduled<W extends symbol> = {
       readonly target: Identity<W>;
     }
   | { readonly kind: "event"; readonly payload: Scalar }
-  | { readonly kind: "wake" }
+  | Wake
 );
-type Due<W extends symbol> =
-  | Request<W>
-  | (Appointment<W> & { readonly kind: "wake" });
+type Due<W extends symbol> = Request<W> | (Appointment<W> & Wake);
 export function queued<W extends symbol>(request: Due<W>) {
   return request.kind === "release" || request.kind === "input";
+}
+// An end wake participates in the interval that ends at its advertised tick.
+export function activation<W extends symbol>(request: Due<W>) {
+  return request.tick - Number(request.kind === "end wake");
 }
 
 export type Request<W extends symbol> = Appointment<W> &
@@ -85,7 +88,8 @@ function describe<W extends symbol>(request: Due<W>): Scheduled<W> {
   const tick: Tick = { unit: "simulation tick", value: request.tick };
   if (kind === "event")
     return { owner, cause, tick, kind, payload: request.payload };
-  if (kind === "wake") return { owner, cause, tick, kind };
+  if (kind === "wake" || kind === "end wake")
+    return { owner, cause, tick, kind };
   return {
     owner,
     cause,
@@ -110,7 +114,7 @@ export function checkRequests<W extends symbol>(
     requests.map((request) => [before(request.owner), describe(request)]),
   );
   for (const [key, { position, request: saved }] of schedule) {
-    if (saved.kind === "wake") {
+    if (saved.kind === "wake" || saved.kind === "end wake") {
       wake(key, saved, position);
       continue;
     }
@@ -142,9 +146,12 @@ export function schedule<W extends symbol>() {
   const entries: Entry[] = [];
   let order = 0;
   function compare(a: Entry, b: Entry) {
+    function priority(request: Due<W>) {
+      return queued(request) ? 0 : request.kind === "end wake" ? 2 : 1;
+    }
     return (
-      a.request.tick - b.request.tick ||
-      Number(queued(b.request)) - Number(queued(a.request)) ||
+      activation(a.request) - activation(b.request) ||
+      priority(a.request) - priority(b.request) ||
       a.order - b.order
     );
   }

@@ -295,6 +295,7 @@ type Member<W extends symbol> = Retire &
         readonly kind: "value";
         version: number;
         readonly storage: Retainable<unknown>;
+        readonly onRetired?: (revision: number) => void;
       }
     | (Retained<W> &
         (
@@ -334,12 +335,14 @@ export function registry<W extends symbol>() {
       ref,
       enroll(
         storage: Storage<T, Next>,
-        retire: () => undefined = noResource,
+        retire: Retire["retire"] = noResource,
+        onRetired?: (revision: number) => void,
       ): Reference<W, T, Next> {
         members.set(ref, {
           kind: "value",
           storage,
           retire,
+          onRetired,
           version: 0,
         });
         return ref;
@@ -405,19 +408,23 @@ export function registry<W extends symbol>() {
       members.set(ref, member);
     },
     get: (ref: Lifetime<W>) => members.get(ref),
-    retire(ref: Lifetime<W>) {
+    retire(ref: Lifetime<W>, revision: number) {
       const member = members.get(ref);
       if (member) {
         members.delete(ref);
         member.retire();
+        if (member.kind === "value") member.onRetired?.(revision);
       }
     },
-    dispose() {
+    dispose(revision: number) {
       // Release obligations before giving their endpoints back to providers.
       for (const member of members.values())
         if (member.kind !== "value") member.retire();
       for (const member of members.values())
-        if (member.kind === "value") member.retire();
+        if (member.kind === "value") {
+          member.retire();
+          member.onRetired?.(revision);
+        }
       members.clear();
     },
     query<T>(ref: Query<W, T>) {

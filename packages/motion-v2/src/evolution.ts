@@ -137,6 +137,8 @@ export type Evolution<
   K extends PropertyKey = never,
 > = {
   readonly initial: S;
+  /** Work needed before the first evaluation; omitted rules run on installation. */
+  readonly initialNeeds?: ReadonlyArray<Need<K>>;
   readonly continuation?: "exact";
   readonly supports?: Operation<Step, boolean>;
   readonly evolve: (
@@ -225,6 +227,7 @@ export function history<S, I, O, U = never>(
   let prior: S;
   if (!restoring) prior = get(rule, "initial");
   const capture = get(rule, "capture") ?? scalar<S>;
+  const initialNeeds = restoring ? undefined : get(rule, "initialNeeds");
   function exact() {
     if (get(rule, "continuation") !== "exact")
       throw new Unsupported(owner, "evolution has no exact continuation");
@@ -233,6 +236,7 @@ export function history<S, I, O, U = never>(
     supports = get(rule, "supports");
   return {
     needs: [],
+    initialNeeds,
     snapshot() {
       exact();
       return Reflect.apply(capture, rule, [prior]);

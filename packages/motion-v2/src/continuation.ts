@@ -307,7 +307,7 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
               throw new Unsupported(key, "missing scheduled participant");
             step.rule.cancelDeadline = timing.pending.add(
               {
-                kind: "wake",
+                kind: saved.kind === "end wake" ? "end wake" : "wake",
                 tick: saved.tick.value,
                 cause: saved.cause,
                 owner: step.owner,

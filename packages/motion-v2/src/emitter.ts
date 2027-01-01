@@ -6,7 +6,7 @@ import {
   type Reference,
 } from "./access.js";
 import { accepted } from "./input.js";
-import type { Point } from "./description.js";
+import type { Point, Quantity } from "./description.js";
 import { flight, flightBursts, type Flight, type Launch } from "./flight.js";
 import { captureBurst, type GrainBurst } from "./grain-burst.js";
 import type { GrainEdit } from "./grains.js";
@@ -14,11 +14,14 @@ import type { createTimedWorld } from "./membership.js";
 import type { Outcome } from "./outcome.js";
 import type { Velocity } from "./placement.js";
 import { ballistic } from "./trajectory.js";
+import { steadyStream, type GrainStream } from "./stream.js";
 
 type World<W extends symbol> = Pick<
   ReturnType<typeof createTimedWorld<W>>,
   "edit" | "read" | "inspect"
 >;
+type TimedWorld<W extends symbol> = World<W> &
+  Pick<ReturnType<typeof createTimedWorld<W>>, "time">;
 type State<W extends symbol, P extends symbol> = Reference<
   W,
   Flight<P>,
@@ -44,6 +47,25 @@ export interface Emitter<W extends symbol, P extends symbol> {
     velocity?: Velocity,
   ) => Outcome<Lifetime<W> | undefined>;
 }
+
+export interface StreamingEmitter<
+  W extends symbol,
+  P extends symbol,
+> extends Emitter<W, P> {
+  /** Start an independent stream on the simulation clock. */
+  readonly stream: (
+    at: Point<"world">,
+    rate: Quantity<"1/s">,
+  ) => Outcome<GrainStream>;
+}
+
+export function emitter<W extends symbol>(
+  world: TimedWorld<W>,
+): Outcome<StreamingEmitter<W, symbol>>;
+export function emitter<W extends symbol, P extends symbol>(
+  world: TimedWorld<W>,
+  grains: FlightPopulation<NoInfer<W>, P>,
+): Outcome<StreamingEmitter<W, P>>;
 
 export function emitter<W extends symbol>(
   world: World<W>,
@@ -127,6 +149,9 @@ function bindEmitter<W extends symbol, P extends symbol>(
 ): Emitter<W, P> {
   return Object.freeze({
     grains: Object.freeze({ state, launches }),
+    stream(at: Point<"world">, rate: Quantity<"1/s">) {
+      return steadyStream(world, bursts, at, rate);
+    },
     emit(at: Point<"world">, count: number, velocity?: Velocity) {
       const installed = world.edit((d): Array<Local<Lifetime<W>>> => {
         const burst = captureBurst({ kind: "burst", at, count, velocity });

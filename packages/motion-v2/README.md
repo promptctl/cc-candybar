@@ -806,6 +806,19 @@ numbers in request order. New grains start at the end of the accepting
 interval, and a refused interval allocates no lasting identities. See
 `example/grain-burst.ts` for cancellation, retry and the measured flight.
 
+Use `const stream = sparks.stream(at, { unit: "1/s", value: 25 })` for a
+steady source. Check the outcome and call `stream.result.setRate(...)` after
+acceptance to change its rate. The fraction of a birth already earned carries
+over; a zero rate pauses emission with that fraction intact. `stop()` removes
+the source and its wake, leaving existing grains alive. A new stream starts
+with no credit. The source captures the world point on admission.
+
+Births occur at the end of an accepted simulation interval. A refused interval
+spends no credit; retry the owed time with `time.elapse({unit: "host ms", value: 0})`.
+An exact world checkpoint currently reports `continuation unavailable` while a
+stream is installed. See `example/steady-emitter.ts` for rate changes, sparse
+wakes, playback, cancellation and retry with a custom flight store.
+
 ## Find neighbors in a single reading
 
 Build `const index = neighbors(b)` over a grain frame or a `Positions`

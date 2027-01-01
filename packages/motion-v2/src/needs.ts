@@ -10,6 +10,7 @@ export interface AdvanceNeed {
 export type Need<D = PropertyKey> =
   | AdvanceNeed
   | { readonly kind: "at"; readonly tick: Tick; readonly cause: string }
+  | { readonly kind: "ending"; readonly tick: Tick; readonly cause: string }
   | {
       readonly kind: "change";
       readonly input: D;
@@ -33,11 +34,11 @@ export function captureNeeds(
     if (kind === "advance") needs.push({ kind, cause });
     else if (kind === "change")
       needs.push({ kind, cause, input: read(need, "input") });
-    else if (kind === "at") {
+    else if (kind === "at" || kind === "ending") {
       const tick = read(need, "tick");
       const value = tickValue(tick, read);
       checkDeadline(value, now);
-      if (!Number.isSafeInteger(value + 1))
+      if (kind === "at" && !Number.isSafeInteger(value + 1))
         throw RangeError("deadline has no following interval");
       needs.push({
         kind,
@@ -76,6 +77,7 @@ export function listens<D>(needs: ReadonlyArray<Need<D>>, input: D) {
 
 export interface Demand<D> {
   needs: ReadonlyArray<Need<D>>;
+  readonly initialNeeds?: readonly Need[];
   cancelDeadline?: () => undefined;
 }
 
@@ -92,7 +94,7 @@ export function prepareNeeds<W extends symbol, D>(
   owner: Lifetime<W>,
   future: Timing<W>["pending"] | undefined,
 ) {
-  let first: Extract<Need, { kind: "at" }> | undefined;
+  let first: Extract<Need, { kind: "at" | "ending" }> | undefined;
   let immediate: AdvanceNeed | undefined;
   for (const need of needs) {
     if (need.kind === "advance") {
@@ -100,8 +102,19 @@ export function prepareNeeds<W extends symbol, D>(
       first = undefined;
       break;
     }
-    if (need.kind === "at" && (!first || need.tick.value < first.tick.value))
-      first = need;
+    if (need.kind === "at" || need.kind === "ending") {
+      const activation = need.tick.value - Number(need.kind === "ending");
+      const previous =
+        first && first.tick.value - Number(first.kind === "ending");
+      if (
+        previous === undefined ||
+        activation < previous ||
+        (activation === previous &&
+          need.kind === "at" &&
+          first?.kind === "ending")
+      )
+        first = need;
+    }
   }
   return {
     immediate,
@@ -113,7 +126,7 @@ export function prepareNeeds<W extends symbol, D>(
           owner,
           tick: first.tick.value,
           cause: first.cause,
-          kind: "wake",
+          kind: first.kind === "ending" ? "end wake" : "wake",
         });
     },
   };

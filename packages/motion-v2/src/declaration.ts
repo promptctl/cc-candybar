@@ -1,5 +1,11 @@
 import type { Port, Route, Supply, SupplyProjection } from "./contribution.js";
-import type { Receiver, Operation, Interval, Tick } from "./description.js";
+import type {
+  Receiver,
+  Operation,
+  Interval,
+  Step,
+  Tick,
+} from "./description.js";
 import type { Output } from "./output.js";
 import type { InputAt } from "./input.js";
 import type { Activity, Evolution } from "./evolution.js";
@@ -40,10 +46,26 @@ export type Layout<W extends symbol, T extends readonly unknown[]> = {
     ? never
     : unknown);
 export type Roles = readonly [PropertyKey, ...PropertyKey[]];
-export type Role<D extends Roles> = NoInfer<D[number] | Alias<D[number]>>;
-export type Sources<W extends symbol, D extends Roles> = Readonly<
+export type Role<D extends Roles | readonly []> = NoInfer<
+  D[number] | Alias<D[number]>
+>;
+export type Sources<W extends symbol, D extends Roles | readonly []> = Readonly<
   Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
 >;
+type Contribute<W extends symbol> = <
+  Q,
+  I,
+  const D extends Roles,
+  const P extends Sources<W, D>,
+>(
+  to: Port<W, Q>,
+  supply: Supply<NoInfer<Q>>,
+  operation: Operation<I, NoInfer<Q>>,
+  roles: D,
+  provider: P,
+  project: NoInfer<SupplyProjection<Inputs<D, P>, I>>,
+  ...policy: Capture<NoInfer<Q>>
+) => Local<Lifetime<W>>;
 export type Integration<S, R, I, T, D extends Roles, P, E extends Scalar> =
   | [rule: Evolution<S, R | undefined, T, E>]
   | [
@@ -140,15 +162,9 @@ export interface EvolutionEdit<W extends symbol> {
     amount: NoInfer<Q>,
     ...policy: Capture<NoInfer<Q>>
   ): undefined;
-  contribute<Q, I, const D extends Roles, const P extends Sources<W, D>>(
-    to: Port<W, Q>,
-    supply: Supply<NoInfer<Q>>,
-    operation: Operation<I, NoInfer<Q>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<SupplyProjection<Inputs<D, P>, I>>,
-    ...policy: Capture<NoInfer<Q>>
-  ): Local<Lifetime<W>>;
+  contribute: Contribute<W>;
+  /** Begin contributing only after a declared input changes. */
+  contributeOnChange: Contribute<W>;
   transfer<Q, I, const D extends Roles, const P extends Sources<W, D>>(
     to: Route<W, Q>,
     supply: Supply<NoInfer<Q>>,
@@ -174,7 +190,7 @@ export interface EvolutionEdit<W extends symbol> {
     const T extends readonly [unknown, ...unknown[]],
     S,
     I,
-    const D extends Roles,
+    const D extends Roles | readonly [],
     const P extends Sources<W, D>,
     const E extends Scalar = Scalar,
   >(
@@ -237,6 +253,17 @@ export interface Additions<W extends symbol> {
 }
 
 export const useReading = Symbol.for("@promptctl/candymotion/edit-reading");
+export const useTime = Symbol.for("@promptctl/candymotion/edit-time");
+export const admitStamped = Symbol.for(
+  "@promptctl/candymotion/stamped-admission",
+);
+
+export interface StampedAdmission<W extends symbol> {
+  [admitStamped]<T, Next = T>(
+    allocate: () => Location<T, Next>,
+    onRetired: (revision: number) => void,
+  ): Local<Reference<W, T, Next>>;
+}
 
 export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
   [useReading](
@@ -253,7 +280,10 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
 
 export type TimedEdit<W extends symbol> = Edit<W> &
   BatchEdit<W> &
-  Omit<EvolutionEdit<W>, "receive">;
+  Omit<EvolutionEdit<W>, "receive"> & {
+    [admitStamped]: StampedAdmission<W>[typeof admitStamped];
+    [useTime](): { readonly tick: Tick; readonly step: Step };
+  };
 
 export type Selection<W extends symbol> =
   | ReadonlyArray<Local<Lifetime<W>>>

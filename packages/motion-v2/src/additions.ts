@@ -16,6 +16,7 @@ import type { Receiver, SubmissionKey } from "./description.js";
 import { Portion, type Destination } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
+import { captureNeeds, resolveNeeds, type Demand } from "./needs.js";
 import {
   checkDeadline,
   source,
@@ -73,6 +74,7 @@ import {
   type Scalar,
 } from "./values.js";
 
+import { admitStamped, type StampedAdmission } from "./declaration.js";
 import type {
   Additions,
   EvolutionEdit,
@@ -122,6 +124,7 @@ function consequence<W extends symbol, S, I, D>(
 ): Rule<W> {
   return {
     needs: [],
+    initialNeeds: integration.initialNeeds,
     initialize: integration.initialize,
     snapshot: integration.snapshot,
     evolve(sample, check, interval, batch) {
@@ -287,7 +290,7 @@ export function additions<W extends symbol>(
   }
 
   function computed<Q, I, const D extends Roles, const P extends Sources<W, D>>(
-    route: { single: Port<W, Q> } | { pair: Route<W, Q> },
+    route: { single: Port<W, Q>; onChange?: true } | { pair: Route<W, Q> },
     supply: Supply<Q>,
     operation: Operation<I, Iterable<Q>>,
     roles: D,
@@ -314,18 +317,32 @@ export function additions<W extends symbol>(
         return undefined;
       }
       const select = readings<Dependency<W>, Inputs<D, P>>(inputs);
+      const onChange = "single" in route && route.onChange;
+      if (onChange && !inputs.length)
+        throw Error("initial contribution demand requires an input");
       calculations.push({
         owner: owner.ref,
         inputs,
         outputs: [],
-        rule: sender(
-          { to: target, from },
-          supply,
-          select,
-          project,
-          operation,
-          policy,
-          resources.get,
+        rule: Object.assign(
+          sender(
+            { to: target, from },
+            supply,
+            select,
+            project,
+            operation,
+            policy,
+            resources.get,
+          ),
+          onChange
+            ? {
+                initialNeeds: inputs.map(({ role }) => ({
+                  kind: "change" as const,
+                  input: role,
+                  cause: "Contribution input",
+                })),
+              }
+            : {},
         ),
       });
       return { uses: inputs, enroll: owner.enroll };
@@ -383,7 +400,36 @@ export function additions<W extends symbol>(
       });
   }
   const releases: Array<Lifetime<W>> = [];
-  const commands: Additions<W> & EvolutionEdit<W> = {
+  function admit<T, Next = T>(
+    allocate: () => Location<T, Next>,
+    onRetired?: (revision: number) => void,
+  ) {
+    const name = new Local<Reference<W, T, Next>>();
+    const value = pending.reserve<T, Next>();
+    names.set(name, value.ref);
+    requests.set(value.ref, () => {
+      const location = resources.acquire(allocate, seed && value.ref);
+      if (seed) {
+        const copy = resources.prepare(value.ref, () => location.continuation);
+        if (!copy)
+          throw new Unsupported(
+            value.ref,
+            "external storage has no exact continuation",
+          );
+        const saved = seed.value<T>(value.ref);
+        const staged = resources.write(
+          value.ref,
+          () => location.prepare(copy.exact(saved)),
+          () => true,
+        );
+        if (!staged) throw new Unsupported(value.ref, "missing restored value");
+        (restored ??= new Map()).set(value.ref, staged);
+      }
+      value.enroll(location, location.retire, onRetired);
+    });
+    return name;
+  }
+  const commands: Additions<W> & EvolutionEdit<W> & StampedAdmission<W> = {
     at: scheduledUpdate("source"),
     queue: scheduledUpdate("input"),
     emitAt<const E extends Scalar>(tick: Tick, cause: string, payload: E) {
@@ -488,6 +534,25 @@ export function additions<W extends symbol>(
         ...policy,
       );
     },
+    contributeOnChange(
+      to,
+      supply,
+      operation,
+      roles,
+      provider,
+      project,
+      ...policy
+    ) {
+      return computed(
+        { single: to, onChange: true },
+        supply,
+        single(operation),
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
     transfer(pair, supply, operation, roles, provider, project, ...policy) {
       return computed(
         { pair },
@@ -563,46 +628,24 @@ export function additions<W extends symbol>(
       return name;
     },
     evolve(targets, rule, roles, provider, project) {
-      return calculation(targets, roles, provider, (inputs, owner) =>
-        history(
-          owner,
-          rule,
-          resources.checkActive,
-          !!seed,
-          projection(inputs, project),
-        ),
+      return calculation(
+        targets,
+        roles.length ? (roles as Roles) : undefined,
+        provider,
+        (inputs, owner) =>
+          history(
+            owner,
+            rule,
+            resources.checkActive,
+            !!seed,
+            projection(inputs, project),
+          ),
       );
     },
-    admit<T, Next = T>(allocate: () => Location<T, Next>) {
-      const name = new Local<Reference<W, T, Next>>();
-      const value = pending.reserve<T, Next>();
-      names.set(name, value.ref);
-      requests.set(value.ref, () => {
-        const location = resources.acquire(allocate, seed && value.ref);
-        if (seed) {
-          const copy = resources.prepare(
-            value.ref,
-            () => location.continuation,
-          );
-          if (!copy)
-            throw new Unsupported(
-              value.ref,
-              "external storage has no exact continuation",
-            );
-          const saved = seed.value<T>(value.ref);
-          const staged = resources.write(
-            value.ref,
-            () => location.prepare(copy.exact(saved)),
-            () => true,
-          );
-          if (!staged)
-            throw new Unsupported(value.ref, "missing restored value");
-          (restored ??= new Map()).set(value.ref, staged);
-        }
-        value.enroll(location, location.retire);
-      });
-      return name;
+    admit(allocate) {
+      return admit(allocate);
     },
+    [admitStamped]: admit,
     slot<T>(description: Description<T>, ...policy: Retention<T>) {
       return initial(pending.slot<T>(), description, policy);
     },
@@ -690,6 +733,25 @@ export function additions<W extends symbol>(
                 prior?.kind === "evolution" ? prior.history : undefined,
               );
           });
+      if (!seed)
+        for (const { rule, owner, inputs } of calculations)
+          if ("initialNeeds" in rule && rule.initialNeeds !== undefined)
+            resources.prepare(owner, () => {
+              const needs = captureNeeds(
+                rule.initialNeeds!,
+                timing?.tick().value ?? 0,
+                resources.checkActive,
+              );
+              if (
+                !timing &&
+                needs.some((n) => n.kind === "at" || n.kind === "ending")
+              )
+                throw Error("expected a timed world");
+              (rule as Demand<Dependency<W>>).needs = resolveNeeds(
+                inputs,
+                needs,
+              );
+            });
       for (const create of requests.values()) create();
       for (const { to, prepare } of incoming) {
         const item = resources.prepare(to, () =>
@@ -709,6 +771,17 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
       reading: (ref: Reading<W, unknown>) => Read<unknown> | undefined,
     ) {
+      // Initial needs may have been captured before another provider advanced
+      // the clock. A past deadline cannot be enrolled in the live schedule.
+      if (timing && !seed)
+        for (const { rule, owner } of calculations)
+          if ("initialNeeds" in rule && rule.initialNeeds !== undefined)
+            resources.prepare(owner, () => {
+              const now = interval?.end.value ?? timing.tick().value;
+              for (const need of rule.needs)
+                if (need.kind === "at" || need.kind === "ending")
+                  checkDeadline(need.tick.value, now);
+            });
       // The interval publishes consumption before it submits a
       // consequence. An ordinary edit adds to the outstanding batch.
       let keys: Map<Lifetime<W>, Set<SubmissionKey>> | undefined;
