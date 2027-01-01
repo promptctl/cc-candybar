@@ -91,6 +91,12 @@ export const joint = Symbol.for("@promptctl/candymotion/joint-transfer");
 // Some routed inputs carry participation facts even when their observation is
 // zero. Deliver them to receivers without publishing a fictitious transfer.
 export const observe = Symbol.for("@promptctl/candymotion/observe-transfer");
+// Joint calculations can prepare shared, interval-local work before delivery.
+export interface JointWork {
+  readonly members: ReadonlySet<symbol>;
+  readonly full: boolean;
+  readonly groups: Map<symbol, { finish(): void }>;
+}
 // Scheduling authority travels with the internal delivery, never its amount.
 export function jointPayment(flow: Flow<unknown>): Flow<unknown> {
   return { ...flow, [joint]: true } as Flow<unknown>;
@@ -109,6 +115,7 @@ export interface Supply<Q> {
     readonly visible: (amount: Q) => boolean;
     readonly public: (amount: Q) => Q;
     readonly details?: (amount: Q) => unknown;
+    readonly prepare?: (input: unknown, work: JointWork) => void;
   };
 }
 export interface Contribution<W extends symbol> extends Path<W> {
@@ -161,6 +168,19 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
     path,
     [joint]: jointRoles,
     needs: [],
+    prepare: visible?.prepare
+      ? (
+          sample: Sample,
+          check: () => void,
+          interval: Interval,
+          work: JointWork,
+        ) => {
+          const input = project(...select(sample, check), interval);
+          check();
+          visible.prepare!(input, work);
+          check();
+        }
+      : undefined,
     send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
       const input = project(...select(sample, check), interval);
       check();

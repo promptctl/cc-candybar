@@ -102,7 +102,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     join(extension, "api.ts"),
     `export {
   whole, portion, accepted, acceleratedFlight, ballistic, flight, emitter,
-  interactingFlight, interact, separation, discFlights, discs, setDiscContact,
+  interactingFlight, interact, separation, cohesion, discFlights, discs, setDiscContact,
   createWorld, createTimedWorld, actionHost, installAction,
   displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
@@ -178,6 +178,34 @@ function jointCopy(make:typeof homeInteraction, link:typeof homeLink) {
 }
 jointCopy(homeInteraction,remoteLink);
 jointCopy(remoteInteraction,homeLink);
+import {cohesion as homeCohesion} from "@promptctl/candymotion";
+import {cohesion as remoteCohesion} from "./extension/api.js";
+function springCopy(make:typeof homeInteraction, link:typeof homeLink,
+  spring:typeof homeCohesion, install:typeof homeCohesion) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:125});
+  const mass={unit:"kg",value:1} as const;
+  const a=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const b=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const launch=(number:number,x:number)=>({number,at:{frame:"world",x,y:0},
+    velocity:{frame:"world",xPerSecond:0,yPerSecond:0}} as const);
+  result(w.set(a[0],{kind:"emit",grains:[launch(0,0)]}));
+  result(w.set(b[0],{kind:"emit",grains:[launch(1,1.5)]}));
+  const [connection]=result(w.edit(d=>[link(d,a,b,spring())] as const));
+  const step=w.time.advance(1);result(step);
+  const frameA=result(w.read(a[0]));
+  if(step.transfers.length!==1 || frameA.velocity(frameA.member(0)!)?.xPerSecond!==.25)
+    throw Error("cross-package spring link");
+  result(w.withdraw(connection));
+  const local=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const installed=result(install(w,local));
+  result(w.set(local[0],{kind:"emit",grains:[launch(0,0),launch(1,1.5)]}));
+  result(w.time.advance(1));
+  const frame=result(w.read(local[0]));
+  if(frame.velocity(frame.member(0)!)?.xPerSecond!==.25) throw Error("cross-package local spring");
+  result(installed.stop());result(w.dispose());
+}
+springCopy(homeInteraction,remoteLink,homeCohesion,remoteCohesion);
+springCopy(remoteInteraction,homeLink,remoteCohesion,homeCohesion);
 `,
   );
   writeFileSync(
@@ -523,6 +551,59 @@ for (const {refs,retained} of streams) {
   assert.ok(retained);
   assert.deepEqual(refs.map(ref=>ref.deref()),[undefined,undefined,undefined,undefined,undefined]);
 }
+
+// Retaining a flight reading must not retain the installation's later index.
+const {ballistic,cohesion,interact,interactingFlight,captureGrainAcceleration}=await import("@promptctl/candymotion");
+function flightRefs(stop) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:125});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const acceleration=x=>({frame:"world",x:{unit:"m/s²",value:x},y:{unit:"m/s²",value:0}});
+  const f=take(w.edit(d=>interactingFlight(d,Symbol(),ballistic(acceleration(0)),{mass:{unit:"kg",value:1}})));
+  const spring=take(cohesion(w,f));
+  take(w.set(f[0],{kind:"emit",grains:[0,1].map((number)=>({number,
+    at:{frame:"world",x:number*1.5,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}))}));
+  const start=take(w.read(f[0]));
+  const id=start.member(0);
+  take(w.edit(d=>d.submit(f[2],"drive",{id,value:acceleration(2)},captureGrainAcceleration)));
+  take(w.time.advance(1));
+  const middle=new WeakRef(take(w.read(f[0])));
+  take(w.time.advance(1));
+  if(stop)take(spring.stop());
+  take(w.dispose());
+  return {start,middle};
+}
+const flights=[flightRefs(false),flightRefs(true)];
+await new Promise(setImmediate);
+global.gc();
+for(const {start,middle} of flights) {
+  assert.ok(start.get(start.member(0)));
+  assert.equal(middle.deref(),undefined);
+}
+
+// Removing one link must release its peer reading while the other link lives.
+function withdrawnPeer() {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:100});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const law=ballistic({frame:"world",x:{unit:"m/s²",value:0},y:{unit:"m/s²",value:0}});
+  const make=()=>take(w.edit(d=>interactingFlight(d,Symbol(),law,{mass:{unit:"kg",value:1}})));
+  const a=make(),b=make(),c=make();
+  for(const [f,number] of [[a,0],[b,1],[c,2]])take(w.set(f[0],{kind:"emit",grains:[{
+    number,at:{frame:"world",x:number*.75,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  take(w.edit(d=>interact(d,a,b,cohesion())));
+  const bc=take(w.edit(d=>interact(d,b,c,cohesion())));
+  take(w.time.advance(1));
+  take(w.withdraw(bc));
+  const old=new WeakRef(take(w.read(c[0])));
+  take(w.set(c[0],{kind:"emit",grains:[{number:3,at:{frame:"world",x:100,y:0},
+    velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  return {w,old,c};
+}
+const peer=withdrawnPeer();
+await new Promise(setImmediate);
+global.gc();
+assert.equal(peer.old.deref(),undefined);
+assert.ok(peer.w.read(peer.c[0]).accepted);
+assert.ok(peer.w.dispose().accepted);
 `,
   });
   // The extension and the owning world have different JS constructors.

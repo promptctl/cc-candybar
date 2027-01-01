@@ -1,5 +1,10 @@
 import type { Local, Receiving, Reference } from "./access.js";
-import { joint, observe, type TransferEnd } from "./contribution.js";
+import {
+  joint,
+  observe,
+  type JointWork,
+  type TransferEnd,
+} from "./contribution.js";
 import { inUnit, type Point, type Quantity, type Step } from "./description.js";
 import type { TimedEdit } from "./edit.js";
 import type { Flight, Launch } from "./flight.js";
@@ -15,6 +20,11 @@ import type { Velocity } from "./placement.js";
 import type { GrainAcceleration } from "./grain-acceleration.js";
 import { spatial, type Spatial, type SpatialPoint } from "./spatial.js";
 import { unitBearing } from "./source.js";
+import {
+  springFrame,
+  springNetwork,
+  type SpringEnd,
+} from "./spring-network.js";
 import {
   springInteraction,
   springLoad,
@@ -359,9 +369,12 @@ function springBetween<A extends symbol, B extends symbol>(
         step: number;
         count: number;
         forces: Map<string, GrainImpulse>;
+        incidents: Map<GrainId, Set<string>>;
         ai: Spatial<GrainId<A>>;
         bi: Spatial<GrainId<B>>;
         tick: number;
+        fullAt?: number;
+        members: ReadonlySet<symbol>;
         from: ReadonlySet<GrainId>;
         to: ReadonlySet<GrainId>;
       }
@@ -378,8 +391,18 @@ function springBetween<A extends symbol, B extends symbol>(
     const number = frame[flightNumber]?.(id as GrainId<P>);
     return number === undefined ? undefined : index.get(number);
   }
-  return (a: Flight<A>, b: Flight<B>, step: Step, tick: number) => {
-    if (!coefficients.stiffness && !coefficients.damping) return [];
+  let current: (() => GrainImpulse[]) | undefined;
+  function prepare(
+    a: Flight<A>,
+    b: Flight<B>,
+    step: Step,
+    tick: number,
+    work: JointWork,
+  ) {
+    if (!coefficients.stiffness && !coefficients.damping) {
+      current = undefined;
+      return;
+    }
     const ai = readA(a),
       bi = readB(b);
     const da =
@@ -394,6 +417,9 @@ function springBetween<A extends symbol, B extends symbol>(
     const forces = incremental
       ? cache!.forces
       : new Map<string, GrainImpulse>();
+    const incidents = incremental
+      ? cache!.incidents
+      : new Map<GrainId, Set<string>>();
     const replacements = new Map<string, GrainImpulse>();
     function remember<P extends symbol>(
       frame: Flight<P>,
@@ -444,17 +470,70 @@ function springBetween<A extends symbol, B extends symbol>(
       ai.each((x) => bi.near(x.x, x.y, (y) => add(x, y)));
     }
     // Commit the memo only after the complete calculation succeeds.
-    for (const k of removed) forces.delete(k);
-    for (const [k, payment] of replacements) forces.set(k, payment);
-    const count = (incremental ? cache!.count - removed.size : 0) + added.size;
-    cache = { a, b, step: step.value, count, forces, ai, bi, tick, from, to };
-    if (!count) return [];
-    const payments: GrainImpulse[] = [];
-    for (const payment of forces.values()) {
-      payments.push(payment);
-      from.add(payment.from);
-      to.add(payment.to);
+    function forget(k: string) {
+      const payment = forces.get(k);
+      if (!payment) return;
+      for (const id of [payment.from, payment.to]) {
+        const keys = incidents.get(id)!;
+        keys.delete(k);
+        if (!keys.size) incidents.delete(id);
+      }
+      forces.delete(k);
     }
+    for (const k of removed) forget(k);
+    for (const [k, payment] of replacements) {
+      forget(k);
+      forces.set(k, payment);
+      for (const id of [payment.from, payment.to]) {
+        const keys = incidents.get(id) ?? new Set<string>();
+        keys.add(k);
+        incidents.set(id, keys);
+      }
+    }
+    const count = (incremental ? cache!.count - removed.size : 0) + added.size;
+    const previous = cache;
+    const first: SpringEnd = {
+      frame: a,
+      info: a[springFrame],
+      dirty: from,
+      selected: new Set(),
+      near(id, take) {
+        const x = point(a, ai, id);
+        if (x) bi.near(x.x, x.y, (y) => take(y.id));
+      },
+    };
+    const second: SpringEnd = {
+      frame: b,
+      info: b[springFrame],
+      dirty: to,
+      selected: new Set(),
+      near(id, take) {
+        const y = point(b, bi, id);
+        if (y) ai.near(y.x, y.y, (x) => take(x.id));
+      },
+    };
+    const network = springNetwork(work);
+    const changed = network.add({ first, second }, previous?.members);
+    // A refused interval may be retried after this cache was updated. Keep
+    // its full wake until the simulation clock actually advances.
+    const fullAt =
+      !incremental || changed || previous?.fullAt === tick ? tick : undefined;
+    if (fullAt === tick) network.requireFull();
+    cache = {
+      a,
+      b,
+      step: step.value,
+      count,
+      forces,
+      incidents,
+      ai,
+      bi,
+      tick,
+      fullAt,
+      members: work.members,
+      from,
+      to,
+    };
     function load(id: symbol, side: "from" | "to") {
       let count = 0;
       if (side === "from") {
@@ -466,21 +545,45 @@ function springBetween<A extends symbol, B extends symbol>(
       }
       return count;
     }
-    // This private zero delivery carries the route's incidence lookup. It is
-    // absent from public receipts and never changes a grain's velocity.
-    const first = ai.first()!,
-      second = bi.first()!;
-    payments.push({
-      from: first.id,
-      to: second.id,
-      frame: "world",
-      unit: "N s",
-      x: 0,
-      y: 0,
-      [springRoute]: { from, to, load, coefficients },
-    } as GrainImpulse);
-    return payments;
-  };
+    current = () => {
+      const payments: GrainImpulse[] = [];
+      if (network.full) {
+        for (const payment of forces.values()) {
+          payments.push(payment);
+          from.add(payment.from);
+          to.add(payment.to);
+        }
+      } else {
+        const keys = new Set<string>();
+        for (const end of [first, second])
+          for (const id of end.selected)
+            for (const k of incidents.get(id) ?? []) keys.add(k);
+        for (const k of keys) payments.push(forces.get(k)!);
+      }
+      // A private zero delivery carries incidence and the selected component.
+      // It is absent from public receipts and never changes velocity.
+      const x = ai.first(),
+        y = bi.first();
+      if (x && y)
+        payments.push({
+          from: x.id,
+          to: y.id,
+          frame: "world",
+          unit: "N s",
+          x: 0,
+          y: 0,
+          [springRoute]: {
+            scoped: network.full ? undefined : true,
+            from: network.full ? from : first.selected,
+            to: network.full ? to : second.selected,
+            load,
+            coefficients,
+          },
+        } as GrainImpulse);
+      return payments;
+    };
+  }
+  return { prepare, payments: () => current?.() ?? [] };
 }
 
 type Endpoint<T> = T | Local<T>;
@@ -527,7 +630,7 @@ export function interact<W extends symbol, A extends symbol, B extends symbol>(
     step: Step;
     tick: number;
   }) {
-    if (linkedSpring) return linkedSpring(a, b, step, tick);
+    if (linkedSpring) return linkedSpring.payments();
     return collectPairs(a, b, rule, step, (take) =>
       neighbors(b).between(a, rule.range, take),
     );
@@ -542,6 +645,17 @@ export function interact<W extends symbol, A extends symbol, B extends symbol>(
         visible: (amount: GrainImpulse) => !!(amount.x || amount.y),
         public: captureGrainImpulse,
         details: supplied ? springDetails : undefined,
+        prepare: linkedSpring
+          ? (input: unknown, work: JointWork) => {
+              const { a, b, step, tick } = input as {
+                a: Flight<A>;
+                b: Flight<B>;
+                step: Step;
+                tick: number;
+              };
+              linkedSpring.prepare(a, b, step, tick, work);
+            }
+          : undefined,
       },
     },
     between,

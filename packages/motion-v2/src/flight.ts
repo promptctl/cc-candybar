@@ -25,6 +25,8 @@ import {
   checkSpringLoads,
   springAffected,
   springFlow,
+  isSpringFlow,
+  scopedSpringFlow,
   impelledNames,
   impelledVelocities,
   type GrainImpulse,
@@ -48,6 +50,7 @@ import {
   type Cohesion,
   type CohesionOptions,
 } from "./cohesion.js";
+import { springFrame, type SpringFrame } from "./spring-network.js";
 import { exchange, type Exchange } from "./evolution.js";
 import {
   appliedAccelerations,
@@ -159,6 +162,7 @@ export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly [flightMass]?: (id: GrainId<P>) => Quantity<"kg"> | undefined;
   readonly [flightNumber]?: (id: GrainId<P>) => number | undefined;
   readonly [flightChanges]?: FlightChanges;
+  readonly [springFrame]?: SpringFrame;
   readonly [flightPairs]?: {
     readonly has: (id: symbol) => boolean;
     readonly exchanges: ReadonlyArray<Exchange<symbol, symbol>>;
@@ -189,12 +193,29 @@ interface CohesionState {
   readonly rule?: GrainInteraction;
   // Undefined requests the initial full neighborhood evaluation.
   readonly seeds?: ReadonlySet<GrainId>;
+  readonly activity?: ReadonlySet<GrainId>;
+  readonly linked?: boolean;
 }
 function velocity(speeds: PackedGrains, n: number, vx: number, vy: number) {
   if (!Number.isFinite(vx) || !Number.isFinite(vy))
     throw Error("invalid grain velocity");
   if (vx || vy) speeds.put(n, vx, vy);
   else if (speeds.get(n)) speeds.remove(n);
+}
+// A public reading must not keep an installation (and its later index) alive.
+function springReading<P extends symbol>(
+  rule: WeakRef<GrainInteraction> | undefined,
+  full: boolean,
+  activity?: ReadonlySet<GrainId>,
+): SpringFrame {
+  return {
+    full,
+    activity,
+    neighbors(frame, id) {
+      const installed = rule?.deref();
+      return installed ? localNeighbors(installed, frame as Flight<P>, id) : [];
+    },
+  };
 }
 function flying<P extends symbol>(
   positions: Population<P>,
@@ -208,6 +229,7 @@ function flying<P extends symbol>(
   contact?: ContactState,
   cohesion?: CohesionState,
   delta?: FlightChanges,
+  activity?: ReadonlySet<GrainId>,
 ) {
   const { members } = positions;
   const constantMass = typeof model.mass === "number" ? model.mass : undefined;
@@ -245,6 +267,14 @@ function flying<P extends symbol>(
     [flightContact]: contact,
     [flightPhysical]: physical,
     [flightChanges]: delta,
+    [springFrame]: springReading<P>(
+      cohesion?.rule ? new WeakRef(cohesion.rule) : undefined,
+      !!model.interaction ||
+        !!contact?.policy ||
+        model.law.accelerates ||
+        (!!cohesion?.rule && !cohesion.activity),
+      activity ?? cohesion?.activity,
+    ),
     [flightNumber]: (id: GrainId<P>) => {
       const member = members.get(id);
       return member === undefined ? undefined : grainNumber(member);
@@ -414,10 +444,18 @@ function amend<P extends symbol>(
       let cohesion = prior.cohesion;
       if (cohesion?.rule && cohesion.seeds) {
         const seeds = new Set(cohesion.seeds);
+        const activity = new Set(cohesion.activity);
         seeds.delete(change.id);
-        for (const id of localNeighbors(cohesion.rule, prior.frame, change.id))
+        activity.delete(change.id);
+        for (const id of localNeighbors(
+          cohesion.rule,
+          prior.frame,
+          change.id,
+        )) {
           seeds.add(id);
-        cohesion = Object.freeze({ ...cohesion, seeds });
+          activity.add(id);
+        }
+        cohesion = Object.freeze({ ...cohesion, seeds, activity });
       }
       return flying(
         positions,
@@ -531,7 +569,13 @@ function integrate<P extends symbol>(
     const spring = prior.cohesion?.rule;
     if (spring) {
       const priorSeeds = prior.cohesion?.seeds;
-      const seeds = priorSeeds && new Set(priorSeeds);
+      const scoped = !!incoming && scopedSpringFlow(incoming);
+      // A removed link can expose a previously balanced local force. A full
+      // delivery or the disappearance of the last link rechecks this flight.
+      const recheck =
+        !scoped && (prior.cohesion?.linked || incoming?.some(isSpringFlow));
+      const seeds =
+        recheck || !priorSeeds ? undefined : new Set(scoped ? [] : priorSeeds);
       if (seeds) {
         for (const id of springAffected(incoming ?? [])) seeds.add(id);
         for (const amount of interactions) {
@@ -806,6 +850,11 @@ function integrate<P extends symbol>(
           if (positions.members.get(neighbor)) seeds.add(neighbor);
       }
     }
+    for (const number of continuingNames ?? []) {
+      const id = positions.members.member(number);
+      if (id) seeds.add(id);
+    }
+    const activity = new Set(seeds);
     // Preserve a local resultant balanced by another route. Withdrawing that
     // route can make the local force visible without changing any positions.
     if (seconds && springPayments.length) {
@@ -818,15 +867,29 @@ function integrate<P extends symbol>(
         if (id && positions.members.get(id)) seeds.add(id);
       }
     }
-    for (const number of continuingNames ?? []) {
-      const id = positions.members.member(number);
-      if (id) seeds.add(id);
-    }
     nextCohesion = Object.freeze({
       ...nextCohesion,
       seeds: initial ? undefined : seeds,
+      activity: initial ? undefined : activity,
+      linked: seconds ? incoming?.some(isSpringFlow) : nextCohesion.linked,
     });
   }
+  // A drive or a one-shot payment can cancel a continuing spring without
+  // moving its recipient. Wake that life even when the physical reading is
+  // unchanged; the connected spring component will supply its other terms.
+  const springActivity = new Set(nextCohesion?.activity);
+  for (const number of [
+    ...(inputs.accelerated?.keys() ?? []),
+    ...(continuingNames ?? []),
+  ]) {
+    const id = positions.members.member(number);
+    if (id) springActivity.add(id);
+  }
+  for (const flow of incoming ?? [])
+    if (!isSpringFlow(flow))
+      springActivity.add(
+        flow.direction === "credit" ? flow.amount.to : flow.amount.from,
+      );
   if (
     !speeds &&
     positions === prior.positions &&
@@ -834,7 +897,9 @@ function integrate<P extends symbol>(
     !pairs.length &&
     !resolved &&
     (!seconds || !prior.pairs.length) &&
-    pending === prior.pending
+    pending === prior.pending &&
+    nextCohesion?.linked === prior.cohesion?.linked &&
+    !springActivity.size
   )
     return remaining === prior.lives ? prior : { ...prior, lives: remaining };
   const result = flying(
@@ -861,6 +926,7 @@ function integrate<P extends symbol>(
         ),
       ),
     },
+    springActivity,
   );
   if (nextContact?.policy)
     validateDiscs(

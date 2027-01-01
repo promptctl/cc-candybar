@@ -8,6 +8,7 @@ const {
   captureGrainAcceleration,
   cohesion,
   createTimedWorld,
+  discs,
   interact,
   interactingFlight,
 } = await import("@promptctl/candymotion");
@@ -31,9 +32,16 @@ const take = (outcome) => {
   if (!outcome.accepted) throw Error(outcome.cause);
   return outcome.result;
 };
-/** @template T @param {() => T} run @returns {[T, {indexVisits: number, candidates: number, evaluations: number, writes: number}]} */
+/** @template T @param {() => T} run @returns {[T, {indexVisits: number, candidates: number, evaluations: number, writes: number, cachedPairs: number, networkVisits: number}]} */
 function sample(run) {
-  const work = { indexVisits: 0, candidates: 0, evaluations: 0, writes: 0 };
+  const work = {
+    indexVisits: 0,
+    candidates: 0,
+    evaluations: 0,
+    writes: 0,
+    cachedPairs: 0,
+    networkVisits: 0,
+  };
   globalThis.__impactWork = work;
   try {
     return [run(), work];
@@ -101,6 +109,8 @@ test("actual spring solver work follows changed neighborhoods", (t) => {
         candidates: 0,
         evaluations: 0,
         writes: 0,
+        cachedPairs: 0,
+        networkVisits: 0,
       });
       const id = read(b).member(1);
       assert.ok(id);
@@ -224,4 +234,333 @@ test("retirement, admission and balanced neighborhoods avoid distant force work"
   t.diagnostic(
     `retire/admit/balanced 108→216: ${JSON.stringify(measurements)}`,
   );
+});
+
+// A balanced triangle needs all three edges when one vertex moves, even if
+// those edges belong to different installations or independently owned links.
+function triangles(n, layout, shortStep = false, switchContact = false) {
+  const world = createTimedWorld(
+    Symbol(),
+    q("simulation ms", shortStep ? 125 : 100),
+  );
+  const make = () =>
+    take(
+      world.edit((d) =>
+        interactingFlight(d, Symbol(), law, { mass: q("kg", 1) }),
+      ),
+    );
+  const a = make(),
+    b = make(),
+    c = layout === "three" ? make() : b;
+  const contact = switchContact
+    ? take(discs(world, a, { radius: q("m", 0.125), restitution: 1 }))
+    : undefined;
+  /** @type {[ReturnType<typeof make>, ReturnType<typeof make>, ReturnType<typeof make>]} */
+  const owners =
+    layout === "ab" ? [a, a, b] : layout === "ac" ? [a, b, a] : [a, b, c];
+  const options = {
+    pull: q("N/m", 2),
+    push: q("N/m", 4),
+    damping: q("N s/m", shortStep ? 1 : 2),
+  };
+  const local =
+    layout === "three" ? undefined : take(cohesion(world, a, options));
+  const links = [];
+  function link(first, second) {
+    links.push(
+      take(
+        world.edit((d) => [interact(d, first, second, cohesion(options))]),
+      )[0],
+    );
+  }
+  link(a, b);
+  if (layout === "three") {
+    link(b, c);
+    link(a, c);
+  }
+  for (const owner of new Set(owners)) {
+    const grains = Array.from({ length: n }, (_, i) =>
+      launch(i, (i % 3) * 0.75, Math.floor(i / 3) * 6),
+    ).filter((_, i) => owners[i % 3] === owner);
+    take(world.set(owner[0], { kind: "emit", grains }));
+  }
+  const read = (i) => {
+    const owner = owners[i % 3];
+    assert.ok(owner);
+    return take(world.read(owner[0]));
+  };
+  const id = (i) => {
+    const result = read(i).member(i);
+    assert.ok(result);
+    return result;
+  };
+  function motion(i, x, vx) {
+    const point = read(i).get(id(i)),
+      velocity = read(i).velocity(id(i));
+    assert.ok(point && velocity);
+    const actual = point.x,
+      speed = velocity.xPerSecond;
+    assert.ok(
+      Math.abs(actual - x) < 1e-10,
+      `${layout} position ${i}: ${actual} != ${x}`,
+    );
+    assert.ok(
+      Math.abs(speed - vx) < 1e-10,
+      `${layout} velocity ${i}: ${speed} != ${vx}`,
+    );
+  }
+  const count = (report) =>
+    report.transfers.filter((t) => t.source === "grain interaction").length;
+  const first = world.time.advance(1);
+  take(first);
+  assert.equal(count(first), n);
+  if (contact) {
+    take(contact.stop());
+    take(world.time.advance(1));
+  }
+  take(world.time.advance(360000));
+  return { world, owners, local, links, read, id, motion, count };
+}
+
+test("connected spring components wake across three owners and mixed installations", (t) => {
+  for (const layout of ["ab", "ac", "three"]) {
+    const measurements = [];
+    for (const n of [108, 216]) {
+      const s = triangles(n, layout);
+      const id = s.id(1);
+      take(
+        s.world.edit((d) =>
+          d.submit(
+            s.owners[1][2],
+            "drive",
+            { id, value: acceleration(4) },
+            captureGrainAcceleration,
+          ),
+        ),
+      );
+      const [drive, driveWork] = sample(() => s.world.time.advance(1));
+      take(drive);
+      s.motion(1, 0.77, 0.4);
+      const [guard] = take(
+        s.world.edit((d) => [
+          d.connect(
+            [
+              {
+                role: "grain",
+                accepts: (
+                  /** @type {import("@promptctl/candymotion").Flight} */ f,
+                ) => f.get(id)?.x === 0.77,
+              },
+            ],
+            { grain: s.owners[1][0] },
+          ),
+        ]),
+      );
+      assert.ok(guard);
+      const [refused, vetoWork] = sample(() =>
+        s.world.time.elapse(q("host ms", 113)),
+      );
+      assert.equal(refused.accepted, false);
+      assert.equal(s.count(refused), 0);
+      take(s.world.withdraw(guard));
+      const [retry, retryWork] = sample(() =>
+        s.world.time.elapse(q("host ms", 0)),
+      );
+      take(retry);
+      assert.equal(s.count(retry), 3);
+      s.motion(0, 0.0088, 0.088);
+      s.motion(1, 0.7924, 0.224);
+      s.motion(2, 1.5088, 0.088);
+      for (let i = 3; i < n; i++) s.motion(i, (i % 3) * 0.75, 0);
+      for (const work of [driveWork, vetoWork, retryWork]) {
+        assert.ok(
+          work.cachedPairs <= 3 && work.networkVisits <= 3,
+          JSON.stringify(work),
+        );
+        assert.ok(
+          work.indexVisits < 6000 && work.evaluations <= 6,
+          JSON.stringify(work),
+        );
+      }
+      measurements.push([driveWork, vetoWork, retryWork]);
+      take(s.world.dispose());
+    }
+    for (let i = 0; i < 3; i++) {
+      const first = measurements[0]?.[i],
+        second = measurements[1]?.[i];
+      assert.ok(first && second);
+      assert.ok(
+        second.indexVisits <= first.indexVisits * 1.2 + 100,
+        JSON.stringify(measurements),
+      );
+    }
+    t.diagnostic(`${layout} 108→216: ${JSON.stringify(measurements)}`);
+  }
+});
+
+test("spring topology changes during refusal wake untouched rows", () => {
+  for (const layout of ["ab", "ac", "three"]) {
+    const s = triangles(9, layout);
+    const id = s.id(1);
+    take(
+      s.world.edit((d) =>
+        d.submit(
+          s.owners[1][2],
+          "drive",
+          { id, value: acceleration(4) },
+          captureGrainAcceleration,
+        ),
+      ),
+    );
+    take(s.world.time.advance(1));
+    const [guard] = take(
+      s.world.edit((d) => [
+        d.connect(
+          [
+            {
+              role: "grain",
+              accepts: (
+                /** @type {import("@promptctl/candymotion").Flight} */ f,
+              ) => f.get(id)?.x === 0.77,
+            },
+          ],
+          {
+            grain: s.owners[1][0],
+          },
+        ),
+      ]),
+    );
+    assert.ok(guard);
+    assert.equal(s.world.time.elapse(q("host ms", 100)).accepted, false);
+    take(s.world.withdraw(guard));
+    const link = s.links[0];
+    assert.ok(link);
+    take(s.world.withdraw(link));
+    const retry = s.world.time.elapse(q("host ms", 0));
+    take(retry);
+    if (layout === "three") {
+      s.motion(3, 0.01, 0.1);
+      s.motion(4, 0.74, -0.1);
+      s.motion(5, 1.5, 0);
+    } else if (layout === "ab") {
+      s.motion(3, -0.01, -0.1);
+      s.motion(4, 0.76, 0.1);
+      s.motion(5, 1.5, 0);
+    } else {
+      s.motion(3, 0.01, 0.1);
+      s.motion(4, 0.75, 0);
+      s.motion(5, 1.49, -0.1);
+    }
+    take(s.world.dispose());
+  }
+});
+
+test("a third linked edge contributes when only the middle grain moves", () => {
+  for (const layout of ["ab", "ac", "three"]) {
+    const s = triangles(9, layout, true);
+    const id = s.id(1);
+    take(
+      s.world.edit((d) =>
+        d.submit(
+          s.owners[1][2],
+          "drive",
+          { id, value: acceleration(16) },
+          captureGrainAcceleration,
+        ),
+      ),
+    );
+    take(s.world.time.advance(1));
+    s.motion(1, 0.875, 2);
+    const [next, work] = sample(() => s.world.time.advance(1));
+    take(next);
+    assert.equal(s.count(next), 3);
+    assert.ok(
+      work.cachedPairs <= 3 && work.networkVisits === 3,
+      JSON.stringify(work),
+    );
+    s.motion(0, 0.0390625, 0.3125);
+    s.motion(1, 1.046875, 1.375);
+    s.motion(2, 1.5390625, 0.3125);
+    for (let i = 3; i < 9; i++) s.motion(i, (i % 3) * 0.75, 0);
+    take(s.world.dispose());
+  }
+});
+
+test("switching off disc contact restores sparse spring work", () => {
+  for (const layout of ["ab", "ac", "three"]) {
+    const s = triangles(12, layout, false, true);
+    const id = s.id(1);
+    take(
+      s.world.edit((d) =>
+        d.submit(
+          s.owners[1][2],
+          "drive",
+          { id, value: acceleration(4) },
+          captureGrainAcceleration,
+        ),
+      ),
+    );
+    const [drive, first] = sample(() => s.world.time.advance(1));
+    take(drive);
+    assert.equal(s.count(drive), 0);
+    const [next, second] = sample(() => s.world.time.advance(1));
+    take(next);
+    assert.equal(s.count(next), 3);
+    assert.ok(
+      first.cachedPairs <= 3 &&
+        second.cachedPairs <= 3 &&
+        second.networkVisits === 3,
+      JSON.stringify({ first, second }),
+    );
+    for (let i = 3; i < 12; i++) s.motion(i, (i % 3) * 0.75, 0);
+    take(s.world.dispose());
+  }
+});
+
+test("retirement and reuse during refusal preserve the other spring lives", () => {
+  for (const layout of ["ab", "ac", "three"]) {
+    const s = triangles(9, layout);
+    const driven = s.id(1);
+    take(
+      s.world.edit((d) =>
+        d.submit(
+          s.owners[1][2],
+          "drive",
+          { id: driven, value: acceleration(4) },
+          captureGrainAcceleration,
+        ),
+      ),
+    );
+    take(s.world.time.advance(1));
+    const [guard] = take(
+      s.world.edit((d) => [
+        d.connect(
+          [
+            {
+              role: "grain",
+              accepts: (
+                /** @type {import("@promptctl/candymotion").Flight} */ f,
+              ) => f.get(driven)?.x === 0.77,
+            },
+          ],
+          { grain: s.owners[1][0] },
+        ),
+      ]),
+    );
+    assert.ok(guard);
+    assert.equal(s.world.time.elapse(q("host ms", 100)).accepted, false);
+    take(s.world.withdraw(guard));
+    const retired = s.id(7),
+      owner = s.owners[1];
+    take(s.world.set(owner[0], { kind: "retire", id: retired }));
+    take(s.world.set(owner[0], { kind: "emit", grains: [launch(7, 10, 12)] }));
+    assert.notEqual(s.id(7), retired);
+    const retry = s.world.time.elapse(q("host ms", 0));
+    take(retry);
+    s.motion(6, 0.01, 0.1);
+    s.motion(7, 10, 0);
+    s.motion(8, 1.49, -0.1);
+    for (let i = 3; i < 6; i++) s.motion(i, (i % 3) * 0.75, 0);
+    take(s.world.dispose());
+  }
 });

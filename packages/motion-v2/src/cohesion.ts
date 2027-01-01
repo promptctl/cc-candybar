@@ -21,6 +21,7 @@ export interface SpringLoad {
   readonly damping: number;
 }
 export interface SpringRoute {
+  readonly scoped?: true;
   readonly from: ReadonlySet<symbol>;
   readonly to: ReadonlySet<symbol>;
   readonly load: (id: symbol, side: "from" | "to") => number;

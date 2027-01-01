@@ -37,9 +37,11 @@ export function captureGrainImpulse(value: GrainImpulse): GrainImpulse {
 // Only the supplied rule creates this internal notice. Participation travels
 // with the delivery, so ordinary public impulses are never inspected for it.
 export function springDetails(value: GrainImpulse) {
-  return (value as GrainImpulse & { readonly [springRoute]?: SpringRoute })[
-    springRoute
-  ];
+  return {
+    route: (value as GrainImpulse & { readonly [springRoute]?: SpringRoute })[
+      springRoute
+    ],
+  };
 }
 export function springFlow(
   direction: Flow<GrainImpulse>["direction"],
@@ -49,7 +51,7 @@ export function springFlow(
   return {
     direction,
     amount: captureGrainImpulse(amount),
-    ...(details && { [deliveryDetails]: details }),
+    [deliveryDetails]: details,
   };
 }
 
@@ -69,7 +71,14 @@ export function springAffected(payments: ReadonlyArray<Flow<GrainImpulse>>) {
 }
 
 function paymentDetails(flow: Flow<GrainImpulse>) {
-  return flow[deliveryDetails] as SpringRoute | undefined;
+  return (flow[deliveryDetails] as ReturnType<typeof springDetails> | undefined)
+    ?.route;
+}
+export function isSpringFlow(flow: Flow<GrainImpulse>) {
+  return flow[deliveryDetails] !== undefined;
+}
+export function scopedSpringFlow(flows: ReadonlyArray<Flow<GrainImpulse>>) {
+  return flows.some((flow) => paymentDetails(flow)?.scoped);
 }
 
 // The receiver sees every route addressed to each issued life, including
