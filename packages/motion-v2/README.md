@@ -982,7 +982,9 @@ Use `draft.contribute(body, supply, operation, roles, inputs, project, copy)`
 to send the operation's result to that same receiver during an interval.
 The supply names the source and decides what the amount means. Return
 `"once"` to send it this interval, `"repeat"` to send it and request the
-next interval, or `"wait"` to send nothing. A changed input wakes a waiting
+next interval, or `"wait"` to send nothing. Return `"finish"` to send the
+batch and withdraw the sender when the interval is accepted. A refused
+interval retains the sender and its input for retry. A changed input wakes a waiting
 sender. The receiver can keep evolving independently. In `example/forces.ts`
 two opposite loads turn the plate, a lamp switches off and a separate
 zero-valued measurement is delivered once.

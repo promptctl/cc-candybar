@@ -214,3 +214,43 @@ const step = { unit: "simulation ms", value: 100 } as const;
   );
   result(w.dispose());
 }
+
+// A spent burst releases its link; a veto keeps the same link cancellable.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const zero = { unit: "m/s²", value: 0 } as const;
+  const installed = result(
+    w.edit((d) =>
+      flight(d, Symbol(), ballistic({ frame: "world", x: zero, y: zero })),
+    ),
+  );
+  const spray = result(emitter(w, installed));
+  result(w.time.advance(1));
+  const size = () => {
+    const { members, work } = result(w.inspect());
+    return [members.length, work.length].join(",");
+  };
+  const baseline = size();
+  const still = { frame: "world", xPerSecond: 0, yPerSecond: 0 } as const;
+  const pending = result(spray.emit(at(2, 3), 3, still));
+  check(pending, "pending burst has a lifetime");
+  const guard = result(
+    w.connect(
+      [
+        {
+          role: "flight",
+          accepts: (frame: Flight) => !frame.member(0),
+        },
+      ] as const,
+      { flight: installed[0] },
+    ),
+  );
+  check(!w.time.elapse({ unit: "host ms", value: 100 }).accepted, "refuse the burst");
+  result(w.withdraw(guard));
+  result(w.time.elapse({ unit: "host ms", value: 0 }));
+  check(size() === baseline, "a spent burst must release its link and work");
+  check(w.time.wake === undefined, "a stationary flight must sleep");
+  check(!w.withdraw(pending).accepted, "a spent lifetime has ended");
+  result(w.withdraw(installed[1])); // No spent burst may retain the receiver.
+  result(w.dispose());
+}

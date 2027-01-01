@@ -115,7 +115,7 @@ function bindEmitter<W extends symbol, P extends symbol>(
         return [
           d.contribute(
             bursts,
-            { source: "Grain burst", decide: () => "once" },
+            { source: "Grain burst", decide: () => "finish" },
             (value: GrainBurst) => value,
             ["flight"],
             { flight: accepted(state, () => true) },
