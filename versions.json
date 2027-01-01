@@ -2,82 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1b2137919490fe1d6377e333396c5ecb832175b5",
-      "timestamp": "2027-01-01T02:58:35.415Z",
-      "commits": [
-        {
-          "sha": "1b2137919490fe1d6377e333396c5ecb832175b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T19:55:12-07:00",
-          "message": "fix(colors): resolve semantic text from placement palettes\n\nResolve semantic text against its placement palette through fitting, dissolves, and pinned panels."
-        }
-      ]
-    },
-    {
-      "version": "pr-1457",
-      "ref": "refs/pull/1457/merge",
-      "sha": "7db309e1322c52f98b8bacbfd0d7829758ebd579",
-      "timestamp": "2027-01-01T02:53:45.306Z",
-      "commits": [
-        {
-          "sha": "7db309e1322c52f98b8bacbfd0d7829758ebd579",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T19:49:00-07:00",
-          "message": "Merge 20e17a76692573400ccbf41cd9a60d5bcd8cd74d into 10975f5316750ad532e909b62575a728388d6c16\n"
-        },
-        {
-          "sha": "20e17a76692573400ccbf41cd9a60d5bcd8cd74d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:39:26-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-two-grips\n"
-        },
-        {
-          "sha": "795f39468a6ea771e108782ff606985911b2f842",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:39:01-07:00",
-          "message": "refactor(motion-v2): harden correspondence boundaries and share gesture scene\n"
-        },
-        {
-          "sha": "3e1383e05700bf496cab44aca2dfad80f4402961",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:33:19-07:00",
-          "message": "refactor(motion-v2): unify surface correspondence selection in geometry\n"
-        },
-        {
-          "sha": "0ff677d5f76178310fd2513f48bc879ea3b30e27",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T06:29:18-07:00",
-          "message": "fix(motion-v2): keep material grips bound across turns, refits and shared seams\n"
-        },
-        {
-          "sha": "beaff5488b1a456cbdef57cbbd03f8d1b9aef1ff",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-31T05:50:49-07:00",
-          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1455",
       "ref": "refs/pull/1455/merge",
-      "sha": "0475769feb09bfa5cd85947c9e58fd12f30b2952",
-      "timestamp": "2027-01-01T02:47:47.267Z",
+      "sha": "926bacebbd0a335b23474fea839c148ae042f1e9",
+      "timestamp": "2027-01-01T03:00:30.361Z",
       "commits": [
         {
-          "sha": "0475769feb09bfa5cd85947c9e58fd12f30b2952",
+          "sha": "926bacebbd0a335b23474fea839c148ae042f1e9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T02:42:35Z",
-          "message": "Merge 9a3f4c3ad6918469982c1fb44232896e8fea36bc into 10975f5316750ad532e909b62575a728388d6c16\n"
+          "timestamp": "2027-01-01T02:57:26Z",
+          "message": "Merge d417b219792b5bbdc5cef39275086407e89215f8 into 1b2137919490fe1d6377e333396c5ecb832175b5\n"
+        },
+        {
+          "sha": "d417b219792b5bbdc5cef39275086407e89215f8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T19:54:57-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         },
         {
           "sha": "9a3f4c3ad6918469982c1fb44232896e8fea36bc",
@@ -288,6 +230,71 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T01:26:07-07:00",
           "message": "docs(motion): exercise the Impact Lab design against an installed V2 build\n\nPreserve the indexed 81wd proposal and give each of its 13 children a runnable design trial. Keep the proposed author calls separate from the public operations available on the pinned baseline.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1b2137919490fe1d6377e333396c5ecb832175b5",
+      "timestamp": "2027-01-01T02:58:35.415Z",
+      "commits": [
+        {
+          "sha": "1b2137919490fe1d6377e333396c5ecb832175b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T19:55:12-07:00",
+          "message": "fix(colors): resolve semantic text from placement palettes\n\nResolve semantic text against its placement palette through fitting, dissolves, and pinned panels."
+        }
+      ]
+    },
+    {
+      "version": "pr-1457",
+      "ref": "refs/pull/1457/merge",
+      "sha": "7db309e1322c52f98b8bacbfd0d7829758ebd579",
+      "timestamp": "2027-01-01T02:53:45.306Z",
+      "commits": [
+        {
+          "sha": "7db309e1322c52f98b8bacbfd0d7829758ebd579",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T19:49:00-07:00",
+          "message": "Merge 20e17a76692573400ccbf41cd9a60d5bcd8cd74d into 10975f5316750ad532e909b62575a728388d6c16\n"
+        },
+        {
+          "sha": "20e17a76692573400ccbf41cd9a60d5bcd8cd74d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:39:26-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/signal-two-grips\n"
+        },
+        {
+          "sha": "795f39468a6ea771e108782ff606985911b2f842",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:39:01-07:00",
+          "message": "refactor(motion-v2): harden correspondence boundaries and share gesture scene\n"
+        },
+        {
+          "sha": "3e1383e05700bf496cab44aca2dfad80f4402961",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:33:19-07:00",
+          "message": "refactor(motion-v2): unify surface correspondence selection in geometry\n"
+        },
+        {
+          "sha": "0ff677d5f76178310fd2513f48bc879ea3b30e27",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T06:29:18-07:00",
+          "message": "fix(motion-v2): keep material grips bound across turns, refits and shared seams\n"
+        },
+        {
+          "sha": "beaff5488b1a456cbdef57cbbd03f8d1b9aef1ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-31T05:50:49-07:00",
+          "message": "build(motion-v2): allow parallel Signal Foundry delivery lanes\n"
         }
       ]
     },
