@@ -360,6 +360,37 @@ assert.deepEqual(run("command", undefined, true, 1), changedPin);
   result(s.world.dispose());
 }
 
+// Capturing an authored rating can edit the assembly. The outer installation
+// must not bind a response to a plate retired by that nested edit.
+for (const replace of [false, true]) {
+  const s = scene(false);
+  let membersAfterEdit = 0;
+  let reads = 0;
+  const attempted = breakOnImpact(s.world, s.state, s.port, s.id, region, {
+    unit: "N s",
+    get value() {
+      reads++;
+      result(
+        s.world.set(
+          s.state,
+          replace
+            ? { kind: "replace", id: s.id, body: bodies[0]! }
+            : { kind: "remove", id: s.id },
+        ),
+      );
+      membersAfterEdit = result(s.world.inspect()).members.length;
+      return rating.value;
+    },
+  });
+  assert.equal(reads, 1);
+  assert.equal(attempted.accepted, false);
+  assert.equal(result(s.world.inspect()).members.length, membersAfterEdit);
+  assert.equal(s.read().get(s.id), undefined);
+  if (replace) assert.notEqual(s.read().member(panel), s.id);
+  result(s.world.time.elapse(elapsed(23)));
+  result(s.world.dispose());
+}
+
 // Withdrawing the response also retires its private pending plan, including
 // after a hit has been accepted but before the break is due.
 {

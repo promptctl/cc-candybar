@@ -4,7 +4,7 @@ import {
   type Reading,
   type Receiving,
 } from "./access.js";
-import type { TimedEdit } from "./declaration.js";
+import { useReading, type TimedEdit } from "./declaration.js";
 import { inUnit, type Quantity } from "./description.js";
 import { skipContribution } from "./contribution.js";
 import { captureLayout, type FractureLayout } from "./division.js";
@@ -46,6 +46,9 @@ export function breakOnImpact<W extends symbol, S extends symbol>(
   const inspection = world.inspect();
   if (!inspection.accepted) return inspection;
   const installed = world.edit((draft) => {
+    // [LAW:single-enforcer] Capture may run authored getters that edit the
+    // assembly. Require the frame used for admission through publication.
+    draft[useReading](state);
     // [LAW:single-enforcer] The receiver must publish the frame containing
     // this live plate. A different inbox cannot execute its separation.
     const owner = receivingOwner(port);
