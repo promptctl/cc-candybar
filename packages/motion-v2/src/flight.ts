@@ -170,7 +170,7 @@ export function captureLaunch(grain: Launch): Launch {
 export interface Flight<P extends symbol = symbol> extends Grains<P> {
   readonly velocity: (id: GrainId<P>) => Velocity | undefined;
   /** Last accepted wind measurement and force at the start of an interval. */
-  readonly wind: (id: GrainId<P>) => WindLoad | undefined;
+  readonly wind?: (id: GrainId<P>) => WindLoad | undefined;
   readonly needsFlight: boolean;
   readonly [stockReading]?: GrainStock<P>;
   readonly [flightDeadline]?: number;

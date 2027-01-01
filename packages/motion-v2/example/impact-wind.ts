@@ -82,8 +82,8 @@ const initial = world.time.advance(1);
 take(initial);
 const bed = take(world.read(ports[0]));
 console.log("Opposing fans", {
-  movingForce: bed.wind(moving)?.force.x.value, // -2 N
-  restingForce: bed.wind(resting)?.force.x.value, // 0 N
+  movingForce: bed.wind?.(moving)?.force.x.value, // -2 N
+  restingForce: bed.wind?.(resting)?.force.x.value, // 0 N
   movingVelocity: bed.velocity(moving)?.xPerSecond, // 1.9 m/s
   loads: initial.transfers.length,
 });
@@ -108,7 +108,7 @@ take(
 take(world.time.advance(1));
 const moved = take(world.read(ports[0]));
 console.log("Nozzle moved", {
-  restingForce: moved.wind(resting)?.force.x.value, // +4 N
+  restingForce: moved.wind?.(resting)?.force.x.value, // +4 N
   restingVelocity: moved.velocity(resting)?.xPerSecond, // 0.2 m/s
 });
 take(world.dispose());
