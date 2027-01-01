@@ -1676,7 +1676,7 @@ export function drawDsl(
   // `drawClock.heard()` so clock reads inside the panel bound `templateUntil`,
   // `nextChange`, and `standIn`'s own deadline + pending set.
   const evaluatedPanel = (():
-    | Omit<EvaluatedPanel, "headerRows" | "headerNextChange" | "palette">
+    | Omit<EvaluatedPanel, "headerRows" | "headerNextChange">
     | undefined => {
     const segName = selection.viewingPanel?.segment;
     if (
@@ -1687,9 +1687,10 @@ export function drawDsl(
       return undefined;
     const seg = compiled.segments[segName]!;
     const settings = compiled.panelSettings(segName);
+    const panelPalette = parts.paletteForPlacement(settings);
     const panelScope = placementScope(parts.scope, settings, settings);
-    const surface = palette.get("surface");
-    const defaultFg = textOn(palette, surface, drawnDepth);
+    const surface = panelPalette.get("surface");
+    const defaultFg = textOn(panelPalette, surface, drawnDepth);
     const defaultStyle = new Style({
       bgcolor: surface.hex,
       color: defaultFg.hex,
@@ -1720,10 +1721,10 @@ export function drawDsl(
           return undefined;
         }
       }
-      const dealt = decorationFor(palette, barRoot(decor), drawnDepth);
+      const dealt = decorationFor(panelPalette, barRoot(decor), drawnDepth);
       const place = {
         placement: { id: segName, preset, segment: segName },
-        palette,
+        palette: panelPalette,
         disclosure: dealt.disclosure,
         tint: surface,
         text: defaultFg,
@@ -1782,6 +1783,7 @@ export function drawDsl(
       segment: value.segment,
       content: value.content,
       style: value.style,
+      palette: panelPalette,
       copyText: value.copyText,
       nextChange: frameDeadline(reads.instant ?? reads.validUntil),
       pending: [...panelPending].sort(),
@@ -1950,7 +1952,6 @@ export function drawDsl(
       ? undefined
       : {
           ...evaluatedPanel,
-          palette,
           headerRows: panelHeader.rows,
           headerNextChange: panelHeader.nextChange,
         };

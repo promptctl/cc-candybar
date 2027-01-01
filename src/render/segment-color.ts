@@ -38,11 +38,22 @@ import {
 import { resolvedStyle } from "./rich-theme.js";
 
 const ERROR_RED = Symbol("error red text");
+const ERROR_RED_INTENT = { [ERROR_RED]: true };
 
 export function isErrorRed(style: Style): boolean {
   return (
     style.meta !== undefined && Reflect.get(style.meta, ERROR_RED) === true
   );
+}
+
+// A departing cell loses links and transient metadata while retaining the
+// color intent needed to paint it through its dissolve.
+export function heldColorStyle(style: Style): Style {
+  return new Style({
+    ...style,
+    link: undefined,
+    meta: isErrorRed(style) ? ERROR_RED_INTENT : undefined,
+  });
 }
 
 // [LAW:one-source-of-truth] Text carries the intent, and its placement supplies
@@ -152,7 +163,7 @@ export function segmentColorFuncs(ref: ActiveSegmentRef): FuncMap {
         style: resolvedStyle(text.style).add(
           new Style({
             color: errorRed(palette, ground, ref.drawnAt()).hex,
-            meta: { [ERROR_RED]: true },
+            meta: ERROR_RED_INTENT,
           }),
         ),
       });

@@ -236,6 +236,7 @@ describe("general-purpose textPanel `view` actions", () => {
     const cfg = parseAndValidate(
       "<panel-settings-clock>",
       `{
+        globals: { palette: "gruvbox" },
         actions: {
           openInfo: { view: "infoPanel" },
           openSecond: { view: "secondPanel" },
@@ -245,6 +246,8 @@ describe("general-purpose textPanel `view` actions", () => {
           sibling: { template: 'SiblingOnly' },
           hiddenTrigger: { when: 'false', template: '{{ action "openInfo" "Hidden" }}' },
           infoPanel: {
+            palette: "nord",
+            bg: "surface",
             settings: {
               heading: { label: "Heading", domain: ["Status", "Detail"], default: "Status" },
             },
@@ -331,6 +334,12 @@ describe("general-purpose textPanel `view` actions", () => {
     );
     expect(drawn.warnings).toEqual([]);
     expect(drawn.panel).toBeDefined();
+    expect(drawn.panel!.palette.get("surface").hex).toBe(
+      getThemePalette("nord")!.get("surface").hex,
+    );
+    expect(drawn.panel!.style.bgcolor?.getTruecolor(undefined, false).hex).toBe(
+      getThemePalette("nord")!.get("surface").hex,
+    );
     expect(drawn.panel!.copyText).toBe("Status 12:00:00 Next");
     const triggerHeader = drawn.panel!.headerRows
       .map((r) => plainOf(r.runs))

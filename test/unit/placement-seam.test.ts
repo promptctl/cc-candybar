@@ -25,7 +25,7 @@ import {
   drawStripCells,
   type BuildLineOptions,
 } from "../../src/render/strip";
-import type { LaidCell } from "../../src/template-engine/layout";
+import { heldCell, type LaidCell } from "../../src/template-engine/layout";
 import { DOOR_CLOSE_GLYPH } from "../../src/config/glyph-library";
 import {
   createActiveSegmentRef,
@@ -242,6 +242,25 @@ describe("semantic text uses its placement's palette", () => {
       runs.filter((run) => run.text === DOOR_CLOSE_GLYPH).map((run) => run.fg),
     ).toEqual(["#ffc1c1", "#ffa1a1"]);
   });
+
+  test.each([false, true])(
+    "a dissolving placement retains color intent and removes links, in spans %s",
+    (inSpan) => {
+      const marked = withRed("ffc1c1");
+      const cell = inSpan
+        ? {
+            ...marked,
+            text: RichText.fromFragments([new RichText(" "), marked.text]),
+          }
+        : marked;
+      const held = heldCell(cell);
+      const glyph = draw(fittedRow([held], opts), [held], motion).find(
+        (run) => run.text === DOOR_CLOSE_GLYPH,
+      );
+      expect(glyph?.fg).toBe("#ffc1c1");
+      expect(glyph?.link).toBeUndefined();
+    },
+  );
 
   test("semantic text cannot be painted without its placement", () => {
     const marked = withRed("ffa1a1");
