@@ -1,3 +1,15 @@
+## [1.457.0](https://github.com/promptctl/cc-candybar/compare/v1.456.2...v1.457.0) (2027-01-01)
+
+### Features
+
+* **motion:** add shaped and mounted sprays ([#1468](https://github.com/promptctl/cc-candybar/issues/1468)) ([8249cf9](https://github.com/promptctl/cc-candybar/commit/8249cf94b23d72ca893bec7b45e23a26eb67ebae))
+* **qwen:** port mini-swe-agent to an editable browser workspace ([#1469](https://github.com/promptctl/cc-candybar/issues/1469)) ([aad44c2](https://github.com/promptctl/cc-candybar/commit/aad44c2df65f0263ca8176277078d2e2ee358e46))
+
+### Bug Fixes
+
+* **panel:** keep live refit hits with their painted frame ([#1471](https://github.com/promptctl/cc-candybar/issues/1471)) ([dc3197c](https://github.com/promptctl/cc-candybar/commit/dc3197c20c8e158d7c0fdfed3ef438709197e848))
+* **shatter:** present live WebKit animations at display cadence ([#1470](https://github.com/promptctl/cc-candybar/issues/1470)) ([172b1f8](https://github.com/promptctl/cc-candybar/commit/172b1f89b7e53d6e382041396de675562e1342d7))
+
 ## [1.456.2](https://github.com/promptctl/cc-candybar/compare/v1.456.1...v1.456.2) (2027-01-01)
 
 ### Bug Fixes
