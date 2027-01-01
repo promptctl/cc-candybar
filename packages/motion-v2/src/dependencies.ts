@@ -290,7 +290,23 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             for (const [ref, values] of prior.overridden)
               overridden.set(ref, values);
           } else
-            for (const step of added) schedule(step, { kind: "installed" });
+            for (const step of added) {
+              const { rule } = step;
+              if (
+                "initialNeeds" in rule &&
+                rule.initialNeeds !== undefined &&
+                "needs" in rule
+              ) {
+                const initial = prepareNeeds(
+                  rule,
+                  rule.needs,
+                  step.owner,
+                  future,
+                );
+                initial.publish();
+                if (initial.immediate) schedule(step, initial.immediate);
+              } else schedule(step, { kind: "installed" });
+            }
           for (const reading of overridden.keys())
             if (!plan.writers.has(reading)) overridden.delete(reading);
         },

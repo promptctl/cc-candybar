@@ -18,7 +18,13 @@ import {
 } from "./continuation.js";
 import type { Additions } from "./declaration.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
-import { queued, schedule, type Timing, type Request } from "./schedule.js";
+import {
+  activation,
+  queued,
+  schedule,
+  type Timing,
+  type Request,
+} from "./schedule.js";
 import { clock, type ClockState } from "./clock.js";
 import { captureQuantity, type Step, type Interval } from "./description.js";
 import {
@@ -428,7 +434,7 @@ function open<W extends symbol, Timed extends boolean = false>(
           );
         observers.dispose();
         graph.dispose();
-        members.dispose();
+        members.dispose(at);
         return undefined;
       }),
     );
@@ -474,8 +480,9 @@ function open<W extends symbol, Timed extends boolean = false>(
         for (;;) {
           const request = timed && timing?.pending.next;
           const tick = request && timing?.tick().value;
-          if (request && timed && timing && tick === request.tick) {
-            if (request.kind === "wake") {
+          if (request && timed && timing && tick === activation(request)) {
+            if (request.kind === "end wake" && !remaining) break;
+            if (request.kind === "wake" || request.kind === "end wake") {
               graph.wake(request);
               continue;
             }
@@ -495,7 +502,7 @@ function open<W extends symbol, Timed extends boolean = false>(
           if (!graph.pending(timed ? "interval" : "direct")) {
             const count =
               request && tick !== undefined
-                ? Math.min(remaining, request.tick - tick)
+                ? Math.min(remaining, activation(request) - tick)
                 : remaining;
             progress(count);
             remaining -= count;

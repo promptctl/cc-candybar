@@ -52,7 +52,13 @@ export {
   type Flight,
   type Launch,
 } from "./flight.js";
-export { emitter, type Emitter, type FlightPopulation } from "./emitter.js";
+export {
+  emitter,
+  type Emitter,
+  type StreamingEmitter,
+  type FlightPopulation,
+} from "./emitter.js";
+export type { GrainStream } from "./stream.js";
 export { captureStockBirth, type StockBirth } from "./grain-stock.js";
 export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
 export {
