@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "dec307cd5bebe069816e3a27e9ebb4d7e7f87a69",
-      "timestamp": "2027-01-01T11:24:11.929Z",
-      "commits": [
-        {
-          "sha": "dec307cd5bebe069816e3a27e9ebb4d7e7f87a69",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-01T11:19:57Z",
-          "message": "chore(release): set `package.json` to 1.454.0\n\n## [1.454.0](https://github.com/promptctl/cc-candybar/compare/v1.453.0...v1.454.0) (2027-01-01)\n\n### Features\n\n* **motion:** emit bursts into live flights ([#1462](https://github.com/promptctl/cc-candybar/issues/1462)) ([3d26788](https://github.com/promptctl/cc-candybar/commit/3d267880e8c3b2d21c4b96947d2a73ee98464935))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1461",
       "ref": "refs/pull/1461/merge",
-      "sha": "f52fee2420dab79745bd122e686a3c38b8425771",
-      "timestamp": "2027-01-01T11:23:51.031Z",
+      "sha": "432d675fe5e2b6188f3a1e1585ac580c4a4a6bf6",
+      "timestamp": "2027-01-01T11:28:27.363Z",
       "commits": [
         {
-          "sha": "f52fee2420dab79745bd122e686a3c38b8425771",
+          "sha": "432d675fe5e2b6188f3a1e1585ac580c4a4a6bf6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T11:14:48Z",
-          "message": "Merge 4d481c3a3c9d28d4840e5f1902ef75a4604c2666 into 3d267880e8c3b2d21c4b96947d2a73ee98464935\n"
+          "timestamp": "2027-01-01T11:21:53Z",
+          "message": "Merge 27c89059da6cd2f38f70a370e2deda508a584018 into dec307cd5bebe069816e3a27e9ebb4d7e7f87a69\n"
+        },
+        {
+          "sha": "27c89059da6cd2f38f70a370e2deda508a584018",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T04:20:50-07:00",
+          "message": "fix(motion-v2): interpolate displayed Foundry poses and hit surfaces\n"
         },
         {
           "sha": "4d481c3a3c9d28d4840e5f1902ef75a4604c2666",
@@ -119,6 +111,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-31T21:37:24-07:00",
           "message": "fix(motion-v2): retain live command status for recycled pointer picks\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "dec307cd5bebe069816e3a27e9ebb4d7e7f87a69",
+      "timestamp": "2027-01-01T11:24:11.929Z",
+      "commits": [
+        {
+          "sha": "dec307cd5bebe069816e3a27e9ebb4d7e7f87a69",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-01T11:19:57Z",
+          "message": "chore(release): set `package.json` to 1.454.0\n\n## [1.454.0](https://github.com/promptctl/cc-candybar/compare/v1.453.0...v1.454.0) (2027-01-01)\n\n### Features\n\n* **motion:** emit bursts into live flights ([#1462](https://github.com/promptctl/cc-candybar/issues/1462)) ([3d26788](https://github.com/promptctl/cc-candybar/commit/3d267880e8c3b2d21c4b96947d2a73ee98464935))\n"
         }
       ]
     },
