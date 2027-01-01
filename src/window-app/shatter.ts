@@ -87,7 +87,7 @@ export function shatterDisplay(
       if (!motion || !art.surface) return false;
       const frame = motion.sample(elapsed);
       if (frame.idle && !effect.layout) return false;
-      display.paint(frame, before, art.surface);
+      display.paint(art.viewport, frame, before, art.surface);
       // Preview controls occupy real rows and remain interactive.
       art.active.forEach((active, row) => {
         if (!active) display.clearRow(row, art.line / art.viewport.height);
@@ -182,7 +182,6 @@ export function shatterDisplay(
             scale,
             top: art.origin.bottom - height / scale,
           };
-          display.resize(art.viewport);
           if (state.kind === "prepared") draw(0);
           return true;
         }
@@ -212,7 +211,6 @@ export function shatterDisplay(
                 );
           if (!motion) return false;
         }
-        display.resize(next.viewport);
         art = next;
         if (state.kind === "prepared") {
           bar.append(overlay);

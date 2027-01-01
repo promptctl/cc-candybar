@@ -1,7 +1,7 @@
 import { panelPhase } from "../../src/window-app/panel-phase";
 import { panelRefresh } from "../../src/window-app/panel-refresh";
 
-function panel(beforeFrame?: (draw: () => void) => () => void) {
+function panel(beforeFrame?: (draw: () => boolean, discard: () => void) => () => void) {
   const state = {
     now: 0,
     hold: Infinity,
@@ -66,6 +66,54 @@ test("a live update keeps its old targets until the frame that presents its repl
   draw();
   expect(state.displayed.at).toBe(previous.at + 1);
   await pending;
+});
+
+test("an invalidated queued view lets the display turn fit the retained view", async () => {
+  const first = Promise.withResolvers<() => boolean>();
+  const second = Promise.withResolvers<() => boolean>();
+  const waiting = [first, second];
+  const { state, refresh, reveal } = panel(draw => {
+    waiting.shift()!.resolve(draw);
+    return () => {};
+  });
+  await reveal();
+  refresh.owe();
+  const pending = refresh.current();
+  const stale = await first.promise;
+
+  refresh.owe();
+  expect(stale()).toBe(false);
+  expect(state.displayed.at).toBe(0);
+  expect(state.releases).toEqual([1]);
+
+  const current = await second.promise;
+  expect(current()).toBe(true);
+  await pending;
+  expect(state.displayed.at).toBe(2);
+});
+
+test("replacing a fit can discard its queued view while the panel remains live", async () => {
+  const discard = Promise.withResolvers<() => void>();
+  const draw = Promise.withResolvers<() => boolean>();
+  let first = true;
+  const { state, refresh, reveal } = panel((paint, release) => {
+    if (first) discard.resolve(release);
+    else draw.resolve(paint);
+    first = false;
+    return () => {};
+  });
+  await reveal();
+  refresh.owe();
+  const pending = refresh.current();
+  const release = await discard.promise;
+  release();
+
+  const paint = await draw.promise;
+  expect(state.releases).toEqual([1]);
+  expect(state.displayed.at).toBe(0);
+  expect(paint()).toBe(true);
+  await pending;
+  expect(state.displayed.at).toBe(1);
 });
 
 test("hiding a panel retires its waiting view without requiring another drawing frame", async () => {

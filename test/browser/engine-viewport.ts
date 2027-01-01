@@ -1500,10 +1500,41 @@ async function measure(): Promise<string> {
   if (assembly()) throw Error("A repeated startup offer replayed the animation");
   delayed.dispose();
 
+  // A scheduler can fail before returning its cancellation function. The
+  // host still needs its metrics update to settle after that paint fault.
+  startupSeed = undefined;
+  rows = [line("Frame failure", "first")];
+  const faulted = page.attach(child, source, tell, () => ++sequence, 0);
+  await faulted.ready();
+  await faulted.update(ready);
+  await nextFrame();
+  const ordinaryWarnings = warnings.slice();
+  const previousNotices = told.length;
+  let refused = false;
+  child.requestAnimationFrame = () => {
+    refused = true;
+    throw Error("Forced panel frame refusal");
+  };
+  try {
+    await faulted.update({
+      ...source,
+      kind: "panelMetrics",
+      metrics: { height: CELL + 1, width: CELL_WIDTH },
+    });
+  } finally {
+    child.requestAnimationFrame = requestFrame;
+    faulted.dispose();
+  }
+  if (
+    !refused ||
+    !told.slice(previousNotices).some((notice) => notice.kind === "panelLost")
+  )
+    throw Error("A refused resize frame did not settle with a panel fault");
+
   child.cancelAnimationFrame(turn);
   return JSON.stringify({
     initial,
-    warnings,
+    warnings: ordinaryWarnings,
     hovered,
     scroll,
     resize,
