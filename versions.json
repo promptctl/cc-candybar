@@ -4,15 +4,22 @@
     {
       "version": "pr-1471",
       "ref": "refs/pull/1471/merge",
-      "sha": "20366aa2057ecdeb139398736a7423e4d235e43f",
-      "timestamp": "2027-01-01T15:40:23.881Z",
+      "sha": "c62ff1a6e82b6b41ef25f34c4db12f1a7d4d16fd",
+      "timestamp": "2027-01-01T15:49:14.983Z",
       "commits": [
         {
-          "sha": "20366aa2057ecdeb139398736a7423e4d235e43f",
+          "sha": "c62ff1a6e82b6b41ef25f34c4db12f1a7d4d16fd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T15:36:06Z",
-          "message": "Merge 92504087d0498a9661d15f8491f389e08780c2d1 into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+          "timestamp": "2027-01-01T15:45:07Z",
+          "message": "Merge d4a158dc491738dc9303ddb2afe2bbee08683cfe into 8249cf94b23d72ca893bec7b45e23a26eb67ebae\n"
+        },
+        {
+          "sha": "d4a158dc491738dc9303ddb2afe2bbee08683cfe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T08:44:54-07:00",
+          "message": "fix(shatter): resize the overlay only when painting\n"
         },
         {
           "sha": "92504087d0498a9661d15f8491f389e08780c2d1",
