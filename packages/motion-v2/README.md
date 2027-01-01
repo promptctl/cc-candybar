@@ -771,6 +771,11 @@ Zero returns `undefined` and adds no work. Counts must be nonnegative whole
 safe integers. The default launches form a 60° fan about world +Y at 2 m/s;
 the new flight uses acceleration (0, −10) m/s². A single grain travels along
 +Y. Give `emit` a world `Velocity` to launch all grains with that velocity.
+The pending handle ends when the burst is accepted. Each accepted spark lives
+until explicit retirement or world teardown. Read its grain ID from
+`sparks.grains.state` and retire it with
+`w.set(sparks.grains.state, { kind: "retire", id })`. Default gravity keeps the
+flight awake while sparks remain live.
 
 To share a flight, pass the result of `w.edit(d => flight(d, scope, law))` or
 `acceleratedFlight` to `emitter(w, installation)`. The first two results
