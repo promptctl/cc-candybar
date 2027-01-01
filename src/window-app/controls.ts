@@ -149,6 +149,7 @@ export function controls(
     rate = speed;
   }
   let suspended = false;
+  let disposed = false;
   // [LAW:single-enforcer] Even the layout's own resize and font observers
   // must wait while the native display cannot consume their raster work.
   const layout = elements<string>(
@@ -320,14 +321,14 @@ export function controls(
     resize?: { prepare?: () => void; receipt?: PromiseWithResolvers<void> };
     redraw?: () => boolean;
     replacement?: { draw(): boolean; discard(): void };
-    stop: Stop;
+    stop?: Stop;
   }
   let fitTurn: FitTurn | undefined;
   let applyingFit = false;
   function withdrawFit() {
     const turn = fitTurn;
     fitTurn = undefined;
-    turn?.stop();
+    turn?.stop?.();
     turn?.replacement?.discard();
     return turn;
   }
@@ -356,38 +357,44 @@ export function controls(
     if (
       applyingFit ||
       suspended ||
+      disposed ||
       !nodes.size ||
       (transitionView && currentEffect?.layout === "startup") ||
       world.presentation.get().state !== "current"
     )
       return;
     if (fitTurn) return fitTurn;
-    const turn: FitTurn = {
-      observations: new Set(),
-      stop: world.beforeFrame(() => {
-        fitTurn = undefined;
-        applyingFit = true;
-        const replacement = turn.replacement;
-        let drawing = false;
-        try {
-          prepareFit(turn);
-          // A replacement may be obsolete by the time its turn arrives.
-          // The pending geometry still belongs to the retained view.
-          drawing = true;
-          if (
-            !replacement?.draw() &&
-            !turn.redraw?.() &&
-            (turn.resize || turn.observations.size)
-          )
-            commit();
-        } finally {
-          if (!drawing) replacement?.discard();
-          turn.resize?.receipt?.resolve();
-          applyingFit = false;
-        }
-      }, "if-needed"),
-    };
+    const turn: FitTurn = { observations: new Set() };
     fitTurn = turn;
+    // A rejected request can synchronously publish a device fault and
+    // withdraw this turn before beforeFrame returns its stop function.
+    const stop = world.beforeFrame(() => {
+      fitTurn = undefined;
+      applyingFit = true;
+      const replacement = turn.replacement;
+      let drawing = false;
+      try {
+        prepareFit(turn);
+        // A replacement may be obsolete by the time its turn arrives.
+        // The pending geometry still belongs to the retained view.
+        drawing = true;
+        if (
+          !replacement?.draw() &&
+          !turn.redraw?.() &&
+          (turn.resize || turn.observations.size)
+        )
+          commit();
+      } finally {
+        if (!drawing) replacement?.discard();
+        turn.resize?.receipt?.resolve();
+        applyingFit = false;
+      }
+    }, "if-needed");
+    if (fitTurn !== turn) {
+      stop();
+      return;
+    }
+    turn.stop = stop;
     return turn;
   }
   function observeFit(refresh: () => void) {
@@ -414,7 +421,7 @@ export function controls(
     }, delay);
   }
   function commit() {
-    if (suspended) return;
+    if (suspended || disposed) return;
     takeFit();
     if (currentEffect?.layout && transitionView && !transitionView.holding) {
       if (transitionView.present(artwork)) {
@@ -839,6 +846,7 @@ export function controls(
         }
         return resize.receipt?.promise;
       }
+      if (disposed) return;
       prepare?.();
       if (nodes.size) commit();
     },
@@ -871,6 +879,7 @@ export function controls(
       return !recoilPending && p.state === "current" && p.activity === "idle";
     },
     dispose() {
+      disposed = true;
       cancelFit();
       cancelShatter();
       shatterView?.dispose();

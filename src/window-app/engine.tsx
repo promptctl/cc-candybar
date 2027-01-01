@@ -332,7 +332,11 @@ export function panelPage({
         present();
       }
       function present() {
-        if (exposure.kind === "occluded" || exposure.kind === "refreshing")
+        if (
+          events.signal.aborted ||
+          exposure.kind === "occluded" ||
+          exposure.kind === "refreshing"
+        )
           return false;
         displayPanel();
         if (!current.revision) return true;
