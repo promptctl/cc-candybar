@@ -80,7 +80,7 @@ export function provision(
   function installed<T, Next>(
     location: Location<T, Next>,
   ): Location<T, Next> & Storage<T, Next> {
-    const retire = (revision?: number) => location.retire(revision);
+    const retire = () => location.retire();
     undo.push(retire);
     const reading = source(() => {
       const snapshot = sample(() => location.read());

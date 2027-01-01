@@ -77,6 +77,66 @@ for (const changed of [false, true]) {
   }
 }
 
+// External storage owns the meaning of its optional retirement arguments.
+// Withdrawal, failed admission and disposal must all call retire() with none.
+{
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const rows = new Map([
+    [81, 810],
+    [2, 20],
+    [77, 770],
+  ]);
+  const calls: number[] = [];
+  function location(key: number) {
+    const read = () => rows.get(key)!;
+    return {
+      read,
+      prepare(next: number) {
+        return {
+          read: () => next,
+          publish: () => {
+            rows.set(key, next);
+            return undefined;
+          },
+        };
+      },
+      retire(slot = key) {
+        calls.push(arguments.length);
+        rows.delete(slot);
+        return undefined;
+      },
+    };
+  }
+  const [a, b] = result(
+    w.edit(
+      (d) => [d.admit(() => location(81)), d.admit(() => location(2))] as const,
+    ),
+  );
+  result(w.withdraw(a));
+  check(
+    !rows.has(81) && result(w.read(b)) === 20,
+    "withdraw only the selected row",
+  );
+  const refused = w.edit(
+    (d) =>
+      [
+        d.admit(() => location(77)),
+        d.admit(() => {
+          throw Error("refuse");
+        }),
+      ] as const,
+  );
+  check(
+    !refused.accepted && !rows.has(77) && rows.has(2),
+    "rollback retires only the provisional row",
+  );
+  result(w.dispose());
+  check(
+    rows.size === 0 && calls.length === 3 && calls.every((n) => n === 0),
+    "retire providers without arguments",
+  );
+}
+
 function scene(ms: number) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: ms });
   const installed = result(

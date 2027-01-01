@@ -6,7 +6,12 @@ import type {
   Receiving,
 } from "./access.js";
 import { skipContribution } from "./contribution.js";
-import { useReading, useTime, type TimedEdit } from "./declaration.js";
+import {
+  admitStamped,
+  useReading,
+  useTime,
+  type TimedEdit,
+} from "./declaration.js";
 import {
   inUnit,
   type Point,
@@ -188,20 +193,17 @@ const nothing = () => undefined;
 
 // The anchor survives rate changes and is retired on stop or world disposal.
 // Controls retain only the connection, which releases the world when closed.
-function anchorLocation<W extends symbol>(
-  connection: Connection<W>,
-): Location<undefined> {
+function anchorLocation(): Location<undefined> {
   return {
     read: nothing,
     retain: () => nothing,
     prepare: () => ({ read: nothing, publish: nothing }),
-    retire(revision) {
-      connection.state = {
-        kind: "closed",
-        revision: revision ?? 0,
-      };
-      return undefined;
-    },
+    retire: nothing,
+  };
+}
+function closeConnection<W extends symbol>(connection: Connection<W>) {
+  return (revision: number) => {
+    connection.state = { kind: "closed", revision };
   };
 }
 function inactive<W extends symbol>(connection: Connection<W>) {
@@ -289,7 +291,7 @@ export function steadyStream<W extends symbol>(
     position = captureWorldPoint(at);
     const speed = rateValue(rate);
     const { tick, step } = d[useTime]();
-    const anchor = d.admit<undefined>(() => anchorLocation(connection));
+    const anchor = d[admitStamped](anchorLocation, closeConnection(connection));
     return [
       anchor,
       ...segment(d, bursts, position, step, phaseAt(tick.value, speed)),

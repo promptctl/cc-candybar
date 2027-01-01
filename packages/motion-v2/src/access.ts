@@ -41,8 +41,7 @@ export interface Read<T> {
   readonly read: () => T;
 }
 export interface Retire {
-  // Unpublished allocations can also be retired during rollback.
-  readonly retire: (revision?: number) => undefined;
+  readonly retire: () => undefined;
 }
 export interface Prepared<T> extends Read<T> {
   readonly publish: () => undefined;
@@ -296,6 +295,7 @@ type Member<W extends symbol> = Retire &
         readonly kind: "value";
         version: number;
         readonly storage: Retainable<unknown>;
+        readonly onRetired?: (revision: number) => void;
       }
     | (Retained<W> &
         (
@@ -336,11 +336,13 @@ export function registry<W extends symbol>() {
       enroll(
         storage: Storage<T, Next>,
         retire: Retire["retire"] = noResource,
+        onRetired?: (revision: number) => void,
       ): Reference<W, T, Next> {
         members.set(ref, {
           kind: "value",
           storage,
           retire,
+          onRetired,
           version: 0,
         });
         return ref;
@@ -410,15 +412,19 @@ export function registry<W extends symbol>() {
       const member = members.get(ref);
       if (member) {
         members.delete(ref);
-        member.retire(revision);
+        member.retire();
+        if (member.kind === "value") member.onRetired?.(revision);
       }
     },
     dispose(revision: number) {
       // Release obligations before giving their endpoints back to providers.
       for (const member of members.values())
-        if (member.kind !== "value") member.retire(revision);
+        if (member.kind !== "value") member.retire();
       for (const member of members.values())
-        if (member.kind === "value") member.retire(revision);
+        if (member.kind === "value") {
+          member.retire();
+          member.onRetired?.(revision);
+        }
       members.clear();
     },
     query<T>(ref: Query<W, T>) {

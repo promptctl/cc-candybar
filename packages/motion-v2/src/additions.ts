@@ -74,6 +74,7 @@ import {
   type Scalar,
 } from "./values.js";
 
+import { admitStamped, type StampedAdmission } from "./declaration.js";
 import type {
   Additions,
   EvolutionEdit,
@@ -398,7 +399,36 @@ export function additions<W extends symbol>(
       });
   }
   const releases: Array<Lifetime<W>> = [];
-  const commands: Additions<W> & EvolutionEdit<W> = {
+  function admit<T, Next = T>(
+    allocate: () => Location<T, Next>,
+    onRetired?: (revision: number) => void,
+  ) {
+    const name = new Local<Reference<W, T, Next>>();
+    const value = pending.reserve<T, Next>();
+    names.set(name, value.ref);
+    requests.set(value.ref, () => {
+      const location = resources.acquire(allocate, seed && value.ref);
+      if (seed) {
+        const copy = resources.prepare(value.ref, () => location.continuation);
+        if (!copy)
+          throw new Unsupported(
+            value.ref,
+            "external storage has no exact continuation",
+          );
+        const saved = seed.value<T>(value.ref);
+        const staged = resources.write(
+          value.ref,
+          () => location.prepare(copy.exact(saved)),
+          () => true,
+        );
+        if (!staged) throw new Unsupported(value.ref, "missing restored value");
+        (restored ??= new Map()).set(value.ref, staged);
+      }
+      value.enroll(location, location.retire, onRetired);
+    });
+    return name;
+  }
+  const commands: Additions<W> & EvolutionEdit<W> & StampedAdmission<W> = {
     at: scheduledUpdate("source"),
     queue: scheduledUpdate("input"),
     emitAt<const E extends Scalar>(tick: Tick, cause: string, payload: E) {
@@ -611,36 +641,8 @@ export function additions<W extends symbol>(
           ),
       );
     },
-    admit<T, Next = T>(allocate: () => Location<T, Next>) {
-      const name = new Local<Reference<W, T, Next>>();
-      const value = pending.reserve<T, Next>();
-      names.set(name, value.ref);
-      requests.set(value.ref, () => {
-        const location = resources.acquire(allocate, seed && value.ref);
-        if (seed) {
-          const copy = resources.prepare(
-            value.ref,
-            () => location.continuation,
-          );
-          if (!copy)
-            throw new Unsupported(
-              value.ref,
-              "external storage has no exact continuation",
-            );
-          const saved = seed.value<T>(value.ref);
-          const staged = resources.write(
-            value.ref,
-            () => location.prepare(copy.exact(saved)),
-            () => true,
-          );
-          if (!staged)
-            throw new Unsupported(value.ref, "missing restored value");
-          (restored ??= new Map()).set(value.ref, staged);
-        }
-        value.enroll(location, location.retire);
-      });
-      return name;
-    },
+    admit,
+    [admitStamped]: admit,
     slot<T>(description: Description<T>, ...policy: Retention<T>) {
       return initial(pending.slot<T>(), description, policy);
     },

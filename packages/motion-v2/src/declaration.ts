@@ -254,6 +254,16 @@ export interface Additions<W extends symbol> {
 
 export const useReading = Symbol.for("@promptctl/candymotion/edit-reading");
 export const useTime = Symbol.for("@promptctl/candymotion/edit-time");
+export const admitStamped = Symbol.for(
+  "@promptctl/candymotion/stamped-admission",
+);
+
+export interface StampedAdmission<W extends symbol> {
+  [admitStamped]<T, Next = T>(
+    allocate: () => Location<T, Next>,
+    onRetired: (revision: number) => void,
+  ): Local<Reference<W, T, Next>>;
+}
 
 export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
   [useReading](
@@ -271,6 +281,7 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
 export type TimedEdit<W extends symbol> = Edit<W> &
   BatchEdit<W> &
   Omit<EvolutionEdit<W>, "receive"> & {
+    [admitStamped]: StampedAdmission<W>[typeof admitStamped];
     [useTime](): { readonly tick: Tick; readonly step: Step };
   };
 

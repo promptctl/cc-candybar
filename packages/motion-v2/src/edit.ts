@@ -15,6 +15,7 @@ import type { Timing, Request } from "./schedule.js";
 import type { Interval } from "./description.js";
 import { additions } from "./additions.js";
 import {
+  admitStamped,
   useReading,
   useTime,
   type Edit,
@@ -74,7 +75,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     const draft: Edit<W> &
       EvolutionEdit<W> &
-      Pick<TimedEdit<W>, typeof useTime> = {
+      Pick<TimedEdit<W>, typeof useTime | typeof admitStamped> = {
       ...changes.declare(
         guard,
         scope && { kind: "consequence", owner: scope.owner },
@@ -95,6 +96,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         guard();
         if (!timing) throw Error("expected a timed world");
         return { tick: timing.tick(), step: timing.step };
+      },
+      [admitStamped](allocate, onRetired) {
+        return adding()[admitStamped](allocate, onRetired);
       },
       emitAt(tick, cause, payload) {
         return adding().emitAt(tick, cause, payload);
