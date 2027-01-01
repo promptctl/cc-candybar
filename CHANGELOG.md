@@ -1,3 +1,9 @@
+## [1.461.0](https://github.com/promptctl/cc-candybar/compare/v1.460.0...v1.461.0) (2027-01-01)
+
+### Features
+
+* **motion:** add bounded grain cohesion ([#1475](https://github.com/promptctl/cc-candybar/issues/1475)) ([042c295](https://github.com/promptctl/cc-candybar/commit/042c295e2d302790bc19e341099515052b01c7b7))
+
 ## [1.460.0](https://github.com/promptctl/cc-candybar/compare/v1.459.0...v1.460.0) (2027-01-01)
 
 ### Features
