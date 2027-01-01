@@ -48,6 +48,9 @@ final class CanvasUploads: NSObject, WKURLSchemeHandler {
         } else {
             accepted = false
         }
+#if SHATTER_TIMING
+        if !accepted { reportShatterTiming("canvas upload declined") }
+#endif
         let response = HTTPURLResponse(url: url, statusCode: accepted ? 200 : 409,
                                        httpVersion: "HTTP/1.1", headerFields: ["Access-Control-Allow-Origin": "*"])!
         task.didReceive(response)
@@ -183,6 +186,10 @@ final class CanvasCopy {
 }
 
 #if SHATTER_TIMING
+func reportShatterTiming(_ message: String) {
+    fputs("Shatter timing: \(message)\n", stderr)
+}
+
 // Keep measurement I/O outside playback, including the final presentation.
 final class CanvasTiming {
     struct Sample {

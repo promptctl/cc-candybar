@@ -49,16 +49,27 @@ private final class RelatedPanel {
     @available(macOS 14.0, *)
     func nextFrame(in view: WKWebView, reply: @escaping (Double?) -> Void) {
         guard ready, let window = view.window, window.isVisible else {
+#if SHATTER_TIMING
+            reportShatterTiming("frame request declined, panel ready=\(ready) window visible=\(view.window?.isVisible ?? false)")
+#endif
             endFrames()
             canvas = nil
             reply(nil)
             return
         }
         guard window.occlusionState.contains(.visible) else {
+#if SHATTER_TIMING
+            reportShatterTiming("frame request declined, window occluded")
+#endif
             endFrames()
             reply(nil)
             return
         }
+#if SHATTER_TIMING
+        if refresh == nil {
+            reportShatterTiming(canvas.map { "starting Metal clock \($0.token)" } ?? "starting WebKit clock")
+        }
+#endif
         let frames = refresh ?? canvas?.frames() ?? PanelRefresh(displayLink: view.displayLink)
         refresh = frames
         frames.next(reply)
@@ -474,6 +485,12 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                   panel.web === view, panel.ready else { replyHandler(NSNull(), nil); return }
             if let size = message.body as? [String: Int], let width = size["width"], let height = size["height"] {
                 panel.canvas = MetalCanvas(view: view, width: width, height: height)
+#if SHATTER_TIMING
+                let exposed = view.window?.occlusionState.contains(.visible) ?? false
+                let rate = view.window?.screen?.maximumFramesPerSecond ?? 0
+                let result = panel.canvas?.token ?? "declined"
+                reportShatterTiming("canvas \(width)x\(height) exposed=\(exposed) display=\(rate) Hz result=\(result)")
+#endif
                 replyHandler(panel.canvas?.token as Any? ?? NSNull(), nil)
             } else if let end = (message.body as? [String: String])?["end"] {
                 if panel.canvas?.token == end { panel.canvas = nil }
