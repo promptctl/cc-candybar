@@ -2716,6 +2716,19 @@ It composites coverage in linear light and encodes the opaque result with
 draw the original opening. Run `npm --prefix packages/motion-v2 test` with
 Chrome available to see the measured bytes in the installed print readback.
 
+### Choose a shadow budget per view
+
+`example/shadow-budget.ts` uses one measured light scene with two retained
+views. Its bounded view reserves the nominated moving spark and tests at most
+seven other shadow paths. It counts the remaining light as unshadowed fill.
+The exhaustive view and meter test every path. With only the nominee visible,
+the 100-spark meter reads .01 W/m² and the bounded view shades at .93 W/m².
+Use the exhaustive reading for measurements that depend on visibility.
+
+The installed example reports source visits, occlusion work and the worst
+swatch for 100 and 1,000 sparks. It also moves the nominee's shadow, pans the
+bounded view, and resumes that view from the current scene after surface loss.
+
 ### Anchor a repeating stripe
 
 `stripePhase` returns a repeating phase in [0, 1) along the x axis of
