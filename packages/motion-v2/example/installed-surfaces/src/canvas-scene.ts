@@ -26,22 +26,28 @@ function skyline(ctx: Pen, width: number, height: number) {
   ctx.scale(scale, scale);
   const edge = width / (2 * scale);
   const sky = ctx.createLinearGradient(0, 0, 0, 500);
-  sky.addColorStop(0, "#111831");
-  sky.addColorStop(0.42, "#484185");
-  sky.addColorStop(0.58, "#ce547f");
-  sky.addColorStop(0.72, "#ff9760");
+  sky.addColorStop(0, "#0c1330");
+  sky.addColorStop(0.34, "#40378b");
+  sky.addColorStop(0.51, "#be4687");
+  sky.addColorStop(0.66, "#ffa358");
+  sky.addColorStop(0.67, "#59366e");
+  sky.addColorStop(0.79, "#152454");
   sky.addColorStop(1, night);
   ctx.fillStyle = sky;
   ctx.fillRect(-edge, 0, 2 * edge, 500);
 
-  const halo = ctx.createRadialGradient(0, 284, 30, 0, 284, 255);
-  halo.addColorStop(0, "#ffb454dc");
-  halo.addColorStop(1, "#ff744300");
+  const halo = ctx.createRadialGradient(0, 299, 32, 0, 299, 237);
+  halo.addColorStop(0, "#ffc45e");
+  halo.addColorStop(0.55, "#ff715049");
+  halo.addColorStop(1, "#ff526000");
   ctx.fillStyle = halo;
-  ctx.fillRect(-255, 29, 510, 471);
-  disc(ctx, 0, 286, 54, "#ffe99a");
-  ctx.fillStyle = "#ff9265";
-  for (let i = 0; i < 6; i++) ctx.fillRect(-54, 281 + i * 10, 108, 1 + i);
+  ctx.fillRect(-237, 62, 474, 438);
+  disc(ctx, 0, 278, 56, "#fff2a9");
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = "#ff8953";
+  for (let i = 0; i < 6; i++) ctx.fillRect(-56, 278 + i * 10, 112, 1 + i);
+  ctx.restore();
   for (let i = 0; i < 70; i++) {
     ctx.fillStyle = i % 3 ? "#f7eedd88" : "#aff6ff";
     ctx.fillRect(
@@ -52,33 +58,45 @@ function skyline(ctx: Pen, width: number, height: number) {
     );
   }
 
-  // Two layers of waterfront warehouses, stacks and lit windows.
+  // Keep the centre channel clear between the far city and the wharves.
+  const shore = 334;
   for (const layer of [0, 1]) {
     const step = layer ? 42 : 25;
-    for (let i = -Math.ceil(edge / step); i <= edge / step; i++) {
+    const base = shore + 16 * layer;
+    for (let i = -Math.ceil(edge / step); i < edge / step; i++) {
       const x = i * step;
+      const distance = Math.abs(x + step / 2);
+      if (distance < (layer ? 152 : 55)) continue;
       const top =
-        324 +
-        44 * layer -
-        Math.abs(Math.sin(27 * i)) * Math.min(128, Math.abs(x) * 0.35);
-      ctx.fillStyle = layer ? "#161930" : "#442952";
-      ctx.fillRect(x, top, step + 1, 500 - top);
+        base -
+        12 -
+        Math.abs(Math.sin(27 * i)) *
+          Math.min(layer ? 64 : 113, (distance - 50) * 0.52);
+      ctx.fillStyle = layer ? "#121938" : "#532c62";
+      ctx.fillRect(x, top, step + 1, base - top);
       ctx.fillRect(x + 4, top - 7, step / 2, 10);
       if (Math.abs(i) % 5 === 3) {
         ctx.fillRect(x + 7, top - 46, 3, 46);
         disc(ctx, x + 8, top - 47, 2.3, "#ff8063");
       }
       for (let k = 0; k < 6; k++) {
-        if ((i + k) % 3 === 0) continue;
+        const y = top + 6 + 12 * Math.floor(k / 2);
+        if ((i + k) % 3 === 0 || y + 3 >= base) continue;
         ctx.fillStyle = layer ? (k % 2 ? "#8bf4ef" : "#ffc774") : "#ffa678";
-        ctx.fillRect(
-          x + 5 + ((k % 2) * step) / 3,
-          top + 6 + 12 * Math.floor(k / 2),
-          step / 5,
-          3,
-        );
+        ctx.fillRect(x + 5 + ((k % 2) * step) / 3, y, step / 5, 3);
+      }
+      if (layer) {
+        ctx.fillStyle = "#78c5ff70";
+        ctx.fillRect(x + 3, base + 5, 16, 2);
+        ctx.fillRect(x, base + 11 + (i % 4) * 2, 10, 1);
       }
     }
+  }
+  // Broken bands of reflected light on the water.
+  for (let i = 0; i < 16; i++) {
+    const half = 48 - i * 2;
+    ctx.fillStyle = i < 5 ? "#ffda88" : "#ff9784";
+    ctx.fillRect(17 * Math.sin(i * 5) - half, shore + 2 + 4 * i, 2 * half, 2);
   }
 
   // Portal gantries at the ends of the dock.
@@ -173,12 +191,20 @@ function tag(
   }
   ctx.fillStyle = accent;
   ctx.fillRect(-x, -y, x * 2, y * 2);
-  ctx.fillStyle = "#ffffff6b";
+  ctx.fillStyle = "#ffffff95";
   ctx.fillRect(-x, -y, x * 2, 1);
+  ctx.fillStyle = "#ffffff32";
+  ctx.fillRect(-x, -y + 1, 1, 2 * y - 2);
+  ctx.fillStyle = "#080c343d";
+  ctx.fillRect(x - 1, -y + 1, 1, 2 * y - 2);
+  ctx.fillRect(-x, y - 1, x * 2, 1);
   ctx.fillStyle = night;
   ctx.fillRect(-x + 1, y - 10, 2 * x - 2, 9);
-  for (const sx of [-1, 1])
-    disc(ctx, sx * (x - 2.5), -y + 2.8, 0.9, "#10162c9e");
+  for (const sx of [-1, 1]) {
+    const pin = sx * (x - 2.5);
+    disc(ctx, pin, -y + 3.2, 1, "#ffffff94");
+    disc(ctx, pin, -y + 2.8, 0.9, night);
+  }
   ctx.fillStyle = night;
   ctx.fillRect(-4, -y, 8, 2);
   // Registration stripe moves with the printed material.
@@ -238,7 +264,7 @@ function gantry(ctx: Pen, scene: FoundryScene) {
   const lip = board.trayWallH * 100;
   ctx.fillStyle = "#202948";
   ctx.fillRect(-x, floor - 6, 2 * x, 12);
-  ctx.fillStyle = "#7786a6";
+  ctx.fillStyle = "#93add6";
   ctx.fillRect(-x, floor - 6, 2 * x, 1);
   for (const side of [-1, 1]) {
     ctx.save();
@@ -306,7 +332,7 @@ export function drawScene(
     if (backing && aperture && right) {
       const unit = (right.x - backing.x) / board.backingHalfW;
       // The smoky glass leaves the aperture and rear bay unobstructed.
-      ctx.fillStyle = "#181b4814";
+      ctx.fillStyle = "#181b4807";
       ctx.beginPath();
       ctx.rect(
         backing.x - unit * board.backingHalfW,
