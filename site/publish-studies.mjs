@@ -35,6 +35,9 @@ for (const file of comparisonFiles)
 run("npm", "--prefix", "packages/motion-v2", "run", "study");
 run("npm", "--prefix", "packages/motion-v2", "run", "lantern");
 run("npm", "--prefix", "packages/motion-v2", "run", "glasswing");
+run("npm", "--prefix", "packages/motion-v2", "run", "surfaces");
+const surfaces = "packages/motion-v2/example/installed-surfaces/";
+copies.set("studies/surfaces/app/study.css", surfaces + "view/study.css");
 const lantern = "packages/motion-v2/example/installed-lantern/";
 copies.set("studies/lantern/app/study.css", lantern + "view/study.css");
 copies.set("studies/lantern/app/press-comparisons.json", lantern + "evidence/press-comparisons.json");

@@ -168,10 +168,12 @@ const packedExamples = "packages/motion-v2/example/";
 const installedStudy = packedExamples + "installed-study/";
 const installedLantern = packedExamples + "installed-lantern/";
 const installedGlasswing = packedExamples + "installed-glasswing/";
+const installedSurfaces = packedExamples + "installed-surfaces/";
 const exemptions = {
   [installedStudy]: "The installed consumer test builds the study project with DOM and Disposable declarations and runs its headless entry.",
   [installedLantern]: "The installed package test builds the live Lantern author and runs its mechanical and transport proofs.",
   [installedGlasswing]: "The installed package test builds the Glasswing author and runs its sign score and live transport comparisons.",
+  [installedSurfaces]: "The installed package test builds the Signal Foundry departure board authors and runs all §14 installed checks.",
   [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "design-docs/motion-v2/impact-lab/": "The standalone Impact Lab trials build against a historical packed package through impact-lab/check.sh.",
