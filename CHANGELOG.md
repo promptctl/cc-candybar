@@ -1,3 +1,9 @@
+## [1.456.2](https://github.com/promptctl/cc-candybar/compare/v1.456.1...v1.456.2) (2027-01-01)
+
+### Bug Fixes
+
+* **motion-v2:** restore the playground canvas and measure all artwork colors ([#1465](https://github.com/promptctl/cc-candybar/issues/1465)) ([ab51e64](https://github.com/promptctl/cc-candybar/commit/ab51e64fe53d0df88e2e704e4561d1ace607a4ee))
+
 ## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)
 
 ### Bug Fixes
