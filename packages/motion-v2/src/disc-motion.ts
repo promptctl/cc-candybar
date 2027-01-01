@@ -232,7 +232,10 @@ function arrivalError(a: DiscBody, b: DiscBody, t: number, diameter: number) {
   return error;
 }
 function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
-  type Velocity = { readonly vx: number; readonly vy: number };
+  interface Velocity {
+    readonly vx: number;
+    readonly vy: number;
+  }
   interface Pair {
     readonly first: GrainId;
     error: number;
@@ -266,8 +269,8 @@ function witnessIndex(witnesses: Witnesses, bodies: readonly DiscBody[]) {
     if (!pair?.solved) return false;
     const [first, second] =
       pair.first === a.id
-        ? [pair.solved.first, pair.solved.second]
-        : [pair.solved.second, pair.solved.first];
+        ? ([pair.solved.first, pair.solved.second] as const)
+        : ([pair.solved.second, pair.solved.first] as const);
     return (
       first.vx === a.vx &&
       first.vy === a.vy &&
