@@ -1,363 +1,346 @@
-import { BOARD_GEOMETRY, type CameraName, type CarrierSnapshot, type FoundryBoard, type FoundryScene } from "./board.js";
+import {
+  BOARD_GEOMETRY as board,
+  type CameraName,
+  type CarrierSnapshot,
+  type FoundryBoard,
+  type FoundryScene,
+} from "./board.js";
 
-function toCssRgb(c: { readonly r: number; readonly g: number; readonly b: number }, alpha = 1): string {
-  const r = Math.round(Math.max(0, Math.min(1, c.r)) * 255);
-  const g = Math.round(Math.max(0, Math.min(1, c.g)) * 255);
-  const b = Math.round(Math.max(0, Math.min(1, c.b)) * 255);
-  return alpha >= 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${alpha})`;
+type Pen = CanvasRenderingContext2D;
+type Picture = ReturnType<FoundryBoard["capturePicture"]>;
+const night = "#0c1124";
+const mint = "#72ffe1";
+
+function disc(ctx: Pen, x: number, y: number, radius: number, fill: string) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.fill();
 }
 
-function drawCarrierTag(
-  ctx: CanvasRenderingContext2D,
-  project: (xyz: readonly [number, number, number]) => { readonly x: number; readonly y: number } | undefined,
-  carrier: CarrierSnapshot,
-  highlightAlpha: number,
-  detailed: boolean,
-) {
-  const hw = BOARD_GEOMETRY.cardHalfW;
-  const hh = BOARD_GEOMETRY.cardHalfH;
-  const z = BOARD_GEOMETRY.cardZ;
-  const c = Math.cos(carrier.angle);
-  const s = Math.sin(carrier.angle);
-  const toWorld = (lx: number, ly: number): readonly [number, number, number] => [
-    carrier.x + lx * c - ly * s,
-    carrier.y + lx * s + ly * c,
-    z,
-  ];
-
-  // Draw suspension rod from the true rail pin anchor to the tag's hinge hook.
-  if (carrier.status === "waiting") {
-    const topPin = project([carrier.anchorX, BOARD_GEOMETRY.railY, z]);
-    const tagHook = project(toWorld(0, hh + 0.02));
-    if (topPin && tagHook) {
-      ctx.save();
-      ctx.strokeStyle = carrier.selected ? "#f6c15c" : "#6e7c85";
-      ctx.lineWidth = detailed ? 3 : 2;
-      ctx.beginPath();
-      ctx.moveTo(topPin.x, topPin.y);
-      ctx.lineTo(tagHook.x, tagHook.y);
-      ctx.stroke();
-      ctx.fillStyle = "#b8c4cc";
-      ctx.beginPath();
-      ctx.arc(topPin.x, topPin.y, detailed ? 5 : 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  const corners = [
-    project(toWorld(-hw, hh)),
-    project(toWorld(hw, hh)),
-    project(toWorld(hw, -hh)),
-    project(toWorld(-hw, -hh)),
-  ];
-  if (corners.some((pt) => !pt)) return;
-  const [tl, tr, br, bl] = corners as [
-    { x: number; y: number },
-    { x: number; y: number },
-    { x: number; y: number },
-    { x: number; y: number },
-  ];
-
+// A screen-space print behind the glass. The skyline stays still as the racks move.
+function skyline(ctx: Pen, width: number, height: number) {
   ctx.save();
-  // Tag enamel plate.
-  ctx.beginPath();
-  ctx.moveTo(tl.x, tl.y);
-  ctx.lineTo(tr.x, tr.y);
-  ctx.lineTo(br.x, br.y);
-  ctx.lineTo(bl.x, bl.y);
-  ctx.closePath();
+  ctx.translate(width / 2, 0);
+  const scale = height / 500;
+  ctx.scale(scale, scale);
+  const edge = width / (2 * scale);
+  const sky = ctx.createLinearGradient(0, 0, 0, 500);
+  sky.addColorStop(0, "#111831");
+  sky.addColorStop(0.42, "#484185");
+  sky.addColorStop(0.58, "#ce547f");
+  sky.addColorStop(0.72, "#ff9760");
+  sky.addColorStop(1, night);
+  ctx.fillStyle = sky;
+  ctx.fillRect(-edge, 0, 2 * edge, 500);
 
-  const fill = carrier.status === "dispatched" ? "#1e272e" : "#151d23";
-  ctx.fillStyle = fill;
-  ctx.fill();
-
-  // Material-anchored accent stripe along the tag's top band (phase from stripePhase).
-  const stripeOffset = carrier.stripeMaterial * 0.14;
-  const s0 = project(toWorld(-hw + 0.02, hh - 0.02));
-  const s1 = project(toWorld(hw - 0.02, hh - 0.02));
-  const s2 = project(toWorld(hw - 0.02, hh - 0.065));
-  const s3 = project(toWorld(-hw + 0.02, hh - 0.065));
-  if (s0 && s1 && s2 && s3) {
-    ctx.beginPath();
-    ctx.moveTo(s0.x, s0.y);
-    ctx.lineTo(s1.x, s1.y);
-    ctx.lineTo(s2.x, s2.y);
-    ctx.lineTo(s3.x, s3.y);
-    ctx.closePath();
-    ctx.fillStyle = toCssRgb(carrier.colourSrgb, carrier.status === "dispatched" ? 0.5 : 0.95);
-    ctx.fill();
-
-    // Repeating material notch derived from stripePhase.
-    const notchA = project(toWorld(-hw + 0.04 + stripeOffset, hh - 0.02));
-    const notchB = project(toWorld(-hw + 0.08 + stripeOffset, hh - 0.065));
-    if (notchA && notchB) {
-      ctx.strokeStyle = "#0e1318";
-      ctx.lineWidth = detailed ? 2.5 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(notchA.x, notchA.y);
-      ctx.lineTo(notchB.x, notchB.y);
-      ctx.stroke();
-    }
+  const halo = ctx.createRadialGradient(0, 284, 30, 0, 284, 255);
+  halo.addColorStop(0, "#ffb454dc");
+  halo.addColorStop(1, "#ff744300");
+  ctx.fillStyle = halo;
+  ctx.fillRect(-255, 29, 510, 471);
+  disc(ctx, 0, 286, 54, "#ffe99a");
+  ctx.fillStyle = "#ff9265";
+  for (let i = 0; i < 6; i++) ctx.fillRect(-54, 281 + i * 10, 108, 1 + i);
+  for (let i = 0; i < 70; i++) {
+    ctx.fillStyle = i % 3 ? "#f7eedd88" : "#aff6ff";
+    ctx.fillRect(
+      (((i * 73) % 113) / 56) * edge - edge,
+      (i * 17) % 224,
+      1.6,
+      1.6,
+    );
   }
 
-  // Border & selection/focus ring.
-  ctx.beginPath();
-  ctx.moveTo(tl.x, tl.y);
-  ctx.lineTo(tr.x, tr.y);
-  ctx.lineTo(br.x, br.y);
-  ctx.lineTo(bl.x, bl.y);
-  ctx.closePath();
-  ctx.strokeStyle = carrier.selected
-    ? "#f8c966"
-    : carrier.focused || carrier.hovered
-      ? "#88e6cb"
-      : carrier.status === "dispatched"
-        ? "#485966"
-        : "#687b88";
-  ctx.lineWidth = carrier.selected ? (detailed ? 3.5 : 2.5) : 1.5;
-  ctx.stroke();
-
-  if (carrier.selected && highlightAlpha > 0.02) {
-    ctx.save();
-    ctx.strokeStyle = `rgb(248 201 102 / ${highlightAlpha * 0.7})`;
-    ctx.lineWidth = detailed ? 6 : 4;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Paint fitted CandyMotion CellLayout FontPatch triangles inside the tag!
-  if (carrier.layout && carrier.layout.clusters.length > 0) {
-    const cellW = 8;
-    const maxCol = Math.max(
-      5,
-      ...carrier.layout.clusters.map((cl) => cl.column + cl.columns),
-    );
-    const maxRow = Math.max(
-      1,
-      ...carrier.layout.clusters.map((cl) => cl.row + 1),
-    );
-    const layoutW = maxCol * cellW;
-    const layoutH = maxRow * 16;
-    ctx.fillStyle = carrier.status === "dispatched" ? "#9cb0be" : "#f5f7f8";
-    for (const cluster of carrier.layout.clusters) {
-      for (const patch of cluster.patches) {
-        const [a, b, d] = patch.vertices;
-        const mapV = (vx: number, vy: number) => {
-          const lx = -hw + 0.04 + (vx / layoutW) * (hw * 2 - 0.08);
-          const ly = hh - 0.082 - (vy / layoutH) * (hh * 0.96);
-          return project(toWorld(lx, ly));
-        };
-        const pa = mapV(a.x, a.y);
-        const pb = mapV(b.x, b.y);
-        const pd = mapV(d.x, d.y);
-        if (!pa || !pb || !pd) continue;
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y);
-        ctx.lineTo(pb.x, pb.y);
-        ctx.lineTo(pd.x, pd.y);
-        ctx.closePath();
-        ctx.fill();
+  // Two layers of waterfront warehouses, stacks and lit windows.
+  for (const layer of [0, 1]) {
+    const step = layer ? 42 : 25;
+    for (let i = -Math.ceil(edge / step); i <= edge / step; i++) {
+      const x = i * step;
+      const top =
+        324 +
+        44 * layer -
+        Math.abs(Math.sin(27 * i)) * Math.min(128, Math.abs(x) * 0.35);
+      ctx.fillStyle = layer ? "#161930" : "#442952";
+      ctx.fillRect(x, top, step + 1, 500 - top);
+      ctx.fillRect(x + 4, top - 7, step / 2, 10);
+      if (Math.abs(i) % 5 === 3) {
+        ctx.fillRect(x + 7, top - 46, 3, 46);
+        disc(ctx, x + 8, top - 47, 2.3, "#ff8063");
+      }
+      for (let k = 0; k < 6; k++) {
+        if ((i + k) % 3 === 0) continue;
+        ctx.fillStyle = layer ? (k % 2 ? "#8bf4ef" : "#ffc774") : "#ffa678";
+        ctx.fillRect(
+          x + 5 + ((k % 2) * step) / 3,
+          top + 6 + 12 * Math.floor(k / 2),
+          step / 5,
+          3,
+        );
       }
     }
-  } else if (carrier.emblemRegion) {
-    // Author 2 direct vector emblem contours projected on the same tag plane.
+  }
+
+  // Portal gantries at the ends of the dock.
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.translate(-edge * 0.88, side === 1 ? 193 : 162);
+    ctx.fillStyle = night;
+    ctx.fillRect(-6, 0, 12, 300);
+    ctx.fillRect(-63, 0, 152, 7);
+    ctx.fillRect(-22, 6, 23, 16);
+    ctx.fillRect(72, 4, 1.5, 70);
+    ctx.fillRect(69, 74, 7, 8);
+    ctx.strokeStyle = night;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    for (const ring of carrier.emblemRegion.contours) {
-      const start = ring[0];
-      if (!start) continue;
-      const first = project(toWorld(start.x, start.y));
-      if (!first) continue;
-      ctx.moveTo(first.x, first.y);
-      for (const pt of ring.slice(1)) {
-        const mapped = project(toWorld(pt.x, pt.y));
-        if (mapped) ctx.lineTo(mapped.x, mapped.y);
+    ctx.moveTo(-62, 0);
+    ctx.lineTo(0, -50);
+    ctx.lineTo(88, 0);
+    ctx.moveTo(0, -50);
+    ctx.lineTo(0, 0);
+    ctx.moveTo(-44, 0);
+    ctx.lineTo(0, 54);
+    ctx.lineTo(42, 0);
+    ctx.stroke();
+    disc(ctx, 0, -50, 3, "#ff9274");
+    ctx.restore();
+  }
+  ctx.fillStyle = "#090d20";
+  ctx.fillRect(-edge, 403, edge * 2, 97);
+  ctx.restore();
+}
+
+function printCode(ctx: Pen, carrier: CarrierSnapshot) {
+  const { layout, emblemRegion } = carrier;
+  ctx.beginPath();
+  if (layout) {
+    // [LAW:one-source-of-truth] Fit the actual clipped font patches. Keep
+    // double-width and combining clusters in the font provider's coordinates.
+    const columns = Math.max(
+      5,
+      ...layout.clusters.map((c) => c.column + c.columns),
+    );
+    const rows = Math.max(1, ...layout.clusters.map((c) => c.row + 1));
+    ctx.save();
+    ctx.translate(-20, -13);
+    ctx.scale(40 / (columns * 8), 20 / (rows * 16));
+    for (const cluster of layout.clusters) {
+      for (const {
+        vertices: [a, b, c],
+      } of cluster.patches) {
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.closePath();
+      }
+    }
+    ctx.restore();
+    ctx.fill();
+  } else if (emblemRegion) {
+    for (const ring of emblemRegion.contours) {
+      for (const [i, pt] of ring.entries()) {
+        if (i === 0) ctx.moveTo(pt.x * 73, -pt.y * 73 - 4);
+        else ctx.lineTo(pt.x * 73, -pt.y * 73 - 4);
       }
       ctx.closePath();
     }
-    ctx.fillStyle = carrier.status === "dispatched" ? "#9cb0be" : "#f5f7f8";
     ctx.fill("evenodd");
   }
+}
 
-  // Legible route bay subtitle projected onto lower card strip.
-  const midBottom = project(toWorld(0, -hh + 0.042));
-  if (midBottom) {
-    const cardPixelW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
-    const fontSize = Math.max(9, Math.min(detailed ? 15 : 12, cardPixelW * 0.135));
+function tag(
+  ctx: Pen,
+  carrier: CarrierSnapshot,
+  detail: boolean,
+  highlight: number,
+) {
+  const { r, g, b } = carrier.colourSrgb;
+  const accent = `rgb(${r * 255} ${g * 255} ${b * 255})`;
+  const selected = carrier.selected && carrier.status === "waiting";
+  const x = board.cardHalfW * 100,
+    y = board.cardHalfH * 100;
+  ctx.save();
+  ctx.translate(100 * carrier.x, -100 * carrier.y);
+  ctx.rotate(-carrier.angle);
+  ctx.fillStyle = "#050914a0";
+  ctx.fillRect(-x + 1, -y + 2, x * 2, y * 2);
+  if (selected || carrier.hovered) {
+    ctx.strokeStyle = selected ? "#fff9cf" : mint;
+    ctx.lineWidth = 1.3 + highlight;
+    ctx.strokeRect(-x - 1.8, -y - 1.8, x * 2 + 3.6, y * 2 + 3.6);
+  }
+  ctx.fillStyle = accent;
+  ctx.fillRect(-x, -y, x * 2, y * 2);
+  ctx.fillStyle = "#ffffff6b";
+  ctx.fillRect(-x, -y, x * 2, 1);
+  ctx.fillStyle = night;
+  ctx.fillRect(-x + 1, y - 10, 2 * x - 2, 9);
+  for (const sx of [-1, 1])
+    disc(ctx, sx * (x - 2.5), -y + 2.8, 0.9, "#10162c9e");
+  ctx.fillStyle = night;
+  ctx.fillRect(-4, -y, 8, 2);
+  // Registration stripe moves with the printed material.
+  ctx.fillRect(-4 + 5 * carrier.stripeMaterial, -y + 2, 3, 1);
+  printCode(ctx, carrier);
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 6.8px system-ui, sans-serif";
+  ctx.fillText(
+    (detail ? carrier.destination : carrier.bay).toUpperCase(),
+    0,
+    y - 5.5,
+    42,
+  );
+  if (selected && !detail) {
+    ctx.fillStyle = "#fff9cf";
+    ctx.beginPath();
+    ctx.moveTo(-4, y + 10);
+    ctx.lineTo(0, y + 6);
+    ctx.lineTo(4, y + 10);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function gantry(ctx: Pen, scene: FoundryScene) {
+  const rail = -board.railY * 100;
+  ctx.fillStyle = "#080f23";
+  ctx.fillRect(-190, rail - 5, 380, 10);
+  ctx.fillStyle = "#6e7daa";
+  ctx.fillRect(-190, rail - 5, 380, 1);
+  ctx.fillStyle = "#435379";
+  ctx.fillRect(-190, rail + 2, 380, 1);
+  for (const carrier of scene.carriers) {
+    if (carrier.status !== "waiting") continue;
+    const x = carrier.anchorX * 100;
+    const y = 100 * (board.cardHalfH + 0.005);
+    ctx.strokeStyle = "#0e1427";
+    ctx.lineWidth = 2.7;
+    ctx.beginPath();
+    ctx.moveTo(x, rail);
+    ctx.lineTo(
+      100 * carrier.x - Math.sin(carrier.angle) * y,
+      -100 * carrier.y - Math.cos(carrier.angle) * y,
+    );
+    ctx.stroke();
+    ctx.strokeStyle = carrier.selected ? "#ffde6c" : "#99afd1";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    disc(ctx, x, rail, 5, night);
+    disc(ctx, x, rail, 3.4, ctx.strokeStyle);
+    disc(ctx, x, rail, 1.3, night);
+  }
+  const x = board.trayHalfW * 100,
+    floor = -board.trayY * 100;
+  const lip = board.trayWallH * 100;
+  ctx.fillStyle = "#202948";
+  ctx.fillRect(-x, floor - 6, 2 * x, 12);
+  ctx.fillStyle = "#7786a6";
+  ctx.fillRect(-x, floor - 6, 2 * x, 1);
+  for (const side of [-1, 1]) {
     ctx.save();
-    ctx.translate(midBottom.x, midBottom.y);
-    ctx.rotate(-carrier.angle);
-    ctx.font = `600 ${fontSize.toFixed(1)}px system-ui, -apple-system, sans-serif`;
-    ctx.fillStyle = carrier.status === "dispatched" ? "#899ca9" : "#d9e4ec";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const caption = detailed
-      ? `${carrier.badge} · ${carrier.destination}`
-      : `${carrier.badge} · ${carrier.bay}`;
-    ctx.fillText(caption, 0, 0);
+    ctx.scale(side, 1);
+    ctx.fillStyle = "#303956";
+    ctx.fillRect(-x, floor - 2 * lip, 9, 2 * lip);
+    ctx.fillStyle = mint;
+    ctx.fillRect(-x, floor - 2 * lip, 9, 2);
+    ctx.transform(1, 0, -0.55, 1, 0, 0);
+    ctx.fillStyle = "#ffb854";
+    for (let i = 0; i < 8; i++)
+      ctx.fillRect(-x + 6 + 0.55 * floor + 9 * i, floor - 3, 4, 6);
     ctx.restore();
   }
-
-  ctx.restore();
 }
 export function drawScene(
   canvas: HTMLCanvasElement,
   camera: CameraName,
   scene: FoundryScene,
   highlightAlpha: number,
-  pic: ReturnType<FoundryBoard["capturePicture"]>,
+  pic: Picture,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("Canvas output is unavailable");
+  const { width, height } = canvas;
+  ctx.clearRect(0, 0, width, height);
+  const detail = camera === "detail";
+  if (detail) {
+    ctx.fillStyle = "#0b1020";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#26354b";
+    const step = height / 10;
+    for (let x = (width / 2) % step; x < width; x += step)
+      for (let y = step; y < height; y += step)
+        ctx.fillRect(x, y, step / 10, step / 10);
+  } else {
+    skyline(ctx, width, height);
+  }
 
-  const w = canvas.width;
-  const h = canvas.height;
+  // [LAW:one-source-of-truth] The rail and tags share one front-parallel
+  // plane. Use its completed picture's scale and origin for all printing.
+  const project = (x: number, y: number, z: number) =>
+    pic.projection.project([x, y, z]);
+  // project clips out-of-view points. Take the scale near the selected
+  // tag in the close-up, where the world origin is often outside the lens.
+  const subject =
+    detail && scene.carriers.find((c) => c.routeId === scene.selectedRouteId);
+  const x = subject ? subject.x : 0;
+  const y = subject ? subject.y : 0;
+  const pivot = project(x, y, board.cardZ);
+  const edge = project(x + board.cardHalfW, y, board.cardZ);
+  if (!pivot || !edge) return;
+  if (!detail) {
+    const backing = project(0, board.backingOriginY, board.backingZ);
+    const aperture = project(
+      0,
+      board.backingOriginY + board.apertureOffsetY,
+      board.backingZ,
+    );
+    const right = project(
+      board.backingHalfW,
+      board.backingOriginY,
+      board.backingZ,
+    );
+    if (backing && aperture && right) {
+      const unit = (right.x - backing.x) / board.backingHalfW;
+      // The smoky glass leaves the aperture and rear bay unobstructed.
+      ctx.fillStyle = "#181b4814";
+      ctx.beginPath();
+      ctx.rect(
+        backing.x - unit * board.backingHalfW,
+        backing.y - unit * board.backingHalfH,
+        unit * 2 * board.backingHalfW,
+        unit * 2 * board.backingHalfH,
+      );
+      ctx.rect(
+        aperture.x - unit * board.apertureHalfW,
+        aperture.y - unit * board.apertureHalfH,
+        unit * 2 * board.apertureHalfW,
+        unit * 2 * board.apertureHalfH,
+      );
+      ctx.fill("evenodd");
+    }
+  }
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  // Subtle industrial foundry backdrop.
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, "#10161c");
-  bg.addColorStop(1, "#0b1015");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-
-  const project = (xyz: readonly [number, number, number]) =>
-    pic.projection.project(xyz);
-
-  // Perforated signal backing plate with visible aperture window (from BOARD_GEOMETRY).
-  const bTL = project([
-    -BOARD_GEOMETRY.backingHalfW,
-    BOARD_GEOMETRY.backingOriginY + BOARD_GEOMETRY.backingHalfH,
-    BOARD_GEOMETRY.backingZ,
-  ]);
-  const bBR = project([
-    BOARD_GEOMETRY.backingHalfW,
-    BOARD_GEOMETRY.backingOriginY - BOARD_GEOMETRY.backingHalfH,
-    BOARD_GEOMETRY.backingZ,
-  ]);
-  if (bTL && bBR) {
-    ctx.fillStyle = "#141d24";
-    ctx.fillRect(bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
-    ctx.strokeStyle = "#263542";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
-
-    // Subtle perforation grid dots.
-    ctx.fillStyle = "#1d2933";
-    const step = camera === "detail" ? 20 : 18;
-    for (let gx = bTL.x + step; gx < bBR.x - step * 0.5; gx += step) {
-      for (let gy = bTL.y + step; gy < bBR.y - step * 0.5; gy += step) {
-        ctx.beginPath();
-        ctx.arc(gx, gy, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Central aperture hole revealing rear bay below the hanging row.
-    const apCenterY =
-      BOARD_GEOMETRY.backingOriginY + BOARD_GEOMETRY.apertureOffsetY;
-    const hTL = project([
-      -BOARD_GEOMETRY.apertureHalfW,
-      apCenterY + BOARD_GEOMETRY.apertureHalfH,
-      BOARD_GEOMETRY.backingZ,
-    ]);
-    const hBR = project([
-      BOARD_GEOMETRY.apertureHalfW,
-      apCenterY - BOARD_GEOMETRY.apertureHalfH,
-      BOARD_GEOMETRY.backingZ,
-    ]);
-    if (hTL && hBR) {
-      ctx.fillStyle = "#090e13";
-      ctx.fillRect(hTL.x, hTL.y, hBR.x - hTL.x, hBR.y - hTL.y);
-      ctx.strokeStyle = "#3a4d5c";
-      ctx.strokeRect(hTL.x, hTL.y, hBR.x - hTL.x, hBR.y - hTL.y);
-    }
-  }
-
-  // Overhead suspension rail.
-  const railL = project([-1.85, BOARD_GEOMETRY.railY, BOARD_GEOMETRY.cardZ]);
-  const railR = project([1.85, BOARD_GEOMETRY.railY, BOARD_GEOMETRY.cardZ]);
-  if (railL && railR) {
-    ctx.strokeStyle = "#889aa6";
-    ctx.lineWidth = camera === "detail" ? 8 : 6;
-    ctx.lineCap = "round";
+  ctx.translate(pivot.x, pivot.y);
+  const unit = (edge.x - pivot.x) / (100 * board.cardHalfW);
+  ctx.scale(unit, unit);
+  ctx.translate(-100 * x, 100 * y);
+  gantry(ctx, scene);
+  for (const carrier of scene.carriers)
+    tag(ctx, carrier, detail, carrier.selected ? highlightAlpha : 0);
+  const mark = scene.pickedMark;
+  const chosen = mark && scene.carriers.find((c) => c.routeId === mark.routeId);
+  if (mark && chosen) {
+    ctx.translate(100 * chosen.x, -100 * chosen.y);
+    ctx.rotate(-chosen.angle);
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = "#fff";
     ctx.beginPath();
-    ctx.moveTo(railL.x, railL.y);
-    ctx.lineTo(railR.x, railR.y);
+    ctx.arc(100 * mark.localX, -100 * mark.localY, 3, 0, 2 * Math.PI);
     ctx.stroke();
   }
-
-  // Receiving departure tray at bottom of overview.
-  const trayTopY = BOARD_GEOMETRY.trayY + BOARD_GEOMETRY.trayWallH;
-  const trayBotY = BOARD_GEOMETRY.trayY - 0.06;
-  const trayTL = project([-BOARD_GEOMETRY.trayHalfW, trayTopY, BOARD_GEOMETRY.cardZ]);
-  const trayBL = project([-BOARD_GEOMETRY.trayHalfW, trayBotY, BOARD_GEOMETRY.cardZ]);
-  const trayBR = project([BOARD_GEOMETRY.trayHalfW, trayBotY, BOARD_GEOMETRY.cardZ]);
-  const trayTR = project([BOARD_GEOMETRY.trayHalfW, trayTopY, BOARD_GEOMETRY.cardZ]);
-  if (trayTL && trayBL && trayBR && trayTR) {
-    ctx.fillStyle = "#162028";
-    ctx.beginPath();
-    ctx.moveTo(trayTL.x, trayTL.y);
-    ctx.lineTo(trayBL.x, trayBL.y);
-    ctx.lineTo(trayBR.x, trayBR.y);
-    ctx.lineTo(trayTR.x, trayTR.y);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = "#526878";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(trayTL.x, trayTL.y);
-    ctx.lineTo(trayBL.x, trayBL.y);
-    ctx.lineTo(trayBR.x, trayBR.y);
-    ctx.lineTo(trayTR.x, trayTR.y);
-    ctx.stroke();
-
-    ctx.font = `600 ${Math.max(10, Math.round(w * 0.015))}px system-ui, sans-serif`;
-    ctx.fillStyle = "#7c94a6";
-    ctx.textAlign = "left";
-    ctx.fillText(
-      `RECEIVING TRAY · ${scene.trayCount} DISPATCHED`,
-      trayBL.x + 12,
-      trayBL.y - 8,
-    );
-  }
-
-  // Paint all swinging & dispatched carriers.
-  for (const carrier of scene.carriers) {
-    drawCarrierTag(
-      ctx,
-      project,
-      carrier,
-      carrier.selected ? highlightAlpha : 0,
-      camera === "detail",
-    );
-  }
-
-  // Show picked material mark reticle on the chosen carrier.
-  if (scene.pickedMark) {
-    const chosen = scene.carriers.find(
-      (c) => c.routeId === scene.pickedMark?.routeId,
-    );
-    if (chosen) {
-      const c = Math.cos(chosen.angle);
-      const s = Math.sin(chosen.angle);
-      const mx = chosen.x + scene.pickedMark.localX * c - scene.pickedMark.localY * s;
-      const my = chosen.y + scene.pickedMark.localX * s + scene.pickedMark.localY * c;
-      const pt = project([mx, my, BOARD_GEOMETRY.cardZ]);
-      if (pt) {
-        ctx.save();
-        ctx.strokeStyle = "#88e6cb";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, camera === "detail" ? 9 : 6, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-  }
-
   ctx.restore();
 }

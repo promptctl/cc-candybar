@@ -57,7 +57,6 @@ async function mount(doc: Document) {
   }
 
   let transport = openBoard();
-  let lastScene = transport.read();
   let stopObserve: (() => void) | undefined;
 
   const lastCanvasSize = new Map<
@@ -88,7 +87,7 @@ async function mount(doc: Document) {
     }
     lastCanvasSize.set(camera, { w, h, left: rect.left, top: rect.top, dpr });
     // Keep focal length proportional to canvas width so all 5 swinging tags stay cleanly framed on phone & desktop.
-    const focal = camera === "overview" ? Math.min(w * 0.86, h * 1.45) : Math.min(w * 2.1, h * 2.4);
+    const focal = camera === "overview" ? Math.min(w * 0.86, h * 1.45) : Math.min(w * 2.6, h * 4.1);
     transport.board.resize(
       camera,
       { width: px(w), height: px(h), focalLength: px(focal) },
@@ -198,10 +197,19 @@ async function mount(doc: Document) {
     transport.sync(() => { transport.board.selectRoute(routeId); });
   });
 
+  // [LAW:locality-or-seam] A swing changes the canvases. Only a new command
+  // selection or dispatch changes the controls and their live announcement.
+  let shown: FoundryScene | undefined;
   function renderControls(scene: FoundryScene) {
-    lastScene = scene;
+    const previous = shown;
     const selected = scene.carriers.find((c) => c.routeId === scene.selectedRouteId);
     const canDispatch = Boolean(selected && selected.status === "waiting" && selected.available);
+
+    const newLedger = previous?.trayCount !== scene.trayCount;
+    if (!newLedger &&
+        previous.selectedRouteId === scene.selectedRouteId &&
+        dispatchBtn.disabled === !canDispatch) return;
+    shown = scene;
 
     dispatchBtn.disabled = !canDispatch;
     dispatchBtn.textContent = selected && selected.status === "waiting"
@@ -217,26 +225,26 @@ async function mount(doc: Document) {
       : "No carrier selected";
 
     if (scene.waitingCount === 0) {
-      statusEl.textContent = "All carriers have been dispatched into the tray. Reset to load another departure row.";
+      statusEl.textContent = "All routes sent. Reset the board to try another order.";
     } else if (selected) {
       const latest = scene.ledger.at(-1);
       statusEl.textContent = latest
         ? `Dispatched ${latest.key} · ${latest.destination} into ${latest.bay}. Ready to send ${selected.badge} · ${selected.destination}.`
-        : `Ready on ${selected.badge} · ${selected.destination}. Catch another swinging label or press Dispatch.`;
+        : `Ready on ${selected.badge} · ${selected.destination}. Tap the selected tag again or press Dispatch.`;
     }
 
     updateRoutes(scene.carriers);
 
-    // Update receiving tray ledger.
+    if (!newLedger) return;
     trayEmpty.hidden = scene.ledger.length > 0;
-    trayList.replaceChildren(
-      ...scene.ledger.map((entry) => {
-        const li = doc.createElement("li");
-        li.dataset.routeId = entry.routeId;
-        li.textContent = `#${entry.sequence} ${entry.key} · ${entry.destination} (${entry.bay})`;
-        return li;
-      }),
-    );
+    // A reset clears the log. Each new release stamps one more ticket.
+    if (!scene.ledger.length) trayList.replaceChildren();
+    for (const entry of scene.ledger.slice(trayList.childElementCount)) {
+      const li = doc.createElement("li");
+      li.dataset.routeId = entry.routeId;
+      li.textContent = `#${entry.sequence} ${entry.key} · ${entry.destination} (${entry.bay})`;
+      trayList.append(li);
+    }
   }
 
   function bindCanvasInput(canvas: HTMLCanvasElement, camera: CameraName) {
@@ -248,7 +256,7 @@ async function mount(doc: Document) {
           x: event.clientX, y: event.clientY,
         });
         if (!point) return false;
-        const selected = lastScene.selectedRouteId;
+        const selected = transport.read().selectedRouteId;
         highlightStartedAt = win.performance.now();
         let captured = false;
         transport.sync(() => {
@@ -340,8 +348,9 @@ async function mount(doc: Document) {
   }
 
   const ro = new ResizeObserver(() => {
-    overviewPresenter.request(lastScene);
-    detailPresenter.request(lastScene);
+    const scene = transport.read();
+    overviewPresenter.request(scene);
+    detailPresenter.request(scene);
   });
   ro.observe(overviewCanvas);
   ro.observe(detailCanvas);

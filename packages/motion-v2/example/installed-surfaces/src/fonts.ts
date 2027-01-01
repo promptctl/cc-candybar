@@ -22,17 +22,18 @@ const v = (x: number, y: number, u: number, w: number): InkVertex => ({
   v: w,
 });
 
-function rectPatches(
+function stroke(
   artwork: string,
   x: number,
   y: number,
   w: number,
   h: number,
+  bottomOffset = 0,
 ): FontPatch[] {
   const a = v(x, y, 0, 0);
   const b = v(x + w, y, 1, 0);
-  const c = v(x + w, y + h, 1, 1);
-  const d = v(x, y + h, 0, 1);
+  const c = v(x + w + bottomOffset, y + h, 1, 1);
+  const d = v(x + bottomOffset, y + h, 0, 1);
   return [
     { artwork, vertices: [a, b, c] },
     { artwork, vertices: [a, c, d] },
@@ -50,19 +51,19 @@ function glyphPatches(
   // (y increases down, baseline at 0) so fitCells clips and bounds it once.
   if (cluster === "A") {
     return [
-      ...rectPatches(art, 0.8, -11, 1.8, 11),
-      ...rectPatches(art, cellW - 2.6, -11, 1.8, 11),
-      ...rectPatches(art, 1.4, -11, cellW - 2.8, 1.8),
-      ...rectPatches(art, 1.4, -6.2, cellW - 2.8, 1.6),
+      ...stroke(art, 0.8, -11, 1.8, 11),
+      ...stroke(art, cellW - 2.6, -11, 1.8, 11),
+      ...stroke(art, 1.4, -11, cellW - 2.8, 1.8),
+      ...stroke(art, 1.4, -6.2, cellW - 2.8, 1.6),
     ];
   }
   if (cluster === "e\u0301") {
     // Separate base and acute accent patches in one grapheme cluster.
     return [
-      ...rectPatches(`${artworkPrefix}:e-base`, 1, -8.2, cellW - 2, 1.6),
-      ...rectPatches(`${artworkPrefix}:e-base`, 1, -8.2, 1.6, 8.2),
-      ...rectPatches(`${artworkPrefix}:e-base`, 1, -4.6, cellW - 2.2, 1.4),
-      ...rectPatches(`${artworkPrefix}:e-base`, 1, -1.6, cellW - 2, 1.6),
+      ...stroke(`${artworkPrefix}:e-base`, 1, -8.2, cellW - 2, 1.6),
+      ...stroke(`${artworkPrefix}:e-base`, 1, -8.2, 1.6, 8.2),
+      ...stroke(`${artworkPrefix}:e-base`, 1, -4.6, cellW - 2.2, 1.4),
+      ...stroke(`${artworkPrefix}:e-base`, 1, -1.6, cellW - 2, 1.6),
       {
         artwork: `${artworkPrefix}:acute`,
         vertices: [
@@ -76,35 +77,56 @@ function glyphPatches(
   if (cluster === "界") {
     const w = cellW * 2;
     return [
-      ...rectPatches(art, 1.2, -11.2, w - 2.4, 1.6),
-      ...rectPatches(art, 1.2, -11.2, 1.6, 6.2),
-      ...rectPatches(art, w - 2.8, -11.2, 1.6, 6.2),
-      ...rectPatches(art, w * 0.5 - 0.8, -11.2, 1.6, 6.2),
-      ...rectPatches(art, 1.2, -6.6, w - 2.4, 1.6),
-      ...rectPatches(art, 2.2, -4.2, 1.8, 4.2),
-      ...rectPatches(art, w - 4, -4.2, 1.8, 4.2),
+      ...stroke(art, 1.2, -11.2, w - 2.4, 1.6),
+      ...stroke(art, 1.2, -11.2, 1.6, 6.2),
+      ...stroke(art, w - 2.8, -11.2, 1.6, 6.2),
+      ...stroke(art, w * 0.5 - 0.8, -11.2, 1.6, 6.2),
+      ...stroke(art, 1.2, -6.6, w - 2.4, 1.6),
+      ...stroke(art, 2.2, -4.2, 1.8, 4.2),
+      ...stroke(art, w - 4, -4.2, 1.8, 4.2),
     ];
   }
   if (cluster === "C") {
     return [
-      ...rectPatches(art, 1, -11, cellW - 2, 1.8),
-      ...rectPatches(art, 1, -11, 1.8, 11),
-      ...rectPatches(art, 1, -1.8, cellW - 2, 1.8),
+      ...stroke(art, 1, -11, cellW - 2, 1.8),
+      ...stroke(art, 1, -11, 1.8, 11),
+      ...stroke(art, 1, -1.8, cellW - 2, 1.8),
     ];
   }
   if (cluster === "B") {
     return [
-      ...rectPatches(art, 1, -11, 1.8, 11),
-      ...rectPatches(art, 1, -11, cellW - 2.4, 1.8),
-      ...rectPatches(art, 1, -6.2, cellW - 2.4, 1.6),
-      ...rectPatches(art, 1, -1.8, cellW - 2.4, 1.8),
-      ...rectPatches(art, cellW - 2.8, -10.2, 1.6, 9.2),
+      ...stroke(art, 1, -11, 1.8, 11),
+      ...stroke(art, 1, -11, cellW - 2.4, 1.8),
+      ...stroke(art, 1, -6.2, cellW - 2.4, 1.6),
+      ...stroke(art, 1, -1.8, cellW - 2.4, 1.8),
+      ...stroke(art, cellW - 2.8, -10.2, 1.6, 9.2),
     ];
   }
-  // General compact stroke for secondary station letters/digits/separators.
-  const h = cluster === "·" ? 2.2 : 8.5;
-  const top = cluster === "·" ? -6.2 : -9.2;
-  return rectPatches(art, 1.2, top, Math.max(1.8, cellW - 2.4), h);
+  if (cluster === "N" || cluster === "H") {
+    return [
+      ...stroke(art, 1, -11, 1.8, 11),
+      ...stroke(art, cellW - 2.8, -11, 1.8, 11),
+      ...(cluster === "N"
+        ? stroke(art, 1, -11, 1.8, 11, cellW - 3.8)
+        : stroke(art, 1, -6.2, cellW - 2, 1.6)),
+    ];
+  }
+  if (cluster === "E" || cluster === "F" || cluster === "R") {
+    const bars = [
+      ...stroke(art, 1, -11, 1.8, 11),
+      ...stroke(art, 1, -11, cellW - 2, 1.8),
+      ...stroke(art, 1, -6.2, cellW - 2, 1.6),
+    ];
+    if (cluster === "E") bars.push(...stroke(art, 1, -1.8, cellW - 2, 1.8));
+    if (cluster === "R")
+      bars.push(
+        ...stroke(art, cellW - 2.8, -11, 1.8, 6.4),
+        ...stroke(art, 2, -5, 1.9, 5, cellW - 4.9),
+      );
+    return bars;
+  }
+  if (cluster === "·") return stroke(art, cellW / 2 - 1.2, -6.7, 2.4, 2.4);
+  return stroke(art, 1.2, -9.2, Math.max(1.8, cellW - 2.4), 8.5);
 }
 
 /** Deterministic terminal font for Author 1 (Foundry Grotesk). */
