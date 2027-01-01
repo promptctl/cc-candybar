@@ -99,8 +99,8 @@ export async function afterglow() {
   let aim: { control: Element; at: Point } | undefined;
   let landing: Landing | undefined;
   const expected: string[] = [];
-  function receive(at: Point, reached: Element | null) {
-    if (reached) expected.push("Activated " + reached.getAttribute("aria-label"));
+  function receive(at: Point, reached: Element | null, label = reached?.getAttribute("aria-label")) {
+    if (label) expected.push("Activated " + label);
     landing = { at, reached, covered: !!aim && covers(aim.control, aim.at) };
   }
   function accounted(when: string) {
@@ -111,7 +111,12 @@ export async function afterglow() {
   // [LAW:no-ambient-temporal-coupling] A later press still catches an
   // extra notice from an earlier one. A move can put the same coordinates
   // back in the parent page between aiming and pressing.
-  async function landed(what: string, act: () => Promise<unknown>, gone = () => false): Promise<Landing | undefined> {
+  async function landed(
+    what: string,
+    act: () => Promise<unknown>,
+    gone = () => false,
+    paintedLabel?: string,
+  ): Promise<Landing | undefined> {
     landing = undefined;
     const child = panelOf(shell).defaultView!;
     let input: MouseEvent | undefined;
@@ -126,7 +131,7 @@ export async function afterglow() {
       const frame = child.frameElement!;
       const box = frame.getBoundingClientRect();
       const at = { x: box.left + frame.clientLeft + event.clientX, y: box.top + frame.clientTop + event.clientY };
-      receive(at, controls().find(button => covers(button, at)) ?? null);
+      receive(at, controls().find(button => covers(button, at)) ?? null, paintedLabel);
     }, options);
     child.addEventListener("click", event => {
       if (event.detail) return;
@@ -155,24 +160,31 @@ export async function afterglow() {
   // [LAW:no-ambient-temporal-coupling] Hold the panel's next paint as
   // Chrome moves over ↻. A user can press the highlighted button before
   // the hover refit reaches the display. The first press must still work.
-  async function duringHover(at: Point) {
+  async function withPanelPaintHeld(action: (pending: () => number) => Promise<void>) {
     const child = panelOf(shell).defaultView!;
     const { requestAnimationFrame, cancelAnimationFrame } = child;
     const hand = handClock(child.performance.now());
     child.requestAnimationFrame = tick => -hand.clock.requestAnimationFrame(() => tick(hand.now()));
     child.cancelAnimationFrame = id => id < 0 ? hand.clock.cancelAnimationFrame(-id) : cancelAnimationFrame.call(child, id);
     try {
-      await mouse({ type: "mouseMoved", ...at });
-      await until("the probe highlighted with its hover paint still pending", () => {
-        const mark = child.document.querySelector("[data-pointer-feedback]");
-        return !!mark && covers(mark, at) && hand.pending() > 0;
-      });
-      await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1, clickCount: 1 });
-      await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0, clickCount: 1 });
+      await action(hand.pending);
     } finally {
       Object.assign(child, { requestAnimationFrame, cancelAnimationFrame });
       hand.turn(child.performance.now() - hand.now());
     }
+  }
+
+  async function duringHover(at: Point) {
+    const child = panelOf(shell).defaultView!;
+    await withPanelPaintHeld(async pending => {
+      await mouse({ type: "mouseMoved", ...at });
+      await until("the probe highlighted with its hover paint still pending", () => {
+        const mark = child.document.querySelector("[data-pointer-feedback]");
+        return !!mark && covers(mark, at) && pending() > 0;
+      });
+      await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1, clickCount: 1 });
+      await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0, clickCount: 1 });
+    });
   }
 
   // [LAW:no-ambient-temporal-coupling] The bar moves while it is pressed:
@@ -437,8 +449,30 @@ export async function afterglow() {
     // Folded, the terminal shows no bar, so only its title strip remains.
     await minimized(floating, "Minimizing the floating terminal", async () => {});
     await operable("after the floating terminal is restored");
-    await leave();
-    await until("the workspace again by " + way, () => !lab.matches(":modal"));
+    const canvas = surfaceOf(shell);
+    const before = pageBounds(canvas);
+    const backingWidth = canvas.width;
+    const probe = controls().find(isProbe)!;
+    const point = centre(probe);
+    const label = probe.getAttribute("aria-label")!;
+    const u = (point.x - before.left) / before.width;
+    const v = (point.y - before.top) / before.height;
+    await withPanelPaintHeld(async pending => {
+      await leave();
+      await until("the restored viewport with the old bar still painted", () => {
+        const after = pageBounds(canvas);
+        return !lab.matches(":modal") && pending() > 0 && !misplaced() &&
+          Math.abs(after.width - before.width) > 1 && canvas.width === backingWidth;
+      });
+      // The browser scales the accepted raster into the restored canvas.
+      // Aim at that picture before the replacement can change its hit map.
+      const after = pageBounds(canvas);
+      const at = { x: after.left + u * after.width, y: after.top + v * after.height };
+      const arrived = await landed("a press on the retained /health ↻", () => click(at), undefined, label);
+      if (!arrived || !near(arrived.at, at) || canvas.width !== backingWidth)
+        throw fail("A press did not reach the retained raster at " + spot(at));
+    });
+    await until("the replacement bar to paint at the restored width", () => canvas.width !== backingWidth);
     await operable("after returning by " + way);
   }
   accounted("At the phase's end");
