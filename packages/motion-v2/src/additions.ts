@@ -124,6 +124,7 @@ function consequence<W extends symbol, S, I, D>(
 ): Rule<W> {
   return {
     needs: [],
+    initialNeeds: integration.initialNeeds,
     initialize: integration.initialize,
     snapshot: integration.snapshot,
     evolve(sample, check, interval, batch) {
