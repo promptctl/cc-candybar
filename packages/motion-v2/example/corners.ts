@@ -7,6 +7,7 @@ import {
   materialFrame,
   Region,
   sameSurfacePoint,
+  tessellate,
   type Attribute,
   type Face,
   type FaceCorner,
@@ -89,16 +90,21 @@ for (const offset of [0, 2 ** 54])
     cursor.u = NaN;
     const patches = reverse ? [top, bottom] : [bottom, top];
     assert(!bottom.sample(d) && !top.sample(b), "outside sample");
-    assert(
-      !top.transfer(new Region(sheet, [[a, b, c]])).length,
-      "edge-only contact",
-    );
+    assert(!top.transfer({ corners: [a, b, c] }).length, "edge-only contact");
 
+    const otherDiagonal = bottom.transfer({
+      corners: reverse ? [d, b, a] : [a, b, d],
+    });
+    assert(
+      otherDiagonal.length === 1 &&
+        area(new Region(sheet, [otherDiagonal[0]!.corners])) === 4,
+      "source side of crossing triangle",
+    );
     // The print boundary touches the tip of the notch. The two
     // surviving areas share a point, but no material edge.
     const notch = new Region(sheet, [[a, p(1, 0), p(2, 2), p(3, 0), b, c, d]]);
-    const printed = bottom
-      .transfer(notch)
+    const printed = tessellate(notch)
+      .flatMap(bottom.transfer)
       .reduce(
         (sum, { corners }) => sum + area(new Region(sheet, [corners])),
         0,
@@ -131,9 +137,13 @@ for (const offset of [0, 2 ** 54])
           "lost seam",
         );
         for (const spacing of [4, 1]) {
+          const mesh = [...tessellate(piece.region, spacing)];
+          if (reverse) mesh.reverse();
+          let covered = 0;
           for (const print of patches) {
             let found = false;
-            for (const tri of print.transfer(piece.region, spacing)) {
+            for (const tri of mesh.flatMap(print.transfer)) {
+              covered += area(new Region(sheet, [tri.corners]));
               assert(tri.face.id === print.face.id, "swapped chart");
               tri.corners.forEach((point, i) => {
                 const { x: px, y: py } = local.metres(point);
@@ -147,6 +157,11 @@ for (const offset of [0, 2 ** 54])
             }
             assert(found, "missing seam copy");
           }
+          assert(
+            Math.abs(covered - area(piece.region)) <=
+              mesh.length * 16 * Number.EPSILON,
+            "print coverage",
+          );
         }
       }
       // A measuring tool needs a pose, a face and the two inverse maps.

@@ -6,9 +6,8 @@ import {
   type Face,
   type Selection,
 } from "./geometry.js";
-import { tessellate, type Triangle } from "./mesh.js";
-import { barycentric, clip, leftOf } from "./planar.js";
-import { Region, rimEdges } from "./region.js";
+import type { Triangle } from "./mesh.js";
+import { barycentric, clip, leftOf, turn } from "./planar.js";
 import { interpolateUV, type TextureCoordinate } from "./texture.js";
 
 export interface FaceCorner<S extends symbol> extends Selection<S, "corner"> {
@@ -26,13 +25,19 @@ export function cornerPatch<S extends symbol>(
   const frame = face.representation;
   if (texture.representation !== frame || texture.domain !== "corner")
     throw RangeError("expected corner coordinates for this representation");
-  const a = capturePoint(frame, corners[0]),
-    b = capturePoint(frame, corners[1]),
-    c = capturePoint(frame, corners[2]);
-  const triangle = new Region(frame, [[a, b, c]]);
-  const sides = Array.from(rimEdges(triangle), ({ start, end }) =>
-    leftOf(start, end),
-  );
+  function vertices(points: Triangle<S>["corners"]) {
+    const a = capturePoint(frame, points[0]),
+      b = capturePoint(frame, points[1]),
+      c = capturePoint(frame, points[2]);
+    const winding = turn(a, b, c);
+    if (!winding) throw RangeError("expected a triangle of positive area");
+    return { a, b, c, winding };
+  }
+  const { a, b, c, winding } = vertices(corners);
+  const sides =
+    winding > 0
+      ? [leftOf(a, b), leftOf(b, c), leftOf(c, a)]
+      : [leftOf(b, a), leftOf(c, b), leftOf(a, c)];
   function at(index: FaceCorner<S>["index"]) {
     const { u, v } = texture.read({
       representation: frame,
@@ -55,21 +60,18 @@ export function cornerPatch<S extends symbol>(
     sample,
     // [LAW:locality-or-seam] Clip each convex piece separately. A valid
     // print can touch itself at the tip of a notch in the material.
-    transfer(material: Region<S>, maxEdge?: number) {
-      if (material.representation !== frame)
-        throw RangeError("foreign material");
-      return tessellate(material, maxEdge).flatMap(({ corners }) => {
-        let polygon = [...corners];
-        for (const side of sides) polygon = clip(polygon, side);
-        return polygon.slice(2).map((r, i) => {
-          const p = polygon[0]!,
-            q = polygon[i + 1]!;
-          return {
-            face,
-            corners: [p, q, r] as const,
-            uv: [sample(p)!, sample(q)!, sample(r)!] as const,
-          };
-        });
+    transfer({ corners }: Pick<Triangle<S>, "corners">) {
+      const { a, b, c, winding } = vertices(corners);
+      let polygon = winding > 0 ? [a, b, c] : [a, c, b];
+      for (const side of sides) polygon = clip(polygon, side);
+      return polygon.slice(2).map((r, i) => {
+        const p = polygon[0]!,
+          q = polygon[i + 1]!;
+        return {
+          face,
+          corners: [p, q, r] as const,
+          uv: [sample(p)!, sample(q)!, sample(r)!] as const,
+        };
       });
     },
   };
