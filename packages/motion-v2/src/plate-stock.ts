@@ -86,15 +86,17 @@ export class PlateStock<S extends symbol> {
     const { division, remainder } = held.binding.material.select(
       Array.from(selected, (name) => this.#part(name)),
     );
-    const split = new Separation(held.body, division as Division<S>, (id) =>
-      remainder?.id === id
-        ? Object.freeze({
-            kind: "support",
-            stock: this,
-            material: remainder.support as Support<S>,
-          })
-        : Object.freeze({ kind: "independent", member: this.member(id) }),
-    );
+    const split = new Separation(held.body, division as Division<S>, {
+      stock: this,
+      assign: (id) =>
+        remainder?.id === id
+          ? Object.freeze({
+              kind: "support",
+              stock: this,
+              material: remainder.support as Support<S>,
+            })
+          : Object.freeze({ kind: "independent", member: this.member(id) }),
+    });
     return Object.freeze({
       split,
       destination: (name: StockMember) => {

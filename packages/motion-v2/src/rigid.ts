@@ -122,32 +122,32 @@ type BodyPlacement = Pick<Box, "id" | "x" | "y"> & {
   readonly friction?: number;
   readonly restitution?: number;
 };
-export type Body = BodyPlacement &
-  (
+export type Body = BodyPlacement & {
+  readonly motion: Box["motion"];
+  readonly shape:
+    | BoxShape
     | {
-        readonly motion: Box["motion"];
-        readonly shape:
-          | BoxShape
-          | {
-              readonly kind: "plate";
-              readonly region: Region<symbol>;
-              readonly metresPerUnit: number;
-            };
-      }
-    | {
-        readonly motion: Extract<Box["motion"], { kind: "dynamic" }>;
-        readonly shape: {
-          readonly kind: "partition";
-          readonly division: Division;
-          readonly metresPerUnit: number;
-        };
-      }
-  );
+        readonly kind: "plate";
+        readonly region: Region<symbol>;
+        readonly metresPerUnit: number;
+      };
+};
+// [LAW:types-are-the-program] A stock requires density. Existing authors
+// may still mount any ordinary body as either fixed or dynamic.
+export type PartitionedPlate = BodyPlacement & {
+  readonly motion: Extract<Box["motion"], { kind: "dynamic" }>;
+  readonly shape: {
+    readonly kind: "partition";
+    readonly division: Division;
+    readonly metresPerUnit: number;
+  };
+};
 export type InertialBox = BodyPlacement & {
   readonly shape: BoxShape;
   readonly motion: InertialMotion;
 };
-type MechanicalBody = Body | InertialBox;
+type AssemblyBody = Body | PartitionedPlate;
+type MechanicalBody = AssemblyBody | InertialBox;
 export type BodyEdit<S extends symbol = symbol> =
   | Attachment<S>
   | Follow<S>
@@ -159,13 +159,17 @@ export type BodyEdit<S extends symbol = symbol> =
     }
   | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
   | { readonly kind: "remove"; readonly id: BodyId<S> }
-  | { readonly kind: "add"; readonly body: Body }
-  | { readonly kind: "replace"; readonly id: BodyId<S>; readonly body: Body };
+  | { readonly kind: "add"; readonly body: AssemblyBody }
+  | {
+      readonly kind: "replace";
+      readonly id: BodyId<S>;
+      readonly body: AssemblyBody;
+    };
 export interface Assembly<S extends symbol = symbol> {
   readonly solver?: S;
   readonly solverIterations?: number;
   readonly gravity: Scene["gravity"];
-  readonly bodies: readonly Body[];
+  readonly bodies: readonly AssemblyBody[];
 }
 export interface ReceptionAssembly<S extends symbol = symbol> extends Omit<
   Assembly<S>,
@@ -267,6 +271,7 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   ) => StockOffer | undefined;
   readonly reception: (request: Reception) => ReceptionResult<S> | undefined;
   readonly canReceive: (id: symbol, source?: Region<symbol>) => boolean;
+  readonly canSeparate: Roster["canSeparate"];
   readonly participated: (id: symbol) => boolean;
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
@@ -348,6 +353,7 @@ function frame(
     reception: (request: Reception) =>
       reception?.request === request ? reception.result : undefined,
     canReceive: bodies.canReceive,
+    canSeparate: bodies.canSeparate,
     participated: participants?.has ?? noActuation,
     connection: links.connection,
     contacts,
@@ -669,8 +675,6 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
   const children = Array.from(
     split.successors(),
     ({ key, region, newEdges, assignment }) => {
-      if ((source.assignment?.kind === "support") !== !!assignment)
-        throw RangeError("expected a selection from the live support");
       const { desc, plate } = dynamicPlate(
         rapier,
         { ...source, region, assignment },
@@ -752,7 +756,7 @@ function amend(
       return draft.current;
     };
   }
-  function place(body: Body, removed?: BodyId) {
+  function place(body: AssemblyBody, removed?: BodyId) {
     const key = body.id;
     const occupant = bodies.member(key);
     if (typeof key !== "symbol" || (occupant && occupant !== removed))

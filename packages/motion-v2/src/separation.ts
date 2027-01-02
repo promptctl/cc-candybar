@@ -6,7 +6,7 @@ import { Division, fracturePlate, type FractureLayout } from "./division.js";
 import type { Region } from "./region.js";
 import type { BodyId } from "./roster.js";
 import type { RegionId } from "./bonds.js";
-import type { Assignment } from "./plate-stock.js";
+import type { Assignment, PlateStock } from "./plate-stock.js";
 
 type Successor<S extends symbol> = CutPart<S> & {
   readonly key: symbol;
@@ -25,6 +25,7 @@ const bound = Symbol.for("@promptctl/candymotion/separation");
 export class Separation<S extends symbol = symbol> {
   /** A small identity for the handoff, independent of its geometry graph. */
   readonly identity = Symbol("separation");
+  readonly stock?: PlateStock<S>;
   readonly #pieces = new Map<RegionId, Successor<S>>();
   private get [bound]() {
     return this.#pieces.size;
@@ -36,15 +37,19 @@ export class Separation<S extends symbol = symbol> {
   constructor(
     readonly carrier: BodyId,
     readonly division: Division<S>,
-    assign?: (id: RegionId) => Assignment<S>,
+    selection?: {
+      readonly stock: PlateStock<S>;
+      readonly assign: (id: RegionId) => Assignment<S>;
+    },
   ) {
     Division.require(division);
+    this.stock = selection?.stock;
     // Reversing the same cut changes traversal order. Keep native insertion
     // stable without imposing that order on the material author.
     for (const { id, region, newEdges } of division.parts
       .slice()
       .sort((a, b) => compareContours(a.region, b.region))) {
-      const assignment = assign?.(id);
+      const assignment = selection?.assign(id);
       const key =
         assignment?.kind === "support"
           ? assignment.stock.key

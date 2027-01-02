@@ -205,7 +205,10 @@ interface Pose {
   readonly angle: number;
   readonly mass?: MassReading;
 }
-interface Destinations extends Pick<Roster, "canReceive" | "member"> {
+interface Destinations extends Pick<
+  Roster,
+  "canReceive" | "canSeparate" | "member"
+> {
   readonly get: (id: symbol) => Pose | undefined;
 }
 export type SolvedPoints = Pick<Destinations, "get">;
@@ -239,7 +242,7 @@ export function command(
   const pose = members.get(id);
   if (
     !pose ||
-    !members.canReceive(id, split?.division.source) ||
+    !(split ? members.canSeparate(split) : members.canReceive(id)) ||
     (!assembly && (input?.at.frame !== "world" || accepts !== "N s")) ||
     (input && accepts !== "N s" && accepts !== "N")
   )

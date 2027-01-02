@@ -10,11 +10,12 @@ import {
   type Point,
 } from "@promptctl/candymotion";
 import {
+  breakOnImpact,
   plateStock,
   separating,
   onCarrier,
   type AssemblyFrame,
-  type Body,
+  type PartitionedPlate,
   type BodyId,
   type Separation,
 } from "@promptctl/candymotion/rapier";
@@ -60,7 +61,7 @@ function print(count: number, reverse = false) {
   return division;
 }
 type Pattern = ReturnType<typeof print>;
-function plate(division: Pattern, x: number): Body {
+function plate(division: Pattern, x: number): PartitionedPlate {
   return {
     id: Symbol(),
     x,
@@ -124,6 +125,27 @@ function tear(retry: boolean) {
     }),
   );
   const pin = read().connection(key)!;
+  // A fresh cut and the admitted stock occupy the very same outline.
+  // An unusable cut must not acquire a pin or wait for a future impact.
+  const unbound = onCarrier(id, pattern);
+  const prior = w.revision;
+  check(
+    read().canSeparate(selected.split) &&
+      !read().canSeparate(unbound) &&
+      !w.set(state, {
+        kind: "follow",
+        id: pin.id,
+        split: unbound,
+        part: middle.id,
+        at: mark,
+      }).accepted &&
+      !breakOnImpact(w, state, port, id, pattern.source, {
+        unit: "N s",
+        value: 1,
+      }).accepted &&
+      prior === w.revision,
+    "admitted an unusable cut",
+  );
   result(
     w.set(state, {
       kind: "follow",

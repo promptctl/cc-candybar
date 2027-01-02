@@ -2550,7 +2550,7 @@ original plate. Neither newly issued body can explain that exchange.
 
 ### Release a few members at a time
 
-To reuse one partition on several moving objects, give each dynamic body
+To reuse one partition on several moving objects, give each `PartitionedPlate`
 the shape `{ kind: "partition", division, metresPerUnit }`. Each starts as
 one plate. In the Rapier entry point, call `plateStock(frame, id, division)`
 with its first admitted body ID. Keep the returned stock and obtain a
@@ -2563,6 +2563,9 @@ After acceptance `stock.resolve(frame, member)` on the new reading gives
 the current body and its material region. Use that region as the origin
 for `plateFrame`. Retain the member for a later selection or claim.
 A stale body ID or a member of a different installation cannot release it.
+Use `frame.canSeparate(split)` to check the carrier and its partition.
+An ordinary point load can still reach the support. Choosing an unrelated
+cut of that same outline would discard the stock's member identities.
 
 Waiting members share the remaining mass, even across disjoint islands.
 The last member already has independent motion and keeps any physical

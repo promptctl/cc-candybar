@@ -19,6 +19,7 @@ export {
   assemblyWithReception,
   assemblyWithStock,
   type Body,
+  type PartitionedPlate,
   type InertialBox,
   type ReceptionAssembly,
   type BodyEdit,

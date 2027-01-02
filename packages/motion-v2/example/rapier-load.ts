@@ -9,6 +9,7 @@ import {
   assembly,
   loadRapier,
   type Body,
+  type Assembly as RigidAssembly,
   type BodyId,
   type BodyImpulse,
   type BodyForce,
@@ -25,7 +26,7 @@ export const rectangle: Body = {
   shape: { kind: "box", halfWidth: 1, halfHeight: 0.5 },
 };
 export function setup(
-  bodies: readonly Body[] = [rectangle],
+  bodies: RigidAssembly["bodies"] = [rectangle],
   ms = 10,
   fork = R,
   solverIterations?: number,
