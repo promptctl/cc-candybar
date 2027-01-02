@@ -1,3 +1,4 @@
+import { moment } from "./moment.js";
 import { bodyArm, bodyPointVelocity, type CentredMotion } from "./body-mass.js";
 import type { Connection, ConnectionId } from "./connection.js";
 import {
@@ -107,7 +108,7 @@ export function opening(
     direction: number,
   ): SignedImpulse {
     const arm = bodyArm(pose, at);
-    const value = direction * (arm.x * y.value - arm.y * x.value);
+    const value = direction * moment([{ arm, x: x.value, y: y.value }]);
     if (!Number.isFinite(value))
       throw RangeError("unrepresentable angular impulse");
     return Object.freeze({
@@ -122,11 +123,32 @@ export function opening(
     anchor,
     at,
     mark: material?.at,
-    velocity: bodyPointVelocity(body, anchor),
+    velocity: Object.freeze(bodyPointVelocity(body, anchor)),
     reaction: frame.canReceive(mount.id)
       ? ("support" as const)
       : ("world" as const),
     partImpulse: signed(body, 1),
     supportImpulse: signed(mount, -1),
   });
+}
+
+export function hasKick({
+  partImpulse,
+}: Pick<DepartureReceipt, "partImpulse">) {
+  return !!(partImpulse.x.value || partImpulse.y.value);
+}
+
+export function openingLoads(release: ReturnType<typeof opening>) {
+  if (!hasKick(release)) return [];
+  const { at, partImpulse, supportImpulse, support, reaction, ticket } =
+    release;
+  const on = (id: BodyId, { x, y }: SignedImpulse) => ({
+    target: { id, accepts: "N s" as const },
+    at,
+    x,
+    y,
+  });
+  const loads = [on(ticket.part, partImpulse)];
+  if (reaction === "support") loads.push(on(support, supportImpulse));
+  return loads;
 }

@@ -199,6 +199,7 @@ function run(fixed: boolean, zero: boolean, veto = false, reverse = false) {
       receipt.ticket === ticket &&
       read().openings[0] === receipt &&
       !read().connection(main.key) &&
+      Object.isFrozen(receipt.velocity) &&
       receipt.mark?.y === -0.25 &&
       receipt.interval.end.value === w.time.tick.value,
     "opening did not commit",

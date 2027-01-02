@@ -29,7 +29,13 @@ import {
   type Attachment,
   type Follow,
 } from "./connection.js";
-import { Departure, opening, type DepartureReceipt } from "./departure.js";
+import {
+  Departure,
+  hasKick,
+  opening,
+  openingLoads,
+  type DepartureReceipt,
+} from "./departure.js";
 import { ownedOutput } from "./owned-output.js";
 import { Roster, type BodyId, type Plate, type Profile } from "./roster.js";
 import { plateCollider, fixedProfile } from "./profile.js";
@@ -1249,7 +1255,7 @@ function mechanicalExchanges(frame: AssemblyFrame) {
   if (!frame.openings.length) return later;
   return [
     ...frame.openings.flatMap((receipt) =>
-      receipt.partImpulse.x.value || receipt.partImpulse.y.value
+      hasKick(receipt)
         ? [
             exchange(
               receipt.support,
@@ -1366,18 +1372,16 @@ function participant<Kick extends AssemblyCommand>(
   }
   const receiver: Receiver<Kick, Batch, readonly [AssemblyFrame]> = {
     submissionKey: rapier
-      ? (input) =>
-          Reception.is(input)
-            ? receptionSlot
-            : Departure.is(input)
-              ? input.joint
-              : StockDeparture.is(input)
-                ? input.donor
-                : Actuation.is(input)
-                  ? input.end?.kind === "separate"
-                    ? input.end.split.carrier
-                    : (input.release?.id ?? input)
-                  : undefined
+      ? (input) => {
+          if (Reception.is(input)) return receptionSlot;
+          if (Departure.is(input)) return input.joint;
+          if (StockDeparture.is(input)) return input.donor;
+          if (Actuation.is(input))
+            return input.end?.kind === "separate"
+              ? input.end.split.carrier
+              : (input.release?.id ?? input);
+          return undefined;
+        }
       : undefined,
     validateSubmission: {
       output: 0,
@@ -1422,23 +1426,7 @@ function participant<Kick extends AssemblyCommand>(
             throw RangeError("conflicting departures");
           const release = opening(kick, current, engine.current.bodies);
           (openings ??= new Map()).set(kick.joint, release);
-          const { at, partImpulse, supportImpulse, support, reaction } =
-            release;
-          if (partImpulse.x.value || partImpulse.y.value) {
-            loads.push({
-              target: { id: kick.part, accepts: "N s" },
-              at,
-              x: partImpulse.x,
-              y: partImpulse.y,
-            });
-            if (reaction === "support")
-              loads.push({
-                target: { id: support, accepts: "N s" },
-                at,
-                x: supportImpulse.x,
-                y: supportImpulse.y,
-              });
-          }
+          loads.push(...openingLoads(release));
         } else loads.push(kick);
       }
       const mechanics = combine(
