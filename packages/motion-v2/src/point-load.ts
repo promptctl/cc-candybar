@@ -5,7 +5,6 @@ import { bodyArm, type MassReading } from "./body-mass.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 import { captureQuantity, inUnit, type Point } from "./description.js";
-import type { Frame } from "./rigid.js";
 import type { BodyId, Roster } from "./roster.js";
 import { capturePhysicalPoint } from "./physical-point.js";
 
@@ -21,7 +20,7 @@ type ActuationEnd =
   | {
       readonly kind: "separate";
       readonly split: Separation;
-      readonly when?: (solved: Pick<Frame, "get">) => boolean;
+      readonly when?: (solved: SolvedPoints) => boolean;
     };
 // Identity belongs to this particular captured command. Two equal
 // firings can have independent physical and material consequences.
@@ -209,6 +208,7 @@ interface Pose {
 interface Destinations extends Pick<Roster, "canReceive" | "member"> {
   readonly get: (id: symbol) => Pose | undefined;
 }
+export type SolvedPoints = Pick<Destinations, "get">;
 type FindLink = ((key: symbol) => Connection | undefined) | undefined;
 function loadOn(input: BodyLoad, pose: Pose) {
   const { accepts: unit } = input.target;

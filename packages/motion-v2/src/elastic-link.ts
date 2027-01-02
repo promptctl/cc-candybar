@@ -35,6 +35,7 @@ import {
   separateWhen,
   type AssemblyInput,
   type BodyForce,
+  type SolvedPoints,
 } from "./point-load.js";
 import {
   useAssemblyLoad,
@@ -162,7 +163,7 @@ function travel(start: ElasticState<symbol>, end: ReturnType<typeof span>) {
 
 function opens(
   start: ElasticState<symbol>,
-  after: Pick<Frame, "get">,
+  after: SolvedPoints,
   prior: number,
   limit: number,
 ) {
