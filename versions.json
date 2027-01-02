@@ -4,15 +4,22 @@
     {
       "version": "pr-1477",
       "ref": "refs/pull/1477/merge",
-      "sha": "43da190f11e5ed3a117a186b715ab1d809430414",
-      "timestamp": "2027-01-02T00:40:25.635Z",
+      "sha": "1873cc9797826468cc7c2c51059118f03be4ae6d",
+      "timestamp": "2027-01-02T00:55:49.332Z",
       "commits": [
         {
-          "sha": "43da190f11e5ed3a117a186b715ab1d809430414",
+          "sha": "1873cc9797826468cc7c2c51059118f03be4ae6d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T00:33:35Z",
-          "message": "Merge a12247c79738d0bf80016c328bb5c1ae9b350351 into ae5459c65881c4b8a464fcac5ecc41f243fb86c0\n"
+          "timestamp": "2027-01-02T00:52:00Z",
+          "message": "Merge 260040fb94ffeeff49c94ad33a18468692833217 into ae5459c65881c4b8a464fcac5ecc41f243fb86c0\n"
+        },
+        {
+          "sha": "260040fb94ffeeff49c94ad33a18468692833217",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T17:51:32-07:00",
+          "message": "fix(motion): preserve fracture ownership and bound burst searches\n"
         },
         {
           "sha": "a12247c79738d0bf80016c328bb5c1ae9b350351",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T04:33:13-07:00",
           "message": "Reject initial deadlines that passed during preparation\n"
-        },
-        {
-          "sha": "29281cdbadc43c37cba027007da5be63aa6369f0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T04:31:00-07:00",
-          "message": "Carry steady grain credit on simulation interval ends\n"
         }
       ]
     },
