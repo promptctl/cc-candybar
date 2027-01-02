@@ -376,7 +376,7 @@ export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
   if (!weights) return undefined;
   return Object.freeze({
     artwork: patch.artwork,
-    ...interpolateUV(patch.vertices, weights),
+    ...interpolateUV([a, b, c], weights),
   });
 }
 
