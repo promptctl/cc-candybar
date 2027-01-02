@@ -93,13 +93,14 @@ function roster<S extends symbol>(
     draw: (seed: number, id: SampleMember<S>, event: DrawEvent) =>
       uniform(seed, key, live.require(id), event),
   });
-  return { view, live, retired };
+  return { key, view, live, retired };
 }
 function revise<S extends symbol>(
-  key: string,
   before: ReturnType<typeof roster<S>>,
   names: ReadonlySet<string>,
 ) {
+  if (before.live.size === names.size && [...names].every(before.view.member))
+    return before;
   const live = before.live.copy();
   const retired = new Map(before.retired);
   for (const [id, { name, birth }] of before.live.entries()) {
@@ -114,7 +115,7 @@ function revise<S extends symbol>(
       retired.delete(name);
     }
   }
-  return roster(key, live, retired);
+  return roster(before.key, live, retired);
 }
 
 export function sampleStock<S extends symbol>(
@@ -122,7 +123,7 @@ export function sampleStock<S extends symbol>(
   key: string,
   names: readonly string[],
 ): SampleStock<S> {
-  return revise(key, roster<S>(key), namesOf(names)).view;
+  return revise(roster<S>(key), namesOf(names)).view;
 }
 
 type Draft<W extends symbol> = Pick<TimedEdit<W>, "install" | "receive">;
@@ -132,10 +133,10 @@ export function installSampleStock<W extends symbol, S extends symbol>(
   key: string,
   names: readonly string[],
 ): readonly [
-  Local<Reference<W, SampleStock<S>>>,
+  Local<Reference<W, SampleStock<S>, never>>,
   Local<Receiving<W, readonly string[]> & Events<W, never>>,
 ] {
-  const initial = revise(key, roster<S>(key), namesOf(names));
+  const initial = revise(roster<S>(key), namesOf(names));
   const state = d.install(
     { id: scope, initial: initial.view },
     { exact: (v) => v },
@@ -154,7 +155,7 @@ export function installSampleStock<W extends symbol, S extends symbol>(
     continuation: "exact",
     initialNeeds: [],
     evolve(prior, names) {
-      const next = names ? revise(key, prior, names) : prior;
+      const next = names ? revise(prior, names) : prior;
       return { next, output: [next.view], needs: [], occurrences: [] };
     },
   });
@@ -167,7 +168,7 @@ export function drawEvents<W extends symbol>(
   d: Draft<W>,
   name: string,
 ): readonly [
-  Local<Reference<W, number>>,
+  Local<Reference<W, number, never>>,
   Local<Receiving<W, true> & Events<W, number>>,
 ] {
   const total = d.install({ id: Symbol(name), initial: 0 });

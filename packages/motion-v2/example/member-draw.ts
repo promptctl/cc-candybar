@@ -69,6 +69,12 @@ const [stock, change, count, hit, other, flash] = result(
 );
 const before = result(w.read(stock)),
   old = before.member("a")!;
+if (false) {
+  // @ts-expect-error Stage membership edits through the issuing receiver.
+  w.set(stock, small);
+  // @ts-expect-error Historical counts cannot spend the next occurrence.
+  w.set(count, 2);
+}
 const replace = (list: readonly string[]) => [...list];
 check(
   !w.edit((d) => {
@@ -95,7 +101,7 @@ result(w.dispose());
 function branch(veto: boolean) {
   const {
     world,
-    bindings: [stockNow, total, taps, lights],
+    bindings: [stockNow, total, taps, lights, editsNow],
   } = result(
     restore(checkpoint, scope, "draw", (d, pair) => {
       const [state, edits] = installSampleStock(d, plate, "plate", []);
@@ -104,7 +110,13 @@ function branch(veto: boolean) {
       pair(change, edits);
       pair(other, m);
       pair(flash, f);
-      return [pair(stock, state), pair(count, n), pair(hit, h), f] as const;
+      return [
+        pair(stock, state),
+        pair(count, n),
+        pair(hit, h),
+        f,
+        edits,
+      ] as const;
     }),
   );
   const reader = result(world.subscribe(taps));
@@ -151,6 +163,12 @@ function branch(veto: boolean) {
   check(
     events.join() === "0,1" && result(world.read(total)) === 2,
     "lost multiplicity",
+  );
+  result(world.edit((d) => d.submit(editsNow, "reorder", ["a", "b"], replace)));
+  result(world.time.advance(1));
+  check(
+    result(world.read(stockNow)) === now,
+    "reorder replaced the observed membership",
   );
   const prior = calls;
   result(world.edit((d) => d.submit(lights, "other", true)));
