@@ -4,15 +4,22 @@
     {
       "version": "pr-1486",
       "ref": "refs/pull/1486/merge",
-      "sha": "5ff1ca08686ad72b28b05c40818d0306b024b7fb",
-      "timestamp": "2027-01-02T13:09:45.493Z",
+      "sha": "272e89686eda1f3d06a20821cec079cb2f990591",
+      "timestamp": "2027-01-02T13:14:44.070Z",
       "commits": [
         {
-          "sha": "5ff1ca08686ad72b28b05c40818d0306b024b7fb",
+          "sha": "272e89686eda1f3d06a20821cec079cb2f990591",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:05:56-07:00",
-          "message": "Merge 4efbbbb3ba7253e141364a3eff7554107fdcad2d into 507026310b2bbdbacefd1f1c9f7f979922c8cb6b\n"
+          "timestamp": "2027-01-02T13:10:09Z",
+          "message": "Merge d13a68d1d205ce597c71631a0775e28387674428 into 507026310b2bbdbacefd1f1c9f7f979922c8cb6b\n"
+        },
+        {
+          "sha": "d13a68d1d205ce597c71631a0775e28387674428",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:09:58-07:00",
+          "message": "fix(motion-v2): resolve live strain separately from the last solved interval\n"
         },
         {
           "sha": "4efbbbb3ba7253e141364a3eff7554107fdcad2d",
