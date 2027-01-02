@@ -119,8 +119,11 @@ export function fractureSampler<S extends symbol>(
         [part, { pose, frame: plateFrame(region, metresPerUnit) }] as const,
     ),
   );
-  return (ordinal: number, count: number): FractureSite => {
-    const { at, span } = sample(ordinal, count);
+  function locate(ordinal: number, count: number) {
+    const {
+      sample: { at, span },
+      path,
+    } = sample.locate(ordinal, count);
     const seam = seams.get(span.from)!;
     const selected = side && frames.get(seam[side]);
     const pose = shared ?? selected!.pose;
@@ -128,14 +131,19 @@ export function fractureSampler<S extends symbol>(
     const local = frame.on(pose.id, at);
     const world = worldPoint(pose, local);
     Object.freeze(world);
+    return { at: world, section: span, path, pose, local };
+  }
+  function site(ordinal: number, count: number): FractureSite {
+    const { at, pose, local } = locate(ordinal, count);
     const velocity = bodyPointVelocity(pose, local);
     if (![velocity.xPerSecond, velocity.yPerSecond].every(Number.isFinite))
       throw RangeError("unrepresentable fracture velocity");
     return Object.freeze({
-      at: world,
+      at,
       velocity: Object.freeze(velocity),
     });
-  };
+  }
+  return { locate, sample: site };
 }
 
 /** Place equal portions along unique fresh seams, carrying the selected
@@ -153,7 +161,7 @@ export function fractureSites<S extends symbol>(
   return Object.freeze({
     *[Symbol.iterator]() {
       for (let ordinal = 0; ordinal < count; ordinal++)
-        yield sample(ordinal, count);
+        yield sample.sample(ordinal, count);
     },
   });
 }

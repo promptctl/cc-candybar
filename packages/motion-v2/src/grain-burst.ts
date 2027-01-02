@@ -14,7 +14,17 @@ export interface BurstSite {
   readonly at: Point<"world">;
   readonly velocity?: Velocity;
 }
-export type BurstSites = (ordinal: number, count: number) => BurstSite;
+export interface BurstLocation {
+  readonly at: Point<"world">;
+  /** Identity of the straight span containing this site. */
+  readonly section: object | undefined;
+  /** Distinguishes repeated uses of the same path. */
+  readonly path: number;
+}
+export interface BurstSites {
+  readonly locate: (ordinal: number, count: number) => BurstLocation;
+  readonly sample: (ordinal: number, count: number) => BurstSite;
+}
 // A contiguous prefix needs no ordinal list. Spatially blocked requests keep
 // their original ordinals when the remaining sites are admitted.
 export type BurstReservation = number | readonly number[];
@@ -79,7 +89,9 @@ export function captureBurst(burst: GrainBurst): GrainBurst {
 }
 
 export function burstSite(burst: GrainBurst, ordinal: number): BurstSite {
-  return burst.sites ? burst.sites(ordinal, burst.count) : { at: burst.at };
+  return burst.sites
+    ? burst.sites.sample(ordinal, burst.count)
+    : { at: burst.at };
 }
 
 function captureVelocity(velocity: Velocity): Velocity {

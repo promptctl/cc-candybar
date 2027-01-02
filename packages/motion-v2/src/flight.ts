@@ -70,7 +70,6 @@ import type { Outcome } from "./outcome.js";
 import { useReceiver } from "./declaration.js";
 import {
   allocateBursts,
-  burstSite,
   captureBurst,
   type BurstReservation,
   type GrainBurst,
@@ -684,8 +683,36 @@ function reserveBurst(
     ordinal < count && ordinals.length < allowed;
     ordinal++
   ) {
-    const { at } = burstSite(burst, ordinal);
-    if (sites.blocked(at.x, at.y)) continue;
+    const location = burst.sites.locate(ordinal, count);
+    const { at } = location;
+    const blocker = sites.blocker(at.x, at.y);
+    if (blocker) {
+      // Skip only a range inside this one disc and this one straight span.
+      // A path can repeat or jump to another span, so both identities matter.
+      if (location.section && count - ordinal > 32) {
+        let left = ordinal,
+          right = count - 1;
+        while (left < right) {
+          const middle = left + Math.ceil((right - left) / 2);
+          let next: ReturnType<typeof burst.sites.locate> | undefined;
+          try {
+            next = burst.sites.locate(middle, count);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+          }
+          if (
+            next &&
+            next.path === location.path &&
+            next.section === location.section &&
+            sites.covers(blocker, at, next.at)
+          )
+            left = middle;
+          else right = middle - 1;
+        }
+        ordinal = left;
+      }
+      continue;
+    }
     sites.add(at.x, at.y);
     ordinals.push(ordinal);
   }

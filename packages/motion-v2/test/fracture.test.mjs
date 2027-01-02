@@ -542,3 +542,178 @@ test("path bursts keep ordinals through occupied sites and capacity in either fl
       take(w.dispose());
     }
 });
+
+test("disc admission skips covered spans without walking a huge request", () => {
+  for (const paired of [false, true]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const pair =
+      paired &&
+      take(
+        discFlights(
+          w,
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { radius: q("m", 0.125), restitution: 1 },
+        ),
+      );
+    const flight = pair
+      ? pair.first
+      : take(
+          w.edit((d) =>
+            acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+          ),
+        );
+    if (!pair)
+      take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(
+      emitter(w, flight, { lifetime: q("simulation ms", 125), limit: 2 }),
+    );
+    const station = Symbol.for("@promptctl/candymotion/path-station");
+    let samples = 0;
+    /** @param {ReturnType<typeof path>} line */
+    function watched(line) {
+      const sampler = Reflect.get(line, station);
+      return /** @type {typeof line} */ (
+        Object.create(line, {
+          [station]: {
+            value: {
+              ...sampler,
+              at(/** @type {readonly [bigint, bigint]} */ distance) {
+                if (++samples > 500) throw Error("walked blocked ordinals");
+                return sampler.at(distance);
+              },
+            },
+          },
+        })
+      );
+    }
+    const first = watched(path("world", point(0), point(0.125)));
+    const other = watched(path("world", point(10), point(10.125)));
+    take(source.along([first, other, first], 1_000_000_000));
+    take(w.time.advance(1));
+    const frame = take(w.read(flight[0]));
+    const xs = [0, 1].map(
+      (n) => present(frame.get(present(frame.member(n)))).x,
+    );
+    close(xs[0], 0, 1e-8);
+    close(xs[1], 10, 1e-8);
+    assert.deepEqual(take(source.read()), {
+      live: 2,
+      served: 2n,
+      unserved: 999_999_998n,
+    });
+    assert.ok(samples < 500);
+    take(w.dispose());
+  }
+});
+
+test("skipping covered spans agrees with individual diagonal stations", () => {
+  const first = path("world", point(0, 0), point(2, 2));
+  const second = path("world", point(7, -1), point(6, 2));
+  const paths = [first, second, first];
+  const count = 216;
+  const directions = /** @type {const} */ ([
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ]);
+  const expected = [];
+  for (const [ordinal, { at }] of Array.from(
+    centredSites(paths, count),
+  ).entries()) {
+    if (expected.some((s) => Math.hypot(at.x - s.at.x, at.y - s.at.y) < 0.25))
+      continue;
+    expected.push({ at, ordinal });
+    if (expected.length === 16) break;
+  }
+  assert.equal(expected.length, 16);
+  for (const paired of [false, true]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const pair =
+      paired &&
+      take(
+        discFlights(
+          w,
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { radius: q("m", 0.125), restitution: 1 },
+        ),
+      );
+    const flight = pair
+      ? pair.first
+      : take(
+          w.edit((d) =>
+            acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+          ),
+        );
+    if (!pair)
+      take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(
+      emitter(w, flight, { lifetime: q("simulation ms", 125), limit: 16 }),
+    );
+    take(
+      source.along(paths, count, {
+        aim: "world",
+        speed: q("m/s", 1),
+        directions,
+      }),
+    );
+    take(w.time.advance(1));
+    const frame = take(w.read(flight[0]));
+    for (const [number, { at, ordinal }] of expected.entries()) {
+      const id = present(frame.member(number));
+      const position = present(frame.get(id));
+      const speed = present(frame.velocity(id));
+      const direction = present(directions[ordinal % directions.length]);
+      close(position.x, at.x);
+      close(position.y, at.y);
+      close(speed.xPerSecond, direction[0]);
+      close(speed.yPerSecond, direction[1]);
+    }
+    assert.equal(take(source.read()).unserved, BigInt(count - expected.length));
+    take(w.dispose());
+  }
+});
+
+test("a path without a straight span declaration is sampled individually", () => {
+  const base = path("world", point(0), point(4));
+  const station = Symbol.for("@promptctl/candymotion/path-station");
+  const original = Reflect.get(base, station);
+  const curved = /** @type {typeof base} */ (
+    Object.create(base, {
+      [station]: {
+        value: {
+          kind: "open",
+          extent: original.extent,
+          at(/** @type {readonly [bigint, bigint]} */ distance) {
+            const sample = original.at(distance);
+            const metres = Number(distance[0]) / Number(distance[1]);
+            return { ...sample, at: point(Math.sin((metres * Math.PI) / 2)) };
+          },
+        },
+      },
+    })
+  );
+  const expected = [];
+  for (const { at } of centredSites([curved], 216)) {
+    if (expected.some((p) => Math.abs(p.x - at.x) < 0.25)) continue;
+    expected.push(at);
+    if (expected.length === 4) break;
+  }
+  assert.equal(expected.length, 4);
+  const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+  const flight = take(
+    w.edit((d) => acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1))),
+  );
+  take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+  const source = take(
+    emitter(w, flight, { lifetime: q("simulation ms", 125), limit: 4 }),
+  );
+  take(source.along(curved, 216));
+  take(w.time.advance(1));
+  const frame = take(w.read(flight[0]));
+  for (const [number, at] of expected.entries())
+    close(present(frame.get(present(frame.member(number)))).x, at.x);
+  take(w.dispose());
+});

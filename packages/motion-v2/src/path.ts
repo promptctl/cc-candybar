@@ -39,6 +39,8 @@ export interface StationPath<S, K extends PathKind = PathKind> {
   readonly [sampleStation]: {
     readonly kind: K;
     readonly extent: Ratio;
+    /** Each reported span is a straight segment in this path's frame. */
+    readonly linear?: true;
     readonly at: (distance: Ratio) => S;
   };
 }
@@ -53,21 +55,22 @@ export function centredSampler<S>(
   const spans: Array<{
     readonly start: Ratio;
     readonly end: Ratio;
+    readonly linear: boolean;
     readonly at: (distance: Ratio) => S;
   }> = [];
   for (const path of paths) {
     const sampler = path[sampleStation];
     if (!sampler) throw RangeError("expected a nonempty open path");
-    const { kind, extent: length, at } = sampler;
+    const { kind, extent: length, linear, at } = sampler;
     if (kind !== "open" || length[0] <= 0n)
       throw RangeError("expected a nonempty open path");
     validate?.(at(zero));
     const start = extent;
     extent = addRatios(start, length);
-    spans.push({ start, end: extent, at });
+    spans.push({ start, end: extent, linear: linear === true, at });
   }
   if (!spans.length) throw RangeError("expected at least one path");
-  return (ordinal: number, count: number) => {
+  function locate(ordinal: number, count: number) {
     if (
       !Number.isSafeInteger(count) ||
       !Number.isSafeInteger(ordinal) ||
@@ -87,8 +90,16 @@ export function centredSampler<S>(
       else left = middle + 1;
     }
     const span = spans[left]!;
-    return span.at(subtractRatios(station, span.start));
-  };
+    return {
+      sample: span.at(subtractRatios(station, span.start)),
+      path: left,
+      linear: span.linear,
+    };
+  }
+  return Object.assign(
+    (ordinal: number, count: number) => locate(ordinal, count).sample,
+    { locate },
+  );
 }
 
 /** Sample the centres of equal length portions of ordered open paths. Gaps
@@ -312,6 +323,7 @@ export function polyline<const F extends Plane, const K extends KnotsIn<F>>(
     [sampleStation]: Object.freeze({
       kind: "open" as const,
       extent: path.period,
+      linear: true as const,
       at,
     }),
     sample(distance: Quantity<"m">) {

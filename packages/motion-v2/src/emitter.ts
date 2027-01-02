@@ -387,12 +387,25 @@ function bindEmitter<W extends symbol, P extends symbol>(
         const sample = centredSampler<PathSample<"world">>(paths, ({ at }) => {
           captureWorldPoint(at);
         });
+        const locate = (ordinal: number, total: number) => {
+          const {
+            sample: { at, span },
+            path,
+            linear,
+          } = sample.locate(ordinal, total);
+          return {
+            at: captureWorldPoint(at),
+            section: linear ? span : undefined,
+            path,
+          };
+        };
         return captureBurst({
           kind: "burst",
           count,
-          sites: (ordinal, total) => ({
-            at: captureWorldPoint(sample(ordinal, total).at),
-          }),
+          sites: {
+            locate,
+            sample: (ordinal, total) => ({ at: locate(ordinal, total).at }),
+          },
           ...(pattern === undefined ? {} : { spray: worldSpray(pattern) }),
         });
       });
