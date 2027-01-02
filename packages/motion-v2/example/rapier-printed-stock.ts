@@ -392,12 +392,16 @@ for (const count of [5, 17]) {
     "islands integrated independently",
   );
   expect(read().get(held.body)!.mass!.mass, count - 1);
+  // A dense set of printed marks doesn't introduce corners along the
+  // straight sides. The next split still needs every original member.
+  for (const rectangle of held.region.contours) expect(rectangle.length, 4);
   expect(cost.bodies, 3);
   expect(cost.colliders, 3);
   const rest = stock.release(
     read(),
     members.filter((m) => m !== middle),
   );
+  expect(rest.split.division.seams.length, count - 3);
   result(
     w.edit((d) =>
       d.submit(port, "all remaining", separating(rest.split), copy),

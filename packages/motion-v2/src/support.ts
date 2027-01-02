@@ -1,9 +1,9 @@
 import { vertices } from "./arrangement.js";
 import { regionId, type RegionId } from "./bonds.js";
 import type { Division, Piece } from "./division.js";
-import { compare } from "./planar.js";
+import { compare, turn } from "./planar.js";
 import { compareContours, Region, rimEdges, type RimEdge } from "./region.js";
-import { materialIslands } from "./seams.js";
+import { materialLoops } from "./seams.js";
 
 export interface Support<S extends symbol> {
   readonly holds: (id: RegionId) => boolean;
@@ -91,26 +91,24 @@ export function support<S extends symbol>(
 
         // Judge representability once, after every selected neighbour has
         // left. An intermediate, point-pinched shape may never exist.
-        const islands = materialIslands(
-          source.representation,
-          Array.from(left.values(), ({ key, start, end }) => ({
-            start,
-            end,
-            fresh: !rim.has(key),
-          })),
-        );
-        const region =
-          islands.length === 1
-            ? islands[0]!.region
-            : new Region(
-                source.representation,
-                islands.flatMap((p) => p.region.contours),
-              );
+        // [LAW:decomposition] A station between collinear walls can name
+        // two different members without being a corner of the rigid body.
+        const fresh: Array<RimEdge<S>> = [];
+        const contours = materialLoops([...left.values()]).map((loop) => {
+          const corners = [];
+          for (const [i, { key, start, end }] of loop.entries()) {
+            if (!rim.has(key)) fresh.push(Object.freeze({ start, end }));
+            if (turn(loop.at(i - 1)!.start, start, end)) corners.push(start);
+          }
+          return corners;
+        });
+        const region = new Region(source.representation, contours);
         const id = regionId();
-        const newEdges = Object.freeze(
-          islands.flatMap((p) => p.newEdges).sort(byPosition),
-        );
-        parts.push({ id, region, newEdges });
+        parts.push({
+          id,
+          region,
+          newEdges: Object.freeze(fresh.sort(byPosition)),
+        });
         return {
           division: issue(source, parts),
           remainder: { id, support: holding(region, left, next) },
