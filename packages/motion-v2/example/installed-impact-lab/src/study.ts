@@ -26,7 +26,6 @@ import {
   loadRapier,
   sprayOnBreak,
   type BodyId,
-  type ConnectionId,
   type ImpactResponse,
 } from "@promptctl/candymotion/rapier";
 import { mark, pane, stock, type XY } from "./geometry.js";
@@ -77,6 +76,55 @@ const initial: Settings = {
     { at: { x: 7, y: 1 }, direction: [-1, 0], enabled: false },
   ],
 };
+
+function captureSettings(input: Settings): Settings {
+  const nonnegative = [input.rating, input.pull, input.push, input.damping];
+  const bearing = ([x, y]: readonly [number, number]) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (!x && !y))
+      throw Error("Choose a direction.");
+    return Object.freeze([x, y] as const);
+  };
+  const fan = (f: Fan): Fan => {
+    if (!Number.isFinite(f.at.x) || !Number.isFinite(f.at.y))
+      throw Error("Choose a finite fan position.");
+    return Object.freeze({
+      at: Object.freeze({ x: f.at.x, y: f.at.y }),
+      direction: bearing(f.direction),
+      enabled: f.enabled,
+    });
+  };
+  if (
+    nonnegative.some((n) => !Number.isFinite(n) || n < 0) ||
+    !Number.isFinite(input.restitution) ||
+    input.restitution < 0 ||
+    input.restitution > 1
+  )
+    throw Error("Choose nonnegative material values and a bounce from 0 to 1.");
+  // [LAW:one-source-of-truth] The scene owns the settings it publishes to
+  // physics and to readers; caller edits cannot change either after admission.
+  return Object.freeze({
+    rating: input.rating,
+    direction: bearing(input.direction),
+    restitution: input.restitution,
+    pull: input.pull,
+    push: input.push,
+    damping: input.damping,
+    fans: Object.freeze([fan(input.fans[0]), fan(input.fans[1])] as const),
+  });
+}
+
+function sameFans(a: Settings["fans"], b: Settings["fans"]) {
+  return a.every((f, i) => {
+    const g = b[i]!;
+    return (
+      f.enabled === g.enabled &&
+      f.at.x === g.at.x &&
+      f.at.y === g.at.y &&
+      f.direction[0] === g.direction[0] &&
+      f.direction[1] === g.direction[1]
+    );
+  });
+}
 
 function fanOptions(fans: Settings["fans"]) {
   return {
@@ -159,12 +207,11 @@ export function impactLab(
   const frame = () => take(world.read(assemblyState));
   const root = frame().member(donor)!;
   const bracket = frame().member(fixed)!;
-  let settings = initial;
+  let settings = captureSettings(initial);
   const pieces = new Map<BodyId, Piece>([[root, { key: donor, region }]]);
   const responses = new Map<BodyId, Response>();
-  const sprayed = new Set<BodyId>();
-  let caught: ConnectionId | undefined;
   let stream: GrainStream | undefined;
+  let streamAt: XY | undefined;
   let last: Pick<Advance, "transfers" | "occurrences"> = {
     transfers: [],
     occurrences: [],
@@ -226,19 +273,21 @@ export function impactLab(
           : { kind, key, contacts: false, a, b: local, angle: pose.angle },
       ),
     );
-    return frame().connection(key)!.id;
   }
   const preferred = mark(0.375, 1.625);
   const mountMark =
     locate(region, preferred) === "material"
       ? preferred
       : region.contours[0]![0]!;
-  const mountId = attach(root, region, mountMark, "pin", mount);
+  attach(root, region, mountMark, "pin", mount);
 
-  function arm(id: BodyId) {
+  function arm(id: BodyId, change = false) {
     const piece = pieces.get(id);
     if (!piece || !frame().get(id)) throw Error("Select a live piece first.");
     const previous = responses.get(id);
+    // [LAW:one-source-of-truth] A published hit owns its pending split until
+    // delivery, even if another strike or a setting change arrives meanwhile.
+    if (previous && (!change || take(world.evaluate(previous.plan)))) return;
     if (previous) take(world.edit((d) => previous.withdraw(d)));
     const response = take(
       breakOnImpact(
@@ -252,9 +301,8 @@ export function impactLab(
       ),
     );
     responses.set(id, response);
-    if (!sprayed.has(id)) {
+    if (!previous) {
       take(sprayOnBreak(world, sparks.grains, assemblyState, id, 8));
-      sprayed.add(id);
     }
   }
 
@@ -271,21 +319,25 @@ export function impactLab(
           const child = accepted.successor(plan.split, key);
           if (child) pieces.set(child, { key, region: part.region });
         }
+      // The accepted successor now owns the geometry. Release the response's
+      // captured carrier and split once the spray has consumed its record.
+      take(world.edit((d) => response.withdraw(d)));
       pieces.delete(id);
       responses.delete(id);
-      sprayed.delete(id);
     }
-    if (caught && !accepted.connection(catchKey)) caught = undefined;
   }
   function record(report: Advance) {
-    last = { transfers: report.transfers, occurrences: report.occurrences };
+    if (report.completed)
+      last = { transfers: report.transfers, occurrences: report.occurrences };
     sync();
     return report;
   }
-  function configure(next: Settings) {
+  function configure(input: Settings) {
+    const next = captureSettings(input);
     const old = settings;
     settings = next;
-    if (old.fans !== next.fans) take(air.set(fanOptions(settings.fans)));
+    if (!sameFans(old.fans, next.fans))
+      take(air.set(fanOptions(settings.fans)));
     if (old.restitution !== next.restitution) {
       take(contact.stop());
       contact = take(discs(world, ports, contactOptions()));
@@ -303,9 +355,12 @@ export function impactLab(
       old.direction[0] !== next.direction[0] ||
       old.direction[1] !== next.direction[1]
     )
-      for (const id of [...responses.keys()]) if (frame().get(id)) arm(id);
+      for (const id of [...responses.keys()])
+        if (frame().get(id)) arm(id, true);
   }
   function throwStriker(id: BodyId, at: XY, speed: number) {
+    if (!Number.isFinite(speed) || speed < 0)
+      throw Error("Choose a nonnegative strike speed.");
     const piece = pieces.get(id);
     const pose = frame().get(id);
     if (!piece || !pose) throw Error("Select a live piece first.");
@@ -336,26 +391,41 @@ export function impactLab(
     const where = locate(piece.region, mark(at.x, at.y));
     if (where !== "material" && where !== "boundary")
       throw Error("Choose material or its boundary.");
-    if (caught) take(world.set(assemblyState, { kind: "release", id: caught }));
-    caught = attach(id, piece.region, at, kind, catchKey);
+    const previous = frame().connection(catchKey);
+    if (previous)
+      take(world.set(assemblyState, { kind: "release", id: previous.id }));
+    attach(id, piece.region, at, kind, catchKey);
   }
   function release() {
-    if (caught) {
-      take(world.set(assemblyState, { kind: "release", id: caught }));
-      caught = undefined;
-    }
+    const caught = frame().connection(catchKey);
+    if (caught)
+      take(world.set(assemblyState, { kind: "release", id: caught.id }));
     const link = frame().connection(mount);
     if (link) take(world.set(assemblyState, { kind: "release", id: link.id }));
   }
   function source(at: XY, rate: number) {
+    if (
+      !Number.isFinite(rate) ||
+      rate < 0 ||
+      !Number.isFinite(at.x) ||
+      !Number.isFinite(at.y)
+    )
+      throw Error("Choose a finite source position and nonnegative rate.");
+    if (stream && streamAt?.x === at.x && streamAt.y === at.y && rate > 0) {
+      take(stream.setRate({ unit: "1/s", value: rate }));
+      return;
+    }
     if (stream) {
       take(stream.stop());
       stream = undefined;
+      streamAt = undefined;
     }
-    if (rate > 0)
+    if (rate > 0) {
       stream = take(
         sparks.stream({ frame: "world", ...at }, { unit: "1/s", value: rate }),
       );
+      streamAt = Object.freeze({ x: at.x, y: at.y });
+    }
   }
   function burst(at: XY, count = 12) {
     if (!count) return;
@@ -395,6 +465,7 @@ export function impactLab(
       grains: grainsShown,
       hammer: hammer && accepted.get(hammer),
       settings,
+      emission: take(sparks.read()),
       ...last,
       wind: (id: GrainId) => grains.wind?.(id),
       mount: accepted.connection(mount),
@@ -406,7 +477,6 @@ export function impactLab(
     assemblyState,
     ports,
     root,
-    mountId,
     snapshot,
     configure,
     throwStriker,

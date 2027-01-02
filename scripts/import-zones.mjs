@@ -169,11 +169,13 @@ const installedStudy = packedExamples + "installed-study/";
 const installedLantern = packedExamples + "installed-lantern/";
 const installedGlasswing = packedExamples + "installed-glasswing/";
 const installedSurfaces = packedExamples + "installed-surfaces/";
+const installedImpact = packedExamples + "installed-impact-lab/";
 const exemptions = {
   [installedStudy]: "The installed consumer test builds the study project with DOM and Disposable declarations and runs its headless entry.",
   [installedLantern]: "The installed package test builds the live Lantern author and runs its mechanical and transport proofs.",
   [installedGlasswing]: "The installed package test builds the Glasswing author and runs its sign score and live transport comparisons.",
   [installedSurfaces]: "The installed package test builds the rigid body playground and runs its physics checks alongside the original §14 fixtures.",
+  [installedImpact]: "The installed package test builds Impact Lab and runs its connected scene and work measurements.",
   [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "design-docs/motion-v2/impact-lab/": "The standalone Impact Lab trials build against a historical packed package through impact-lab/check.sh.",
@@ -215,6 +217,8 @@ export const coverageOf = (file) =>
       return /^(?:src\/(?:formation|live-display|live|marquee|parts|study)\.ts|comparison\.mjs|(?:headless|live)\.test\.mjs)$/.test(file.slice(row.length));
     if (row === installedStudy)
       return /^(?:src\/[^/]+\.ts|headless\.test\.mjs)$/.test(file.slice(row.length));
+    if (row === installedImpact)
+      return /^(?:src\/[^/]+\.ts|(?:headless|cost|browser)\.test\.mjs)$/.test(file.slice(row.length));
     return row !== packedExamples || /^[^/]+\.ts$/.test(file.slice(row.length));
   });
 

@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 // surface to the library. Fail if the compiled sites change.
 export async function load(url, context, next) {
   if (
-    !/\/dist\/(spatial|cohesion|grain-interaction|spring-network)\.js$/.test(
+    !/\/dist\/(spatial|cohesion|grain-interaction|spring-network|disc-motion|grain-rows)\.js$/.test(
       url,
     )
   )
@@ -20,7 +20,21 @@ export async function load(url, context, next) {
     if (count !== expected)
       throw Error(`Changed instrumentation site ${pattern}: ${count}`);
   }
-  if (url.endsWith("/spatial.js")) {
+  if (url.endsWith("/disc-motion.js")) {
+    instrument(
+      /return \{ payments, witnesses: saved, work \};/g,
+      (match) =>
+        `if (globalThis.__impactDiscWork) globalThis.__impactDiscWork.push({...work}); ${match}`,
+      1,
+    );
+  } else if (url.endsWith("/grain-rows.js")) {
+    instrument(
+      /const data = block \? block\.data\.slice\(\) : new Float64Array\(2 \* capacity\);/g,
+      (match) =>
+        `${match} if (block && globalThis.__impactCopyWork) globalThis.__impactCopyWork.bytes += data.byteLength;`,
+      1,
+    );
+  } else if (url.endsWith("/spatial.js")) {
     function count(pattern, name, expected, before = false) {
       const increment = `if (globalThis.__impactWork) globalThis.__impactWork.${name}++;`;
       instrument(

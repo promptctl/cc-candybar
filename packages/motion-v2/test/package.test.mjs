@@ -965,12 +965,14 @@ try {
     },
     {
       folder: "installed-impact-lab",
-      files: ["headless.test.mjs"],
+      files: ["headless.test.mjs", "cost.test.mjs"],
       evidenceFiles: ["impact-comparisons.json"],
     },
   ];
   for (const { folder, files, evidenceFiles } of installed) {
     const study = join(cwd, "example", folder);
+    if (folder === "installed-impact-lab")
+      cpSync("test/spatial-loader.mjs", join(study, "spatial-loader.mjs"));
     const evidence = join(study, "evidence");
     for (const generated of [
       evidence,

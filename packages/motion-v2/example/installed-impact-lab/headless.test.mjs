@@ -85,9 +85,39 @@ function advance(lab, count) {
     );
   }
 }
-function receipts(report) {
+function receipts(lab, report) {
+  const grains = lab.snapshot().grains;
+  const sample = (id) => {
+    const g = grains.find((row) => row.id === id);
+    assert.ok(g, "receipt refers to an accepted grain");
+    return numeric([g.x, g.y, g.vx, g.vy]);
+  };
   return report.transfers
     .map(({ source, amount }) => {
+      if (source === "wind")
+        return [
+          source,
+          sample(amount.grain),
+          numeric([
+            amount.wind.value.x.value,
+            amount.wind.value.y.value,
+            amount.force.x.value,
+            amount.force.y.value,
+          ]),
+        ];
+      if (source === "grain interaction" && amount.from && amount.to) {
+        const from = sample(amount.from),
+          to = sample(amount.to);
+        const forward = JSON.stringify(from) < JSON.stringify(to);
+        return [
+          source,
+          ...(forward ? [from, to] : [to, from]),
+          numeric([
+            forward ? amount.x : -amount.x,
+            forward ? amount.y : -amount.y,
+          ]),
+        ];
+      }
       const vector = amount?.impulse ?? amount;
       return [
         source,
@@ -232,6 +262,62 @@ test("independent streams stop and expire on simulation time", () => {
     assert.ok(lab.snapshot().grains.length <= running);
     assert.ok(lab.elapse(2500, 260).accepted);
     assert.equal(lab.snapshot().grains.length, 0);
+  } finally {
+    lab.dispose();
+  }
+});
+
+test("a new strike and material edit preserve a pending split", () => {
+  const lab = impactLab(fork);
+  try {
+    lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
+    advance(lab, 6);
+    assert.equal(lab.snapshot().bodies.length, 1);
+    lab.configure({
+      ...lab.snapshot().settings,
+      rating: 100,
+      direction: [1, 0],
+    });
+    lab.throwStriker(lab.root, { x: 2.8, y: 2 }, 2);
+    advance(lab, 1);
+    assert.equal(lab.snapshot().bodies.length, 2);
+    advance(lab, 1);
+    assert.equal(lab.snapshot().grains.length, 8);
+  } finally {
+    lab.dispose();
+  }
+});
+
+test("a delivered split retires its response after the spray is accepted", () => {
+  const lab = impactLab(fork);
+  const receivers = () => take(lab.world.inspect()).work.filter((w) => w.kind === "receiver").length;
+  try {
+    const baseline = receivers();
+    lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
+    advance(lab, 8);
+    assert.equal(lab.snapshot().grains.length, 8);
+    assert.equal(receivers(), baseline);
+    advance(lab, 12);
+    assert.equal(receivers(), baseline);
+  } finally {
+    lab.dispose();
+  }
+});
+
+test("changing only a stream rate retains fractional credit", () => {
+  const lab = impactLab(fork);
+  try {
+    lab.source({ x: 6, y: 3 }, 25);
+    advance(lab, 3);
+    assert.equal(lab.snapshot().emission.served, 0n);
+    lab.source({ x: 6, y: 3 }, 50);
+    advance(lab, 1);
+    assert.equal(lab.snapshot().emission.served, 1n);
+    lab.source({ x: 6.1, y: 3 }, 25);
+    advance(lab, 3);
+    assert.equal(lab.snapshot().emission.served, 1n);
+    advance(lab, 1);
+    assert.equal(lab.snapshot().emission.served, 2n);
   } finally {
     lab.dispose();
   }
@@ -387,12 +473,12 @@ function connected({
         take(lab.world.withdraw(guard));
         const retried = lab.elapse(0, 2);
         assert.ok(retried.accepted, retried.cause);
-        sources.push(receipts(retried));
+        sources.push(receipts(lab, retried));
       } else {
         if (tick === 7) change();
         const r = lab.elapse(10, 2);
         assert.ok(r.accepted, r.cause);
-        sources.push(receipts(r));
+        sources.push(receipts(lab, r));
       }
       samples.push(picture(lab));
     }
@@ -496,6 +582,36 @@ test("opposing wind acts on moving grains and differs from absent wind", () => {
   near(results[2].force, 2);
   near(results[2].vx, 2.02);
   evidence.wind = results;
+});
+
+test("settings own their inputs and a refused solve retains accepted evidence", () => {
+  const lab = impactLab(fork);
+  try {
+    const prior = lab.snapshot().settings;
+    const fan = { at: { x: 1, y: 1 }, direction: [1, 0], enabled: true };
+    lab.configure({ ...prior, fans: [fan, prior.fans[1]] });
+    fan.at.x = 99;
+    fan.direction[0] = -1;
+    assert.deepEqual(lab.snapshot().settings.fans[0].at, { x: 1, y: 1 });
+    assert.deepEqual(lab.snapshot().settings.fans[0].direction, [1, 0]);
+    assert.throws(() => lab.configure({ ...prior, restitution: 2 }));
+    assert.equal(lab.snapshot().settings.restitution, prior.restitution);
+    lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
+    advance(lab, 6);
+    const contact = lab.snapshot().transfers;
+    assert.ok(contact.some((t) => t.source === "contact"));
+    const guard = take(
+      lab.world.connect([{ role: "pane", accepts: (f) => !!f.get(lab.root) }], {
+        pane: lab.assemblyState,
+      }),
+    );
+    assert.equal(lab.elapse(10).accepted, false);
+    assert.equal(lab.snapshot().transfers, contact);
+    take(lab.world.withdraw(guard));
+    assert.ok(lab.elapse(0).accepted);
+  } finally {
+    lab.dispose();
+  }
 });
 
 test("the installed contact and cohesion policies exchange signed impulses", () => {
