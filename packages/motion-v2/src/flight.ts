@@ -689,9 +689,9 @@ function reserveBurst(
     if (blocker) {
       // Skip only a range inside this one disc and this one straight span.
       // A path can repeat or jump to another span, so both identities matter.
-      if (location.section && count - ordinal > 32) {
+      if (location.section && location.last - ordinal > 32) {
         let left = ordinal,
-          right = count - 1;
+          right = location.last;
         while (left < right) {
           const middle = left + Math.ceil((right - left) / 2);
           let next: ReturnType<typeof burst.sites.locate> | undefined;

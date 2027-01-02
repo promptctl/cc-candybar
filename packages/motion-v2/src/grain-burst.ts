@@ -20,6 +20,8 @@ export interface BurstLocation {
   readonly section: object | undefined;
   /** Distinguishes repeated uses of the same path. */
   readonly path: number;
+  /** Last requested ordinal on this path. */
+  readonly last: number;
 }
 export interface BurstSites {
   readonly locate: (ordinal: number, count: number) => BurstLocation;

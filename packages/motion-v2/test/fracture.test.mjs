@@ -689,7 +689,13 @@ test("a path without a straight span declaration is sampled individually", () =>
           at(/** @type {readonly [bigint, bigint]} */ distance) {
             const sample = original.at(distance);
             const metres = Number(distance[0]) / Number(distance[1]);
-            return { ...sample, at: point(Math.sin((metres * Math.PI) / 2)) };
+            return {
+              at: point(Math.sin((metres * Math.PI) / 2)),
+              tangent: sample.tangent,
+              get span() {
+                throw Error("unused span");
+              },
+            };
           },
         },
       },
@@ -716,4 +722,60 @@ test("a path without a straight span declaration is sampled individually", () =>
   for (const [number, at] of expected.entries())
     close(present(frame.get(present(frame.member(number)))).x, at.x);
   take(w.dispose());
+});
+
+test("disc search never samples a later path before its first requested site", () => {
+  for (const paired of [false, true]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const pair =
+      paired &&
+      take(
+        discFlights(
+          w,
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { radius: q("m", 0.125), restitution: 1 },
+        ),
+      );
+    const flight = pair
+      ? pair.first
+      : take(
+          w.edit((d) =>
+            acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+          ),
+        );
+    if (!pair)
+      take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(
+      emitter(w, flight, { lifetime: q("simulation ms", 125), limit: 2 }),
+    );
+    const base = path("world", point(5), point(9));
+    const station = Symbol.for("@promptctl/candymotion/path-station");
+    const original = Reflect.get(base, station);
+    let reads = 0;
+    const later = /** @type {typeof base} */ (
+      Object.create(base, {
+        [station]: {
+          value: {
+            kind: "open",
+            extent: original.extent,
+            at(/** @type {readonly [bigint, bigint]} */ distance) {
+              reads++;
+              if (distance[0] !== 0n) throw Error("sampled unused path");
+              return original.at(distance);
+            },
+          },
+        },
+      })
+    );
+    take(source.along([path("world", point(0), point(4)), later], 128));
+    take(w.time.advance(1));
+    const frame = take(w.read(flight[0]));
+    assert.deepEqual(
+      [0, 1].map((n) => present(frame.get(present(frame.member(n)))).x),
+      [0.03125, 0.28125],
+    );
+    assert.equal(reads, 1);
+    take(w.dispose());
+  }
 });

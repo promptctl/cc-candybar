@@ -123,6 +123,7 @@ export function fractureSampler<S extends symbol>(
     const {
       sample: { at, span },
       path,
+      last,
     } = sample.locate(ordinal, count);
     const seam = seams.get(span.from)!;
     const selected = side && frames.get(seam[side]);
@@ -131,7 +132,7 @@ export function fractureSampler<S extends symbol>(
     const local = frame.on(pose.id, at);
     const world = worldPoint(pose, local);
     Object.freeze(world);
-    return { at: world, section: span, path, pose, local };
+    return { at: world, section: span, path, last, pose, local };
   }
   function site(ordinal: number, count: number): FractureSite {
     const { at, pose, local } = locate(ordinal, count);

@@ -389,14 +389,16 @@ function bindEmitter<W extends symbol, P extends symbol>(
         });
         const locate = (ordinal: number, total: number) => {
           const {
-            sample: { at, span },
+            sample: point,
             path,
             linear,
+            last,
           } = sample.locate(ordinal, total);
           return {
-            at: captureWorldPoint(at),
-            section: linear ? span : undefined,
+            at: captureWorldPoint(point.at),
+            section: linear ? point.span : undefined,
             path,
+            last,
           };
         };
         return captureBurst({

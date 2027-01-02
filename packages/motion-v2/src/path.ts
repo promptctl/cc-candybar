@@ -90,10 +90,17 @@ export function centredSampler<S>(
       else left = middle + 1;
     }
     const span = spans[left]!;
+    // The final ordinal strictly before this path's end. Compute it from
+    // the station ratios without sampling any other path.
+    const [end, endScale] = span.end;
+    const [length, lengthScale] = extent;
+    const unit = length * endScale;
+    const limit = 2n * BigInt(count) * end * lengthScale;
     return {
       sample: span.at(subtractRatios(station, span.start)),
       path: left,
       linear: span.linear,
+      last: Number((limit - unit - 1n) / (2n * unit)),
     };
   }
   return Object.assign(
