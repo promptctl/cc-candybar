@@ -71,6 +71,7 @@ import { useReceiver } from "./declaration.js";
 import {
   allocateBursts,
   captureBurst,
+  type BurstReservation,
   type GrainBurst,
 } from "./grain-burst.js";
 import type { Velocity } from "./placement.js";
@@ -653,23 +654,67 @@ interface Inputs {
     readonly bodies: readonly DiscBody[];
   };
   readonly keepEvidence?: boolean;
-  readonly reservations?: ReadonlyMap<BurstArrival, number>;
+  readonly reservations?: ReadonlyMap<BurstArrival, BurstReservation>;
 }
 
-// Reserve once against the same ledger that will publish the births and
-// expirations. A disc burst has one site for all of its ordinals.
+// Reserve against the ledger that will publish the births and expirations.
+// A fixed site admits at most one disc; a path keeps each admitted ordinal.
 function reserveBurst(
   lives: Pick<ReturnType<typeof editLives<symbol>>, "capacity" | "accept">,
   sites: ReturnType<typeof discSites> | undefined,
-  { source, burst: { at, count } }: BurstArrival,
-) {
+  { source, burst }: BurstArrival,
+): BurstReservation {
+  const { count } = burst;
   const allowed = lives.capacity(source, count);
-  const served = sites
-    ? Number(allowed > 0 && !sites.blocked(at.x, at.y))
-    : allowed;
-  lives.accept(source, count, served);
-  if (served) sites?.add(at.x, at.y);
-  return served;
+  if (!sites) {
+    lives.accept(source, count, allowed);
+    return allowed;
+  }
+  if (!burst.sites) {
+    const { at } = burst;
+    const served = Number(allowed > 0 && !sites.blocked(at.x, at.y));
+    lives.accept(source, count, served);
+    if (served) sites.add(at.x, at.y);
+    return served;
+  }
+  const ordinals: number[] = [];
+  for (
+    let ordinal = 0;
+    ordinal < count && ordinals.length < allowed;
+    ordinal++
+  ) {
+    const location = burst.sites.locate(ordinal, count);
+    const { at } = location;
+    const blocker = sites.blocker(at.x, at.y);
+    if (blocker) {
+      // The path owns the end of this particular straight run. A repeated
+      // segment cannot certify the intervening stations.
+      const minimum = 32;
+      const last = location.last(minimum);
+      if (last !== undefined && last - ordinal > minimum) {
+        let left = ordinal,
+          right = last;
+        while (left < right) {
+          const middle = left + Math.ceil((right - left) / 2);
+          let next: ReturnType<typeof burst.sites.locate> | undefined;
+          try {
+            next = burst.sites.locate(middle, count);
+          } catch {
+            // A speculative sample may be unavailable. Retry it normally if
+            // its ordinal is actually needed, so its failure remains visible.
+          }
+          if (next && sites.covers(blocker, at, next.at)) left = middle;
+          else right = middle - 1;
+        }
+        ordinal = left;
+      }
+      continue;
+    }
+    sites.add(at.x, at.y);
+    ordinals.push(ordinal);
+  }
+  lives.accept(source, count, ordinals.length);
+  return ordinals;
 }
 
 function bodiesFor<P extends symbol>(
@@ -2090,8 +2135,8 @@ function installDiscFlights<
         pairedNeeds(an.frame, bn.frame);
         const p = contact.policy;
         // Reserve sites in inbox order after both stores have expired and
-        // admitted numbered births. Each burst uses one site for all ordinals.
-        const reservations = new Map<BurstArrival, number>();
+        // admitted numbered births. Share occupancy across both populations.
+        const reservations = new Map<BurstArrival, BurstReservation>();
         const sites =
           p && additions?.bursts.length ? discSites(2 * p.radius) : undefined;
         if (sites) {

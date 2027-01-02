@@ -26,6 +26,8 @@ import type { Velocity } from "./placement.js";
 import { ballistic } from "./trajectory.js";
 import { steadyStream, type GrainStream } from "./stream.js";
 import { worldSpray, type Spray } from "./spray.js";
+import { centredSampler, type PathSample, type StationPath } from "./path.js";
+import { captureWorldPoint } from "./physical-point.js";
 import {
   checkBirth,
   grainSource,
@@ -67,6 +69,8 @@ export interface Emitter<W extends symbol, P extends symbol> {
   ) => Outcome<Lifetime<W> | undefined>;
 }
 
+type WorldPath = StationPath<PathSample<"world">, "open">;
+
 export interface ShapedEmitter<
   W extends symbol,
   P extends symbol,
@@ -76,6 +80,16 @@ export interface ShapedEmitter<
     at: Point<"world">,
     count: number,
     pattern: Spray<"world">,
+  ) => Outcome<Lifetime<W> | undefined>;
+}
+
+/** The path command provided by an installed emitter. */
+export interface AlongEmitter<W extends symbol> {
+  /** Queue a burst at the centres of equal portions of a world path. */
+  readonly along: (
+    path: WorldPath | readonly WorldPath[],
+    count: number,
+    pattern?: Spray<"world">,
   ) => Outcome<Lifetime<W> | undefined>;
 }
 
@@ -144,39 +158,39 @@ function flightPair<W extends symbol, P extends symbol>(
 
 export function emitter<W extends symbol>(
   world: TimedWorld<W>,
-): Outcome<ShapedStreamingEmitter<W, symbol>>;
+): Outcome<ShapedStreamingEmitter<W, symbol> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: ControlledEmitterOptions,
-): Outcome<ControlledStreamingEmitter<W, P>>;
+): Outcome<ControlledStreamingEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: EmitterOptions,
-): Outcome<ShapedStreamingEmitter<W, P>>;
+): Outcome<ShapedStreamingEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: TimedWorld<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
-): Outcome<ShapedStreamingEmitter<W, P>>;
+): Outcome<ShapedStreamingEmitter<W, P> & AlongEmitter<W>>;
 
 export function emitter<W extends symbol>(
   world: World<W>,
-): Outcome<ShapedEmitter<W, symbol>>;
+): Outcome<ShapedEmitter<W, symbol> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: ControlledEmitterOptions,
-): Outcome<ControlledEmitter<W, P>>;
+): Outcome<ControlledEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
   options: EmitterOptions,
-): Outcome<ShapedEmitter<W, P>>;
+): Outcome<ShapedEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains: FlightPopulation<NoInfer<W>, P>,
-): Outcome<ShapedEmitter<W, P>>;
+): Outcome<ShapedEmitter<W, P> & AlongEmitter<W>>;
 export function emitter<W extends symbol, P extends symbol>(
   world: World<W>,
   grains?: FlightPopulation<W, P>,
@@ -320,7 +334,7 @@ function bindEmitter<W extends symbol, P extends symbol>(
   launches: Receiving<W, Launch>,
   bursts: Receiving<W, GrainBurst>,
   origin: GrainSource,
-): ShapedEmitter<W, P> {
+): ShapedEmitter<W, P> & AlongEmitter<W> {
   function submit(
     makeBurst: () => GrainBurst,
   ): Outcome<Lifetime<W> | undefined> {
@@ -360,6 +374,38 @@ function bindEmitter<W extends symbol, P extends symbol>(
       return submit(() =>
         captureBurst({ kind: "burst", at, count, spray: worldSpray(pattern) }),
       );
+    },
+    along(
+      path: WorldPath | readonly WorldPath[],
+      count: number,
+      pattern?: Spray<"world">,
+    ) {
+      return submit(() => {
+        const paths: readonly WorldPath[] = Array.isArray(path)
+          ? path
+          : [path as WorldPath];
+        const sample = centredSampler<PathSample<"world">>(
+          paths,
+          ({ at }) => captureWorldPoint(at),
+          true,
+        );
+        const locate = (ordinal: number, total: number) => {
+          const { sample: point, last } = sample.locate(ordinal, total);
+          return {
+            at: captureWorldPoint(point.at),
+            last,
+          };
+        };
+        return captureBurst({
+          kind: "burst",
+          count,
+          sites: {
+            locate,
+            sample: (ordinal, total) => ({ at: locate(ordinal, total).at }),
+          },
+          ...(pattern === undefined ? {} : { spray: worldSpray(pattern) }),
+        });
+      });
     },
   });
 }

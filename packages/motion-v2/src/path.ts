@@ -6,6 +6,7 @@ import {
   ratio,
   rootRatio,
   squaredLength,
+  subtractRatios,
   type Ratio,
 } from "./binary.js";
 import { inUnit, type Point, type Quantity } from "./description.js";
@@ -38,8 +39,136 @@ export interface StationPath<S, K extends PathKind = PathKind> {
   readonly [sampleStation]: {
     readonly kind: K;
     readonly extent: Ratio;
+    /** End of the continuous straight run containing this station, in path
+     * metres. The endpoint may be shared with the following run. */
+    readonly straightUntil?: (distance: Ratio) => Ratio;
     readonly at: (distance: Ratio) => S;
   };
+}
+
+// A collection of ordered paths may have gaps. Only their measured lengths
+// enter the station grid; an exact join belongs to the outgoing path.
+export function centredSampler<S>(
+  paths: ReadonlyArray<StationPath<S, "open">>,
+  validate?: (sample: S) => void,
+  useStraightRuns = false,
+) {
+  let extent: Ratio = [0n, 1n];
+  const spans: Array<{
+    readonly start: Ratio;
+    readonly end: Ratio;
+    readonly straightUntil:
+      | ((distance: Ratio) => Ratio | undefined)
+      | undefined;
+    readonly at: (distance: Ratio) => S;
+  }> = [];
+  for (const path of paths) {
+    const sampler = path[sampleStation];
+    if (!sampler) throw RangeError("expected a nonempty open path");
+    const kind = sampler.kind;
+    const borrowedLength = sampler.extent;
+    // Providers may reuse their ratio when another member is read or called.
+    const length: Ratio = [borrowedLength[0], borrowedLength[1]];
+    if (kind !== "open" || length[0] <= 0n)
+      throw RangeError("expected a nonempty open path");
+    // A provider can implement at as a method with private state. Keep its
+    // receiver for validation and later samples, and read it only once.
+    const at = sampler.at.bind(sampler);
+    validate?.(at(zero));
+    let until: ((distance: Ratio) => Ratio) | undefined;
+    let checked = false;
+    // Ordinary sampling does not need the optional search capability.
+    const straightUntil = useStraightRuns
+      ? (distance: Ratio) => {
+          if (!checked) {
+            const method =
+              "straightUntil" in sampler ? sampler.straightUntil : undefined;
+            until = method?.bind(sampler);
+            checked = true;
+          }
+          return until?.(distance);
+        }
+      : undefined;
+    const start = extent;
+    extent = addRatios(start, length);
+    spans.push({ start, end: extent, straightUntil, at });
+  }
+  if (!spans.length) throw RangeError("expected at least one path");
+  function locate(ordinal: number, count: number) {
+    if (
+      !Number.isSafeInteger(count) ||
+      !Number.isSafeInteger(ordinal) ||
+      ordinal < 0 ||
+      ordinal >= count
+    )
+      throw RangeError("expected an ordinal in a nonempty burst");
+    const station: Ratio = [
+      extent[0] * (2n * BigInt(ordinal) + 1n),
+      extent[1] * 2n * BigInt(count),
+    ];
+    let left = 0,
+      right = spans.length - 1;
+    while (left < right) {
+      const middle = Math.floor((left + right) / 2);
+      if (compareRatios(station, spans[middle]!.end) < 0) right = middle;
+      else left = middle + 1;
+    }
+    const span = spans[left]!;
+    const distance = subtractRatios(station, span.start);
+    const sample = span.at(distance);
+    return {
+      sample,
+      // Ask for a run boundary only when a blocked site warrants a search.
+      // Its caller has already captured the sample, which may be reused by
+      // the provider during this query.
+      last(minimum: number) {
+        function before(endOfRun: Ratio) {
+          const [end, endScale] = endOfRun;
+          const [length, lengthScale] = extent;
+          const unit = length * endScale;
+          const limit = 2n * BigInt(count) * end * lengthScale;
+          return Number((limit - unit - 1n) / (2n * unit));
+        }
+        // A short path cannot benefit from a straight-run search, even when
+        // many later ordinals belong to other paths.
+        if (before(span.end) - ordinal <= minimum) return undefined;
+        const until = span.straightUntil?.(distance);
+        if (!until) return undefined;
+        if (
+          compareRatios(until, distance) <= 0 ||
+          compareRatios(until, subtractRatios(span.end, span.start)) > 0
+        )
+          throw RangeError("invalid straight run boundary");
+        // A repeated segment cannot certify the intervening stations.
+        return before(addRatios(span.start, until));
+      },
+    };
+  }
+  return Object.assign(
+    (ordinal: number, count: number) => locate(ordinal, count).sample,
+    { locate },
+  );
+}
+
+/** Sample the centres of equal length portions of ordered open paths. Gaps
+ * between paths contribute no length; an exact join uses the outgoing path. */
+export function centredSites<
+  const P extends ReadonlyArray<StationPath<unknown, "open">>,
+>(
+  paths: P,
+  count: number,
+): Iterable<ReturnType<P[number][typeof sampleStation]["at"]>> {
+  if (!Number.isSafeInteger(count) || count < 0)
+    throw RangeError("expected a nonnegative whole site count");
+  const sample = centredSampler(paths);
+  return Object.freeze({
+    *[Symbol.iterator]() {
+      for (let ordinal = 0; ordinal < count; ordinal++)
+        yield sample(ordinal, count) as ReturnType<
+          P[number][typeof sampleStation]["at"]
+        >;
+    },
+  });
 }
 
 export interface Polyline<F extends Plane, I extends symbol = symbol> {
@@ -193,7 +322,7 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
     const end = ratio(...next);
     if (!Number.isFinite(end) || end <= metres)
       throw RangeError("unrepresentable path station");
-    const boundary = fraction(end);
+    const boundary = Object.freeze(fraction(end));
     spans.push({
       prefix,
       length,
@@ -210,20 +339,24 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
     station = boundary;
     metres = end;
   }
+  function sectionAt(distance: Ratio) {
+    let left = 0;
+    let right = spans.length - 1;
+    while (left < right) {
+      const middle = Math.floor((left + right) / 2);
+      if (compareRatios(distance, spans[middle]!.end) < 0) right = middle;
+      else left = middle + 1;
+    }
+    return spans[left]!;
+  }
   return {
     length: Object.freeze({ unit: "m" as const, value: metres }),
     period: Object.freeze(station),
     at(distance: Ratio) {
-      let left = 0;
-      let right = spans.length - 1;
-      while (left < right) {
-        const middle = Math.floor((left + right) / 2);
-        if (compareRatios(distance, spans[middle]!.end) < 0) right = middle;
-        else left = middle + 1;
-      }
-      const span = spans[left]!;
+      const span = sectionAt(distance);
       return { at: place(span, distance), ...span.reading };
     },
+    straightUntil: (distance: Ratio) => sectionAt(distance).end,
   };
 }
 
@@ -242,6 +375,7 @@ export function polyline<const F extends Plane, const K extends KnotsIn<F>>(
     [sampleStation]: Object.freeze({
       kind: "open" as const,
       extent: path.period,
+      straightUntil: path.straightUntil,
       at,
     }),
     sample(distance: Quantity<"m">) {

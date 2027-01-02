@@ -23,7 +23,7 @@ interface MassMotion<I extends symbol> extends RigidMotion {
 }
 
 // Point velocity needs the centre, even when mass and inertia are unavailable.
-interface CentredMotion<I extends symbol> extends RigidMotion {
+export interface CentredMotion<I extends symbol = symbol> extends RigidMotion {
   readonly id: I;
   readonly mass?: Pick<MassReading<I>, "centre"> | undefined;
 }

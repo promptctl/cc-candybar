@@ -76,6 +76,7 @@ export {
   emitter,
   type Emitter,
   type ShapedEmitter,
+  type AlongEmitter,
   type ShapedStreamingEmitter,
   type StreamingEmitter,
   type FlightPopulation,
@@ -147,6 +148,7 @@ export * from "./perspective.js";
 export * from "./colour.js";
 export {
   polyline,
+  centredSites,
   closedPolyline,
   type Polyline,
   type ClosedPolyline,

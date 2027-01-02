@@ -11,7 +11,8 @@
 
     "moduleResolution": "bundler",
     "paths": {
-      "@promptctl/candymotion": ["./packages/motion-v2/src/index.ts"]
+      "@promptctl/candymotion": ["./packages/motion-v2/src/index.ts"],
+      "@promptctl/candymotion/rapier": ["./packages/motion-v2/src/rapier.ts"]
     },
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,

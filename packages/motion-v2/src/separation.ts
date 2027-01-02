@@ -17,6 +17,8 @@ export interface Destination<S extends symbol = symbol> {
 // installation and the surviving material names belong to the division.
 const bound = Symbol.for("@promptctl/candymotion/separation");
 export class Separation<S extends symbol = symbol> {
+  /** A small identity for the handoff, independent of its geometry graph. */
+  readonly identity = Symbol("separation");
   readonly #pieces = new Map<RegionId, CutPart<S> & { readonly key: symbol }>();
   private get [bound]() {
     return this.#pieces.size;

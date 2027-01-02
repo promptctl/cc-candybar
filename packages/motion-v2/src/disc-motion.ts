@@ -68,18 +68,32 @@ interface Witness {
   readonly settled: boolean;
 }
 export type Witnesses = readonly Witness[];
-// A burst can request many grains at one site. The grid bounds each query
-// to the neighbouring cells, and a blocked batch needs no ordinal loop.
+// The grid bounds each site query to neighbouring cells. Straight spans can
+// also prove a range of requested sites covered by one blocker.
 export function discSites(diameter: number) {
   const cells = new Map<
     number,
     Map<number, Array<readonly [number, number]>>
   >();
+  function validCell(index: number) {
+    return Number.isSafeInteger(index) && Math.abs(index) < 2 ** 50;
+  }
   function cell(value: number) {
     const index = Math.floor(value / diameter);
-    if (!Number.isSafeInteger(index) || Math.abs(index) >= 2 ** 50)
-      throw RangeError("unresolvable disc spacing");
+    if (!validCell(index)) throw RangeError("unresolvable disc spacing");
     return index;
+  }
+  function blocker(
+    x: number,
+    y: number,
+  ): readonly [number, number] | undefined {
+    const i = cell(x),
+      j = cell(y);
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (const point of cells.get(i + dx)?.get(j + dy) ?? [])
+          if (Math.hypot(x - point[0], y - point[1]) < diameter) return point;
+    return undefined;
   }
   return {
     add(x: number, y: number) {
@@ -90,14 +104,27 @@ export function discSites(diameter: number) {
       if (!column.has(j)) column.set(j, []);
       column.get(j)!.push([x, y]);
     },
+    blocker,
     blocked(x: number, y: number) {
-      const i = cell(x),
-        j = cell(y);
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dy = -1; dy <= 1; dy++)
-          for (const [u, v] of cells.get(i + dx)?.get(j + dy) ?? [])
-            if (Math.hypot(x - u, y - v) < diameter) return true;
-      return false;
+      return blocker(x, y) !== undefined;
+    },
+    covers(
+      [u, v]: readonly [number, number],
+      a: { x: number; y: number },
+      b: { x: number; y: number },
+    ) {
+      // A straight span is monotone on both axes. The farthest corner bounds
+      // every rounded site between these endpoints, including at tangency.
+      if (
+        ![a.x, a.y, b.x, b.y].every((n) => validCell(Math.floor(n / diameter)))
+      )
+        return false;
+      return (
+        Math.hypot(
+          Math.max(Math.abs(a.x - u), Math.abs(b.x - u)),
+          Math.max(Math.abs(a.y - v), Math.abs(b.y - v)),
+        ) < diameter
+      );
     },
   };
 }
