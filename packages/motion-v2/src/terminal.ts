@@ -101,11 +101,14 @@ function integer(n: number) {
 }
 function vertex(p: InkVertex): InkVertex {
   return Object.freeze({
-    x: finite(p.x),
-    y: finite(p.y),
+    ...capture(undefined, p),
     u: finite(p.u),
     v: finite(p.v),
   });
+}
+// A packed font may lend the same row for each of the three indices.
+function inkVertices(vertices: FontPatch["vertices"]): FontPatch["vertices"] {
+  return [vertex(vertices[0]), vertex(vertices[1]), vertex(vertices[2])];
 }
 // Use one fraction of the original edge for both ink and position. Keep the
 // constructed position so later clips and samples see the same boundary.
@@ -220,11 +223,7 @@ function captureRun(shaped: FontRun) {
       const { artwork, vertices } = patches[index]!;
       owned.push({
         artwork,
-        vertices: [
-          vertex(vertices[0]),
-          vertex(vertices[1]),
-          vertex(vertices[2]),
-        ],
+        vertices: inkVertices(vertices),
       });
     }
     byStart.set(start, {
@@ -377,7 +376,7 @@ export function sampleInkPatch(
     at.length === 1
       ? capture(undefined, at[0])
       : { x: finite(at[0]), y: finite(at[1]) };
-  const uv = sampleTexture(patch.vertices, point);
+  const uv = sampleTexture(inkVertices(patch.vertices), point);
   return uv && Object.freeze({ artwork: patch.artwork, ...uv });
 }
 

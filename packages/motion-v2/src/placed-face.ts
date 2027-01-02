@@ -12,15 +12,16 @@ function vector(position: XYZ): XYZ {
 
 // [LAW:single-enforcer] Drawing and hit testing select the same placement
 // before any authored operation can advance a borrowed row.
-export function capturePlacement<R extends symbol>({
-  face: source,
-  plane,
-  region,
-}: PlacedFace<R>): PlacedFace<R> {
-  const face = captureFace<R>(source);
-  const frame = plane.frame;
-  if (frame !== face.representation || region.representation !== frame)
+export function capturePlacement<R extends symbol>(
+  row: PlacedFace<R>,
+): PlacedFace<R> {
+  const face = captureFace<R>(row.face);
+  const region = row.region;
+  if (region.representation !== face.representation)
     throw RangeError("invalid picture face");
+  const plane = row.plane;
+  const frame = plane.frame;
+  if (frame !== face.representation) throw RangeError("invalid picture plane");
   return Object.freeze({
     face,
     plane: Object.freeze({

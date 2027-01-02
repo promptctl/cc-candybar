@@ -67,7 +67,9 @@ export function inheritSurface<S extends symbol, R extends symbol, Value>(
   return (point) => {
     const source = mapping.sourceAt(point);
     if (source === undefined) return undefined;
-    return source === "new surface" ? edge : sample(source);
+    return source === "new surface"
+      ? edge
+      : sample(captureSurfacePoint<S>(source));
   };
 }
 
@@ -119,7 +121,9 @@ export function captureSurfacePoint<R extends symbol>(
   if (!at || typeof at !== "object")
     throw new RangeError("expected a surface point");
   // A packed cursor can move to another row on the very next lookup.
-  const face = captureFace<R>(at.face, expected);
+  const source = at.face;
+  if (source === undefined) observeRejectedPromise(at);
+  const face = captureFace<R>(source, expected);
   return Object.freeze({
     face,
     local: capturePoint(face.representation, at.local),
@@ -152,14 +156,16 @@ export function selectSurfacePoint<R extends symbol>(
     choice === undefined || typeof choice === "symbol"
       ? choice
       : captureFace<R>(choice);
-  if (observeRejectedPromise(matches))
-    throw TypeError("expected a synchronous correspondence match");
   if (!matches || typeof matches !== "object")
     throw RangeError("invalid correspondence match");
   const kind = matches.kind;
   if (kind === "missing") return undefined;
   if (kind === "unique") return captureSurfacePoint<R>(matches.value);
-  if (kind !== "shared") throw RangeError("invalid correspondence match");
+  if (kind !== "shared") {
+    if (observeRejectedPromise(matches))
+      throw TypeError("expected a synchronous correspondence match");
+    throw RangeError("invalid correspondence match");
+  }
   if (picked === undefined) return undefined;
   const targetId = typeof picked === "symbol" ? picked : picked.id;
   const targetRep =

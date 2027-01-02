@@ -2,7 +2,7 @@ import type { PickedAction } from "./actions.js";
 import { observeRejectedPromise } from "./operation.js";
 import { capturePlacement } from "./placed-face.js";
 import type { Perspective, PlacedFace } from "./perspective.js";
-import type { SurfacePoint } from "./geometry.js";
+import { selectSurfacePoint, type SurfacePoint } from "./geometry.js";
 import type { Operation, Point } from "./description.js";
 import {
   captureRule,
@@ -134,9 +134,15 @@ export function rasterFace<V extends symbol, R extends symbol>(
       x: x + (i % width) + 0.5,
       y: y + Math.floor(i / width) + 0.5,
     });
-    const hit = ray?.frontmost(placed);
-    if (hit?.kind !== "unique") continue;
-    const value = sample(hit.value);
+    if (ray === undefined) continue;
+    const cast = ray.frontmost<PlacedFace<R>>;
+    if (typeof cast !== "function") {
+      observeRejectedPromise(ray);
+      throw RangeError("expected a synchronous sightline");
+    }
+    const hit = selectSurfacePoint<R>(cast.call(ray, placed));
+    if (hit === undefined) continue;
+    const value = sample(hit);
     if (value === undefined) continue;
     if (!Number.isInteger(value) || value < 0 || value > 255) {
       observeRejectedPromise(value);

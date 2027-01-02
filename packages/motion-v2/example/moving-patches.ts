@@ -7,6 +7,8 @@ import {
   locate,
   mapCut,
   perspective,
+  picture,
+  pictureSurface,
   rasterFace,
   rasterPicture,
   RasterUpload,
@@ -21,11 +23,11 @@ import {
 function check(ok: unknown, reason: string): asserts ok {
   if (!ok) throw Error(reason);
 }
-function refuses(action: () => unknown) {
+function refuses(action: () => unknown, expected = RangeError) {
   try {
     action();
   } catch (error) {
-    if (error instanceof RangeError) return;
+    if (error instanceof expected) return;
     throw error;
   }
   throw Error("invalid sample accepted");
@@ -302,3 +304,94 @@ check(
   intact.pixels[0] === 205 && trimmed.pixels[0] === 205,
   "exact ink after two cuts",
 );
+
+// A packed layer looks up its parent while resolving the plane. That
+// lookup overwrites the face cursor without changing the selected face.
+const cursor = { ...face };
+const layer = {
+  get face() {
+    cursor.id = face.id;
+    return cursor;
+  },
+  get plane() {
+    cursor.id = Symbol("parent");
+    return flat;
+  },
+  region: sheet,
+  rule: { kind: "block" } as const,
+};
+check(
+  rasterFace(camera, tile, layer, (mark) =>
+    mark.face.id === face.id ? 17 : 19,
+  ).pixels[0] === 17,
+  "borrowed face changed during draw",
+);
+const screen = pictureSurface<typeof view, typeof paper, symbol>(view);
+const windowPoint = (x: number, y: number): Point<typeof view> => ({
+  frame: view,
+  x,
+  y,
+});
+const clip = new Region(view, [
+  [windowPoint(0, 0), windowPoint(3, 0), windowPoint(3, 3), windowPoint(0, 3)],
+]);
+const displayed = picture(
+  view,
+  { x: 0, y: 0, scale: 1 },
+  clip,
+  {
+    eye: [0, 1, 0],
+    viewport: { width: px(3), height: px(3), focalLength: px(3) },
+  },
+  [layer],
+);
+screen.complete(screen.submit(displayed));
+const picked = screen.pick({ x: 2.5, y: 1.5 });
+check(
+  picked.kind === "blocked" && picked.hit.face.id === face.id,
+  "borrowed face changed during pick",
+);
+
+const vertex = { ...a };
+const lent: FontPatch["vertices"] = {
+  ...rows,
+  get 0() {
+    return Object.assign(vertex, a);
+  },
+  get 1() {
+    return Object.assign(vertex, b);
+  },
+  get 2() {
+    return Object.assign(vertex, c);
+  },
+};
+check(
+  sampleInkPatch({ artwork: "label", vertices: lent }, point)?.u === 0.5,
+  "lost packed corner",
+);
+
+// A refused provider cannot run downstream ink, return a blank tile,
+// or leak an unhandled rejection after this operation has returned.
+const late = async () => {
+  throw Error("late result");
+};
+const panel = { face, plane: flat, region: sheet };
+const unexpected = () => {
+  throw Error("sampled a refused source");
+};
+const wrongSource = inheritSurface<typeof paper, typeof paper, number>(
+  // @ts-expect-error Correspondence has to finish with its caller.
+  { sourceAt: late },
+  unexpected,
+  19,
+);
+refuses(() => rasterFace(camera, tile, panel, wrongSource));
+// @ts-expect-error A rejected ray is not a missing pixel.
+refuses(() => rasterFace({ ray: late }, tile, panel, unexpected));
+const wrongHit = {
+  ray: () => ({ intersect: () => undefined, frontmost: late }),
+};
+refuses(() => {
+  // @ts-expect-error The sightline cannot return a delayed hit.
+  rasterFace(wrongHit, tile, panel, unexpected);
+}, TypeError);
