@@ -1,6 +1,7 @@
 import {
   common,
   components,
+  components3,
   cross,
   fraction,
   gcd,
@@ -13,7 +14,7 @@ import type { Point } from "./description.js";
 // [LAW:one-source-of-truth] A provider and a reader may use different
 // package instances. Carry the value through ordinary point copies.
 const precise = Symbol.for("@promptctl/candymotion/point");
-type Place = Pick<Point<unknown>, "x" | "y"> & {
+export type Place = Pick<Point<unknown>, "x" | "y"> & {
   readonly [precise]?: {
     readonly x: number;
     readonly y: number;
@@ -173,39 +174,61 @@ function determinant(a: Coordinates, b: Coordinates, c: Coordinates) {
   return x * c[0] + y * c[1] + z * c[2];
 }
 
-/** Area coordinates inside a closed triangle, including shared edges. */
+type Interpolate = (a: number, b: number, c: number) => number;
+
+// [LAW:one-source-of-truth] Retain the area ratios until the whole
+// attribute has been combined. Rounding each weight can move a texture
+// coordinate across a threshold even when the final value is exact.
+function blend(u: bigint, v: bigint, w: bigint): Interpolate {
+  return (a, b, c) => {
+    const {
+      vector: [x, y, z],
+      scale,
+    } = components3(a, b, c);
+    return ratio(u * x + v * y + w * z, (u + v + w) * scale);
+  };
+}
+
+/** Interpolation inside a closed triangle, including shared edges. */
 export function barycentric(
   a: Place,
   b: Place,
   c: Place,
   p: Place,
-): readonly [number, number, number] | undefined {
+): Interpolate | undefined {
   if (onGrid(a) && onGrid(b) && onGrid(c) && onGrid(p)) {
     const total = signedArea(a, b, c);
     if (!total) return;
-    const u = signedArea(p, b, c) / total,
-      v = signedArea(a, p, c) / total,
-      w = signedArea(a, b, p) / total;
+    const sign = Math.sign(total);
+    const u = sign * signedArea(p, b, c),
+      v = sign * signedArea(a, p, c),
+      w = sign * signedArea(a, b, p);
     if (u < 0 || v < 0 || w < 0) return;
-    return [u, v, w];
+    // These areas are exact multiples of 1/256². A unit texture
+    // rectangle needs only a sum of a subset and a single division.
+    return (x, y, z) => {
+      if ((x === 0 || x === 1) && (y === 0 || y === 1) && (z === 0 || z === 1))
+        return (u * x + v * y + w * z) / Math.abs(total);
+      return blend(BigInt(u * 65536), BigInt(v * 65536), BigInt(w * 65536))(
+        x,
+        y,
+        z,
+      );
+    };
   }
-  // Each homogeneous determinant omits one denominator. Restore that
-  // factor before comparing signs or dividing by the total area.
+  // Each homogeneous determinant omits one denominator. Restore it
+  // before testing orientation and combining the three areas.
   const A = coordinates(a),
     B = coordinates(b),
     C = coordinates(c),
     P = coordinates(p);
-  const total = determinant(A, B, C) * P[2];
-  if (!total) return;
   const u = determinant(P, B, C) * A[2],
     v = determinant(A, P, C) * B[2],
     w = determinant(A, B, P) * C[2];
-  if (total < 0n) {
-    if (u > 0n || v > 0n || w > 0n) return;
-    return [ratio(-u, -total), ratio(-v, -total), ratio(-w, -total)];
-  }
-  if (u < 0n || v < 0n || w < 0n) return;
-  return [ratio(u, total), ratio(v, total), ratio(w, total)];
+  if (!(u || v || w)) return;
+  if (u <= 0n && v <= 0n && w <= 0n) return blend(-u, -v, -w);
+  if (u >= 0n && v >= 0n && w >= 0n) return blend(u, v, w);
+  return undefined;
 }
 
 /** Signed homogeneous distance to the directed edge, positive on the left. */
