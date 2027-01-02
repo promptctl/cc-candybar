@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1487",
+      "ref": "refs/pull/1487/merge",
+      "sha": "745ad20e7f7b9e3b6e646471d6af579f18bfc041",
+      "timestamp": "2027-01-02T13:45:04.877Z",
+      "commits": [
+        {
+          "sha": "745ad20e7f7b9e3b6e646471d6af579f18bfc041",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T13:38:36Z",
+          "message": "Merge a672f3df9791d80af461ae94f281530ca4bcc33e into ba2dc9e6df4ca8ab1705e976070592486814e3da\n"
+        },
+        {
+          "sha": "a672f3df9791d80af461ae94f281530ca4bcc33e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:28-07:00",
+          "message": "fix(motion-v2): publish paid fracture in the solve that opens the seam\n"
+        },
+        {
+          "sha": "8afa505936a9b0bbd45f940923e4532503d126f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:35:59-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-work\n"
+        },
+        {
+          "sha": "c908ce231e64efae8ca3c48475f8ad33a61f1113",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:29:32-07:00",
+          "message": "refactor(motion-v2): date delivered work and follow the selected bond\n"
+        },
+        {
+          "sha": "316b48327460b65229ae03363e287f0d454e3739",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:28:05-07:00",
+          "message": "refactor(motion-v2): follow accepted fracture work at the path boundary\n"
+        },
+        {
+          "sha": "027ac286e2323bf9c867260d054ce682e0457d63",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:26:24-07:00",
+          "message": "feat(motion-v2): pay fracture work from measured tensile opening\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1489",
       "ref": "refs/pull/1489/merge",
       "sha": "9e8ffc3e4f85b872efcfbab73e2966954912c5a2",
@@ -98,42 +148,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T07:04:04-07:00",
           "message": "docs(motion): plan native capabilities for shattering and reassembly\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1487",
-      "ref": "refs/pull/1487/merge",
-      "sha": "7396c272ef388697b24ffe3b11930ef96714c271",
-      "timestamp": "2027-01-02T13:38:32.496Z",
-      "commits": [
-        {
-          "sha": "7396c272ef388697b24ffe3b11930ef96714c271",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:31:52-07:00",
-          "message": "Merge c908ce231e64efae8ca3c48475f8ad33a61f1113 into e802f9cf99b0b46796608c4b117e18027ba6ed5c\n"
-        },
-        {
-          "sha": "c908ce231e64efae8ca3c48475f8ad33a61f1113",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:29:32-07:00",
-          "message": "refactor(motion-v2): date delivered work and follow the selected bond\n"
-        },
-        {
-          "sha": "316b48327460b65229ae03363e287f0d454e3739",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:28:05-07:00",
-          "message": "refactor(motion-v2): follow accepted fracture work at the path boundary\n"
-        },
-        {
-          "sha": "027ac286e2323bf9c867260d054ce682e0457d63",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:26:24-07:00",
-          "message": "feat(motion-v2): pay fracture work from measured tensile opening\n"
         }
       ]
     },
