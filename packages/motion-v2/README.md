@@ -2861,6 +2861,33 @@ Call `link.withdraw(draft)` in the same edit that opens its material
 bond. The endpoints keep their accepted motion. See
 [parallel strips and a loaded membrane](example/rapier-elastic.ts).
 
+### Pay for a fracture from measured opening
+
+Use `fracturePlane({ width, thickness, strength, toughness })` with metres,
+Pa and J/m². The two walls have one fracture area. For example, a 10 mm
+wide seam through 1 mm stock at 28 kPa and 0.45 J/m² needs 0.28 N and
+4.5 µJ. Supply `fracture: { bond, plane }` on a spring to add a tensile
+slider in parallel. At the start of a step with positive separation speed
+and spring plus dashpot tension at or above strength, the pair also
+resists opening with the plane's threshold force.
+
+The dated step's `deposit` credits only positive travel against that
+resistance along the start axis. Subtract this amount as well as damping
+and the change in stored energy to find the numerical residual. A step
+that reverses can have a signed residual even with no deposit.
+
+Start with `damageHistory(bond)`. In a timed consequence, call
+`step.deposit?.propose(previous)` once per measured step. This work law
+uses joules for cumulative damage. Repeated delivery against the updated
+history returns no proposal. Commit the new history with the accepted
+result. When the bond opens, withdraw the path and account for the
+cumulative fracture work spent, any surplus and the remaining elastic
+energy released at withdrawal. These last two quantities are reported
+separately and impart no automatic kick. Keep the other paths until each
+opens. Use `separating` to deliver the resulting division on loss of
+connectivity. The [solid and perforated plate tests](example/rapier-fracture-work.ts)
+follow the pieces through their next collision.
+
 ### Force duration
 
 Use `captureLoad` from the Rapier entry point to retain a point load

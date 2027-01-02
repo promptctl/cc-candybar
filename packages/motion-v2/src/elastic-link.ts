@@ -1,3 +1,10 @@
+import {
+  captureFracture,
+  deposit,
+  energy,
+  type FracturePath,
+  type WorkDeposit,
+} from "./fracture-work.js";
 import type { Outcome } from "./outcome.js";
 import type { Reading, Receiving } from "./access.js";
 import { ratio } from "./binary.js";
@@ -43,6 +50,7 @@ export interface ElasticPath<S extends symbol = symbol> {
   readonly a: SpringAnchor<S>;
   readonly b: SpringAnchor<S>;
   readonly material: SpringMaterial;
+  readonly fracture?: FracturePath;
 }
 export interface ElasticEnd<S extends symbol> {
   readonly pose: Pose<BodyId<S>>;
@@ -59,6 +67,7 @@ export interface ElasticState<S extends symbol> {
   readonly energy: Quantity<"J">;
   readonly load: AxialReading;
   readonly tension: Quantity<"N">;
+  readonly resistance?: Quantity<"N">;
 }
 export interface ElasticStep<S extends symbol> {
   readonly interval: Interval;
@@ -67,6 +76,7 @@ export interface ElasticStep<S extends symbol> {
   readonly work: Quantity<"J">;
   readonly dissipation: Quantity<"J">;
   readonly residual: Quantity<"J">;
+  readonly deposit?: WorkDeposit;
 }
 export interface ElasticReading<S extends symbol> {
   readonly state: ElasticState<S>;
@@ -78,16 +88,11 @@ export interface ElasticLink<W extends symbol, S extends symbol> {
   readonly withdraw: (draft: Pick<TimedEdit<W>, "withdraw">) => undefined;
 }
 
-function energy(value: number): Quantity<"J"> {
-  if (!Number.isFinite(value)) throw RangeError("unrepresentable spring work");
-  return Object.freeze({ unit: "J", value });
-}
-
 function sample<S extends symbol>(
   frame: AssemblyFrame<S>,
-  { a, b, material }: ElasticPath<S>,
+  { a, b, material, fracture }: ElasticPath<S>,
 ): ElasticState<S> {
-  const pair = springPair(frame, a, b, material);
+  const pair = springPair(frame, a, b, material, fracture?.plane.strength);
   const { reading: load, tension } = pair;
   const strain = load.extension.value / load.restLength.value;
   if (!Number.isFinite(strain))
@@ -103,6 +108,7 @@ function sample<S extends symbol>(
     a: endpoint(pair.a),
     b: endpoint(pair.b),
     strain,
+    resistance: pair.resistance,
     load,
     tension,
     energy: energy(0.5 * material.stiffness.value * load.extension.value ** 2),
@@ -120,20 +126,34 @@ function measured<S extends symbol>(
   start: ElasticState<S>,
   state: ElasticState<S>,
   interval: Interval,
-  damping: number,
+  path: ElasticPath<S>,
 ): ElasticReading<S> {
   const [x, y, z] = displacement(span(start), span(state));
   const force = start.a.force;
-  const work = energy(
-    force.x.value * ratio(x, z) + force.y.value * ratio(y, z),
-  );
+  const dx = ratio(x, z),
+    dy = ratio(y, z);
+  const work = energy(force.x.value * dx + force.y.value * dy);
+  const axis = start.load.axis;
+  const opening = axis.x * dx + axis.y * dy;
+  const process =
+    path.fracture && start.resistance && opening > 0
+      ? deposit(
+          path.fracture,
+          start.tension,
+          energy(start.resistance.value * opening),
+          state.energy,
+        )
+      : undefined;
   const dissipation = energy(
-    damping *
+    path.material.damping.value *
       start.load.separationSpeed.value ** 2 *
       (interval.step.value / 1000),
   );
   const residual = energy(
-    work.value - (state.energy.value - start.energy.value) - dissipation.value,
+    work.value -
+      (state.energy.value - start.energy.value) -
+      dissipation.value -
+      (process?.amount.value ?? 0),
   );
   return Object.freeze({
     state,
@@ -144,6 +164,7 @@ function measured<S extends symbol>(
       work,
       dissipation,
       residual,
+      deposit: process,
     }),
   });
 }
@@ -176,7 +197,9 @@ export function attachSpring<W extends symbol, S extends symbol>(
         throw RangeError("spring mark belongs to a different material");
     }
     const material = path.material;
+    const fracture = path.fracture;
     const specification = {
+      fracture: fracture && captureFracture(fracture),
       source,
       a,
       b,
@@ -237,7 +260,7 @@ export function attachSpring<W extends symbol, S extends symbol>(
             start,
             resolve(after),
             interval,
-            specification.material.damping.value,
+            specification,
           );
           return {
             next,
