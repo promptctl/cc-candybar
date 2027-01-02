@@ -2,68 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c55642fc7e028288f6d8da3d5ab2a040ace34139",
-      "timestamp": "2027-01-02T12:19:29.868Z",
-      "commits": [
-        {
-          "sha": "c55642fc7e028288f6d8da3d5ab2a040ace34139",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T12:12:11Z",
-          "message": "chore(release): set `package.json` to 1.466.0\n\n## [1.466.0](https://github.com/promptctl/cc-candybar/compare/v1.465.0...v1.466.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** partition stock at measured sites ([#1481](https://github.com/promptctl/cc-candybar/issues/1481)) ([341077d](https://github.com/promptctl/cc-candybar/commit/341077dfebefacc7e0212afd25b2c3f24285b210))\n* **motion-v2:** refine drawing and collision meshes independently ([#1482](https://github.com/promptctl/cc-candybar/issues/1482)) ([b9557a3](https://github.com/promptctl/cc-candybar/commit/b9557a35900713bfa9d28bf70a44834783e47ef3))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1484",
-      "ref": "refs/pull/1484/merge",
-      "sha": "bad8e941e742b07fca0e41a27c43f8c07a890d7a",
-      "timestamp": "2027-01-02T12:17:46.913Z",
-      "commits": [
-        {
-          "sha": "bad8e941e742b07fca0e41a27c43f8c07a890d7a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:11:19-07:00",
-          "message": "Merge 14f02f89318a672dde8546818d838c969bc8cc74 into b9557a35900713bfa9d28bf70a44834783e47ef3\n"
-        },
-        {
-          "sha": "14f02f89318a672dde8546818d838c969bc8cc74",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:10:59-07:00",
-          "message": "refactor(motion-v2): transfer onto caller-supplied material triangles\n"
-        },
-        {
-          "sha": "efb8b9ba45d037fbd7a9b488d740432c1ad4ce59",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:09:39-07:00",
-          "message": "fix(motion-v2): preserve print islands meeting at a notch\n"
-        },
-        {
-          "sha": "a3874efe55dc6cd0f09d8fd9110b595d66ed5d7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:07:15-07:00",
-          "message": "feat(motion-v2): transfer face corner coordinates through a cut\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
-      "sha": "fcb0995833506dc8f2490355de7430108d202275",
-      "timestamp": "2027-01-02T12:13:04.577Z",
+      "sha": "386e3dcd9a1b31a838cc70514afdb3677805c1fe",
+      "timestamp": "2027-01-02T12:21:42.754Z",
       "commits": [
         {
-          "sha": "fcb0995833506dc8f2490355de7430108d202275",
+          "sha": "386e3dcd9a1b31a838cc70514afdb3677805c1fe",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T12:09:16Z",
-          "message": "Merge 9eb4b4649b66b78ddd2118ab72ee0ef31ef4e4ee into b9557a35900713bfa9d28bf70a44834783e47ef3\n"
+          "timestamp": "2027-01-02T12:14:10Z",
+          "message": "Merge 0651cfe9045bfdaee75cf09ab89d93d3360e8a18 into c55642fc7e028288f6d8da3d5ab2a040ace34139\n"
+        },
+        {
+          "sha": "0651cfe9045bfdaee75cf09ab89d93d3360e8a18",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:13:58-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/public-demo-guidance\n"
+        },
+        {
+          "sha": "51826befb86673b8fcf7023fda1f71a99baef20c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:13:03-07:00",
+          "message": "fix(impact-lab): aim across six sheets by keyboard and clear wind on reset\n"
+        },
+        {
+          "sha": "49d253ac25ca90da471589918f07a250b6cbf8a0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:12:10-07:00",
+          "message": "fix(motion): prevent oscillating bonds from gaining work at turning points\n"
         },
         {
           "sha": "9eb4b4649b66b78ddd2118ab72ee0ef31ef4e4ee",
@@ -218,6 +188,57 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c55642fc7e028288f6d8da3d5ab2a040ace34139",
+      "timestamp": "2027-01-02T12:19:29.868Z",
+      "commits": [
+        {
+          "sha": "c55642fc7e028288f6d8da3d5ab2a040ace34139",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T12:12:11Z",
+          "message": "chore(release): set `package.json` to 1.466.0\n\n## [1.466.0](https://github.com/promptctl/cc-candybar/compare/v1.465.0...v1.466.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** partition stock at measured sites ([#1481](https://github.com/promptctl/cc-candybar/issues/1481)) ([341077d](https://github.com/promptctl/cc-candybar/commit/341077dfebefacc7e0212afd25b2c3f24285b210))\n* **motion-v2:** refine drawing and collision meshes independently ([#1482](https://github.com/promptctl/cc-candybar/issues/1482)) ([b9557a3](https://github.com/promptctl/cc-candybar/commit/b9557a35900713bfa9d28bf70a44834783e47ef3))\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1484",
+      "ref": "refs/pull/1484/merge",
+      "sha": "bad8e941e742b07fca0e41a27c43f8c07a890d7a",
+      "timestamp": "2027-01-02T12:17:46.913Z",
+      "commits": [
+        {
+          "sha": "bad8e941e742b07fca0e41a27c43f8c07a890d7a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:11:19-07:00",
+          "message": "Merge 14f02f89318a672dde8546818d838c969bc8cc74 into b9557a35900713bfa9d28bf70a44834783e47ef3\n"
+        },
+        {
+          "sha": "14f02f89318a672dde8546818d838c969bc8cc74",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:10:59-07:00",
+          "message": "refactor(motion-v2): transfer onto caller-supplied material triangles\n"
+        },
+        {
+          "sha": "efb8b9ba45d037fbd7a9b488d740432c1ad4ce59",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:09:39-07:00",
+          "message": "fix(motion-v2): preserve print islands meeting at a notch\n"
+        },
+        {
+          "sha": "a3874efe55dc6cd0f09d8fd9110b595d66ed5d7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:07:15-07:00",
+          "message": "feat(motion-v2): transfer face corner coordinates through a cut\n"
         }
       ]
     },
