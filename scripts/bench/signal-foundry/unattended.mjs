@@ -64,7 +64,9 @@ async function run(engine, out, smoke) {
       for (const action of actions) {
         const targetMs = start + action.at;
         await wait(Math.max(0, targetMs - now()), undefined, { signal: lifetime.signal });
-        const point = await target(action, live);
+        // Keep the original schedule even if the browser is busy after
+        // refitting. Report the delay from that schedule in the trace.
+        const point = await target(action, live, 10000);
         const { kind, delta } = action;
         // A scoped mouse must travel before pressing at another point.
         // Account for that actual move separately from the scheduled press.

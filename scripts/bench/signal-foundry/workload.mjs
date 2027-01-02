@@ -156,22 +156,28 @@ export function boardServer(scratch, duration, { ready, displayed, gate, record,
     waiter.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
     waiter.end(JSON.stringify({ id: aimPending.id }));
   }
-  function requestAim() {
+  function requestAim(timeoutMs) {
     const id = ++serial;
     const pending = Promise.withResolvers();
     const timeout = setTimeout(() => {
       if (aimPending?.id === id) aimPending = undefined;
       pending.reject(Error("displayed target unavailable"));
-    }, 1000);
+    }, timeoutMs);
     aimPending = { id, resolve: pending.resolve };
     deliverAim();
     return pending.promise.finally(() => clearTimeout(timeout));
   }
-  async function target(a, liveTargets) {
+  async function target(a, liveTargets, waitMs = 1000) {
     const workload = a.kind === "wheel" || a.surface === "workload";
     let route;
     if (liveTargets && !workload && (a.kind === "move" || a.kind === "press")) {
-      const targets = await requestAim();
+      // A resize invalidates the completed picture. Only query again while
+      // no live target exists. No input has been issued at this point.
+      const deadline = now() + waitMs;
+      let targets;
+      do {
+        targets = await requestAim(deadline - now());
+      } while (!targets?.routes.length && now() < deadline);
       route = a.x === 25
         ? targets?.routes.find((r) => r.id !== targets.selected)
         : targets?.routes.find((r) => r.id === targets.selected);

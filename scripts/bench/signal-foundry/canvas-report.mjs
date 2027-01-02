@@ -1,5 +1,5 @@
 import { domEvent, sequence } from "./workload.mjs";
-import { distribution, latency, limits, rollingMinimum, submissions } from "./report.mjs";
+import { distribution, latency, limits, frameTiming, submissions } from "./report.mjs";
 
 // [LAW:verifiable-goals] Only a read of the exact response scene can
 // credit an input. A later animation cannot replace a missed observation.
@@ -23,13 +23,22 @@ export function canvasResponses(submitted, samples) {
 // [LAW:one-source-of-truth] Use the same limits for browser observations.
 // The endpoints here are DOM event creation and completed canvas readback.
 export function canvasPacing(times, lo, hi) {
-  const intervals = times.slice(1).map((ms, i) => ms - times[i]);
-  return {
-    changed: times.length,
-    minimum: rollingMinimum(times, lo, hi),
-    gaps: distribution(intervals),
-    jitter: distribution(intervals.map((gap) => Math.abs(gap - 1000 / limits.freshHz))),
-  };
+  const { minimum, gap, jitter, longest } = frameTiming(
+    times,
+    { ms: lo, end: hi },
+    1000 / limits.freshHz,
+  );
+  return { changed: times.length, minimum, gaps: gap, jitter, longestStallMs: longest };
+}
+
+export function canvasPacingFailures(pacing) {
+  const { minimum, gaps, jitter, longestStallMs } = pacing;
+  const failures = [];
+  if (minimum === null || minimum < limits.freshHz) failures.push("rolling canvas cadence");
+  if (!gaps || gaps.p95 > limits.p95Gap || gaps.p99 > limits.p99Gap || longestStallMs > limits.worstGap)
+    failures.push("canvas gaps");
+  if (!jitter || jitter.p95 > limits.p95Jitter) failures.push("canvas jitter");
+  return failures;
 }
 
 export function canvasReport(events, manifest) {
@@ -164,11 +173,7 @@ export function canvasReport(events, manifest) {
     start,
     end,
   );
-  if (active)
-    check(
-      overall.minimum !== null && overall.minimum >= limits.freshHz,
-      "rolling canvas cadence across the whole run",
-    );
+  if (active) for (const reason of canvasPacingFailures(overall)) failures.push("whole run " + reason);
   function phase(rate, lo, hi) {
     const times = fresh.filter((ms) => lo <= ms && ms < hi);
     const pacing = canvasPacing(times, lo, hi);
@@ -185,14 +190,8 @@ export function canvasReport(events, manifest) {
       (ok, reason) => check(ok, reason.replace("visible", "canvas")),
       need,
     );
-    const { minimum, gaps, jitter } = pacing;
-    need(attempts.length && minimum !== null && costs.physicalMs, name + "samples");
-    check(minimum !== null && minimum >= limits.freshHz, name + "rolling canvas cadence");
-    check(
-      gaps && gaps.p95 <= limits.p95Gap && gaps.p99 <= limits.p99Gap && gaps.max <= limits.worstGap,
-      name + "canvas gaps",
-    );
-    check(jitter && jitter.p95 <= limits.p95Jitter, name + "canvas jitter");
+    need(attempts.length && pacing.minimum !== null && costs.physicalMs, name + "samples");
+    for (const reason of canvasPacingFailures(pacing)) failures.push(name + reason);
     return {
       rate,
       durationMs: hi - lo,
@@ -222,6 +221,13 @@ export function canvasReport(events, manifest) {
     cost,
     rest,
     commands: actions.length,
+    driverDelayMs: distribution(actions.map((a) => a.ms - a.targetMs)),
+    unacceptedByType: Object.fromEntries(
+      [...domEvent.values()].map((type) => [
+        type,
+        live.filter((e) => e.eventType === type && !accepted.has(e.input)).length,
+      ]),
+    ),
     inputs: live.length,
     effects: effects.length,
     samples: samples.length,

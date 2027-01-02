@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { observeCanvas } from "./canvas-reader.mjs";
-import { canvasPacing, canvasReport, canvasResponses } from "./canvas-report.mjs";
+import { canvasPacingFailures, canvasPacing, canvasReport, canvasResponses } from "./canvas-report.mjs";
 
 test("only changed artwork from the response's own sampled scene counts", () => {
   const submissions = new Map([
@@ -78,4 +78,15 @@ test("a rolling shortfall and a stall survive a high average rate", () => {
   assert.ok(result.changed / 2 > 60);
   assert.equal(result.minimum, 49);
   assert.equal(result.gaps?.max, 520);
+});
+
+test("the start, end and a rate switch cannot hide a long gap in a fast stream", () => {
+  const times = Array.from({ length: 128 }, (_, i) => i * 15.625);
+  assert.deepEqual(canvasPacingFailures(canvasPacing(times, 0, 2000)), []);
+  for (const index of [0, 63, 126]) {
+    const trace = times.filter((_, i) => i !== index && i !== index + 1);
+    const pacing = canvasPacing(trace, 0, 2000);
+    assert.ok(pacing.minimum !== null && pacing.minimum >= 60);
+    assert.deepEqual(canvasPacingFailures(pacing), ["canvas gaps"]);
+  }
 });
