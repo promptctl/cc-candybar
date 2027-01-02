@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1491",
+      "ref": "refs/pull/1491/merge",
+      "sha": "baf406c78c13242cb7a88b5414bd5f9fdf71710e",
+      "timestamp": "2027-01-02T14:28:58.350Z",
+      "commits": [
+        {
+          "sha": "baf406c78c13242cb7a88b5414bd5f9fdf71710e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T14:21:53Z",
+          "message": "Merge d95038fb6e04574259d250260ccc850a05f8d167 into 30fde09b895532f343b4ca5c9033247753f540ef\n"
+        },
+        {
+          "sha": "d95038fb6e04574259d250260ccc850a05f8d167",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:21:06-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "845657dcb0c19420a148127bd736807c2c75f976",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:14:09-07:00",
+          "message": "fix(motion-v2): bind a cleared departure to its cancellable waiter\n"
+        },
+        {
+          "sha": "e8fb759c0d41e96e919bddfe57ece74dd655ae2c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "92674cc6a9907746dd7e37777f087a32584de2bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:33-07:00",
+          "message": "refactor(motion-v2): index accepted departures by their original tickets\n"
+        },
+        {
+          "sha": "a9b1e62dc546aa980346cec820ab45bc08341d46",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:03:40-07:00",
+          "message": "refactor(motion-v2): share moment arithmetic between loads and departure receipts\n"
+        },
+        {
+          "sha": "698fdcd0da0bdc9213c350b4fec0b7900f666603",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:01:40-07:00",
+          "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1492",
       "ref": "refs/pull/1492/merge",
       "sha": "c0af5a06da08a843b18af571f8f9a77e4701e708",
@@ -127,56 +184,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T07:18:00-07:00",
           "message": "feat(motion-v2): propagate material fractures in a playable Impact Lab (#1483)\n\n* feat(motion-v2): partition stock by exact measured sites\n\n* refactor(motion-v2): separate seam ownership from directed traversal\n\n* refactor(motion-v2): carry source wall origins through to physical site splits\n\n* test: remove assertions about instructions and documentation\n\nRead guidance directly. Keep public package checks independent of README wording by compiling the browser consumer from a test fixture. Preserve the existing approval revision and test the behavior of the approval and delivery tools.\n\n* docs(motion): require hands-on review of public library demos\n\nGive visitors a capability to explore directly. Keep engineering evidence in the harness and require independent play before approval. Correct the public delivery decision for Impact Lab.\n\n* feat(motion-v2): propagate cohesive failure across sheet material and release disconnected pieces\n\n* refactor(motion-v2): distinguish a cut axis from released sheet motion\n\n* refactor(impact-lab): derive both mass models from the same sample\n\n* feat(impact-lab): break a printed landscape and play with the moving pieces\n\n* refactor(impact-lab): use live mass and frames and trace the crack front once per frame\n\n* fix(impact-lab): retain the fan and nozzle when comparing materials\n\n* feat(motion): prepare material bonds and propagate yielding and tears on one sheet\n\n* refactor(motion): own prepared wall properties and share the physical mass contract\n\n* refactor(motion): keep the midpoint forces and their fracture event together\n\n* feat(impact-lab): strike six materials at once and open a live result\n\n* refactor(impact-lab): share the crack clock and light yielding only after onset\n\n* fix(impact-lab): reserve space for published phone controls and stabilize frame advances\n\n* fix(motion): prevent oscillating bonds from gaining work at turning points\n\n* fix(impact-lab): aim across six sheets by keyboard and clear wind on reset\n\n* fix(motion): refine unpayable fractures before releasing any pieces\n\n* fix(impact-lab): drive fragment impulses from accepted successors on retry\n\n* test(afterglow): close the health panel if a refit displaced a probe click\n\nA press can reach the neighboring reading at a 20 px font. Its enlarged header sits behind the floating project on the default Chrome viewport, so the old retry waited for a target it could never hit. Account for the real press, close the accidental panel via Enter, then re-aim at the full bar.\n\n* feat(motion-v2): resolve radial and fiber cracks and tune yielding before rupture\n\n* refactor(motion-v2): keep aligned boundaries and their mechanical assignments together\n\n* refactor(impact-lab): get material preparation from the library and keep captions local\n\n* feat(impact-lab): follow narrow radial cracks, relief and fibers through release\n\nPreserve a tapered fragment when Rapier rejects its shallow convex strip. Keep the other strips intact. Drive the dent and fiber whitening from actual yield and softening, and label the fiber controls.\n\n* feat(motion-v2): let a through break release stored strain across prestressed stock\n\n* refactor(motion-v2): resolve sheet mass and volume from one material reading\n\n* refactor(motion-v2): carry the preparation's resistance and stored energy together\n\n* feat(impact-lab): strike annealed and tempered panes side by side\n\n* refactor(impact-lab): let surfaces specify edge light and visible fiber axes\n\n* refactor(impact-lab): replay trajectories where the physical inputs have not changed\n\n* style(motion-v2): use the repository array syntax for plate and site coordinates"
-        }
-      ]
-    },
-    {
-      "version": "pr-1491",
-      "ref": "refs/pull/1491/merge",
-      "sha": "4e9fb7ee434eb4e1789cc84ab2b6713b62fc1061",
-      "timestamp": "2027-01-02T14:19:08.937Z",
-      "commits": [
-        {
-          "sha": "4e9fb7ee434eb4e1789cc84ab2b6713b62fc1061",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T14:14:20Z",
-          "message": "Merge 845657dcb0c19420a148127bd736807c2c75f976 into 89e7aca774574cd87e24deb456746d19012733f7\n"
-        },
-        {
-          "sha": "845657dcb0c19420a148127bd736807c2c75f976",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:14:09-07:00",
-          "message": "fix(motion-v2): bind a cleared departure to its cancellable waiter\n"
-        },
-        {
-          "sha": "e8fb759c0d41e96e919bddfe57ece74dd655ae2c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:45-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
-        },
-        {
-          "sha": "92674cc6a9907746dd7e37777f087a32584de2bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:33-07:00",
-          "message": "refactor(motion-v2): index accepted departures by their original tickets\n"
-        },
-        {
-          "sha": "a9b1e62dc546aa980346cec820ab45bc08341d46",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:03:40-07:00",
-          "message": "refactor(motion-v2): share moment arithmetic between loads and departure receipts\n"
-        },
-        {
-          "sha": "698fdcd0da0bdc9213c350b4fec0b7900f666603",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:01:40-07:00",
-          "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
         }
       ]
     },
