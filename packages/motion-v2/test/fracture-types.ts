@@ -1,6 +1,10 @@
 import {
   centredSites,
+  createTimedWorld,
   polyline,
+  type Emitter,
+  type Reading,
+  type Spray,
   type AlongEmitter,
   type ShapedEmitter,
   type ShapedStreamingEmitter,
@@ -9,6 +13,9 @@ import {
 } from "@promptctl/candymotion";
 import {
   fractureSites,
+  sprayOnBreak,
+  type AssemblyFrame,
+  type BodyId,
   type FractureMotion,
   type Separation,
 } from "@promptctl/candymotion/rapier";
@@ -86,3 +93,24 @@ fractureSites(split, 2, 4, motion);
 along.along(material, 4);
 // @ts-expect-error Independently moving sides need an explicit choice.
 fractureSites(split, 2, 4, { kind: "sides", frame: {} });
+
+// The automatic spray accepts a structural flight pair and a body from the
+// assembly's scope. Its launch directions are in world coordinates.
+const panelScope = Symbol("panel scope");
+const otherScope = Symbol("other scope");
+declare const timed: ReturnType<typeof createTimedWorld<symbol>>;
+declare const panels: Reading<symbol, AssemblyFrame<typeof panelScope>>;
+declare const panel: BodyId<typeof panelScope>;
+declare const otherPanel: BodyId<typeof otherScope>;
+declare const grains: Emitter<symbol, symbol>["grains"];
+declare const localSpray: Spray<"local">;
+sprayOnBreak(
+  timed,
+  { state: grains.state, launches: grains.launches },
+  panels,
+  panel,
+);
+// @ts-expect-error A carrier from another assembly cannot be selected.
+sprayOnBreak(timed, grains, panels, otherPanel);
+// @ts-expect-error A world spray cannot use a local bearing.
+sprayOnBreak(timed, grains, panels, panel, 2, localSpray);
