@@ -354,3 +354,4 @@ export {
   type SampleStock,
 } from "./draw.js";
 export type { MaterialSite } from "./site-cells.js";
+export { tessellate, type Triangle } from "./mesh.js";
