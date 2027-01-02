@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2eec23a5ef1d701d52f08e17b410940704d6951c",
+      "timestamp": "2027-01-02T11:06:48.158Z",
+      "commits": [
+        {
+          "sha": "2eec23a5ef1d701d52f08e17b410940704d6951c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T11:02:44Z",
+          "message": "chore(release): set `package.json` to 1.465.0\n\n## [1.465.0](https://github.com/promptctl/cc-candybar/compare/v1.464.1...v1.465.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** draw once per member and accepted event ([#1480](https://github.com/promptctl/cc-candybar/issues/1480)) ([f53a94b](https://github.com/promptctl/cc-candybar/commit/f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1481",
       "ref": "refs/pull/1481/merge",
       "sha": "aa41899824b8e44f62eeb619a12a273434d6da28",
@@ -34,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f",
-      "timestamp": "2027-01-02T10:58:48.373Z",
-      "commits": [
-        {
-          "sha": "f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T03:54:09-07:00",
-          "message": "feat(motion-v2): draw once per member and accepted event (#1480)\n\n* feat(motion-v2): sample issued members at accepted occurrences\n\n* refactor(motion-v2): keep draw authority with the accepted stock\n\n* fix(motion-v2): refuse competing membership replacements as one interval\n\n* test(motion-v2): isolate compile-time draw controls from live examples"
         }
       ]
     },
