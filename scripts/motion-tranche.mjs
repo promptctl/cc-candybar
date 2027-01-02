@@ -12,19 +12,15 @@ const heading = '## Candidate contents'
 const notes = '\n\n## Implementation notes\n'
 // [LAW:locality-or-seam] Keep the approved scope attached to these IDs even after a move or missing index.
 const lantern = 'candybar-lantern-relay-kbdj'
-const fracture = 'candybar-break-room-4tjb'
 const foundry = 'candybar-signal-foundry-qrnd'
 const mvp = [
-  foundry, 'candybar-night-shift-6qg2', fracture, 'candybar-whole-bar-g58j'
+  foundry, 'candybar-night-shift-6qg2', 'candybar-whole-bar-g58j'
 ]
 const tranches = ['candybar-motion-interactions-j9av', 'candybar-motion-glasswing-u3mg', lantern, ...mvp]
 const targets = 'design-docs/motion-v2/MVP.md'
 const moved = new Map([
   ['candybar-motion-assemblies-gdu0.i0w', lantern],
   ['candybar-motion-assemblies-gdu0.plc', lantern],
-  ['candybar-motion-assemblies-gdu0.gbz', fracture],
-  ['candybar-motion-assemblies-gdu0.ni0', fracture],
-  ['candybar-motion-assemblies-gdu0.h15', fracture]
 ])
 const digest = text => createHash('sha256').update(text).digest('hex')
 const root = fileURLToPath(new URL('..', import.meta.url))
