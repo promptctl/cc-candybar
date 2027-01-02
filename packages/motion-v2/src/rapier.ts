@@ -90,3 +90,4 @@ export {
   type FractureMotion,
   type FractureSite,
 } from "./fracture-sites.js";
+export { sprayOnBreak } from "./fracture-emitter.js";

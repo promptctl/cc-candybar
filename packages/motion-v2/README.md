@@ -821,6 +821,13 @@ Expiry happens before admission at the same boundary. Missed requests are
 reported once and never replayed. A refused interval changes neither lives nor
 counts. See `example/grain-budget.ts` and `example/rapier-mounted-spray.ts`.
 
+For a breaking plate, call `sprayOnBreak(world, sparks.grains, parts, id)` from
+the Rapier entry before the break. The next accepted interval births a default
+spray along the fresh seams, carrying the solved plate's point velocity. Pass a
+count and a world spray to choose the launch distribution. A refused birth
+retries the captured location; a subscription made after the break does not
+replay it. See `example/rapier-fracture-spray.ts`.
+
 Use `const stream = sparks.stream(at, { unit: "1/s", value: 25 })` for a
 steady source. Check the outcome and call `stream.result.setRate(...)` after
 acceptance to change its rate. The fraction of a birth already earned carries

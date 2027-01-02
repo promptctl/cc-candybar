@@ -206,6 +206,16 @@ function sample<I extends symbol>(
   });
 }
 export type Pose<I extends symbol = symbol> = ReturnType<typeof sample<I>>;
+// A fracture belongs to the accepted solve, and survives edits at that tick.
+export const fractureAt = Symbol.for("@promptctl/candymotion/fracture-at");
+const fractureEligible = Symbol.for("@promptctl/candymotion/fracture-eligible");
+export interface FractureRecord {
+  readonly split: Separation;
+  readonly carrier: Pose;
+  readonly metresPerUnit: number;
+  readonly tick: number;
+}
+const noFractures: ReadonlyMap<symbol, FractureRecord> = new Map();
 export interface Frame<S extends symbol = symbol> {
   readonly member: (description: symbol) => BodyId<S> | undefined;
   readonly get: (id: symbol) => Pose<BodyId<S>> | undefined;
@@ -227,6 +237,8 @@ interface Received {
   readonly result: ReceptionResult;
 }
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
+  readonly [fractureAt]: (id: symbol) => FractureRecord | undefined;
+  readonly [fractureEligible]: (id: BodyId) => boolean;
   readonly [plateOf]: (id: BodyId) => Plate | undefined;
   readonly [receptionBody]: (id: BodyId) => ReceptionBody | undefined;
   readonly [requireUnattached]: (id: BodyId) => void;
@@ -243,6 +255,10 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly applied: (actuation: AnyActuation) => boolean;
 }
 
+export function fractureCarrier(frame: AssemblyFrame, id: BodyId) {
+  return frame[fractureEligible](id);
+}
+
 // [LAW:single-enforcer] The load view and the direct inbox are distinct
 // capabilities even when reception and stock share the same native owner.
 export function assemblyLoadPort(port: Lifetime<symbol>) {
@@ -256,6 +272,7 @@ interface Configuration {
   readonly links: Connections;
   readonly moving: Map<symbol, Pose<BodyId>>;
   readonly still: Map<symbol, Pose<BodyId>>;
+  readonly fractures: ReadonlyMap<symbol, FractureRecord>;
   pendingContacts: PendingContacts;
 }
 interface Observation {
@@ -284,7 +301,10 @@ function frame(
   const { moving, still, bodies, links } = state;
   const value: AssemblyFrame = Object.freeze({
     member: bodies.member,
+    [fractureAt]: (id: symbol) => state.fractures.get(id),
     [plateOf]: bodies.plate,
+    [fractureEligible]: (id: BodyId) =>
+      !!bodies.plate(id) && bodies.canReceive(id),
     [receptionBody]: (id: BodyId) => {
       const body = bodies.get(id);
       if (!body?.dynamic || body.profile?.kind !== "box") return undefined;
@@ -308,6 +328,7 @@ function frame(
     still,
     bodies,
     links,
+    fractures: state.fractures,
     pendingContacts: state.pendingContacts,
     value,
   };
@@ -390,6 +411,7 @@ function populate(
     still: new Map(prior?.still),
     bodies,
     links,
+    fractures: prior?.fractures ?? noFractures,
     pendingContacts: prior?.pendingContacts ?? unarmed,
   };
   return {
@@ -647,6 +669,7 @@ function amend(
       still: base.still,
       bodies,
       links: apply(changes),
+      fractures: base.fractures,
       pendingContacts: base.pendingContacts,
     });
   }
@@ -707,6 +730,7 @@ function consequence(
   rapier: Fork,
   current: AssemblyState,
   input: ReturnType<typeof combine>,
+  tick: number,
   prepare: (
     split: Separation,
     frame: AssemblyFrame,
@@ -719,23 +743,35 @@ function consequence(
 
   const replacements =
     splits &&
-    Array.from(current.bodies.ordered(splits), ([id, split]) => ({
-      id,
-      apply: prepare(split, current.value),
-    }));
+    Array.from(current.bodies.ordered(splits), ([id, split]) => {
+      const plate = current.value[plateOf](id);
+      if (!plate) throw RangeError("expected a live plate");
+      return {
+        id,
+        split,
+        metresPerUnit: plate.metresPerUnit,
+        apply: prepare(split, current.value),
+      };
+    });
   return (changes: Mutations, evolved: Configuration) => {
     if (opening) changes.islands(opening.finish);
     if (!replacements) return { ...evolved, links: remaining };
     if (pins) changes.islands(pins.finish);
     const draft = populate(rapier, changes, evolved, remaining);
-    for (const { id, apply } of replacements)
-      apply(draft, poseOf(evolved, id)!);
+    const fractures = new Map<symbol, FractureRecord>();
+    for (const { id, split, metresPerUnit, apply } of replacements) {
+      const carrier = poseOf(evolved, id);
+      if (!carrier) throw Error("missing solved fracture carrier");
+      apply(draft, carrier);
+      fractures.set(id, Object.freeze({ split, carrier, metresPerUnit, tick }));
+    }
     if (pins)
       return {
         ...draft.current,
+        fractures,
         links: pins.rejoin(draft.current.bodies, rapier.JointData, changes),
       };
-    return draft.current;
+    return { ...draft.current, fractures };
   };
 }
 
@@ -793,6 +829,7 @@ function readPoses(
     still,
     bodies: current.bodies,
     links: current.links,
+    fractures: current.fractures,
     pendingContacts: current.pendingContacts,
   };
 }
@@ -997,7 +1034,7 @@ function played(
   input: Batch | undefined,
   interval: Interval,
   events: R.EventQueue | undefined,
-  prepare: Parameters<typeof consequence>[3],
+  prepare: Parameters<typeof consequence>[4],
   program: Program<Forces>,
 ) {
   const pushes = input?.pushes ?? empty;
@@ -1005,7 +1042,9 @@ function played(
   startMotion(program, pushes.impulses);
   let contacts = quiet;
   const impacts: Impact[] = [];
-  let evolving: Configuration = active;
+  let evolving: Configuration = active.fractures.size
+    ? { ...active, fractures: noFractures }
+    : active;
   let forces = pushes.forces;
   let reception: Received | undefined;
   let finishReception:
@@ -1114,6 +1153,7 @@ function played(
           rapier,
           { ...active, links: evolving.links },
           input,
+          interval.end.value,
           prepare,
         )
       : undefined;

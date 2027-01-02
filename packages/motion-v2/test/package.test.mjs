@@ -402,6 +402,10 @@ if(result(source.read()).served!==1n) throw Error("cross-copy disc birth");
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
   cpSync("test/wind-copies.mjs", join(cwd, "wind-copies.mjs"));
+  cpSync(
+    "test/fracture-emitter-copies.mjs",
+    join(cwd, "fracture-emitter-copies.mjs"),
+  );
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `import "./example/action-life.js";
@@ -420,6 +424,11 @@ import "./example/displayed-input.js";
 import * as motion from "@promptctl/candymotion";
 import * as extension from "./extension/api.js";
 verifyWindCopies(motion, extension);
+import * as otherMotion from "./extension/node_modules/@promptctl/candymotion/dist/index.js";
+import * as nativeMotion from "@promptctl/candymotion/rapier";
+import * as otherNative from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
+import { verifyFractureCopies } from "./fracture-emitter-copies.mjs";
+await verifyFractureCopies([motion, otherMotion], [nativeMotion, otherNative]);
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";
 import assert from "node:assert/strict";
@@ -556,6 +565,40 @@ global.gc();
 for (const {refs,retained} of streams) {
   assert.ok(retained);
   assert.deepEqual(refs.map(ref=>ref.deref()),[undefined,undefined,undefined,undefined,undefined]);
+}
+
+// A pending fracture spray owns its captured pattern and assembly capability,
+// but does not retain the installation facade or authored pattern objects.
+const {Region,dividePlate}=await import("@promptctl/candymotion");
+const {assembly,onCarrier,separating,captureLoad,sprayOnBreak}=await import("@promptctl/candymotion/rapier");
+function fractureRefs(broken) {
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+  const stock=Symbol(), tile=Symbol(), at=(x,y)=>({frame:stock,x,y});
+  const sheet=new Region(stock,[[at(0,0),at(4,0),at(4,2),at(0,2)]]);
+  const [parts,loads]=take(w.edit(d=>assembly(d,first,{
+    gravity:{x:0,y:0},bodies:[{id:tile,x:2,y:1,
+      shape:{kind:"plate",region:sheet,metresPerUnit:1},motion:{kind:"dynamic",density:1}}]
+  })));
+  const id=take(w.read(parts)).member(tile);
+  const sparks=take(emitter(w));
+  const facade={edit:w.edit,read:w.read,inspect:w.inspect};
+  const view={}, pattern={aim:"world",speed:{unit:"m/s",value:2,view},directions:[[0,1]],view};
+  take(sprayOnBreak(facade,sparks.grains,parts,id,2,pattern));
+  if(broken) {
+    const split=onCarrier(id,dividePlate(sheet,at(1,0),at(1,2)));
+    take(w.edit(d=>d.submit(loads,"cut",separating(split),captureLoad)));
+    take(w.time.advance(1));
+  }
+  return {w,refs:[facade,view,pattern,pattern.speed,pattern.directions,pattern.directions[0]].map(v=>new WeakRef(v))};
+}
+const fractures=[fractureRefs(false),fractureRefs(true)];
+await new Promise(setImmediate);
+global.gc();
+for(const {w,refs} of fractures) {
+  assert.deepEqual(refs.map(ref=>ref.deref()),Array(6).fill(undefined));
+  assert.ok(w.time.advance(1).accepted);
+  assert.ok(w.dispose().accepted);
 }
 
 // Retaining a flight reading must not retain the installation's later index.
@@ -720,6 +763,10 @@ assert.ok(timed.dispose().accepted);
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
   execFileSync(process.execPath, ["example/rapier-fracture-sites.js"], {
+    cwd,
+    stdio: "inherit",
+  });
+  execFileSync(process.execPath, ["example/rapier-fracture-spray.js"], {
     cwd,
     stdio: "inherit",
   });

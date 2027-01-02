@@ -49,6 +49,7 @@ export function sourceOf(
   state: object,
   launches: object,
 ): GrainSource | undefined {
+  if (!(grainSource in value)) return undefined;
   const binding = (value as { readonly [grainSource]?: SourceBinding })[
     grainSource
   ];
