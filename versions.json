@@ -2,103 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1491",
-      "ref": "refs/pull/1491/merge",
-      "sha": "c403119a760a4f92b25ae10daeaa7e13133755ba",
-      "timestamp": "2027-01-02T14:43:59.572Z",
-      "commits": [
-        {
-          "sha": "c403119a760a4f92b25ae10daeaa7e13133755ba",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T14:38:19Z",
-          "message": "Merge fb6ec89bbaacefb947ba7cf066e2836b631fc342 into 841f55b89a20a36fc2c2b392002988c29a4a7adc\n"
-        },
-        {
-          "sha": "fb6ec89bbaacefb947ba7cf066e2836b631fc342",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:38:16-07:00",
-          "message": "Merge branch 'main' into motion/fracture-release"
-        },
-        {
-          "sha": "2a5e2b1304b03874f328835abce409858ac3463a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:27:20-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
-        },
-        {
-          "sha": "d95038fb6e04574259d250260ccc850a05f8d167",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:21:06-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
-        },
-        {
-          "sha": "845657dcb0c19420a148127bd736807c2c75f976",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:14:09-07:00",
-          "message": "fix(motion-v2): bind a cleared departure to its cancellable waiter\n"
-        },
-        {
-          "sha": "e8fb759c0d41e96e919bddfe57ece74dd655ae2c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:45-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
-        },
-        {
-          "sha": "92674cc6a9907746dd7e37777f087a32584de2bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:33-07:00",
-          "message": "refactor(motion-v2): index accepted departures by their original tickets\n"
-        },
-        {
-          "sha": "a9b1e62dc546aa980346cec820ab45bc08341d46",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:03:40-07:00",
-          "message": "refactor(motion-v2): share moment arithmetic between loads and departure receipts\n"
-        },
-        {
-          "sha": "698fdcd0da0bdc9213c350b4fec0b7900f666603",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:01:40-07:00",
-          "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "841f55b89a20a36fc2c2b392002988c29a4a7adc",
-      "timestamp": "2027-01-02T14:42:42.485Z",
-      "commits": [
-        {
-          "sha": "841f55b89a20a36fc2c2b392002988c29a4a7adc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:37:49-07:00",
-          "message": "test(motion-v2): measure the installed workload without taking over the desktop (#1489)\n\n* test(motion-v2): exercise the installed surface in isolated browser engines\n\n* refactor(bench): share the installed workload across capture transports\n\n* test(bench): replay browser observations against shared latency limits\n\n* fix(bench): account for boundary stalls and wait for completed targets on refit\n\n* test(bench): force a refit between target queries before a single press"
-        }
-      ]
-    },
-    {
       "version": "pr-1490",
       "ref": "refs/pull/1490/merge",
-      "sha": "7c24d6dd0515afc628418a53fcef42a9411cffaf",
-      "timestamp": "2027-01-02T14:38:17.221Z",
+      "sha": "4aabc0b4b393342621e07cb4dca6ce7b591b5f32",
+      "timestamp": "2027-01-02T14:44:20.903Z",
       "commits": [
         {
-          "sha": "7c24d6dd0515afc628418a53fcef42a9411cffaf",
+          "sha": "4aabc0b4b393342621e07cb4dca6ce7b591b5f32",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T14:27:21Z",
-          "message": "Merge c00c59a02e1ec8a95da3f6fb04bad277a824124b into 44c469e1dea57b0405327d84e1bf4c5be5f2d9a1\n"
+          "timestamp": "2027-01-02T14:38:22Z",
+          "message": "Merge c1173f1a9864518aa9dbdc0d8b94dae2429ff4c2 into 841f55b89a20a36fc2c2b392002988c29a4a7adc\n"
+        },
+        {
+          "sha": "c1173f1a9864518aa9dbdc0d8b94dae2429ff4c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:38:10-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n"
         },
         {
           "sha": "c00c59a02e1ec8a95da3f6fb04bad277a824124b",
@@ -183,6 +104,92 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T06:54:53-07:00",
           "message": "feat(motion-v2): steer a live spark shower and reverse its wind in Spark Forge\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1491",
+      "ref": "refs/pull/1491/merge",
+      "sha": "c403119a760a4f92b25ae10daeaa7e13133755ba",
+      "timestamp": "2027-01-02T14:43:59.572Z",
+      "commits": [
+        {
+          "sha": "c403119a760a4f92b25ae10daeaa7e13133755ba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T14:38:19Z",
+          "message": "Merge fb6ec89bbaacefb947ba7cf066e2836b631fc342 into 841f55b89a20a36fc2c2b392002988c29a4a7adc\n"
+        },
+        {
+          "sha": "fb6ec89bbaacefb947ba7cf066e2836b631fc342",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:38:16-07:00",
+          "message": "Merge branch 'main' into motion/fracture-release"
+        },
+        {
+          "sha": "2a5e2b1304b03874f328835abce409858ac3463a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:27:20-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "d95038fb6e04574259d250260ccc850a05f8d167",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:21:06-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "845657dcb0c19420a148127bd736807c2c75f976",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:14:09-07:00",
+          "message": "fix(motion-v2): bind a cleared departure to its cancellable waiter\n"
+        },
+        {
+          "sha": "e8fb759c0d41e96e919bddfe57ece74dd655ae2c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "92674cc6a9907746dd7e37777f087a32584de2bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:33-07:00",
+          "message": "refactor(motion-v2): index accepted departures by their original tickets\n"
+        },
+        {
+          "sha": "a9b1e62dc546aa980346cec820ab45bc08341d46",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:03:40-07:00",
+          "message": "refactor(motion-v2): share moment arithmetic between loads and departure receipts\n"
+        },
+        {
+          "sha": "698fdcd0da0bdc9213c350b4fec0b7900f666603",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:01:40-07:00",
+          "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "841f55b89a20a36fc2c2b392002988c29a4a7adc",
+      "timestamp": "2027-01-02T14:42:42.485Z",
+      "commits": [
+        {
+          "sha": "841f55b89a20a36fc2c2b392002988c29a4a7adc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:37:49-07:00",
+          "message": "test(motion-v2): measure the installed workload without taking over the desktop (#1489)\n\n* test(motion-v2): exercise the installed surface in isolated browser engines\n\n* refactor(bench): share the installed workload across capture transports\n\n* test(bench): replay browser observations against shared latency limits\n\n* fix(bench): account for boundary stalls and wait for completed targets on refit\n\n* test(bench): force a refit between target queries before a single press"
         }
       ]
     },
