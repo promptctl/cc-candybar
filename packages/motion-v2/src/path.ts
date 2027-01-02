@@ -118,7 +118,17 @@ export function centredSampler<S>(
       // Ask for a run boundary only when a blocked site warrants a search.
       // Its caller has already captured the sample, which may be reused by
       // the provider during this query.
-      last() {
+      last(minimum: number) {
+        function before(endOfRun: Ratio) {
+          const [end, endScale] = endOfRun;
+          const [length, lengthScale] = extent;
+          const unit = length * endScale;
+          const limit = 2n * BigInt(count) * end * lengthScale;
+          return Number((limit - unit - 1n) / (2n * unit));
+        }
+        // A short path cannot benefit from a straight-run search, even when
+        // many later ordinals belong to other paths.
+        if (before(span.end) - ordinal <= minimum) return undefined;
         const until = span.straightUntil?.(distance);
         if (!until) return undefined;
         if (
@@ -127,11 +137,7 @@ export function centredSampler<S>(
         )
           throw RangeError("invalid straight run boundary");
         // A repeated segment cannot certify the intervening stations.
-        const [end, endScale] = addRatios(span.start, until);
-        const [length, lengthScale] = extent;
-        const unit = length * endScale;
-        const limit = 2n * BigInt(count) * end * lengthScale;
-        return Number((limit - unit - 1n) / (2n * unit));
+        return before(addRatios(span.start, until));
       },
     };
   }

@@ -17,7 +17,7 @@ export interface BurstSite {
 export interface BurstLocation {
   readonly at: Point<"world">;
   /** Last requested ordinal on this continuous straight run, if known. */
-  readonly last: () => number | undefined;
+  readonly last: (minimum: number) => number | undefined;
 }
 export interface BurstSites {
   readonly locate: (ordinal: number, count: number) => BurstLocation;

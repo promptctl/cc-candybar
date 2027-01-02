@@ -1303,3 +1303,56 @@ test("straight run queries may reuse the station's output", () => {
     take(w.dispose());
   }
 });
+
+test("a short path does not request a run bound for later paths", () => {
+  const station = Symbol.for("@promptctl/candymotion/path-station");
+  const short = path("world", point(0), point(0.25));
+  const original = Reflect.get(short, station);
+  const guarded = /** @type {typeof short} */ ({
+    ...short,
+    [station]: {
+      kind: "open",
+      extent: original.extent,
+      at: original.at,
+      get straightUntil() {
+        throw Error("unused short path bound");
+      },
+    },
+  });
+  for (const mode of ["local", "first", "second"]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const pair =
+      mode !== "local" &&
+      take(
+        discFlights(
+          w,
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { radius: q("m", 0.125), restitution: 1 },
+        ),
+      );
+    const flight = pair
+      ? pair[mode === "first" ? "first" : "second"]
+      : take(
+          w.edit((d) =>
+            acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+          ),
+        );
+    if (!pair)
+      take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(emitter(w, flight, { lifetime: "manual", limit: 2 }));
+    take(source.along([guarded, path("world", point(2), point(5.75))], 64));
+    take(w.time.advance(1));
+    const frame = take(w.read(flight[0]));
+    assert.deepEqual(
+      [0, 1].map((n) => present(frame.get(present(frame.member(n)))).x),
+      [0.03125, 2.03125],
+    );
+    assert.deepEqual(take(source.read()), {
+      live: 2,
+      served: 2n,
+      unserved: 62n,
+    });
+    take(w.dispose());
+  }
+});
