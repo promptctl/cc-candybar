@@ -1,3 +1,10 @@
+## [1.469.0](https://github.com/promptctl/cc-candybar/compare/v1.468.0...v1.469.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** carry material samples through moving partitions ([#1488](https://github.com/promptctl/cc-candybar/issues/1488)) ([7a4f73c](https://github.com/promptctl/cc-candybar/commit/7a4f73c663afe2451b5bdccfd8f5e83865bbabca))
+* **motion-v2:** debit measured opening work and fracture surviving material ([#1487](https://github.com/promptctl/cc-candybar/issues/1487)) ([477fc83](https://github.com/promptctl/cc-candybar/commit/477fc834874ac673a294b7ddc28df14312e65f14))
+
 ## [1.468.0](https://github.com/promptctl/cc-candybar/compare/v1.467.0...v1.468.0) (2027-01-02)
 
 ### Features
