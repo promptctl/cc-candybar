@@ -32,6 +32,14 @@ const lanternPress = "studies/lantern/press.html";
 export function studies(landscape) {
   return [
     {
+      id: "spark-forge", topic: "CandyMotion · Interactive demo", title: "Spark Forge",
+      entries: [{
+        ...page("packages/motion-v2/example/installed-impact-lab/view/forge.html", "studies/spark-forge/",
+          "Spark Forge", "Sweep the jet, turn up spark lifetime to watch embers land and reverse the wind mid-flight."),
+        entryPoint: "packages/motion-v2/example/installed-impact-lab/src/forge-display.ts",
+      }],
+    },
+    {
       id: "tranche-6", topic: "CandyMotion · Interactive demo", title: "Impact Lab",
       entries: [{
         ...page("packages/motion-v2/example/installed-impact-lab/view/index.html", "studies/impact-lab/",
