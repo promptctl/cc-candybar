@@ -319,3 +319,33 @@ test("a short OS-to-present trace reports the real response and the distinct los
   assert.equal(report.phases[0].missed, 3);
   assert.equal(report.presentations.repeated, 1);
 });
+
+test("refitting waits for a completed route before issuing the held press", {timeout: 5000}, async () => {
+  const { boardServer } = await import("./workload.mjs");
+  /** @type {Array<{ scene: number }>} */
+  const aims = [];
+  const { server, target } = boardServer(".", 8000, {
+    ready: () => true, displayed: () => 0, gate: { released: true },
+    record: event => aims.push(event), fromPage: assert.fail, stop: assert.fail,
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const url = "http://127.0.0.1:" + address.port + "/aim";
+    const point = target({ kind: "press", x: 1 }, true, 3000);
+    for (const targets of [null, { scene: 19, selected: "A", routes: [{ id: "A", x: 80, y: 43 }] }]) {
+      assert.equal(aims.length, 0);
+      const { id } = JSON.parse(await (await fetch(url)).text());
+      const response = await fetch(url, { method: "POST", body: JSON.stringify({ id, targets }) });
+      assert.equal(response.status, 200);
+    }
+    assert.deepEqual(await point, { cssX: 80, cssY: 43, routeId: "A" });
+    assert.equal(aims.length, 1);
+    assert.equal(aims[0]?.scene, 19);
+    assert.deepEqual(await target({kind: "up"}, true), await point);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});

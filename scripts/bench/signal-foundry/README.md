@@ -46,6 +46,11 @@ browser and environment. In the report:
 - `processTreeRssMiB` samples the launched process and descendants. Shared pages
   may be counted twice and separately hosted WebKit and GPU allocations may
   be missing. Do not compare this diagnostic to the physical memory limit.
+- `driverDelayMs` includes waits for a usable target during refit. The driver
+  keeps the original input schedule and waits up to ten seconds for a completed
+  picture before declaring the trace incomplete. `unacceptedByType` counts
+  deliveries with no acceptance record, including redundant hover moves.
+  `longestStallMs` includes the edges and spans rate switches across the full run.
 - Exit status is nonzero for missing evidence or missed full-run limits.
   The second engine still runs if the first misses a limit. A complete short
   check reports `smoke`. All headless reports have `certified: false`.
