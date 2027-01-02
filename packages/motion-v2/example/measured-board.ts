@@ -1,4 +1,9 @@
-import { printedStock, vertex, triangle, type PrintedPatch } from "./printed-stock.js";
+import {
+  printedStock,
+  vertex,
+  triangle,
+  type PrintedPatch,
+} from "./printed-stock.js";
 import { result } from "./result.js";
 import {
   BOARD_GEOMETRY,

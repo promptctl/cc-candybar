@@ -70,7 +70,7 @@ const [stock, change, count, hit, other, flash] = result(
 );
 const before = result(w.read(stock)),
   old = before.member("a")!;
-if (false) {
+export function rejectedWrites() {
   // @ts-expect-error Stage membership edits through the issuing receiver.
   w.set(stock, small);
   // @ts-expect-error Historical counts cannot spend the next occurrence.
