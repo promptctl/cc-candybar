@@ -470,6 +470,16 @@ transmitting normal and shear forces at the middle of each wall. The
 largest effective opening sets irreversible damage. The work of fully
 opening a wall equals its length times thickness times fracture energy.
 Refine the mesh if the peak opening exceeds the separation opening.
+
+A pulse uses velocity Verlet on a nonincreasing time step. Before handoff,
+sum the irreversible work and the cells’ translational and rotational kinetic
+energy. This sum can be less than the input because some work remains in
+elastic strain. The solver halves the step if that sum exceeds the supplied
+energy by more than 0.1% or if irreversible work alone exceeds the input at
+all. After eight halvings an unresolved solve raises a `RangeError`. This
+bounds energy creation for the returned pulse. Individual crack locations
+and times still depend on the mesh and numerical resolution.
+
 The elapsed time window limits growth. The model omits transverse bending,
 bulk plastic flow, delamination and heat. A measured rigid contact impulse alone does not
 supply the work of fracture.

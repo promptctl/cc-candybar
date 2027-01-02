@@ -197,7 +197,7 @@ function link<S extends symbol>(
     force: strength * area,
     slip: 0,
     yielded: 0,
-    work: (gc - strength * plastic) * area,
+    work: gc * area,
     peak: 0,
   };
 }
@@ -269,37 +269,12 @@ function impulse(nodes: Node[]) {
   return Object.freeze({ x, y, angular: angular - (cx * y - cy * x) / m });
 }
 
-/** Small-strain cohesive lattice, one pulse from rest, with free edges.
- * Geometry is in metres. Motion is expressed in the undeformed sheet axes. */
-export function propagateFracture<S extends symbol>(
-  mesh: Division<S>,
-  sheet: CohesiveSheet<NoInfer<S>>,
-  pulse: OpeningPulse<NoInfer<S>>,
+function integrate<S extends symbol>(
+  nodes: Node[],
+  links: ReturnType<typeof link<S>>[],
+  seconds: number,
+  subdivision: number,
 ) {
-  Division.require(mesh);
-  const thickness = positive("m", sheet.thickness);
-  const seconds = positive("s", pulse.duration);
-  const nodes = initialState(
-    mesh,
-    surfaceDensity(sheet, sheet.thickness),
-    pulse.profile,
-    positive("J", pulse.energy),
-  );
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  if (
-    connectedRegions({ regions: byId.keys(), bonds: mesh.seams }).length !== 1
-  )
-    throw RangeError("expected a connected sheet");
-  const material = sheet.material;
-  const links = mesh.seams.map((wall) =>
-    link(
-      wall,
-      byId.get(wall.a)!,
-      byId.get(wall.b)!,
-      thickness,
-      typeof material === "function" ? material(wall) : material,
-    ),
-  );
   // The maximum eigenvalue is bounded by four times the largest nodal
   // stiffness/mass. Subdivide further to resolve the softening envelope.
   const frequency = Math.sqrt(
@@ -308,7 +283,7 @@ export function propagateFracture<S extends symbol>(
       0,
     ),
   );
-  const elasticStep = 0.1 / frequency;
+  const elasticStep = 0.1 / (frequency * subdivision);
   // Bound the change of the effective gap, too. A fast pulse can cross
   // the entire traction curve in a single elastically stable step.
   const gapStep =
@@ -319,7 +294,8 @@ export function propagateFracture<S extends symbol>(
           (l.limit + l.plastic) / Math.sqrt(Math.max(1, l.shear)),
         ),
       Infinity,
-    ) / 48;
+    ) /
+    (48 * subdivision);
   function fastest() {
     let speed = 0;
     for (const p of nodes)
@@ -364,12 +340,89 @@ export function propagateFracture<S extends symbol>(
         cracks.push(Object.freeze({ wall: l.wall, seconds: time }));
     for (const p of nodes) accelerate(p, dt / 2);
   }
-  const dissipatedJoules = links.reduce(
-    (sum, l) =>
+  const dissipatedJoules = links.reduce((sum, l) => {
+    if (l.peak === l.limit) return sum + l.work;
+    const damage = Math.max(0, l.peak - l.onset) / (l.limit - l.onset);
+    return sum + l.force * l.slip + (l.work - l.force * l.plastic) * damage;
+  }, 0);
+  const kinetic = nodes.reduce(
+    (sum, p) =>
       sum +
-      l.force * l.slip +
-      (l.work * Math.max(0, l.peak - l.onset)) / (l.limit - l.onset),
+      (p.mass * (p.vx * p.vx + p.vy * p.vy) + p.inertia * p.spin * p.spin) / 2,
     0,
+  );
+  return { cracks, dissipatedJoules, kinetic };
+}
+
+// Refine on the same captured input, without invoking author callbacks again.
+// Irreversible work is a hard bound. Allow a small integration error only
+// in the remaining kinetic energy before projecting it onto rigid pieces.
+function solve<S extends symbol>(
+  cells: Node[],
+  walls: ReturnType<typeof link<S>>[],
+  seconds: number,
+  joules: number,
+) {
+  for (let subdivision = 1; subdivision <= 256; subdivision *= 2) {
+    const nodes = cells.map((p) => ({ ...p }));
+    const byId = new Map(nodes.map((p) => [p.id, p]));
+    const links = walls.map((w) => ({
+      ...w,
+      a: byId.get(w.a.id)!,
+      b: byId.get(w.b.id)!,
+    }));
+    const { cracks, dissipatedJoules, kinetic } = integrate(
+      nodes,
+      links,
+      seconds,
+      subdivision,
+    );
+    if (
+      dissipatedJoules <= joules &&
+      kinetic + dissipatedJoules <= joules * 1.001
+    )
+      return { cracks, dissipatedJoules, links, byId };
+  }
+  throw RangeError("could not resolve the pulse within its energy budget");
+}
+
+/** Small-strain cohesive lattice, one pulse from rest, with free edges.
+ * Geometry is in metres. Motion is expressed in the undeformed sheet axes. */
+export function propagateFracture<S extends symbol>(
+  mesh: Division<S>,
+  sheet: CohesiveSheet<NoInfer<S>>,
+  pulse: OpeningPulse<NoInfer<S>>,
+) {
+  Division.require(mesh);
+  const thickness = positive("m", sheet.thickness);
+  const seconds = positive("s", pulse.duration);
+  const joules = positive("J", pulse.energy);
+  const nodes = initialState(
+    mesh,
+    surfaceDensity(sheet, sheet.thickness),
+    pulse.profile,
+    joules,
+  );
+  const cells = new Map(nodes.map((n) => [n.id, n]));
+  if (
+    connectedRegions({ regions: cells.keys(), bonds: mesh.seams }).length !== 1
+  )
+    throw RangeError("expected a connected sheet");
+  const material = sheet.material;
+  const walls = mesh.seams.map((wall) =>
+    link(
+      wall,
+      cells.get(wall.a)!,
+      cells.get(wall.b)!,
+      thickness,
+      typeof material === "function" ? material(wall) : material,
+    ),
+  );
+  const { cracks, dissipatedJoules, links, byId } = solve(
+    nodes,
+    walls,
+    seconds,
+    joules,
   );
   const split = Division.separated(
     mesh,

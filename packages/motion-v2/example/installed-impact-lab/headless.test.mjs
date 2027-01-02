@@ -1089,6 +1089,55 @@ test("one square metre on either side of a wall pays its fracture work once, onl
   );
 });
 
+test("a near-threshold strike must pay the whole wall before releasing the two squares", () => {
+  const mesh = partitionAtSites(
+    drawing([
+      { x: 0, y: 0 },
+      { x: 0.2, y: 0 },
+      { x: 0.2, y: 0.1 },
+      { x: 0, y: 0.1 },
+    ]),
+    [0.05, 0.15].map((x) => ({ at: mark(x, 0.05), id: Symbol() })),
+  ).division;
+  const stock = physicalMaterials.glass;
+  // The wall costs 0.1 m × 0.01 m × 590 J/m² = 0.590 J.
+  for (const energy of [0.589, 0.591]) {
+    let visits = 0,
+      laws = 0;
+    const result = propagateFracture(
+      mesh,
+      {
+        thickness: { unit: "m", value: 0.01 },
+        density: stock.density,
+        material: () => {
+          laws++;
+          return stock;
+        },
+      },
+      {
+        energy: { unit: "J", value: energy },
+        duration: { unit: "s", value: 0.14 },
+        profile: (p) => {
+          visits++;
+          return { x: p.x - 0.1, y: 0 };
+        },
+      },
+    );
+    assert.equal(visits, 2);
+    assert.equal(laws, 1);
+    assert.ok(result.dissipatedJoules <= energy);
+    if (energy < 0.59) {
+      assert.equal(result.cracks.length, 0);
+      assert.equal(result.separation, undefined);
+    } else {
+      near(result.dissipatedJoules, 0.59);
+      assert.equal(result.separation.division.parts.length, 2);
+      const kinetic = result.separation.motion[0].x ** 2 / 0.25;
+      assert.ok(kinetic + result.dissipatedJoules <= energy * 1.001);
+    }
+  }
+});
+
 test("material, loading and time determine crack growth before actual island release", () => {
   const mesh = specimen(),
     at = { x: 2, y: 1 };
