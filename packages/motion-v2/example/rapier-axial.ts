@@ -112,15 +112,26 @@ for (const ms of [5, 10])
 function response(ms: number, drive: number, length = 1.125) {
   const cost = nativeCost();
   const first = block(0),
-    second = block(length);
-  const { w, read, state, port } = setup([first, second], ms, {
+    second = block(length),
+    other = block(0, 10);
+  const { w, read, state, port } = setup([first, second, other], ms, {
     ...R,
     ...counted(R, () => cost),
   });
   const a = anchor(read().member(first.id)!),
     b = anchor(read().member(second.id)!);
   const law = spring(80);
-  const loads = (f: ReturnType<typeof read>) => springForces(f, a, b, law);
+  type Snapshot = ReturnType<typeof read>;
+  let evaluations = 0;
+  function loads(f: Snapshot) {
+    evaluations++;
+    return springForces(f, a, b, law);
+  }
+  function sameEnds(previous: Snapshot, next: Snapshot) {
+    return [a, b].every(
+      ({ frame }) => previous.get(frame.local) === next.get(frame.local),
+    );
+  }
   const initial = loads(read());
   const [power] = result(
     w.edit((d) => {
@@ -130,7 +141,7 @@ function response(ms: number, drive: number, length = 1.125) {
         whole(pair, Object.is),
         loads,
         [0],
-        [accepted(state, (f) => f, Object.is)],
+        [accepted(state, (f) => f, sameEnds)],
         (f) => f,
       );
       for (const side of ["a", "b"] as const) {
@@ -168,9 +179,26 @@ function response(ms: number, drive: number, length = 1.125) {
     const steps = cost.steps;
     result(w.time.advance(10000));
     if (steps !== cost.steps) throw Error("quiet work");
+    const elsewhere = read().member(other.id)!;
+    result(
+      w.edit((d) => {
+        d.submit(
+          port,
+          "unrelated",
+          force(elsewhere, anchor(elsewhere), 10),
+          captureLoad,
+        );
+        return [] as const;
+      }),
+    );
+    const before = evaluations;
+    result(w.time.advance(4));
+    if (!(read().get(elsewhere)!.vx > 0) || evaluations !== before)
+      throw Error("unrelated motion woke the spring");
     result(w.set(power, 4));
     result(w.time.advance(2));
-    if (!(gap() > 1)) throw Error("missed wake");
+    if (!(gap() > 1 && read().get(a.frame.local)!.vx > 0))
+      throw Error("missed wake");
   } else {
     const outcome = w.time.advance(100 / ms);
     result(outcome);
