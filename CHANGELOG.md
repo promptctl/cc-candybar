@@ -1,3 +1,29 @@
+## [1.467.0](https://github.com/promptctl/cc-candybar/compare/v1.466.0...v1.467.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** measure moving springs and resolve paired point forces ([#1485](https://github.com/promptctl/cc-candybar/issues/1485)) ([2931a3f](https://github.com/promptctl/cc-candybar/commit/2931a3f5bf8fe8c4c0241938715007c5e52a1ab2))
+* **motion-v2:** preserve face corner textures through remeshing ([#1484](https://github.com/promptctl/cc-candybar/issues/1484)) ([1f105f5](https://github.com/promptctl/cc-candybar/commit/1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0))
+
+## [1.466.0](https://github.com/promptctl/cc-candybar/compare/v1.465.0...v1.466.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** partition stock at measured sites ([#1481](https://github.com/promptctl/cc-candybar/issues/1481)) ([341077d](https://github.com/promptctl/cc-candybar/commit/341077dfebefacc7e0212afd25b2c3f24285b210))
+* **motion-v2:** refine drawing and collision meshes independently ([#1482](https://github.com/promptctl/cc-candybar/issues/1482)) ([b9557a3](https://github.com/promptctl/cc-candybar/commit/b9557a35900713bfa9d28bf70a44834783e47ef3))
+
+## [1.465.0](https://github.com/promptctl/cc-candybar/compare/v1.464.1...v1.465.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** draw once per member and accepted event ([#1480](https://github.com/promptctl/cc-candybar/issues/1480)) ([f53a94b](https://github.com/promptctl/cc-candybar/commit/f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f))
+
+## [1.464.1](https://github.com/promptctl/cc-candybar/compare/v1.464.0...v1.464.1) (2027-01-02)
+
+### Bug Fixes
+
+* **motion:** focus fracture plans on library capabilities ([#1479](https://github.com/promptctl/cc-candybar/issues/1479)) ([dc7fda7](https://github.com/promptctl/cc-candybar/commit/dc7fda728f62aca593feb002ff67ae6fb2bafde2))
+
 ## [1.464.0](https://github.com/promptctl/cc-candybar/compare/v1.463.0...v1.464.0) (2027-01-02)
 
 ### Features

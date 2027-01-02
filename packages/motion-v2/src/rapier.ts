@@ -91,3 +91,17 @@ export {
   type FractureSite,
 } from "./fracture-sites.js";
 export { sprayOnBreak } from "./fracture-emitter.js";
+export {
+  springForces,
+  type SpringAnchor,
+  type SpringMaterial,
+} from "./spring.js";
+export {
+  attachSpring,
+  type ElasticPath,
+  type ElasticEnd,
+  type ElasticState,
+  type ElasticStep,
+  type ElasticReading,
+  type ElasticLink,
+} from "./elastic-link.js";

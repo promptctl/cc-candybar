@@ -1,6 +1,6 @@
-# Breaking a printed assembly
+# Fracture and reassembly
 
-[Tranche 7 contract](../../MVP-FRACTURE.md) · [Research register](../discovery/REGISTER.md)
+[Fracture contract](../../MVP-FRACTURE.md) · [Research register](../discovery/REGISTER.md)
 
 The middle columns link to the specific documented operation, setting or inspection analogy I checked in each product. They describe capabilities available to an author. The last column states the additional live-application test. These are documentation comparisons, including indexed manual entries, with versioned links where available. I did not run the three product simulations for these rows.
 

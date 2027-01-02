@@ -221,11 +221,11 @@ function correspondence<R extends symbol>(
 
 // [LAW:one-way-deps] These planar operations need just retained material
 // outlines in one comparison frame. Any ink priority belongs to the reader.
-function combine<R extends symbol>(
+function selectRim<R extends symbol>(
   a: Region<R>,
   b: Region<NoInfer<R>>,
   rule: MaterialRule,
-): { touching: boolean; material?: CombinedRegion<R> } {
+) {
   if (a.representation !== b.representation)
     throw new RangeError("regions belong to different representations");
   const arrangement = arrangeRims<R>();
@@ -245,6 +245,28 @@ function combine<R extends symbol>(
     const selected = combinedRim(a, b, run, rule);
     if (selected) rim.push(selected);
   }
+  return { touching, rim };
+}
+
+export function intersectionSpans<R extends symbol>(
+  a: Region<R>,
+  b: Region<R>,
+) {
+  // A coincident wall is still inherited material. Keep atomic spans
+  // until the consumer has distinguished the islands on the other side.
+  return selectRim(a, b, intersection).rim.map(({ start, end, origins }) => ({
+    start: start.point,
+    end: end.point,
+    source: origins.find((o) => o.operand === "left")?.edge,
+  }));
+}
+
+function combine<R extends symbol>(
+  a: Region<R>,
+  b: Region<NoInfer<R>>,
+  rule: MaterialRule,
+): { touching: boolean; material?: CombinedRegion<R> } {
+  const { touching, rim } = selectRim(a, b, rule);
   if (!rim.length) return { touching };
   const loops = closedRims(rim);
   const region = new Region(

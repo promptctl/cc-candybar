@@ -45,16 +45,12 @@ export function partitionSeams<S extends symbol>(
   const vertex = vertices<S>();
   const intern = (point: Point<S>) => vertex(point).point;
   const edges: Array<Edge<S>> = [];
-  const outgoing = new Map<Point<S>, Array<Edge<S>>>();
   function add(a: Point<S>, b: Point<S>, fresh: boolean) {
     const start = intern(a),
       end = intern(b);
     if (start === end) throw RangeError("empty seam edge");
     const edge = { start, end, fresh };
     edges.push(edge);
-    const next = outgoing.get(start);
-    if (next) next.push(edge);
-    else outgoing.set(start, [edge]);
   }
   const splits = new Map<Point<S>, Array<Point<S>>>();
   for (const seam of seams)
@@ -76,6 +72,22 @@ export function partitionSeams<S extends symbol>(
   for (const { start, end } of seams) {
     add(start.point, end.point, true);
     add(end.point, start.point, true);
+  }
+  return materialIslands(source.representation, edges);
+}
+
+// [LAW:one-source-of-truth] Intersection spans and authored seams have the
+// same material-left traversal, even where islands only meet at a point.
+export function materialIslands<S extends symbol>(
+  frame: S,
+  edges: ReadonlyArray<Edge<S>>,
+) {
+  const outgoing = new Map<Point<S>, Array<Edge<S>>>();
+  for (const edge of edges) {
+    const { start } = edge;
+    const next = outgoing.get(start);
+    if (next) next.push(edge);
+    else outgoing.set(start, [edge]);
   }
   for (const [at, candidates] of outgoing)
     candidates.sort((a, b) => angle(at, a.end, b.end));
@@ -149,7 +161,7 @@ export function partitionSeams<S extends symbol>(
     try {
       return {
         region: new Region(
-          source.representation,
+          frame,
           directed.map((rim) => rim.map((edge) => edge.start)),
         ),
         newEdges: Object.freeze(

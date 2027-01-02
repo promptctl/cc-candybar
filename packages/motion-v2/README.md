@@ -2546,6 +2546,34 @@ edits grow with the assembly. A steady interval reads just the mover.
 Moving both ends of 8 or 16 pins to the two new plates copies 16 or
 24 entries respectively across all maps in that handoff.
 
+## Draw and pick a material surface
+
+Use `tessellate(region, maxEdge)` to get counterclockwise triangles in the
+material frame. Omit the maximum edge length for the base decomposition.
+Each triangle has three `corners` and three `walls`. Entry i names the
+directed source wall from corner i to the next, or is undefined for an
+interior edge. Subdivision preserves that incidence. Use the source region
+for pins and measurements so changing the drawing leaves them in place.
+See [the opening and bridge example](example/mesh.ts).
+
+## Carry print across a cut
+
+Give each source triangle a `Face`. Call `cornerPatch(face, corners, texture)`
+with its ordered material points and a corner attribute. Its reader receives
+the face and a local index (0, 1 or 2) and returns `{ u, v }`. The patch
+captures those three readings immediately, so a packed provider can reuse
+its cursor. Call `patch.sample(point)` for an interpolated coordinate inside
+that face, including its edges, or `undefined` outside it.
+
+Build `const mesh = tessellate(piece.region, maxEdge)` once for a surviving
+piece. Use `mesh.flatMap(patch.transfer)` for each source face. Transfer
+clips one supplied material triangle against that face. Each result
+has the source `face`, three `corners` and the corresponding `uv` triple.
+Shared positions can carry different values on different faces.
+Use `mapCut` to identify the separate exposed walls and supply their finish.
+See [two prints at the same seam](example/corners.ts) and
+[wall appearance](example/cut-ink.ts).
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
@@ -2554,6 +2582,11 @@ material coordinates to body-local metres about the centroid. Supply
 `metres(point)` and `material(localPoint)` to go between these frames.
 The conversion rejects collapsed contours and triangles with an
 unrepresentable signed area in native precision.
+
+Pass `maxEdge` in the options to `collision` or `lamina` for a triangulated
+proxy with its own spacing in material units. Omit it for compact collision
+shapes. Both use the original outline for area and placement. See
+[the moving plate](example/rapier-mesh.ts).
 
 The profile's `shape` is a Rapier compound for collision solving.
 For an orthogonal outline we use native cuboids where the rounded walls
@@ -2784,6 +2817,49 @@ An accepted step consumes the keys along with the inputs. A consequence
 can then queue a new input under the same key for the next interval.
 The receiver's `receive` operation still decides whether the complete
 batch, including contributions from calculations, can run.
+
+### Measure stretch and apply a spring
+
+`measureAxial(a, b, restLength)` takes two world points with velocities
+and a rest length in metres. Read `extension` for a meter or
+`separationSpeed` for the signed rate along A to B. Coincident ends
+have no axis. `springTension(reading, { stiffness, damping })` adds
+the signed elastic and damping terms. Positive tension pulls the ends
+together. A compressed spring can push. See [the meter](example/axial.ts).
+
+In the Rapier entry point use `springForces(frame, a, b, material)`
+with two local anchors on live bodies. Material supplies `restLength`,
+`stiffness` in N/m and `damping` in N s/m. The result includes the
+reading, tension and opposing point forces `a` and `b`. Send each
+dynamic body's force to the assembly once per interval. A sustained
+nonzero contribution repeats even when the reading is unchanged. Skip a
+zero contribution until an input changes. Keep a fixed
+end's force as a reaction reading. The receiver accounts for each moment.
+See [the driven and free pairs](example/rapier-axial.ts).
+
+### Attach a compliant path
+
+Use `attachSpring(world, state, port, { source, a, b, material })` from
+the Rapier entry point. Supply the state and load port of one assembly,
+two local marks from distinct admitted bodies and the same material as
+`springForces` with a positive rest length. The link captures the material
+and keeps both endpoints live. Pass a point from `plateFrame(...).on` to
+retain its material mark. A fixed end supplies a reaction without receiving
+a second load.
+
+Call `link.read()` after acceptance. Its `state`
+includes both poses, marks, strain and stored energy, even immediately
+after a pose edit. The latest measured interval,
+`last`, retains its own `start` and `end`, signed work into the path from actual
+anchor travel, and damping based on the start rate. The residual is work
+minus stored energy change and damping. It includes time discretization
+and the difference between a rotating arm and its start tangent.
+Use `current(link.history, h => h.last, Object.is)` for a timed consumer
+of measured steps. Check the interval date when a path has been asleep.
+
+Call `link.withdraw(draft)` in the same edit that opens its material
+bond. The endpoints keep their accepted motion. See
+[parallel strips and a loaded membrane](example/rapier-elastic.ts).
 
 ### Force duration
 
@@ -3136,3 +3212,40 @@ The installed `example/retained-display-recovery.ts` composes the same
 device with both projected and retained raster output. A held raster press
 refuses during device-wide teardown while the old upload remains live
 through its final backend use.
+
+### Repeatable member draws
+
+Run `npm run check:motion` from the repository root for the installed
+[flaw and delay example](example/member-draw.ts) and the [two release populations](example/rapier-draw-cost.ts).
+A static stock needs only a scope, an authored key and distinct member names.
+Obtain a member from the stock that will sample it. Its draw is in [0, 1).
+Use `installSampleStock` in a timed edit to replace membership through the
+returned receiver. Removing a member retires its handle. A later admission
+under that name starts a new lifetime. Old readings describe history.
+
+Install `drawEvents` per independent event. Submit true once per occurrence.
+The first emitted ordinal is zero. Each accepted batch publishes every
+ordinal in order and the new total. Use the event name and ordinal with
+any member, even when no material or view exists.
+
+The stable, noncryptographic format is FNV-1a 32 followed by MurmurHash3
+fmix32, divided unsigned by 2³². Feed the seed, stock key, member name,
+zero-based birth number, event name and zero-based occurrence in order.
+Each field starts with a one-byte tag. Tag 1 precedes a uint32 seed,
+2 precedes a uint32 code unit count and UTF-16 string, and 3 precedes
+a uint64 nonnegative safe integer. All numbers and code units are
+little-endian. Seed 813, plate, a, 0, strike, 0 yields 0x311e8542 / 2³².
+
+### Partition stock at measured sites
+
+Pass a Region and an iterable of sites with distinct symbol IDs and material
+points to `partitionAtSites`. Each returned cell associates the captured site
+with its connected parts and inherited source wall spans. A site beyond the
+stock may have no parts. Use `owners(point)` for all nearest IDs on material,
+including ties. A hole has no owner. When multiple parts exist, pass the
+issued `division` to `onCarrier`. Each fresh seam has two adjacent parts.
+`comparisons` counts the site pairs tested during construction.
+
+The [installed coverage example](example/site-cells.ts) moves one site,
+places the source at a large offset and divides a notch through its tip.
+Run it with `npm run check:motion` from the repository root.

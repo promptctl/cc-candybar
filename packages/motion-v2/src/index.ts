@@ -112,6 +112,7 @@ export {
 } from "./trajectory.js";
 export * from "./grain-rows.js";
 export {
+  partitionAtSites,
   dividePlate,
   fracturePlate,
   type Division,
@@ -344,3 +345,22 @@ export * from "./presentation.js";
 
 export * from "./raster.js";
 export * from "./display-device.js";
+export {
+  sampleStock,
+  installSampleStock,
+  drawEvents,
+  type DrawEvent,
+  type SampleMember,
+  type SampleStock,
+} from "./draw.js";
+export type { MaterialSite } from "./site-cells.js";
+export { tessellate, type Triangle } from "./mesh.js";
+export { cornerPatch, type FaceCorner } from "./corners.js";
+export type { TextureCoordinate } from "./texture.js";
+export {
+  measureAxial,
+  springTension,
+  type AxialReading,
+  type MovingPoint,
+  type Elasticity,
+} from "./axial.js";

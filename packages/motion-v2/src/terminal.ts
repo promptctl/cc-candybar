@@ -1,3 +1,4 @@
+import { interpolateUV, type TextureCoordinate } from "./texture.js";
 import { fraction } from "./binary.js";
 import {
   barycentric,
@@ -16,11 +17,9 @@ export interface TextSpan extends Span {
 export interface TextCluster extends Span {
   readonly text: string;
 }
-export interface InkVertex {
+export interface InkVertex extends TextureCoordinate {
   readonly x: number;
   readonly y: number;
-  readonly u: number;
-  readonly v: number;
 }
 export interface FontPatch {
   readonly vertices: readonly [InkVertex, InkVertex, InkVertex];
@@ -375,11 +374,9 @@ export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
   const point = { x: finite(x), y: finite(y) };
   const weights = barycentric(a, b, c, point);
   if (!weights) return undefined;
-  const [u, v, w] = weights;
   return Object.freeze({
     artwork: patch.artwork,
-    u: u * a.u + v * b.u + w * c.u,
-    v: u * a.v + v * b.v + w * c.v,
+    ...interpolateUV([a, b, c], weights),
   });
 }
 

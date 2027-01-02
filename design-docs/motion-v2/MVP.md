@@ -12,14 +12,14 @@
 | 4 · [Lantern Relay](LANTERN-RELAY.md) | Change the speed of a travelling release. Watch the press catch a moving part or account for its miss | Interior crossings, acquired mass, moving marks and connected damage history |
 | 5 · [Signal Foundry](MVP-SURFACES.md) | Operate a fitted dispatch board across changing windows | Measured content, projection, picking, live actions, independent surfaces and recovery |
 | 6 · [Lighting](MVP-LIGHTING.md) | Move a source, shield it and inspect the light on moving ink in Night Shift | A whole tranche for lighting, from source geometry and occlusion through material response to the displayed colour |
-| 7 · [Break Room](MVP-FRACTURE.md) | Dent a printed panel, break it and assemble it under changing obstructions | Flexible stock, spatial fracture, conserved release, arrival and interruptible timing |
+| 7 · [Fracture and reassembly](MVP-FRACTURE.md) | Strike a material sample and redirect its pieces under changing obstructions | Flexible stock, spatial fracture, conserved release, arrival and interruptible timing |
 | 8 · [Candybar](MVP-CANDYBAR.md) | Use the entire bar and the independent fracture playground | Full packaged integration, action parity, recovery and measured sustained performance |
 
 The first two packages supply the baseline. Start reviewed tickets across tranches when their own prerequisites are delivered. Lit keeps each tranche's ticket order and records cross-tranche dependencies on the tickets that supply the required capability. Recheck the installed public operations and measured cost against those delivered prerequisites before implementing each plan. Surface a changed assumption for review. Keep independent decisions and installed verification for each ticket. Tranches publish playable demos made with the public library in the [public gallery](https://promptctl.github.io/cc-candybar/main/studies.html). Let visitors use the application and change the result. Run engineering comparisons against that application separately and keep the measured build and supporting data in the performance report. Apply the [public delivery checks](EVOLUTION.md#public-delivery) to the demos.
 
 - **Night Shift** can begin with source sampling and then the contact pulse while Signal Foundry is underway. Its lit ink, display work and demo wait for the relevant Signal Foundry operations.
-- **Break Room** can begin with seeded draws, geometry and load paths. Its printed, lit demo waits for delivered fitting, picking and illumination.
-- **Candybar** can begin with replay and time sampling alongside Break Room and Night Shift. Cue, display, input and product tickets wait for the particular clock, surface, lighting and fracture operations they use. The packaged release still verifies all of the product journeys.
+- **Fracture and reassembly** can begin with seeded draws, geometry and load paths. Its playground uses the delivered public library.
+- **Candybar** can begin with replay and time sampling alongside fracture and reassembly and Night Shift. Cue, display, input and product tickets wait for the particular clock, surface, lighting and fracture operations they use. The packaged release still verifies all of the product journeys.
 
 ## Boundary of the engine
 
