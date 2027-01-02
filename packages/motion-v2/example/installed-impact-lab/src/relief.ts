@@ -100,20 +100,23 @@ function fray(
     g.save();
     g.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
     g.globalAlpha = wear;
-    for (const angle of axes) {
-      g.save();
-      g.rotate(angle);
-      for (let i = -3; i <= 3; i++) {
-        const shift = Math.sin(a.x * 214 + b.y * 391 + i * 1.9);
-        const length = (0.04 + 0.06 * wear) * (1 - i * i * 0.06);
-        g.beginPath();
-        g.moveTo(length * (shift * 0.6 - 1), i * 0.009);
-        g.lineTo(length * (shift * 0.6 + 1), i * 0.009);
-        g.lineWidth = i % 2 ? 0.008 : 0.012;
-        g.strokeStyle = i % 2 ? "#130e1e8a" : "#fff5deb0";
-        g.stroke();
-      }
-      g.restore();
+    // Expose the ply closest to the local split, not a repeated cross
+    // at every site where the matrix has begun to weaken.
+    const tangent = (angle: number) =>
+      Math.abs((b.x - a.x) * Math.cos(angle) + (b.y - a.y) * Math.sin(angle));
+    const angle = axes.reduce((best, axis) =>
+      tangent(axis) > tangent(best) ? axis : best,
+    );
+    g.rotate(angle);
+    for (let i = -3; i <= 3; i++) {
+      const shift = Math.sin(a.x * 214 + b.y * 391 + i * 1.9);
+      const length = (0.04 + 0.06 * wear) * (1 - i * i * 0.06);
+      g.beginPath();
+      g.moveTo(length * (shift * 0.6 - 1), i * 0.009);
+      g.lineTo(length * (shift * 0.6 + 1), i * 0.009);
+      g.lineWidth = i % 2 ? 0.008 : 0.012;
+      g.strokeStyle = i % 2 ? "#130e1e8a" : "#fff5deb0";
+      g.stroke();
     }
     g.restore();
   }

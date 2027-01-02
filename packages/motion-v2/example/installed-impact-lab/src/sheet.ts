@@ -5,6 +5,7 @@ import {
   prepareFractureSheet,
   physicalMaterials,
   materialPatterns,
+  fracturePatterns,
   surfaceDensity,
   type BondPattern,
   type Division,
@@ -32,14 +33,24 @@ export function specimen() {
   return partitionAtSites(pane(), sites).division!;
 }
 
+export type Stock = keyof typeof physicalMaterials;
+function sample(
+  label: string,
+  stock: Stock,
+  pattern: BondPattern = materialPatterns[stock],
+) {
+  return { label, stock, pattern };
+}
+
 export const samples = {
-  stone: "Stone",
-  glass: "Annealed glass",
-  aluminum: "Aluminum",
-  titanium: "Titanium",
-  wood: "Wood",
-  carbonFiber: "Carbon fiber",
-} as const satisfies Record<keyof typeof materialPatterns, string>;
+  glass: sample("Annealed glass", "glass"),
+  temperedGlass: sample("Tempered glass", "glass", fracturePatterns.tempered),
+  aluminum: sample("Aluminum", "aluminum"),
+  titanium: sample("Titanium", "titanium"),
+  wood: sample("Wood", "wood"),
+  carbonFiber: sample("Carbon fiber", "carbonFiber"),
+  stone: sample("Stone", "stone"),
+} as const;
 export type Sample = keyof typeof samples;
 const thickness = { unit: "m", value: 0.0004 } as const;
 export const bounds = (portrait: boolean) =>
@@ -53,7 +64,10 @@ export function mountedSample(
 ) {
   const lab = impactLab(fork, {
     region: mesh.source,
-    surfaceDensity: surfaceDensity(physicalMaterials[sample], thickness),
+    surfaceDensity: surfaceDensity(
+      physicalMaterials[samples[sample].stock],
+      thickness,
+    ),
     position: { x: 0, y: 0 },
     enclosure: bounds(portrait),
     angle: portrait ? Math.PI / 2 : 0,
@@ -83,9 +97,9 @@ export function strike(
   at: XY,
   energy: number,
   sample: Sample,
-  { grain, scale = 1, pattern = materialPatterns[sample] }: Preparation = {},
+  { grain, scale = 1, pattern = samples[sample].pattern }: Preparation = {},
 ) {
-  const material = physicalMaterials[sample];
+  const material = physicalMaterials[samples[sample].stock];
   const hit = asMark(at);
   const sheet = prepareFractureSheet(
     mesh,

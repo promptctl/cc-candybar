@@ -23,7 +23,7 @@ export function camera(
 ) {
   const { width, height } = canvas.getBoundingClientRect();
   const portrait = upright ?? height > width;
-  const size = compact ? { x: 2.13, y: 1.12 } : bounds(portrait);
+  const size = compact ? { x: 2.31, y: 1.26 } : bounds(portrait);
   const ratio = Math.min(2, window.devicePixelRatio || 1);
   const scale = Math.min(width / (2 * size.x), height / (2 * size.y));
   const x = width / 2,
@@ -157,24 +157,49 @@ function fissures(
   g: CanvasRenderingContext2D,
   { path, glint }: ReturnType<typeof trace>,
   unit: number,
-  kind: Finish["pattern"]["kind"],
+  { vitreous, pattern }: Finish,
 ) {
   g.lineCap = "round";
-  g.strokeStyle = "#100e26d9";
+  g.strokeStyle = vitreous ? "#09202aee" : "#100e26d9";
   g.lineWidth =
-    (kind === "granular" ? 2.6 : kind === "radial" ? 1.45 : 1.9) * unit;
+    (pattern.kind === "granular" ? 2.6 : vitreous ? 1.38 : 1.9) * unit;
   g.stroke(path);
   g.save();
   g.translate(-unit * 0.55, unit * 0.8);
-  g.strokeStyle = kind === "radial" ? "#eeffff" : "#fff2ddbc";
-  g.lineWidth = (kind === "radial" ? 1.05 : 0.86) * unit;
+  g.strokeStyle = vitreous ? "#edffff" : "#fff2ddbc";
+  g.lineWidth = (vitreous ? 0.91 : 0.86) * unit;
   g.stroke(path);
-  g.shadowColor = "#ffb26d";
+  g.shadowColor = vitreous ? "#97edff" : "#ffb26d";
   g.shadowBlur = 8;
   g.strokeStyle = "#fff9d7";
   g.lineWidth = 1.9 * unit;
   g.stroke(glint);
   g.restore();
+}
+
+// Once the sheet breaks, all pieces share one completed fracture map.
+// Replaying the full path inside every clip would square the drawing cost.
+const completed = new WeakMap<
+  Cut,
+  { unit: number; layer: HTMLCanvasElement }
+>();
+function fractureMap(
+  hit: NonNullable<Ink["hit"]>,
+  unit: number,
+  finish: Finish,
+) {
+  const saved = completed.get(hit.cut);
+  if (saved && saved.unit === unit && hit.seconds >= duration)
+    return saved.layer;
+  const layer = document.createElement("canvas");
+  layer.width = 1024;
+  layer.height = 512;
+  const g = layer.getContext("2d")!;
+  g.scale(256, 256);
+  g.lineJoin = "round";
+  fissures(g, trace(hit), unit, finish);
+  if (hit.seconds >= duration) completed.set(hit.cut, { unit, layer });
+  return layer;
 }
 
 function marker(g: CanvasRenderingContext2D, at: XY, color: string) {
@@ -241,10 +266,11 @@ function guides(
 export function paint(
   canvas: HTMLCanvasElement,
   view: Camera,
-  { image: print, printed, pattern, angle }: Finish,
+  finish: Finish,
   scene: Scene,
   ink: Ink,
 ) {
+  const { image: print, printed, pattern, angle, vitreous } = finish;
   const { width, height, x, y, scale, ratio, screen } = view;
   if (canvas.width !== Math.round(width * ratio))
     canvas.width = Math.round(width * ratio);
@@ -257,7 +283,9 @@ export function paint(
   g.lineCap = "round";
   const unit = 1 / scale;
   const separated = scene.bodies.length > 1;
-  const cracks = ink.hit && trace(ink.hit);
+  const cracks =
+    ink.hit?.cut.cracks.length &&
+    fractureMap(ink.hit, Math.min(0.016, unit), finish);
   const damage =
     ink.hit && relief(ink.hit.cut, ink.hit.seconds, pattern, angle);
   for (const piece of scene.bodies) {
@@ -269,11 +297,11 @@ export function paint(
     g.rotate(pose.angle);
     g.translate(-c.x, -c.y);
     g.save();
-    g.translate(0, -4 * unit);
-    g.fillStyle = "#3c3e62";
+    g.translate(0, -(vitreous ? 2 : 4) * unit);
+    g.fillStyle = vitreous ? "#20675f" : "#3c3e62";
     g.shadowColor = "#040412b5";
-    g.shadowBlur = separated ? 10 : 35;
-    g.shadowOffsetY = separated ? 7 : 18;
+    g.shadowBlur = separated ? (vitreous ? 3 : 10) : 35;
+    g.shadowOffsetY = separated ? (vitreous ? 3 : 7) : 18;
     g.fill(path, "evenodd");
     g.restore();
     g.save();
@@ -287,14 +315,25 @@ export function paint(
     else g.drawImage(print, -2, -1, 4, 2);
     g.restore();
     if (damage) g.drawImage(damage, 0, 0, 4, 2);
-    if (cracks) fissures(g, cracks, Math.min(0.021, unit), pattern.kind);
+    if (vitreous && separated) {
+      // The highlight tracks a shard as it turns in the light.
+      const turn = pose.angle - (view.portrait ? Math.PI / 2 : 0);
+      const gleam = Math.sin(7 * turn + 3 * c.x + 5 * c.y);
+      g.fillStyle = gleam > 0 ? "#e6ffff" : "#042537";
+      g.globalAlpha = (printed ? 0.19 : 0.42) * gleam ** 4;
+      g.fill(path, "evenodd");
+      g.globalAlpha = 1;
+    }
+    if (cracks) g.drawImage(cracks, 0, 0, 4, 2);
     g.restore();
     const highlighted = ink.held.some((h) => h.id === piece.id);
-    g.lineWidth = unit * (highlighted ? 2 : 1);
+    g.lineWidth = unit * (highlighted ? 2 : vitreous && separated ? 0.74 : 1);
     g.strokeStyle = highlighted
       ? "#ffba79"
       : separated
-        ? "#fff1e2ac"
+        ? vitreous
+          ? "#e2fffbe5"
+          : "#fff1e2ac"
         : "#c2d9ff73";
     g.stroke(path);
     g.restore();
@@ -310,14 +349,15 @@ export function paint(
   }
   g.save();
   g.globalCompositeOperation = "lighter";
-  g.shadowColor = "#ff7e24";
+  const chips = vitreous && !ink.source;
+  g.shadowColor = chips ? "#73d4ec" : "#ff7e24";
   g.shadowBlur = 6;
   for (const p of scene.grains) {
     const a = screen(p);
-    g.strokeStyle = "#ffad61";
-    g.lineWidth = 2.5;
+    g.strokeStyle = chips ? "#b6f5ff" : "#ffad61";
+    g.lineWidth = chips ? 1.5 : 2.5;
     line(g, a, screen({ x: p.x - 0.022 * p.vx, y: p.y - 0.022 * p.vy }));
-    g.fillStyle = "#fff0ac";
+    g.fillStyle = chips ? "#edffff" : "#fff0ac";
     g.fillRect(a.x - 1, a.y - 1, 2, 2);
   }
   g.restore();

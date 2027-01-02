@@ -1,4 +1,3 @@
-import { materialPatterns } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import type { XY } from "./geometry.js";
 import { comparison } from "./comparison.js";
@@ -83,7 +82,7 @@ async function start() {
   }
   function hint() {
     if (!grid.hidden) {
-      tip.textContent = "Tap to hit all six. Select a name to play.";
+      tip.textContent = "Tap to hit all. Pick a name to play.";
       return;
     }
     const broken = scene.bodies.length > 1;
@@ -395,7 +394,7 @@ async function start() {
     surface(
       sample,
       printed,
-      grainAngle(materialPatterns[sample], preparation().grain),
+      grainAngle(samples[sample].pattern, preparation().grain),
     );
   const gallery = comparison(
     grid,
@@ -414,7 +413,7 @@ async function start() {
   function updateControls() {
     const single = grid.hidden;
     element("stage").hidden = tools.hidden = !single;
-    const pattern = materialPatterns[material];
+    const pattern = samples[material].pattern;
     element("direction").hidden = single && pattern.kind !== "fibers";
     element("axis").textContent =
       single && pattern.kind === "fibers"
@@ -451,9 +450,9 @@ async function start() {
   for (const next of Object.keys(samples) as Sample[]) {
     const b = document.createElement("button");
     b.dataset.material = next;
-    b.append(document.createElement("i"), samples[next]);
+    b.append(document.createElement("i"), samples[next].label);
     choices.append(b);
-    dropdown.add(new Option(samples[next], next));
+    dropdown.add(new Option(samples[next].label, next));
     b.onclick = () => run(() => choose(next));
   }
   dropdown.onchange = () => run(() => choose(dropdown.value as Sample));

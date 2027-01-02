@@ -41,14 +41,14 @@ export function comparison(
     const tile = document.createElement("div");
     const label = document.createElement("button");
     const canvas = document.createElement("canvas");
-    const title = samples[sample];
+    const title = samples[sample].label;
     label.textContent = title + " ↗";
     label.setAttribute("aria-label", "Open " + title);
     label.onclick = () => open(sample);
     canvas.tabIndex = 0;
     canvas.setAttribute(
       "aria-label",
-      title + ". Aim with arrows and strike all six with Space or Enter.",
+      title + ". Aim with arrows and strike every sheet with Space or Enter.",
     );
     const record: Tile = { sample, canvas, frames: [] };
     canvas.onclick = (e) => {
@@ -121,8 +121,8 @@ export function comparison(
     const lab = mountedSample(fork, mesh, sample);
     try {
       lab.detach(cut.separation);
-      for (let i = 0; i < 5; i++) {
-        const result = lab.advance(3);
+      for (let i = 0; i < 4; i++) {
+        const result = lab.advance(2);
         if (!result.accepted) throw result;
         frames.push({ ...lab.snapshot(), grains: [] });
       }
@@ -131,7 +131,7 @@ export function comparison(
     }
   }
   function draw() {
-    const frame = Math.max(0, Math.floor((seconds / duration - 1) / 0.09));
+    const frame = Math.max(0, Math.floor((seconds / duration - 1) / 0.11));
     for (const { sample, canvas, frames, hit } of tiles) {
       const scene = frames[Math.min(frames.length - 1, frame)]!;
       paint(canvas, camera(canvas, false, true), finish(sample), scene, {

@@ -1,11 +1,12 @@
-import { materialPatterns, type BondPattern } from "@promptctl/candymotion";
-import type { Sample } from "./sheet.js";
+import type { BondPattern } from "@promptctl/candymotion";
+import { samples, type Sample, type Stock } from "./sheet.js";
 
 // The print and the exposed surfaces share material coordinates. These
 // finishes only affect how light and the grain look on the moving pieces.
 export type Finish = {
   image: HTMLCanvasElement;
   printed: boolean;
+  vitreous: boolean;
   pattern: BondPattern;
   angle: number;
 };
@@ -35,7 +36,7 @@ function brushed([r, g, b]: RGB, gloss: number): Texture {
   };
 }
 
-const finishes: Record<Sample, Texture> = {
+const finishes: Record<Stock, Texture> = {
   stone(x, y, n) {
     const strata = Math.sin(
       56 * x + 21 * y + Math.sin(13 * x) * 5 + 2 * Math.sin(11 * y),
@@ -52,14 +53,14 @@ const finishes: Record<Sample, Texture> = {
   },
   glass(x, y, n) {
     const d = x + 0.39 * y;
-    const glow = 78 * band(d - 0.38, 0.17) + 40 * band(d - 1.13, 0.12);
+    const glow = 85 * band(d - 0.38, 0.19) + 45 * band(d - 1.13, 0.15);
     const reflection =
       (d > 0.19 && d < 0.32) ||
       (d > 0.36 && d < 0.39) ||
       (d > 0.99 && d < 1.02);
     return tone(
-      [69, 141, 166],
-      glow + 24 * (1 - y) + 4 * n + (reflection ? 26 : 0),
+      [36, 90, 110],
+      glow + 58 * (1 - y) + 3 * n + (reflection ? 24 : 0),
     );
   },
   aluminum: brushed([164, 176, 187], 78),
@@ -95,19 +96,25 @@ const finishes: Record<Sample, Texture> = {
 };
 
 export function surfaces(art: HTMLCanvasElement) {
-  const cache = new Map<string, Finish>();
+  const cache = new Map<string, HTMLCanvasElement>();
   return (sample: Sample, printed: boolean, angle: number): Finish => {
-    const pattern = materialPatterns[sample];
-    if (printed) return { image: art, printed, pattern, angle };
-    const key = sample + angle;
+    const { stock, pattern } = samples[sample];
+    const finish = {
+      printed,
+      pattern,
+      angle,
+      vitreous: finishes[stock] === finishes.glass,
+    };
+    if (printed) return { image: art, ...finish };
+    const key = stock + angle;
     const saved = cache.get(key);
-    if (saved) return saved;
+    if (saved) return { image: saved, ...finish };
     const image = document.createElement("canvas");
     const w = (image.width = 1024),
       h = (image.height = 512);
     const ctx = image.getContext("2d")!;
     const pixels = ctx.createImageData(w, h);
-    const texture = finishes[sample],
+    const texture = finishes[stock],
       c = Math.cos(angle),
       s = Math.sin(angle);
     let seed = 17;
@@ -126,8 +133,7 @@ export function surfaces(art: HTMLCanvasElement) {
       pixels.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(pixels, 0, 0);
-    const result = { image, printed, pattern, angle };
-    cache.set(key, result);
-    return result;
+    cache.set(key, image);
+    return { image, ...finish };
   };
 }

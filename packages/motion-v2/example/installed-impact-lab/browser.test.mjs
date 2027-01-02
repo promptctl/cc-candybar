@@ -103,7 +103,7 @@ window.requestAnimationFrame = cb => {nextFrame=cb;return 1;};
     const tiles=Array.from(el("grid").querySelectorAll("canvas"));
     const panels=()=>tiles.map(c=>c.getContext("2d").getImageData(0,0,c.width,c.height).data);
     const compared=panels();
-    check(compared.length===6 && compared.every(p=>p.some(v=>v>0)),"mounted comparison has six visible samples");
+    check(compared.length===7 && compared.every(p=>p.some(v=>v>0)),"mounted comparison has seven visible samples");
     el("angle").value="45";
     el("angle").dispatchEvent(new Event("change"));advance(35);
     const flipped=panels();
