@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1492",
+      "ref": "refs/pull/1492/merge",
+      "sha": "5f9aa57b95abc8be32c9f7971aa6163e85839bec",
+      "timestamp": "2027-01-02T14:34:15.707Z",
+      "commits": [
+        {
+          "sha": "5f9aa57b95abc8be32c9f7971aa6163e85839bec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T14:27:45Z",
+          "message": "Merge 4cf3ef6db0f08f549ca9241fbcc8a7454ede7288 into 44c469e1dea57b0405327d84e1bf4c5be5f2d9a1\n"
+        },
+        {
+          "sha": "4cf3ef6db0f08f549ca9241fbcc8a7454ede7288",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:27:31-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-partial-release\n"
+        },
+        {
+          "sha": "cbf9f46974ddf1e4c38538f3fccead43c00def70",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:27:30-07:00",
+          "message": "fix(motion-v2): preserve paired rim endpoints and finish seamless spray\n"
+        },
+        {
+          "sha": "4795d08b7328f7f1d66340254d7b48a7888c993d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:20:35-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-partial-release\n\n# Conflicts:\n#\tpackages/motion-v2/src/division.ts\n"
+        },
+        {
+          "sha": "5a11c09057f243bbe7b26747e43749e5adc28112",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:20:20-07:00",
+          "message": "refactor(motion-v2): keep material seams separate from rigid corners\n"
+        },
+        {
+          "sha": "9bfbdf18ee46180f0e738ff9eed5cffdb066ac73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:13:25-07:00",
+          "message": "refactor(motion-v2): validate separation ownership at each use\n"
+        },
+        {
+          "sha": "f23be0af8a1f540ec674f6cb2a6c41148c896e0b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:34-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-partial-release\n"
+        },
+        {
+          "sha": "4fc814eb14abf22f1b89abee893ed8b51bd43f61",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:30-07:00",
+          "message": "feat(motion-v2): release selected members from an admitted partition\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1489",
       "ref": "refs/pull/1489/merge",
       "sha": "d57b29f2b6f985d352f53478759c31a0bbe4fc3c",
@@ -232,56 +296,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T07:01:40-07:00",
           "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1492",
-      "ref": "refs/pull/1492/merge",
-      "sha": "c0af5a06da08a843b18af571f8f9a77e4701e708",
-      "timestamp": "2027-01-02T14:25:49.541Z",
-      "commits": [
-        {
-          "sha": "c0af5a06da08a843b18af571f8f9a77e4701e708",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:21:10-07:00",
-          "message": "Merge 4795d08b7328f7f1d66340254d7b48a7888c993d into 30fde09b895532f343b4ca5c9033247753f540ef\n"
-        },
-        {
-          "sha": "4795d08b7328f7f1d66340254d7b48a7888c993d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:20:35-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-partial-release\n\n# Conflicts:\n#\tpackages/motion-v2/src/division.ts\n"
-        },
-        {
-          "sha": "5a11c09057f243bbe7b26747e43749e5adc28112",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:20:20-07:00",
-          "message": "refactor(motion-v2): keep material seams separate from rigid corners\n"
-        },
-        {
-          "sha": "9bfbdf18ee46180f0e738ff9eed5cffdb066ac73",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:13:25-07:00",
-          "message": "refactor(motion-v2): validate separation ownership at each use\n"
-        },
-        {
-          "sha": "f23be0af8a1f540ec674f6cb2a6c41148c896e0b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:34-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-partial-release\n"
-        },
-        {
-          "sha": "4fc814eb14abf22f1b89abee893ed8b51bd43f61",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:30-07:00",
-          "message": "feat(motion-v2): release selected members from an admitted partition\n"
         }
       ]
     },
