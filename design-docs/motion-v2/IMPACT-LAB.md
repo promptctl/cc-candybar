@@ -1,6 +1,6 @@
 # Impact Lab
 
-**Candidate for review · `candybar-impact-lab-81wd`** · [Delivery rules](EVOLUTION.md) · [Prerequisites](application/discovery/ORDER.md#impact-lab-additions)
+**Library delivered · [public demo](#public-demo) needs redesign · `candybar-impact-lab-81wd`** · [Delivery rules](EVOLUTION.md) · [Prerequisites](application/discovery/ORDER.md#impact-lab-additions)
 
 Make a plate break on impact. Start a particle stream with a button. Turn on collisions or cohesion for particles already in flight. Each should work by itself straight from the installed CandyMotion package. A fourth author combines all three in one live scene and can replace one decision at a time.
 
@@ -8,7 +8,7 @@ Make a plate break on impact. Start a particle stream with a button. Turn on col
 
 ## One serial track beside the MVP
 
-Start from the delivered planar, interaction, Glasswing and Lantern Relay packages. The epic can run alongside the remaining tranches. It has no open MVP prerequisites. Lit sibling rank serializes the children. Finish and verify each before starting the next. The lead stays on `needs-design` until Brandon approves the indexed revision. In shared modules coordinate the public behavior with the parallel author and reuse an equivalent delivered result.
+The epic built on the planar, interaction, Glasswing and Lantern Relay packages. The first twelve children delivered the library capabilities. The last child owns the visitor experience. The original testbed shipped in [#1478](https://github.com/promptctl/cc-candybar/pull/1478) and failed public demo review.
 
 | Rank | Lit suffix | Proof | Outcome |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Start from the delivered planar, interaction, Glasswing and Lantern Relay packag
 | 10 | `.c0r` | P06k | Make loose particles attract, repel and settle |
 | 11 | `.3yi` | F10c | Drive particles from overlapping wind sources directly |
 | 12 | `.qmh` | P11f | Emit along a fresh fracture without replaying the break |
-| 13 | `.sxz` | Study | Build the Impact Lab testbed with the installed library |
+| 13 | `.sxz` | Public demo | Let visitors shape an impact, catch a fragment and steer the spray |
 
 The [approved architecture](CORE.DESIGN.md) places reusable authoring operations above independent domain operations. Use the published [material, flight and mechanics capabilities](../../packages/motion-v2/README.md) and the pinned Rapier JS implementation. A ready operation must be exported. A solution available only by copying a demo, hand-writing a frame loop, implementing a pair solver, or wiring a bespoke receiver fails the ticket. Default construction supplies the policy. An author can instead supply its narrow input or replace it without owning the rest. Keep geometry, timing, placement, physical response, storage and appearance independently usable.
 
@@ -90,10 +90,12 @@ Use [MODEL](MODEL.md) for edits, correspondence, clock, work and transfers, [PAR
 
 Check 108 and 216 live grains, separately varying local density and distant idle populations. Count true pairs, visited candidates, writes, copied bytes, admission and solver work, evaluations and wakes. Include a deliberate exhaustive control, cleanup, an unrelated sleeper and 360,000 quiet ticks. Measure the first subsequent action. Check interaction after a rate switch, with no view, two views and an intermittently detached view. Use accepted simulation ticks to compare physical results and keep the presentation clock separate.
 
-Follow [EVOLUTION](EVOLUTION.md) for the independent plan decision, each behavior’s build and two fresh full consistency passes, independent candidate decision, exact merge and installed verification. The last child alone delivers the public study.
+Follow [EVOLUTION](EVOLUTION.md) for the independent plan decision, each behavior’s build and two fresh full consistency passes, independent candidate decision, exact merge and installed verification.
 
-## Impact Lab testbed
+## Public demo
 
-Publish **Impact Lab** at `studies/impact-lab/` in the [studies catalogue](https://promptctl.github.io/cc-candybar/main/studies.html). One canvas holds the workshop. Draw a pane or punch it, pin it, strike it and catch a moving fragment on a new hinge. Try a soft hit and a hard one. Aim two winds at a stream, switch between rebound and cohesion, then attach that same emitter to the next break. Let the visitor pause, step, slow down and inspect individual pieces, hits and particle motion. Make the active capability, public call, adjustable cause and measured outcome visible together. Keep scripted diagnostics in the installed tests.
+Let someone feel the difference between a glancing blow and a direct hit. For example, open on a hanging pane large enough to aim at. Pull back and release a striker anywhere on it. A light tap sets it swinging. Hit harder and watch the crack open under the strike, fragments spin apart and a spray burst from the fresh edge. Keep the pieces in reach long enough to catch one by a corner and swing it on a new hinge. Let someone change the pane, aim again or turn a fan through the spray and watch the grains change course.
 
-Reuse Region operations, links between bodies, nearest rim, first exit from interior material and footprint coverage. Drawing gestures, tool selection, ink, inspector and camera belong to this consumer. Show the limitations of the actual queries. A missing or unusable control blocks delivery. Exercise the real controls and changing scene from preview and production guides, including mobile and reattachment. Record the production proof on `.sxz` and the epic under [Public delivery](EVOLUTION.md#public-delivery).
+Use the installed fracture, joints, emission and particle operations to drive the response. Keep gestures, artwork and camera in the consumer. Test query limits, exact calls, accepted values, wind cancellation, playback and view reattachment in the installed harness. The visitor should be able to see and influence the motion without reading any of that evidence.
+
+Use the [catalogue](https://promptctl.github.io/cc-candybar/main/studies.html) entry at `studies/impact-lab/`. Apply [Public delivery](EVOLUTION.md#public-delivery) to the replacement on desktop and phone. Record what the reviewer could actually do with the pieces and spray on `.sxz` and the epic.

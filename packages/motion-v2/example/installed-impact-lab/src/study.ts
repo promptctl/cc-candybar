@@ -1,4 +1,6 @@
 import {
+  accepted,
+  skipContribution,
   ballistic,
   cohesion,
   createTimedWorld,
@@ -20,16 +22,23 @@ import {
   type Lifetime,
   type Outcome,
   type Region,
+  type SheetSeparation,
+  type Spray,
 } from "@promptctl/candymotion";
 import {
   assembly,
   breakOnImpact,
+  captureLoad,
+  onCarrier,
+  separating,
+  type BodyImpulse,
+  type Separation,
   loadRapier,
   sprayOnBreak,
   type BodyId,
   type ImpactResponse,
 } from "@promptctl/candymotion/rapier";
-import { mark, pane, stock, type XY } from "./geometry.js";
+import { asMark, mark, pane, stock, type XY } from "./geometry.js";
 
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
 type Piece = { readonly key: symbol; readonly region: Region<typeof stock> };
@@ -56,7 +65,10 @@ export type Settings = Readonly<{
 }>;
 
 export function take<T>(outcome: Outcome<T>): T {
-  if (!outcome.accepted) throw Error(outcome.cause);
+  if (!outcome.accepted)
+    throw Error(outcome.cause, {
+      cause: "error" in outcome ? outcome.error : undefined,
+    });
   return outcome.result;
 }
 
@@ -190,6 +202,8 @@ export function impactLab(
     rows?: GrainRows;
     position?: XY;
     angle?: number;
+    enclosure?: XY;
+    surfaceDensity?: number;
   } = {},
 ) {
   const world = createTimedWorld(Symbol("Impact Lab"), {
@@ -198,18 +212,41 @@ export function impactLab(
   });
   const region = options.region ?? pane();
   const donor = Symbol("pane");
+  const centre = options.position ?? { x: 3.4, y: 2.1 };
+  const walls = options.enclosure
+    ? [-1, 1].flatMap((sign) => {
+        const { x, y } = options.enclosure!;
+        const wall = (
+          dx: number,
+          dy: number,
+          halfWidth: number,
+          halfHeight: number,
+        ) => ({
+          id: Symbol(),
+          x: centre.x + dx,
+          y: centre.y + dy,
+          restitution: 0.6,
+          shape: { kind: "box" as const, halfWidth, halfHeight },
+          motion: { kind: "fixed" as const },
+        });
+        return [
+          wall(sign * (x + 0.2), 0, 0.2, y + 0.4),
+          wall(0, sign * (y + 0.2), x + 0.4, 0.2),
+        ];
+      })
+    : [];
   const [assemblyState, loads] = take(
     world.edit((d) =>
       assembly(d, fork, {
         gravity: { x: 0, y: 0 },
         bodies: [
+          ...walls,
           {
             id: donor,
-            x: options.position?.x ?? 3.4,
-            y: options.position?.y ?? 2.1,
+            ...centre,
             angle: options.angle ?? 0,
             shape: { kind: "plate", region, metresPerUnit: 1 },
-            motion: { kind: "dynamic", density: 1 },
+            motion: { kind: "dynamic", density: options.surfaceDensity ?? 1 },
           },
           {
             id: fixed,
@@ -229,6 +266,7 @@ export function impactLab(
   let settings = captureSettings(initial);
   const pieces = new Map<BodyId, Piece>([[root, { key: donor, region }]]);
   const responses = new Map<BodyId, Response>();
+  let pending: Separation<typeof stock> | undefined;
   let stream: { readonly control: GrainStream; readonly at: XY } | undefined;
   let last: Pick<Advance, "transfers" | "occurrences"> = {
     transfers: [],
@@ -279,13 +317,13 @@ export function impactLab(
     kind: "pin" | "fasten",
     key: symbol,
   ) {
-    const where = locate(material, mark(at.x, at.y));
+    const where = locate(material, asMark(at));
     if (where !== "material" && where !== "boundary")
       throw Error("Choose material or its boundary.");
     const pose = frame().get(id);
     if (!pose) throw Error("This piece has left the workbench.");
-    const local = plateFrame(material, 1).on(id, mark(at.x, at.y));
-    const position = plateFrame(material, 1).world(mark(at.x, at.y), pose);
+    const local = plateFrame(material, 1).on(id, asMark(at));
+    const position = plateFrame(material, 1).world(asMark(at), pose);
     const a = { frame: { local: bracket }, x: position.x, y: position.y };
     take(
       world.set(
@@ -337,21 +375,28 @@ export function impactLab(
 
   // [LAW:one-source-of-truth] Only a published successor proves a piece was
   // admitted by this split; a reused description cannot stand in for it.
+  function successors(split: Separation<typeof stock>) {
+    const accepted = frame();
+    for (const part of split.division.parts) {
+      const key = split.key(part.id);
+      const child = accepted.successor(split, key);
+      if (child) pieces.set(child, { key, region: part.region });
+    }
+    pieces.delete(split.carrier);
+  }
   function sync() {
     const accepted = frame();
+    if (pending && !accepted.get(pending.carrier)) {
+      successors(pending);
+      pending = undefined;
+    }
     for (const [id, response] of responses) {
       if (accepted.get(id)) continue;
       const plan = take(world.evaluate(response.break.plan));
-      if (plan)
-        for (const part of plan.split.division.parts) {
-          const key = plan.split.key(part.id);
-          const child = accepted.successor(plan.split, key);
-          if (child) pieces.set(child, { key, region: part.region });
-        }
+      if (plan) successors(plan.split);
       // The accepted successor now owns the geometry. Release the response's
       // captured carrier and split once the spray has consumed its record.
       take(world.edit((d) => response.break.withdraw(d)));
-      pieces.delete(id);
       responses.delete(id);
     }
   }
@@ -410,10 +455,10 @@ export function impactLab(
     const piece = pieces.get(id);
     const pose = frame().get(id);
     if (!piece || !pose) throw Error("Select a live piece first.");
-    const where = locate(piece.region, mark(at.x, at.y));
+    const where = locate(piece.region, asMark(at));
     if (where !== "material" && where !== "boundary")
       throw Error("Strike a point on the material.");
-    const target = plateFrame(piece.region, 1).world(mark(at.x, at.y), pose);
+    const target = plateFrame(piece.region, 1).world(asMark(at), pose);
     arm(id, false, withSpray);
     const previous = frame().member(striker);
     if (previous)
@@ -431,10 +476,83 @@ export function impactLab(
       }),
     );
   }
+  function kick(id: BodyId, local: XY, impulse: XY): BodyImpulse {
+    return {
+      target: { id, accepts: "N s" },
+      at: { frame: { local: id }, ...local },
+      x: { unit: "N s", value: impulse.x },
+      y: { unit: "N s", value: impulse.y },
+    };
+  }
+  function push(piece: PieceMark, impulse: XY) {
+    const at = plateFrame(pieces.get(piece.id)!.region, 1).on(
+      piece.id,
+      asMark(piece.at),
+    );
+    take(
+      world.edit((d) =>
+        d.submit(loads, "push", kick(piece.id, at, impulse), captureLoad),
+      ),
+    );
+  }
+  function detach(result: SheetSeparation<typeof stock>) {
+    const { division, motion } = result;
+    const current = frame();
+    if (pending || !current.canReceive(root, division.source))
+      throw Error("Select the intact sheet first.");
+    const split = onCarrier(root, division);
+    const spray = take(
+      sprayOnBreak(world, sparks.grains, assemblyState, root, 32),
+    );
+    // The accepted split, including one accepted on retry, makes the child
+    // endpoints available to the following interval. Retire each kick on use.
+    const submitted = world.edit((d) => {
+      d.submit(loads, "split", separating(split), captureLoad);
+      for (const { id, x, y, angular } of motion) {
+        const key = split.key(id);
+        const child = accepted(
+          assemblyState,
+          (frame) => {
+            const body = frame.successor(split, key);
+            if (!body) return undefined;
+            const angle = frame.get(body)!.angle;
+            return { body, angle };
+          },
+          (a, b) => a?.body === b?.body && a?.angle === b?.angle,
+        );
+        // Equal and opposite offsets one metre apart carry the couple.
+        for (const side of [-1, 1]) {
+          const vx = x / 2,
+            vy = y / 2 + angular * side;
+          d.contribute(
+            loads,
+            { source: "opening", decide: () => "finish" },
+            ({ body, angle }: { body: BodyId; angle: number }) => {
+              const c = Math.cos(angle),
+                s = Math.sin(angle);
+              return kick(
+                body,
+                { x: side / 2, y: 0 },
+                { x: c * vx - s * vy, y: s * vx + c * vy },
+              );
+            },
+            [0],
+            [child],
+            (body) => body ?? skipContribution,
+            captureLoad,
+          );
+        }
+      }
+    });
+    if (!submitted.accepted && spray) take(world.withdraw(spray));
+    take(submitted);
+    pending = split;
+    take(record(world.time.advance(2)));
+  }
   function catchPiece(id: BodyId, at: XY, kind: "pin" | "fasten") {
     const piece = pieces.get(id);
     if (!piece || !frame().get(id)) throw Error("Select a live piece first.");
-    const where = locate(piece.region, mark(at.x, at.y));
+    const where = locate(piece.region, asMark(at));
     if (where !== "material" && where !== "boundary")
       throw Error("Choose material or its boundary.");
     const previous = frame().connection(catchKey);
@@ -460,7 +578,7 @@ export function impactLab(
       const piece = pieces.get(id),
         pose = accepted.get(id);
       if (!piece || !pose) throw Error("Choose a live piece first.");
-      const point = mark(at.x, at.y),
+      const point = asMark(at),
         where = locate(piece.region, point);
       if (where !== "material" && where !== "boundary")
         throw Error("Choose material or its boundary.");
@@ -485,7 +603,7 @@ export function impactLab(
       ),
     );
   }
-  function source(at: XY, rate: number) {
+  function source(at: XY, rate: number, spray?: Spray<"world">) {
     if (
       !Number.isFinite(rate) ||
       rate < 0 ||
@@ -502,8 +620,12 @@ export function impactLab(
       stream = undefined;
     }
     if (rate > 0) {
+      const location = { frame: "world" as const, ...at },
+        frequency = { unit: "1/s" as const, value: rate };
       const control = take(
-        sparks.stream({ frame: "world", ...at }, { unit: "1/s", value: rate }),
+        spray
+          ? sparks.sprayStream(location, frequency, spray)
+          : sparks.stream(location, frequency),
       );
       stream = { control, at: Object.freeze({ x: at.x, y: at.y }) };
     }
@@ -562,6 +684,8 @@ export function impactLab(
     snapshot,
     configure,
     throwStriker,
+    detach,
+    push,
     catchPiece,
     joinPieces,
     release,

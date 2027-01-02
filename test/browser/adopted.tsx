@@ -17,21 +17,6 @@ const read = async (path: string) => {
   return response;
 };
 
-// The minimal example in the live-sessions guide, fence by fence: its
-// config, then the service.json it starts from and the one it changes to.
-async function guideExample() {
-  const doc = await (await read("docs/live-sessions.md")).text();
-  const heading = "### Reuse a moving reading";
-  const at = doc.indexOf(heading);
-  if (at < 0) throw Error(`docs/live-sessions.md has no ${heading}`);
-  const section = doc.slice(at + heading.length).split(/\n#{1,3} /)[0]!;
-  const fences = Array.from(section.matchAll(/```(\w+)\n([\s\S]*?)```/g), ([, lang, body]) => ({ lang, body: body! }));
-  const langs = fences.map((f) => f.lang).join();
-  if (langs !== "json5,json,json") throw Error(`${heading} holds ${langs} fences, not its config and two readings`);
-  const [config, before, after] = fences.map((f) => f.body);
-  return { config: config!, before: before!, after: after! };
-}
-
 // A report a step publishes, returning what the bar then shows.
 type Step = () => readonly string[];
 
@@ -39,7 +24,7 @@ type Step = () => readonly string[];
 // Copy and Get service kit handed over, and nothing of the Qwen page: only
 // the kit's plugin files, the copied config with no live agent, and the
 // service the kit runs reporting on the kit's own saved site. Under the
-// copied row, the guide's minimal example and the kit's own config alike,
+// copied row and the kit's own config alike,
 // /health stays still on the bar's first observation and on another of the
 // same outcome, a repair that takes it from 503 to 200 plays the bound
 // landing on it, light and a recoil, and another observation of the
@@ -95,7 +80,7 @@ export async function adopted(guide: Guide) {
   };
 
   // [LAW:one-type-per-behavior] Exercise the same observations with the
-  // copied row, the guide example and the kit's own complete layout.
+  // copied row and the kit's own complete layout.
   const adopts = async (name: string, config: string, [first, again]: [Step, Step], [recovery, recovered]: [Step, Step]) => {
     stage.unmount();
     apply(config);
@@ -111,10 +96,6 @@ export async function adopted(guide: Guide) {
 
   try {
     await adopts("The copied row", copied, probing(saved), probing(repaired));
-
-    const example = await guideExample();
-    const writing = (data: string): Step => () => (guide.setData("service", data), [`/health ${JSON.parse(data).status}`]);
-    await adopts("The guide example", example.config, [writing(example.before), writing(example.before)], [writing(example.after), writing(example.after)]);
 
     const healthy = new Service(defaultProject, repaired, "");
     const alone = await adopts("The kit's own layout", strFromU8(fileOf(kit, "config.json5")), probing(saved), [

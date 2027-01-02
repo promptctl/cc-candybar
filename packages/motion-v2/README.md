@@ -412,11 +412,130 @@ The anchor uses `survivors` on the same partition. At the cut, the anchor needs
 an explicit choice between both front faces. The example moves the packed
 records and repeats both queries without a renderer or physics engine.
 
-For a stock-frame preview, call `fracturePlate(stock, strike)`. An interior
-strike follows the local Y axis. A rim strike follows the inward normal or
-corner bisector. Supply `{ kind: "through", direction: [x, y] }` to change
-the through-strike or `{ kind: "cross", direction: [x, y] }` for four
-perpendicular rays. Each ray stops at its first departure from material.
+## Propagate a crack through a sheet
+
+Use `partitionAtSites` to discretize the unbroken sheet in metres. Give
+`propagateFracture` that division, its properties and an opening pulse.
+The initial partition describes neighbours. Only `result.separation`, when
+present, supplies a division to install with `onCarrier`. Draw
+`result.cracks` in time order even if the sheet stays connected.
+
+```ts
+const stock = physicalMaterials.wood;
+const thickness = {unit: "m", value: 0.0004} as const;
+const kilogramsPerSquareMetre = surfaceDensity(stock, thickness);
+const grain = materialPatterns.wood;
+const sheet = prepareFractureSheet(mesh, stock, grain, hit, Math.PI / 4);
+const result = propagateFracture(sheet.mesh, {
+  thickness,
+  density: stock.density,
+  material: sheet.material,
+}, {
+  energy: {unit: "J", value: 10},
+  duration: {unit: "s", value: 0.05},
+  profile: radialPulse(hit, {unit: "m", value: 0.36}),
+});
+```
+
+Use the same mass per area for the intact lamina and its released pieces.
+`surfaceDensity` needs only density and thickness. The built-in physical
+samples have representative densities and intentionally softened effective
+stiffness and strength for interactive use. They illustrate relative
+responses and have no calibration to commercial grades.
+
+Preparation follows [Houdini’s material fracture approach](https://www.sidefx.com/docs/houdini/nodes/sop/rbdmaterialfracture.html).
+Choose coarse blocks and local chips, spokes and intermittent rings, grain
+and splinters with one or more ply angles, or seams on a ductile sheet.
+Spacing is in metres and angles are in radians. Each resistance multiplier
+scales both peak traction and the work of separation. Preparation assigns
+properties to neighbors while leaving them connected. A later pulse decides
+which walls actually open. Supply your own constant law or function of the
+shared wall as `material` to skip this step.
+
+`materialPatterns` suggests a preparation for each sample. Swap the
+preparation independently of `physicalMaterials`. For a pane or a single
+fiber direction, `prepareFractureSheet` uses the reference mesh resolution
+to place sites along the rays or grain. Other patterns keep the reference
+cells. Use `prepareFracture` directly to compare laws on identical cells.
+It returns the wall law for the mesh you supplied.
+
+Both panes use `physicalMaterials.glass`. Pass `fracturePatterns.pane` or
+`fracturePatterns.tempered` as the preparation. To isolate the effect of
+tempering on the same mesh, keep the surface resistance and set
+`storedEnergyDensity` to `{unit: "J/m³", value: 0}` on the latter.
+
+Impact Lab uses a single localized pulse to illustrate these tendencies.
+The cited experiments use different specimens, supports and impactors.
+Their visible failure modes guide the examples. The slider measures energy
+put into the model, so its readings cannot predict a real impact threshold.
+
+| Sample | What to look for |
+| --- | --- |
+| Coarse stone | [Rock indentation](https://skb.se/publikation/16307/R-99-11_OCR.pdf#page=23) produces a crushed contact zone with cracks extending beyond it. Weaker small blocks near the contact allow local chips to come free. |
+| Annealed glass | [Low velocity impact](https://www.nist.gov/system/files/documents/2016/09/22/glass_fractures.pdf#page=2) produces long radial cracks. Peripheral cracks can join rays in a restrained pane. Their resistance is adjustable separately. |
+| Tempered glass | [Stored strain energy in tempered fragments](https://backend.orbit.dtu.dk/ws/files/170611785/Fragment_expR1.pdf) explains why a break can spread well beyond the impact. The strengthened surface resists a light hit. After rupture many small pieces can release across the pane. |
+| Aluminum sheet | [Plastic deflection](https://journals.sagepub.com/doi/10.1177/0954406217726564) takes work before a tear can open. See the broad dent under a moderate hit. |
+| Titanium alloy | [Impact tests of Ti–6Al–4V](https://www2.lbl.gov/ritchie/Library/PDF/PetersMSE2001.pdf) show localized indentation and possible damage near the rim. This sample resists permanent opening more than the aluminum sheet. |
+| Straight-grained wood | [Wood fractures preferentially along the grain](https://research.fs.usda.gov/download/treesearch/7149.pdf#page=25). Rotate it to move the long splits and splinters with the fibers. |
+| Carbon fiber laminate | [Matrix cracks and interlaminar damage](https://pmc.ncbi.nlm.nih.gov/articles/PMC6926740/) can leave a largely connected face. The model averages resistance across equal-thickness plies. It shows local weakening without resolving separate layers. |
+
+`result.softening` describes walls still transmitting traction after
+damage starts. Each carries the onset time and the fraction of the
+softening work spent by the end of the pulse. Failed walls move to
+`result.cracks`. A small amount of damage can leave the sheet intact.
+
+`plasticOpening` gives the distance a bond can yield at peak traction
+before softening. Its work is included in `fractureEnergy`. Each entry
+in `result.yielding` carries the first yield time, final permanent opening
+in metres and fraction of this allowance used. An intact sheet can retain
+permanent deformation. Only a disconnected group becomes a new rigid body.
+
+The velocity profile can also be any function of a cell centre. The solver
+subtracts rigid motion and normalises the remaining kinetic energy to the
+supplied joules. Apply each released part's linear impulse in N s and its
+couple in N m s around its centre, rotating the linear components from the
+material axes into world axes. See `example/installed-impact-lab/src/sheet.ts`.
+
+This is an in-plane small-strain model for one pulse on a connected sheet
+initially at rest. Crack paths follow the mesh. Cells move and rotate,
+transmitting normal and shear forces at the middle of each wall. The
+largest effective opening sets irreversible damage. The work of fully
+opening a wall equals its length times thickness times fracture energy.
+Refine the mesh if the peak opening exceeds the separation opening.
+
+In prestressed stock, a through break can also release stored strain.
+A front travels from a failed wall via adjacent cell centres at the
+effective elastic speed √(E/ρ). Each cell apportions its volume among its
+bonds by wall length. A wall opens on arrival if the shares from both
+sides can pay the remaining work. Only the amount used is charged, once,
+as `result.releasedJoules`. The model leaves excess strain in the pieces
+and supplies no additional kick. It approximates the stronger surface
+with a resistance multiplier and leaves the stress profile across the
+thickness unresolved.
+
+A pulse uses velocity Verlet on a nonincreasing time step. Before handoff,
+sum the irreversible work and the cells’ translational and rotational kinetic
+energy. The budget is the impact plus released strain energy. Some work
+can remain in elastic strain. The solver halves the step if the sum exceeds
+the budget by more than 0.1% of the impact or if irreversible work alone
+exceeds the budget at all. After eight halvings an unresolved solve raises a `RangeError`. This
+bounds energy creation for the returned pulse. Individual crack locations
+and times still depend on the mesh and numerical resolution.
+
+The elapsed time window limits growth. The model omits transverse bending,
+bulk plastic flow, delamination and heat. A measured rigid contact impulse alone does not
+supply the work of fracture.
+
+The model draws on [Bolander and Berton’s irregular lattice approach](https://www.framcos.org/FraMCoS-5/bolander.cohesive.pdf)
+and the [bilinear traction law described in NASA’s cohesive element study](https://ntrs.nasa.gov/api/citations/20070018344/downloads/20070018344.pdf).
+For a different loading regime, [Vandenberghe, Vermorel and Villermaux](https://www.irphe.fr/~fragmix/publis/VVV2013.pdf)
+measured the effect of transverse impact on thin sheets.
+
+## Author a straight cut
+
+The geometric helper `fracturePlate(stock, strike)` cuts along the local Y
+axis at an interior mark. A rim mark selects the inward normal or corner
+bisector. Supply `{ kind: "through", direction: [x, y] }` to choose the axis.
 The seam stops at the first departure from material on either side of the
 strike. A miss or local tangent returns `undefined`. A slit that cannot
 separate two representable regions is rejected. Use `dividePlate(stock, from,

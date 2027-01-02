@@ -27,10 +27,10 @@ const at = (x: number, y: number): Point<typeof stock> => ({
 });
 const pane = new Region(stock, [[at(0, 0), at(4, 0), at(4, 2), at(0, 2)]]);
 const pattern = fracturePlate(pane, at(1, 1), {
-  kind: "cross",
+  kind: "through",
   direction: [1, 0],
 });
-if (!pattern) throw Error("expected a cross");
+if (!pattern) throw Error("expected a horizontal cut");
 const division = pattern;
 function check(ok: boolean, message: string): asserts ok {
   if (!ok) throw Error(message);
@@ -208,7 +208,7 @@ pinTrial(1, true, 0.37);
 // A pin still belongs to the material side selected by its exact stock mark.
 for (const side of [-1, 1]) {
   const { w, state, port, read, a, b, key } = setup(1);
-  const mark = at(1 + side * Number.EPSILON, 0.5);
+  const mark = at(0.5, 1 + side * Number.EPSILON);
   const owner = division.parts.find(
     ({ region }) => locate(region, mark) === "material",
   );
@@ -355,7 +355,9 @@ for (const projection of ["stable", "recycled", "changed"] as const) {
           ...declared,
           get x() {
             reads++;
-            return declared.x + (projection === "recycled" && reads > 1 ? 1 : 0);
+            return (
+              declared.x + (projection === "recycled" && reads > 1 ? 1 : 0)
+            );
           },
         };
   result(
@@ -386,7 +388,8 @@ for (const projection of ["stable", "recycled", "changed"] as const) {
       ({ region }) => locate(region, at(1.5, 1)) === "material",
     )!;
     check(
-      read().connection(key)?.a.frame.local === read().member(split.key(owner.id)),
+      read().connection(key)?.a.frame.local ===
+        read().member(split.key(owner.id)),
       "the captured material mark follows its owner",
     );
   }
