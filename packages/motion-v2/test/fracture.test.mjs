@@ -1356,3 +1356,58 @@ test("a short path does not request a run bound for later paths", () => {
     take(w.dispose());
   }
 });
+
+test("path extent is captured before reading or validating the station method", () => {
+  const station = Symbol.for("@promptctl/candymotion/path-station");
+  const base = path("world", point(0), point(4));
+  const original = Reflect.get(base, station);
+  const boundary = original.straightUntil([1n, 1n]);
+  assert.ok(Object.isFrozen(boundary));
+  assert.throws(() => {
+    boundary[0] = 0n;
+  }, TypeError);
+  assert.equal(base.sample(q("m", 2)).at.x, 2);
+  function borrowed() {
+    const extent = [4n, 1n];
+    return /** @type {typeof base} */ ({
+      ...base,
+      [station]: {
+        kind: "open",
+        extent,
+        get at() {
+          extent[0] = 1n;
+          return (/** @type {readonly [bigint, bigint]} */ distance) => {
+            extent[0] = 0n;
+            return original.at(distance);
+          };
+        },
+      },
+    });
+  }
+  assert.deepEqual(
+    Array.from(centredSites([borrowed()], 4), ({ at }) => at.x),
+    [0.5, 1.5, 2.5, 3.5],
+  );
+  for (const mode of ["free", "disc"]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const flight = take(
+      w.edit((d) => acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1))),
+    );
+    if (mode === "disc")
+      take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(emitter(w, flight, { lifetime: "manual", limit: 4 }));
+    take(source.along([borrowed(), path("world", point(5), point(7))], 6));
+    take(w.time.advance(1));
+    const frame = take(w.read(flight[0]));
+    assert.deepEqual(
+      [0, 1, 2, 3].map((n) => present(frame.get(present(frame.member(n)))).x),
+      [0.5, 1.5, 2.5, 3.5],
+    );
+    assert.deepEqual(take(source.read()), {
+      live: 4,
+      served: 4n,
+      unserved: 2n,
+    });
+    take(w.dispose());
+  }
+});

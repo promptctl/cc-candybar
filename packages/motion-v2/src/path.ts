@@ -65,12 +65,15 @@ export function centredSampler<S>(
   for (const path of paths) {
     const sampler = path[sampleStation];
     if (!sampler) throw RangeError("expected a nonempty open path");
-    const { kind, extent: length, at: sampleAt } = sampler;
+    const kind = sampler.kind;
+    const borrowedLength = sampler.extent;
+    // Providers may reuse their ratio when another member is read or called.
+    const length: Ratio = [borrowedLength[0], borrowedLength[1]];
     if (kind !== "open" || length[0] <= 0n)
       throw RangeError("expected a nonempty open path");
     // A provider can implement at as a method with private state. Keep its
     // receiver for validation and later samples, and read it only once.
-    const at = sampleAt.bind(sampler);
+    const at = sampler.at.bind(sampler);
     validate?.(at(zero));
     let until: ((distance: Ratio) => Ratio) | undefined;
     let checked = false;
@@ -319,7 +322,7 @@ function pathLayout<const F extends Plane, const K extends KnotsIn<F>>(
     const end = ratio(...next);
     if (!Number.isFinite(end) || end <= metres)
       throw RangeError("unrepresentable path station");
-    const boundary = fraction(end);
+    const boundary = Object.freeze(fraction(end));
     spans.push({
       prefix,
       length,
