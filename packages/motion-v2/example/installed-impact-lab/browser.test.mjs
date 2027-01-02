@@ -61,7 +61,7 @@ window.requestAnimationFrame = cb => {nextFrame=cb;return 1;};
     while(el("tools").disabled) await new Promise(r=>setTimeout(r,20));
     const canvas=el("scene"), ctx=canvas.getContext("2d",{willReadFrequently:true});
     let clock=performance.now();
-    const advance=count=>{while(count-->0)nextFrame(clock+=40)};
+    const advance=count=>{clock=Math.max(clock,performance.now());while(count-->0)nextFrame(clock+=40)};
     advance(1);
     const r=canvas.getBoundingClientRect(), x=r.left+r.width/2,y=r.top+r.height/2;
     const pixels=()=>ctx.getImageData(0,0,canvas.width,canvas.height).data;

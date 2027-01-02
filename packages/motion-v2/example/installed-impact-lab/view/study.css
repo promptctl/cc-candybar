@@ -415,6 +415,9 @@ select,
 .comparing .caption {
   margin: 0;
 }
+.spacing {
+  gap: 7px;
+}
 @media (max-width: 1240px) {
   #materials {
     display: none;
@@ -461,12 +464,21 @@ select,
   #settings {
     flex-wrap: wrap;
     width: 100%;
-    max-width: 390px;
+    max-width: 325px;
     gap: 6px 10px;
   }
   #settings label {
+    gap: 6px;
     justify-content: center;
     width: auto;
+  }
+  .spacing span {
+    display: none;
+  }
+  .spacing select {
+    padding: 0 6px;
+    font-size: 12px;
+    min-height: 34px;
   }
   #grid:not([hidden]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -503,20 +515,11 @@ select,
   .comparing .caption {
     margin: 6px 0 20px;
   }
-  .caption {
-    padding: 0 6px;
-  }
-  #tools {
-    margin-bottom: 22px;
-  }
-
-  .materials button {
-    padding: 0 13px;
-  }
   input[type="range"] {
     width: clamp(95px, 34vw, 158px);
   }
   #tools {
+    margin-bottom: 22px;
     width: min(95%, 415px);
     gap: 0;
     padding: 5px;
@@ -529,6 +532,8 @@ select,
     font-size: 12px;
   }
   .caption {
+    /* The published version picker sits on the right edge at 80vh. */
+    padding: 0 46px 0 10px;
     flex-wrap: wrap;
     gap: 6px;
     min-height: 76px;
@@ -560,7 +565,7 @@ select,
   }
   #settings {
     grid-column: 1;
-    gap: 5px;
+    gap: 4px;
     width: auto;
     max-width: 100%;
     flex-direction: row;
@@ -587,8 +592,10 @@ select,
     width: 38px;
   }
   .caption {
-    font-size: 12px;
+    font-size: 11px;
     min-height: 34px;
+    padding: 0 5px;
+    flex-wrap: wrap;
     margin: 0;
     gap: 4px;
   }
@@ -598,6 +605,7 @@ select,
     font-size: 11px;
   }
   #tools {
+    margin: 0;
     width: 86px;
     grid-column: 2;
     grid-row: 1/4;
@@ -617,15 +625,6 @@ select,
     width: 16px;
     height: 16px;
   }
-}
-
-@media (max-height: 560px) and (orientation: landscape) {
-  #settings label {
-    width: auto;
-  }
-  #tools {
-    margin: 0;
-  }
   #compare,
   #sample,
   #art,
@@ -633,6 +632,9 @@ select,
     min-height: 30px;
     font-size: 12px;
     padding: 0 5px;
+  }
+  #settings label {
+    gap: 3px;
   }
   #tip {
     width: auto;
@@ -664,42 +666,6 @@ select,
   .comparing .caption {
     margin: 0;
   }
-  .caption {
-    padding: 0 5px;
-    gap: 4px;
-    flex-wrap: wrap;
-  }
-}
-
-.spacing {
-  gap: 7px;
-}
-.comparing #settings {
-  max-width: none;
-}
-@media (max-width: 695px) {
-  .spacing span {
-    display: none;
-  }
-  .spacing select {
-    padding: 0 6px;
-    font-size: 12px;
-    min-height: 34px;
-  }
-  #settings label {
-    gap: 6px;
-  }
-  #settings {
-    max-width: 325px;
-  }
-  .comparing #settings {
-    max-width: 312px;
-  }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  #settings {
-    max-width: none;
-  }
   #settings label {
     gap: 3px;
   }
@@ -711,14 +677,8 @@ select,
     min-height: 30px;
     padding: 0 3px;
   }
-  #settings {
-    gap: 4px;
-  }
   #direction {
     gap: 2px;
-  }
-  .caption {
-    font-size: 11px;
   }
 }
 @media (max-width: 600px) and (orientation: landscape) {
@@ -727,5 +687,22 @@ select,
   }
   #settings output {
     font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  header {
+    padding: 12px 8px;
+    gap: 5px;
+  }
+  h1 {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  #tip {
+    padding: 0;
+  }
+  .caption {
+    padding-left: 4px;
+    gap: 3px;
   }
 }
