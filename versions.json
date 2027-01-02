@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0",
-      "timestamp": "2027-01-02T12:31:45.280Z",
-      "commits": [
-        {
-          "sha": "1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:28:07-07:00",
-          "message": "feat(motion-v2): preserve face corner textures through remeshing (#1484)\n\n* feat(motion-v2): transfer face corner coordinates through a cut\n\n* fix(motion-v2): preserve print islands meeting at a notch\n\n* refactor(motion-v2): transfer onto caller-supplied material triangles\n\n* fix(motion-v2): interpolate terminal ink from a single corner reading"
-        }
-      ]
-    },
-    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
-      "sha": "c626089b6a770d1f48a1c00fb91ac7fa69026e22",
-      "timestamp": "2027-01-02T12:27:05.296Z",
+      "sha": "052afec4acd7adb82959488b1a946ec11fce409b",
+      "timestamp": "2027-01-02T12:33:46.551Z",
       "commits": [
         {
-          "sha": "c626089b6a770d1f48a1c00fb91ac7fa69026e22",
+          "sha": "052afec4acd7adb82959488b1a946ec11fce409b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T12:22:51Z",
-          "message": "Merge fabe8c8c2a4b327fc855e08975057970c6cd0d93 into c55642fc7e028288f6d8da3d5ab2a040ace34139\n"
+          "timestamp": "2027-01-02T12:28:27Z",
+          "message": "Merge 0a7d4b912c4ec135cbf2943cd265499fb35c2523 into 1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0\n"
+        },
+        {
+          "sha": "0a7d4b912c4ec135cbf2943cd265499fb35c2523",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:25:54-07:00",
+          "message": "fix(impact-lab): drive fragment impulses from accepted successors on retry\n"
         },
         {
           "sha": "fabe8c8c2a4b327fc855e08975057970c6cd0d93",
@@ -210,6 +202,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0",
+      "timestamp": "2027-01-02T12:31:45.280Z",
+      "commits": [
+        {
+          "sha": "1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:28:07-07:00",
+          "message": "feat(motion-v2): preserve face corner textures through remeshing (#1484)\n\n* feat(motion-v2): transfer face corner coordinates through a cut\n\n* fix(motion-v2): preserve print islands meeting at a notch\n\n* refactor(motion-v2): transfer onto caller-supplied material triangles\n\n* fix(motion-v2): interpolate terminal ink from a single corner reading"
         }
       ]
     },
