@@ -1,4 +1,4 @@
-import { domEvent, sequence } from "./run.mjs";
+import { domEvent, sequence } from "./workload.mjs";
 import { distribution, limits, rollingMinimum, submissions } from "./report.mjs";
 
 // [LAW:verifiable-goals] Only a read of the exact response scene can

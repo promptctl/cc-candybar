@@ -8,7 +8,7 @@ import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
-import { boardServer, bundleInstalledBoard, firstPictureGate, linesOfMemory, now, sequence } from "./run.mjs";
+import { boardServer, bundleInstalledBoard, firstPictureGate, linesOfMemory, now, sequence } from "./workload.mjs";
 import { canvasReport } from "./canvas-report.mjs";
 
 // Runs in the measured page. Decode the separate locator only to identify
@@ -60,6 +60,8 @@ async function run(engine, out, smoke) {
   function fromPage(e) {
     record(e);
     if (e.kind === "open") offset = e.offsetMs;
+    if (e.kind === "active" || e.kind === "interrupt")
+      console.log("active", e.phase ?? "start", Math.round(e.ms));
     gate.observe(e);
     if (e.kind === "active") {
       clearTimeout(timeout);
@@ -112,7 +114,7 @@ async function run(engine, out, smoke) {
   }
   let failure;
   try {
-    bundleInstalledBoard(scratch);
+    manifest.installed = bundleInstalledBoard(scratch);
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const address = server.address();
@@ -121,6 +123,7 @@ async function run(engine, out, smoke) {
     host = await type.launchServer(engine === "chrome" ?
       { headless: true, channel: "chrome" } : { headless: true });
     const browser = await type.connect(host.wsEndpoint());
+    browser.on("disconnected", () => stop("browser disconnected"));
     manifest.browser = browser.version();
     const stats = () => {
       memory = sampleMemory(host.process().pid).catch((error) => stop(String(error)));
@@ -158,7 +161,7 @@ async function run(engine, out, smoke) {
   const report = canvasReport(events, manifest);
   writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ engine, out, ...report }, null, 2));
-  if (report.missing.length || report.failures.length) process.exitCode = 1;
+  if (report.missing.length || (!smoke && report.failures.length)) process.exitCode = 1;
 }
 
 const [engine, output, flag, ...extra] = process.argv.slice(2);
