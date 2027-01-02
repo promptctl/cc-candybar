@@ -1,5 +1,0 @@
-// A single row to build on. The visual controls edit the palette and the list below.
-{
-  globals: { palette: "tokyo-night" },
-  root: { h: ["directory", "gitaculous", "model", "context", "activity"] },
-}

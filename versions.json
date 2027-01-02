@@ -2,60 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1485",
-      "ref": "refs/pull/1485/merge",
-      "sha": "e0052f29705e8ec4c1c16f0eb3e6813fa103c2cf",
-      "timestamp": "2027-01-02T12:48:15.507Z",
-      "commits": [
-        {
-          "sha": "e0052f29705e8ec4c1c16f0eb3e6813fa103c2cf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T12:43:18Z",
-          "message": "Merge 141fdab450c1462dff8c9a3b4529d1e96a234abd into 1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0\n"
-        },
-        {
-          "sha": "141fdab450c1462dff8c9a3b4529d1e96a234abd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:43:07-07:00",
-          "message": "fix(motion-v2): preserve relative spin and sustain balanced spring loads\n"
-        },
-        {
-          "sha": "c1f8ab2f41e438ff81a65313bc03463ab5b29538",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:36:31-07:00",
-          "message": "test(motion-v2): isolate paired work from unrelated body motion\n"
-        },
-        {
-          "sha": "94e0c940de2ea18d4de9d2f29cd695428c05bb20",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:35:15-07:00",
-          "message": "refactor(motion-v2): share signed stretch and damping computations\n"
-        },
-        {
-          "sha": "e3e13ce52b48010abc425ce644bed4635a459d52",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:34:02-07:00",
-          "message": "feat(motion-v2): measure axial deformation and apply paired spring loads\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
-      "sha": "fe081f32b7b830357828dae28c0d65e38a6f0892",
-      "timestamp": "2027-01-02T12:41:37.735Z",
+      "sha": "0fe7f2f35df61c1bdb927d3df05dd9851665f8c2",
+      "timestamp": "2027-01-02T12:54:57.429Z",
       "commits": [
         {
-          "sha": "fe081f32b7b830357828dae28c0d65e38a6f0892",
+          "sha": "0fe7f2f35df61c1bdb927d3df05dd9851665f8c2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T12:37:21Z",
-          "message": "Merge 5ea25b3635242bdee6b6abc65a1cd6f11cc293cd into 1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0\n"
+          "timestamp": "2027-01-02T12:50:13Z",
+          "message": "Merge 1027b1ba367e9037071e2a1dcc7961f7f5c3d2e9 into 1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0\n"
+        },
+        {
+          "sha": "1027b1ba367e9037071e2a1dcc7961f7f5c3d2e9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:49:42-07:00",
+          "message": "test(afterglow): close the health panel if a refit displaced a probe click\n\nA press can reach the neighboring reading at a 20 px font. Its enlarged header sits behind the floating project on the default Chrome viewport, so the old retry waited for a target it could never hit. Account for the real press, close the accidental panel via Enter, then re-aim at the full bar.\n"
         },
         {
           "sha": "5ea25b3635242bdee6b6abc65a1cd6f11cc293cd",
