@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 // [LAW:no-ambient-temporal-coupling] Wait for the page's result in real time.
 // A virtual-time budget can expire before Rapier's asynchronous WASM startup.
-export async function browserResult(chrome, page, profile) {
+export async function browserResult(chrome, page, profile, viewport) {
   const browser = spawn(chrome, [
     "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
     "--no-default-browser-check", "--remote-debugging-port=0",
@@ -67,6 +67,10 @@ export async function browserResult(chrome, page, profile) {
     }), method);
     await send("Page.enable");
     await send("Page.setLifecycleEventsEnabled", { enabled: true });
+    if (viewport)
+      await send("Emulation.setDeviceMetricsOverride", {
+        ...viewport, deviceScaleFactor: 1, mobile: false,
+      });
     const navigation = await send("Page.navigate", { url: pathToFileURL(page).href });
     if (navigation.errorText) throw Error(navigation.errorText);
     await until(() => loaded.has(navigation.loaderId), "the test page to load");

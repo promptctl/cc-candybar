@@ -95,7 +95,7 @@ async function start() {
     grainNames = new Map<symbol, string>();
   let pieceCount = 0,
     grainCount = 0,
-    lastMeasure = "No contact recorded yet.",
+    lastMeasure = "No plate contact recorded yet.",
     lastExchange = "",
     strongestContact = 0,
     seamAccepted = false;
@@ -251,6 +251,12 @@ async function start() {
     if (!piece) throw Error("Choose a live piece first.");
     return piece;
   }
+  function currentMark(): PieceMark {
+    const piece = currentPiece();
+    return selected?.id === piece.id
+      ? selected
+      : { id: piece.id, at: middle(piece) };
+  }
   function selectPiece(choice: PieceMark) {
     selected = choice;
     probe = undefined;
@@ -368,7 +374,7 @@ async function start() {
     grainNames = new Map();
     pieceCount = grainCount = 0;
     selected = { id: lab.root, at: strikeMark(lab.snapshot().bodies[0]!) };
-    lastMeasure = "No contact recorded yet.";
+    lastMeasure = "No plate contact recorded yet.";
     lastExchange = "";
     strongestContact = 0;
     seamAccepted = false;
@@ -722,10 +728,7 @@ async function start() {
   button("throw").onclick = () => command(() => strike());
   button("catch").onclick = () =>
     command(() =>
-      catchAt(
-        { id: currentPiece().id, at: middle(currentPiece()) },
-        select("joint").value as "pin" | "fasten",
-      ),
+      catchAt(currentMark(), select("joint").value as "pin" | "fasten"),
     );
   button("release").onclick = () =>
     command(() => {
@@ -740,8 +743,7 @@ async function start() {
     });
   button("join-start").onclick = () =>
     command(() => {
-      const p = currentPiece();
-      first = { id: p.id, at: middle(p) };
+      first = currentMark();
       announce(
         "First mark set",
         "assembly",
@@ -752,8 +754,7 @@ async function start() {
   button("join-finish").onclick = () =>
     command(() => {
       if (!first) throw Error("Mark the first piece before joining.");
-      const p = currentPiece();
-      joinAt({ id: p.id, at: middle(p) });
+      joinAt(currentMark());
     });
   button("stream").onclick = () =>
     command(() => {

@@ -60,9 +60,17 @@ test(
   const step = n => { for (let i = 0; i < n; i++) el("step").click(); };
   try {
     await until(() => !el("controls").disabled, "cold load");
+    check(innerWidth === 568 && innerHeight === 320, "landscape viewport");
+    el("reset").scrollIntoView({block:"center"});
+    const resetRect = el("reset").getBoundingClientRect();
+    check(document.elementFromPoint(resetRect.x + resetRect.width/2, resetRect.y + resetRect.height/2)?.closest("button") === el("reset"), "landscape reset remains reachable");
     if (el("play").textContent === "Pause") el("play").click();
     const canvas = el("bench");
     check(canvas.getContext("2d").getImageData(1, 1, 1, 1).data[3], "initial canvas");
+    change("place-x", "4"); change("place-y", "2"); el("place").click();
+    el("catch").click();
+    check(el("input").textContent.includes("2.60, 0.90"), "catch the selected material mark");
+    el("reset").click();
     el("throw").click(); step(8);
     check(el("measure").textContent.includes("2 pieces") && el("measure").textContent.includes("8 live"), "hard strike and seam spray");
     check(el("activity").textContent === "Pane separated", "persistent split evidence");
@@ -101,8 +109,6 @@ test(
     check(el("clock").textContent !== tick && canvas.style.visibility === "hidden", "detached simulation");
     el("view").click(); check(canvas.style.visibility !== "hidden", "reattach");
     canvas.dispatchEvent(new Event("contextlost")); canvas.dispatchEvent(new Event("contextrestored"));
-    document.querySelector("main").style.width = "360px";
-    await new Promise(r => setTimeout(r, 60));
     canvas.setPointerCapture = () => {};
     const pointer = (type, x, y) => {
       const r = canvas.getBoundingClientRect(), scale = Math.min(r.width / 9.2, r.height / 5.4);
@@ -126,7 +132,10 @@ test(
       const page = join(dir, "test.html");
       writeFileSync(page, html);
       assert.equal(
-        await browserResult(chrome, page, join(dir, "profile")),
+        await browserResult(chrome, page, join(dir, "profile"), {
+          width: 568,
+          height: 320,
+        }),
         "passed",
       );
     } finally {
