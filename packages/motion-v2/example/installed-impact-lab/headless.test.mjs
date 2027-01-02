@@ -1033,10 +1033,31 @@ test("one square metre on either side of a wall pays its fracture work once, onl
       ...model,
       material: { ...model.material, strength: { unit: "Pa", value: 6250 } },
     },
-    { ...pulse(1, 0.015), energy: { unit: "J", value: 16 } },
+    { ...pulse(1, 0.16), energy: { unit: "J", value: 16 } },
   );
   near(fast.dissipatedJoules, 0.2);
   near(fast.separation.motion[0].x ** 2, 15.8, 0.005);
+  // A spring must not gain enough energy to fail after many oscillations.
+  for (const [strength, opening, energy] of [
+    [6250, 0, 0.15],
+    [6000, 0.00025, 0.14],
+  ]) {
+    const below = propagateFracture(
+      pair,
+      {
+        ...model,
+        material: {
+          ...model.material,
+          strength: { unit: "Pa", value: strength },
+          ...(opening && { plasticOpening: { unit: "m", value: opening } }),
+        },
+      },
+      { ...pulse(1, 0.5), energy: { unit: "J", value: energy } },
+    );
+    assert.equal(below.dissipatedJoules, 0);
+    assert.equal(below.yielding.length, 0);
+    assert.equal(below.separation, undefined);
+  }
   const ductile = {
     ...model,
     material: {

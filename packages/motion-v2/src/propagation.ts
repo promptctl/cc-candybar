@@ -245,6 +245,12 @@ function transmit(l: ReturnType<typeof link>, time: number) {
   return intact && l.peak === limit;
 }
 
+function accelerate(p: Node, dt: number) {
+  p.vx += (dt * p.fx) / p.mass;
+  p.vy += (dt * p.fy) / p.mass;
+  p.spin += (dt * p.torque) / p.inertia;
+}
+
 function impulse(nodes: Node[]) {
   let x = 0,
     y = 0,
@@ -327,10 +333,13 @@ export function propagateFracture<S extends symbol>(
     readonly wall: DivisionSeam<S>;
     readonly seconds: number;
   }> = [];
+  // Increasing the step at each turning point systematically adds work
+  // to a vibrating sheet. Keep the tightest step reached during this pulse.
+  let step = elasticStep;
   let time = 0;
   while (time < seconds) {
-    // Endpoints move at most twice the fastest cell surface speed.
-    const dt = Math.min(elasticStep, gapStep / fastest(), seconds - time);
+    step = Math.min(step, gapStep / fastest());
+    const dt = Math.min(step, seconds - time);
     if (
       !(
         dt > 0 &&
@@ -340,7 +349,9 @@ export function propagateFracture<S extends symbol>(
     )
       throw RangeError("unrepresentable pulse interval");
     time += dt;
+    // Velocity Verlet. Half of each impulse acts on either side of the drift.
     for (const p of nodes) {
+      accelerate(p, dt / 2);
       p.dx += dt * p.vx;
       p.dy += dt * p.vy;
       p.angle += dt * p.spin;
@@ -351,11 +362,7 @@ export function propagateFracture<S extends symbol>(
     for (const l of links)
       if (transmit(l, time))
         cracks.push(Object.freeze({ wall: l.wall, seconds: time }));
-    for (const p of nodes) {
-      p.vx += (dt * p.fx) / p.mass;
-      p.vy += (dt * p.fy) / p.mass;
-      p.spin += (dt * p.torque) / p.inertia;
-    }
+    for (const p of nodes) accelerate(p, dt / 2);
   }
   const dissipatedJoules = links.reduce(
     (sum, l) =>
