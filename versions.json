@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "507026310b2bbdbacefd1f1c9f7f979922c8cb6b",
-      "timestamp": "2027-01-02T13:06:30.900Z",
-      "commits": [
-        {
-          "sha": "507026310b2bbdbacefd1f1c9f7f979922c8cb6b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T13:02:24Z",
-          "message": "chore(release): set `package.json` to 1.467.0\n\n## [1.467.0](https://github.com/promptctl/cc-candybar/compare/v1.466.0...v1.467.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** measure moving springs and resolve paired point forces ([#1485](https://github.com/promptctl/cc-candybar/issues/1485)) ([2931a3f](https://github.com/promptctl/cc-candybar/commit/2931a3f5bf8fe8c4c0241938715007c5e52a1ab2))\n* **motion-v2:** preserve face corner textures through remeshing ([#1484](https://github.com/promptctl/cc-candybar/issues/1484)) ([1f105f5](https://github.com/promptctl/cc-candybar/commit/1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
-      "sha": "0fe7f2f35df61c1bdb927d3df05dd9851665f8c2",
-      "timestamp": "2027-01-02T12:54:57.429Z",
+      "sha": "fde12072787bd30c6a8c0464740b90a85d8ec83b",
+      "timestamp": "2027-01-02T13:08:43.719Z",
       "commits": [
         {
-          "sha": "0fe7f2f35df61c1bdb927d3df05dd9851665f8c2",
+          "sha": "fde12072787bd30c6a8c0464740b90a85d8ec83b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T12:50:13Z",
-          "message": "Merge 1027b1ba367e9037071e2a1dcc7961f7f5c3d2e9 into 1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0\n"
+          "timestamp": "2027-01-02T06:03:19-07:00",
+          "message": "Merge 6870fd0d085feebafc3d975b04ccd47a5d4b8689 into 507026310b2bbdbacefd1f1c9f7f979922c8cb6b\n"
+        },
+        {
+          "sha": "6870fd0d085feebafc3d975b04ccd47a5d4b8689",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:03:07-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/public-demo-guidance\n"
+        },
+        {
+          "sha": "31305ad7d15e7214ab84a7ce9f0eab72a592318e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:55:39-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/public-demo-guidance\n"
         },
         {
           "sha": "1027b1ba367e9037071e2a1dcc7961f7f5c3d2e9",
@@ -231,6 +230,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "507026310b2bbdbacefd1f1c9f7f979922c8cb6b",
+      "timestamp": "2027-01-02T13:06:30.900Z",
+      "commits": [
+        {
+          "sha": "507026310b2bbdbacefd1f1c9f7f979922c8cb6b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T13:02:24Z",
+          "message": "chore(release): set `package.json` to 1.467.0\n\n## [1.467.0](https://github.com/promptctl/cc-candybar/compare/v1.466.0...v1.467.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** measure moving springs and resolve paired point forces ([#1485](https://github.com/promptctl/cc-candybar/issues/1485)) ([2931a3f](https://github.com/promptctl/cc-candybar/commit/2931a3f5bf8fe8c4c0241938715007c5e52a1ab2))\n* **motion-v2:** preserve face corner textures through remeshing ([#1484](https://github.com/promptctl/cc-candybar/issues/1484)) ([1f105f5](https://github.com/promptctl/cc-candybar/commit/1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0))\n"
         }
       ]
     },
