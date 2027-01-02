@@ -64,6 +64,10 @@ test(
     el("reset").scrollIntoView({block:"center"});
     const resetRect = el("reset").getBoundingClientRect();
     check(document.elementFromPoint(resetRect.x + resetRect.width/2, resetRect.y + resetRect.height/2)?.closest("button") === el("reset"), "landscape reset remains reachable");
+    const strikeTool = document.querySelector('[data-tool="strike"]');
+    strikeTool.scrollIntoView({block:"center"});
+    const toolRect = strikeTool.getBoundingClientRect();
+    check(document.elementFromPoint(toolRect.x + toolRect.width/2, toolRect.y + toolRect.height/2)?.closest("button") === strikeTool, "landscape tools remain reachable");
     if (el("play").textContent === "Pause") el("play").click();
     const canvas = el("bench");
     check(canvas.getContext("2d").getImageData(1, 1, 1, 1).data[3], "initial canvas");
