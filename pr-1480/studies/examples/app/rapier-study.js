@@ -1,0 +1,1 @@
+import{a as b}from"./chunk-ZQKHX63E.js";import{b as a}from"./chunk-VIIZTVR4.js";import"./chunk-36BLIC4A.js";import"./chunk-7LABGQUB.js";import"./chunk-3XMZAF5E.js";import"./chunk-WOT6VMZA.js";export{a as impacts,b as study};
