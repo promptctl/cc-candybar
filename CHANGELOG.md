@@ -1,3 +1,9 @@
+## [1.468.0](https://github.com/promptctl/cc-candybar/compare/v1.467.0...v1.468.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** transmit measured loads through surviving elastic paths ([#1486](https://github.com/promptctl/cc-candybar/issues/1486)) ([e802f9c](https://github.com/promptctl/cc-candybar/commit/e802f9cf99b0b46796608c4b117e18027ba6ed5c))
+
 ## [1.467.0](https://github.com/promptctl/cc-candybar/compare/v1.466.0...v1.467.0) (2027-01-02)
 
 ### Features
