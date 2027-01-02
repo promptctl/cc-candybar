@@ -1,4 +1,3 @@
-import { compareStructural } from "mobx";
 import {
   elements,
   elevation,
@@ -36,7 +35,7 @@ import { menuStyle, type ShatterStyle } from "./shatter-style.js";
 import { hashUtf16 } from "../utils/seed.js";
 import { shatterDisplay } from "./shatter.js";
 import type { PanelArtwork } from "./shatter-art.js";
-import { labels, hitRun, colors, ranges } from "./labels.js";
+import { labels, measureHitRun, wholeLabel, colors, ranges } from "./labels.js";
 import { readingLamp } from "./reading-light.js";
 import { styleOf } from "./rows.js";
 import type { DescribeControl } from "./renderer-link.js";
@@ -150,12 +149,14 @@ export function controls(
     rate = speed;
   }
   let suspended = false;
+  let disposed = false;
   // [LAW:single-enforcer] Even the layout's own resize and font observers
   // must wait while the native display cannot consume their raster work.
   const layout = elements<string>(
     live,
     { ...clock, performance: { now } },
     () => !suspended,
+    observeFit,
   );
   const world = motion(layout, gpu, () => {});
   const bottom = signal(0);
@@ -167,6 +168,7 @@ export function controls(
     labels: Array<{
       button: HTMLButtonElement;
       runs: readonly PanelRun[];
+      measure(): void;
       target(u: number): Control;
     }>;
     lettering?: Ink;
@@ -298,8 +300,10 @@ export function controls(
   function publish() {
     if (suspended) return;
     const state = world.presentation.get();
-    if (state.state === "failed" || state.state === "stale")
+    if (state.state === "failed" || state.state === "stale") {
+      cancelFit();
       failed(state.error);
+    }
     if (state.state === "current") {
       if (waiting && transitionView) {
         if (transitionView.holding || !transitionView.present(artwork))
@@ -312,6 +316,108 @@ export function controls(
   const stop = world.presentation.subscribe(publish);
   const blinking = new Map<HTMLButtonElement, number>();
   let blinkTimer: number | undefined;
+  interface FitTurn {
+    observations: Set<() => void>;
+    resize?: { prepare?: () => void; receipt?: PromiseWithResolvers<void> };
+    redraw?: () => boolean;
+    replacement?: { draw(): boolean; discard(): void };
+    stop?: Stop;
+  }
+  let fitTurn: FitTurn | undefined;
+  let applyingFit = false;
+  function withdrawFit() {
+    const turn = fitTurn;
+    fitTurn = undefined;
+    turn?.stop?.();
+    turn?.replacement?.discard();
+    return turn;
+  }
+  function cancelFit() {
+    withdrawFit()?.resize?.receipt?.resolve();
+  }
+  function prepareFit(turn: FitTurn) {
+    turn.resize?.prepare?.();
+    for (const refresh of turn.observations) refresh();
+  }
+  // A synchronous handoff can replace the world's selection and discard
+  // its queued input. Keep the geometry and release the superseded view
+  // before admitting that fit.
+  function takeFit() {
+    const turn = withdrawFit();
+    if (!turn) return;
+    applyingFit = true;
+    try {
+      prepareFit(turn);
+    } finally {
+      turn.resize?.receipt?.resolve();
+      applyingFit = false;
+    }
+  }
+  function nextFit() {
+    if (
+      applyingFit ||
+      suspended ||
+      disposed ||
+      !nodes.size ||
+      (transitionView && currentEffect?.layout === "startup") ||
+      world.presentation.get().state !== "current"
+    )
+      return;
+    if (fitTurn) return fitTurn;
+    const turn: FitTurn = { observations: new Set() };
+    fitTurn = turn;
+    // A rejected request can synchronously publish a device fault and
+    // withdraw this turn before beforeFrame returns its stop function.
+    const stop = world.beforeFrame(() => {
+      fitTurn = undefined;
+      applyingFit = true;
+      const replacement = turn.replacement;
+      let drawing = false;
+      try {
+        prepareFit(turn);
+        // A replacement may be obsolete by the time its turn arrives.
+        // The pending geometry still belongs to the retained view.
+        drawing = true;
+        if (
+          !replacement?.draw() &&
+          !turn.redraw?.() &&
+          (turn.resize || turn.observations.size)
+        )
+          commit();
+      } finally {
+        if (!drawing) replacement?.discard();
+        turn.resize?.receipt?.resolve();
+        applyingFit = false;
+      }
+    }, "if-needed");
+    if (fitTurn !== turn) {
+      stop();
+      return;
+    }
+    turn.stop = stop;
+    return turn;
+  }
+  function refit(): void;
+  function refit(prepare: () => void): Promise<void> | undefined;
+  function refit(prepare?: () => void) {
+    const turn = nextFit();
+    if (turn) {
+      const resize = (turn.resize ??= {});
+      if (!prepare) return;
+      resize.prepare = prepare;
+      resize.receipt ??= Promise.withResolvers<void>();
+      return resize.receipt.promise;
+    }
+    if (disposed) return;
+    prepare?.();
+    if (nodes.size) commit();
+    return undefined;
+  }
+  function observeFit(refresh: () => void) {
+    const turn = nextFit();
+    if (turn) turn.observations.add(refresh);
+    else refresh();
+  }
   function blink() {
     win.clearTimeout(blinkTimer);
     if (suspended || !blinking.size) return;
@@ -322,12 +428,17 @@ export function controls(
       delay = Math.min(delay, period - (elapsed % period));
     }
     blinkTimer = win.setTimeout(() => {
-      blink();
-      commit();
+      const turn = nextFit();
+      if (turn) turn.observations.add(blink);
+      else {
+        blink();
+        commit();
+      }
     }, delay);
   }
   function commit() {
-    if (suspended) return;
+    if (suspended || disposed) return;
+    takeFit();
     if (currentEffect?.layout && transitionView && !transitionView.holding) {
       if (transitionView.present(artwork)) {
         waiting = false;
@@ -356,9 +467,11 @@ export function controls(
     const ink = new Map<string, Ink>();
     for (const [key, segment] of nodes) {
       if (segment.lettering) ink.set(key, segment.lettering);
-      for (const { button, runs } of segment.labels)
+      for (const { button, runs, measure } of segment.labels) {
+        measure();
         if (runs.length > 1 && !button.classList.contains("blank"))
           paint.set(button, ranges(runs, defaults));
+      }
     }
     layout.commit(String(selection), ink, paint);
   }
@@ -401,9 +514,11 @@ export function controls(
       playbackMode: "prepare" | "play" = "play",
       describe?: DescribeControl,
     ) {
+      takeFit();
       const segments = new Map<string, Segment>();
       blinking.clear();
       const start = effect !== currentEffect;
+      const previousSelection = selection;
       // A kick belongs to one fit. Keep it through sampled ink, then
       // re-seat the controls on the next fit. Releasing a drive alone
       // would send the moving material into free fall.
@@ -524,11 +639,18 @@ export function controls(
           const slot = row.children.item(x);
           if (button !== slot) row.insertBefore(button, slot);
           const action = owner?.action;
+          let hitRun: ReturnType<typeof measureHitRun> = wholeLabel(
+            button,
+            index,
+          );
           segment.labels.push({
             button,
             runs: label.runs,
+            measure: () => {
+              hitRun = measureHitRun(button, label, base);
+            },
             target: (u) => {
-              const { run, box } = hitRun(button, u, label, base);
+              const { run, box } = hitRun(u);
               const target = base[run];
               const info = describe?.({ row: y, run });
               return {
@@ -674,6 +796,10 @@ export function controls(
       )
         exclusions.set(excluded);
       blink();
+      if (previousSelection !== selection) {
+        flowFrame?.();
+        flowFrame = undefined;
+      }
       if (rows.length) {
         if (pushes.length && !transitionView && !end) {
           const pulses = events<Impulse>();
@@ -698,28 +824,35 @@ export function controls(
       } else layout.commit(null);
     },
     sample: world.beforeFrame,
-    beforeRefit(draw: () => void, rows: readonly PanelRow[] | undefined) {
-      if (!nodes.size || world.presentation.get().state !== "current") return;
-      // Re-seating a recoiling control changes its physical fit even when
-      // the label is identical. A pure hover over resting rows needs no paint.
-      if (!recoil && compareStructural(artwork.rows, rows)) return;
-      return world.beforeFrame(draw);
+    beforeRefit(draw: () => boolean, discard: () => void) {
+      const turn = nextFit();
+      if (!turn) return;
+      const replacement = { draw, discard };
+      turn.replacement = replacement;
+      return () => {
+        if (turn.replacement === replacement) turn.replacement = undefined;
+      };
+    },
+    deferShow(draw: () => boolean) {
+      const turn = nextFit();
+      if (!turn) return false;
+      turn.redraw = draw;
+      return true;
     },
     suspend() {
       suspended = true;
+      cancelFit();
       win.clearTimeout(blinkTimer);
       const resume = world.suspend();
       // The current transition can leave its last image in place. The
       // next accepted fit replaces it when the panel can draw again.
-      transitionView?.finish();
+      transitionView?.suspend();
       return () => {
         suspended = false;
         resume();
       };
     },
-    refit() {
-      if (nodes.size) commit();
-    },
+    refit,
     // A keyboard action belongs to its focused binding. Looking up a point
     // on the canvas could select a different label moving across that box.
     control(button: Element) {
@@ -749,6 +882,8 @@ export function controls(
       return !recoilPending && p.state === "current" && p.activity === "idle";
     },
     dispose() {
+      disposed = true;
+      cancelFit();
       cancelShatter();
       shatterView?.dispose();
       stop();

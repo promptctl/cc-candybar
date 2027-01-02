@@ -6,6 +6,7 @@ import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import { Refusal, type provision } from "./provision.js";
 import {
+  inputRoute,
   receivingOwner,
   type registry,
   type Lifetime,
@@ -17,6 +18,7 @@ import { additions } from "./additions.js";
 import {
   admitStamped,
   useReading,
+  useReceiver,
   useTime,
   type Edit,
   type EvolutionEdit,
@@ -91,6 +93,28 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         }
         (inputChecks ??= []).push(check);
         return check;
+      },
+      [useReceiver](target, receiver) {
+        guard();
+        const owner = receivingOwner(receiver);
+        const route = inputRoute(receiver);
+        function paired() {
+          const step = graph.installed.steps.get(owner);
+          return (
+            !!members.get(owner) &&
+            !retiring.has(owner) &&
+            (!route ||
+              route.kind !== "external" ||
+              !route.output ||
+              route.output === target) &&
+            !!step &&
+            "receiving" in step.rule &&
+            !!step.rule.receiving &&
+            step.outputs.some((output) => output.reading === target)
+          );
+        }
+        if (!paired()) throw new Refusal(receiver, Error("receiver retired"));
+        return draft[useReading](target, paired);
       },
       [useTime]() {
         guard();
@@ -305,7 +329,11 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     }
   }
   let topology:
-    | { current: () => boolean; publish: (prior?: Resumed<W>) => void }
+    | {
+        current: () => boolean;
+        wakes: Array<Due<W>>;
+        publish: (prior?: Resumed<W>) => void;
+      }
     | undefined;
   function checkMembership() {
     checkInputs();
@@ -405,13 +433,16 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       }
       const invalid = added?.check(required, reading);
       if (invalid) return invalid;
+      const work = topology?.wakes.length ? [...due, ...topology.wakes] : due;
       invalidate = graph.invalidate(
-        due,
+        work,
         prepared,
         members,
         retiring,
         round ? undefined : changes.covers,
         round?.evidence && round.responds,
+        interval?.end.value ?? timing?.tick().value,
+        resources.checkActive,
       );
       // A final instant can still accept commands and resting results.
       // Only a surviving request for another interval needs a successor.
@@ -422,7 +453,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         const target =
           added?.calculations[0]?.owner ??
           added?.incoming[0]?.to ??
-          due.find(({ step }) => !retiring.has(step.owner))?.step.owner;
+          work.find(({ step }) => !retiring.has(step.owner))?.step.owner;
         if (target)
           return { cause: "unrepresentable interval", target } as const;
       }

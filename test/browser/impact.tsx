@@ -33,6 +33,7 @@ export async function probe(guide: Guide) {
     });
     let previous: ImageData["data"] | undefined;
     let changes = 0;
+    const sampled: { blue: number; width: number; height: number }[] = [];
     await until(what + " to reveal the bar", () => {
       stage.reported();
       const canvas = shatterOf(host);
@@ -40,9 +41,29 @@ export async function probe(guide: Guide) {
       const box = canvas.getBoundingClientRect();
       if (!box.width || !box.height || box.top < 0 || box.bottom > panelOf(host).documentElement.clientHeight)
         throw Error(what + " escaped the reserved rows");
-      const { blue, data } = picture(canvas);
-      if (retained && blue < retained / 2)
-        throw Error(what + " broke up the unchanged project label");
+      const { blue, data, width, height } = picture(canvas);
+      if (retained && blue < retained / 2) {
+        let opaque = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i]) opaque++;
+        }
+        const gl = canvas.getContext("webgl2");
+        const live = surfaceOf(host).getBoundingClientRect();
+        throw Error(what + " broke up the unchanged project label " + JSON.stringify({
+          retained,
+          blue,
+          opaque,
+          width,
+          height,
+          box: [box.x, box.y, box.width, box.height],
+          live: [live.x, live.y, live.width, live.height],
+          preserved: gl?.getContextAttributes()?.preserveDrawingBuffer,
+          contextLost: gl?.isContextLost(),
+          sampled,
+        }));
+      }
+      sampled.push({ blue, width, height });
+      if (sampled.length > 3) sampled.shift();
       if (previous && data.some((value, i) => value !== previous![i])) changes++;
       previous = data;
       return false;

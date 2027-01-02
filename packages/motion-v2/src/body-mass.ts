@@ -22,6 +22,12 @@ interface MassMotion<I extends symbol> extends RigidMotion {
   readonly mass: MassReading<I> | undefined;
 }
 
+// Point velocity needs the centre, even when mass and inertia are unavailable.
+export interface CentredMotion<I extends symbol = symbol> extends RigidMotion {
+  readonly id: I;
+  readonly mass?: Pick<MassReading<I>, "centre"> | undefined;
+}
+
 type BodyPoint<I extends symbol> = Point<"world" | LocalFrame<I>>;
 
 // [LAW:single-enforcer] Both point velocities and point loads use the
@@ -32,7 +38,7 @@ export function bodyArm(
     readonly angle: number;
     readonly x: number;
     readonly y: number;
-    readonly mass?: MassReading;
+    readonly mass?: Pick<MassReading, "centre"> | undefined;
   },
   at: BodyPoint<symbol>,
 ) {
@@ -42,7 +48,7 @@ export function bodyArm(
   return { x: arm.x - centre.x, y: arm.y - centre.y };
 }
 
-export function bodyPointVelocity<const M extends MassMotion<symbol>>(
+export function bodyPointVelocity<const M extends CentredMotion<symbol>>(
   motion: M,
   at: BodyPoint<NoInfer<M["id"]>>,
 ): Velocity {

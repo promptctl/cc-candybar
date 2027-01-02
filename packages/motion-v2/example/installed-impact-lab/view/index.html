@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Impact Lab · CandyMotion</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./app/study.css" />
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Studies navigation">
+        <a href="../../studies.html"
+          ><span class="brand" aria-hidden="true">▰</span> CandyMotion /
+          Studies</a
+        >
+        <a
+          href="https://github.com/promptctl/cc-candybar/tree/main/packages/motion-v2/example/installed-impact-lab"
+          >View source ↗</a
+        >
+      </nav>
+      <header>
+        <div>
+          <p class="eyebrow">Materials workshop · 01</p>
+          <h1>Impact Lab</h1>
+        </div>
+        <p>
+          Break a pane, catch a fragment and send the grains through competing
+          winds.
+        </p>
+      </header>
+      <div class="workspace">
+        <section class="bench" aria-label="Live workbench">
+          <div class="stage">
+            <div class="bench-bar">
+              <span><i></i> Live workbench</span><span id="clock">Tick 0</span>
+            </div>
+            <canvas
+              id="bench"
+              tabindex="0"
+              aria-label="Interactive workbench. Use the tools and piece controls below or in the control panel."
+            ></canvas>
+            <div id="loading" role="status">Loading the physics workbench…</div>
+            <section class="evidence" aria-label="Accepted evidence">
+              <div>
+                <p class="eyebrow">Accepted evidence</p>
+                <h2 id="activity">Ready to strike</h2>
+                <p id="message" role="status">
+                  Throw the striker at the selected pane, or tap a point with
+                  the Strike tool.
+                </p>
+              </div>
+              <div>
+                <p class="eyebrow">Public operation</p>
+                <code id="call">breakOnImpact · assembly</code>
+                <p id="input">Speed 10 m/s · threshold 1 N·s</p>
+              </div>
+              <div>
+                <p class="eyebrow">Live measurements</p>
+                <p id="measure">1 piece · 0 grains</p>
+                <p id="motion"></p>
+                <p id="exchange" hidden></p>
+                <p id="wind">Wind: no sample yet</p>
+              </div>
+            </section>
+          </div>
+          <div class="tool-area">
+            <p class="eyebrow">Canvas tools</p>
+            <div class="tools" role="group" aria-label="Canvas tool">
+              <button data-tool="inspect" aria-pressed="true">Inspect</button>
+              <button data-tool="strike" aria-pressed="false">Strike</button>
+              <button data-tool="pin" aria-pressed="false">Pin</button>
+              <button data-tool="fasten" aria-pressed="false">Fasten</button>
+              <button data-tool="join" aria-pressed="false">Join pieces</button>
+              <button data-tool="draw" aria-pressed="false">Draw pane</button>
+              <button data-tool="punch" aria-pressed="false">Punch</button>
+              <button data-tool="nozzle" aria-pressed="false">
+                Move nozzle
+              </button>
+              <button data-tool="fanA" aria-pressed="false">Move fan A</button>
+              <button data-tool="fanB" aria-pressed="false">Move fan B</button>
+            </div>
+            <p id="hint">Tap material to inspect its rim and first exit.</p>
+          </div>
+        </section>
+        <fieldset id="controls" disabled>
+          <legend>Workbench controls</legend>
+          <div class="transport">
+            <button id="play" type="button">Pause</button
+            ><button id="step" type="button">Step</button
+            ><button id="reset" type="button">Reset</button>
+          </div>
+          <label for="rate">Playback <output for="rate"></output></label>
+          <input id="rate" type="range" min="0" max="100" value="100" />
+          <small>Range includes 0.045× slow motion.</small>
+          <hr />
+          <h2>Material &amp; strike</h2>
+          <label for="piece">Live piece</label
+          ><select id="piece"></select>
+          <label for="speed">Striker speed <output for="speed"></output></label>
+          <input
+            id="speed"
+            type="range"
+            min="0.2"
+            max="12"
+            step="0.1"
+            value="10"
+          />
+          <label for="rating"
+            >Break threshold <output for="rating"></output
+          ></label>
+          <input
+            id="rating"
+            type="range"
+            min="0"
+            max="12"
+            step="0.1"
+            value="1"
+          />
+          <label for="direction">Fracture direction</label>
+          <select id="direction">
+            <option value="vertical">Vertical</option>
+            <option value="diagonal">Diagonal</option>
+            <option value="horizontal">Horizontal</option>
+          </select>
+          <label class="check"
+            ><input id="seam" type="checkbox" checked /> Include seam spray on
+            throw</label
+          >
+          <button id="throw" class="primary" type="button">
+            Throw striker
+          </button>
+          <div class="row">
+            <button id="solid" type="button">Solid pane</button
+            ><button id="punched" type="button">Punched pane</button>
+          </div>
+          <label for="joint">Join type</label
+          ><select id="joint">
+            <option value="pin">Hinge / pin</option>
+            <option value="fasten">Fasten</option>
+          </select>
+          <div class="row">
+            <button id="catch" type="button">Catch selected</button
+            ><button id="release" type="button">Release all</button>
+          </div>
+          <div class="row">
+            <button id="join-start" type="button">Mark first</button
+            ><button id="join-finish" type="button">Join selected</button>
+          </div>
+          <hr />
+          <h2>Grain flight</h2>
+          <label for="stream-rate"
+            >Stream request <output for="stream-rate"></output
+          ></label>
+          <input
+            id="stream-rate"
+            type="range"
+            min="5"
+            max="60"
+            step="1"
+            value="25"
+          />
+          <div class="row">
+            <button id="stream" type="button">Start stream</button
+            ><button id="burst" type="button">Burst 12</button>
+          </div>
+          <label for="grain">Inspect grain</label
+          ><select id="grain">
+            <option>No grains</option>
+          </select>
+          <label class="check"
+            ><input id="collisions" type="checkbox" checked /> Particle
+            collisions</label
+          >
+          <label class="check"
+            ><input id="cohesion" type="checkbox" checked /> Neighbor
+            forces</label
+          >
+          <label for="bounce"
+            >Collision bounce <output for="bounce"></output
+          ></label>
+          <input
+            id="bounce"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value="0.65"
+          />
+          <label for="pull">Attraction <output for="pull"></output></label>
+          <input id="pull" type="range" min="0" max="8" step="0.1" value="2" />
+          <label for="push">Repulsion <output for="push"></output></label>
+          <input id="push" type="range" min="0" max="8" step="0.1" value="4" />
+          <label for="damping">Damping <output for="damping"></output></label>
+          <input
+            id="damping"
+            type="range"
+            min="0"
+            max="2"
+            step="0.1"
+            value="0.4"
+          />
+          <hr />
+          <h2>Wind sources</h2>
+          <div class="fan-controls">
+            <label class="check"
+              ><input id="enable-a" type="checkbox" /> Fan A</label
+            ><label for="aim-a">Fan A aim <output for="aim-a"></output></label
+            ><input id="aim-a" type="range" min="-180" max="180" value="0" />
+          </div>
+          <div class="fan-controls">
+            <label class="check"
+              ><input id="enable-b" type="checkbox" /> Fan B</label
+            ><label for="aim-b">Fan B aim <output for="aim-b"></output></label
+            ><input id="aim-b" type="range" min="-180" max="180" value="180" />
+          </div>
+          <small
+            >Move either fan with its canvas tool. Opposing fans can cancel
+            while a moving grain still feels drag.</small
+          >
+          <hr />
+          <button id="retry" type="button" hidden>Retry owed time</button>
+          <label class="check"
+            ><input id="view" type="checkbox" checked /> Attach canvas
+            view</label
+          >
+          <details>
+            <summary>Place with keyboard</summary>
+            <div class="row">
+              <label
+                >World x
+                <input
+                  id="place-x"
+                  type="number"
+                  min="0"
+                  max="8.5"
+                  step="0.1"
+                  value="4" /></label
+              ><label
+                >World y
+                <input
+                  id="place-y"
+                  type="number"
+                  min="0"
+                  max="4.4"
+                  step="0.1"
+                  value="1"
+              /></label>
+            </div>
+            <button id="place" type="button">Place selected tool</button>
+            <label for="outline"
+              >Outline points (x,y in metres; one per line)</label
+            >
+            <textarea id="outline" rows="4">
+1,1&#10;5,1&#10;5,3&#10;1,3</textarea
+            >
+            <button id="draw-submit" type="button">
+              Make pane from points
+            </button>
+          </details>
+        </fieldset>
+      </div>
+      <details>
+        <summary>How to use the workbench</summary>
+        <p>
+          Choose a tool, then tap or drag on the canvas. Draw a closed outline
+          with a drag; punch by dragging a rectangle inside the selected pane.
+          Join pieces by tapping a mark on each of two pieces. Pin and Fasten
+          catch a moving piece at a fixed bracket. For keyboard use, select a
+          live piece and use the buttons and sliders. Focus the canvas and use
+          Space to pause, → to step, or S to throw.
+        </p>
+        <p>
+          First exit requires an interior point. A tangent or a boundary start
+          has no interior exit query. Wind reports the combined velocity and the
+          drag on the selected grain. The nozzle requests a rate; occupied sites
+          can reject births. Changing a fixed nozzle position starts a new
+          stream on release.
+        </p>
+      </details>
+    </main>
+    <script type="module" src="./app/live-display.js"></script>
+  </body>
+</html>

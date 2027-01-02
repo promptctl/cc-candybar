@@ -520,7 +520,22 @@ export function stage(canvas: HTMLCanvasElement) {
     previous.write(surface, states, time);
     return previous;
   }
+  let fitted: { viewport: Viewport; ratio: number } | undefined;
+  function fit(viewport: Viewport) {
+    const ratio = Math.min(2, doc.defaultView!.devicePixelRatio);
+    if (fitted?.viewport === viewport && fitted.ratio === ratio) return;
+    const { width, height, scale, top, left, background } = viewport;
+    globals.view.value.set(left, top, width / scale, height / scale);
+    globals.background.value.setStyle(background);
+    const w = Math.round(width * ratio),
+      h = Math.round(height * ratio);
+    if (canvas.width !== w || canvas.height !== h) gpu.setSize(w, h, false);
+    gpu.getDrawingBufferSize(globals.resolution.value);
+    target.setSize(Math.round(width), Math.round(height));
+    fitted = { viewport, ratio };
+  }
   function clear() {
+    fitted = undefined;
     old?.dispose();
     live?.dispose();
     old = live = undefined;
@@ -563,19 +578,6 @@ export function stage(canvas: HTMLCanvasElement) {
       // and must release its backing allocations when this panel is gone.
       gpu.forceContextLoss();
     },
-    resize({ width, height, scale, top, left, background }: Viewport) {
-      globals.view.value.set(left, top, width / scale, height / scale);
-      globals.background.value.setStyle(background);
-      const ratio = Math.min(
-        2,
-        canvas.ownerDocument.defaultView!.devicePixelRatio,
-      );
-      const w = Math.round(width * ratio),
-        h = Math.round(height * ratio);
-      if (canvas.width !== w || canvas.height !== h) gpu.setSize(w, h, false);
-      gpu.getDrawingBufferSize(globals.resolution.value);
-      target.setSize(Math.round(width), Math.round(height));
-    },
     clearRow(row: number, fraction: number) {
       const edge = (n: number) =>
         Math.round(canvas.height * (1 - n * fraction));
@@ -585,7 +587,15 @@ export function stage(canvas: HTMLCanvasElement) {
       gpu.clear();
       gpu.setScissorTest(false);
     },
-    paint(frame: PaintedFrame, before: Surface | undefined, after: Surface) {
+    paint(
+      viewport: Viewport,
+      frame: PaintedFrame,
+      before: Surface | undefined,
+      after: Surface,
+    ) {
+      // Resizing discards the WebGL backing. Only do it in the task that
+      // fills the replacement, while the previous raster remains visible.
+      fit(viewport);
       const view = globals.view.value;
       globals.floorY.value =
         view.w >= 330

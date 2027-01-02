@@ -771,20 +771,62 @@ Zero returns `undefined` and adds no work. Counts must be nonnegative whole
 safe integers. The default launches form a 60° fan about world +Y at 2 m/s;
 the new flight uses acceleration (0, −10) m/s². A single grain travels along
 +Y. Give `emit` a world `Velocity` to launch all grains with that velocity.
-The pending handle ends when the burst is accepted. Each accepted spark lives
-until explicit retirement or world teardown. Read its grain ID from
+For an adjustable fan, call `spray(at, count, pattern)` with a `Spray<"world">`
+with `aim: "world"`,
+`speed` in m/s, a `direction` bearing and `halfAngle` in radians from 0 to π.
+The first and last requested grains lie at the two limits; a single grain
+points along the bearing. A zero half angle gives parallel travel. Instead of
+`direction` and `halfAngle`, supply `directions`, a nonempty sequence of
+bearings that repeats in requested order. Bearings are normalized and copied
+when the request is installed. `sprayStream(at, rate, pattern)` uses the same rule
+for each birth batch, including after a rate change. See
+`example/shaped-spray.ts` for an allocated and retried fan and a changing stream.
+For a moving body, call `mountedEmitter(w, sparks.grains, assemblyState, bodyId)`
+from the Rapier entry. Its `spray(mark, count, pattern)` and
+`sprayStream(mark, rate, pattern)` take a point in that body's local frame.
+At each birth the solved pose places the mark, and the grain inherits the
+velocity of that point, including rotation about the current mass centre.
+An `aim: "local"` pattern turns with the body; `aim: "world"` keeps its world
+direction. A removed or replaced body cancels future launches. Existing grains
+continue in their flight. See `example/rapier-mounted-spray.ts` for rotation,
+translation, a moving mass centre, cancellation and retry.
+The pending handle ends when the burst is accepted. A decorative spark expires
+after 1000 simulation ms, measured from its birth at the accepted interval end.
+Expiry rounds up to the first grid end at or after that duration. Read its grain ID from
 `sparks.grains.state` and retire it with
 `w.set(sparks.grains.state, { kind: "retire", id })`. Default gravity keeps the
-flight awake while sparks remain live.
+flight awake while sparks move. A stationary spark keeps only its expiry wake.
 
 To share a flight, pass the result of `w.edit(d => flight(d, scope, law))` or
 `acceleratedFlight` to `emitter(w, installation)`. The first two results
 identify the state and its launch receiver. The emitter verifies they belong
 to the same live flight and retains that pair. The flight keeps its own law.
+Pass `{ lifetime: { unit: "simulation ms", value: 250 } }` as the third
+argument to choose another duration, or `{ lifetime: "manual" }` to keep
+sparks until explicit retirement. Fixed and mounted launches from the same
+`sparks.grains` binding share that lifetime. Direct numbered launches remain
+manual; stock retirement belongs to the stock owner. See
+`example/grain-age.ts` for deadlines, refusal, reuse and sleeping work.
 It reserves numbered arrivals before allocating burst
 numbers in request order. New grains start at the end of the accepting
 interval, and a refused interval allocates no lasting identities. See
 `example/grain-burst.ts` for cancellation, retry and the measured flight.
+
+To bound a producer, bind it with `{ lifetime: "manual", limit: 3 }` (or a
+simulation duration). Its `setLimit(2)` changes future admissions without
+retiring survivors. `read()` returns the accepted `live` count and cumulative
+`served` and `unserved` counts as big integers. Fixed and mounted requests and
+streams from that binding share the limit; another binding has its own budget.
+Expiry happens before admission at the same boundary. Missed requests are
+reported once and never replayed. A refused interval changes neither lives nor
+counts. See `example/grain-budget.ts` and `example/rapier-mounted-spray.ts`.
+
+For a breaking plate, call `sprayOnBreak(world, sparks.grains, parts, id)` from
+the Rapier entry before the break. The next accepted interval births a default
+spray along the fresh seams, carrying the solved plate's point velocity. Pass a
+count and a world spray to choose the launch distribution. A refused birth
+retries the captured location; a subscription made after the break does not
+replay it. See `example/rapier-fracture-spray.ts`.
 
 Use `const stream = sparks.stream(at, { unit: "1/s", value: 25 })` for a
 steady source. Check the outcome and call `stream.result.setRate(...)` after
@@ -882,6 +924,102 @@ in the same interval. Only the next pulse includes it. See
 block copies as the resting population doubles. A single owner that
 solves all members can instead report the resulting exchanges directly,
 as in `example/grain-solved.ts`.
+
+## Interact with neighboring grains
+
+Use `interactingFlight(d, scope, law, { mass, interaction })` to apply a
+pair rule within one population. `mass` is a positive kg quantity or a
+function that measures each captured launch once. The four results are the
+state, launch input, acceleration input and paired impulse endpoint.
+`separation({unit: "m", value: 0.75}, {unit: "N s", value: 0.6})`
+supplies a radial rule. Coincident grains have no radial direction, and the
+range excludes its boundary.
+
+For independently owned populations, omit the local rule and call
+`interact(d, firstFlight, secondFlight, rule)` in an edit. Each argument is
+the complete tuple returned by `interactingFlight` or a massive
+`acceleratedFlight`. A custom `GrainInteraction` receives two immutable
+samples and the fixed simulation step; it returns the world impulse on the
+second grain, or `undefined` for no exchange. The first receives its negative.
+All pairs use the accepted start of the interval, and each flight integrates
+its combined inputs once. Withdrawing a link ends its contribution and wakes
+the connected survivors for their next step.
+
+`example/grain-interaction.ts` exercises both routes and cancellation.
+`example/grain-interaction-scheduling.ts` covers changing membership, rejected
+intervals, and sparse and dense populations; `example/grain-interaction-contract.ts`
+checks the public types and captured values.
+
+### Add cohesion to a flight
+
+Call `cohesion(world, flight, options)` to install a spring on a massive
+flight. The returned `stop()` removes the spring while the grains continue
+moving. To couple two independently owned flights, use
+`interact(d, firstFlight, secondFlight, cohesion(options))` and withdraw the
+returned link to release it.
+
+The defaults are spacing 1 m, reach 2 m, pull and push 4 N/m, and radial
+damping 2 N s/m. Set `spacing`, `reach`, `pull`, `push` and `damping` with
+their corresponding quantities. Set `pull` or `push` to zero for repulsion
+or attraction only. The spring acts strictly inside reach; at coincidence
+the ordered pair uses the positive x axis. Tangential velocity is unchanged
+by damping.
+
+For each pair, let `n` point from the first grain to the second, `d` be their
+distance, and `s = (v₂ − v₁) · n` be their radial separation speed. The force
+on the second grain is `−n × ((d − spacing) × k + damping × s)`, where `k`
+is `push` below the spacing and `pull` at or above it. When only one direction
+is enabled, the complete scalar force is clamped to that direction after
+damping. At coincidence the lower numbered grain is first for a local pair;
+the declared first flight is first for a link.
+
+The solver samples at the start of the fixed interval and applies the impulse
+`force × h` once before the flight drifts. Disc contact, when active, resolves
+the resulting motion during that same interval. For example, with 1 kg grains
+at `(0, 0)` and `(1.5, 0)`, the default spring and a 100 ms step give the first
+grain `+0.2 N s` and the second `−0.2 N s`.
+
+Each fixed step checks the combined spring load on each grain, including
+zero force pairs. With step duration `h` in seconds, the sum of
+`h² × stiffness + 2h × damping` must not exceed the grain's mass in kg;
+stiffness is the larger of pull and push for each pair. This conservative
+screen includes local and linked springs. If it refuses an interval, stop or
+withdraw a spring, then retry the owed time with
+`world.time.elapse({unit: "host ms", value: 0})`. The screen is not a guarantee
+of stability for arbitrary nonlinear motion. See `example/cohesion.ts` for
+the local and linked controls, including refusal and recovery.
+
+## Collide moving discs
+
+Give a massive flight a `ballistic` law and call
+`discs(w, flight, { radius: {unit: "m", value: 0.125}, restitution: 0.5 })`.
+Here `flight` is the tuple returned by `interactingFlight` or a massive
+`acceleratedFlight`. The radius is shared by all its grains; restitution ranges
+from 0 to 1. The returned `stop()` disables contact. For two independently owned
+populations, use `discFlights` with a scope, ballistic law and mass for each
+flight. Its result exposes `first`, `second` and `set(options)`; passing
+`undefined` to `set` disables the shared contact. `setDiscContact` can change
+the same policy using the two flight tuples. Flight and launch inputs continue
+to work while contact is off.
+
+Start-of-interval impulses and accelerations enter the motion before the
+contact search. The solver sweeps the ballistic paths to the first encounter,
+then drifts through the remaining time. At simultaneous contacts it first
+projects the incoming velocities onto the common compression constraints,
+applies restitution to that change, and projects again to prevent closing
+contacts. Reports distinguish `impact` and `support` impulses. Resting contacts
+can support a fixed normal under acceleration; a sustained contact whose normal
+must rotate is refused. Custom flight laws are not supported by this solver.
+
+A refused interval retains its work. For paired contact, turn it off with
+`set(undefined)` or `setDiscContact(w, first, second, undefined)`, then retry
+the owed time with `w.time.elapse({unit: "host ms", value: 0})`. You can also
+correct the inputs before retrying. Re-enabling contact requires nonoverlapping
+discs. For a burst at one point, contact admits at most one disc there when
+the site is clear at birth; a request for 12 can therefore report one served
+and eleven unserved. Missed births do not accumulate. See
+`example/disc-contact.ts` for both routes, simultaneous impacts, support,
+refusal and recovery, and occupied burst sites.
 
 ## Propose inputs to a receiver
 
@@ -1017,6 +1155,8 @@ a required sample is absent or an emission is not due. This skips the
 operation and the supply decision until an input changes. If a measurement
 returns zero, the supply decides whether to deliver it. `example/exchange.ts`
 shows both cases with the same receivers.
+Return `finishContribution` to retire the sender without a delivery or a
+transfer record when its source has ended.
 In `example/exchange.ts` drag samples air at the interval start and uses
 its duration. A prescribed wind needs only the one-way form.
 
@@ -1393,6 +1533,30 @@ applicable sources before delivery with the field law you choose.
 `example/field-flight.ts` follows a cancelling field through removal,
 refusal and retry on two storage layouts, then combines a launch, a
 paired impulse and a field in one interval.
+
+## Drive a flight with wind
+
+`wind(world, massiveFlight, { sources, response, time })` installs one
+prescribed wind response on a massive accelerated or interacting flight.
+Adapt a velocity field with `velocityField` and combine sources with distinct
+IDs. `linearDrag({ unit: "kg/s", value: 1 })` applies the relative velocity
+once to the combined sample. Opposing winds give a present zero; a moving
+grain still feels drag. Outside every source there is no load.
+
+The response receives the combined reading, starting velocity and the life’s
+mass. Set `time` to `"steady"` when fields and the response change only through
+`installed.set(options)`; that edit wakes stationary grains. Use `"varying"`
+for a response or field that can change with the simulation tick. Call
+`installed.set(undefined)` to stop it. The last accepted reading remains
+available through `frame.wind(id)`, including a life that expired at the end
+of that interval.
+
+Each accepted nonzero load also appears in `report.transfers` as a `"load"`
+with source `"wind"`, the receiving `member`, its `interval`, and a
+`WindReceipt` amount containing the force and sampled source IDs. Refused
+intervals publish no loads; a retry reports only the accepted result.
+`example/impact-wind.ts` runs opposing fans and moves one nozzle away to wake
+a resting grain. Its two printed observations show the force and motion.
 
 ## Report a solved exchange
 

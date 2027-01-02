@@ -1,3 +1,63 @@
+## [1.464.0](https://github.com/promptctl/cc-candybar/compare/v1.463.0...v1.464.0) (2027-01-02)
+
+### Features
+
+* **motion:** publish Impact Lab workbench ([#1478](https://github.com/promptctl/cc-candybar/issues/1478)) ([8911a75](https://github.com/promptctl/cc-candybar/commit/8911a75dc4539a90f19451deab88e6321d9354db))
+
+## [1.463.0](https://github.com/promptctl/cc-candybar/compare/v1.462.0...v1.463.0) (2027-01-02)
+
+### Features
+
+* **motion:** emit from accepted fracture captures ([#1477](https://github.com/promptctl/cc-candybar/issues/1477)) ([5f90cb8](https://github.com/promptctl/cc-candybar/commit/5f90cb8bbe28529903a83dae90c9822f7b5cf65f))
+
+## [1.462.0](https://github.com/promptctl/cc-candybar/compare/v1.461.0...v1.462.0) (2027-01-01)
+
+### Features
+
+* **motion:** drive particles from overlapping wind sources ([#1476](https://github.com/promptctl/cc-candybar/issues/1476)) ([3d3b9f6](https://github.com/promptctl/cc-candybar/commit/3d3b9f62a5ba35954a4f9d21d9953761e8aa604a))
+
+## [1.461.0](https://github.com/promptctl/cc-candybar/compare/v1.460.0...v1.461.0) (2027-01-01)
+
+### Features
+
+* **motion:** add bounded grain cohesion ([#1475](https://github.com/promptctl/cc-candybar/issues/1475)) ([042c295](https://github.com/promptctl/cc-candybar/commit/042c295e2d302790bc19e341099515052b01c7b7))
+
+## [1.460.0](https://github.com/promptctl/cc-candybar/compare/v1.459.0...v1.460.0) (2027-01-01)
+
+### Features
+
+* **motion:** resolve swept disc contacts and support ([#1474](https://github.com/promptctl/cc-candybar/issues/1474)) ([539bc6c](https://github.com/promptctl/cc-candybar/commit/539bc6c958c2c8505151a1056b2358e7ccfc7fb3))
+
+## [1.459.0](https://github.com/promptctl/cc-candybar/compare/v1.458.0...v1.459.0) (2027-01-01)
+
+### Features
+
+* **motion:** exchange momentum between neighboring grains ([#1473](https://github.com/promptctl/cc-candybar/issues/1473)) ([a0fca5b](https://github.com/promptctl/cc-candybar/commit/a0fca5be1517a3aa485cd63f18c1783c1a565f18))
+
+## [1.458.0](https://github.com/promptctl/cc-candybar/compare/v1.457.0...v1.458.0) (2027-01-01)
+
+### Features
+
+* **motion:** bound and expire live grain streams ([#1472](https://github.com/promptctl/cc-candybar/issues/1472)) ([30f5fd8](https://github.com/promptctl/cc-candybar/commit/30f5fd8153a6528527e866c4258c52da5e4d6b3e))
+
+## [1.457.0](https://github.com/promptctl/cc-candybar/compare/v1.456.2...v1.457.0) (2027-01-01)
+
+### Features
+
+* **motion:** add shaped and mounted sprays ([#1468](https://github.com/promptctl/cc-candybar/issues/1468)) ([8249cf9](https://github.com/promptctl/cc-candybar/commit/8249cf94b23d72ca893bec7b45e23a26eb67ebae))
+* **qwen:** port mini-swe-agent to an editable browser workspace ([#1469](https://github.com/promptctl/cc-candybar/issues/1469)) ([aad44c2](https://github.com/promptctl/cc-candybar/commit/aad44c2df65f0263ca8176277078d2e2ee358e46))
+
+### Bug Fixes
+
+* **panel:** keep live refit hits with their painted frame ([#1471](https://github.com/promptctl/cc-candybar/issues/1471)) ([dc3197c](https://github.com/promptctl/cc-candybar/commit/dc3197c20c8e158d7c0fdfed3ef438709197e848))
+* **shatter:** present live WebKit animations at display cadence ([#1470](https://github.com/promptctl/cc-candybar/issues/1470)) ([172b1f8](https://github.com/promptctl/cc-candybar/commit/172b1f89b7e53d6e382041396de675562e1342d7))
+
+## [1.456.2](https://github.com/promptctl/cc-candybar/compare/v1.456.1...v1.456.2) (2027-01-01)
+
+### Bug Fixes
+
+* **motion-v2:** restore the playground canvas and measure all artwork colors ([#1465](https://github.com/promptctl/cc-candybar/issues/1465)) ([ab51e64](https://github.com/promptctl/cc-candybar/commit/ab51e64fe53d0df88e2e704e4561d1ace607a4ee))
+
 ## [1.456.1](https://github.com/promptctl/cc-candybar/compare/v1.456.0...v1.456.1) (2027-01-01)
 
 ### Bug Fixes

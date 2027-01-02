@@ -36,6 +36,18 @@ function aligned(...values: Duration[]) {
   };
 }
 
+// [LAW:one-source-of-truth] A lifetime ends on the first grid boundary at
+// or after its duration, using the same decimal clock as emission credit.
+export function durationSteps(lifetime: Duration, step: Duration) {
+  const { units } = aligned(lifetime, step);
+  const interval = units(step);
+  if (!interval) throw RangeError("expected a positive simulation step");
+  const steps = (units(lifetime) + interval - 1n) / interval;
+  if (steps > BigInt(Number.MAX_SAFE_INTEGER))
+    throw RangeError("unrepresentable lifetime");
+  return Number(steps);
+}
+
 export function delay(
   steps: number,
   step: Duration,

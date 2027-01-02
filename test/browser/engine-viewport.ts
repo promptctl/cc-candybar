@@ -1449,12 +1449,18 @@ async function measure(): Promise<string> {
     state: "ready",
     reason: "on screen",
   } as const;
+  // WindowServer can initially report the covered panel as occluded
+  // while AppKit is ordering it in, before it becomes exposed.
+  await fresh.update({ ...source, kind: "panelExposure", exposed: false });
   await fresh.update(ready);
   if (targets)
     throw Error("Startup spent display time before the first visible paint");
   if (assembly() !== prepared)
     throw Error("Replaced the prepared startup image");
+  await fresh.update({ ...source, kind: "panelExposure", exposed: true });
   if (warnings.length) throw Error(warnings.join(" "));
+  await until("startup resumes on exposure", () => targets > 0 || !assembly());
+  if (!targets) throw Error("The first exposure discarded the prepared entrance");
   let built = false;
   await until("startup settles", () => {
     const layer = assembly();
@@ -1473,11 +1479,62 @@ async function measure(): Promise<string> {
   if (startup.reads < 2) throw Error("Startup revealed an expired reading");
   await fresh.update(ready);
   if (assembly()) throw Error("A second presentation replayed startup");
-  child.cancelAnimationFrame(turn);
   fresh.dispose();
+
+  // The window can accept an ordinary frame before the renderer delivers
+  // its startup. Receiving the initial menu state must not spend that offer.
+  startupSeed = undefined;
+  const delayed = page.attach(child, source, tell, () => ++sequence, 0);
+  await delayed.ready();
+  await delayed.update(ready);
+  if (assembly()) throw Error("Startup played before the renderer offered it");
+  const beforeOffer = targets;
+  startupSeed = 56;
+  changed(SESSION);
+  await until("startup offered after the first ordinary frame", () => {
+    return assembly() !== null && targets > beforeOffer;
+  });
+  await until("late startup settles", () => !assembly());
+  changed(SESSION);
+  await nextFrame();
+  if (assembly()) throw Error("A repeated startup offer replayed the animation");
+  delayed.dispose();
+
+  // A scheduler can fail before returning its cancellation function. The
+  // host still needs its metrics update to settle after that paint fault.
+  startupSeed = undefined;
+  rows = [line("Frame failure", "first")];
+  const faulted = page.attach(child, source, tell, () => ++sequence, 0);
+  await faulted.ready();
+  await faulted.update(ready);
+  await nextFrame();
+  const ordinaryWarnings = warnings.slice();
+  const previousNotices = told.length;
+  let refused = false;
+  child.requestAnimationFrame = () => {
+    refused = true;
+    throw Error("Forced panel frame refusal");
+  };
+  try {
+    await faulted.update({
+      ...source,
+      kind: "panelMetrics",
+      metrics: { height: CELL + 1, width: CELL_WIDTH },
+    });
+  } finally {
+    child.requestAnimationFrame = requestFrame;
+    faulted.dispose();
+  }
+  if (
+    !refused ||
+    !told.slice(previousNotices).some((notice) => notice.kind === "panelLost")
+  )
+    throw Error("A refused resize frame did not settle with a panel fault");
+
+  child.cancelAnimationFrame(turn);
   return JSON.stringify({
     initial,
-    warnings,
+    warnings: ordinaryWarnings,
     hovered,
     scroll,
     resize,

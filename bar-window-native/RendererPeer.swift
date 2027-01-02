@@ -36,7 +36,8 @@ private final class RelatedPanel {
             // [LAW:no-ambient-temporal-coupling] A display link owns its Metal
             // layer even after the canvas is removed. Retire it before the
             // next canvas (or WebKit itself) starts serving frame requests.
-            endFrames()
+            stopRefresh()
+            oldValue?.cancelPresentations()
             oldValue?.removeFromSuperview()
         }
     }
@@ -49,16 +50,27 @@ private final class RelatedPanel {
     @available(macOS 14.0, *)
     func nextFrame(in view: WKWebView, reply: @escaping (Double?) -> Void) {
         guard ready, let window = view.window, window.isVisible else {
+#if SHATTER_TIMING
+            reportShatterTiming("frame request declined, panel ready=\(ready) window visible=\(view.window?.isVisible ?? false)")
+#endif
             endFrames()
             canvas = nil
             reply(nil)
             return
         }
         guard window.occlusionState.contains(.visible) else {
+#if SHATTER_TIMING
+            reportShatterTiming("frame request declined, window occluded")
+#endif
             endFrames()
             reply(nil)
             return
         }
+#if SHATTER_TIMING
+        if refresh == nil {
+            reportShatterTiming(canvas.map { "starting Metal clock \($0.token)" } ?? "starting WebKit clock")
+        }
+#endif
         let frames = refresh ?? canvas?.frames() ?? PanelRefresh(displayLink: view.displayLink)
         refresh = frames
         frames.next(reply)
@@ -70,9 +82,13 @@ private final class RelatedPanel {
         exposure = watch
         watch.update()
     }
-    func endFrames() {
+    private func stopRefresh() {
         refresh?.stop()
         refresh = nil
+    }
+    func endFrames() {
+        stopRefresh()
+        canvas?.cancelPresentations()
     }
     func leave() {
         exposure = nil
@@ -474,7 +490,25 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                   panel.web === view, panel.ready else { replyHandler(NSNull(), nil); return }
             if let size = message.body as? [String: Int], let width = size["width"], let height = size["height"] {
                 panel.canvas = MetalCanvas(view: view, width: width, height: height)
-                replyHandler(panel.canvas?.token as Any? ?? NSNull(), nil)
+#if SHATTER_TIMING
+                let exposed = view.window?.occlusionState.contains(.visible) ?? false
+                let rate = view.window?.screen?.maximumFramesPerSecond ?? 0
+                let result = panel.canvas?.token ?? "declined"
+                reportShatterTiming("canvas \(width)x\(height) exposed=\(exposed) display=\(rate) Hz result=\(result)")
+#endif
+                guard let token = panel.canvas?.token else {
+                    replyHandler(NSNull(), nil)
+                    return
+                }
+                // A string remains the grant for older panel bundles.
+                if size["canDrain"] == 1 { replyHandler(["token": token], nil) }
+                else { replyHandler(token, nil) }
+            } else if let draining = (message.body as? [String: String])?["drain"] {
+                guard let canvas = panel.canvas, canvas.token == draining else {
+                    replyHandler(NSNull(), nil)
+                    return
+                }
+                canvas.drain { replyHandler(NSNull(), nil) }
             } else if let end = (message.body as? [String: String])?["end"] {
                 if panel.canvas?.token == end { panel.canvas = nil }
                 replyHandler(NSNull(), nil)

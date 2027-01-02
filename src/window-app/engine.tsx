@@ -210,6 +210,7 @@ export function panelPage({
       let finished: number | undefined;
       let handledPreview: number | undefined;
       let previewing: Effect | undefined;
+      let startedEntrance = false;
       let menu: DisplayView["menu"] | undefined;
       let menuChanges = 0;
       let stopAnimation = () => {};
@@ -249,7 +250,7 @@ export function panelPage({
             // The hidden status clock was stopped for the whole transition.
             // Read one current view instead of replaying expired samples.
             if (layout && phase().clock && now() >= current.until) redraw();
-            else show();
+            else present();
           });
         }
         if (!presented) {
@@ -290,7 +291,7 @@ export function panelPage({
           tell({ ...source, kind: "handoffEnded", seed, reason: "complete" });
           if (!terminal)
             queueMicrotask(() => {
-              if (!events.signal.aborted && !command) show();
+              if (!events.signal.aborted && !command) present();
             });
         }
         pointer.recheck();
@@ -318,10 +319,27 @@ export function panelPage({
       }
       let reportedRows: number | undefined;
       function show() {
-        if (exposure.kind === "occluded" || exposure.kind === "refreshing")
+        if (
+          exposure.kind === "exposed" &&
+          phase().clock &&
+          !terminal &&
+          !command &&
+          !playing &&
+          !previewing &&
+          panel?.deferShow(present)
+        )
           return;
+        present();
+      }
+      function present() {
+        if (
+          events.signal.aborted ||
+          exposure.kind === "occluded" ||
+          exposure.kind === "refreshing"
+        )
+          return false;
         displayPanel();
-        if (!current.revision) return;
+        if (!current.revision) return true;
         // Revealing the controls or interrupting a menu can return rows
         // to the terminal without sampling another view.
         const rows = Math.max(current.height, panel?.reservedRows() ?? 0);
@@ -329,6 +347,7 @@ export function panelPage({
           reportedRows = rows;
           tell({ ...source, kind: "contentHeight", rows });
         }
+        return true;
       }
       function displayPanel() {
         if (!panel || !current.revision) return;
@@ -389,12 +408,12 @@ export function panelPage({
         }
         // The native host asks for a first picture before ordering the
         // window in. Prepare the startup material under that cover.
-        const entering = menu === undefined && view?.startupSeed !== undefined;
+        const startupSeed = startedEntrance ? undefined : view?.startupSeed;
         const shatterEnabled = view?.transitions && !reduced.matches;
         if (shatterEnabled && menu === undefined) panel.prepareShatter();
         if (
           view &&
-          (phase().clock || (entering && !freezing)) &&
+          (phase().clock || (startupSeed !== undefined && !freezing)) &&
           view.rows.some((row) => row.role === "bar")
         ) {
           const navigated = menu !== undefined && view.menu !== menu;
@@ -405,11 +424,14 @@ export function panelPage({
             !next &&
             !terminal &&
             view.preview?.kind !== "impact" &&
-            (entering || navigated)
+            (startupSeed !== undefined || navigated)
           ) {
-            previewing = entering
-              ? layoutShatter("startup", view.startupSeed!)
-              : menuShatter(source.session, menuChanges++);
+            if (startupSeed !== undefined) {
+              startedEntrance = true;
+              previewing = layoutShatter("startup", startupSeed);
+            } else {
+              previewing = menuShatter(source.session, menuChanges++);
+            }
           }
         }
         if (!next && previewing) effect = previewing;
@@ -456,9 +478,9 @@ export function panelPage({
         sample,
         closed: () => events.signal.aborted,
         displayed: () => current,
-        beforeFrame: (draw, next) =>
+        beforeFrame: (draw, discard) =>
           exposure.kind === "exposed" && !previewing && !command && live
-            ? panel?.beforeRefit(draw, next.view?.rows)
+            ? panel?.beforeRefit(draw, discard)
             : undefined,
         display(next) {
           const previous = current;
@@ -540,10 +562,10 @@ export function panelPage({
             return;
           }
           paint = frame;
-          if (playing === undefined && !terminal)
-            panel?.sample(() => {
-              if (phase().clock && paint === frame) show();
-            });
+          if (playing === undefined && !terminal && panel) {
+            const sample = () => phase().clock && paint === frame && present();
+            if (!panel.deferShow(sample)) panel.sample(sample);
+          }
           return frame.nextChangeMs;
         });
       }
@@ -754,9 +776,12 @@ export function panelPage({
             // [LAW:one-source-of-truth] The terminal's cell sizes every row,
             // once per change of it. The viewport may still hold the rows of
             // an earlier frame and never sizes the type.
-            sizeBar(bar, metrics);
-            if (terminal) show();
-            else remeasure();
+            if (terminal) {
+              sizeBar(bar, metrics);
+              show();
+            } else if (panel) {
+              return panel.refit(() => sizeBar(bar, metrics));
+            } else sizeBar(bar, metrics);
           } else if (event.kind === "panelState") {
             const showState = () => {
               if (events.signal.aborted) return;

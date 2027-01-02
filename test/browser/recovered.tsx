@@ -103,7 +103,7 @@ export async function recovered(guide: Guide) {
     (await publish(server, `${server.failures}/${server.probes} failed`)).check("Restarting the same document", []);
     // A failed startup. Only the title check still passes, keeping Tests
     // at the same outcome as the previous service.
-    const failed = new Service(defaultProject, '<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>', "");
+    const failed = new Service(defaultProject, '<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>', "", "Port in use");
     (await publish(failed, "Server failed")).check("A save that stopped the server", ["server", "boot", "health"]);
 
     stage.unmount();

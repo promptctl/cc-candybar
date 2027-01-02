@@ -11,7 +11,7 @@ type Validation<Q, Outputs extends readonly unknown[]> = {
     readonly check: (value: Q, proposed: Outputs[K]) => undefined;
   };
 }[Position<keyof Outputs>];
-export type SubmissionKey = object | symbol | number;
+export type SubmissionKey = object | symbol | number | string;
 export interface Receiver<
   Input,
   Result,

@@ -1,7 +1,14 @@
-import type { inbox, Delivery, Path } from "./contribution.js";
+import {
+  joint,
+  type inbox,
+  type Delivery,
+  type JointWork,
+  type Path,
+} from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Demand } from "./needs.js";
 import type { PreparedEvolution } from "./evolution.js";
+import type { Need } from "./needs.js";
 import { receivingOwner, type Lifetime } from "./access.js";
 import type { InputAt } from "./input.js";
 import { overlaps } from "./coverage.js";
@@ -15,6 +22,13 @@ type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
 export type Rule<W extends symbol> =
   | (Demand<Dependency<W>> & {
       readonly path: Path<W>;
+      readonly [joint]?: readonly [PropertyKey, PropertyKey];
+      readonly prepare?: (
+        sample: Sample<W>,
+        check: () => void,
+        interval: Interval,
+        work: JointWork,
+      ) => void;
       readonly send: (
         sample: Sample<W>,
         check: () => void,
@@ -28,6 +42,7 @@ export type Rule<W extends symbol> =
       ) => readonly unknown[];
     }
   | (Demand<Dependency<W>> & {
+      readonly editedNeeds?: (values: readonly unknown[]) => readonly Need[];
       readonly receiving?: ReturnType<typeof inbox<W>>;
       readonly snapshot?: () => unknown;
       readonly initialize?: (
@@ -70,6 +85,7 @@ export function empty<W extends symbol>(
     timed: new Set<Step>(),
     consumers: new Map<object, Array<{ input: Dependency<W>; step: Step }>>(),
     writers: new Map<object, Array<{ step: Step; output: Destination<W> }>>(),
+    joints: new Map<Step, Set<Step>>(),
   };
 }
 export function recipient<W extends symbol>(
@@ -147,6 +163,27 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
             target: owner,
             role: owner === from ? "debit" : "receiver",
           } as const;
+        const roles = step.rule[joint];
+        if (roles) {
+          const role = roles[owner === from ? 0 : 1];
+          const input = step.inputs.find((input) => input.role === role);
+          const writer =
+            input &&
+            writers.get(input.reading)?.find(({ output }) => !output.coverage);
+          if (writer?.step !== endpoint.step)
+            return {
+              cause: "incompatible endpoint",
+              target: owner,
+              role,
+            } as const;
+          function join(a: Step, b: Step) {
+            const adjacent = plan.joints.get(a) ?? new Set<Step>();
+            adjacent.add(b);
+            plan.joints.set(a, adjacent);
+          }
+          join(step, endpoint.step);
+          join(endpoint.step, step);
+        }
         connect(endpoint.step, step, owner === from ? "debit" : "contribution");
       }
     }

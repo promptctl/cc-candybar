@@ -1,5 +1,8 @@
 import {
   inbox,
+  afterEditNeeds,
+  afterOutputs,
+  isIssuedViews,
   sender,
   reduction,
   submitted,
@@ -16,7 +19,7 @@ import type { Receiver, SubmissionKey } from "./description.js";
 import { Portion, type Destination } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
-import { captureNeeds, resolveNeeds, type Demand } from "./needs.js";
+import { captureNeeds, resolveNeeds, type Demand, type Need } from "./needs.js";
 import {
   checkDeadline,
   source,
@@ -481,6 +484,28 @@ export function additions<W extends symbol>(
         integration.length === 1 ? undefined : integration[0],
         integration[1] ?? receiver,
         (inputs, owner, outputs) => {
+          const editedNeeds = resources.get(
+            receiver as typeof receiver & {
+              readonly [afterEditNeeds]?: (value: T[number]) => readonly Need[];
+            },
+            afterEditNeeds,
+          );
+          const outputNeeds = isIssuedViews(receiver, resources.get)
+            ? resources.get(
+                receiver as typeof receiver & {
+                  readonly [afterOutputs]?: (
+                    values: readonly unknown[],
+                  ) => readonly Need[];
+                },
+                afterOutputs,
+              )
+            : undefined;
+          if (editedNeeds && outputNeeds)
+            throw Error("conflicting edited work policies");
+          if (editedNeeds && (outputs.length !== 1 || outputs[0]?.coverage))
+            throw Error("edited work requires one whole output");
+          if (outputNeeds && outputs.some((output) => output.coverage))
+            throw Error("edited work requires whole outputs");
           const reduce = reduction(receiver);
           const installed =
             integration.length === 1
@@ -490,6 +515,7 @@ export function additions<W extends symbol>(
                   resources.checkActive,
                   !!seed,
                   reduced(reduce),
+                  outputs.some((output) => output.recordsLoads),
                 )
               : history<S, I, T, Dependency<W>>(
                   owner,
@@ -501,9 +527,16 @@ export function additions<W extends symbol>(
                     reduce,
                     integration[2],
                   ),
+                  outputs.some((output) => output.recordsLoads),
                 );
           return Object.assign(installed, {
             receiving: inbox<W, Q, T>(owner, receiver, outputs, resources.get),
+            editedNeeds: outputNeeds
+              ? (values: readonly unknown[]) =>
+                  Reflect.apply(outputNeeds, receiver, [values])
+              : editedNeeds &&
+                ((values: readonly unknown[]) =>
+                  Reflect.apply(editedNeeds, receiver, [values[0]])),
           });
         },
       );

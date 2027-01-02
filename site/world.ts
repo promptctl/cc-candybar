@@ -134,14 +134,17 @@ export const pluginPath = (name: Plugin) => `${CONFIG_DIR}/plugins/${name}`;
 // The simulated filesystem is the source of the download, including data
 // updates made after the visitor applied a config.
 export function pluginFiles(names: Plugin[]): Files {
-  return Object.fromEntries(names.flatMap(name => Object.values(catalog.plugins[name]).map(file => [
-    `plugins/${name}/${file}`, String(vol.readFileSync(`${pluginPath(name)}/${file}`, "utf8")),
-  ])));
+  return Object.fromEntries(names.flatMap(name =>
+    Object.entries(vol.toJSON(pluginPath(name), {}, true)).flatMap(([file, content]) =>
+      typeof content === "string" ? [["plugins/" + name + "/" + file, content]] : [])));
 }
 
 export function installPlugin(name: Plugin, files: Files) {
-  vol.mkdirSync(pluginPath(name), { recursive: true });
-  for (const file of Object.values(catalog.plugins[name])) vol.writeFileSync(`${pluginPath(name)}/${file}`, files[file]!);
+  const dir = pluginPath(name);
+  // [LAW:one-source-of-truth] Undo and reset replace the entire in-memory
+  // project, including any extra assets created in the tab.
+  vol.rmSync(dir, { recursive: true, force: true });
+  vol.fromJSON(files, dir);
 }
 
 // A fresh inode makes even two same-length edits in one tick distinct.

@@ -495,3 +495,73 @@ for (const select of [true, false]) {
     throw Error("lost multiplicity or carried the key across intervals");
   result(world.dispose());
 }
+
+// Editing an unrelated output must not capture a pending structured input.
+// The selected output still validates it, including when capture can fail.
+{
+  const world = createTimedWorld(Symbol(), step);
+  const a = result(world.install({ id: Symbol(), initial: 0 }));
+  const b = result(world.install({ id: Symbol(), initial: 1 }));
+  let copies = 0,
+    checks = 0,
+    fail = false;
+  const forbidden = new Set([
+    Symbol.for("@promptctl/candymotion/after-outputs"),
+    Symbol.for("@promptctl/candymotion/submission-target"),
+  ]);
+  const receiver = new Proxy(
+    {
+      receive: (xs: readonly [{ value: number }, ...{ value: number }[]]) =>
+        xs[0].value,
+      validateSubmission: {
+        output: 0 as const,
+        check(v: { value: number }, minimum: number): undefined {
+          checks++;
+          if (v.value < minimum) throw Error("too small");
+        },
+      },
+    },
+    {
+      get(target, key, self) {
+        if (forbidden.has(key as symbol))
+          throw Error("undeclared private read");
+        return Reflect.get(target, key, self);
+      },
+    },
+  );
+  const [port] = result(
+    world.edit(
+      (d) =>
+        [
+          d.receive([a, b], receiver, {
+            initial: undefined,
+            evolve: (next, v) => ({
+              next,
+              output: [v ?? 0, 1] as const,
+              needs: [],
+            }),
+          }),
+        ] as const,
+    ),
+  );
+  result(
+    world.edit((d) =>
+      d.submit(port, "value", { value: 4 }, (v) => {
+        copies++;
+        if (fail) throw Error("copy unavailable");
+        return { ...v };
+      }),
+    ),
+  );
+  copies = 0;
+  checks = 0;
+  fail = true;
+  result(world.set(b, 5));
+  if (copies || checks) throw Error("unrelated output captured input");
+  fail = false;
+  if (world.set(a, 5).accepted)
+    throw Error("selected output escaped validation");
+  result(world.time.advance(1));
+  if (result(world.read(a)) !== 4) throw Error("pending input was consumed");
+  result(world.dispose());
+}

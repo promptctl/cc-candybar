@@ -22,9 +22,13 @@ import { hold, isScalar, type Capture } from "./values.js";
 import { completed } from "./operation.js";
 import { inputRoute, receivingOwner } from "./access.js";
 
+export const deliveryDetails = Symbol.for(
+  "@promptctl/candymotion/delivery-details",
+);
 export interface Flow<Q> {
   readonly direction: "debit" | "credit";
   readonly amount: Q;
+  readonly [deliveryDetails]?: unknown;
 }
 export type Port<W extends symbol, Q> =
   | Receiving<W, Q>
@@ -46,8 +50,26 @@ interface Ends<End> {
 export type Path<W extends symbol> = Ends<Lifetime<W>>;
 export type Recipients<W extends symbol> = Ends<Identity<W>>;
 const viewOnly = Symbol.for("@promptctl/candymotion/receiving-views");
+// A receiver can replace its work when its whole output is edited directly.
+export const afterEditNeeds = Symbol.for(
+  "@promptctl/candymotion/after-edit-needs",
+);
+// Coupled writers validate and schedule their complete proposed output tuple.
+export const afterOutputs = Symbol.for("@promptctl/candymotion/after-outputs");
+export const submissionTarget = Symbol.for(
+  "@promptctl/candymotion/submission-target",
+);
 interface ViewOnly {
   readonly [viewOnly]?: true;
+}
+export function isIssuedViews(
+  receiver: object,
+  get: ReturnType<typeof checkedAccess>,
+) {
+  return (
+    get(receiver as ViewOnly, viewOnly) === true &&
+    Object.hasOwn(receiver, viewOnly)
+  );
 }
 
 export function throughViews<R extends object>(receiver: R): R {
@@ -58,17 +80,52 @@ export function throughViews<R extends object>(receiver: R): R {
 export const skipContribution = Symbol.for(
   "@promptctl/candymotion/skip-contribution",
 );
+// End the source without offering a quantity. Unlike a skip, this retires
+// the sender on the accepted interval, including when its input disappeared.
+export const finishContribution = Symbol.for(
+  "@promptctl/candymotion/finish-contribution",
+);
+// Joint transfers are recalculated together when any connected endpoint
+// changes. Ordinary contributions retain their individual scheduling policy.
+export const joint = Symbol.for("@promptctl/candymotion/joint-transfer");
+// Some routed inputs carry participation facts even when their observation is
+// zero. Deliver them to receivers without publishing a fictitious transfer.
+export const observe = Symbol.for("@promptctl/candymotion/observe-transfer");
+// Joint calculations can prepare shared, interval-local work before delivery.
+export interface JointWork {
+  readonly members: ReadonlySet<symbol>;
+  readonly full: boolean;
+  readonly groups: Map<symbol, { finish(): void; release(): void }>;
+}
+// Scheduling authority travels with the internal delivery, never its amount.
+export function jointPayment(flow: Flow<unknown>): Flow<unknown> {
+  return { ...flow, [joint]: true } as Flow<unknown>;
+}
+export function isJoint(flow: Flow<unknown>) {
+  return (flow as Flow<unknown> & { readonly [joint]?: true })[joint] === true;
+}
 export type SupplyProjection<Args extends unknown[], I> = (
   ...values: [...Args, Interval]
-) => I | typeof skipContribution;
+) => I | typeof skipContribution | typeof finishContribution;
 export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait" | "finish";
+  readonly [joint]?: readonly [PropertyKey, PropertyKey];
+  readonly [observe]?: {
+    readonly visible: (amount: Q) => boolean;
+    readonly public: (amount: Q) => Q;
+    readonly details?: (amount: Q) => unknown;
+    readonly prepare?: (input: unknown, work: JointWork) => void;
+  };
 }
 export interface Contribution<W extends symbol> extends Path<W> {
   readonly key?: Key;
+  readonly dependencies?: ReadonlyArray<Destination<W>>;
   readonly source: string;
   readonly read: () => unknown;
+  readonly observed?: boolean;
+  readonly present?: (amount: unknown) => unknown;
+  readonly details?: unknown;
 }
 export type Proposed<W extends symbol> = (
   ref: Reading<W, unknown>,
@@ -98,17 +155,39 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
   get: ReturnType<typeof checkedAccess>,
 ) {
   const source = get(supply, "source"),
-    decide = get(supply, "decide");
+    decide = get(supply, "decide"),
+    jointRoles =
+      path.from && Object.getOwnPropertyDescriptor(supply, joint)
+        ? get(supply, joint)
+        : undefined,
+    visible =
+      jointRoles && Object.getOwnPropertyDescriptor(supply, observe)
+        ? get(supply, observe)
+        : undefined;
   return {
     path,
+    [joint]: jointRoles,
     needs: [],
+    prepare: visible?.prepare
+      ? (
+          sample: Sample,
+          check: () => void,
+          interval: Interval,
+          work: JointWork,
+        ) => {
+          const input = project(...select(sample, check), interval);
+          check();
+          visible.prepare!(input, work);
+          check();
+        }
+      : undefined,
     send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
       const input = project(...select(sample, check), interval);
       check();
       const offers: Array<Contribution<W>> = [];
       let repeat = false;
-      let finish = false;
-      if (input !== skipContribution) {
+      let finish = input === finishContribution;
+      if (input !== skipContribution && input !== finishContribution) {
         const amounts = operation(input);
         check();
         for (const amount of amounts) {
@@ -116,7 +195,17 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
           const choice = Reflect.apply(decide, supply, [amount]);
           check();
           if (choice === "wait") continue;
-          offers.push(submitted(path, source, amount, policy));
+          const offer = submitted(path, source, amount, policy);
+          offers.push(
+            visible
+              ? {
+                  ...offer,
+                  observed: visible.visible(amount),
+                  present: (value: unknown) => visible.public(value as Q),
+                  details: visible.details?.(amount),
+                }
+              : offer,
+          );
           check();
           if (choice === "repeat") repeat = true;
           if (choice === "finish") finish = true;
@@ -159,7 +248,17 @@ interface Solved {
   readonly source: string;
   readonly amount: unknown;
 }
-export type Applied = Delivered | Solved;
+// A prescribed load changes one member without a simulated counterparty.
+export interface AppliedLoad {
+  readonly kind: "load";
+  readonly from?: never;
+  readonly solver: Identity<symbol>;
+  readonly to: Identity<symbol>;
+  readonly member: symbol;
+  readonly source: string;
+  readonly amount: unknown;
+}
+export type Applied = Delivered | Solved | AppliedLoad;
 
 // Solver observations name positions in the accepted output layout. They
 // never acquire a receiving capability or enter a contribution batch.
@@ -225,25 +324,27 @@ export function distribute<W extends symbol>(
     owner: Lifetime<W>,
     value: unknown,
     direction?: Flow<unknown>["direction"],
+    details?: unknown,
   ) => void,
   check: () => void,
-): Applied {
+): Applied | undefined {
   const { to, from, source, read } = offer;
   const amount = read();
   check();
   if (from) {
-    deliver(from, read(), "debit");
+    deliver(from, read(), "debit", offer.details);
     check();
-    deliver(to, read(), "credit");
+    deliver(to, read(), "credit", offer.details);
   } else deliver(to, read());
   check();
+  if (offer.observed === false) return undefined;
   const receipt: Delivered = {
     kind: "contribution",
     origin,
     from,
     to,
     source,
-    amount,
+    amount: offer.present ? offer.present(amount) : amount,
   };
   const receiver = receivingOwner(to);
   const donor = from && receivingOwner(from);
@@ -269,6 +370,36 @@ function constraint<
   outputs: ReadonlyArray<Destination<W>>,
   get: ReturnType<typeof checkedAccess>,
 ) {
+  const routed = isIssuedViews(receiver, get)
+    ? get(
+        receiver as typeof receiver & {
+          readonly [submissionTarget]?: {
+            readonly depends: (value: Q) => readonly number[];
+            readonly checkAll: (value: Q, frames: readonly unknown[]) => void;
+          };
+        },
+        submissionTarget,
+      )
+    : undefined;
+  if (routed) {
+    return {
+      kind: "all" as const,
+      dependencies(value: unknown) {
+        return Reflect.apply(routed.depends, routed, [value]).map(
+          (i: number) => {
+            const output = outputs[i];
+            if (!output) throw Error("missing required output");
+            return output;
+          },
+        ) as Array<Destination<W>>;
+      },
+      verifyAll(value: unknown, frames: readonly unknown[]) {
+        attempt(owner, () => {
+          Reflect.apply(routed.checkAll, routed, [value, frames]);
+        });
+      },
+    };
+  }
   const rule = get(receiver, "validateSubmission");
   if (!rule) return;
   // A provider with a selected output can itself be callable.
@@ -280,6 +411,7 @@ function constraint<
   if (!target) throw Error("missing required output");
   const check = get(rule, "check");
   return {
+    kind: "output" as const,
     target,
     verify(value: unknown, source: Read<unknown> | undefined) {
       attempt(owner, () => {
@@ -312,8 +444,14 @@ export function inbox<
     ref: Lifetime<W>,
     amount: unknown,
     direction?: Flow<unknown>["direction"],
+    details?: unknown,
   ) {
-    if (direction) return { direction, amount };
+    if (direction)
+      return {
+        direction,
+        amount,
+        ...(details !== undefined && { [deliveryDetails]: details }),
+      };
     const value = selected(ref, amount);
     validateExternal(value);
     return value;
@@ -345,12 +483,31 @@ export function inbox<
     },
     input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
-      if (typeof rule === "object" && rule.target === output)
-        for (const { offer } of pending?.values() ?? [])
-          rule.verify(
-            attempt(owner, () => selected(offer.to, offer.read())),
-            value,
+      if (
+        typeof rule === "object" &&
+        rule.kind === "output" &&
+        rule.target === output
+      )
+        for (const { offer } of pending?.values() ?? []) {
+          const selectedValue = attempt(owner, () =>
+            selected(offer.to, offer.read()),
           );
+          rule.verify(selectedValue, value);
+        }
+    },
+    checkProposed(
+      frames: readonly unknown[],
+      changed: (output: Destination<W>) => boolean,
+    ) {
+      if (typeof rule !== "object" || rule.kind !== "all") return;
+      for (const { offer } of pending?.values() ?? []) {
+        if (!offer.dependencies) throw Error("missing submission dependencies");
+        if (!offer.dependencies.some(changed)) continue;
+        rule.verifyAll(
+          attempt(owner, () => selected(offer.to, offer.read())),
+          frames,
+        );
+      }
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
@@ -370,14 +527,30 @@ export function inbox<
         if (!live()) return;
       }
       return {
-        item: key === undefined ? item : { ...item, key },
+        item: {
+          ...item,
+          ...(key !== undefined && { key }),
+          ...(typeof rule === "object" && rule.kind === "all"
+            ? { dependencies: attempt(owner, () => rule.dependencies(value)) }
+            : {}),
+        },
         validate(
           read: Proposed<W>,
           reserve: (key: Key, pending: boolean) => void,
         ) {
           if (key !== undefined) reserve(key, !!pending?.has(key));
-          if (typeof rule === "object")
-            rule.verify(value, read(rule.target.reading));
+          if (typeof rule === "object") {
+            if (rule.kind === "all") {
+              const frames = attempt(owner, () =>
+                outputs.map((output) => {
+                  const proposed = read(output.reading);
+                  if (!proposed) throw Error("inactive required output");
+                  return proposed.read();
+                }),
+              );
+              rule.verifyAll(value, frames);
+            } else rule.verify(value, read(rule.target.reading));
+          }
         },
       };
     },
@@ -391,12 +564,24 @@ export function inbox<
     resume(items: readonly Outstanding[]) {
       for (const { source, origin, amount } of items) {
         const { read } = attempt(owner, () => hold(amount, copy));
-        const key = identify && attempt(owner, () => identifyInput(read()));
+        const value =
+          identify || (typeof rule === "object" && rule.kind === "all")
+            ? attempt(owner, read)
+            : undefined;
+        const key = identify && attempt(owner, () => identifyInput(value));
         if (key !== undefined && pending?.has(key))
           throw new Unsupported(owner, "conflicting pending submissions");
         submit({
           origin: { ...origin },
-          offer: { to: owner, source, read, key },
+          offer: {
+            to: owner,
+            source,
+            read,
+            key,
+            ...(typeof rule === "object" && rule.kind === "all"
+              ? { dependencies: attempt(owner, () => rule.dependencies(value)) }
+              : {}),
+          },
         });
       }
     },
@@ -410,14 +595,13 @@ export function inbox<
       const values: unknown[] = [];
       for (const { offer, origin } of pending.values()) {
         check();
-        transfers.push(
-          distribute(
-            offer,
-            origin,
-            (ref, value) => values.push(selected(ref, value)),
-            check,
-          ),
+        const receipt = distribute(
+          offer,
+          origin,
+          (ref, value) => values.push(selected(ref, value)),
+          check,
         );
+        if (receipt) transfers.push(receipt);
       }
       return calculated ? values.concat(calculated) : values;
     },

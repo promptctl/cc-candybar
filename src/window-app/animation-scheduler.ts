@@ -24,21 +24,41 @@ export interface FrameSource {
   postMessage(request: "next" | "stop"): Promise<number | null>;
 }
 
+interface FramePlayback {
+  paint(elapsedMs: number): boolean;
+  complete(): void;
+  failed(error: Error): void;
+}
+
+interface FrameSink {
+  submit(): Promise<boolean>;
+  drain(): Promise<void>;
+}
+
 // A running transition consumes display time. Long-lived controls above
 // retain their own deadlines and don't keep the display link running.
 export function playFrames(
   child: DisplayClock,
   source: FrameSource | undefined,
-  paint: (elapsedMs: number) => void,
-  failed: (error: Error) => void,
-  submit?: () => Promise<boolean>,
+  playback: FramePlayback,
+  sink?: FrameSink,
   now = () => child.performance.now(),
 ): () => void {
   let active = true;
   let start = now();
+  function cancel() {
+    if (!active) return;
+    active = false;
+    stop();
+  }
+  function complete() {
+    if (!active) return;
+    cancel();
+    playback.complete();
+  }
   function browser() {
     return animatePanel(child, now, start, () => {
-      paint(now() - start);
+      if (!playback.paint(now() - start)) complete();
       return active ? 0 : undefined;
     });
   }
@@ -54,12 +74,20 @@ export function playFrames(
       // Map the last target to the page clock before drawing. A fallback
       // includes time spent waiting for the upload or the next display.
       start = now() - target;
-      paint(target);
-      if (!active || !submit || (await submit())) continue;
+      const moving = playback.paint(target);
       if (!active) return;
-      stop();
-      stop = browser();
-      return;
+      const accepted = !sink || (await sink.submit());
+      if (!active) return;
+      if (!moving) {
+        if (accepted && sink) await sink.drain();
+        complete();
+        return;
+      }
+      if (!accepted) {
+        stop();
+        stop = browser();
+        return;
+      }
     }
   }
   if (source) {
@@ -69,12 +97,8 @@ export function playFrames(
       void source.postMessage("stop").catch(console.warn);
     };
     void play(source).catch((error) => {
-      if (active) failed(error);
+      if (active) playback.failed(error);
     });
   } else stop = browser();
-  return () => {
-    if (!active) return;
-    active = false;
-    stop();
-  };
+  return cancel;
 }

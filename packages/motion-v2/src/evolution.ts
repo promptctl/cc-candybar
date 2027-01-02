@@ -91,6 +91,15 @@ export interface LostState {
   readonly occurrences?: never;
   readonly exchanges?: never;
 }
+// Internal observations of a prescribed load have one recipient, unlike an
+// exchange. They become evidence only when the interval publishes.
+export const appliedLoads = Symbol.for("@promptctl/candymotion/applied-loads");
+export interface LoadDraft {
+  readonly output: number;
+  readonly member: symbol;
+  readonly source: string;
+  readonly amount: unknown;
+}
 export interface Exchange<
   F extends number | symbol = number,
   T extends number | symbol = number,
@@ -125,6 +134,7 @@ export interface Evolved<
   K extends PropertyKey = never,
 > extends Activity<E, K> {
   readonly exchanges?: ReadonlyArray<Covered<O>>;
+  readonly [appliedLoads]?: readonly LoadDraft[];
   readonly kind?: never;
   readonly next: S;
   readonly output: O;
@@ -154,6 +164,7 @@ export interface PreparedEvolution<O = readonly unknown[]> {
   readonly needs: readonly Need[];
   readonly occurrences?: readonly TimedOccurrence[];
   readonly exchanges?: readonly Exchange[];
+  readonly loads?: readonly LoadDraft[];
   readonly output: O;
   readonly publish?: () => void;
 }
@@ -222,6 +233,7 @@ export function history<S, I, O, U = never>(
     check: () => void,
     batch: readonly unknown[],
   ) => I,
+  recordsLoads = false,
 ) {
   const get = checkedAccess(checkWorld);
   let prior: S;
@@ -276,6 +288,7 @@ export function history<S, I, O, U = never>(
       return {
         ...activity(result, interval, check),
         exchanges: read(result, "exchanges"),
+        loads: recordsLoads ? read(result, appliedLoads) : undefined,
         output,
         publish() {
           prior = next;

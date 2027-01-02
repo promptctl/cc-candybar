@@ -54,6 +54,7 @@ async function start() {
     bounce = slider("bounce", ""),
     rate = slider("rate", "×");
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let canvasLost = false;
   let aim: { pointer: number; grip: Grip; from: Point; to: Point } | undefined;
   let clock: number | undefined;
   let next: number | undefined;
@@ -66,7 +67,7 @@ async function start() {
   let sim = open();
   let shown = sim.picture();
   function paint() {
-    view.draw(shown, vectors.checked, aim);
+    if (!canvasLost) view.draw(shown, vectors.checked, aim);
   }
   function stop() {
     if (next !== undefined) cancelAnimationFrame(next);
@@ -74,7 +75,7 @@ async function start() {
     clock = undefined;
   }
   function schedule() {
-    if (paused || aim || document.hidden || !sim.awake) {
+    if (canvasLost || paused || aim || document.hidden || !sim.awake) {
       stop();
       return;
     }
@@ -177,6 +178,7 @@ async function start() {
   };
   document.querySelector<HTMLButtonElement>("#kick")!.onclick = kick;
   canvas.onkeydown = (e) => {
+    if (canvasLost) return;
     if (e.key === " ") toggle();
     else if (e.key === "ArrowRight") step();
     else if (e.key.toLowerCase() === "k") kick();
@@ -187,7 +189,7 @@ async function start() {
   // Cancellation returns to play without charging time spent dragging.
   bindCanvasPointers(canvas, {
     down(event) {
-      if (aim || event.button !== 0) return false;
+      if (canvasLost || aim || event.button !== 0) return false;
       const from = view.point(event);
       const grip = pick(shown, from);
       if (!grip) return false;
@@ -215,6 +217,23 @@ async function start() {
     aim.to = view.point(event);
     paint();
   };
+  // [LAW:no-ambient-temporal-coupling] A lost canvas ends the held gesture
+  // and the current clock span. Restoration repaints even when playback is paused.
+  canvas.addEventListener("contextlost", () => {
+    if (canvasLost) return;
+    if (advanceTo()) shown = sim.picture();
+    canvasLost = true;
+    aim = undefined;
+    stop();
+  });
+  canvas.addEventListener("contextrestored", () => {
+    if (!canvasLost) return;
+    canvasLost = false;
+    view.clear();
+    // A grip can hold a picture older than the latest simulation step.
+    paint();
+    schedule();
+  });
   new ResizeObserver(() => {
     // Resizing moves the origin of a drag. A release in the new layout
     // cannot tell us how far the pointer moved in the old one.
@@ -223,6 +242,7 @@ async function start() {
     schedule();
   }).observe(canvas);
   document.addEventListener("visibilitychange", () => {
+    if (canvasLost) return;
     advanceTo();
     aim = undefined;
     update();

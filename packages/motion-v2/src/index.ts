@@ -6,7 +6,7 @@ export {
   type OutputBinding,
   type Output,
 } from "./output.js";
-export { skipContribution } from "./contribution.js";
+export { finishContribution, skipContribution } from "./contribution.js";
 export type { Trace, TraceChanges, Cause } from "./trace.js";
 export type { AssignmentRecord } from "./writes.js";
 export type { Trigger } from "./work.js";
@@ -47,18 +47,47 @@ export {
 export {
   flight,
   acceleratedFlight,
+  interactingFlight,
   stockedFlight,
+  discs,
+  discFlights,
+  setDiscContact,
+  cohesion,
+  wind,
+  type DiscFlight,
+  type DiscPair,
   captureLaunch,
   type Flight,
   type Launch,
+  type GrainMass,
+  type MassCapability,
 } from "./flight.js";
+export type { Cohesion, CohesionOptions } from "./cohesion.js";
+export {
+  velocityField,
+  linearDrag,
+  type WindLoad,
+  type WindReceipt,
+  type WindOptions,
+  type WindResponse,
+} from "./wind.js";
+export type { DiscContact, DiscImpulse } from "./disc-motion.js";
 export {
   emitter,
   type Emitter,
+  type ShapedEmitter,
+  type AlongEmitter,
+  type ShapedStreamingEmitter,
   type StreamingEmitter,
   type FlightPopulation,
+  type ControlledEmitterOptions,
+  type ControlledEmitter,
+  type ControlledStreamingEmitter,
 } from "./emitter.js";
+export type { GrainReceipt } from "./grain-life.js";
 export type { GrainStream } from "./stream.js";
+export type { EmitterOptions, GrainLifetime } from "./grain-source.js";
+export type { Spray, SprayAim } from "./spray.js";
 export { captureStockBirth, type StockBirth } from "./grain-stock.js";
 export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
 export {
@@ -66,6 +95,14 @@ export {
   type GrainAcceleration,
 } from "./grain-acceleration.js";
 export { neighbors } from "./neighbors.js";
+export {
+  interact,
+  separation,
+  type GrainInteraction,
+  type GrainSample,
+  type PairImpulse,
+  type InteractionFlight,
+} from "./grain-interaction.js";
 export type { Positions } from "./positions.js";
 export {
   ballistic,
@@ -111,6 +148,7 @@ export * from "./perspective.js";
 export * from "./colour.js";
 export {
   polyline,
+  centredSites,
   closedPolyline,
   type Polyline,
   type ClosedPolyline,

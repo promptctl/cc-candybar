@@ -102,6 +102,8 @@ test("a clean consumer can load the package and use its public types", (t) => {
     join(extension, "api.ts"),
     `export {
   whole, portion, accepted, acceleratedFlight, ballistic, flight, emitter,
+  interactingFlight, interact, separation, cohesion, discFlights, discs, setDiscContact,
+  wind, velocityField, linearDrag, captureGrainAcceleration,
   createWorld, createTimedWorld, actionHost, installAction,
   displayCommand, picture, pictureSurface, Region,
 } from "@promptctl/candymotion";`,
@@ -139,6 +141,72 @@ result(grains.time.advance(1));
 if(result(grains.read(flight)).velocity(grain)?.xPerSecond!==.01)
   throw Error("cross-package receiving view");
 result(grains.dispose());
+import {emitter as homeEmitter,flight as homeFlight} from "@promptctl/candymotion";
+import {emitter as remoteEmitter,flight as remoteFlight} from "./extension/api.js";
+function controlledCopy(make:typeof homeFlight, bind:typeof homeEmitter) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+  const pair=result(w.edit(d=>make(d,Symbol(),gravity)));
+  const producer=result(bind(w,pair,{lifetime:"manual",limit:1}));
+  const at={frame:"world",x:0,y:0} as const;
+  const still={frame:"world",xPerSecond:0,yPerSecond:0} as const;
+  result(producer.emit(at,2,still));
+  result(producer.setLimit(2));
+  result(w.time.advance(1));
+  const receipt=result(producer.read());
+  if(receipt.live!==2 || receipt.served!==2n || receipt.unserved!==0n)
+    throw Error("cross-package producer limit");
+  result(w.set(pair[0],{kind:"retire",id:result(w.read(pair[0])).member(0)!}));
+  if(result(producer.read()).live!==1) throw Error("cross-package producer retirement");
+  result(w.dispose());
+}
+controlledCopy(homeFlight,remoteEmitter);
+controlledCopy(remoteFlight,homeEmitter);
+import {interactingFlight as homeInteraction,interact as homeLink,separation} from "@promptctl/candymotion";
+import {interactingFlight as remoteInteraction,interact as remoteLink} from "./extension/api.js";
+function jointCopy(make:typeof homeInteraction, link:typeof homeLink) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:100});
+  const mass={unit:"kg",value:1} as const;
+  const a=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const b=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const rule=separation({unit:"m",value:.75},{unit:"N s",value:.6});
+  result(w.edit(d=>{link(d,a,b,rule)}));
+  for (const [f,n,x] of [[a,0,0],[b,1,.5]] as const)
+    result(w.set(f[0],{kind:"emit",grains:[{number:n,at:{frame:"world",x,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  const step=w.time.advance(1);result(step);
+  if(step.transfers.length!==1 || result(w.read(a[0])).velocity(result(w.read(a[0])).member(0)!)?.xPerSecond!==-.6)
+    throw Error("cross-package joint interaction");
+  result(w.dispose());
+}
+jointCopy(homeInteraction,remoteLink);
+jointCopy(remoteInteraction,homeLink);
+import {cohesion as homeCohesion} from "@promptctl/candymotion";
+import {cohesion as remoteCohesion} from "./extension/api.js";
+function springCopy(make:typeof homeInteraction, link:typeof homeLink,
+  spring:typeof homeCohesion, install:typeof homeCohesion) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:125});
+  const mass={unit:"kg",value:1} as const;
+  const a=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const b=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const launch=(number:number,x:number)=>({number,at:{frame:"world",x,y:0},
+    velocity:{frame:"world",xPerSecond:0,yPerSecond:0}} as const);
+  result(w.set(a[0],{kind:"emit",grains:[launch(0,0)]}));
+  result(w.set(b[0],{kind:"emit",grains:[launch(1,1.5)]}));
+  const [connection]=result(w.edit(d=>[link(d,a,b,spring())] as const));
+  const step=w.time.advance(1);result(step);
+  const frameA=result(w.read(a[0]));
+  if(step.transfers.length!==1 || frameA.velocity(frameA.member(0)!)?.xPerSecond!==.25)
+    throw Error("cross-package spring link");
+  result(w.withdraw(connection));
+  const local=result(w.edit(d=>make(d,Symbol(),gravity,{mass})));
+  const installed=result(install(w,local));
+  result(w.set(local[0],{kind:"emit",grains:[launch(0,0),launch(1,1.5)]}));
+  result(w.time.advance(1));
+  const frame=result(w.read(local[0]));
+  if(frame.velocity(frame.member(0)!)?.xPerSecond!==.25) throw Error("cross-package local spring");
+  result(installed.stop());result(w.dispose());
+}
+springCopy(homeInteraction,remoteLink,homeCohesion,remoteCohesion);
+springCopy(remoteInteraction,homeLink,remoteCohesion,homeCohesion);
 `,
   );
   writeFileSync(
@@ -239,7 +307,32 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
 }
 `,
   );
-  files.push("consumer.ts", "action-copies.ts");
+  writeFileSync(
+    join(cwd, "disc-copies.ts"),
+    `import * as home from "@promptctl/candymotion";
+import * as remote from "./extension/api.js";
+import {result} from "./example/result.js";
+for (const [host, author] of [[home, remote], [remote, home]] as const) {
+  const w=host.createTimedWorld(Symbol(), {unit:"simulation ms",value:100});
+  const zero={unit:"m/s²",value:0} as const;
+  const law=author.ballistic({frame:"world",x:zero,y:zero});
+  const kg={unit:"kg",value:1} as const;
+  const policy={radius:{unit:"m",value:.125},restitution:1} as const;
+  const pair=result(author.discFlights(w,{scope:Symbol(),law,mass:kg},{scope:Symbol(),law,mass:kg},policy));
+  const source=result(author.emitter(w,pair.second,{lifetime:"manual",limit:1}));
+  result(w.set(pair.first[0],{kind:"emit",grains:[{number:1,at:{frame:"world",x:0,y:0},velocity:{frame:"world",xPerSecond:4,yPerSecond:0}}]}));
+result(source.emit({frame:"world",x:.75,y:0},1,{frame:"world",xPerSecond:0,yPerSecond:0}));
+  result(w.time.advance(1));
+if(result(source.read()).served!==1n) throw Error("cross-copy disc birth");
+  const step=w.time.advance(1); result(step);
+  if(step.transfers.filter(t=>t.kind==="solved" && t.source==="disc impact").length!==1)
+    throw Error("cross-copy paired contact");
+  result(pair.set(undefined)); result(pair.set(policy));
+  result(w.dispose());
+}
+`,
+  );
+  files.push("consumer.ts", "action-copies.ts", "disc-copies.ts");
   const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
   const browser = [
     "example/assignment-view.ts",
@@ -272,6 +365,15 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   execFileSync(
     process.execPath,
     [
+      fileURLToPath(new URL("./disc-cost.mjs", import.meta.url)),
+      pkg,
+      join(cwd, "disc-cost"),
+    ],
+    { cwd, stdio: "inherit" },
+  );
+  execFileSync(
+    process.execPath,
+    [
       fileURLToPath(new URL("./cut-cost.mjs", import.meta.url)),
       pkg,
       join(cwd, "cut-cost"),
@@ -280,19 +382,36 @@ for (const [hostAPI, author] of [[home, extension], [extension, home]] as const)
   );
   run(
     cwd,
-    browser.filter((file) => file !== "example/terminal-browser.ts" && !file.startsWith("example/measured-board")),
+    browser.filter(
+      (file) =>
+        file !== "example/terminal-browser.ts" &&
+        !file.startsWith("example/measured-board"),
+    ),
     "ES2022,DOM",
   );
   run(cwd, ["example/terminal-browser.ts"], "ES2022,DOM,DOM.Iterable");
   // The installed application imports the solver and has a private build.
   // Public consumer declarations above remain checked independently.
-  run(cwd, ["example/measured-board.ts", "example/measured-board-host.ts"], "ES2022,ESNext.Disposable,DOM", false);
+  run(
+    cwd,
+    ["example/measured-board.ts", "example/measured-board-host.ts"],
+    "ES2022,ESNext.Disposable,DOM",
+    false,
+  );
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
+  cpSync("test/wind-copies.mjs", join(cwd, "wind-copies.mjs"));
+  cpSync(
+    "test/fracture-emitter-copies.mjs",
+    join(cwd, "fracture-emitter-copies.mjs"),
+  );
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `import "./example/action-life.js";
+import "./example/impact-wind.js";
+import "./example/grain-path.js";
+import { verifyWindCopies } from "./wind-copies.mjs";
 import "./example/recycled-queue.js";
 import "./example/presented-ink.js";
 import { runRetainedBoard, runPrintedPlates } from "./example/retained-board.js";
@@ -304,6 +423,12 @@ import "./example/refit.js";
 import "./example/displayed-input.js";
 import * as motion from "@promptctl/candymotion";
 import * as extension from "./extension/api.js";
+verifyWindCopies(motion, extension);
+import * as otherMotion from "./extension/node_modules/@promptctl/candymotion/dist/index.js";
+import * as nativeMotion from "@promptctl/candymotion/rapier";
+import * as otherNative from "./extension/node_modules/@promptctl/candymotion/dist/rapier.js";
+import { verifyFractureCopies } from "./fracture-emitter-copies.mjs";
+await verifyFractureCopies([motion, otherMotion], [nativeMotion, otherNative]);
 import * as pressure from "./example/solar-pressure.js";
 import * as mechanics from "./example/solar-mechanics.js";
 import assert from "node:assert/strict";
@@ -441,6 +566,169 @@ for (const {refs,retained} of streams) {
   assert.ok(retained);
   assert.deepEqual(refs.map(ref=>ref.deref()),[undefined,undefined,undefined,undefined,undefined]);
 }
+
+// A pending fracture spray owns its captured pattern and assembly capability,
+// but does not retain the installation facade or authored pattern objects.
+const {Region,dividePlate}=await import("@promptctl/candymotion");
+const {assembly,onCarrier,separating,captureLoad,sprayOnBreak}=await import("@promptctl/candymotion/rapier");
+function fractureRefs(broken) {
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+  const stock=Symbol(), tile=Symbol(), at=(x,y)=>({frame:stock,x,y});
+  const sheet=new Region(stock,[[at(0,0),at(4,0),at(4,2),at(0,2)]]);
+  const [parts,loads]=take(w.edit(d=>assembly(d,first,{
+    gravity:{x:0,y:0},bodies:[{id:tile,x:2,y:1,
+      shape:{kind:"plate",region:sheet,metresPerUnit:1},motion:{kind:"dynamic",density:1}}]
+  })));
+  const id=take(w.read(parts)).member(tile);
+  const sparks=take(emitter(w));
+  const facade={edit:w.edit,read:w.read,inspect:w.inspect};
+  const view={}, pattern={aim:"world",speed:{unit:"m/s",value:2,view},directions:[[0,1]],view};
+  take(sprayOnBreak(facade,sparks.grains,parts,id,2,pattern));
+  if(broken) {
+    const split=onCarrier(id,dividePlate(sheet,at(1,0),at(1,2)));
+    take(w.edit(d=>d.submit(loads,"cut",separating(split),captureLoad)));
+    take(w.time.advance(1));
+  }
+  return {w,refs:[facade,view,pattern,pattern.speed,pattern.directions,pattern.directions[0]].map(v=>new WeakRef(v))};
+}
+const fractures=[fractureRefs(false),fractureRefs(true)];
+await new Promise(setImmediate);
+global.gc();
+for(const {w,refs} of fractures) {
+  assert.deepEqual(refs.map(ref=>ref.deref()),Array(6).fill(undefined));
+  assert.ok(w.time.advance(1).accepted);
+  assert.ok(w.dispose().accepted);
+}
+
+// Retaining a flight reading must not retain the installation's later index.
+const {ballistic,cohesion,interact,interactingFlight,captureGrainAcceleration,PackedGrains}=await import("@promptctl/candymotion");
+function flightRefs(stop) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:125});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const acceleration=x=>({frame:"world",x:{unit:"m/s²",value:x},y:{unit:"m/s²",value:0}});
+  const f=take(w.edit(d=>interactingFlight(d,Symbol(),ballistic(acceleration(0)),{mass:{unit:"kg",value:1}})));
+  const spring=take(cohesion(w,f));
+  take(w.set(f[0],{kind:"emit",grains:[0,1].map((number)=>({number,
+    at:{frame:"world",x:number*1.5,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}))}));
+  const start=take(w.read(f[0]));
+  const id=start.member(0);
+  take(w.edit(d=>d.submit(f[2],"drive",{id,value:acceleration(2)},captureGrainAcceleration)));
+  take(w.time.advance(1));
+  const middle=new WeakRef(take(w.read(f[0])));
+  take(w.time.advance(1));
+  if(stop)take(spring.stop());
+  take(w.dispose());
+  return {start,middle};
+}
+const flights=[flightRefs(false),flightRefs(true)];
+await new Promise(setImmediate);
+global.gc();
+for(const {start,middle} of flights) {
+  assert.ok(start.get(start.member(0)));
+  assert.equal(middle.deref(),undefined);
+}
+
+// A collected intermediate view cannot turn a small edit into a full spring
+// replay. Reusing a number still changes the issued life at that location.
+function balancedEdit(keep, edit) {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:125});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const law=ballistic({frame:"world",x:{unit:"m/s²",value:0},y:{unit:"m/s²",value:0}});
+  const make=()=>take(w.edit(d=>interactingFlight(d,Symbol(),law,{mass:{unit:"kg",value:1}})));
+  const a=make(), b=make(), held=[];
+  const launch=(number,x,y)=>({number,at:{frame:"world",x,y},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}});
+  for(const [f,x] of [[a,0],[b,1]])
+    take(w.set(f[0],{kind:"emit",grains:Array.from({length:54},(_,i)=>launch(i,x,5*i))}));
+  for(const spacing of [0.5,1.5])
+    take(w.edit(d=>{interact(d,a,b,cohesion({spacing:{unit:"m",value:spacing},damping:{unit:"N s/m",value:1}}))}));
+  take(w.time.advance(1));
+  const hold=()=>{if(keep)held.push(take(w.read(a[0])))};
+  if(edit==="reuse") {
+    const id=take(w.read(a[0])).member(1);
+    take(w.set(a[0],{kind:"retire",id}));hold();
+    take(w.set(a[0],{kind:"emit",grains:[launch(1,0,5)]}));
+  } else {
+    for(let i=0;i<(edit==="twice"?2:1);i++) {
+      take(w.set(a[0],{kind:"emit",grains:[launch(100+i,100+i,0)]}));hold();
+      const id=take(w.read(a[0])).member(100+i);
+      take(w.set(a[0],{kind:"retire",id}));
+    }
+  }
+  return {w,held};
+}
+const edits=[false,true].flatMap(keep=>["once","twice","reuse"].map(edit=>({edit,...balancedEdit(keep,edit)})));
+await new Promise(setImmediate);
+global.gc();
+for(const {w,held,edit} of edits) {
+  const tick=w.time.advance(1);assert.ok(tick.accepted,tick.cause);
+  assert.equal(tick.transfers.filter(t=>t.source==="grain interaction").length,edit==="reuse"?2:0);
+  assert.ok(Array.isArray(held));assert.ok(w.dispose().accepted);
+}
+
+// Removing one link must release its peer reading while the other link lives.
+function withdrawnPeer() {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:100});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const law=ballistic({frame:"world",x:{unit:"m/s²",value:0},y:{unit:"m/s²",value:0}});
+  const make=()=>take(w.edit(d=>interactingFlight(d,Symbol(),law,{mass:{unit:"kg",value:1}})));
+  const a=make(),b=make(),c=make();
+  for(const [f,number] of [[a,0],[b,1],[c,2]])take(w.set(f[0],{kind:"emit",grains:[{
+    number,at:{frame:"world",x:number*.75,y:0},velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  take(w.edit(d=>[interact(d,a,b,cohesion())]));
+  const [bc]=take(w.edit(d=>[interact(d,b,c,cohesion())]));
+  take(w.time.advance(1));
+  take(w.withdraw(bc));
+  const old=new WeakRef(take(w.read(c[0])));
+  take(w.set(c[0],{kind:"emit",grains:[{number:3,at:{frame:"world",x:100,y:0},
+    velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  return {w,old,c};
+}
+const peer=withdrawnPeer();
+await new Promise(setImmediate);
+global.gc();
+assert.equal(peer.old.deref(),undefined);
+assert.ok(peer.w.read(peer.c[0]).accepted);
+assert.ok(peer.w.dispose().accepted);
+
+// A failed final route must also release the routes prepared before it.
+function refusedPeers() {
+  const w=createTimedWorld(Symbol(),{unit:"simulation ms",value:100});
+  const take=o=>{assert.ok(o.accepted,o.cause);return o.result};
+  const law=ballistic({frame:"world",x:{unit:"m/s²",value:0},y:{unit:"m/s²",value:0}});
+  const gate={closed:false};
+  class Rows {
+    constructor(rows=new PackedGrains()){this.rows=rows}
+    copy(){return new Rows(this.rows.copy())}
+    get(...args){if(gate.closed)throw Error("provider refused");return this.rows.get(...args)}
+    visit(...args){if(gate.closed)throw Error("provider refused");return this.rows.visit(...args)}
+    put(...args){return this.rows.put(...args)}
+    remove(...args){return this.rows.remove(...args)}
+  }
+  const make=rows=>take(w.edit(d=>interactingFlight(d,Symbol(),law,{mass:{unit:"kg",value:1}},rows)));
+  const a=make(),b=make(),c=make(new Rows()),d=make();
+  const emit=(f,number,x)=>take(w.set(f[0],{kind:"emit",grains:[{number,at:{frame:"world",x,y:0},
+    velocity:{frame:"world",xPerSecond:0,yPerSecond:0}}]}));
+  emit(a,0,0);emit(b,1,1);emit(c,2,2);emit(d,3,3);
+  const link=(x,y)=>take(w.edit(edit=>[interact(edit,x,y,cohesion({reach:{unit:"m",value:1.5}}))]))[0];
+  link(b,a);const bc=link(b,c),bd=link(b,d);
+  gate.closed=true;
+  const refused=w.time.elapse({unit:"host ms",value:111});
+  assert.equal(refused.accepted,false);
+  gate.closed=false;
+  take(w.withdraw(bc));take(w.withdraw(bd));
+  const old=[c,d].map(f=>new WeakRef(take(w.read(f[0]))));
+  for(const [f,number] of [[c,2],[d,3]]) {
+    const id=take(w.read(f[0])).member(number);
+    take(w.set(f[0],{kind:"retire",id}));emit(f,number,20);
+  }
+  return {w,old};
+}
+const failed=refusedPeers();
+await new Promise(setImmediate);
+global.gc();
+assert.deepEqual(failed.old.map(ref=>ref.deref()),[undefined,undefined]);
+assert.ok(failed.w.dispose().accepted);
 `,
   });
   // The extension and the owning world have different JS constructors.
@@ -474,6 +762,14 @@ assert.ok(timed.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+  execFileSync(process.execPath, ["example/rapier-fracture-sites.js"], {
+    cwd,
+    stdio: "inherit",
+  });
+  execFileSync(process.execPath, ["example/rapier-fracture-spray.js"], {
+    cwd,
+    stdio: "inherit",
+  });
   verifyBrowserExamples(cwd, (message) => t.diagnostic(message));
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
@@ -639,8 +935,12 @@ try {
   });
   // The isolated consumer uses the checkout's test bundler. The installed
   // library and its runtime dependencies still come from the archive.
-  const bundler = fileURLToPath(new URL(".", import.meta.resolve("esbuild/package.json")));
+  const bundler = fileURLToPath(
+    new URL(".", import.meta.resolve("esbuild/package.json")),
+  );
   symlinkSync(bundler, join(cwd, "node_modules", "esbuild"), "junction");
+  // The shipped studies import these engineering helpers from the archive.
+  cpSync(join(pkg, "test"), join(cwd, "test"), { recursive: true });
   const env = { ...process.env };
   // Each installed study is a new runner with executable source and evidence.
   delete env.NODE_TEST_CONTEXT;
@@ -664,6 +964,11 @@ try {
       folder: "installed-surfaces",
       files: ["foundry.test.mjs", "browser.test.mjs", "playground.test.mjs"],
       evidenceFiles: ["foundry-verification.json"],
+    },
+    {
+      folder: "installed-impact-lab",
+      files: ["headless.test.mjs", "cost.test.mjs", "browser.test.mjs"],
+      evidenceFiles: ["impact-comparisons.json"],
     },
   ];
   for (const { folder, files, evidenceFiles } of installed) {
@@ -714,8 +1019,20 @@ function run(cwd, files, lib, declaration = true) {
     { cwd, stdio: "inherit" },
   );
   for (const file of files)
-    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], {
-      cwd,
-      stdio: "inherit",
-    });
+    execFileSync(
+      process.execPath,
+      [
+        ...([
+          "example/rapier-mounted-spray.ts",
+          "example/grain-budget.ts",
+        ].includes(file)
+          ? ["--expose-gc"]
+          : []),
+        file.replace(/\.ts$/, ".js"),
+      ],
+      {
+        cwd,
+        stdio: "inherit",
+      },
+    );
 }

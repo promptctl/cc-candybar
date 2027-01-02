@@ -12,11 +12,11 @@ const workspace = {
   ],
   preview: [
     "Running site",
-    "Follow a link to make a request to Afterglow. The address and response code are shown above the page. Use Home to return to the saved homepage. The server and /health readings follow this same app.",
+    "Follow a link to make a request to the project. The address and response code are shown above the page. Use Home to return to the saved homepage. The server and /health readings follow this same app.",
   ],
   editor: [
     "Source · index.html",
-    "This read-only file supplies the homepage. Watch Qwen draft changes here. The server, tests and download use the last saved version until a complete edit lands.",
+    "See the saved homepage here. Green lines changed in the last save. Live edits to the preview appear in the download once Qwen saves them to the project.",
   ],
   window: [
     "Floating window",
@@ -31,7 +31,7 @@ const workspace = {
     "The yellow light starts or stops the three-step tutorial without changing your session.",
   ],
   homepage: [
-    "Afterglow homepage",
+    "Project homepage",
     "Maximize the site with the same terminal floating over it. Use the green light again or press Escape to return.",
   ],
   replay: [
