@@ -1,0 +1,44 @@
+import { collision, lamina, loadRapier } from "@promptctl/candymotion/rapier";
+import { stock } from "./mesh.js";
+import { at } from "./plate.js";
+
+const R = await loadRapier();
+const zero = at(0, 0);
+let count = Infinity;
+for (const options of [{ maxEdge: 0.5 }, { maxEdge: 2 }, {}]) {
+  const frame = { metresPerUnit: 1, origin: zero, ...options };
+  const { shape } = collision(R, stock, frame);
+  const hit = (x: number, y: number) =>
+    shape.intersectsShape(zero, 0, new R.Ball(0.01), { x, y }, 0);
+  if (
+    shape.shapes.length >= count ||
+    hit(2, 1) ||
+    !hit(2, 1 / 16) ||
+    !hit(5 + 1 / 32, 1 + 1 / 32)
+  )
+    throw Error("proxy coarsening");
+  count = shape.shapes.length;
+  for (const speed of [-1, 1]) {
+    const w = new R.World(zero);
+    try {
+      w.timestep = 0.01;
+      const plate = w.createRigidBody(R.RigidBodyDesc.dynamic());
+      const part = lamina(R, stock, { ...frame, kilogramsPerSquareMetre: 1 });
+      w.createCollider(part.collider, plate);
+      const ball = w.createRigidBody(
+        R.RigidBodyDesc.dynamic().setTranslation(2, -0.17).setLinvel(0, speed),
+      );
+      w.createCollider(R.ColliderDesc.ball(0.15), ball);
+      for (let i = 0; i < 8; i++) w.step();
+      const v = plate.linvel();
+      if (
+        speed > 0
+          ? !(v.y > 0)
+          : v.x || v.y || plate.angvel() || ball.linvel().y !== speed
+      )
+        throw Error("contact or free motion");
+    } finally {
+      w.free();
+    }
+  }
+}

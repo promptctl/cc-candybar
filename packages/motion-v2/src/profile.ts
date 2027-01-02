@@ -16,6 +16,7 @@ import {
   pointAlong,
   turn,
 } from "./planar.js";
+import { refine } from "./mesh.js";
 import { partition } from "./triangles.js";
 
 // [LAW:one-source-of-truth] Project within the measured native subshape,
@@ -231,10 +232,14 @@ export interface Scale<S extends symbol> {
   readonly origin?: Point<S>;
 }
 
+interface Resolution {
+  readonly maxEdge?: number;
+}
+
 export function collision<S extends symbol>(
   rapier: Shapes,
   region: Region<S>,
-  conversion: Scale<NoInfer<S>>,
+  conversion: Scale<NoInfer<S>> & Resolution,
 ) {
   const { shape, placement } = profile(rapier, region, conversion);
   return { shape, ...placement };
@@ -255,7 +260,7 @@ type CutProfile<S extends symbol> = (
 function profile<S extends symbol>(
   rapier: Shapes,
   region: Region<S>,
-  conversion: Scale<NoInfer<S>>,
+  conversion: Scale<NoInfer<S>> & Resolution,
   cut?: CutProfile<S>,
 ) {
   const frame = region.representation;
@@ -270,7 +275,11 @@ function profile<S extends symbol>(
     return { frame: local, x: finite(x), y: finite(y) } as const;
   }
   const { rectangles, triangles } = partition(region);
-  const boxes = rectangles && cuboids(rapier, rectangles, placement.metres);
+  const { maxEdge } = conversion;
+  const boxes =
+    maxEdge === undefined && rectangles
+      ? cuboids(rapier, rectangles, placement.metres)
+      : undefined;
   if (!boxes && cut) return { placement, ...cut(placement) };
   // [LAW:parse-dont-validate] Check the actual physical coordinates. Two
   // walls can be distinct on the sheet yet coincide in the native solver.
@@ -278,22 +287,29 @@ function profile<S extends symbol>(
     local,
     region.contours.map((loop) => loop.map(native)),
   );
+  function* faces() {
+    for (const corners of triangles)
+      yield { corners, walls: [undefined, undefined, undefined] as const };
+  }
   const parts =
     boxes ??
-    Array.from(triangles, ([a, b, c]) => {
-      const p = native(a),
-        q = native(b),
-        r = native(c);
-      checkTurn(p, q, r);
-      return {
-        shape: new rapier.Triangle(p, q, r),
-        position: { x: 0, y: 0 },
-        rim: {
-          kind: "triangle" as const,
-          vertices: [vertex(a, p), vertex(b, q), vertex(c, r)],
-        },
-      };
-    });
+    Array.from(
+      maxEdge === undefined ? faces() : refine(faces(), maxEdge),
+      ({ corners: [a, b, c] }) => {
+        const p = native(a),
+          q = native(b),
+          r = native(c);
+        checkTurn(p, q, r);
+        return {
+          shape: new rapier.Triangle(p, q, r),
+          position: { x: 0, y: 0 },
+          rim: {
+            kind: "triangle" as const,
+            vertices: [vertex(a, p), vertex(b, q), vertex(c, r)],
+          },
+        };
+      },
+    );
   const shape = new rapier.Compound(
     parts.map((p) => p.shape),
     parts.map((p) => p.position),
@@ -310,7 +326,7 @@ export interface Material<S extends symbol> extends Scale<S> {
 export function lamina<S extends symbol>(
   rapier: Shapes & Pick<typeof R, "ColliderDesc">,
   region: Region<S>,
-  material: Material<NoInfer<S>>,
+  material: Material<NoInfer<S>> & Resolution,
 ) {
   const { rim, ...result } = massive(rapier, region, material);
   return result;
@@ -319,7 +335,7 @@ export function lamina<S extends symbol>(
 function massive<S extends symbol>(
   rapier: Shapes & Pick<typeof R, "ColliderDesc">,
   region: Region<S>,
-  material: Material<NoInfer<S>>,
+  material: Material<NoInfer<S>> & Resolution,
   cut?: CutProfile<S>,
 ) {
   const scale = material.metresPerUnit;
@@ -335,7 +351,7 @@ function massive<S extends symbol>(
   const { placement, shape, angle, rim } = profile(
     rapier,
     region,
-    { metresPerUnit: scale, origin },
+    { ...material, metresPerUnit: scale, origin },
     cut,
   );
   const centre = placement.metres(sourceCentre);
