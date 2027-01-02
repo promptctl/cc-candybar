@@ -34,7 +34,7 @@ import {
   hasKick,
   opening,
   openingLoads,
-  type DepartureReceipt,
+  receipts,
 } from "./departure.js";
 import { ownedOutput } from "./owned-output.js";
 import { Roster, type BodyId, type Plate, type Profile } from "./roster.js";
@@ -264,7 +264,7 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
   readonly impacts: readonly Impact[];
-  readonly openings: readonly DepartureReceipt[];
+  readonly openings: typeof noOpenings;
   readonly applied: (actuation: AnyActuation) => boolean;
 }
 
@@ -294,9 +294,9 @@ interface Configuration {
   readonly fractures: ReadonlyMap<symbol, FractureRecord>;
   pendingContacts: PendingContacts;
 }
-const noOpenings: readonly DepartureReceipt[] = Object.freeze([]);
+const noOpenings = receipts([]);
 interface Observation {
-  readonly openings?: readonly DepartureReceipt[];
+  readonly openings?: typeof noOpenings;
   readonly contacts?: readonly Contact[];
   readonly impacts?: readonly Impact[];
   readonly applied?: ReadonlySet<AnyActuation>;
@@ -1252,23 +1252,20 @@ function played(
 
 function mechanicalExchanges(frame: AssemblyFrame) {
   const later = solvedExchanges(frame);
-  if (!frame.openings.length) return later;
-  return [
-    ...frame.openings.flatMap((receipt) =>
-      hasKick(receipt)
-        ? [
-            exchange(
-              receipt.support,
-              receipt.ticket.part,
-              "departure",
-              receipt,
-              (v) => v,
-            ),
-          ]
-        : [],
-    ),
-    ...later,
-  ];
+  if (!frame.openings.size) return later;
+  const transfers = [];
+  for (const receipt of frame.openings)
+    if (hasKick(receipt))
+      transfers.push(
+        exchange(
+          receipt.support,
+          receipt.ticket.part,
+          "departure",
+          receipt,
+          (v) => v,
+        ),
+      );
+  return [...transfers, ...later];
 }
 
 function solvedExchanges(frame: AssemblyFrame) {
@@ -1485,7 +1482,7 @@ function participant<Kick extends AssemblyCommand>(
         applied: input?.applied,
         openings:
           input?.openings &&
-          Object.freeze(
+          receipts(
             Array.from(input.openings.values(), (v) =>
               Object.freeze({ ...v, interval }),
             ),

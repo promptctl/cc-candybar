@@ -2940,7 +2940,8 @@ reaction. Omitting the kick leaves both velocities unchanged at release.
 For a continuous force through the joined interval, use
 `actuation(force, connection)` instead.
 
-The assembly's `openings` lists this interval's receipts. Each retains
+Use `frame.openings.get(ticket)` for one result or iterate
+`frame.openings` for the interval's receipts. Each retains
 the ticket, material mark if supplied, world point, initial point velocity
 and both signed impulses with moments about their respective mass centres.
 The optional `publish(receipt, edit)` can retain that evidence with the

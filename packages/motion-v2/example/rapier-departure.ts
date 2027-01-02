@@ -197,7 +197,7 @@ function run(fixed: boolean, zero: boolean, veto = false, reverse = false) {
   check(
     receipt &&
       receipt.ticket === ticket &&
-      read().openings[0] === receipt &&
+      read().openings.get(ticket) === receipt &&
       !read().connection(main.key) &&
       Object.isFrozen(receipt.velocity) &&
       receipt.mark?.y === -0.25 &&
@@ -237,7 +237,7 @@ function run(fixed: boolean, zero: boolean, veto = false, reverse = false) {
     const next = w.time.advance(1);
     result(next);
     check(
-      !read().openings.length &&
+      !read().openings.size &&
         !next.transfers.some((t) => t.source === "departure"),
       "replayed",
     );
@@ -262,4 +262,48 @@ for (const [fixed, zero] of [
     clean.every((n, i) => n === retry[i] && n === flipped[i]),
     "different trajectories",
   );
+}
+
+// The support moves and turns while the ticket waits. Never sample
+// launch velocity or the reaction arm at request time.
+{
+  const ready = fixture(0, false, true);
+  const { w, state, read, port } = setup([ready.part, ready.support]);
+  const part = read().member(ready.part.id)!,
+    support = read().member(ready.support.id)!;
+  const key = ready.key;
+  result(
+    w.set(state, {
+      kind: "fasten",
+      key,
+      contacts: false,
+      angle: 0,
+      a: { frame: { local: support }, x: 1, y: 0.25 },
+      b: pin.on(part, at(0, -0.25)),
+    }),
+  );
+  const ticket = new Departure(read().connection(key)!, part, impulse);
+  const gate = result(w.install({ id: Symbol(), initial: false }));
+  result(releaseWhenClear(w, state, port, ticket, accepted(gate)));
+  result(w.time.advance(5));
+  const original = read(),
+    p = original.get(part)!,
+    m = original.get(support)!;
+  const armX = 0.25 * Math.sin(p.angle),
+    armY = -0.25 * Math.cos(p.angle);
+  check(
+    p.x !== 0 && p.angle !== 0 && !original.openings.size,
+    "wait did not travel",
+  );
+  result(w.set(gate, true));
+  result(w.time.advance(1));
+  const receipt = read().openings.get(ticket)!;
+  expect(receipt.at.x, p.x + armX);
+  expect(receipt.at.y, p.y + armY);
+  expect(receipt.velocity.xPerSecond, p.vx - p.spin * armY);
+  expect(receipt.velocity.yPerSecond, p.vy + p.spin * armX);
+  expect(receipt.supportImpulse.angular.value, 2 * (p.y + armY - m.y));
+  expect(read().get(part)!.vx, p.vx + 2);
+  expect(read().get(support)!.vx, m.vx - 1);
+  result(w.dispose());
 }

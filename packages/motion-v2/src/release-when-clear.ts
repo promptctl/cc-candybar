@@ -60,13 +60,7 @@ export function releaseWhenClear<W extends symbol>(
         },
       },
       [0],
-      [
-        current(
-          state,
-          (f) => f.openings.find((r) => r.ticket === ticket),
-          Object.is,
-        ),
-      ],
+      [current(state, (f) => f.openings.get(ticket), Object.is)],
       (v) => v,
       (receipt: DepartureReceipt | undefined, edit) => {
         if (!receipt) return undefined;

@@ -152,3 +152,15 @@ export function openingLoads(release: ReturnType<typeof opening>) {
   if (reaction === "support") loads.push(on(support, supportImpulse));
   return loads;
 }
+
+// [LAW:locality-or-seam] A pending request needs only its own verdict.
+// Listing transfers and answering individual readers share one index.
+export function receipts(delivered: Iterable<DepartureReceipt>) {
+  const byTicket = new Map<Departure, DepartureReceipt>();
+  for (const item of delivered) byTicket.set(item.ticket, item);
+  return Object.freeze({
+    size: byTicket.size,
+    get: byTicket.get.bind(byTicket),
+    [Symbol.iterator]: byTicket.values.bind(byTicket),
+  });
+}
