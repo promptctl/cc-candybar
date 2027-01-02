@@ -3159,3 +3159,17 @@ Each field starts with a one-byte tag. Tag 1 precedes a uint32 seed,
 2 precedes a uint32 code unit count and UTF-16 string, and 3 precedes
 a uint64 nonnegative safe integer. All numbers and code units are
 little-endian. Seed 813, plate, a, 0, strike, 0 yields 0x311e8542 / 2³².
+
+### Partition stock at measured sites
+
+Pass a Region and an iterable of sites with distinct symbol IDs and material
+points to `partitionAtSites`. Each returned cell associates the captured site
+with its connected parts and inherited source wall spans. A site beyond the
+stock may have no parts. Use `owners(point)` for all nearest IDs on material,
+including ties. A hole has no owner. When multiple parts exist, pass the
+issued `division` to `onCarrier`. Each fresh seam has two adjacent parts.
+`comparisons` counts the site pairs tested during construction.
+
+The [installed coverage example](example/site-cells.ts) moves one site,
+places the source at a large offset and divides a notch through its tip.
+Run it with `npm run check:motion` from the repository root.

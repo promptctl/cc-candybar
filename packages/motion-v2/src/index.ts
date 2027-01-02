@@ -112,6 +112,7 @@ export {
 } from "./trajectory.js";
 export * from "./grain-rows.js";
 export {
+  partitionAtSites,
   dividePlate,
   fracturePlate,
   type Division,
@@ -352,3 +353,4 @@ export {
   type SampleMember,
   type SampleStock,
 } from "./draw.js";
+export type { MaterialSite } from "./site-cells.js";
