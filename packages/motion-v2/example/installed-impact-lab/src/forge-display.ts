@@ -71,7 +71,11 @@ let paused = false;
 let previous = performance.now();
 let pointer: number | undefined;
 let remainder = 0;
+const coolingMs = 840;
 let embers: { x: number; born: number }[] = [];
+type Stroke = { x: number; y: number; dx: number; dy: number; age: number };
+const recent: Stroke[][] = [];
+const fade = 0.46;
 const history = new Map<GrainId, { x: number; y: number; born: number }>();
 function blow(direction: Draft) {
   model.blow(direction);
@@ -103,6 +107,7 @@ function reset() {
   model = forge();
   history.clear();
   embers = [];
+  recent.length = 0;
   remainder = 0;
   ink.clearRect(0, 0, view.w, view.h);
   start();
@@ -166,32 +171,15 @@ for (const [b, d] of fan)
 pause.onclick = () => freeze(!paused);
 button("reset").onclick = reset;
 window.onresize = () => {
-  const old = view;
-  const trails = document.createElement("canvas");
-  trails.width = old.w;
-  trails.height = old.h;
-  trails.getContext("2d")!.drawImage(layer, 0, 0);
   view = layout();
-  const ratio = view.scale / old.scale;
-  ink.drawImage(
-    trails,
-    view.x - old.x * ratio,
-    view.y - old.y * ratio,
-    old.w * ratio,
-    old.h * ratio,
-  );
+  for (const strokes of recent) lightTrails(strokes);
   draw();
 };
 function step() {
   model.advance();
   const frameTime = model.elapsedMs;
-  const { x, y, w, h, scale } = view;
-  ink.globalCompositeOperation = "destination-out";
-  ink.globalAlpha = 0.46;
-  ink.fillRect(0, 0, w, h);
-  ink.globalCompositeOperation = "lighter";
-  ink.lineCap = "round";
-  embers = embers.filter((e) => frameTime - e.born < 840);
+  const strokes: Stroke[] = [];
+  embers = embers.filter((e) => frameTime - e.born < coolingMs);
   const live = model.read();
   live.visit((id, px, py) => {
     const old = history.get(id);
@@ -206,10 +194,32 @@ function step() {
       px = contact;
       py = floorY;
     }
-    const age = frameTime - old.born;
+    strokes.push({
+      x: px,
+      y: py,
+      dx: px - old.x,
+      dy: py - old.y,
+      age: frameTime - old.born,
+    });
+    old.x = px;
+    old.y = py;
+  });
+  for (const id of history.keys()) if (!live.get(id)) history.delete(id);
+  lightTrails(strokes);
+  // A resized canvas can expose trajectories beyond the old viewport.
+  // Keep strokes until their brightest channel fades below one colour step.
+  recent.push(strokes);
+  if (255 * (1 - fade) ** recent.length < 1) recent.shift();
+}
+function lightTrails(strokes: Stroke[]) {
+  const { x, y, w, h, scale } = view;
+  ink.globalCompositeOperation = "destination-out";
+  ink.globalAlpha = fade;
+  ink.fillRect(0, 0, w, h);
+  ink.globalCompositeOperation = "lighter";
+  ink.lineCap = "round";
+  for (const { x: px, y: py, dx, dy, age } of strokes) {
     const hot = Math.max(0, 1 - age / 2600);
-    const dx = px - old.x,
-      dy = py - old.y;
     const len = Math.hypot(dx, dy);
     const size = Math.max(0.86, scale * 0.017) * (1 + Math.min(0.9, len * 2));
     const ax = x + scale * px,
@@ -227,13 +237,10 @@ function step() {
     ink.stroke();
     ink.fillStyle = age < 600 ? "#ffffe0" : "#ffa234";
     ink.fillRect(ax - size * 0.5, ay - size * 0.5, size, size);
-    if (contact !== undefined) {
+    if (py === floorY) {
       glow(ink, ax, view.floor, scale * 0.22, "#ff6d1a9a");
     }
-    old.x = px;
-    old.y = py;
-  });
-  for (const id of history.keys()) if (!live.get(id)) history.delete(id);
+  }
 }
 function draw() {
   const { w, h, x, y, scale, floor, back } = view;
@@ -254,7 +261,7 @@ function draw() {
   for (const ember of embers) {
     const ex = x + ember.x * scale;
     if (ex < 0 || ex > w) continue;
-    const heat = 1 - (model.elapsedMs - ember.born) / 840;
+    const heat = 1 - (model.elapsedMs - ember.born) / coolingMs;
     g.globalAlpha = heat * heat * 0.68;
     g.fillStyle = heat > 0.85 ? "#ffefa2" : "#ff520a";
     const r = Math.max(1.3, scale * 0.025);
