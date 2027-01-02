@@ -2,67 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1484",
-      "ref": "refs/pull/1484/merge",
-      "sha": "9af31ac951714d9259028b1191e8a4aee2e1f8e2",
-      "timestamp": "2027-01-02T12:22:52.814Z",
-      "commits": [
-        {
-          "sha": "9af31ac951714d9259028b1191e8a4aee2e1f8e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T12:14:46Z",
-          "message": "Merge 022138f6c5aa1d42c2518b381d96174f36c58881 into c55642fc7e028288f6d8da3d5ab2a040ace34139\n"
-        },
-        {
-          "sha": "022138f6c5aa1d42c2518b381d96174f36c58881",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:14:33-07:00",
-          "message": "fix(motion-v2): interpolate terminal ink from a single corner reading\n"
-        },
-        {
-          "sha": "aa22e15417d271f4a650302d6a389a212cafd56c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:13:43-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-corners\n"
-        },
-        {
-          "sha": "14f02f89318a672dde8546818d838c969bc8cc74",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:10:59-07:00",
-          "message": "refactor(motion-v2): transfer onto caller-supplied material triangles\n"
-        },
-        {
-          "sha": "efb8b9ba45d037fbd7a9b488d740432c1ad4ce59",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:09:39-07:00",
-          "message": "fix(motion-v2): preserve print islands meeting at a notch\n"
-        },
-        {
-          "sha": "a3874efe55dc6cd0f09d8fd9110b595d66ed5d7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:07:15-07:00",
-          "message": "feat(motion-v2): transfer face corner coordinates through a cut\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
-      "sha": "386e3dcd9a1b31a838cc70514afdb3677805c1fe",
-      "timestamp": "2027-01-02T12:21:42.754Z",
+      "sha": "c626089b6a770d1f48a1c00fb91ac7fa69026e22",
+      "timestamp": "2027-01-02T12:27:05.296Z",
       "commits": [
         {
-          "sha": "386e3dcd9a1b31a838cc70514afdb3677805c1fe",
+          "sha": "c626089b6a770d1f48a1c00fb91ac7fa69026e22",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T12:14:10Z",
-          "message": "Merge 0651cfe9045bfdaee75cf09ab89d93d3360e8a18 into c55642fc7e028288f6d8da3d5ab2a040ace34139\n"
+          "timestamp": "2027-01-02T12:22:51Z",
+          "message": "Merge fabe8c8c2a4b327fc855e08975057970c6cd0d93 into c55642fc7e028288f6d8da3d5ab2a040ace34139\n"
+        },
+        {
+          "sha": "fabe8c8c2a4b327fc855e08975057970c6cd0d93",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:22:21-07:00",
+          "message": "fix(motion): refine unpayable fractures before releasing any pieces\n"
         },
         {
           "sha": "0651cfe9045bfdaee75cf09ab89d93d3360e8a18",
@@ -238,6 +195,56 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1484",
+      "ref": "refs/pull/1484/merge",
+      "sha": "9af31ac951714d9259028b1191e8a4aee2e1f8e2",
+      "timestamp": "2027-01-02T12:22:52.814Z",
+      "commits": [
+        {
+          "sha": "9af31ac951714d9259028b1191e8a4aee2e1f8e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T12:14:46Z",
+          "message": "Merge 022138f6c5aa1d42c2518b381d96174f36c58881 into c55642fc7e028288f6d8da3d5ab2a040ace34139\n"
+        },
+        {
+          "sha": "022138f6c5aa1d42c2518b381d96174f36c58881",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:14:33-07:00",
+          "message": "fix(motion-v2): interpolate terminal ink from a single corner reading\n"
+        },
+        {
+          "sha": "aa22e15417d271f4a650302d6a389a212cafd56c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:13:43-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-corners\n"
+        },
+        {
+          "sha": "14f02f89318a672dde8546818d838c969bc8cc74",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:10:59-07:00",
+          "message": "refactor(motion-v2): transfer onto caller-supplied material triangles\n"
+        },
+        {
+          "sha": "efb8b9ba45d037fbd7a9b488d740432c1ad4ce59",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:09:39-07:00",
+          "message": "fix(motion-v2): preserve print islands meeting at a notch\n"
+        },
+        {
+          "sha": "a3874efe55dc6cd0f09d8fd9110b595d66ed5d7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:07:15-07:00",
+          "message": "feat(motion-v2): transfer face corner coordinates through a cut\n"
         }
       ]
     },
