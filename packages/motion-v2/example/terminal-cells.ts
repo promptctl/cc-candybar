@@ -144,6 +144,25 @@ check(
   a.patches.some((p) => p.vertices.some((v) => v.x === 16 && v.u > 0)),
   "sloping edge interpolates artwork",
 );
+{
+  const first = v(0, 0),
+    second = v(4, 0, 1, 0),
+    third = v(0, 4, 0, 1);
+  let reads = 0;
+  const rotating: FontPatch = {
+    artwork: "triangle",
+    get vertices(): FontPatch["vertices"] {
+      return reads++ % 2 ? [second, third, first] : [first, second, third];
+    },
+  };
+  for (const x of [0, 1]) {
+    const sample = sampleInkPatch(rotating, x, 0);
+    check(
+      sample?.u === x / 4 && sample.v === 0,
+      "weights used a different vertex order",
+    );
+  }
+}
 const sameCorner = [
   tri("one", v(0, 0, 1, 2), v(1, 0), v(0, 1)),
   tri("two", v(0, 0, 7, 8), v(1, 0), v(0, 1)),
