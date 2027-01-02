@@ -95,63 +95,6 @@
       ]
     },
     {
-      "version": "pr-1488",
-      "ref": "refs/pull/1488/merge",
-      "sha": "a6ebe3d814cbe89cdbad8c9a7f2f3c186fcca0ee",
-      "timestamp": "2027-01-02T13:40:49.927Z",
-      "commits": [
-        {
-          "sha": "a6ebe3d814cbe89cdbad8c9a7f2f3c186fcca0ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:32:52-07:00",
-          "message": "Merge 9420a1feb0edb45f752304830d6e12e460a60c58 into ba2dc9e6df4ca8ab1705e976070592486814e3da\n"
-        },
-        {
-          "sha": "9420a1feb0edb45f752304830d6e12e460a60c58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:32:21-07:00",
-          "message": "fix(motion-v2): keep each position and texture value on the same corner\n"
-        },
-        {
-          "sha": "016707465f4d5ce7e06468975341c282d3917dc5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:29:19-07:00",
-          "message": "refactor(motion-v2): sample mesh corners and printed ink through one triangle operation\n"
-        },
-        {
-          "sha": "ac06657d528cdf1a939f7977e89c3aa12eb35b28",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:26:05-07:00",
-          "message": "feat(motion-v2): carry point samples across cuts and draw projected face tiles\n"
-        },
-        {
-          "sha": "eece81eade6094577da19ca93f1a99597f586d99",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:21:25-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-moving-patches\n"
-        },
-        {
-          "sha": "b1774a9d1b8fd3243f5b54846e2aa2993e635add",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T23:08:42-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into plan/shatter-engine\n"
-        },
-        {
-          "sha": "3df08034f02fb61abf28502ab0390aaf1474d993",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T07:04:04-07:00",
-          "message": "docs(motion): plan native capabilities for shattering and reassembly\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ba2dc9e6df4ca8ab1705e976070592486814e3da",
