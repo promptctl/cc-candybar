@@ -21,6 +21,7 @@ import {
   type Outcome,
   type Region,
   type SheetSeparation,
+  type Spray,
 } from "@promptctl/candymotion";
 import {
   assembly,
@@ -576,7 +577,7 @@ export function impactLab(
       ),
     );
   }
-  function source(at: XY, rate: number) {
+  function source(at: XY, rate: number, spray?: Spray<"world">) {
     if (
       !Number.isFinite(rate) ||
       rate < 0 ||
@@ -593,8 +594,12 @@ export function impactLab(
       stream = undefined;
     }
     if (rate > 0) {
+      const location = { frame: "world" as const, ...at },
+        frequency = { unit: "1/s" as const, value: rate };
       const control = take(
-        sparks.stream({ frame: "world", ...at }, { unit: "1/s", value: rate }),
+        spray
+          ? sparks.sprayStream(location, frequency, spray)
+          : sparks.stream(location, frequency),
       );
       stream = { control, at: Object.freeze({ x: at.x, y: at.y }) };
     }

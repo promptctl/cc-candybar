@@ -58,18 +58,21 @@ const stockProperties = {
   thickness: { unit: "m", value: 0.01 },
 } as const;
 
-export const bounds = { x: 2.44, y: 1.57 };
+export const bounds = (portrait: boolean) =>
+  portrait ? { x: 1.57, y: 2.44 } : { x: 2.44, y: 1.57 };
 export const duration = 0.16;
 export function mountedSample(
   fork: Parameters<typeof impactLab>[0],
   mesh: Division<typeof stock>,
+  portrait = false,
 ) {
   const { density, thickness } = stockProperties;
   const lab = impactLab(fork, {
     region: mesh.source,
     surfaceDensity: density.value * thickness.value,
     position: { x: 0, y: 0 },
-    enclosure: bounds,
+    enclosure: bounds(portrait),
+    angle: portrait ? Math.PI / 2 : 0,
   });
   // Multiple grains can be born on the same fracture edge.
   lab.configure({
