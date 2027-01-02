@@ -4,15 +4,22 @@
     {
       "version": "pr-1486",
       "ref": "refs/pull/1486/merge",
-      "sha": "272e89686eda1f3d06a20821cec079cb2f990591",
-      "timestamp": "2027-01-02T13:14:44.070Z",
+      "sha": "acabdf69b8b537c73748fb4a0a4a308fe12b0ee2",
+      "timestamp": "2027-01-02T13:19:23.055Z",
       "commits": [
         {
-          "sha": "272e89686eda1f3d06a20821cec079cb2f990591",
+          "sha": "acabdf69b8b537c73748fb4a0a4a308fe12b0ee2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T13:10:09Z",
-          "message": "Merge d13a68d1d205ce597c71631a0775e28387674428 into 507026310b2bbdbacefd1f1c9f7f979922c8cb6b\n"
+          "timestamp": "2027-01-02T13:12:23Z",
+          "message": "Merge 6f14a1ced6a09397c6ad39e2c2a456cd5a1a7bc6 into 507026310b2bbdbacefd1f1c9f7f979922c8cb6b\n"
+        },
+        {
+          "sha": "6f14a1ced6a09397c6ad39e2c2a456cd5a1a7bc6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:12:12-07:00",
+          "message": "fix(motion-v2): keep the spring endpoint guard private\n"
         },
         {
           "sha": "d13a68d1d205ce597c71631a0775e28387674428",
