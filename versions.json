@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1489",
+      "ref": "refs/pull/1489/merge",
+      "sha": "2ae701df2e57d8a6f6d2d821b385d675e336fdae",
+      "timestamp": "2027-01-02T14:09:13.068Z",
+      "commits": [
+        {
+          "sha": "2ae701df2e57d8a6f6d2d821b385d675e336fdae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:04:02-07:00",
+          "message": "Merge a335b24474e2a5b5fdd1e720c06f8276681af7c2 into 89e7aca774574cd87e24deb456746d19012733f7\n"
+        },
+        {
+          "sha": "a335b24474e2a5b5fdd1e720c06f8276681af7c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:03:51-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
+        },
+        {
+          "sha": "48d21f0e8536f6bfd76dc1253c0eb508331ce0cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:55:58-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
+        },
+        {
+          "sha": "1901db3194d7aa8c270880355b85c6d1549f2edd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:46:42-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
+        },
+        {
+          "sha": "68ee9af5dd8b90b39971dcf90ba38a1b3b95f22a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:43:01-07:00",
+          "message": "test(bench): force a refit between target queries before a single press\n"
+        },
+        {
+          "sha": "032a62f87b259c05ab08d68f142fb372ee36d1d1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:42:26-07:00",
+          "message": "fix(bench): account for boundary stalls and wait for completed targets on refit\n"
+        },
+        {
+          "sha": "0384a96285c7c1ead1bd31e5c09a4d801e9ac94b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
+        },
+        {
+          "sha": "80de9c1be0a81fa0be0c33dcea23d57a1b3e5725",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:30-07:00",
+          "message": "test(bench): replay browser observations against shared latency limits\n"
+        },
+        {
+          "sha": "1f7d3edbbad1ab128c9c2827f6fdda90b3a92cbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:34:51-07:00",
+          "message": "refactor(bench): share the installed workload across capture transports\n"
+        },
+        {
+          "sha": "1b0d9859222d3cd8b9c1be5e0587b9c5ff66ff09",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:33:51-07:00",
+          "message": "test(motion-v2): exercise the installed surface in isolated browser engines\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1490",
       "ref": "refs/pull/1490/merge",
       "sha": "149906ef68817b5f0a25e992d5acfb3a6542a64a",
@@ -386,63 +464,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1489",
-      "ref": "refs/pull/1489/merge",
-      "sha": "a9f8d3aa37693f71f175f1c6c7f100448f6296d0",
-      "timestamp": "2027-01-02T13:50:14.526Z",
-      "commits": [
-        {
-          "sha": "a9f8d3aa37693f71f175f1c6c7f100448f6296d0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T13:43:12Z",
-          "message": "Merge 68ee9af5dd8b90b39971dcf90ba38a1b3b95f22a into ba2dc9e6df4ca8ab1705e976070592486814e3da\n"
-        },
-        {
-          "sha": "68ee9af5dd8b90b39971dcf90ba38a1b3b95f22a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:43:01-07:00",
-          "message": "test(bench): force a refit between target queries before a single press\n"
-        },
-        {
-          "sha": "032a62f87b259c05ab08d68f142fb372ee36d1d1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:42:26-07:00",
-          "message": "fix(bench): account for boundary stalls and wait for completed targets on refit\n"
-        },
-        {
-          "sha": "0384a96285c7c1ead1bd31e5c09a4d801e9ac94b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:38:33-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
-        },
-        {
-          "sha": "80de9c1be0a81fa0be0c33dcea23d57a1b3e5725",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:38:30-07:00",
-          "message": "test(bench): replay browser observations against shared latency limits\n"
-        },
-        {
-          "sha": "1f7d3edbbad1ab128c9c2827f6fdda90b3a92cbf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:34:51-07:00",
-          "message": "refactor(bench): share the installed workload across capture transports\n"
-        },
-        {
-          "sha": "1b0d9859222d3cd8b9c1be5e0587b9c5ff66ff09",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:33:51-07:00",
-          "message": "test(motion-v2): exercise the installed surface in isolated browser engines\n"
         }
       ]
     },

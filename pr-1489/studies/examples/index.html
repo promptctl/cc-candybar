@@ -1,4 +1,4 @@
-<!-- cc-candybar:page a9f8d3aa37693f71f175f1c6c7f100448f6296d0 studies/examples/index.html -->
+<!-- cc-candybar:page 2ae701df2e57d8a6f6d2d821b385d675e336fdae studies/examples/index.html -->
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
@@ -281,19 +281,19 @@
     <p role="alert" id="error"></p>
   </main>
   <script type="module">
-    import { onDemand } from "./app/host.js?v=a9f8d3aa3769";
+    import { onDemand } from "./app/host.js?v=2ae701df2e57";
     import {
       installation,
       stage,
       flight,
       loadRapier,
-    } from "./app/rapier-stage.js?v=a9f8d3aa3769";
-    import { presenter, repaint } from "./app/rapier-view.js?v=a9f8d3aa3769";
+    } from "./app/rapier-stage.js?v=2ae701df2e57";
+    import { presenter, repaint } from "./app/rapier-view.js?v=2ae701df2e57";
     const find = (id) => document.getElementById(id);
     async function example() {
       const options = new URLSearchParams(location.search);
       if (options.has("study")) {
-        const { study, impacts } = await import("./app/rapier-study.js?v=a9f8d3aa3769");
+        const { study, impacts } = await import("./app/rapier-study.js?v=2ae701df2e57");
         const ink = options.get("ink") === "red" ? "#b92542" : "#005b80";
         return {
           title: "Marked plate",
@@ -305,7 +305,7 @@
         };
       }
       if (options.has("part")) {
-        const { drop, impacts } = await import("./app/rapier-part.js?v=a9f8d3aa3769");
+        const { drop, impacts } = await import("./app/rapier-part.js?v=2ae701df2e57");
         return {
           title: "Cut piece",
           caption:
