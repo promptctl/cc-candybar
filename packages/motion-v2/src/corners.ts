@@ -1,4 +1,3 @@
-import { intersectRegions } from "./combine.js";
 import type { Point } from "./description.js";
 import {
   captureFace,
@@ -8,8 +7,8 @@ import {
   type Selection,
 } from "./geometry.js";
 import { tessellate, type Triangle } from "./mesh.js";
-import { barycentric } from "./planar.js";
-import { Region } from "./region.js";
+import { barycentric, clip, leftOf } from "./planar.js";
+import { Region, rimEdges } from "./region.js";
 import { interpolateUV, type TextureCoordinate } from "./texture.js";
 
 export interface FaceCorner<S extends symbol> extends Selection<S, "corner"> {
@@ -31,6 +30,9 @@ export function cornerPatch<S extends symbol>(
     b = capturePoint(frame, corners[1]),
     c = capturePoint(frame, corners[2]);
   const triangle = new Region(frame, [[a, b, c]]);
+  const sides = Array.from(rimEdges(triangle), ({ start, end }) =>
+    leftOf(start, end),
+  );
   function at(index: FaceCorner<S>["index"]) {
     const { u, v } = texture.read({
       representation: frame,
@@ -51,18 +53,23 @@ export function cornerPatch<S extends symbol>(
   return {
     face,
     sample,
-    // [LAW:locality-or-seam] Clip before meshing. A new triangle must
-    // never mix the corner values of different source faces.
+    // [LAW:locality-or-seam] Clip each convex piece separately. A valid
+    // print can touch itself at the tip of a notch in the material.
     transfer(material: Region<S>, maxEdge?: number) {
-      const overlap = intersectRegions(triangle, material);
-      if (overlap.kind !== "overlap") return [];
-      return tessellate(overlap.material.region, maxEdge).map(({ corners }) => {
-        const [p, q, r] = corners;
-        return {
-          face,
-          corners,
-          uv: [sample(p)!, sample(q)!, sample(r)!] as const,
-        };
+      if (material.representation !== frame)
+        throw RangeError("foreign material");
+      return tessellate(material, maxEdge).flatMap(({ corners }) => {
+        let polygon = [...corners];
+        for (const side of sides) polygon = clip(polygon, side);
+        return polygon.slice(2).map((r, i) => {
+          const p = polygon[0]!,
+            q = polygon[i + 1]!;
+          return {
+            face,
+            corners: [p, q, r] as const,
+            uv: [sample(p)!, sample(q)!, sample(r)!] as const,
+          };
+        });
       });
     },
   };

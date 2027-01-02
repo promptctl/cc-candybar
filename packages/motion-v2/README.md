@@ -2566,7 +2566,7 @@ its cursor. Call `patch.sample(point)` for an interpolated coordinate inside
 that face, including its edges, or `undefined` outside it.
 
 For each surviving piece use `patch.transfer(piece.region, maxEdge)`.
-This clips the source triangle to the material before meshing. Each result
+This clips each material triangle against the source face. Each result
 has the source `face`, three `corners` and the corresponding `uv` triple.
 Shared positions can carry different values on different faces.
 Use `mapCut` to identify the separate exposed walls and supply their finish.

@@ -1,4 +1,5 @@
 import {
+  area,
   cornerPatch,
   createWorld,
   cut,
@@ -30,8 +31,13 @@ function checkUV(
   y: number,
 ) {
   const above = face.id === upper.id;
+  // Weighted sums at a fractional crossing (e.g. 4/5) round separately
+  // from this direct affine evaluation. UV magnitudes are at most three.
+  const rounding = 8 * Number.EPSILON;
   assert(
-    uv && uv.u === x / 4 + (above ? 1 : 0) && uv.v === y / 4 + (above ? 2 : 0),
+    uv &&
+      Math.abs(uv.u - (x / 4 + (above ? 1 : 0))) <= rounding &&
+      Math.abs(uv.v - (y / 4 + (above ? 2 : 0))) <= rounding,
     "wrong side of print",
   );
 }
@@ -88,6 +94,16 @@ for (const offset of [0, 2 ** 54])
       "edge-only contact",
     );
 
+    // The print boundary touches the tip of the notch. The two
+    // surviving areas share a point, but no material edge.
+    const notch = new Region(sheet, [[a, p(1, 0), p(2, 2), p(3, 0), b, c, d]]);
+    const printed = bottom
+      .transfer(notch)
+      .reduce(
+        (sum, { corners }) => sum + area(new Region(sheet, [corners])),
+        0,
+      );
+    assert(printed === 6, "notched print");
     for (const x of [1, 2]) {
       const parts = cut(stock, p(x, 0), p(x, 4));
       const split = mapCut(

@@ -208,12 +208,50 @@ export function barycentric(
   return [ratio(u, total), ratio(v, total), ratio(w, total)];
 }
 
+/** Signed homogeneous distance to the directed edge, positive on the left. */
+export function leftOf(a: Place, b: Place) {
+  const [x, y, z] = line(a, b);
+  return (p: Place) => {
+    const [u, v, w] = coordinates(p);
+    return x * u + y * v + z * w;
+  };
+}
+
+// [LAW:one-source-of-truth] A face edge and a site bisector both cut
+// convex polygons. Keep exact weights until constructing the crossing.
+export function clip<S extends symbol>(
+  polygon: Array<Point<S>>,
+  side: (point: Point<S>) => bigint,
+) {
+  if (polygon.length < 3) return [];
+  const kept: Array<Point<S>> = [];
+  let a = polygon.at(-1)!,
+    left = side(a);
+  for (const b of polygon) {
+    const right = side(b);
+    if ((left < 0n && right > 0n) || (left > 0n && right < 0n)) {
+      const [x, y, z] = coordinates(a),
+        [u, v, w] = coordinates(b);
+      kept.push(
+        constructed(
+          a.frame,
+          left * u - right * x,
+          left * v - right * y,
+          left * w - right * z,
+        ),
+      );
+    }
+    if (right >= 0n) kept.push(b);
+    a = b;
+    left = right;
+  }
+  return kept;
+}
+
 export function turn(a: Place, b: Place, p: Place) {
   if (!order("x", a, b)) return order("x", a, p) * order("y", b, a);
   if (!order("y", a, b)) return order("y", p, a) * order("x", b, a);
-  const [x, y, z] = line(a, b),
-    [u, v, w] = coordinates(p);
-  return sign(x * u + y * v + z * w);
+  return sign(determinant(coordinates(a), coordinates(b), coordinates(p)));
 }
 export function between(a: Place, b: Place, point: Place) {
   return (

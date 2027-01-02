@@ -2,6 +2,7 @@ import { intersectionSpans } from "./combine.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import {
+  clip,
   compare,
   constructed,
   coordinates,
@@ -52,34 +53,6 @@ function bisector(a: Point<symbol>, b: Point<symbol>) {
     return dx * i + dy * j + constant * k;
   };
 }
-function clip<S extends symbol>(
-  polygon: Array<Point<S>>,
-  side: ReturnType<typeof bisector>,
-) {
-  const kept: Array<Point<S>> = [];
-  let a = polygon.at(-1)!,
-    left = side(a);
-  for (const b of polygon) {
-    const right = side(b);
-    if ((left < 0n && right > 0n) || (left > 0n && right < 0n)) {
-      const [x, y, z] = coordinates(a),
-        [u, v, w] = coordinates(b);
-      kept.push(
-        constructed(
-          a.frame,
-          left * u - right * x,
-          left * v - right * y,
-          left * w - right * z,
-        ),
-      );
-    }
-    if (right >= 0n) kept.push(b);
-    a = b;
-    left = right;
-  }
-  return kept;
-}
-
 export function siteCells<S extends symbol, K extends symbol>(
   source: Region<S>,
   input: Iterable<MaterialSite<S, K>>,
