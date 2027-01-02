@@ -461,7 +461,7 @@ function traceInputs(rows, windows, submitted, observed, need, check, clockError
   return { active, accepts, eligible, visible, physical, external, lifetimeMs };
 }
 
-function latency(traces, inputs, name, rate, cadence, check, need) {
+export function latency(traces, inputs, name, rate, cadence, check, need) {
   const admitted = [],
     accepted = [],
     visible = [],

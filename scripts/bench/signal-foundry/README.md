@@ -2,10 +2,62 @@
 
 Measures first usable input, visible presentation cadence, latency, slow-motion physical eligibility, secondary view removal during submission, one-hour quiet rest/wake and final resource release for the installed V12 fitted board (`@promptctl/candymotion`).
 
+## Run unattended
+
+From a checkout with workspace dependencies installed, use the installed Chrome and the
+Playwright WebKit version pinned by the lockfile. Install WebKit once if absent.
+The two engines run sequentially for five minutes each. Choose a new output path.
+
+```sh
+pnpm exec playwright-core install webkit
+pnpm bench:foundry /tmp/foundry-run
+```
+
+This command runs in isolated headless sessions. It leaves your mouse, keyboard,
+display and power settings alone. It requires neither Accessibility nor screen
+recording. Each session packs and installs the public library and pinned Rapier
+fork. Both use the same 1,210 × 700 CSS viewport at device scale 2, live target
+selection, cold probes, timed inputs, two sets of 2,704 patches and end-of-run
+rest and wake checks as the measured workload. The browser generates trusted DOM
+events inside its own page. The driver records a separate move if a press needs
+to travel to another point.
+
+For an eight-second wiring check append `--smoke`. For one engine or a read-only
+reduction of a saved trace, use
+
+```sh
+node scripts/bench/signal-foundry/unattended.mjs webkit /tmp/foundry-webkit
+node scripts/bench/signal-foundry/unattended.mjs chrome /tmp/foundry-chrome
+node scripts/bench/signal-foundry/unattended.mjs replay /tmp/foundry-run/webkit
+```
+
+Each engine writes `manifest.json`, `events.jsonl` and `report.json`. The manifest
+records the revision, package and solver versions, installed bundle digest,
+browser and environment. In the report:
+
+- `overall.minimum` and each phase's `minimum` count changed RGB artwork in the
+  worst rolling second. The separate marker identifies the scene. Repeated
+  artwork earns no frame. The reader acknowledges a sampled scene to the
+  workload. Readback itself can affect timing, so its cost is reported.
+- `admissionMs`, `acceptanceMs`, `canvasMs` and `physicalMs` start at DOM event
+  creation. Compare the first handler, accepted action, sampled response and
+  sampled physical consequence separately at 1×, 0.045× and back at 1×.
+  A later animation cannot substitute for an overwritten response scene.
+- `processTreeRssMiB` samples the launched process and descendants. Shared pages
+  may be counted twice and separately hosted WebKit and GPU allocations may
+  be missing. Do not compare this diagnostic to the physical memory limit.
+- Exit status is nonzero for missing evidence or missed full-run limits.
+  The second engine still runs if the first misses a limit. A complete short
+  check reports `smoke`. All headless reports have `certified: false`.
+
+These results describe browser work through canvas readback. They cannot
+establish WindowServer presentation rate, OS-to-screen latency or attributed
+memory. The dedicated display procedure below measures those separate quantities.
+
 ## Deterministic reducer and correlation tests
 
 ```sh
-node --test scripts/bench/signal-foundry/report.test.mjs scripts/bench/signal-foundry/run.test.mjs scripts/bench/signal-foundry/memory-evidence.test.mjs scripts/bench/signal-foundry/artwork-hash.test.mjs
+node --test scripts/bench/signal-foundry/canvas-report.test.mjs scripts/bench/signal-foundry/report.test.mjs scripts/bench/signal-foundry/run.test.mjs scripts/bench/signal-foundry/memory-evidence.test.mjs scripts/bench/signal-foundry/artwork-hash.test.mjs
 ```
 
 These prove:
@@ -24,7 +76,11 @@ npm --prefix packages/motion-v2 run build
 node --test scripts/bench/signal-foundry/board-browser.test.mjs
 ```
 
-## Native WebKit and standalone browser runs (macOS)
+## Optional calibrated display runs (dedicated macOS desktop)
+
+These commands move the system pointer and send keystrokes. Use a dedicated
+console with the built-in 2× display and standard AC power. Verify the selected
+display and settings for each mode before interpreting the result.
 
 ```sh
 # 8-second smoke capture (always flagged unverified: smoke cannot certify 5-minute limits)

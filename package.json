@@ -33,6 +33,7 @@
     "bar:web": "node --require ./scripts/lib/version-stamp.cjs --import tsx scripts/bar-web.ts",
     "site:build": "node site/build.mjs",
     "site:dev": "node site/build.mjs --serve",
+    "bench:foundry": "node scripts/bench/signal-foundry/unattended.mjs both",
     "bench": "node --require ./scripts/lib/version-stamp.cjs --import tsx scripts/bench/index.ts",
     "check:protocol": "node scripts/check-protocol.mjs && tsx scripts/gen-window-wire.ts --check",
     "gen:window-wire": "tsx scripts/gen-window-wire.ts",
