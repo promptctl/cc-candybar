@@ -106,3 +106,10 @@ export {
   type ElasticReading,
   type ElasticLink,
 } from "./elastic-link.js";
+
+export {
+  Departure,
+  type DepartureReceipt,
+  type SignedImpulse,
+} from "./departure.js";
+export { releaseWhenClear } from "./release-when-clear.js";

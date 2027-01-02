@@ -15,6 +15,7 @@ import {
   moveForceCentre,
   type Strike,
   type AssemblyInput,
+  type PointCommand,
   Actuation,
   type AnyActuation,
   type Loads,
@@ -28,6 +29,7 @@ import {
   type Attachment,
   type Follow,
 } from "./connection.js";
+import { Departure, opening, type DepartureReceipt } from "./departure.js";
 import { ownedOutput } from "./owned-output.js";
 import { Roster, type BodyId, type Plate, type Profile } from "./roster.js";
 import { plateCollider, fixedProfile } from "./profile.js";
@@ -256,6 +258,7 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
   readonly impacts: readonly Impact[];
+  readonly openings: readonly DepartureReceipt[];
   readonly applied: (actuation: AnyActuation) => boolean;
 }
 
@@ -285,7 +288,9 @@ interface Configuration {
   readonly fractures: ReadonlyMap<symbol, FractureRecord>;
   pendingContacts: PendingContacts;
 }
+const noOpenings: readonly DepartureReceipt[] = Object.freeze([]);
 interface Observation {
+  readonly openings?: readonly DepartureReceipt[];
   readonly contacts?: readonly Contact[];
   readonly impacts?: readonly Impact[];
   readonly applied?: ReadonlySet<AnyActuation>;
@@ -304,6 +309,7 @@ function frame(
     impacts = noImpacts,
     applied,
     participants,
+    openings = noOpenings,
     reception,
     stock,
   }: Observation = {},
@@ -337,6 +343,7 @@ function frame(
     connection: links.connection,
     contacts,
     impacts,
+    openings,
     applied: applied?.has.bind(applied) ?? noActuation,
     get: (id: symbol) => poseOf(state, id),
   });
@@ -861,6 +868,7 @@ function readPoses(
 
 type AssemblyCommand = AssemblyInput | Reception | StockDeparture;
 type Batch = ReturnType<typeof combine> & {
+  readonly openings?: ReadonlyMap<ConnectionId, ReturnType<typeof opening>>;
   readonly reception?: ReturnType<typeof prepareReception>;
   readonly departures?: ReadonlyMap<BodyId, StockDeparture>;
 };
@@ -1064,6 +1072,13 @@ function played(
 ) {
   const pushes = input?.pushes ?? empty;
   const planned = input?.reception;
+  // [LAW:one-source-of-truth] The same replay program opens the joints
+  // before applying the impulses. End-of-solve force releases stay late.
+  if (input?.openings) {
+    const open = active.links.opening(new Set(input.openings.keys()));
+    program.islands(open.finish);
+    active = { ...active, links: open.links };
+  }
   startMotion(program, pushes.impulses);
   let contacts = quiet;
   const impacts: Impact[] = [];
@@ -1230,6 +1245,27 @@ function played(
 }
 
 function mechanicalExchanges(frame: AssemblyFrame) {
+  const later = solvedExchanges(frame);
+  if (!frame.openings.length) return later;
+  return [
+    ...frame.openings.flatMap((receipt) =>
+      receipt.partImpulse.x.value || receipt.partImpulse.y.value
+        ? [
+            exchange(
+              receipt.support,
+              receipt.ticket.part,
+              "departure",
+              receipt,
+              (v) => v,
+            ),
+          ]
+        : [],
+    ),
+    ...later,
+  ];
+}
+
+function solvedExchanges(frame: AssemblyFrame) {
   const contacts = reactions(frame);
   const accepted = frame[received];
   if (
@@ -1333,13 +1369,15 @@ function participant<Kick extends AssemblyCommand>(
       ? (input) =>
           Reception.is(input)
             ? receptionSlot
-            : StockDeparture.is(input)
-              ? input.donor
-              : Actuation.is(input)
-                ? input.end?.kind === "separate"
-                  ? input.end.split.carrier
-                  : (input.release?.id ?? input)
-                : undefined
+            : Departure.is(input)
+              ? input.joint
+              : StockDeparture.is(input)
+                ? input.donor
+                : Actuation.is(input)
+                  ? input.end?.kind === "separate"
+                    ? input.end.split.carrier
+                    : (input.release?.id ?? input)
+                  : undefined
       : undefined,
     validateSubmission: {
       output: 0,
@@ -1348,6 +1386,10 @@ function participant<Kick extends AssemblyCommand>(
           if (!acceptsReception)
             throw RangeError("expected a load on this inlet");
           prepareReception(kick, current);
+          return;
+        }
+        if (Departure.is(kick)) {
+          opening(kick, current, engine.current.bodies);
           return;
         }
         if (StockDeparture.is(kick)) {
@@ -1360,7 +1402,8 @@ function participant<Kick extends AssemblyCommand>(
     },
     receive(batch) {
       const current = engine.current.value;
-      const loads: AssemblyInput[] = [];
+      const loads: PointCommand[] = [];
+      let openings: Map<ConnectionId, ReturnType<typeof opening>> | undefined;
       let reception: Batch["reception"];
       let departures: Map<BodyId, StockDeparture> | undefined;
       for (const kick of batch) {
@@ -1374,6 +1417,28 @@ function participant<Kick extends AssemblyCommand>(
             throw RangeError("conflicting stock departures");
           kick.validate(stockDonor(current, donor));
           (departures ??= new Map()).set(donor, kick);
+        } else if (Departure.is(kick)) {
+          if (openings?.has(kick.joint))
+            throw RangeError("conflicting departures");
+          const release = opening(kick, current, engine.current.bodies);
+          (openings ??= new Map()).set(kick.joint, release);
+          const { at, partImpulse, supportImpulse, support, reaction } =
+            release;
+          if (partImpulse.x.value || partImpulse.y.value) {
+            loads.push({
+              target: { id: kick.part, accepts: "N s" },
+              at,
+              x: partImpulse.x,
+              y: partImpulse.y,
+            });
+            if (reaction === "support")
+              loads.push({
+                target: { id: support, accepts: "N s" },
+                at,
+                x: supportImpulse.x,
+                y: supportImpulse.y,
+              });
+          }
         } else loads.push(kick);
       }
       const mechanics = combine(
@@ -1390,7 +1455,20 @@ function participant<Kick extends AssemblyCommand>(
         )
           throw RangeError("conflicting changes to the departing stock");
       }
-      return { ...mechanics, reception, departures };
+      for (const { ticket, support } of openings?.values() ?? []) {
+        if (
+          mechanics.releases?.has(ticket.joint) ||
+          [support, ticket.part].some(
+            (id) =>
+              mechanics.splits?.has(id) ||
+              departures?.has(id) ||
+              reception?.a.id === id ||
+              reception?.b.id === id,
+          )
+        )
+          throw RangeError("conflicting departure");
+      }
+      return { ...mechanics, reception, departures, openings };
     },
   };
   const rule: Evolution<
@@ -1417,6 +1495,13 @@ function participant<Kick extends AssemblyCommand>(
         impacts,
         participants: active.bodies,
         applied: input?.applied,
+        openings:
+          input?.openings &&
+          Object.freeze(
+            Array.from(input.openings.values(), (v) =>
+              Object.freeze({ ...v, interval }),
+            ),
+          ),
         reception,
         stock,
       });

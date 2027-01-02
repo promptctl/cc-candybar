@@ -1,3 +1,4 @@
+import { Departure } from "./departure.js";
 import { total } from "./total.js";
 import { uses, type Connection, type ConnectionId } from "./connection.js";
 import { Separation } from "./separation.js";
@@ -76,7 +77,8 @@ export class Actuation<Force extends BodyForce | undefined = BodyForce> {
 type SeparateEnd = Extract<ActuationEnd, { kind: "separate" }>;
 type LoadFreeSeparation = Actuation<undefined> & { readonly end: SeparateEnd };
 export type AnyActuation = Actuation | LoadFreeSeparation;
-export type AssemblyInput = BodyLoad | AnyActuation;
+export type PointCommand = BodyLoad | AnyActuation;
+export type AssemblyInput = PointCommand | Departure;
 export function actuation(force: BodyForce, release?: Link): Actuation {
   return new Actuation(
     force,
@@ -115,6 +117,7 @@ export function separating(
 
 // Retain only the data declared by the load contract. In particular
 // copying the point alone would still share a mutable local-frame object.
+export function captureLoad(load: Departure): Departure;
 export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
@@ -126,7 +129,7 @@ export function captureLoad<F extends BodyForce | undefined>(
 ): Actuation<F>;
 export function captureLoad(load: AssemblyInput): AssemblyInput;
 export function captureLoad(load: AssemblyInput): AssemblyInput {
-  if (Actuation.is(load)) return load;
+  if (Departure.is(load) || Actuation.is(load)) return load;
   const { id, accepts } = load.target;
   const x = captureQuantity(load.x),
     y = captureQuantity(load.y);
@@ -224,7 +227,7 @@ function loadOn(input: BodyLoad, pose: Pose) {
   return { unit, x, y, arm };
 }
 export function command(
-  request: AssemblyInput,
+  request: PointCommand,
   members: Destinations,
   assembly: FindLink,
 ) {
@@ -269,7 +272,7 @@ export function command(
 }
 
 export function combine(
-  batch: readonly AssemblyInput[],
+  batch: readonly PointCommand[],
   members: Destinations,
   assembly: FindLink,
   bodies: Pick<Roster, "require">,
