@@ -3136,3 +3136,26 @@ The installed `example/retained-display-recovery.ts` composes the same
 device with both projected and retained raster output. A held raster press
 refuses during device-wide teardown while the old upload remains live
 through its final backend use.
+
+### Repeatable member draws
+
+Run `npm run check:motion` from the repository root for the installed
+[flaw and delay example](example/member-draw.ts) and the [two release populations](example/rapier-draw-cost.ts).
+A static stock needs only a scope, an authored key and distinct member names.
+Obtain a member from the stock that will sample it. Its draw is in [0, 1).
+Use `installSampleStock` in a timed edit to replace membership through the
+returned receiver. Removing a member retires its handle. A later admission
+under that name starts a new lifetime. Old readings describe history.
+
+Install `drawEvents` per independent event. Submit true once per occurrence.
+The first emitted ordinal is zero. Each accepted batch publishes every
+ordinal in order and the new total. Use the event name and ordinal with
+any member, even when no material or view exists.
+
+The stable, noncryptographic format is FNV-1a 32 followed by MurmurHash3
+fmix32, divided unsigned by 2³². Feed the seed, stock key, member name,
+zero-based birth number, event name and zero-based occurrence in order.
+Each field starts with a one-byte tag. Tag 1 precedes a uint32 seed,
+2 precedes a uint32 code unit count and UTF-16 string, and 3 precedes
+a uint64 nonnegative safe integer. All numbers and code units are
+little-endian. Seed 813, plate, a, 0, strike, 0 yields 0x311e8542 / 2³².
