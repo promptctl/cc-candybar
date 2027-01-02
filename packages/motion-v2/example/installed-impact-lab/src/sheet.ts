@@ -2,10 +2,9 @@ import {
   partitionAtSites,
   propagateFracture,
   radialPulse,
-  prepareFracture,
+  prepareFractureSheet,
   physicalMaterials,
   materialPatterns,
-  alignFractureMesh,
   surfaceDensity,
   type BondPattern,
   type Division,
@@ -91,21 +90,16 @@ export function strike(
 ) {
   const material = physicalMaterials[sample];
   const hit = asMark(at);
-  const angle = grainAngle(pattern, grain);
-  const aligned = alignFractureMesh(mesh, pattern, hit, angle);
+  const sheet = prepareFractureSheet(
+    mesh,
+    material,
+    { ...pattern, spacing: pattern.spacing * scale },
+    hit,
+    grainAngle(pattern, grain),
+  );
   return propagateFracture(
-    aligned,
-    {
-      thickness,
-      density: material.density,
-      material: prepareFracture(
-        aligned,
-        material,
-        { ...pattern, spacing: pattern.spacing * scale },
-        hit,
-        angle,
-      ),
-    },
+    sheet.mesh,
+    { thickness, density: material.density, material: sheet.material },
     {
       energy: { unit: "J", value: energy },
       profile: radialPulse(hit, { unit: "m", value: 0.36 }),

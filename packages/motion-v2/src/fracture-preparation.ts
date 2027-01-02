@@ -81,21 +81,18 @@ function noise(x: number, y: number) {
  * radial or longitudinal boundaries. No joint is broken by this operation.
  * Keep the supplied division for stock without a single preferred axis.
  */
-export function alignFractureMesh<S extends symbol>(
+function alignFractureMesh<S extends symbol>(
   mesh: Division<S>,
   pattern: BondPattern,
-  impact: Point<NoInfer<S>>,
-  angle = 0,
+  hit: Point<S>,
+  angle: number,
 ) {
-  Division.require(mesh);
   const source = mesh.source;
-  const hit = capturePoint(source.representation, impact);
   if (
     pattern.kind !== "radial" &&
     !(pattern.kind === "fibers" && pattern.plies.length === 1)
   )
     return mesh;
-  const pitch = Math.sqrt(area(source) / mesh.parts.length);
   const origin = pattern.kind === "radial" ? hit : centroid(source);
   const extent = source.contours
     .flat()
@@ -103,6 +100,11 @@ export function alignFractureMesh<S extends symbol>(
       (r, p) => Math.max(r, Math.hypot(p.x - origin.x, p.y - origin.y)),
       0,
     );
+  // Bound the search disc by the supplied mesh resolution even on a
+  // long, thin strip. Its area alone can imply an arbitrarily small pitch.
+  const pitch =
+    Math.max(Math.sqrt(area(source)), extent / 2) /
+    Math.sqrt(mesh.parts.length);
   const sites: { id: symbol; at: Point<S> }[] = [];
   // [LAW:effects-at-boundaries] Author the seeds on a binary grid. The
   // exact partition can then retain its intersections through release
@@ -120,8 +122,7 @@ export function alignFractureMesh<S extends symbol>(
   const jitter = (i: number, j: number) => noise(i, j) - 0.5;
   if (pattern.kind === "radial") {
     const { rays } = pattern;
-    if (!Number.isSafeInteger(rays) || rays < 2)
-      throw RangeError("expected at least two radial divisions");
+    if (rays > mesh.parts.length) return mesh;
     const step = pitch * 1.15;
     for (let j = 0; j * step < extent; j++) {
       // As the arc grows, subdivide each sector. Otherwise cells at
@@ -290,8 +291,31 @@ export function prepareFracture<S extends symbol>(
 ) {
   Division.require(mesh);
   const hit = capturePoint(mesh.source.representation, impact);
-  const centres = new Map(mesh.parts.map((p) => [p.id, centroid(p.region)]));
+  return assignWalls(mesh, material, boundaries(pattern, hit, angle));
+}
+
+/** Align the sampling to the pattern and assign its resistance in the
+ * same frame. Use prepareFracture to keep an authored mesh verbatim. */
+export function prepareFractureSheet<S extends symbol>(
+  reference: Division<S>,
+  material: CohesiveLaw,
+  pattern: BondPattern,
+  impact: Point<NoInfer<S>>,
+  angle = 0,
+) {
+  Division.require(reference);
+  const hit = capturePoint(reference.source.representation, impact);
   const scale = boundaries(pattern, hit, angle);
+  const mesh = alignFractureMesh(reference, pattern, hit, angle);
+  return Object.freeze({ mesh, material: assignWalls(mesh, material, scale) });
+}
+
+function assignWalls<S extends symbol>(
+  mesh: Division<S>,
+  material: CohesiveLaw,
+  scale: ReturnType<typeof boundaries>,
+) {
+  const centres = new Map(mesh.parts.map((p) => [p.id, centroid(p.region)]));
   const strength = inUnit("Pa", material.strength),
     work = inUnit("J/m²", material.fractureEnergy);
   const base = {
