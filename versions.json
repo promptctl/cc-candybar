@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1486",
-      "ref": "refs/pull/1486/merge",
-      "sha": "acabdf69b8b537c73748fb4a0a4a308fe12b0ee2",
-      "timestamp": "2027-01-02T13:19:23.055Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e802f9cf99b0b46796608c4b117e18027ba6ed5c",
+      "timestamp": "2027-01-02T13:24:18.338Z",
       "commits": [
         {
-          "sha": "acabdf69b8b537c73748fb4a0a4a308fe12b0ee2",
+          "sha": "e802f9cf99b0b46796608c4b117e18027ba6ed5c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T13:12:23Z",
-          "message": "Merge 6f14a1ced6a09397c6ad39e2c2a456cd5a1a7bc6 into 507026310b2bbdbacefd1f1c9f7f979922c8cb6b\n"
-        },
-        {
-          "sha": "6f14a1ced6a09397c6ad39e2c2a456cd5a1a7bc6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:12:12-07:00",
-          "message": "fix(motion-v2): keep the spring endpoint guard private\n"
-        },
-        {
-          "sha": "d13a68d1d205ce597c71631a0775e28387674428",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:09:58-07:00",
-          "message": "fix(motion-v2): resolve live strain separately from the last solved interval\n"
-        },
-        {
-          "sha": "4efbbbb3ba7253e141364a3eff7554107fdcad2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:05:45-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-load-paths\n"
-        },
-        {
-          "sha": "accfe08444cc78c53c37ea258e435a6fa43a2d9a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:05:37-07:00",
-          "message": "refactor(motion-v2): bind impact and spring loads through the owning edit\n"
-        },
-        {
-          "sha": "9af88663269cf36d75bb339c421e25486dcbb895",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:03:58-07:00",
-          "message": "refactor(motion-v2): carry the resolved spring endpoints into accepted readings\n"
-        },
-        {
-          "sha": "0115708bbed9369b5536e95f5085c2318284ea8a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:00:28-07:00",
-          "message": "feat(motion-v2): install compliant paths on a rigid assembly\n"
+          "timestamp": "2027-01-02T06:19:58-07:00",
+          "message": "feat(motion-v2): transmit measured loads through surviving elastic paths (#1486)\n\n* feat(motion-v2): install compliant paths on a rigid assembly\n\n* refactor(motion-v2): carry the resolved spring endpoints into accepted readings\n\n* refactor(motion-v2): bind impact and spring loads through the owning edit\n\n* fix(motion-v2): resolve live strain separately from the last solved interval\n\n* fix(motion-v2): keep the spring endpoint guard private"
         }
       ]
     },
@@ -287,21 +245,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "507026310b2bbdbacefd1f1c9f7f979922c8cb6b",
-      "timestamp": "2027-01-02T13:06:30.900Z",
-      "commits": [
-        {
-          "sha": "507026310b2bbdbacefd1f1c9f7f979922c8cb6b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T13:02:24Z",
-          "message": "chore(release): set `package.json` to 1.467.0\n\n## [1.467.0](https://github.com/promptctl/cc-candybar/compare/v1.466.0...v1.467.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** measure moving springs and resolve paired point forces ([#1485](https://github.com/promptctl/cc-candybar/issues/1485)) ([2931a3f](https://github.com/promptctl/cc-candybar/commit/2931a3f5bf8fe8c4c0241938715007c5e52a1ab2))\n* **motion-v2:** preserve face corner textures through remeshing ([#1484](https://github.com/promptctl/cc-candybar/issues/1484)) ([1f105f5](https://github.com/promptctl/cc-candybar/commit/1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0))\n"
         }
       ]
     },
