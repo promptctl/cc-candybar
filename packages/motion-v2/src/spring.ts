@@ -27,15 +27,31 @@ export function springForces<S extends symbol>(
   b: SpringAnchor<NoInfer<S>>,
   material: SpringMaterial,
 ) {
+  const {
+    reading,
+    tension,
+    a: first,
+    b: second,
+  } = springPair(frame, a, b, material);
+  return { reading, tension, a: first.force, b: second.force };
+}
+
+export function springPair<S extends symbol>(
+  frame: Pick<Frame<S>, "get">,
+  a: SpringAnchor<S>,
+  b: SpringAnchor<S>,
+  material: SpringMaterial,
+) {
   function end(input: SpringAnchor<S>) {
     const anchor = capturePhysicalPoint(input);
     const pose = frame.get(anchor.frame.local);
     if (!pose) throw RangeError("inactive spring endpoint");
+    const at = worldPoint(pose, anchor);
     return {
-      anchor,
+      point: { anchor, pose, at },
       motion: axialEnd(
         {
-          at: worldPoint(pose, anchor),
+          at,
           velocity: velocityAtOffset(
             { vx: 0, vy: 0, spin: pose.spin },
             bodyArm(pose, anchor),
@@ -53,18 +69,20 @@ export function springForces<S extends symbol>(
     material.restLength,
   );
   const tension = springTension(reading, material);
-  function force(at: SpringAnchor<S>, pull: number): BodyForce {
-    return Object.freeze({
+  function endpoint({ point }: ReturnType<typeof end>, pull: number) {
+    const at = point.anchor;
+    const force: BodyForce = Object.freeze({
       target: Object.freeze({ id: at.frame.local, accepts: "N" as const }),
       at,
       x: Object.freeze({ unit: "N" as const, value: pull * reading.axis.x }),
       y: Object.freeze({ unit: "N" as const, value: pull * reading.axis.y }),
     });
+    return { ...point, force };
   }
   return {
     reading,
     tension,
-    a: force(first.anchor, tension.value),
-    b: force(second.anchor, -tension.value),
+    a: endpoint(first, tension.value),
+    b: endpoint(second, -tension.value),
   };
 }

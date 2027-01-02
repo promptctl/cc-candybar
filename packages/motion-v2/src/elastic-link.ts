@@ -14,7 +14,7 @@ import type { createTimedWorld } from "./membership.js";
 import { whole } from "./output.js";
 import { ownedOutput } from "./owned-output.js";
 import { capturePhysicalPoint, materialPoint } from "./physical-point.js";
-import { worldPoint } from "./placement.js";
+import type { AxialReading } from "./axial.js";
 import { coordinates, displacement } from "./planar.js";
 import {
   captureLoad,
@@ -24,7 +24,7 @@ import {
 import { assemblyLoadPort, type AssemblyFrame, type Pose } from "./rigid.js";
 import type { BodyId } from "./roster.js";
 import {
-  springForces,
+  springPair,
   type SpringAnchor,
   type SpringMaterial,
 } from "./spring.js";
@@ -48,7 +48,7 @@ export interface ElasticState<S extends symbol> {
   readonly b: ElasticEnd<S>;
   readonly strain: number;
   readonly energy: Quantity<"J">;
-  readonly load: ReturnType<typeof springForces>["reading"];
+  readonly load: AxialReading;
   readonly tension: Quantity<"N">;
 }
 export interface ElasticStep<S extends symbol> {
@@ -76,26 +76,21 @@ function sample<S extends symbol>(
   frame: AssemblyFrame<S>,
   { a, b, material }: ElasticPath<S>,
 ): ElasticState<S> {
-  const pair = springForces(frame, a, b, material);
+  const pair = springPair(frame, a, b, material);
   const { reading: load, tension } = pair;
   const strain = load.extension.value / load.restLength.value;
   if (!Number.isFinite(strain))
     throw RangeError("expected a positive rest length and finite strain");
-  function endpoint(anchor: SpringAnchor<S>, force: BodyForce) {
-    const id = anchor.frame.local,
-      pose = frame.get(id)!;
+  function endpoint(end: typeof pair.a) {
     return Object.freeze({
-      pose,
-      anchor,
-      at: worldPoint(pose, anchor),
-      mark: materialPoint(anchor)?.at,
-      force,
-      dynamic: frame.canReceive(id),
+      ...end,
+      mark: materialPoint(end.anchor)?.at,
+      dynamic: frame.canReceive(end.pose.id),
     });
   }
   return Object.freeze({
-    a: endpoint(a, pair.a),
-    b: endpoint(b, pair.b),
+    a: endpoint(pair.a),
+    b: endpoint(pair.b),
     strain,
     load,
     tension,

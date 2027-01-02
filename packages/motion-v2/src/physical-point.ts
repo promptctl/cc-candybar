@@ -80,7 +80,7 @@ export function capturePhysicalPoint(
   const local = frame?.local;
   if (typeof local !== "symbol")
     throw RangeError("expected a body frame or world coordinates");
-  const body = capture({ local }, point);
+  const body = capture(Object.freeze({ local }), point);
   const anchor =
     material in point ? (point as MaterialPoint)[material] : undefined;
   // [LAW:one-source-of-truth] Validate against the admitted snapshot.

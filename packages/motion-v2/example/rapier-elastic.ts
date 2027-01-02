@@ -154,6 +154,12 @@ function membrane(height: number, spin: number, veto = false) {
   const cross = thread(upper, 0, 1.45, "vertical");
   const sample = (link: Link) => result(w.read(link.reading));
   const before = sample(high);
+  check(
+    Object.isFrozen(before.state.b.anchor.frame) &&
+      Object.isFrozen(before.state.b.force.at.frame) &&
+      before.state.b.anchor === before.state.b.force.at,
+    "the force must retain the measured anchor",
+  );
   const held = read();
   check(
     !w.set(state, { kind: "remove", id: right }).accepted && read() === held,
