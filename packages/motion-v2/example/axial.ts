@@ -60,3 +60,12 @@ try {
 } catch (e) {
   if (!(e instanceof RangeError)) throw e;
 }
+
+// The length rounds to 1 m, but the transverse offset still stores strain.
+const small = measureAxial(
+  origin,
+  end(1, 2 ** -28, 0, 0),
+  spring(1).restLength,
+);
+close(small.length.value, 1);
+close(springTension(small, spring(2 ** 57)).value, 1);

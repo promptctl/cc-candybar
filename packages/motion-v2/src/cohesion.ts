@@ -1,14 +1,14 @@
+import { stretch, elasticForce } from "./elastic.js";
 import { inUnit, type Quantity } from "./description.js";
 import type { GrainInteraction, GrainSample } from "./grain-interaction.js";
 import { unitBearing } from "./source.js";
 import {
-  addRatios,
+  product,
   components,
   exactSquareRoot,
   fraction,
   ratio,
   squaredLength,
-  subtractRatios,
   type Ratio,
 } from "./binary.js";
 
@@ -44,10 +44,6 @@ interface Spring {
   readonly damping: number;
 }
 
-function product([a, b]: Ratio, [c, d]: Ratio): Ratio {
-  return [a * c, b * d];
-}
-
 // Keep the displacement, velocity differences, force and time on a common
 // exact scale until each component of the payment is ready to be rounded.
 function exactImpulse(
@@ -76,15 +72,8 @@ function exactImpulse(
       ? product(fraction(power), fraction(Math.hypot(dx / power, dy / power)))
       : [root, grid];
   const spacing = fraction(law.spacing);
-  const stretchSquared = subtractRatios(
-    [squared, grid * grid],
-    product(spacing, spacing),
-  );
-  // Rationalizing d - spacing preserves a small real stretch even when the
-  // rounded length equals the rest length.
-  const sum = addRatios(length, spacing);
-  const stretch = scale
-    ? product(stretchSquared, [sum[1], sum[0]])
+  const extension = scale
+    ? stretch([squared, grid * grid], length, spacing)
     : ([-spacing[0], spacing[1]] as const);
   const a = first.velocity,
     b = second.velocity;
@@ -95,11 +84,8 @@ function exactImpulse(
     grid * sx * sy,
   ];
   const radial = product(dot, [length[1], length[0]]);
-  const stiffness = stretch[0] < 0n ? law.push : law.pull;
-  const force = addRatios(
-    product(stretch, fraction(stiffness)),
-    product(radial, fraction(law.damping)),
-  );
+  const stiffness = extension[0] < 0n ? law.push : law.pull;
+  const force = elasticForce(extension, radial, stiffness, law.damping);
   const allowed =
     (!law.pull && force[0] > 0n) || (!law.push && force[0] < 0n)
       ? ([0n, 1n] as const)

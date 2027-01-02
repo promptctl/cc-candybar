@@ -3,6 +3,7 @@ import { inUnit, type Quantity } from "./description.js";
 import { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
 import { projectPlanar } from "./disc-projection.js";
 import {
+  product,
   addRatios,
   compareRatios,
   fraction,
@@ -683,9 +684,6 @@ function corrected(
   return result;
 }
 
-function product([a, b]: Ratio, [c, d]: Ratio): Ratio {
-  return [a * c, b * d];
-}
 function quotient([a, b]: Ratio, [c, d]: Ratio): Ratio {
   return [a * d, b * c];
 }

@@ -23,6 +23,10 @@ export function gcd(a: bigint, b: bigint) {
   return a < 0n ? -a : a;
 }
 
+export function product([a, b]: Ratio, [c, d]: Ratio): Ratio {
+  return [a * c, b * d];
+}
+
 export function addRatios([a, b]: Ratio, [c, d]: Ratio): Ratio {
   const scale = common(b, d);
   return [a * (scale / b) + c * (scale / d), scale];

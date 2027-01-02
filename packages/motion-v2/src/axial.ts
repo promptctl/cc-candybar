@@ -1,12 +1,10 @@
+import { stretch, elasticForce } from "./elastic.js";
 import {
-  addRatios,
   components,
   fraction,
   ratio,
   rootRatio,
   squaredLength,
-  subtractRatios,
-  type Ratio,
 } from "./binary.js";
 import { inUnit, type Point, type Quantity } from "./description.js";
 import { captureWorldPoint } from "./physical-point.js";
@@ -42,9 +40,6 @@ function motion(end: MovingPoint) {
     throw RangeError("expected finite world velocity");
   return { at, v: components(x, y) };
 }
-function product([a, b]: Ratio, [c, d]: Ratio): Ratio {
-  return [a * c, b * d];
-}
 
 // [LAW:decomposition] Separation is a property of the moving points.
 // It does not depend on whether anything resists that motion.
@@ -63,10 +58,7 @@ export function measureAxial(
   const length = rootRatio(square, z * z);
   if (!length || !Number.isFinite(length))
     throw RangeError("unrepresentable length");
-  const spacing = fraction(rest);
-  // d - rest = (d² - rest²)/(d + rest) even if rounded d equals rest.
-  const delta = subtractRatios([square, z * z], product(spacing, spacing));
-  const [sum, scale] = addRatios(fraction(length), spacing);
+  const extension = stretch([square, z * z], fraction(length), fraction(rest));
   const [dx, dy, dz] = displacement(a.v, b.v);
   function normalized(n: bigint, denominator = 1n) {
     const magnitude = rootRatio(n * n, square * denominator * denominator);
@@ -75,7 +67,7 @@ export function measureAxial(
   return Object.freeze({
     restLength: reading("m", rest),
     length: reading("m", length),
-    extension: reading("m", ratio(...product(delta, [scale, sum]))),
+    extension: reading("m", ratio(...extension)),
     separationSpeed: reading("m/s", normalized(dx * x + dy * y, dz)),
     axis: Object.freeze({
       frame: "world" as const,
@@ -93,16 +85,11 @@ export function springTension(
   const damping = inUnit("N s/m", law.damping);
   if (stiffness < 0 || damping < 0)
     throw RangeError("negative elastic coefficient");
-  return reading(
-    "N",
-    ratio(
-      ...addRatios(
-        product(fraction(stiffness), fraction(inUnit("m", motion.extension))),
-        product(
-          fraction(damping),
-          fraction(inUnit("m/s", motion.separationSpeed)),
-        ),
-      ),
-    ),
+  const pull = elasticForce(
+    fraction(inUnit("m", motion.extension)),
+    fraction(inUnit("m/s", motion.separationSpeed)),
+    stiffness,
+    damping,
   );
+  return reading("N", ratio(...pull));
 }
