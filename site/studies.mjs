@@ -35,7 +35,7 @@ export function studies(landscape) {
       id: "spark-forge", topic: "CandyMotion · Interactive demo", title: "Spark Forge",
       entries: [{
         ...page("packages/motion-v2/example/installed-impact-lab/view/forge.html", "studies/spark-forge/",
-          "Spark Forge", "Sweep a torch, fire a flare and reverse the wind to catch sparks in midair."),
+          "Spark Forge", "Sweep the jet, turn up spark lifetime to watch embers land and reverse the wind mid-flight."),
         entryPoint: "packages/motion-v2/example/installed-impact-lab/src/forge-display.ts",
       }],
     },

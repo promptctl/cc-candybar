@@ -33,8 +33,11 @@ function pattern(
     limit: groups * count * concurrent,
   };
 }
-const plume = pattern(2, 5, 79);
-const burst = pattern(12, 12, 34, 3);
+export const lifetimes = Array.from({ length: 12 }, (_, i) => (i + 1) * 200);
+export const defaultLife = 1600;
+export const defaultSpread = 54;
+const plume = pattern(2, 5, defaultLife / stepMs);
+const burst = pattern(12, 12, defaultLife / stepMs, 3);
 export const steadyLimit = plume.limit;
 export const flareLimit = burst.limit;
 export const barrel = 0.85;
@@ -70,8 +73,16 @@ export function forge(rows?: GrainRows) {
   );
   // One flight, two budgets. A flare cannot interrupt the steady jet.
   function nozzle(pattern: typeof plume, spread: () => number) {
-    const source = take(emitter(world, ports, pattern));
+    const sources = lifetimes.map((ms) =>
+      take(
+        emitter(world, ports, {
+          limit: pattern.limit,
+          lifetime: { unit: "simulation ms", value: ms },
+        }),
+      ),
+    );
     return (aim: Aim) => {
+      const source = sources[setting]!;
       const at = mouth(aim);
       const { groups, count } = pattern;
       for (let i = 0; i < groups; i++) {
@@ -92,8 +103,16 @@ export function forge(rows?: GrainRows) {
     };
   }
   // Vary the cone between pulses even while the nozzle is still.
-  const spray = nozzle(plume, () => 0.24 + random() * 0.47);
-  const flash = nozzle(burst, () => 1.22);
+  let setting = lifetimes.indexOf(defaultLife);
+  let halfAngle = (defaultSpread * Math.PI) / 360;
+  const spray = nozzle(
+    {
+      ...plume,
+      limit: (lifetimes.at(-1)! / stepMs) * plume.groups * plume.count,
+    },
+    () => halfAngle * (0.5 + random()),
+  );
+  const flash = nozzle(burst, () => halfAngle * 2.5);
   const fan = Symbol("Crosswind");
   function air(direction: Draft) {
     return {
@@ -128,6 +147,13 @@ export function forge(rows?: GrainRows) {
     return seed / 2147483647;
   }
   return {
+    tune(lifeMs: number, spreadDegrees: number) {
+      const choice = lifetimes.indexOf(lifeMs);
+      if (choice < 0 || !(spreadDegrees > 0 && spreadDegrees <= 120))
+        throw RangeError("Unsupported lifetime or cone");
+      setting = choice;
+      halfAngle = (spreadDegrees * Math.PI) / 360;
+    },
     fire(aim: Aim, flare = false) {
       jet = aim;
       if (flare) flash(aim);
@@ -146,4 +172,11 @@ export function forge(rows?: GrainRows) {
     },
     dispose: () => take(world.dispose()),
   };
+}
+
+// World coordinates of the illustrated floor relative to the swivel.
+export const floorY = -0.39;
+export function landing(from: { x: number; y: number }, x: number, y: number) {
+  if (from.y <= floorY || y > floorY) return undefined;
+  return from.x + (x - from.x) * ((from.y - floorY) / (from.y - y));
 }

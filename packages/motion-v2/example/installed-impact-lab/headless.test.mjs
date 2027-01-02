@@ -1,4 +1,13 @@
-import { forge, steadyLimit, flareLimit } from "./build/forge.js";
+import {
+  landing,
+  floorY,
+  defaultLife,
+  stepMs,
+  lifetimes,
+  forge,
+  steadyLimit,
+  flareLimit,
+} from "./build/forge.js";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import test, { after } from "node:test";
@@ -1534,10 +1543,94 @@ test("Spark Forge keeps old sparks during a sweep and bounds the shower", (t) =>
   for (let i = 0; i < 5; i++) jet.fire({ angle: 1, reach: 1 }, true);
   jet.advance();
   assert.equal(count(), steadyLimit + flareLimit);
-  for (let i = 0; i < 35; i++) jet.advance();
+  for (let i = 0; i < defaultLife / stepMs; i++) jet.advance();
   assert.equal(count(), steadyLimit);
   assert.equal(jet.read().get(survivor), undefined);
   jet.stop();
   for (let i = 0; i < 90; i++) jet.advance();
   assert.equal(count(), 0);
+});
+
+test("Spark Forge lifetime follows each birth through a midair change", (t) => {
+  const path = (first, second) => {
+    const jet = forge();
+    t.after(() => jet.dispose());
+    const aim = { angle: Math.PI / 2, reach: 0.5 };
+    jet.tune(first, 12);
+    jet.fire(aim, true);
+    jet.advance();
+    const id = jet.read().member(0);
+    let prior = jet.read().get(id);
+    jet.tune(second, 12);
+    jet.advance();
+    let next;
+    jet.read().visit((candidate, x, y) => {
+      if (x === prior.x && y === prior.y) next = candidate;
+    });
+    assert.ok(next);
+    jet.stop();
+    let contact;
+    for (let i = 0; i < 120; i++) {
+      const p = jet.read().get(id);
+      if (p) {
+        const x = landing(prior, p.x, p.y);
+        if (x !== undefined) {
+          assert.equal(contact, undefined);
+          contact = x;
+        }
+        prior = p;
+      }
+      if (i === 11) assert.equal(!!jet.read().get(next), second > 240);
+      jet.advance();
+    }
+    assert.equal(jet.read().get(id), undefined);
+    return contact;
+  };
+  const x = path(2400, 2400);
+  assert.ok(Number.isFinite(x));
+  assert.equal(path(2400, 200), x);
+  assert.equal(path(200, 2400), undefined);
+  const hit = landing({ x: 1, y: floorY + 0.03 }, 1.4, floorY - 0.09);
+  assert.ok(Math.abs(hit - 1.1) < 1e-12);
+  assert.equal(landing({ x: 1, y: floorY }, 1.4, floorY - 0.09), undefined);
+});
+
+test("Spark Forge spread changes direction without changing launch speed", (t) => {
+  const velocity = (spread) => {
+    const jet = forge();
+    t.after(() => jet.dispose());
+    jet.tune(600, spread);
+    jet.fire({ angle: Math.PI / 2, reach: 0.8 });
+    jet.advance();
+    const shot = jet.read();
+    const v = shot.velocity(shot.member(0));
+    return {
+      speed: Math.hypot(v.xPerSecond, v.yPerSecond),
+      side: Math.abs(v.xPerSecond),
+    };
+  };
+  const narrow = velocity(6),
+    wide = velocity(108);
+  assert.ok(wide.side > narrow.side * 5);
+  assert.ok(Math.abs(narrow.speed - wide.speed) < 1e-10);
+});
+
+test("Spark Forge changes lifetime under sustained fire without accumulating sources", (t) => {
+  const jet = forge();
+  t.after(() => jet.dispose());
+  const ticks = lifetimes.at(-1) / stepMs;
+  const perStep = (steadyLimit * stepMs) / defaultLife;
+  for (let tick = 0; tick <= ticks; tick++) {
+    jet.tune(lifetimes[tick % lifetimes.length], 60);
+    jet.fire({ angle: 1, reach: 1 }, tick % 8 === 0);
+    jet.advance();
+  }
+  let live = 0;
+  jet.read().visit(() => live++);
+  assert.ok(
+    live > 0 && live <= ticks * perStep + lifetimes.length * flareLimit,
+  );
+  jet.stop();
+  for (let i = 0; i < ticks; i++) jet.advance();
+  jet.read().visit(() => assert.fail("Expired population remained live"));
 });

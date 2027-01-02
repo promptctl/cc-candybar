@@ -1,5 +1,16 @@
 import type { GrainId } from "@promptctl/candymotion";
-import { forge, stepMs, mouth, type Aim, type Draft } from "./forge.js";
+import {
+  forge,
+  stepMs,
+  defaultLife,
+  defaultSpread,
+  lifetimes,
+  floorY,
+  landing,
+  mouth,
+  type Aim,
+  type Draft,
+} from "./forge.js";
 import { foundry, glow, torch } from "./foundry.js";
 
 const canvas = document.querySelector("canvas")!;
@@ -10,6 +21,24 @@ const button = (id: string) =>
   document.querySelector<HTMLButtonElement>("#" + id)!;
 const haze = document.createElement("canvas");
 const light = haze.getContext("2d")!;
+const life = document.querySelector<HTMLInputElement>("#life")!;
+const cone = document.querySelector<HTMLInputElement>("#cone")!;
+life.min = String(lifetimes[0]);
+life.max = String(lifetimes.at(-1));
+function tune() {
+  const ms = life.valueAsNumber,
+    degrees = cone.valueAsNumber;
+  model.tune(ms, degrees);
+  const seconds = (ms / 1000).toFixed(1) + " s";
+  document.querySelector("#lifeValue")!.textContent = seconds;
+  document.querySelector("#widthValue")!.textContent = degrees + "°";
+  life.setAttribute("aria-valuetext", seconds);
+  cone.setAttribute("aria-valuetext", degrees + " degrees");
+}
+life.oninput = cone.oninput = () => {
+  tune();
+  if (paused) freeze(false);
+};
 const pause = button("pause");
 const fan = [
   [button("left"), -1],
@@ -29,8 +58,8 @@ function layout() {
   const tall = h > w;
   const scale = h * (tall ? 0.085 : 0.103);
   const x = w * (tall ? 0.45 : 0.32),
-    y = h * (tall ? 0.735 : 0.81);
-  const floor = y + scale * 0.39;
+    y = h * (tall ? 0.704 : 0.76);
+  const floor = y - scale * floorY;
   return { w, h, x, y, scale, floor, back: foundry(w, h, floor), tall };
 }
 let view = layout();
@@ -40,6 +69,7 @@ let paused = false;
 let previous = performance.now();
 let pointer: number | undefined;
 let remainder = 0;
+let embers: { x: number; born: number }[] = [];
 const history = new Map<GrainId, { x: number; y: number; born: number }>();
 function blow(direction: Draft) {
   model.blow(direction);
@@ -56,7 +86,10 @@ function freeze(value: boolean) {
     .setAttribute("d", value ? "M6 4l13 8-13 8Z" : "M8 5v14M16 5v14");
 }
 function start() {
-  aim = { angle: view.tall ? 1.46 : 1.02, reach: 0.8 };
+  life.value = String(defaultLife);
+  cone.value = String(defaultSpread);
+  tune();
+  aim = { angle: view.tall ? 1.49 : 1.1, reach: 0.76 };
   model.fire(aim);
   blow(0);
   for (let i = 0; i < 45; i++) step();
@@ -67,6 +100,7 @@ function reset() {
   model.dispose();
   model = forge();
   history.clear();
+  embers = [];
   remainder = 0;
   ink.clearRect(0, 0, view.w, view.h);
   start();
@@ -155,6 +189,7 @@ function step() {
   ink.fillRect(0, 0, w, h);
   ink.globalCompositeOperation = "lighter";
   ink.lineCap = "round";
+  embers = embers.filter((e) => frameTime - e.born < 840);
   const live = model.read();
   live.visit((id, px, py) => {
     const old = history.get(id);
@@ -162,8 +197,15 @@ function step() {
       history.set(id, { x: px, y: py, born: frameTime });
       return;
     }
+    if (old.y <= floorY) return;
+    const contact = landing(old, px, py);
+    if (contact !== undefined) {
+      embers.push({ x: contact, born: frameTime });
+      px = contact;
+      py = floorY;
+    }
     const age = frameTime - old.born;
-    const hot = Math.max(0, 1 - age / 1600);
+    const hot = Math.max(0, 1 - age / 2600);
     const dx = px - old.x,
       dy = py - old.y;
     const len = Math.hypot(dx, dy);
@@ -183,7 +225,7 @@ function step() {
     ink.stroke();
     ink.fillStyle = age < 600 ? "#ffffe0" : "#ffa234";
     ink.fillRect(ax - size * 0.5, ay - size * 0.5, size, size);
-    if (ay >= view.floor && y - scale * old.y < view.floor) {
+    if (contact !== undefined) {
       glow(ink, ax, view.floor, scale * 0.22, "#ff6d1a9a");
     }
     old.x = px;
@@ -205,6 +247,19 @@ function draw() {
   for (let i = 0; i < h - floor; i += 3) {
     const ripple = Math.sin(i * 41.6 + model.elapsedMs * 0.004) * i * 0.13;
     g.drawImage(layer, 0, floor - i * 3, w, 8, ripple, floor + i, w, 2);
+  }
+  g.globalAlpha = 1;
+  for (const ember of embers) {
+    const ex = x + ember.x * scale;
+    if (ex < 0 || ex > w) continue;
+    const heat = 1 - (model.elapsedMs - ember.born) / 840;
+    g.globalAlpha = heat * heat * 0.68;
+    g.fillStyle = heat > 0.85 ? "#ffefa2" : "#ff520a";
+    const r = Math.max(1.3, scale * 0.025);
+    g.fillRect(ex - r, floor - r * 0.4, r * 2, r * 0.85);
+    g.globalAlpha *= 0.25;
+    g.fillRect(ex - r * 2, floor + r, r * 4, r * heat * 4);
+    if (heat > 0.88) glow(g, ex, floor, r * 8, "#ff641e");
   }
   g.globalAlpha = 1;
   g.beginPath();
