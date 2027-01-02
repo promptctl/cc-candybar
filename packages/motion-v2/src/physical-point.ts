@@ -43,7 +43,8 @@ export function withMaterialPoint<Frame extends LocalFrame<symbol>>(
 export function materialPoint(
   point: Point<PhysicalPointFrame>,
 ): MaterialAnchor | undefined {
-  const anchor = (point as MaterialPoint)[material];
+  const anchor =
+    material in point ? (point as MaterialPoint)[material] : undefined;
   return anchor &&
     point.frame !== "world" &&
     point.frame.local === anchor.body.frame.local &&
@@ -80,7 +81,8 @@ export function capturePhysicalPoint(
   if (typeof local !== "symbol")
     throw RangeError("expected a body frame or world coordinates");
   const body = capture({ local }, point);
-  const anchor = (point as MaterialPoint)[material];
+  const anchor =
+    material in point ? (point as MaterialPoint)[material] : undefined;
   // [LAW:one-source-of-truth] Validate against the admitted snapshot.
   // Reading the provider again can yield a different coordinate or frame.
   const captured = anchor && Object.freeze({ ...body, [material]: anchor });

@@ -687,11 +687,12 @@ function reserveBurst(
     const { at } = location;
     const blocker = sites.blocker(at.x, at.y);
     if (blocker) {
-      // Skip only a range inside this one disc and this one straight span.
-      // A path can repeat or jump to another span, so both identities matter.
-      if (location.section && location.last - ordinal > 32) {
+      // The path owns the end of this particular straight run. A repeated
+      // segment cannot certify the intervening stations.
+      const last = count - ordinal > 32 ? location.last() : undefined;
+      if (last !== undefined && last - ordinal > 32) {
         let left = ordinal,
-          right = location.last;
+          right = last;
         while (left < right) {
           const middle = left + Math.ceil((right - left) / 2);
           let next: ReturnType<typeof burst.sites.locate> | undefined;
@@ -701,13 +702,7 @@ function reserveBurst(
             // A speculative sample may be unavailable. Retry it normally if
             // its ordinal is actually needed, so its failure remains visible.
           }
-          if (
-            next &&
-            next.path === location.path &&
-            next.section === location.section &&
-            sites.covers(blocker, at, next.at)
-          )
-            left = middle;
+          if (next && sites.covers(blocker, at, next.at)) left = middle;
           else right = middle - 1;
         }
         ordinal = left;

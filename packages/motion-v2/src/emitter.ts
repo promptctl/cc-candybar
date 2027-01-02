@@ -384,20 +384,15 @@ function bindEmitter<W extends symbol, P extends symbol>(
         const paths: readonly WorldPath[] = Array.isArray(path)
           ? path
           : [path as WorldPath];
-        const sample = centredSampler<PathSample<"world">>(paths, ({ at }) => {
-          captureWorldPoint(at);
-        });
+        const sample = centredSampler<PathSample<"world">>(
+          paths,
+          ({ at }) => captureWorldPoint(at),
+          true,
+        );
         const locate = (ordinal: number, total: number) => {
-          const {
-            sample: point,
-            path,
-            linear,
-            last,
-          } = sample.locate(ordinal, total);
+          const { sample: point, last } = sample.locate(ordinal, total);
           return {
             at: captureWorldPoint(point.at),
-            section: linear ? point.span : undefined,
-            path,
             last,
           };
         };

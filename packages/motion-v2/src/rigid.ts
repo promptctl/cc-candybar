@@ -237,6 +237,8 @@ interface Received {
   readonly result: ReceptionResult;
 }
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
+  /** Resolve a division's part to its original, still-live admission. */
+  readonly successor: (split: Separation, key: symbol) => BodyId<S> | undefined;
   readonly [fractureAt]: (id: symbol) => FractureRecord | undefined;
   readonly [fractureEligible]: (id: BodyId) => boolean;
   readonly [plateOf]: (id: BodyId) => Plate | undefined;
@@ -301,6 +303,12 @@ function frame(
   const { moving, still, bodies, links } = state;
   const value: AssemblyFrame = Object.freeze({
     member: bodies.member,
+    successor: (split: Separation, key: symbol) => {
+      const identity = split?.identity;
+      return typeof identity === "symbol"
+        ? bodies.successor(identity, key)
+        : undefined;
+    },
     [fractureAt]: (id: symbol) => state.fractures.get(id),
     [plateOf]: bodies.plate,
     [fractureEligible]: (id: BodyId) =>
@@ -427,6 +435,7 @@ function populate(
       angle: number,
       shape: R.ColliderDesc,
       profile?: Profile,
+      split?: symbol,
     ) {
       const { id: key, x, y, motion } = spec;
       const desc =
@@ -442,7 +451,13 @@ function populate(
           : undefined;
       const body = changes.local(addBody(desc, shape, authored));
       const dynamic = motion.kind !== "fixed";
-      const live = bodies.add({ key, handle: body.handle, dynamic, profile });
+      const live = bodies.add({
+        key,
+        handle: body.handle,
+        dynamic,
+        profile,
+        split,
+      });
       const poses = dynamic ? current.moving : current.still;
       poses.set(
         live,
@@ -645,6 +660,7 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
         angle,
         desc,
         { kind: "plate", plate },
+        split.identity,
       );
     }
   };

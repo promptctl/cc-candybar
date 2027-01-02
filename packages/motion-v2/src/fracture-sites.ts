@@ -3,7 +3,6 @@ import { type Point } from "./description.js";
 import { centredSampler, polyline, type PathSample } from "./path.js";
 import { plateFrame, worldPoint, type Velocity } from "./placement.js";
 import { capturePhysicalPoint } from "./physical-point.js";
-import type { AssemblyFrame } from "./rigid.js";
 import { Separation } from "./separation.js";
 
 /** Shared motion is the solved carrier at handoff. Independently moving
@@ -14,7 +13,10 @@ export type FractureMotion =
       readonly kind: "sides";
       readonly side: "a" | "b";
       readonly frame: {
-        readonly member: AssemblyFrame["member"];
+        readonly successor: (
+          split: Separation,
+          key: symbol,
+        ) => symbol | undefined;
         readonly get: (id: symbol) => CentredMotion | undefined;
       };
     };
@@ -25,7 +27,8 @@ export interface FractureSite {
 }
 
 function capturePose(pose: CentredMotion): CentredMotion {
-  const { id, x, y, angle, vx, vy, spin, mass } = pose;
+  const { id, x, y, angle, vx, vy, spin } = pose;
+  const mass = "mass" in pose ? pose.mass : undefined;
   if (
     typeof id !== "symbol" ||
     ![x, y, angle, vx, vy, spin].every(Number.isFinite)
@@ -82,7 +85,7 @@ export function fractureSampler<S extends symbol>(
       metresPerUnit as S extends "world" ? 1 : number,
     ),
   );
-  const sample = centredSampler<PathSample<S>>(paths);
+  const sample = centredSampler<PathSample<S>>(paths, undefined, true);
   const seams = new Map(chosen.map((seam) => [seam.key, seam]));
   const pieces = new Map(division.parts.map((part) => [part.id, part.region]));
   const kind = motion.kind;
@@ -102,7 +105,7 @@ export function fractureSampler<S extends symbol>(
     for (const seam of chosen) {
       const part = seam[side!];
       if (selected.has(part)) continue;
-      const id = sides.frame.member(split.key(part));
+      const id = sides.frame.successor(split, split.key(part));
       const pose = id && sides.frame.get(id);
       const region = pieces.get(part);
       const captured = pose && capturePose(pose);
@@ -122,7 +125,6 @@ export function fractureSampler<S extends symbol>(
   function locate(ordinal: number, count: number) {
     const {
       sample: { at, span },
-      path,
       last,
     } = sample.locate(ordinal, count);
     const seam = seams.get(span.from)!;
@@ -132,7 +134,7 @@ export function fractureSampler<S extends symbol>(
     const local = frame.on(pose.id, at);
     const world = worldPoint(pose, local);
     Object.freeze(world);
-    return { at: world, section: span, path, last, pose, local };
+    return { at: world, last, pose, local };
   }
   function site(ordinal: number, count: number): FractureSite {
     const { at, pose, local } = locate(ordinal, count);

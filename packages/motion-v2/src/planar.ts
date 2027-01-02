@@ -21,7 +21,7 @@ type Place = Pick<Point<unknown>, "x" | "y"> & {
   };
 };
 function retained(p: Place, x = p.x, y = p.y) {
-  const data = p[precise];
+  const data = precise in p ? p[precise] : undefined;
   return data && x === data.x && y === data.y ? data : undefined;
 }
 // [LAW:locality-or-seam] One-axis consumers need neither the other coordinate
@@ -29,7 +29,7 @@ function retained(p: Place, x = p.x, y = p.y) {
 export function abscissa(p: Place): Ratio {
   const x = p.x;
   if (!Number.isFinite(x)) throw RangeError("non-finite coordinate");
-  const data = p[precise];
+  const data = precise in p ? p[precise] : undefined;
   return data && x === data.x ? [data.value[0], data.value[2]] : fraction(x);
 }
 // [LAW:one-source-of-truth] A constructed point may have no exact binary
@@ -158,7 +158,7 @@ export function across(a: Place, b: Place) {
 // All three edge tests are exact here. No snapping or tolerance is involved.
 function onGrid(p: Place) {
   return (
-    !p[precise] &&
+    !(precise in p && p[precise]) &&
     Math.abs(p.x) <= 65536 &&
     Math.abs(p.y) <= 65536 &&
     Number.isInteger(p.x * 256) &&

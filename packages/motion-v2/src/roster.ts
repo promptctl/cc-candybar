@@ -35,6 +35,8 @@ interface Member {
   readonly dynamic: boolean;
   readonly profile?: Profile;
   readonly order: bigint;
+  /** Only the fracture handoff can admit a member from this division. */
+  readonly split?: symbol;
 }
 
 // Only membership edits replace this index. No native resource belongs to it.
@@ -44,6 +46,10 @@ export class Roster {
   #nextOrder: bigint;
   readonly member: (key: symbol) => BodyId | undefined;
   readonly has = (id: symbol) => this.#bodies.has(id);
+  readonly successor = (split: symbol, key: symbol) => {
+    const id = this.member(key);
+    return id && this.get(id)?.split === split ? id : undefined;
+  };
   readonly plate = (id: BodyId) => {
     const profile = this.get(id)?.profile;
     return profile?.kind === "plate" ? profile.plate : undefined;

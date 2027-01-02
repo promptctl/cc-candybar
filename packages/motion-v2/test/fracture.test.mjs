@@ -10,6 +10,7 @@ import {
   dividePlate,
   emitter,
   polyline,
+  pitchSites,
   Region,
   subtractRegions,
 } from "@promptctl/candymotion";
@@ -213,7 +214,7 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
   for (const mode of [0, 1, 2, 3])
     for (const side of ["a", "b"]) {
       const badFrame = {
-        member: sideFrame.member,
+        successor: sideFrame.successor,
         get(/** @type {symbol} */ id) {
           const pose = sideFrame.get(id);
           return pose && broken(pose, mode);
@@ -232,7 +233,7 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
       );
     }
   const minimal = {
-    member: sideFrame.member,
+    successor: sideFrame.successor,
     get(/** @type {symbol} */ id) {
       const pose = present(sideFrame.get(id));
       const { x, y, angle, vx, vy, spin, mass } = pose;
@@ -264,6 +265,82 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
       );
     },
   };
+  /**
+   * @template T
+   * @param {T & object} value
+   * @returns {T & object}
+   */
+  function narrow(value) {
+    return new Proxy(value, {
+      get(target, key, receiver) {
+        if (!(key in target)) throw Error(`missing ${String(key)}`);
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  }
+  const originalPose = present(
+    sideFrame.get(
+      present(sideFrame.member(split.key(present(division.seams[0]).a))),
+    ),
+  );
+  const { id: poseId, x: px, y: py, angle, vx, vy, spin } = originalPose;
+  const bare = { id: poseId, x: px, y: py, angle, vx, vy, spin };
+  assert.deepEqual(
+    [
+      ...fractureSites(split, 1, 2, {
+        kind: "shared",
+        carrier: narrow({ ...bare, id }),
+      }),
+    ],
+    [
+      ...fractureSites(split, 1, 2, {
+        kind: "shared",
+        carrier: { ...bare, id },
+      }),
+    ],
+  );
+  for (const side of /** @type {const} */ (["a", "b"])) {
+    const projected = {
+      successor: sideFrame.successor,
+      get(/** @type {symbol} */ id) {
+        const pose = sideFrame.get(id);
+        if (!pose) return undefined;
+        const { x, y, angle, vx, vy, spin, mass } = pose;
+        return narrow({
+          id: pose.id,
+          x,
+          y,
+          angle,
+          vx,
+          vy,
+          spin,
+          mass: mass && {
+            centre: narrow({
+              frame: mass.centre.frame,
+              x: mass.centre.x,
+              y: mass.centre.y,
+            }),
+          },
+        });
+      },
+    };
+    assert.deepEqual(
+      [
+        ...fractureSites(split, 1, 4, {
+          kind: "sides",
+          side,
+          frame: projected,
+        }),
+      ],
+      [
+        ...fractureSites(split, 1, 4, {
+          kind: "sides",
+          side,
+          frame: sideFrame,
+        }),
+      ],
+    );
+  }
   for (const side of ["a", "b"]) {
     const expected = Array.from(
       fractureSites(split, 1, 4, {
@@ -291,7 +368,10 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
         fractureSites(split, 1, 4, {
           kind: "sides",
           side: /** @type {"a" | "b"} */ (side),
-          frame: { member: sideFrame.member, get: () => sideFrame.get(other) },
+          frame: {
+            successor: sideFrame.successor,
+            get: () => sideFrame.get(other),
+          },
         }),
       RangeError,
     );
@@ -366,6 +446,79 @@ test("punched moving stock uses unique seams and actual side velocities", () => 
     Object.isFrozen(present(shared[0])) &&
       Object.isFrozen(present(shared[0]).at),
   );
+  // Reusing a description key creates a different body, even for identical
+  // plate geometry. The original reading remains usable after either edit.
+  const seam = present(division.seams[0]);
+  const seamKey = split.key(seam.a);
+  assert.equal(opened.successor(onCarrier(id, division), seamKey), undefined);
+  // @ts-expect-error An unissued split cannot resolve an ordinary body.
+  assert.equal(opened.successor({}, seamKey), undefined);
+  let identities = 0;
+  const borrowedIdentity = /** @type {typeof split} */ ({
+    get identity() {
+      identities++;
+      return split.identity;
+    },
+  });
+  assert.equal(
+    opened.successor(borrowedIdentity, seamKey),
+    present(opened.member(seamKey)),
+  );
+  assert.equal(identities, 1);
+  const legacy = /** @type {typeof split} */ (
+    new Proxy(
+      {},
+      {
+        get(_target, key) {
+          if (key === "identity") return undefined;
+          const value = Reflect.get(split, key, split);
+          return typeof value === "function" ? value.bind(split) : value;
+        },
+      },
+    )
+  );
+  assert.throws(
+    () =>
+      fractureSites(legacy, 1, 1, { kind: "sides", side: "a", frame: opened }),
+    RangeError,
+  );
+  for (const side of /** @type {const} */ (["a", "b"])) {
+    const key = split.key(seam[side]);
+    const old = present(opened.member(key));
+    const saved = fractureSites(split, 1, 1, {
+      kind: "sides",
+      side,
+      frame: opened,
+    });
+    const part = present(division.parts.find(({ id }) => id === seam[side]));
+    const body = {
+      id: key,
+      x: 100,
+      y: 45,
+      shape: /** @type {const} */ ({
+        kind: "plate",
+        region: part.region,
+        metresPerUnit: 1,
+      }),
+      motion: /** @type {const} */ ({ kind: "dynamic", density: 1, vx: 14 }),
+    };
+    if (side === "a") {
+      take(w.set(parts, { kind: "remove", id: old }));
+      take(w.set(parts, { kind: "add", body }));
+    } else take(w.set(parts, { kind: "replace", id: old, body }));
+    const replacement = frame();
+    assert.notEqual(replacement.member(key), old);
+    assert.equal(replacement.successor(split, key), undefined);
+    assert.throws(
+      () =>
+        fractureSites(split, 1, 1, { kind: "sides", side, frame: replacement }),
+      RangeError,
+    );
+    assert.deepEqual(
+      [...saved],
+      [...fractureSites(split, 1, 1, { kind: "sides", side, frame: opened })],
+    );
+  }
   take(w.dispose());
 });
 
@@ -812,6 +965,308 @@ test("unavailable speculative sites do not reject earlier admitted births", () =
     const step = w.time.advance(1);
     assert.equal(step.accepted, limit === 2);
     if (step.accepted) assert.equal(take(source.read()).served, 2n);
+    take(w.dispose());
+  }
+});
+
+test("station methods retain their provider and optional hints are read only when used", () => {
+  const station = Symbol.for("@promptctl/candymotion/path-station");
+  class Measure {
+    #path;
+    constructor(path) {
+      this.#path = path;
+      this.kind = path.kind;
+      this.extent = path.extent;
+    }
+    at(distance) {
+      return this.#path.at(distance);
+    }
+  }
+  for (const proxy of [false, true]) {
+    let reads = 0;
+    const paths = [
+      path("world", point(0), point(1)),
+      path("world", point(5), point(7)),
+    ].map((base) => {
+      const measure = new Measure(Reflect.get(base, station));
+      const narrow = {
+        kind: measure.kind,
+        extent: measure.extent,
+        at: measure.at.bind(measure),
+      };
+      const provider = proxy
+        ? new Proxy(narrow, {
+            get(target, key, receiver) {
+              if (!(key in target)) throw Error(`missing ${String(key)}`);
+              if (key === "at") reads++;
+              return Reflect.get(target, key, receiver);
+            },
+          })
+        : measure;
+      return /** @type {typeof base} */ ({ ...base, [station]: provider });
+    });
+    assert.deepEqual(
+      [
+        ...pitchSites(present(paths[0]), {
+          origin: q("m", 0.5),
+          pitch: q("m", 1),
+          end: "exclude",
+        }),
+        ...pitchSites(present(paths[1]), {
+          origin: q("m", 0.5),
+          pitch: q("m", 1),
+          end: "exclude",
+        }),
+      ].map(({ sample }) => sample.at.x),
+      [0.5, 5.5, 6.5],
+    );
+    reads = 0;
+    assert.deepEqual(
+      [...centredSites(paths, 3)].map((s) => s.at.x),
+      [0.5, 5.5, 6.5],
+    );
+    if (proxy) assert.equal(reads, 2);
+    for (const mode of ["plain", "local disc", "paired disc"]) {
+      const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+      const pair =
+        mode === "paired disc" &&
+        take(
+          discFlights(
+            w,
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { radius: q("m", 0.125), restitution: 1 },
+          ),
+        );
+      const flight = pair
+        ? pair.first
+        : take(
+            w.edit((d) =>
+              acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+            ),
+          );
+      if (mode === "local disc")
+        take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+      const source = take(emitter(w, flight, { lifetime: "manual", limit: 3 }));
+      take(source.along(paths, 3));
+      take(w.time.advance(1));
+      const frame = take(w.read(flight[0]));
+      assert.deepEqual(
+        [0, 1, 2].map((n) => present(frame.get(present(frame.member(n)))).x),
+        [0.5, 5.5, 6.5],
+      );
+      assert.deepEqual(
+        [take(source.read()).served, take(source.read()).unserved],
+        [3n, 0n],
+      );
+      take(w.dispose());
+    }
+  }
+});
+
+test("disc admission respects each occurrence of a repeated straight segment", () => {
+  const knots = [0, 1.5, 2, 0, 1.5, 0, -0.5, 0].map((x) => ({
+    id: Symbol(),
+    at: point(x),
+  }));
+  const rail = polyline("world", knots);
+  const station = Symbol.for("@promptctl/candymotion/path-station");
+  const original = Reflect.get(rail, station);
+  const xs = new Map(knots.map(({ id, at }) => [id, at.x]));
+  const spans = new Map();
+  function adapted(cached) {
+    return /** @type {typeof rail} */ ({
+      ...rail,
+      [station]: {
+        kind: "open",
+        extent: original.extent,
+        linear: true,
+        at(/** @type {readonly [bigint, bigint]} */ distance) {
+          const sample = original.at(distance);
+          const from = xs.get(sample.span.from),
+            to = xs.get(sample.span.to);
+          const key = `${from}:${to}`;
+          if (!spans.has(key)) spans.set(key, Object.freeze({ from, to }));
+          return { ...sample, span: cached ? spans.get(key) : { from, to } };
+        },
+      },
+    });
+  }
+  for (const count of [108, 128, 216]) {
+    const expected = [];
+    for (const { at } of centredSites([rail], count)) {
+      if (expected.some((x) => Math.abs(x - at.x) < 0.25)) continue;
+      expected.push(at.x);
+      if (expected.length === 20) break;
+    }
+    for (const provider of [rail, adapted(false), adapted(true)])
+      for (const mode of ["local", "first", "second"]) {
+        const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+        const pair =
+          mode !== "local" &&
+          take(
+            discFlights(
+              w,
+              { scope: Symbol(), law, mass: q("kg", 1) },
+              { scope: Symbol(), law, mass: q("kg", 1) },
+              { radius: q("m", 0.125), restitution: 1 },
+            ),
+          );
+        const flight = pair
+          ? pair[mode === "first" ? "first" : "second"]
+          : take(
+              w.edit((d) =>
+                acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+              ),
+            );
+        if (!pair)
+          take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+        const source = take(
+          emitter(w, flight, { lifetime: "manual", limit: 20 }),
+        );
+        take(source.along(provider, count));
+        take(w.time.advance(1));
+        const frame = take(w.read(flight[0]));
+        assert.deepEqual(
+          expected.map(
+            (_, n) => present(frame.get(present(frame.member(n)))).x,
+          ),
+          expected,
+        );
+        assert.deepEqual(take(source.read()), {
+          live: expected.length,
+          served: BigInt(expected.length),
+          unserved: BigInt(count - expected.length),
+        });
+        take(w.dispose());
+      }
+  }
+});
+
+test("straight run queries may reuse the station's output", () => {
+  const base = path("world", point(0), point(4));
+  const station = Symbol.for("@promptctl/candymotion/path-station");
+  const original = Reflect.get(base, station);
+  const row = { ...original.at([0n, 1n]) };
+  let queries = 0;
+  const sampler = {
+    kind: "open",
+    extent: original.extent,
+    at(/** @type {readonly [bigint, bigint]} */ distance) {
+      return Object.assign(row, original.at(distance));
+    },
+    straightUntil() {
+      queries++;
+      this.at([0n, 1n]);
+      return this.extent;
+    },
+  };
+  const reused = /** @type {typeof base} */ ({ ...base, [station]: sampler });
+  const withoutHint = /** @type {typeof base} */ ({
+    ...base,
+    [station]: {
+      kind: "open",
+      extent: original.extent,
+      at: original.at,
+      get straightUntil() {
+        throw Error("unused straight run");
+      },
+    },
+  });
+  assert.deepEqual(
+    Array.from(centredSites([reused], 4), ({ at }) => at.x),
+    [0.5, 1.5, 2.5, 3.5],
+  );
+  assert.deepEqual(
+    Array.from(centredSites([withoutHint], 2), ({ at }) => at.x),
+    [1, 3],
+  );
+  for (const mode of ["local", "first", "second"]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const pair =
+      mode !== "local" &&
+      take(
+        discFlights(
+          w,
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { radius: q("m", 0.125), restitution: 1 },
+        ),
+      );
+    const flight = pair
+      ? pair[mode === "first" ? "first" : "second"]
+      : take(
+          w.edit((d) =>
+            acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+          ),
+        );
+    if (!pair)
+      take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(emitter(w, flight, { lifetime: "manual", limit: 4 }));
+    take(source.along(withoutHint, 4));
+    const blocked = take(emitter(w, flight, { lifetime: "manual", limit: 4 }));
+    take(blocked.along(withoutHint, 4));
+    take(w.time.advance(1));
+    const frame = take(w.read(flight[0]));
+    assert.deepEqual(
+      [0, 1, 2, 3].map((n) => present(frame.get(present(frame.member(n)))).x),
+      [0.5, 1.5, 2.5, 3.5],
+    );
+    assert.deepEqual(take(blocked.read()), {
+      live: 0,
+      served: 0n,
+      unserved: 4n,
+    });
+    take(w.dispose());
+  }
+  for (const mode of ["free", "local", "first", "second"]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const pair =
+      (mode === "first" || mode === "second") &&
+      take(
+        discFlights(
+          w,
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { scope: Symbol(), law, mass: q("kg", 1) },
+          { radius: q("m", 0.125), restitution: 1 },
+        ),
+      );
+    const flight = pair
+      ? pair[mode === "first" ? "first" : "second"]
+      : take(
+          w.edit((d) =>
+            acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+          ),
+        );
+    if (mode === "local")
+      take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(emitter(w, flight, { lifetime: "manual", limit: 4 }));
+    if (mode !== "free") {
+      const blocker = take(
+        emitter(w, flight, { lifetime: "manual", limit: 1 }),
+      );
+      take(blocker.emit(point(0), 1, velocity()));
+      take(w.time.advance(1));
+    }
+    take(
+      source.along(
+        mode === "free" ? withoutHint : reused,
+        mode === "free" ? 4 : 128,
+      ),
+    );
+    const before = queries;
+    take(w.time.advance(1));
+    if (mode === "free") assert.equal(queries, before);
+    const frame = take(w.read(flight[0]));
+    const offset = mode === "free" ? 0 : 1;
+    assert.deepEqual(
+      [0, 1, 2, 3].map(
+        (n) => present(frame.get(present(frame.member(n + offset)))).x,
+      ),
+      mode === "free"
+        ? [0.5, 1.5, 2.5, 3.5]
+        : [0.265625, 0.515625, 0.765625, 1.015625],
+    );
     take(w.dispose());
   }
 });

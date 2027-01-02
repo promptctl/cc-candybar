@@ -16,12 +16,8 @@ export interface BurstSite {
 }
 export interface BurstLocation {
   readonly at: Point<"world">;
-  /** Identity of the straight span containing this site. */
-  readonly section: object | undefined;
-  /** Distinguishes repeated uses of the same path. */
-  readonly path: number;
-  /** Last requested ordinal on this path. */
-  readonly last: number;
+  /** Last requested ordinal on this continuous straight run, if known. */
+  readonly last: () => number | undefined;
 }
 export interface BurstSites {
   readonly locate: (ordinal: number, count: number) => BurstLocation;
