@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "841f55b89a20a36fc2c2b392002988c29a4a7adc",
+      "timestamp": "2027-01-02T14:42:42.485Z",
+      "commits": [
+        {
+          "sha": "841f55b89a20a36fc2c2b392002988c29a4a7adc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:37:49-07:00",
+          "message": "test(motion-v2): measure the installed workload without taking over the desktop (#1489)\n\n* test(motion-v2): exercise the installed surface in isolated browser engines\n\n* refactor(bench): share the installed workload across capture transports\n\n* test(bench): replay browser observations against shared latency limits\n\n* fix(bench): account for boundary stalls and wait for completed targets on refit\n\n* test(bench): force a refit between target queries before a single press"
+        }
+      ]
+    },
+    {
       "version": "pr-1490",
       "ref": "refs/pull/1490/merge",
       "sha": "7c24d6dd0515afc628418a53fcef42a9411cffaf",
@@ -161,21 +176,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T07:01:40-07:00",
           "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "44c469e1dea57b0405327d84e1bf4c5be5f2d9a1",
-      "timestamp": "2027-01-02T14:34:49.949Z",
-      "commits": [
-        {
-          "sha": "44c469e1dea57b0405327d84e1bf4c5be5f2d9a1",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T14:26:48Z",
-          "message": "chore(release): set `package.json` to 1.470.0\n\n## [1.470.0](https://github.com/promptctl/cc-candybar/compare/v1.469.0...v1.470.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** propagate material fractures in a playable Impact Lab ([#1483](https://github.com/promptctl/cc-candybar/issues/1483)) ([30fde09](https://github.com/promptctl/cc-candybar/commit/30fde09b895532f343b4ca5c9033247753f540ef))\n"
         }
       ]
     },
