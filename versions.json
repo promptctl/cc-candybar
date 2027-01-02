@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1481",
+      "ref": "refs/pull/1481/merge",
+      "sha": "aa41899824b8e44f62eeb619a12a273434d6da28",
+      "timestamp": "2027-01-02T11:04:46.812Z",
+      "commits": [
+        {
+          "sha": "aa41899824b8e44f62eeb619a12a273434d6da28",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:00:57-07:00",
+          "message": "Merge 689e429b00e33fa385a389c098d86af96b35438e into f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f\n"
+        },
+        {
+          "sha": "689e429b00e33fa385a389c098d86af96b35438e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:00:36-07:00",
+          "message": "refactor(motion-v2): carry source wall origins through to physical site splits\n"
+        },
+        {
+          "sha": "e93b1a24028f0029383562f114761e5d3b05f5a0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T03:59:21-07:00",
+          "message": "refactor(motion-v2): separate seam ownership from directed traversal\n"
+        },
+        {
+          "sha": "048850ba10be1c6c48c0ade9d73692bd71a3c216",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T03:58:31-07:00",
+          "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f",
