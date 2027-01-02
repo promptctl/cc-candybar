@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1485",
+      "ref": "refs/pull/1485/merge",
+      "sha": "fd3bee1f532e690aa88cec20fbb353d16078f40d",
+      "timestamp": "2027-01-02T12:41:14.262Z",
+      "commits": [
+        {
+          "sha": "fd3bee1f532e690aa88cec20fbb353d16078f40d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:36:52-07:00",
+          "message": "Merge c1f8ab2f41e438ff81a65313bc03463ab5b29538 into 1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0\n"
+        },
+        {
+          "sha": "c1f8ab2f41e438ff81a65313bc03463ab5b29538",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:36:31-07:00",
+          "message": "test(motion-v2): isolate paired work from unrelated body motion\n"
+        },
+        {
+          "sha": "94e0c940de2ea18d4de9d2f29cd695428c05bb20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:35:15-07:00",
+          "message": "refactor(motion-v2): share signed stretch and damping computations\n"
+        },
+        {
+          "sha": "e3e13ce52b48010abc425ce644bed4635a459d52",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:34:02-07:00",
+          "message": "feat(motion-v2): measure axial deformation and apply paired spring loads\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
       "sha": "052afec4acd7adb82959488b1a946ec11fce409b",
