@@ -40,8 +40,7 @@ export interface SheetSeparation<S extends symbol> {
 
 function positive<U extends string>(unit: U, quantity: Quantity<NoInfer<U>>) {
   const n = inUnit(unit, quantity);
-  if (!(n > 0 && Number.isFinite(n)))
-    throw RangeError("expected positive " + unit);
+  if (n <= 0) throw RangeError("expected positive " + unit);
   return n;
 }
 
@@ -93,6 +92,11 @@ function initialState<S extends symbol>(
       stiffness: 0,
     };
   });
+  // Constant translation has exactly zero deforming energy, even when a
+  // mass-weighted average would round to a slightly different velocity.
+  const first = nodes[0]!;
+  if (nodes.every((p) => p.vx === first.vx && p.vy === first.vy))
+    throw RangeError("expected deforming pulse");
   // Work supplied to opening excludes both rigid modes. In particular an
   // off-centre hit cannot launch the whole donor or introduce a net couple.
   let mass = 0,
@@ -261,7 +265,6 @@ export function propagateFracture<S extends symbol>(
     readonly wall: DivisionSeam<S>;
     readonly seconds: number;
   }> = [];
-  const failed = new Set<symbol>();
   for (let i = 1; i <= steps; i++) {
     for (const p of nodes) {
       p.dx += dt * p.vx;
@@ -283,7 +286,6 @@ export function propagateFracture<S extends symbol>(
         l.peak = Math.min(limit, opening);
         if (l.peak === limit) {
           cracks.push(Object.freeze({ wall: l.wall, seconds: i * dt }));
-          failed.add(l.wall.key);
         }
       }
       // Unload to the origin along the damaged secant. A closed wall
@@ -314,7 +316,10 @@ export function propagateFracture<S extends symbol>(
       sum + (l.work * Math.max(0, l.peak - l.onset)) / (l.limit - l.onset),
     0,
   );
-  const split = Division.separated(mesh, failed);
+  const split = Division.separated(
+    mesh,
+    new Set(cracks.map(({ wall }) => wall.key)),
+  );
   const separation: SheetSeparation<S> | undefined =
     split &&
     Object.freeze({

@@ -200,6 +200,7 @@ export function impactLab(
     position?: XY;
     angle?: number;
     enclosure?: XY;
+    surfaceDensity?: number;
   } = {},
 ) {
   const world = createTimedWorld(Symbol("Impact Lab"), {
@@ -242,7 +243,7 @@ export function impactLab(
             ...centre,
             angle: options.angle ?? 0,
             shape: { kind: "plate", region, metresPerUnit: 1 },
-            motion: { kind: "dynamic", density: 1 },
+            motion: { kind: "dynamic", density: options.surfaceDensity ?? 1 },
           },
           {
             id: fixed,

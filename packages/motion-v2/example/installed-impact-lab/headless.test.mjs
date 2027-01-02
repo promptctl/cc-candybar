@@ -25,7 +25,7 @@ import {
   separating,
 } from "@promptctl/candymotion/rapier";
 import { impactLab, reversedRows, take } from "./build/study.js";
-import { specimen, strike } from "./build/sheet.js";
+import { mountedSample, specimen, strike } from "./build/sheet.js";
 import { drawing, mark, pane } from "./build/geometry.js";
 
 const fork = await loadRapier();
@@ -1066,18 +1066,8 @@ test("material, loading and time determine crack growth before actual island rel
     }, 0),
     0,
   );
-  const lab = impactLab(fork, {
-    region: mesh.source,
-    position: { x: 0, y: 0 },
-    enclosure: { x: 2.4, y: 1.53 },
-  });
+  const lab = mountedSample(fork, mesh);
   try {
-    lab.configure({
-      ...lab.snapshot().settings,
-      cohesion: false,
-      collisions: false,
-    });
-    lab.release();
     lab.detach(hard.separation);
     const scene = lab.snapshot();
     assert.equal(scene.bodies.length, division.parts.length);
