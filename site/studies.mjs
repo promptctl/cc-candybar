@@ -32,10 +32,10 @@ const lanternPress = "studies/lantern/press.html";
 export function studies(landscape) {
   return [
     {
-      id: "tranche-6", topic: "CandyMotion · Tranche 6", title: "Impact Lab",
+      id: "tranche-6", topic: "CandyMotion · Interactive demo", title: "Impact Lab",
       entries: [{
         ...page("packages/motion-v2/example/installed-impact-lab/view/index.html", "studies/impact-lab/",
-          "Impact Lab", "Draw and strike a pane, catch a moving fragment, and aim two winds at a grain stream."),
+          "Impact Lab", "Strike a mountain landscape. Switch materials, catch a moving shard and blow sparks across the sky."),
         entryPoint: "packages/motion-v2/example/installed-impact-lab/src/live-display.ts",
       }],
     },

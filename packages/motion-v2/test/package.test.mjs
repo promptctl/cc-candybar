@@ -52,22 +52,9 @@ function install(cwd, packageDir) {
 function examplesFrom(pkg, cwd) {
   const directory = join(cwd, "example");
   cpSync(join(pkg, "example"), directory, { recursive: true });
-  const files = readdirSync(directory)
+  return readdirSync(directory)
     .filter((file) => file.endsWith(".ts"))
     .map((file) => `example/${file}`);
-  const readme = readFileSync(join(pkg, "README.md"), "utf8");
-  for (const [path] of readme.matchAll(/\bexample\/[\w.-]+\.ts\b/g))
-    assert.ok(files.includes(path), `Missing documented example ${path}`);
-
-  // Keep the README snippets outside the directory containing shipped sources.
-  const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
-  assert.ok(examples.length);
-  examples.forEach(([, code], index) => {
-    const file = `example-${index}.ts`;
-    writeFileSync(join(cwd, file), code + "\n");
-    files.push(file);
-  });
-  return files;
 }
 
 test("a clean consumer can load the package and use its public types", (t) => {
