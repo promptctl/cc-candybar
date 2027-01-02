@@ -4,15 +4,22 @@
     {
       "version": "pr-1478",
       "ref": "refs/pull/1478/merge",
-      "sha": "b68c83e8e308b5d63c347d63083d462512976ff5",
-      "timestamp": "2027-01-02T02:33:30.384Z",
+      "sha": "ab6161ef92fb9eb51872290e64d9b94caca0adb4",
+      "timestamp": "2027-01-02T02:36:42.382Z",
       "commits": [
         {
-          "sha": "b68c83e8e308b5d63c347d63083d462512976ff5",
+          "sha": "ab6161ef92fb9eb51872290e64d9b94caca0adb4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T02:28:21Z",
-          "message": "Merge 084c59a944c611edf15ebbf30748970790b1aabc into 25758a8f742952bc3305e7ba1d44ca3a8ab2e01f\n"
+          "timestamp": "2027-01-02T02:32:08Z",
+          "message": "Merge 1c4e19dab87abfff8bfd62923dcb2f9129b25d18 into 25758a8f742952bc3305e7ba1d44ca3a8ab2e01f\n"
+        },
+        {
+          "sha": "1c4e19dab87abfff8bfd62923dcb2f9129b25d18",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T19:31:56-07:00",
+          "message": "Ship workbench helpers and correct canvas input edge cases\n"
         },
         {
           "sha": "084c59a944c611edf15ebbf30748970790b1aabc",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T05:56:23-07:00",
           "message": "Require a pattern for an explicit shaped stream\n"
-        },
-        {
-          "sha": "b63ffaad674e391ebc7104e70babfaefd4829e02",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:53:30-07:00",
-          "message": "Keep shaped stream opt in to preserve existing callers\n"
         }
       ]
     },
