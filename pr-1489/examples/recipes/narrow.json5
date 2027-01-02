@@ -1,0 +1,11 @@
+// Replace both rows. Keep just the branch, remaining context and current activity.
+{
+  globals: { palette: 'rose-pine', endcaps: 'plain' },
+  segments: {
+    space: {
+      when: '{{ gt .context.maxTokens 0 }}',
+      template: '{{ .context.contextLeft }}% left',
+    },
+  },
+  root: { h: ['gitaculous', 'space', 'activity'] },
+}

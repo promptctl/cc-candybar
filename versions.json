@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1489",
+      "ref": "refs/pull/1489/merge",
+      "sha": "9e8ffc3e4f85b872efcfbab73e2966954912c5a2",
+      "timestamp": "2027-01-02T13:44:13.233Z",
+      "commits": [
+        {
+          "sha": "9e8ffc3e4f85b872efcfbab73e2966954912c5a2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:51-07:00",
+          "message": "Merge 0384a96285c7c1ead1bd31e5c09a4d801e9ac94b into ba2dc9e6df4ca8ab1705e976070592486814e3da\n"
+        },
+        {
+          "sha": "0384a96285c7c1ead1bd31e5c09a4d801e9ac94b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
+        },
+        {
+          "sha": "80de9c1be0a81fa0be0c33dcea23d57a1b3e5725",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:30-07:00",
+          "message": "test(bench): replay browser observations against shared latency limits\n"
+        },
+        {
+          "sha": "1f7d3edbbad1ab128c9c2827f6fdda90b3a92cbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:34:51-07:00",
+          "message": "refactor(bench): share the installed workload across capture transports\n"
+        },
+        {
+          "sha": "1b0d9859222d3cd8b9c1be5e0587b9c5ff66ff09",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:33:51-07:00",
+          "message": "test(motion-v2): exercise the installed surface in isolated browser engines\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1488",
       "ref": "refs/pull/1488/merge",
       "sha": "a6ebe3d814cbe89cdbad8c9a7f2f3c186fcca0ee",
