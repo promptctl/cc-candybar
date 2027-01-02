@@ -5,16 +5,18 @@ export interface TextureCoordinate {
   readonly v: number;
 }
 
-type Triple<T> = readonly [T, T, T];
+type Corner = Place & TextureCoordinate;
 
 // [LAW:one-source-of-truth] A texture is interpolated in the source's
 // corner order, independent of the orientation of the result.
 export function sampleTexture(
-  [p, q, r]: Triple<Place>,
-  [a, b, c]: Triple<TextureCoordinate>,
+  corners: readonly [Corner, Corner, Corner],
   point: Place,
 ): TextureCoordinate | undefined {
-  const interpolate = barycentric(p, q, r, point);
+  const a = corners[0],
+    b = corners[1],
+    c = corners[2];
+  const interpolate = barycentric(a, b, c, point);
   if (!interpolate) return;
   return Object.freeze({
     u: interpolate(a.u, b.u, c.u),

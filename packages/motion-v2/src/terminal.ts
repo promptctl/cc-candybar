@@ -373,12 +373,11 @@ export function sampleInkPatch(
   patch: FontPatch,
   ...at: [point: Pick<InkVertex, "x" | "y">] | [x: number, y: number]
 ) {
-  const vertices = patch.vertices;
   const point =
     at.length === 1
       ? capture(undefined, at[0])
       : { x: finite(at[0]), y: finite(at[1]) };
-  const uv = sampleTexture(vertices, vertices, point);
+  const uv = sampleTexture(patch.vertices, point);
   return uv && Object.freeze({ artwork: patch.artwork, ...uv });
 }
 

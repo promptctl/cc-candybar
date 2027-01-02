@@ -243,6 +243,19 @@ check(
   "rounded point is outside",
 );
 check(sampleInkPatch(patch(3), 1, 3)?.u === 0.5, "rounded grid weights");
+// Indexed corners remain paired even if the collection's iterator
+// would choose a different traversal on a second visit.
+const [a, b, c] = patch(1).vertices;
+let traversals = 0;
+const rows = Object.assign([a, b, c] as const, {
+  *[Symbol.iterator]() {
+    yield* ++traversals === 1 ? [a, b, c] : [b, a, c];
+  },
+});
+check(
+  sampleInkPatch({ artwork: "label", vertices: rows }, 0, 0)?.u === 5 / 8,
+  "position separated from its corner value",
+);
 const mesh = cornerPatch(face, [at(0, 0), at(1, 3), at(2, 0)], {
   representation: paper,
   domain: "corner",
