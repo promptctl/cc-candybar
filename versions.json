@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "89e7aca774574cd87e24deb456746d19012733f7",
-      "timestamp": "2027-01-02T14:07:32.550Z",
-      "commits": [
-        {
-          "sha": "89e7aca774574cd87e24deb456746d19012733f7",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T14:03:35Z",
-          "message": "chore(release): set `package.json` to 1.469.0\n\n## [1.469.0](https://github.com/promptctl/cc-candybar/compare/v1.468.0...v1.469.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** carry material samples through moving partitions ([#1488](https://github.com/promptctl/cc-candybar/issues/1488)) ([7a4f73c](https://github.com/promptctl/cc-candybar/commit/7a4f73c663afe2451b5bdccfd8f5e83865bbabca))\n* **motion-v2:** debit measured opening work and fracture surviving material ([#1487](https://github.com/promptctl/cc-candybar/issues/1487)) ([477fc83](https://github.com/promptctl/cc-candybar/commit/477fc834874ac673a294b7ddc28df14312e65f14))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1490",
       "ref": "refs/pull/1490/merge",
-      "sha": "1906c795979e5603a86aecbbd0742a3804f59248",
-      "timestamp": "2027-01-02T14:03:12.062Z",
+      "sha": "149906ef68817b5f0a25e992d5acfb3a6542a64a",
+      "timestamp": "2027-01-02T14:08:05.052Z",
       "commits": [
         {
-          "sha": "1906c795979e5603a86aecbbd0742a3804f59248",
+          "sha": "149906ef68817b5f0a25e992d5acfb3a6542a64a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:57:03-07:00",
-          "message": "Merge 3766b511c0f1efbc67690c7d883592062753d92e into 477fc834874ac673a294b7ddc28df14312e65f14\n"
+          "timestamp": "2027-01-02T13:59:22Z",
+          "message": "Merge 1e995ca030b1fdd310f5ff16ca4faf309098c197 into 477fc834874ac673a294b7ddc28df14312e65f14\n"
+        },
+        {
+          "sha": "1e995ca030b1fdd310f5ff16ca4faf309098c197",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:59:07-07:00",
+          "message": "fix(motion-v2): handle collapsed stages and distinguish throw strength and fan reversal\n"
+        },
+        {
+          "sha": "6c3cedb0e6e79bafe28f569c25e78bbf76d80dff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:57:39-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n"
         },
         {
           "sha": "3766b511c0f1efbc67690c7d883592062753d92e",
@@ -49,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T06:54:53-07:00",
           "message": "feat(motion-v2): steer a live spark shower and reverse its wind in Spark Forge\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "89e7aca774574cd87e24deb456746d19012733f7",
+      "timestamp": "2027-01-02T14:07:32.550Z",
+      "commits": [
+        {
+          "sha": "89e7aca774574cd87e24deb456746d19012733f7",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T14:03:35Z",
+          "message": "chore(release): set `package.json` to 1.469.0\n\n## [1.469.0](https://github.com/promptctl/cc-candybar/compare/v1.468.0...v1.469.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** carry material samples through moving partitions ([#1488](https://github.com/promptctl/cc-candybar/issues/1488)) ([7a4f73c](https://github.com/promptctl/cc-candybar/commit/7a4f73c663afe2451b5bdccfd8f5e83865bbabca))\n* **motion-v2:** debit measured opening work and fracture surviving material ([#1487](https://github.com/promptctl/cc-candybar/issues/1487)) ([477fc83](https://github.com/promptctl/cc-candybar/commit/477fc834874ac673a294b7ddc28df14312e65f14))\n"
         }
       ]
     },
