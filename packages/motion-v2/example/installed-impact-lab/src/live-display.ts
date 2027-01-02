@@ -43,7 +43,7 @@ async function start() {
     fan: Ink["fan"],
     source: XY | undefined,
     gesture: Gesture | undefined;
-  let held: PieceMark[] = [];
+  let held: [] | [PieceMark] | [PieceMark, PieceMark] = [];
   let cursor: XY | undefined,
     previous = performance.now();
   let dirty = true;
@@ -119,8 +119,15 @@ async function start() {
     dirty = true;
   }
   function strikeAt(at: XY, work: number) {
-    if (hit) reset();
-    else {
+    if (hit) {
+      // Replay resets the specimen, preserving the visitor's wind and nozzle.
+      const nozzle = source,
+        air = fan;
+      reset();
+      if (air) aimFan(air);
+      if (nozzle) stream(nozzle);
+      show();
+    } else {
       if (scene.catch) {
         lab.release();
         held = [];
@@ -175,24 +182,25 @@ async function start() {
       distance(from, to) * view.scale < 7
         ? { x: from.x + 0.85, y: from.y + 0.3 }
         : to;
-    fan = stop ? undefined : { at: from, to: end };
+    aimFan(stop ? undefined : { at: from, to: end });
     if (fan && !source)
       stream({
         x: from.x + 0.1 * (end.x - from.x),
         y: from.y + 0.1 * (end.y - from.y),
       });
+  }
+  function aimFan(next: Ink["fan"]) {
+    fan = next;
     const s = scene.settings;
-    lab.configure({
-      ...s,
-      fans: [
-        {
-          at: from,
-          direction: [end.x - from.x, end.y - from.y],
-          enabled: !!fan,
-        },
-        s.fans[1],
-      ],
-    });
+    const [previousFan, other] = s.fans;
+    const airflow = fan
+      ? {
+          at: fan.at,
+          direction: [fan.to.x - fan.at.x, fan.to.y - fan.at.y] as const,
+          enabled: true,
+        }
+      : { ...previousFan, enabled: false };
+    lab.configure({ ...s, fans: [airflow, other] });
   }
   function use({ from, to, piece }: Gesture) {
     if (tool === "spray") {
@@ -242,7 +250,7 @@ async function start() {
         held = [];
       } else if (held.length === 1 && held[0]!.id !== piece.id) {
         lab.joinPieces(held[0]!, piece, "pin");
-        held.push(piece);
+        held = [held[0]!, piece];
       } else held = [piece];
     }
     show();
@@ -251,7 +259,9 @@ async function start() {
   function power() {
     const n = energy.valueAsNumber;
     element("power").textContent = n + " J";
-    energy.style.setProperty("--level", ((n - 0.5) / 15.5) * 100 + "%");
+    const min = Number(energy.min),
+      span = Number(energy.max) - min;
+    energy.style.setProperty("--level", ((n - min) / span) * 100 + "%");
   }
   function recover(error: unknown) {
     console.error(error);
@@ -266,7 +276,13 @@ async function start() {
     }
   }
   function begin(id: number, from: XY) {
-    gesture = { id, from, to: from, piece: pick(scene, from) };
+    gesture = {
+      id,
+      from,
+      to: from,
+      piece:
+        tool === "wind" || tool === "spray" ? undefined : pick(scene, from),
+    };
     cursor = undefined;
     dirty = true;
   }
@@ -347,8 +363,10 @@ async function start() {
   }
   for (const b of Array.from(settings.querySelectorAll("button"))) {
     b.onclick = () => {
-      const next = b.dataset.material as Material;
-      if (!(next in materials)) return;
+      const next = (Object.keys(materials) as Material[]).find(
+        (name) => name === b.dataset.material,
+      );
+      if (!next) return;
       material = next;
       for (const item of Array.from(settings.querySelectorAll("button")))
         item.setAttribute("aria-pressed", String(item === b));
