@@ -779,3 +779,39 @@ test("disc search never samples a later path before its first requested site", (
     take(w.dispose());
   }
 });
+
+test("unavailable speculative sites do not reject earlier admitted births", () => {
+  const base = path("world", point(0), point(4));
+  const station = Symbol.for("@promptctl/candymotion/path-station");
+  const original = Reflect.get(base, station);
+  const guarded = /** @type {typeof base} */ (
+    Object.create(base, {
+      [station]: {
+        value: {
+          kind: "open",
+          linear: true,
+          extent: original.extent,
+          at(/** @type {readonly [bigint, bigint]} */ distance) {
+            if (distance[0] > distance[1]) throw Error("site unavailable");
+            return original.at(distance);
+          },
+        },
+      },
+    })
+  );
+  for (const limit of [2, 5]) {
+    const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+    const flight = take(
+      w.edit((d) => acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1))),
+    );
+    take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+    const source = take(
+      emitter(w, flight, { lifetime: q("simulation ms", 125), limit }),
+    );
+    take(source.along(guarded, 64));
+    const step = w.time.advance(1);
+    assert.equal(step.accepted, limit === 2);
+    if (step.accepted) assert.equal(take(source.read()).served, 2n);
+    take(w.dispose());
+  }
+});

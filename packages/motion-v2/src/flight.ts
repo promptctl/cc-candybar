@@ -697,8 +697,9 @@ function reserveBurst(
           let next: ReturnType<typeof burst.sites.locate> | undefined;
           try {
             next = burst.sites.locate(middle, count);
-          } catch (error) {
-            if (!(error instanceof RangeError)) throw error;
+          } catch {
+            // A speculative sample may be unavailable. Retry it normally if
+            // its ordinal is actually needed, so its failure remains visible.
           }
           if (
             next &&
