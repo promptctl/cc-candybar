@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "7a4f73c663afe2451b5bdccfd8f5e83865bbabca",
+      "timestamp": "2027-01-02T13:50:33.443Z",
+      "commits": [
+        {
+          "sha": "7a4f73c663afe2451b5bdccfd8f5e83865bbabca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:45:21-07:00",
+          "message": "feat(motion-v2): carry material samples through moving partitions (#1488)\n\n* docs(motion): plan native capabilities for shattering and reassembly\n\n* feat(motion-v2): carry point samples across cuts and draw projected face tiles\n\n* refactor(motion-v2): sample mesh corners and printed ink through one triangle operation\n\n* fix(motion-v2): keep each position and texture value on the same corner\n\n* fix(motion-v2): capture each borrowed row and refuse delayed imagery"
+        }
+      ]
+    },
+    {
       "version": "pr-1489",
       "ref": "refs/pull/1489/merge",
       "sha": "a9f8d3aa37693f71f175f1c6c7f100448f6296d0",
@@ -105,21 +120,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T06:26:24-07:00",
           "message": "feat(motion-v2): pay fracture work from measured tensile opening\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ba2dc9e6df4ca8ab1705e976070592486814e3da",
-      "timestamp": "2027-01-02T13:38:18.024Z",
-      "commits": [
-        {
-          "sha": "ba2dc9e6df4ca8ab1705e976070592486814e3da",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T13:32:43Z",
-          "message": "chore(release): set `package.json` to 1.468.0\n\n## [1.468.0](https://github.com/promptctl/cc-candybar/compare/v1.467.0...v1.468.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** transmit measured loads through surviving elastic paths ([#1486](https://github.com/promptctl/cc-candybar/issues/1486)) ([e802f9c](https://github.com/promptctl/cc-candybar/commit/e802f9cf99b0b46796608c4b117e18027ba6ed5c))\n"
         }
       ]
     },
