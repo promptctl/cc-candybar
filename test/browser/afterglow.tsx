@@ -64,6 +64,7 @@ export async function afterglow() {
   const barText = () => panelDocument(shell)?.querySelector(".controls")?.textContent ?? "";
   const isHealth = (control: Element) => control.textContent!.includes("/health");
   const isProbe = (control: Element) => control.getAttribute("aria-label") === "↻";
+  const isClose = (control: Element) => control.getAttribute("aria-label") === "✕";
   const health = () => controls().find(isHealth);
   await until("the /health control after launch", () => {
     panelSpace();
@@ -208,6 +209,11 @@ export async function afterglow() {
     };
   }
 
+  const fullBar = () => until("the full bar to return after closing the text panel", () => {
+    const shown = barText();
+    return !shown.includes("GET /health") && shown.includes("Boot ·") && !!health();
+  });
+
   // [LAW:no-ambient-temporal-coupling] The bar moves while it is pressed:
   // when a label widens, the bar wraps onto another line and the controls
   // above the wrap shift a row. A click aimed just before that redraw
@@ -245,6 +251,7 @@ export async function afterglow() {
         return false;
       });
       const { control: aimed, at } = target!;
+      const panelWasOpen = controls().some(isClose);
       aim = target;
       const press = displaced ? click : first;
       const { at: arrived, reached, covered } = (await landed(what, () => press(at)))!;
@@ -253,6 +260,13 @@ export async function afterglow() {
       if (reached && is(reached)) return displaced;
       if (covered) throw fail(`${what} reached ${named(reached)} while ${named(aimed)} covered its aim`);
       console.info(`${what} reached ${named(reached)}: the bar moved ${named(aimed)} off its aim`);
+      // A refit can put /health under a press aimed at ↻. Its detail panel
+      // can then put the header behind the floating project. Undo that
+      // activation by keyboard before aiming at the full bar again.
+      if (!panelWasOpen && reached && isHealth(reached)) {
+        await entered("closing the displaced click's /health panel", isClose);
+        await fullBar();
+      }
     }
   }
   // The keyboard's twin: Enter on the control holding focus. A redraw that
@@ -400,11 +414,8 @@ export async function afterglow() {
   await clicked("probing /health from the header above its text panel", isProbe);
   if (terminal.querySelector(".xterm-rows")!.textContent!.includes("GET /health"))
     throw fail("Opening /health text panel printed into the terminal");
-  await clicked("closing the /health text panel", (control) => control.getAttribute("aria-label") === "✕");
-  await until("the full bar to return after closing the text panel", () => {
-    const shown = barText();
-    return !shown.includes("GET /health") && shown.includes("Boot ·") && !!health();
-  });
+  await clicked("closing the /health text panel", isClose);
+  await fullBar();
   // The bar moves under a press: between the aim and the click the page
   // scrolls the terminal's row above the bar under the aim, as a wrap moves
   // the bar, so the click reaches no bar action and the phase must aim again.

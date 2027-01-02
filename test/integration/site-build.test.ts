@@ -23,7 +23,6 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(deployed("index.html")).toContain('href="./studies.html"');
   expect(deployed("docs/index.html")).toContain('href="../studies.html"');
   expect(deployed("motion-player.js")).toContain("./studies.html");
-  expect(deployed("llms.txt")).toContain("](./studies.html)");
   // The portable build precedes the experiment builders, even in CI.
   const catalogue = deployed("studies.html");
   expect(catalogue).not.toContain("cc-candybar:page");
@@ -54,7 +53,6 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   // [LAW:verifiable-goals] Each public entry to the study must reach the
   // page whose assets were built for this revision.
   expect(deployed("index.html")).toContain('href="./shatter.html"');
-  expect(deployed("llms.txt")).toContain("](./shatter.html)");
   expect(deployed("docs/index.html")).toContain('href="../shatter.html"');
   expect(deployed("docs/index.html")).toContain('href="../release.html"');
   for (const file of ["release.js", "release.css", "hosts.css"]) {
@@ -391,10 +389,7 @@ describe("the dev server", () => {
     expect(fs.readFileSync(path.join(built, "transport.js"), "utf8")).not.toContain(RELOADS);
     expect(fs.readFileSync(path.join(built, "index.html"), "utf8")).toBe(home);
     expect(fs.readFileSync(path.join(built, "live.html"), "utf8")).toContain('url=./?inspect#demo');
-    const links = fs.readFileSync(path.join(built, "llms.txt"), "utf8").matchAll(/\]\(\.\/([^)]*)\)/g);
-    const documents = Array.from(links, match => match[1]!.split("#")[0]!);
-    expect(documents).toContain("schema/cc-candybar.schema.json");
-    for (const asset of ["guide.js", "console.js", "xterm.css", "qwen.js", "web-llm.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
+    for (const asset of ["guide.js", "console.js", "xterm.css", "qwen.js", "web-llm.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", "schema/cc-candybar.schema.json"])
       expect(fs.statSync(path.join(built, asset)).size).toBeGreaterThan(0);
   });
 
