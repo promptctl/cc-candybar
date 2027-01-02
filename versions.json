@@ -4,15 +4,22 @@
     {
       "version": "pr-1482",
       "ref": "refs/pull/1482/merge",
-      "sha": "3d52f8530428f37be0ae86bb720127117b779e3c",
-      "timestamp": "2027-01-02T11:39:50.363Z",
+      "sha": "b7ff031c7339a82e4a07dd2d3057ff5688cd4fa0",
+      "timestamp": "2027-01-02T11:47:50.726Z",
       "commits": [
         {
-          "sha": "3d52f8530428f37be0ae86bb720127117b779e3c",
+          "sha": "b7ff031c7339a82e4a07dd2d3057ff5688cd4fa0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T04:35:50-07:00",
-          "message": "Merge ca1bf30be94da9368e120f48981d24e98473d438 into 341077dfebefacc7e0212afd25b2c3f24285b210\n"
+          "timestamp": "2027-01-02T11:42:53Z",
+          "message": "Merge 8b25187c67a02b24fdcf4063f967c66ef8044410 into 341077dfebefacc7e0212afd25b2c3f24285b210\n"
+        },
+        {
+          "sha": "8b25187c67a02b24fdcf4063f967c66ef8044410",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:42:42-07:00",
+          "message": "fix(motion-v2): validate the actual subdivided native boundary\n"
         },
         {
           "sha": "ca1bf30be94da9368e120f48981d24e98473d438",
