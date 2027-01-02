@@ -7,6 +7,7 @@ import {
   dividePlate,
   emitter,
   flight,
+  plateFrame,
   Region,
 } from "@promptctl/candymotion";
 import {
@@ -448,4 +449,77 @@ test("structural and inherited grain bindings retain their declared capabilities
     } else assert.ok(s.cloud().member(1));
     take(s.world.dispose());
   }
+});
+
+test("an ambiguous pin can be assigned after a rejected break without changing the captured launch", () => {
+  function run(side, retry) {
+    const s = scene();
+    take(s.world.time.advance(5));
+    const plan = present(take(s.world.evaluate(present(s.response).plan)));
+    const seam = present(plan.split.division.seams[0]);
+    const mark = at(
+      (seam.start.x + seam.end.x) / 2,
+      (seam.start.y + seam.end.y) / 2,
+    );
+    assert.equal(plan.split.owner(mark), undefined);
+    const placement = plateFrame(sheet, 1);
+    const p = placement.world(mark, present(s.frame().get(s.id)));
+    const key = Symbol("pin"),
+      anchor = Symbol("anchor");
+    take(
+      s.world.set(s.parts, {
+        kind: "add",
+        body: {
+          id: anchor,
+          x: p.x,
+          y: p.y,
+          sensor: true,
+          shape: { kind: "box", halfWidth: 0.01, halfHeight: 0.01 },
+          motion: { kind: "fixed" },
+        },
+      }),
+    );
+    const fixed = present(s.frame().member(anchor));
+    take(
+      s.world.set(s.parts, {
+        kind: "pin",
+        key,
+        contacts: false,
+        a: placement.on(s.id, mark),
+        b: { frame: { local: fixed }, x: 0, y: 0 },
+      }),
+    );
+    const pin = present(s.frame().connection(key));
+    if (retry) {
+      const rejected = s.world.time.elapse(elapsed(10));
+      assert.equal(rejected.accepted, false);
+      assert.equal(s.world.time.tick.value, 5);
+      assert.equal(s.cloud().member(0), undefined);
+      assert.ok(s.frame().get(s.id));
+    }
+    const part = present(plan.split.division.parts[side]);
+    take(
+      s.world.set(s.parts, {
+        kind: "follow",
+        id: pin.id,
+        split: plan.split,
+        part: part.id,
+        at: mark,
+      }),
+    );
+    if (retry) take(s.world.time.elapse(elapsed(0)));
+    else take(s.world.time.advance(1));
+    assert.equal(s.world.time.tick.value, 6);
+    take(s.world.time.advance(2));
+    const result = s.snapshot();
+    assert.ok(result.grain);
+    take(s.world.dispose());
+    return result;
+  }
+  const a = run(0, false),
+    b = run(1, false);
+  assert.deepEqual(run(0, true), a);
+  assert.deepEqual(run(1, true), b);
+  assert.deepEqual(a.grain, b.grain);
+  assert.notDeepEqual(a.rigid, b.rigid);
 });
