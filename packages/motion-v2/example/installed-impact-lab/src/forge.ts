@@ -31,7 +31,9 @@ const plume = { groups: 2, count: 5 };
 const burst = { groups: 12, count: 12 };
 export const steadyLimit = (ms: number) =>
   (plume.groups * plume.count * ms) / stepMs;
-export const flareLimit = burst.groups * burst.count * 3;
+// Leave room for a tap every 160 ms throughout the chosen lifetime.
+export const flareLimit = (ms: number) =>
+  burst.groups * burst.count * Math.max(3, Math.ceil(ms / 160));
 export const barrel = 0.85;
 
 export function mouth({ angle }: Aim) {
@@ -108,7 +110,7 @@ export function forge(rows?: GrainRows) {
           steadyLimit(ms),
           () => halfAngle * (0.5 + random()),
         ),
-        flash: nozzle(ms, burst, flareLimit, () => halfAngle * 2.5),
+        flash: nozzle(ms, burst, flareLimit(ms), () => halfAngle * 2.5),
       },
     ]),
   );
