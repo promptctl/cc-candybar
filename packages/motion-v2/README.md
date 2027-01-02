@@ -2837,6 +2837,28 @@ zero contribution until an input changes. Keep a fixed
 end's force as a reaction reading. The receiver accounts for each moment.
 See [the driven and free pairs](example/rapier-axial.ts).
 
+### Attach a compliant path
+
+Use `attachSpring(world, state, port, { source, a, b, material })` from
+the Rapier entry point. Supply the state and load port of one assembly,
+two local marks from distinct admitted bodies and the same material as
+`springForces` with a positive rest length. The link captures the material
+and keeps both endpoints live. Pass a point from `plateFrame(...).on` to
+retain its material mark. A fixed end supplies a reaction without receiving
+a second load.
+
+Read `world.read(link.reading)` after acceptance. Its `state` includes
+both poses, marks, strain and stored energy. The latest measured interval,
+`last`, gives the starting loads, signed work into the path from actual
+anchor travel, and damping based on the start rate. The residual is work
+minus stored energy change and damping. It includes time discretization
+and the difference between a rotating arm and its start tangent.
+Read the interval date when a sleeping path has not changed.
+
+Call `link.withdraw(draft)` in the same edit that opens its material
+bond. The endpoints keep their accepted motion. See
+[parallel strips and a loaded membrane](example/rapier-elastic.ts).
+
 ### Force duration
 
 Use `captureLoad` from the Rapier entry point to retain a point load

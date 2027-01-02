@@ -54,12 +54,12 @@ export function springForces<S extends symbol>(
   );
   const tension = springTension(reading, material);
   function force(at: SpringAnchor<S>, pull: number): BodyForce {
-    return {
-      target: { id: at.frame.local, accepts: "N" },
+    return Object.freeze({
+      target: Object.freeze({ id: at.frame.local, accepts: "N" as const }),
       at,
-      x: { unit: "N", value: pull * reading.axis.x },
-      y: { unit: "N", value: pull * reading.axis.y },
-    };
+      x: Object.freeze({ unit: "N" as const, value: pull * reading.axis.x }),
+      y: Object.freeze({ unit: "N" as const, value: pull * reading.axis.y }),
+    });
   }
   return {
     reading,
