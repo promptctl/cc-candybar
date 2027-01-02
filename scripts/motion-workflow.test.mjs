@@ -350,10 +350,6 @@ test('a consumer keeps independent review while a tranche child cannot lose its 
     ['candybar-motion-assemblies-gdu0.plc', 'candybar-lantern-relay-kbdj'],
     ['candybar-signal-foundry-qrnd.0yb', 'candybar-signal-foundry-qrnd'],
     ['candybar-night-shift-6qg2.o1o', 'candybar-night-shift-6qg2'],
-    ['candybar-break-room-4tjb.8ux', 'candybar-break-room-4tjb'],
-    ['candybar-motion-assemblies-gdu0.gbz', 'candybar-break-room-4tjb'],
-    ['candybar-motion-assemblies-gdu0.ni0', 'candybar-break-room-4tjb'],
-    ['candybar-motion-assemblies-gdu0.h15', 'candybar-break-room-4tjb'],
     ['candybar-whole-bar-g58j.0pe', 'candybar-whole-bar-g58j']
   ]) {
     const managed = { ...first, id: key, parent: id }

@@ -36,7 +36,7 @@ The [approved architecture](CORE.DESIGN.md) places reusable authoring operations
 
 **P04g** owns trigger selection. Use a solved normal impulse from a fresh contact, expressed in N·s. Locate it from the measured contact patch in material coordinates and define stable selection for ties and grazing. Supply a default that works for impacts on an outer face, including a straight-on hit on the middle of a rectangular wall. Explicitly resolve a boundary hit to a usable cut into material. A tangent along the outside must not silently count as a successful break. An application may open the same seam from a cue. Keep the detector usable as a measurement alone.
 
-The [Break Room](MVP-FRACTURE.md) tickets `.8ux`, `.lk8`, `.6wc` and `.3tg` retain seeded event draws, site partitioning, compliance and energy-driven failure. A contact impulse cannot establish fracture work. Test this tranche with a rigid plate and a declared threshold, and leave the trigger replaceable by a work-based decision. No copy of the future compliant solver or nearest-site partition belongs here.
+The [Fracture and reassembly](MVP-FRACTURE.md) tickets `.8ux`, `.lk8`, `.6wc` and `.3tg` retain seeded event draws, site partitioning, compliance and energy-driven failure. A contact impulse cannot establish fracture work. Test Impact Lab with a rigid plate and a declared threshold, and leave the trigger replaceable by a work-based decision. No copy of the future compliant solver or nearest-site partition belongs here.
 
 ## Emission
 
