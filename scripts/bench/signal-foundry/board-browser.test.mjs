@@ -40,7 +40,7 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
   assert.ok(output);
   const html = readFileSync(join(root, "scripts/bench/signal-foundry/index.html"));
   const events = [];
-  let displayed = 0;
+  let displayed = 0, holdPicture = false;
   let aimWaiter, aimReply, aimId = 0;
   const server = createServer((req, res) => {
     if (req.url === "/effect") {
@@ -61,7 +61,7 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
       req.on("end", () => {
         const batch = JSON.parse(body);
         events.push(...batch);
-        for (const e of batch) if (e.kind === "submit") displayed = e.scene;
+        for (const e of batch) if (e.kind === "submit" && !holdPicture) displayed = e.scene;
         res.end("ok");
       });
       return;
@@ -69,7 +69,7 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
     const value = {
       "/": html, "/board.js": output.contents,
       "/clock": String(performance.now()), "/ready": "yes", "/cold": "yes",
-      "/displayed": String(displayed), "/duration": "10000",
+      "/displayed": String(displayed), "/duration": "300000",
     }[req.url];
     res.writeHead(value === undefined ? 404 : 200, {
       "content-type": req.url === "/board.js" ? "text/javascript" : "text/html",
@@ -141,9 +141,13 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
       return dispatch && events.findLast((e) => e.kind === "targets" &&
         e.ms >= dispatch.ms && e.routes.length);
     }, "completed Foundry picture after the first dispatch");
-    const target = targets.routes.find((r) => r.id === targets.selected);
-    assert.ok(target);
+    // The target-change event names routes but their ink can keep moving.
+    // Hold acknowledgement and aim at the actual completed picture.
+    holdPicture = true;
+    await until(() => aimWaiter, "initial aim request");
     const firstAim = await aim();
+    const target = firstAim.routes.find((r) => r.id === targets.selected);
+    assert.ok(target);
     assert.equal(firstAim.selected, target.id);
     const rect = await evaluate('(() => { const r = document.querySelector("#art").getBoundingClientRect(); return {x:r.left,y:r.top}; })()');
     const point = { x: rect.x + target.x, y: rect.y + target.y };
@@ -168,7 +172,9 @@ test("the measured canvas dispatches the displayed Foundry route in a browser", 
   const across = { x: rect.x + 553, y: point.y };
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, ...across });
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...across });
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  holdPicture = false;
+  await until(() => events.some(e => e.kind === "external" && e.routeId === target.id),
+    "completed captured dispatch");
   const captureEvents = await evaluate('window.captureEvents');
   const accepted = events.findLast((e) =>
       e.kind === "accept" && e.routeId === target.id &&
