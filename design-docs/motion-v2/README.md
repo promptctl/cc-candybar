@@ -10,7 +10,9 @@ Start with [geometry and correspondence](CORE.DESIGN.md#38-geometry-and-correspo
 
 ## Application design under review
 
-[Impact Lab](IMPACT-LAB.md) is a parallel capability tranche for drop-in fracture, emitters and particle interactions. Its [Lit epic](IMPACT-LAB.md#one-serial-track-beside-the-mvp) orders one ticket at a time and ends with a single public testbed.
+**Public demos** let a visitor shape motion themselves and see what the library makes possible. Use [Public delivery](EVOLUTION.md#public-delivery) to design and judge the experience. The live studies below document engineering work. Shipping a study does not satisfy the demo requirement.
+
+[Impact Lab](IMPACT-LAB.md) delivered fracture, emitters and particle interactions. Its [public demo](IMPACT-LAB.md#public-demo) remains open. The original testbed failed visitor review.
 
 [The MVP roadmap](MVP.md) takes the installed studies through lighting, fracture and the full packaged Candybar experience. It defines the public proof and the [visible performance test](MVP.md#visible-performance) for the 60 fps floor.
 

@@ -20,7 +20,9 @@ Start new motion work with the [approved v2 direction](design-docs/motion-v2/REA
 
 Use the repository’s `lit-workflow` skill for each CandyMotion phase. Follow the [evidence checks](design-docs/motion-v2/EVOLUTION.md#lit-evidence) before advancing. Keep the previous implementation out of specification and foundation decisions. During migration it can answer a named question about observable behavior only.
 
-**Publish playable CandyMotion demos built with the public library on GitHub Pages.** Give visitors something to make, operate or explore. Keep integration tests, fault injection and diagnostic displays in the engineering tools. Follow [Public delivery](design-docs/motion-v2/EVOLUTION.md#public-delivery) and keep the epic open until its public demos are discoverable and work on the production site.
+**A public CandyMotion demo puts a library capability in the visitor’s hands.** What can I make happen here? How does my choice change the motion? What do I want to try next? The scene itself must answer all three. Build the experience with the installed public library. Keep technical proof in tests, reports and Lit. The published studies, including the original Impact Lab, are engineering examples. Do not copy their interfaces or use their past approvals as the standard for a demo.
+
+Apply [Public delivery](design-docs/motion-v2/EVOLUTION.md#public-delivery) when planning, building and reviewing. If a ticket asks for an evidence panel or turns a test sequence into the activity, correct the plan before building. Withhold approval if the experience fails in the browser, even when every engineering check passes. Keep the epic open until visitors can find and use its demos on GitHub Pages.
 
 **No imports in either direction between `packages/motion` and `packages/motion-v2`.** Even a temporary type import or test helper would make one codebase depend on the other. Use the [new Lit epics](design-docs/motion-v2/README.md#order-of-work) for scope and order. The previous CandyMotion backlog is historical.
 
