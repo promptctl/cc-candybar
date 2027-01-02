@@ -1,3 +1,9 @@
+## [1.464.1](https://github.com/promptctl/cc-candybar/compare/v1.464.0...v1.464.1) (2027-01-02)
+
+### Bug Fixes
+
+* **motion:** focus fracture plans on library capabilities ([#1479](https://github.com/promptctl/cc-candybar/issues/1479)) ([dc7fda7](https://github.com/promptctl/cc-candybar/commit/dc7fda728f62aca593feb002ff67ae6fb2bafde2))
+
 ## [1.464.0](https://github.com/promptctl/cc-candybar/compare/v1.463.0...v1.464.0) (2027-01-02)
 
 ### Features
