@@ -2831,7 +2831,9 @@ In the Rapier entry point use `springForces(frame, a, b, material)`
 with two local anchors on live bodies. Material supplies `restLength`,
 `stiffness` in N/m and `damping` in N s/m. The result includes the
 reading, tension and opposing point forces `a` and `b`. Send each
-dynamic body's force to the assembly once per interval. Keep a fixed
+dynamic body's force to the assembly once per interval. A sustained
+nonzero contribution repeats even when the reading is unchanged. Skip a
+zero contribution until an input changes. Keep a fixed
 end's force as a reaction reading. The receiver accounts for each moment.
 See [the driven and free pairs](example/rapier-axial.ts).
 

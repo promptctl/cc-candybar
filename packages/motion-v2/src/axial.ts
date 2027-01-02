@@ -33,12 +33,22 @@ function reading<U extends string>(unit: U, value: number): Quantity<U> {
     throw RangeError("unrepresentable axial reading");
   return Object.freeze({ unit, value });
 }
-function motion(end: MovingPoint) {
+export function axialEnd(
+  end: MovingPoint,
+  translation?: { readonly vx: number; readonly vy: number },
+) {
   const at = coordinates(captureWorldPoint(end.at));
   const { frame, xPerSecond: x, yPerSecond: y } = end.velocity;
   if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
     throw RangeError("expected finite world velocity");
-  return { at, v: components(x, y) };
+  const v = components(x, y);
+  if (!translation) return { at, v };
+  // Keep centre drift and spin separate until they share an exact grid.
+  // Rounding the absolute velocity can erase the entire damping term.
+  const { vx, vy } = translation;
+  if (!Number.isFinite(vx) || !Number.isFinite(vy))
+    throw RangeError("expected finite centre velocity");
+  return { at, v: displacement(components(-vx, -vy), v) };
 }
 
 // [LAW:decomposition] Separation is a property of the moving points.
@@ -48,10 +58,16 @@ export function measureAxial(
   second: MovingPoint,
   restLength: Quantity<"m">,
 ): AxialReading {
+  return axialReading(axialEnd(first), axialEnd(second), restLength);
+}
+
+export function axialReading(
+  a: ReturnType<typeof axialEnd>,
+  b: ReturnType<typeof axialEnd>,
+  restLength: Quantity<"m">,
+): AxialReading {
   const rest = inUnit("m", restLength);
   if (rest < 0) throw RangeError("negative rest length");
-  const a = motion(first),
-    b = motion(second);
   const [x, y, z] = displacement(a.at, b.at);
   const square = squaredLength(x, y);
   if (!square) throw RangeError("coincident ends have no axis");

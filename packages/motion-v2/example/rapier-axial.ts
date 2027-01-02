@@ -109,7 +109,7 @@ for (const ms of [5, 10])
     result(w.dispose());
   }
 
-function response(ms: number, drive: number, length = 1.125) {
+function response(ms: number, drive: number, length = 1.125, balance = false) {
   const cost = nativeCost();
   const first = block(0),
     second = block(length),
@@ -128,11 +128,22 @@ function response(ms: number, drive: number, length = 1.125) {
     return springForces(f, a, b, law);
   }
   function sameEnds(previous: Snapshot, next: Snapshot) {
-    return [a, b].every(
-      ({ frame }) => previous.get(frame.local) === next.get(frame.local),
-    );
+    return [a, b].every(({ frame }) => {
+      const p = previous.get(frame.local)!,
+        q = next.get(frame.local)!;
+      return (
+        p === q ||
+        (p.x === q.x &&
+          p.y === q.y &&
+          p.angle === q.angle &&
+          p.spin === q.spin &&
+          p.vx === q.vx &&
+          p.vy === q.vy &&
+          p.mass === q.mass)
+      );
+    });
   }
-  const initial = loads(read());
+  const initial = springForces(read(), a, b, law);
   const [power] = result(
     w.edit((d) => {
       const external = d.install({ id: Symbol(), initial: drive });
@@ -147,7 +158,7 @@ function response(ms: number, drive: number, length = 1.125) {
       for (const side of ["a", "b"] as const) {
         d.contribute(
           port,
-          { source: "elastic " + side, decide: () => "once" },
+          { source: "elastic " + side, decide: () => "repeat" },
           (f: BodyForce) => f,
           [0],
           [current(pair, (p) => p, Object.is)],
@@ -164,11 +175,31 @@ function response(ms: number, drive: number, length = 1.125) {
         (n) => n || skipContribution,
         captureLoad,
       );
+      if (balance)
+        d.contribute(
+          port,
+          { source: "opposing drive", decide: () => "repeat" },
+          (n: number) => force(a.frame.local, a, -n),
+          [0],
+          [accepted(external)],
+          (n) => n,
+          captureLoad,
+        );
       return [external] as const;
     }),
   );
   const gap = () => loads(read()).reading.length.value;
-  if (length === 1) {
+  if (balance) {
+    const run = w.time.advance(4);
+    result(run);
+    if (
+      evaluations !== 1 ||
+      run.transfers.length !== 16 ||
+      read().get(b.frame.local)!.vx !== 0 ||
+      gap() !== length
+    )
+      throw Error("lost equilibrium");
+  } else if (length === 1) {
     result(w.time.advance(1000));
     if (
       w.time.wake ||
@@ -218,4 +249,26 @@ for (const ms of [5, 10]) {
   if (!(1 < free && free < driven && driven < 1.125))
     throw Error("free and driven unloading");
   response(ms, 0, 1);
+  response(ms, 10, 1.125, true);
+}
+
+// Common drift must cancel before spin is projected onto the diagonal.
+for (const vx of [0, 2 ** 54]) {
+  const moving = (x: number, y: number, spin: number): Body => ({
+    ...block(x, y),
+    motion: { kind: "dynamic", density: 8, spin, vx },
+  });
+  const first = moving(0, -0.25, 4),
+    second = moving(0.75, 1.25, -2);
+  const { read, w } = setup([first, second]);
+  const frame = read();
+  const pair = springForces(
+    frame,
+    anchor(frame.member(first.id)!, 0.25),
+    anchor(frame.member(second.id)!, -0.25),
+    { ...spring(20), damping: { unit: "N s/m", value: 5 } },
+  );
+  close(pair.reading.separationSpeed.value, 0.3);
+  close(pair.tension.value, 6.5);
+  result(w.dispose());
 }

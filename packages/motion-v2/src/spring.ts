@@ -1,8 +1,13 @@
-import { measureAxial, springTension, type Elasticity } from "./axial.js";
-import { bodyPointVelocity } from "./body-mass.js";
+import {
+  axialEnd,
+  axialReading,
+  springTension,
+  type Elasticity,
+} from "./axial.js";
+import { bodyArm } from "./body-mass.js";
 import type { Point, Quantity } from "./description.js";
 import { capturePhysicalPoint, type LocalFrame } from "./physical-point.js";
-import { worldPoint } from "./placement.js";
+import { velocityAtOffset, worldPoint } from "./placement.js";
 import type { BodyForce } from "./point-load.js";
 import type { Frame } from "./rigid.js";
 import type { BodyId } from "./roster.js";
@@ -28,13 +33,25 @@ export function springForces<S extends symbol>(
     if (!pose) throw RangeError("inactive spring endpoint");
     return {
       anchor,
-      at: worldPoint(pose, anchor),
-      velocity: bodyPointVelocity(pose, anchor),
+      motion: axialEnd(
+        {
+          at: worldPoint(pose, anchor),
+          velocity: velocityAtOffset(
+            { vx: 0, vy: 0, spin: pose.spin },
+            bodyArm(pose, anchor),
+          ),
+        },
+        pose,
+      ),
     };
   }
   const first = end(a),
     second = end(b);
-  const reading = measureAxial(first, second, material.restLength);
+  const reading = axialReading(
+    first.motion,
+    second.motion,
+    material.restLength,
+  );
   const tension = springTension(reading, material);
   function force(at: SpringAnchor<S>, pull: number): BodyForce {
     return {
