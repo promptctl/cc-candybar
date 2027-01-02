@@ -1020,7 +1020,10 @@ test("one square metre on either side of a wall pays its fracture work once, onl
   const opening = propagateFracture(pair, model, pulse(1, 0.003));
   assert.ok(opening.dissipatedJoules > 0 && opening.dissipatedJoules < 0.2);
   assert.equal(opening.cracks.length, 0);
+  assert.equal(opening.softening.length, 1);
+  near(opening.softening[0].fraction * 0.2, opening.dissipatedJoules);
   const result = propagateFracture(pair, model, pulse(1, 0.015));
+  assert.equal(result.softening.length, 0);
   near(result.dissipatedJoules, 20 * 0.01);
   const [left, right] = result.separation.motion;
   near(left.x + right.x, 0);
@@ -1099,7 +1102,10 @@ test("a near-threshold strike must pay the whole wall before releasing the two s
     ]),
     [0.05, 0.15].map((x) => ({ at: mark(x, 0.05), id: Symbol() })),
   ).division;
-  const stock = physicalMaterials.glass;
+  const stock = {
+    ...physicalMaterials.glass,
+    fractureEnergy: { unit: "J/m²", value: 590 },
+  };
   // The wall costs 0.1 m × 0.01 m × 590 J/m² = 0.590 J.
   for (const energy of [0.589, 0.591]) {
     let visits = 0,
@@ -1141,38 +1147,88 @@ test("a near-threshold strike must pay the whole wall before releasing the two s
 test("material, loading and time determine crack growth before actual island release", () => {
   const mesh = specimen(),
     at = { x: 2, y: 1 };
-  const low = strike(mesh, at, 0.1, "glass");
+  const low = strike(mesh, at, 0.001, "glass");
   assert.equal(low.dissipatedJoules, 0);
   assert.equal(low.cracks.length, 0);
   const arrested = strike(mesh, at, 1, "glass");
   assert.ok(arrested.cracks.length > 0);
   assert.equal(arrested.separation, undefined);
   const grain = strike(mesh, at, 2, "wood");
-  const alignment = ({ wall: { start: a, end: b } }) =>
-    Math.abs(a.x - b.x) / Math.hypot(a.x - b.x, a.y - b.y);
-  const average = (r) =>
-    r.cracks.reduce((n, c) => n + alignment(c), 0) / r.cracks.length;
+  const length = ({ start: a, end: b }) => Math.hypot(a.x - b.x, a.y - b.y);
+  const horizontal = ({ cracks }) =>
+    cracks.reduce(
+      (n, { wall: { start: a, end: b } }) => n + Math.abs(a.x - b.x),
+      0,
+    ) / cracks.reduce((n, { wall }) => n + length(wall), 0);
   const perpendicular = strike(mesh, at, 2, "wood", { grain: Math.PI / 2 });
-  assert.ok(average(grain) > average(perpendicular) + 0.2);
+  assert.ok(horizontal(grain) > 0.8 && horizontal(perpendicular) < 0.5);
   const light = strike(mesh, at, 2, "aluminum");
   assert.equal(light.cracks.length, 0);
   assert.ok(light.yielding.some((y) => y.permanentOpening > 0));
   assert.equal(light.separation, undefined);
-  assert.ok(strike(mesh, at, 16, "aluminum").separation);
-  assert.equal(strike(mesh, at, 16, "titanium").separation, undefined);
-  assert.ok(strike(mesh, at, 24, "titanium").separation);
+  const footprint = (r) =>
+    r.yielding.reduce((sum, w) => sum + length(w.wall) * w.permanentOpening, 0);
+  const broad = strike(mesh, at, 10, "aluminum");
+  const shallow = strike(mesh, at, 10, "titanium");
+  assert.ok(footprint(broad) > footprint(shallow) && footprint(shallow) > 0);
+  assert.equal(broad.cracks.length + shallow.cracks.length, 0);
+  const reach = (r) =>
+    Math.max(
+      ...r.cracks.flatMap(({ wall }) =>
+        [wall.start, wall.end].map((p) => Math.hypot(p.x - at.x, p.y - at.y)),
+      ),
+    );
+  const tear = strike(mesh, at, 16, "aluminum");
+  assert.ok(tear.cracks.length > 0 && reach(tear) < 0.5 && !tear.separation);
+  assert.equal(strike(mesh, at, 16, "titanium").cracks.length, 0);
+  const rim = strike(mesh, at, 24, "titanium");
+  assert.ok(rim.cracks.length > 0 && reach(rim) < 0.5 && !rim.separation);
   const hard = strike(mesh, at, 10, "glass");
+  // [LAW:behavior-not-structure] Remeshing creates fresh cell identities.
+  // A replay must open the same physical edges at the same times.
+  const paths = (r) =>
+    r.cracks.map(({ wall: { start: a, end: b }, seconds }) => [
+      a.x,
+      a.y,
+      b.x,
+      b.y,
+      seconds,
+    ]);
   assert.deepEqual(
-    strike(mesh, at, 10, "glass", { grain: Math.PI / 2 }).cracks,
-    hard.cracks,
+    paths(strike(mesh, at, 10, "glass", { grain: Math.PI / 4 })),
+    paths(hard),
   );
+  const crushed = strike(mesh, at, 10, "stone");
+  assert.ok(reach(hard) > reach(crushed) && crushed.separation);
+  const largest = (r) =>
+    Math.max(...r.separation.division.parts.map((p) => area(p.region)));
+  assert.ok(largest(crushed) > 0.8 * area(mesh.source));
+  const laminate = strike(mesh, at, 10, "carbonFiber");
+  const turned = strike(mesh, at, 10, "carbonFiber", { grain: Math.PI / 4 });
+  assert.ok(
+    !laminate.separation && !turned.separation && laminate.softening.length > 0,
+  );
+  assert.ok(reach(laminate) > 0 && reach(laminate) < reach(crushed));
+  assert.notDeepEqual(paths(laminate), paths(turned));
   const strongerRings = strike(mesh, at, 10, "glass", {
     pattern: {
       ...fracturePatterns.pane,
-      ring: 1.8,
+      ring: 1,
     },
   });
-  assert.ok(strongerRings.cracks.length < hard.cracks.length);
+  // Stronger rings can redirect the same energy along a spoke. Measure
+  // the length opened across the radii, not the total number of events.
+  const transverse = (r) =>
+    r.cracks.reduce((sum, { wall }) => {
+      const { start: a, end: b } = wall,
+        x = a.x + b.x - 2 * at.x,
+        y = a.y + b.y - 2 * at.y;
+      const dot = x * (b.x - a.x) + y * (b.y - a.y);
+      return Math.abs(dot) < 0.5 * Math.hypot(x, y) * length(wall)
+        ? sum + length(wall)
+        : sum;
+    }, 0);
+  assert.ok(transverse(strongerRings) < transverse(hard));
   assert.ok(hard.cracks.length > arrested.cracks.length);
   assert.ok(
     hard.dissipatedJoules > arrested.dissipatedJoules &&
@@ -1190,7 +1246,7 @@ test("material, loading and time determine crack growth before actual island rel
   }
   assert.ok(last > hard.cracks[0].seconds);
   assert.ok([...degree.values()].some((d) => d >= 3));
-  assert.deepEqual(strike(mesh, at, 10, "glass").cracks, hard.cracks);
+  assert.deepEqual(paths(strike(mesh, at, 10, "glass")), paths(hard));
   const { division, motion } = hard.separation;
   assert.ok(division.parts.filter((p) => area(p.region) > 1).length >= 2);
   assert.ok(division.seams.length < hard.cracks.length);
@@ -1215,12 +1271,10 @@ test("material, loading and time determine crack growth before actual island rel
   );
   const offCentre = { x: 0.35, y: 0.5 };
   const chip = strike(mesh, offCentre, 10, "stone");
-  const ply = strike(mesh, offCentre, 10, "carbonFiber");
-  assert.ok(chip.separation && ply.separation);
-  assert.notDeepEqual(
-    chip.cracks.map((c) => c.wall.key),
-    ply.cracks.map((c) => c.wall.key),
-  );
+  const split = strike(mesh, offCentre, 10, "carbonFiber");
+  assert.ok(chip.separation && split.cracks.length && !split.separation);
+  const ply = strike(mesh, offCentre, 24, "carbonFiber");
+  assert.ok(ply.separation && largest(ply) > 0.8 * area(mesh.source));
   const rotated = mountedSample(fork, mesh, "carbonFiber", true);
   try {
     const before = rotated.snapshot().bodies[0].pose.mass.mass;

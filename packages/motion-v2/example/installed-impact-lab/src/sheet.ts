@@ -4,7 +4,8 @@ import {
   radialPulse,
   prepareFracture,
   physicalMaterials,
-  fracturePatterns,
+  materialPatterns,
+  alignFractureMesh,
   surfaceDensity,
   type BondPattern,
   type Division,
@@ -13,8 +14,7 @@ import { asMark, mark, pane, type stock, type XY } from "./geometry.js";
 
 import { impactLab } from "./study.js";
 
-// An irregular lattice in material coordinates. Keep it identical between
-// samples so a second strike can isolate a change of material or loading.
+// Reference mesh for the same stock and resolution across the comparison.
 export function specimen() {
   let seed = 1;
   const rows = 14;
@@ -33,14 +33,13 @@ export function specimen() {
   return partitionAtSites(pane(), sites).division!;
 }
 
-const { aggregate, pane: radial, ductile, grain, crossPly } = fracturePatterns;
 export const samples = {
-  stone: { title: "Stone", pattern: aggregate },
-  glass: { title: "Glass", pattern: radial },
-  aluminum: { title: "Aluminum", pattern: ductile },
-  titanium: { title: "Titanium", pattern: ductile },
-  wood: { title: "Wood", pattern: grain },
-  carbonFiber: { title: "Carbon fiber", pattern: crossPly },
+  stone: { title: "Stone", pattern: materialPatterns.stone },
+  glass: { title: "Glass", pattern: materialPatterns.glass },
+  aluminum: { title: "Aluminum", pattern: materialPatterns.aluminum },
+  titanium: { title: "Titanium", pattern: materialPatterns.titanium },
+  wood: { title: "Wood", pattern: materialPatterns.wood },
+  carbonFiber: { title: "Carbon fiber", pattern: materialPatterns.carbonFiber },
 } as const satisfies Record<
   keyof typeof physicalMaterials,
   { title: string; pattern: BondPattern }
@@ -49,7 +48,7 @@ export type Sample = keyof typeof samples;
 const thickness = { unit: "m", value: 0.0004 } as const;
 export const bounds = (portrait: boolean) =>
   portrait ? { x: 1.57, y: 2.44 } : { x: 2.44, y: 1.57 };
-export const duration = 0.16;
+export const duration = 0.05;
 export function mountedSample(
   fork: Parameters<typeof impactLab>[0],
   mesh: Division<typeof stock>,
@@ -92,22 +91,24 @@ export function strike(
 ) {
   const material = physicalMaterials[sample];
   const hit = asMark(at);
+  const angle = grainAngle(pattern, grain);
+  const aligned = alignFractureMesh(mesh, pattern, hit, angle);
   return propagateFracture(
-    mesh,
+    aligned,
     {
       thickness,
       density: material.density,
       material: prepareFracture(
-        mesh,
+        aligned,
         material,
         { ...pattern, spacing: pattern.spacing * scale },
         hit,
-        grainAngle(pattern, grain),
+        angle,
       ),
     },
     {
       energy: { unit: "J", value: energy },
-      profile: radialPulse(hit, { unit: "m", value: 0.6 }),
+      profile: radialPulse(hit, { unit: "m", value: 0.36 }),
       duration: { unit: "s", value: duration },
     },
   );

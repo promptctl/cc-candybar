@@ -197,6 +197,7 @@ function link<S extends symbol>(
     force: strength * area,
     slip: 0,
     yielded: 0,
+    softened: 0,
     work: gc * area,
     peak: 0,
   };
@@ -219,6 +220,7 @@ function transmit(l: ReturnType<typeof link>, time: number) {
       l.slip = Math.min(l.plastic, opening - onset);
     }
     l.peak = Math.min(limit, opening - l.slip);
+    if (!l.softened && opening > onset + l.plastic) l.softened = time;
   }
   // The plastic opening is the new unloaded gap. Softening then
   // reduces the elastic secant. Closure still transmits compression.
@@ -267,6 +269,10 @@ function impulse(nodes: Node[]) {
     angular += p.inertia * p.spin + p.mass * (p.x * p.vy - p.y * p.vx);
   }
   return Object.freeze({ x, y, angular: angular - (cx * y - cy * x) / m });
+}
+
+function workFraction(l: ReturnType<typeof link>) {
+  return Math.max(0, l.peak - l.onset) / (l.limit - l.onset);
 }
 
 function integrate<S extends symbol>(
@@ -342,8 +348,9 @@ function integrate<S extends symbol>(
   }
   const dissipatedJoules = links.reduce((sum, l) => {
     if (l.peak === l.limit) return sum + l.work;
-    const damage = Math.max(0, l.peak - l.onset) / (l.limit - l.onset);
-    return sum + l.force * l.slip + (l.work - l.force * l.plastic) * damage;
+    return (
+      sum + l.force * l.slip + (l.work - l.force * l.plastic) * workFraction(l)
+    );
   }, 0);
   const kinetic = nodes.reduce(
     (sum, p) =>
@@ -443,6 +450,19 @@ export function propagateFracture<S extends symbol>(
     });
   return Object.freeze({
     cracks: Object.freeze(cracks),
+    // [LAW:one-source-of-truth] These walls have expended some fracture
+    // work but still carry traction. They are not open cracks.
+    softening: Object.freeze(
+      links
+        .filter((l) => l.softened && l.peak < l.limit)
+        .map((l) =>
+          Object.freeze({
+            wall: l.wall,
+            seconds: l.softened,
+            fraction: workFraction(l),
+          }),
+        ),
+    ),
     yielding: Object.freeze(
       links
         .filter((l) => l.slip > 0)

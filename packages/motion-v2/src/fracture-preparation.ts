@@ -1,8 +1,8 @@
 import { captureQuantity, inUnit, type Point } from "./description.js";
 import { Division, type DivisionSeam } from "./division.js";
 import { capturePoint } from "./geometry.js";
-import type { CohesiveLaw } from "./physical-material.js";
-import { centroid } from "./region.js";
+import type { CohesiveLaw, physicalMaterials } from "./physical-material.js";
+import { area, centroid, locate } from "./region.js";
 
 type Location = Readonly<{ x: number; y: number }>;
 /** Spacing in metres, ply directions in radians. Resistances multiply both
@@ -37,32 +37,127 @@ export type BondPattern =
 // Resistance multipliers on potential boundaries. A ratio below one
 // reduces both peak traction and the work needed to open the wall.
 export const fracturePatterns = Object.freeze({
-  aggregate: { kind: "granular", spacing: 0.58, primary: 0.52, chips: 0.36 },
-  pane: { kind: "radial", rays: 11, spacing: 0.37, spoke: 0.48, ring: 0.71 },
+  aggregate: { kind: "granular", spacing: 0.58, primary: 0.61, chips: 0.22 },
+  pane: { kind: "radial", rays: 13, spacing: 0.48, spoke: 0.255, ring: 0.67 },
   grain: {
     kind: "fibers",
     plies: [0],
-    spacing: 0.24,
-    grain: 0.32,
-    splinters: 0.7,
+    spacing: 0.125,
+    grain: 0.12,
+    splinters: 0.68,
   },
   crossPly: {
     kind: "fibers",
     plies: [-Math.PI / 4, Math.PI / 4],
     spacing: 0.38,
-    grain: 0.46,
-    splinters: 0.66,
+    grain: 0.27,
+    splinters: 0.63,
   },
-  ductile: { kind: "sheet", spacing: 0.55, seams: 0.72 },
+  ductile: { kind: "sheet", spacing: 0.55, seams: 0.95 },
 } as const satisfies Record<string, BondPattern>);
 for (const pattern of Object.values(fracturePatterns)) {
   if (pattern.kind === "fibers") Object.freeze(pattern.plies);
   Object.freeze(pattern);
 }
 
+// [LAW:composability] The same alloy can be formed into different stock.
+// These are suggested preparations, separate from the physical constants.
+export const materialPatterns = Object.freeze({
+  stone: fracturePatterns.aggregate,
+  glass: fracturePatterns.pane,
+  aluminum: fracturePatterns.ductile,
+  titanium: fracturePatterns.ductile,
+  wood: fracturePatterns.grain,
+  carbonFiber: fracturePatterns.crossPly,
+} satisfies Record<keyof typeof physicalMaterials, BondPattern>);
+
 function noise(x: number, y: number) {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return n - Math.floor(n);
+}
+
+/**
+ * Re-sample the same stock where a generic cell layout would obscure long
+ * radial or longitudinal boundaries. No joint is broken by this operation.
+ * Keep the supplied division for stock without a single preferred axis.
+ */
+export function alignFractureMesh<S extends symbol>(
+  mesh: Division<S>,
+  pattern: BondPattern,
+  impact: Point<NoInfer<S>>,
+  angle = 0,
+) {
+  Division.require(mesh);
+  const source = mesh.source;
+  const hit = capturePoint(source.representation, impact);
+  if (
+    pattern.kind !== "radial" &&
+    !(pattern.kind === "fibers" && pattern.plies.length === 1)
+  )
+    return mesh;
+  const pitch = Math.sqrt(area(source) / mesh.parts.length);
+  const origin = pattern.kind === "radial" ? hit : centroid(source);
+  const extent = source.contours
+    .flat()
+    .reduce(
+      (r, p) => Math.max(r, Math.hypot(p.x - origin.x, p.y - origin.y)),
+      0,
+    );
+  const sites: { id: symbol; at: Point<S> }[] = [];
+  // [LAW:effects-at-boundaries] Author the seeds on a binary grid. The
+  // exact partition can then retain its intersections through release
+  // without propagating all the low bits of a trigonometric sample.
+  const unit = 2 ** (Math.floor(Math.log2(pitch)) - 7);
+  const grid = (n: number) => Math.round(n / unit) * unit;
+  function place(x: number, y: number) {
+    const at = {
+      frame: source.representation,
+      x: grid(origin.x + x),
+      y: grid(origin.y + y),
+    };
+    if (locate(source, at) === "material") sites.push({ at, id: Symbol() });
+  }
+  const jitter = (i: number, j: number) => noise(i, j) - 0.5;
+  if (pattern.kind === "radial") {
+    const { rays } = pattern;
+    if (!Number.isSafeInteger(rays) || rays < 2)
+      throw RangeError("expected at least two radial divisions");
+    const step = pitch * 1.15;
+    for (let j = 0; j * step < extent; j++) {
+      // As the arc grows, subdivide each sector. Otherwise cells at
+      // the far edge are too wide to resolve an off-centre impact.
+      const count = rays * (1 + Math.floor((2 * Math.PI * j) / (4 * rays)));
+      for (let i = 0; i < count; i++) {
+        const a =
+          angle +
+          ((i + 0.5 + 0.28 * jitter(i, 0) + 0.12 * jitter(i, j)) *
+            2 *
+            Math.PI) /
+            count;
+        const r = (j + 0.83 + 0.2 * jitter(i, j)) * step;
+        place(Math.cos(a) * r, Math.sin(a) * r);
+      }
+    }
+  } else {
+    // Stagger the ends of neighbouring fibers to avoid a continuous
+    // weak line across the grain. A new strike must leave the grain fixed.
+    const a = angle + pattern.plies[0];
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    const length = 2.35 * pitch,
+      width = 0.875 * pitch;
+    const columns = Math.ceil(extent / length),
+      rows = Math.ceil(extent / width);
+    for (let i = -columns; i <= columns; i++)
+      for (let j = -rows; j < rows; j++) {
+        const u = (i + 0.35 * jitter(i, j)) * length;
+        const v = (j + 0.5 + 0.21 * jitter(j, i)) * width;
+        place(c * u - s * v, s * u + c * v);
+      }
+  }
+  return sites.length < 2
+    ? mesh
+    : (Division.sites(source, sites).division ?? mesh);
 }
 
 // Jitter one seed per tile. Its nearest neighbours define the irregular
@@ -154,24 +249,31 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
         (offset) =>
           [Math.cos(angle + offset), Math.sin(angle + offset)] as const,
       );
-      return (a: Location, b: Location) => {
-        let scale = Infinity;
+      return (
+        a: Location,
+        b: Location,
+        { start, end }: { start: Location; end: Location },
+      ) => {
+        // Elongated cells need not have their centres perpendicular to
+        // the shared edge. It is the crack face that cuts across fibers.
+        const dx = end.x - start.x,
+          dy = end.y - start.y;
+        // Equal-thickness plies carry the opening in parallel. A split
+        // along one ply still has to overcome the fibers crossing it.
+        let resistance = 0;
         for (const [c, s] of axes) {
           const layer = (p: Location) =>
             Math.floor(
               (p.y * c - p.x * s) / spacing +
                 0.09 * Math.sin(4 * (p.x * c + p.y * s)),
             );
-          if (layer(a) === layer(b)) continue;
-          const dx = b.x - a.x,
-            dy = b.y - a.y;
-          const offAxis = (dx * c + dy * s) ** 2 / (dx * dx + dy * dy);
-          scale = Math.min(
-            scale,
-            pattern.grain + (pattern.splinters - pattern.grain) * offAxis,
-          );
+          const offAxis = (dy * c - dx * s) ** 2 / (dx * dx + dy * dy);
+          resistance +=
+            layer(a) === layer(b)
+              ? 1
+              : pattern.grain + (pattern.splinters - pattern.grain) * offAxis;
         }
-        return scale === Infinity ? 1 : scale;
+        return resistance / axes.length;
       };
     }
   }
@@ -201,8 +303,9 @@ export function prepareFracture<S extends symbol>(
   };
   // A prepared sheet owns its assignments even if the author edits the inputs.
   const walls = new Map<symbol, CohesiveLaw>();
-  for (const { key, a, b } of mesh.seams) {
-    const f = scale(centres.get(a)!, centres.get(b)!);
+  for (const wall of mesh.seams) {
+    const { key, a, b } = wall;
+    const f = scale(centres.get(a)!, centres.get(b)!, wall);
     if (!Number.isFinite(f) || f <= 0)
       throw RangeError("expected positive wall resistance");
     walls.set(
