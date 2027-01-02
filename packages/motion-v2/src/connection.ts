@@ -8,9 +8,9 @@ import { finite } from "./native.js";
 import {
   capturePhysicalPoint,
   materialPoint,
+  onMaterial,
   type LocalFrame,
 } from "./physical-point.js";
-import { sameRegion } from "./region.js";
 
 declare const admitted: unique symbol;
 export interface ConnectionIdentity<S extends symbol = symbol> {
@@ -146,13 +146,7 @@ export class Connections {
       const mark = materialPoint(p);
       const plate = source.plate(split.carrier);
       const at =
-        chosen?.at ??
-        (mark &&
-        plate &&
-        mark.scale === plate.metresPerUnit &&
-        sameRegion(mark.region, plate.region)
-          ? mark.at
-          : undefined);
+        chosen?.at ?? (mark && onMaterial(mark, plate) ? mark.at : undefined);
       if (!at) throw RangeError("pin needs a surviving material point");
       const part = chosen?.part ?? split.owner(at);
       if (!part) throw RangeError("pin needs a surviving material point");

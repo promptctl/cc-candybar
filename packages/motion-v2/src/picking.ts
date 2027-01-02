@@ -7,7 +7,8 @@ import {
   type Viewport,
   type XYZ,
 } from "./perspective.js";
-import { captureFace, type Matches } from "./geometry.js";
+import { capturePlacement } from "./placed-face.js";
+import type { Matches } from "./geometry.js";
 import { covers, type Region } from "./region.js";
 import {
   completedSurface,
@@ -48,15 +49,6 @@ export type Picture<
   W extends symbol,
 > = CapturedPicture<V, R, W>;
 
-function vector(position: XYZ): XYZ {
-  const x = position[0],
-    y = position[1],
-    z = position[2];
-  if (![x, y, z].every(Number.isFinite))
-    throw RangeError("invalid picture plane");
-  return Object.freeze([x, y, z] as const);
-}
-
 /** Capture the geometry and input mapping of the picture being submitted. */
 export function picture<V extends symbol, R extends symbol, W extends symbol>(
   view: V,
@@ -70,24 +62,12 @@ export function picture<V extends symbol, R extends symbol, W extends symbol>(
   const seen = new Set<symbol>();
   const captured: Array<PictureLayer<R, W>> = [];
   for (const layer of layers) {
-    const face = Object.freeze(captureFace<R>(layer.face));
-    if (
-      seen.has(face.id) ||
-      layer.region.representation !== face.representation
-    )
-      throw RangeError("invalid picture face");
-    seen.add(face.id);
-    const plane = Object.freeze({
-      frame: layer.plane.frame,
-      origin: vector(layer.plane.origin),
-      u: vector(layer.plane.u),
-      v: vector(layer.plane.v),
-    });
+    const placement = capturePlacement<R>(layer);
+    if (seen.has(placement.face.id)) throw RangeError("invalid picture face");
+    seen.add(placement.face.id);
     captured.push(
       Object.freeze({
-        face,
-        plane,
-        region: layer.region,
+        ...placement,
         rule: captureRule(layer.rule),
       }) as PictureLayer<R, W>,
     );

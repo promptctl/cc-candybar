@@ -12,7 +12,9 @@ Start with [geometry and correspondence](CORE.DESIGN.md#38-geometry-and-correspo
 
 **Public demos** let a visitor shape motion themselves and see what the library makes possible. Use [Public delivery](EVOLUTION.md#public-delivery) to design and judge the experience. The live studies below document engineering work. Shipping a study does not satisfy the demo requirement.
 
-[Impact Lab](IMPACT-LAB.md) delivered fracture, emitters and particle interactions. Its [public demo](IMPACT-LAB.md#public-demo) remains open. The original testbed failed visitor review.
+[Shattering and reassembling material](SHATTER.md) develops reusable library capabilities for moving surfaces, fragment release, rotating capture and event-driven effects. A playable Shatter composition and a headless sorting rail exercise the same operations. The approved contract uses the former name Break Room. The current [fracture capabilities](MVP-FRACTURE.md) ship under `candybar-fracture-yaxk`. Follow the individual prerequisites in Lit for S02, S03, S06, S07 and S10.
+
+[Impact Lab](IMPACT-LAB.md) combines fracture, emitters and particle interactions. In the [public demo](IMPACT-LAB.md#public-demo), visitors strike the same spot on different materials, catch the fragments and steer the spray. The installed harness checks each operation headlessly.
 
 [The MVP roadmap](MVP.md) takes the installed studies through lighting, fracture and the full packaged Candybar experience. It defines the public proof and the [visible performance test](MVP.md#visible-performance) for the 60 fps floor.
 
