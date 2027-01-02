@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1492",
+      "ref": "refs/pull/1492/merge",
+      "sha": "c0af5a06da08a843b18af571f8f9a77e4701e708",
+      "timestamp": "2027-01-02T14:25:49.541Z",
+      "commits": [
+        {
+          "sha": "c0af5a06da08a843b18af571f8f9a77e4701e708",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:21:10-07:00",
+          "message": "Merge 4795d08b7328f7f1d66340254d7b48a7888c993d into 30fde09b895532f343b4ca5c9033247753f540ef\n"
+        },
+        {
+          "sha": "4795d08b7328f7f1d66340254d7b48a7888c993d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:20:35-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-partial-release\n\n# Conflicts:\n#\tpackages/motion-v2/src/division.ts\n"
+        },
+        {
+          "sha": "5a11c09057f243bbe7b26747e43749e5adc28112",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:20:20-07:00",
+          "message": "refactor(motion-v2): keep material seams separate from rigid corners\n"
+        },
+        {
+          "sha": "9bfbdf18ee46180f0e738ff9eed5cffdb066ac73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:13:25-07:00",
+          "message": "refactor(motion-v2): validate separation ownership at each use\n"
+        },
+        {
+          "sha": "f23be0af8a1f540ec674f6cb2a6c41148c896e0b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:34-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into feat/motion-partial-release\n"
+        },
+        {
+          "sha": "4fc814eb14abf22f1b89abee893ed8b51bd43f61",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:30-07:00",
+          "message": "feat(motion-v2): release selected members from an admitted partition\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1490",
       "ref": "refs/pull/1490/merge",
       "sha": "dc540c73c3edabe16157b2fb83c75c8359351f52",
