@@ -11,6 +11,7 @@ import {
   displacement,
   onWall,
   pointAlong,
+  pointKey,
 } from "./planar.js";
 import { rimEdges, type Region, type RimEdge } from "./region.js";
 import { partition } from "./triangles.js";
@@ -101,18 +102,21 @@ export function meshContours<S extends symbol>(
   region: Region<S>,
   faces: ReadonlyArray<Triangle<S>>,
 ) {
-  const starts = new Map<Point<S>, Array<Point<S>>>();
+  const starts = new Map<string, Array<Point<S>>>();
   for (const { corners, walls } of faces)
     walls.forEach((wall, i) => {
       if (!wall) return;
-      const points = starts.get(wall.start);
+      const key = pointKey(wall.start);
+      const points = starts.get(key);
       if (points) points.push(corners[i]!);
-      else starts.set(wall.start, [corners[i]!]);
+      else starts.set(key, [corners[i]!]);
     });
   return region.contours.map((loop) =>
     loop.flatMap((start, i) => {
       const direction = compare(loop[(i + 1) % loop.length]!, start);
-      return starts.get(start)!.sort((a, b) => direction * compare(a, b));
+      return starts
+        .get(pointKey(start))!
+        .sort((a, b) => direction * compare(a, b));
     }),
   );
 }

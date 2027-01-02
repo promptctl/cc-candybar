@@ -1,3 +1,4 @@
+import { CopiedRegion } from "./copied-region.js";
 import { Region } from "@promptctl/candymotion";
 import { collision, lamina, loadRapier } from "@promptctl/candymotion/rapier";
 import { stock, stencil } from "./mesh.js";
@@ -73,34 +74,38 @@ for (const options of [{ maxEdge: 1 }, {}]) {
 
 // The four original corners of the opening survive at this body origin.
 // Refinement inserts two midpoints which both round to y = 2²³ + 2.
-const slotted = new Region(sheet, [
+const plateWithSlot = new Region(sheet, [
   [at(-0.5, -1), at(4.5, -1), at(4.5, 5), at(-0.5, 5)],
   [at(0, 1), at(4, 2), at(4, 3), at(0, 2)],
 ]);
-for (const make of [collision, lamina]) {
-  const origin = at(0, -(2 ** 23));
-  const material = { origin, metresPerUnit: 1, kilogramsPerSquareMetre: 1 };
-  for (const options of [
-    material,
-    { ...material, origin: zero, maxEdge: 4.05 },
-  ]) {
-    const profile = make(R, slotted, options);
-    if (
-      profile.shape.intersectsShape(
-        zero,
-        0,
-        new R.Ball(0.1),
-        profile.metres(at(2, 2)),
-        0,
+for (const slotted of [
+  plateWithSlot,
+  new CopiedRegion(sheet, plateWithSlot.contours),
+])
+  for (const make of [collision, lamina]) {
+    const origin = at(0, -(2 ** 23));
+    const material = { origin, metresPerUnit: 1, kilogramsPerSquareMetre: 1 };
+    for (const options of [
+      material,
+      { ...material, origin: zero, maxEdge: 4.05 },
+    ]) {
+      const profile = make(R, slotted, options);
+      if (
+        profile.shape.intersectsShape(
+          zero,
+          0,
+          new R.Ball(0.1),
+          profile.metres(at(2, 2)),
+          0,
+        )
       )
-    )
-      throw Error("lost slot");
+        throw Error("lost slot");
+    }
+    const pinched = { ...material, maxEdge: 4.05 };
+    try {
+      make(R, slotted, pinched);
+      throw Error("accepted a collapsed slot");
+    } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+    }
   }
-  const pinched = { ...material, maxEdge: 4.05 };
-  try {
-    make(R, slotted, pinched);
-    throw Error("accepted a collapsed slot");
-  } catch (e) {
-    if (!(e instanceof RangeError)) throw e;
-  }
-}

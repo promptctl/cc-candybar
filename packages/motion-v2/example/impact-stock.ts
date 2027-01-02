@@ -1,3 +1,4 @@
+import { CopiedRegion } from "./copied-region.js";
 import {
   area,
   cut,
@@ -47,16 +48,6 @@ function owner(division: Division<typeof stock>, point: Point<typeof stock>) {
 }
 
 const pane = new Region(stock, [rectangle(0, 0, 4, 2)]);
-// A provider can return fresh point objects for each traversal.
-class CopiedRegion extends Region<typeof stock> {
-  override get contours() {
-    return Object.freeze(
-      super.contours.map((loop) =>
-        Object.freeze(loop.map((point) => Object.freeze({ ...point }))),
-      ),
-    );
-  }
-}
 const copiedPane = new CopiedRegion(stock, [rectangle(0, 0, 4, 2)]);
 check(sameRegion(pane, copiedPane), "copied storage describes the same stock");
 check(
