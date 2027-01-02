@@ -357,3 +357,10 @@ export type { MaterialSite } from "./site-cells.js";
 export { tessellate, type Triangle } from "./mesh.js";
 export { cornerPatch, type FaceCorner } from "./corners.js";
 export type { TextureCoordinate } from "./texture.js";
+export {
+  measureAxial,
+  springTension,
+  type AxialReading,
+  type MovingPoint,
+  type Elasticity,
+} from "./axial.js";

@@ -1,0 +1,193 @@
+import {
+  accepted,
+  current,
+  skipContribution,
+  whole,
+} from "@promptctl/candymotion";
+import {
+  captureLoad,
+  springForces,
+  type Body,
+  type BodyId,
+  type BodyForce,
+  type SpringAnchor,
+} from "@promptctl/candymotion/rapier";
+import { spring, close } from "./axial.js";
+import { nativeCost, counted } from "./rapier-counters.js";
+import { R, setup, expect, force } from "./rapier-load.js";
+import { result } from "./result.js";
+
+function anchor(local: BodyId, y = 0): SpringAnchor {
+  return { frame: { local }, x: 0, y };
+}
+function block(x: number, y = 0, spin = 0): Body {
+  return {
+    id: Symbol(),
+    x,
+    y,
+    motion: { kind: "dynamic", density: 4, spin },
+    shape: { kind: "box", halfWidth: 0.25, halfHeight: 0.25 },
+  };
+}
+
+for (const ms of [5, 10])
+  for (const reverse of [false, true]) {
+    // Equal centre speeds. Only spin separates the endpoints.
+    const first = block(0, -0.25, 2),
+      second = block(1.125, -0.5);
+    const { w, port, read, state } = setup(
+      reverse ? [second, first] : [first, second],
+      ms,
+    );
+    const before = read(),
+      left = before.member(first.id)!,
+      right = before.member(second.id)!;
+    const a = anchor(left, 0.25),
+      b = anchor(right, 0.5);
+    const pair = springForces(before, a, b, spring(80));
+    close(pair.reading.separationSpeed.value, 0.5);
+    close(pair.tension.value, 12);
+    // Move the material origin without moving the centre or either mark.
+    const shifted = springForces(
+      {
+        get(id) {
+          const body = before.get(id)!;
+          return {
+            ...body,
+            y: body.y - 0.125,
+            mass: { ...body.mass!, centre: anchor(body.id, 0.125) },
+          };
+        },
+      },
+      anchor(left, 0.375),
+      anchor(right, 0.625),
+      spring(80),
+    );
+    close(shifted.tension.value, 12);
+    result(
+      w.edit((d) => {
+        d.submit(port, "spring A", pair.a, captureLoad);
+        d.submit(port, "spring B", pair.b, captureLoad);
+        return [] as const;
+      }),
+    );
+    const gate = result(
+      w.connect(
+        [
+          {
+            role: "still",
+            accepts: (f: typeof before) => f.get(left)!.vx === 0,
+          },
+        ],
+        { still: state },
+      ),
+    );
+    const refused = w.time.advance(1);
+    if (
+      refused.accepted ||
+      refused.transfers.length ||
+      read() !== before ||
+      w.time.tick.value !== 0
+    )
+      throw Error("partial spring");
+    result(w.withdraw(gate));
+    const step = w.time.advance(1);
+    result(step);
+    if (step.transfers.length !== 2) throw Error("missing paired delivery");
+    for (const [id, pull, moment] of [
+      [left, 12, -3],
+      [right, -12, 6],
+    ] as const) {
+      const previous = before.get(id)!,
+        now = read().get(id)!;
+      expect(now.mass!.mass * (now.vx - previous.vx), (pull * ms) / 1000);
+      expect(
+        now.mass!.inertia * (now.spin - previous.spin),
+        (moment * ms) / 1000,
+      );
+    }
+    result(w.dispose());
+  }
+
+function response(ms: number, drive: number, length = 1.125) {
+  const cost = nativeCost();
+  const first = block(0),
+    second = block(length);
+  const { w, read, state, port } = setup([first, second], ms, {
+    ...R,
+    ...counted(R, () => cost),
+  });
+  const a = anchor(read().member(first.id)!),
+    b = anchor(read().member(second.id)!);
+  const law = spring(80);
+  const loads = (f: ReturnType<typeof read>) => springForces(f, a, b, law);
+  const initial = loads(read());
+  const [power] = result(
+    w.edit((d) => {
+      const external = d.install({ id: Symbol(), initial: drive });
+      const pair = d.install({ id: Symbol(), initial }, (p) => p);
+      d.derive(
+        whole(pair, Object.is),
+        loads,
+        [0],
+        [accepted(state, (f) => f, Object.is)],
+        (f) => f,
+      );
+      for (const side of ["a", "b"] as const) {
+        d.contribute(
+          port,
+          { source: "elastic " + side, decide: () => "once" },
+          (f: BodyForce) => f,
+          [0],
+          [current(pair, (p) => p, Object.is)],
+          (p) => (p.tension.value ? p[side] : skipContribution),
+          captureLoad,
+        );
+      }
+      d.contribute(
+        port,
+        { source: "drive", decide: () => "repeat" },
+        (n: number) => force(b.frame.local, b, n),
+        [0],
+        [accepted(external)],
+        (n) => n || skipContribution,
+        captureLoad,
+      );
+      return [external] as const;
+    }),
+  );
+  const gap = () => loads(read()).reading.length.value;
+  if (length === 1) {
+    result(w.time.advance(1000));
+    if (
+      w.time.wake ||
+      !read().get(a.frame.local)!.sleeping ||
+      !read().get(b.frame.local)!.sleeping
+    )
+      throw Error("unloaded wake");
+    const steps = cost.steps;
+    result(w.time.advance(10000));
+    if (steps !== cost.steps) throw Error("quiet work");
+    result(w.set(power, 4));
+    result(w.time.advance(2));
+    if (!(gap() > 1)) throw Error("missed wake");
+  } else {
+    const outcome = w.time.advance(100 / ms);
+    result(outcome);
+    if (
+      outcome.transfers.filter((t) => t.source === "elastic a").length !==
+      100 / ms
+    )
+      throw Error("fixed intervals");
+  }
+  const distance = gap();
+  result(w.dispose());
+  return distance;
+}
+for (const ms of [5, 10]) {
+  const free = response(ms, 0),
+    driven = response(ms, 8);
+  if (!(1 < free && free < driven && driven < 1.125))
+    throw Error("free and driven unloading");
+  response(ms, 0, 1);
+}
