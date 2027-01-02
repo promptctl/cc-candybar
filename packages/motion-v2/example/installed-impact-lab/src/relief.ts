@@ -1,4 +1,3 @@
-import type { BondPattern } from "@promptctl/candymotion";
 import { duration, type strike } from "./sheet.js";
 
 type Cut = ReturnType<typeof strike>;
@@ -122,31 +121,16 @@ function fray(
   }
 }
 
-export function relief(
-  cut: Cut,
-  seconds: number,
-  pattern: BondPattern,
-  angle: number,
-) {
+export function relief(cut: Cut, seconds: number, axes: readonly number[]) {
   const saved = cache.get(cut);
   if (saved && seconds >= duration) return saved;
-  if (
-    !cut.yielding.length &&
-    (pattern.kind !== "fibers" || !cut.softening.length)
-  )
-    return;
+  if (!cut.yielding.length && (!axes.length || !cut.softening.length)) return;
   const layer = document.createElement("canvas");
   layer.width = 768;
   layer.height = 384;
   const g = layer.getContext("2d")!;
   if (cut.yielding.length) dent(g, cut, seconds);
-  if (pattern.kind === "fibers")
-    fray(
-      g,
-      cut,
-      seconds,
-      pattern.plies.map((orientation) => orientation + angle),
-    );
+  if (axes.length) fray(g, cut, seconds, axes);
   if (seconds >= duration) cache.set(cut, layer);
   return layer;
 }

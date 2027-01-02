@@ -13,7 +13,6 @@ import {
 } from "./paint.js";
 import {
   duration,
-  grainAngle,
   samples,
   type Sample,
   mountedSample,
@@ -391,11 +390,7 @@ async function start() {
     scale: Number(scale.value),
   });
   const finishFor = (sample: Sample) =>
-    surface(
-      sample,
-      printed,
-      grainAngle(samples[sample].pattern, preparation().grain),
-    );
+    surface(sample, printed, preparation().grain);
   const gallery = comparison(
     grid,
     fork,

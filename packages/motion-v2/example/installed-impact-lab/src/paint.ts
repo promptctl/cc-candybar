@@ -157,12 +157,12 @@ function fissures(
   g: CanvasRenderingContext2D,
   { path, glint }: ReturnType<typeof trace>,
   unit: number,
-  { vitreous, pattern }: Finish,
+  edge: Finish["edge"],
 ) {
+  const vitreous = edge === "vitreous";
   g.lineCap = "round";
   g.strokeStyle = vitreous ? "#09202aee" : "#100e26d9";
-  g.lineWidth =
-    (pattern.kind === "granular" ? 2.6 : vitreous ? 1.38 : 1.9) * unit;
+  g.lineWidth = (edge === "rough" ? 2.6 : vitreous ? 1.38 : 1.9) * unit;
   g.stroke(path);
   g.save();
   g.translate(-unit * 0.55, unit * 0.8);
@@ -186,7 +186,7 @@ const completed = new WeakMap<
 function fractureMap(
   hit: NonNullable<Ink["hit"]>,
   unit: number,
-  finish: Finish,
+  edge: Finish["edge"],
 ) {
   const saved = completed.get(hit.cut);
   if (saved && saved.unit === unit && hit.seconds >= duration)
@@ -197,7 +197,7 @@ function fractureMap(
   const g = layer.getContext("2d")!;
   g.scale(256, 256);
   g.lineJoin = "round";
-  fissures(g, trace(hit), unit, finish);
+  fissures(g, trace(hit), unit, edge);
   if (hit.seconds >= duration) completed.set(hit.cut, { unit, layer });
   return layer;
 }
@@ -270,7 +270,8 @@ export function paint(
   scene: Scene,
   ink: Ink,
 ) {
-  const { image: print, printed, pattern, angle, vitreous } = finish;
+  const { image: print, printed, axes, edge } = finish;
+  const vitreous = edge === "vitreous";
   const { width, height, x, y, scale, ratio, screen } = view;
   if (canvas.width !== Math.round(width * ratio))
     canvas.width = Math.round(width * ratio);
@@ -285,9 +286,8 @@ export function paint(
   const separated = scene.bodies.length > 1;
   const cracks =
     ink.hit?.cut.cracks.length &&
-    fractureMap(ink.hit, Math.min(0.016, unit), finish);
-  const damage =
-    ink.hit && relief(ink.hit.cut, ink.hit.seconds, pattern, angle);
+    fractureMap(ink.hit, Math.min(0.016, unit), edge);
+  const damage = ink.hit && relief(ink.hit.cut, ink.hit.seconds, axes);
   for (const piece of scene.bodies) {
     const { pose, region } = piece,
       { path, c } = local(region);

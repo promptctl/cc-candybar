@@ -1,14 +1,12 @@
-import type { BondPattern } from "@promptctl/candymotion";
-import { samples, type Sample, type Stock } from "./sheet.js";
+import { samples, grainAngle, type Sample, type Stock } from "./sheet.js";
 
 // The print and the exposed surfaces share material coordinates. These
 // finishes only affect how light and the grain look on the moving pieces.
 export type Finish = {
   image: HTMLCanvasElement;
   printed: boolean;
-  vitreous: boolean;
-  pattern: BondPattern;
-  angle: number;
+  edge: "vitreous" | "rough" | "plain";
+  axes: readonly number[];
 };
 type RGB = readonly [number, number, number];
 type Texture = (x: number, y: number, noise: number) => RGB;
@@ -36,75 +34,87 @@ function brushed([r, g, b]: RGB, gloss: number): Texture {
   };
 }
 
-const finishes: Record<Stock, Texture> = {
-  stone(x, y, n) {
-    const strata = Math.sin(
-      56 * x + 21 * y + Math.sin(13 * x) * 5 + 2 * Math.sin(11 * y),
-    );
-    const grit = Math.sin(x * 630 + y * 235) * Math.cos(y * 540 - x * 988);
-    return tone(
-      [148, 142, 136],
-      strata * 5 +
-        grit * 11 +
-        n * 56 +
-        (n > 0.45 ? 40 : n < -0.45 ? -43 : 0) -
-        34 * y,
-    );
+type Surface = { edge: Finish["edge"]; texture: Texture };
+const finishes: Record<Stock, Surface> = {
+  stone: {
+    edge: "rough",
+    texture(x, y, n) {
+      const strata = Math.sin(
+        56 * x + 21 * y + Math.sin(13 * x) * 5 + 2 * Math.sin(11 * y),
+      );
+      const grit = Math.sin(x * 630 + y * 235) * Math.cos(y * 540 - x * 988);
+      return tone(
+        [148, 142, 136],
+        strata * 5 +
+          grit * 11 +
+          n * 56 +
+          (n > 0.45 ? 40 : n < -0.45 ? -43 : 0) -
+          34 * y,
+      );
+    },
   },
-  glass(x, y, n) {
-    const d = x + 0.39 * y;
-    const glow = 85 * band(d - 0.38, 0.19) + 45 * band(d - 1.13, 0.15);
-    const reflection =
-      (d > 0.19 && d < 0.32) ||
-      (d > 0.36 && d < 0.39) ||
-      (d > 0.99 && d < 1.02);
-    return tone(
-      [36, 90, 110],
-      glow + 58 * (1 - y) + 3 * n + (reflection ? 24 : 0),
-    );
+  glass: {
+    edge: "vitreous",
+    texture(x, y, n) {
+      const d = x + 0.39 * y;
+      const glow = 85 * band(d - 0.38, 0.19) + 45 * band(d - 1.13, 0.15);
+      const reflection =
+        (d > 0.19 && d < 0.32) ||
+        (d > 0.36 && d < 0.39) ||
+        (d > 0.99 && d < 1.02);
+      return tone(
+        [36, 90, 110],
+        glow + 58 * (1 - y) + 3 * n + (reflection ? 24 : 0),
+      );
+    },
   },
-  aluminum: brushed([164, 176, 187], 78),
-  titanium: brushed([108, 118, 142], 65),
-  wood(x, y, n) {
-    const distance = Math.hypot(2 * x - 1.38, (y - 0.42) * 1.6);
-    const rings =
-      y * 148 +
-      5 * Math.sin(4 * x + 3 * y) +
-      3 * Math.sin(34 * y + 3 * x) +
-      7 * band(distance, 0.2);
-    const vein =
-      8 * Math.sin(rings) +
-      7 * Math.sin(3 * rings) +
-      5 * Math.sin(12 * rings + 0.8 * Math.cos(x * 7));
-    return tone(
-      [199, 131, 74],
-      vein + 20 * n - 42 * band(distance, 0.065) - 16 * y,
-    );
+  aluminum: { edge: "plain", texture: brushed([164, 176, 187], 78) },
+  titanium: { edge: "plain", texture: brushed([108, 118, 142], 65) },
+  wood: {
+    edge: "plain",
+    texture(x, y, n) {
+      const distance = Math.hypot(2 * x - 1.38, (y - 0.42) * 1.6);
+      const rings =
+        y * 148 +
+        5 * Math.sin(4 * x + 3 * y) +
+        3 * Math.sin(34 * y + 3 * x) +
+        7 * band(distance, 0.2);
+      const vein =
+        8 * Math.sin(rings) +
+        7 * Math.sin(3 * rings) +
+        5 * Math.sin(12 * rings + 0.8 * Math.cos(x * 7));
+      return tone(
+        [199, 131, 74],
+        vein + 20 * n - 42 * band(distance, 0.065) - 16 * y,
+      );
+    },
   },
-  carbonFiber(x, y, n) {
-    const u = (2 * x + y) * 34,
-      v = (2 * x - y) * 34;
-    const d = (Math.floor(u) + Math.floor(v)) % 2 === 0 ? u : v;
-    return tone(
-      [46, 55, 71],
-      14 * Math.sin(Math.PI * (d - Math.floor(d))) +
-        6 * Math.cos(18 * d) +
-        24 * band(x + 0.24 * y - 0.5, 0.35) +
-        9 * n,
-    );
+  carbonFiber: {
+    edge: "plain",
+    texture(x, y, n) {
+      const u = (2 * x + y) * 34,
+        v = (2 * x - y) * 34;
+      const d = (Math.floor(u) + Math.floor(v)) % 2 === 0 ? u : v;
+      return tone(
+        [46, 55, 71],
+        14 * Math.sin(Math.PI * (d - Math.floor(d))) +
+          6 * Math.cos(18 * d) +
+          24 * band(x + 0.24 * y - 0.5, 0.35) +
+          9 * n,
+      );
+    },
   },
 };
 
 export function surfaces(art: HTMLCanvasElement) {
   const cache = new Map<string, HTMLCanvasElement>();
-  return (sample: Sample, printed: boolean, angle: number): Finish => {
+  return (sample: Sample, printed: boolean, grain: number): Finish => {
     const { stock, pattern } = samples[sample];
-    const finish = {
-      printed,
-      pattern,
-      angle,
-      vitreous: finishes[stock] === finishes.glass,
-    };
+    const angle = grainAngle(pattern, grain);
+    const { texture, edge } = finishes[stock];
+    const axes =
+      pattern.kind === "fibers" ? pattern.plies.map((a) => a + angle) : [];
+    const finish = { printed, edge, axes };
     if (printed) return { image: art, ...finish };
     const key = stock + angle;
     const saved = cache.get(key);
@@ -114,8 +124,7 @@ export function surfaces(art: HTMLCanvasElement) {
       h = (image.height = 512);
     const ctx = image.getContext("2d")!;
     const pixels = ctx.createImageData(w, h);
-    const texture = finishes[stock],
-      c = Math.cos(angle),
+    const c = Math.cos(angle),
       s = Math.sin(angle);
     let seed = 17;
     for (let i = 0; i < w * h; i++) {
