@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1480",
-      "ref": "refs/pull/1480/merge",
-      "sha": "fff9aeebc3b0c715aad13fe93a11a698b76afac7",
-      "timestamp": "2027-01-02T10:52:00.658Z",
-      "commits": [
-        {
-          "sha": "fff9aeebc3b0c715aad13fe93a11a698b76afac7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T10:44:49Z",
-          "message": "Merge 88f249cc15eb9024e9ad7e5c8075c44626c112c7 into 7db5c8c75f28cc4a732c4d352e67eff5e337a62b\n"
-        },
-        {
-          "sha": "88f249cc15eb9024e9ad7e5c8075c44626c112c7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T03:44:37-07:00",
-          "message": "test(motion-v2): isolate compile-time draw controls from live examples\n"
-        },
-        {
-          "sha": "d3257dbd03ecddbe6f03d8454657adbb66e97bef",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T03:41:35-07:00",
-          "message": "fix(motion-v2): refuse competing membership replacements as one interval\n"
-        },
-        {
-          "sha": "ef87db1add9803866231857878fdb9ac7b1edd9f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T03:40:43-07:00",
-          "message": "refactor(motion-v2): keep draw authority with the accepted stock\n"
-        },
-        {
-          "sha": "deb83c64ad85a757acdb4ef373a86c0755dae708",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T03:39:00-07:00",
-          "message": "feat(motion-v2): sample issued members at accepted occurrences\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7db5c8c75f28cc4a732c4d352e67eff5e337a62b",
-      "timestamp": "2027-01-02T09:52:58.232Z",
+      "sha": "f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f",
+      "timestamp": "2027-01-02T10:58:48.373Z",
       "commits": [
         {
-          "sha": "7db5c8c75f28cc4a732c4d352e67eff5e337a62b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T09:48:21Z",
-          "message": "chore(release): set `package.json` to 1.464.1\n\n## [1.464.1](https://github.com/promptctl/cc-candybar/compare/v1.464.0...v1.464.1) (2027-01-02)\n\n### Bug Fixes\n\n* **motion:** focus fracture plans on library capabilities ([#1479](https://github.com/promptctl/cc-candybar/issues/1479)) ([dc7fda7](https://github.com/promptctl/cc-candybar/commit/dc7fda728f62aca593feb002ff67ae6fb2bafde2))\n"
+          "sha": "f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T03:54:09-07:00",
+          "message": "feat(motion-v2): draw once per member and accepted event (#1480)\n\n* feat(motion-v2): sample issued members at accepted occurrences\n\n* refactor(motion-v2): keep draw authority with the accepted stock\n\n* fix(motion-v2): refuse competing membership replacements as one interval\n\n* test(motion-v2): isolate compile-time draw controls from live examples"
         }
       ]
     },
