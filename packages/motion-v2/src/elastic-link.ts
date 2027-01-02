@@ -1,8 +1,18 @@
+import {
+  captureFracture,
+  charge,
+  deposit,
+  energy,
+  type FracturePath,
+  type FractureBalance,
+  type WorkDeposit,
+} from "./fracture-work.js";
 import type { Outcome } from "./outcome.js";
 import type { Reading, Receiving } from "./access.js";
 import { ratio } from "./binary.js";
 import { skipContribution } from "./contribution.js";
-import type { TimedEdit } from "./declaration.js";
+import { damageHistory, type DamageHistory } from "./bond-damage.js";
+import type { MaterialEdit, TimedEdit } from "./declaration.js";
 import {
   captureQuantity,
   type Point,
@@ -22,15 +32,21 @@ import type { AxialReading } from "./axial.js";
 import { coordinates, displacement } from "./planar.js";
 import {
   captureLoad,
+  separateWhen,
   type AssemblyInput,
   type BodyForce,
+  type SolvedPoints,
 } from "./point-load.js";
 import {
   useAssemblyLoad,
+  fractureAt,
+  type Frame,
   surfaceOf,
   type AssemblyFrame,
   type Pose,
 } from "./rigid.js";
+import { worldPoint } from "./placement.js";
+import { Separation } from "./separation.js";
 import type { BodyId } from "./roster.js";
 import {
   springPair,
@@ -43,6 +59,7 @@ export interface ElasticPath<S extends symbol = symbol> {
   readonly a: SpringAnchor<S>;
   readonly b: SpringAnchor<S>;
   readonly material: SpringMaterial;
+  readonly fracture?: FracturePath & { readonly separate?: Separation };
 }
 export interface ElasticEnd<S extends symbol> {
   readonly pose: Pose<BodyId<S>>;
@@ -59,6 +76,7 @@ export interface ElasticState<S extends symbol> {
   readonly energy: Quantity<"J">;
   readonly load: AxialReading;
   readonly tension: Quantity<"N">;
+  readonly resistance?: Quantity<"N">;
 }
 export interface ElasticStep<S extends symbol> {
   readonly interval: Interval;
@@ -67,10 +85,13 @@ export interface ElasticStep<S extends symbol> {
   readonly work: Quantity<"J">;
   readonly dissipation: Quantity<"J">;
   readonly residual: Quantity<"J">;
+  readonly deposit?: WorkDeposit;
+  readonly payment?: FractureBalance;
 }
 export interface ElasticReading<S extends symbol> {
   readonly state: ElasticState<S>;
   readonly last?: ElasticStep<S>;
+  readonly history?: DamageHistory;
 }
 export interface ElasticLink<W extends symbol, S extends symbol> {
   readonly read: () => Outcome<ElasticReading<S>>;
@@ -78,16 +99,20 @@ export interface ElasticLink<W extends symbol, S extends symbol> {
   readonly withdraw: (draft: Pick<TimedEdit<W>, "withdraw">) => undefined;
 }
 
-function energy(value: number): Quantity<"J"> {
-  if (!Number.isFinite(value)) throw RangeError("unrepresentable spring work");
-  return Object.freeze({ unit: "J", value });
-}
-
 function sample<S extends symbol>(
   frame: AssemblyFrame<S>,
-  { a, b, material }: ElasticPath<S>,
+  { a, b, material, fracture }: ElasticPath<S>,
 ): ElasticState<S> {
-  const pair = springPair(frame, a, b, material);
+  const solved: Pick<Frame<S>, "get"> = {
+    get(id) {
+      const pose = frame.get(id);
+      if (pose) return pose;
+      const carrier = frame[fractureAt](id)?.carrier;
+      // The historical pose belongs to this assembly's retired admission.
+      return carrier as Pose<BodyId<S>> | undefined;
+    },
+  };
+  const pair = springPair(solved, a, b, material, fracture?.plane.strength);
   const { reading: load, tension } = pair;
   const strain = load.extension.value / load.restLength.value;
   if (!Number.isFinite(strain))
@@ -96,21 +121,63 @@ function sample<S extends symbol>(
     return Object.freeze({
       ...end,
       mark: materialPoint(end.anchor)?.at,
-      dynamic: frame.canReceive(end.pose.id),
+      dynamic:
+        frame.canReceive(end.pose.id) || !!frame[fractureAt](end.pose.id),
     });
   }
   return Object.freeze({
     a: endpoint(pair.a),
     b: endpoint(pair.b),
     strain,
+    resistance: pair.resistance,
     load,
     tension,
     energy: energy(0.5 * material.stiffness.value * load.extension.value ** 2),
   });
 }
 
-function span({ a, b }: ElasticState<symbol>) {
+function span({
+  a,
+  b,
+}: {
+  a: Pick<ElasticEnd<symbol>, "at">;
+  b: Pick<ElasticEnd<symbol>, "at">;
+}) {
   return displacement(coordinates(a.at), coordinates(b.at));
+}
+
+function travel(start: ElasticState<symbol>, end: ReturnType<typeof span>) {
+  const [x, y, z] = displacement(span(start), end);
+  const force = start.a.force,
+    dx = ratio(x, z),
+    dy = ratio(y, z),
+    axis = start.load.axis;
+  const work = energy(force.x.value * dx + force.y.value * dy);
+  const opening = axis.x * dx + axis.y * dy;
+  const amount =
+    start.resistance && opening > 0
+      ? energy(start.resistance.value * opening)
+      : undefined;
+  return { work, amount };
+}
+
+function opens(
+  start: ElasticState<symbol>,
+  after: SolvedPoints,
+  prior: number,
+  limit: number,
+) {
+  const point = (end: ElasticEnd<symbol>) => {
+    const pose = after.get(end.pose.id);
+    if (!pose) throw RangeError("missing solved endpoint");
+    return worldPoint(pose, end.anchor);
+  };
+  const end = displacement(
+    coordinates(point(start.a)),
+    coordinates(point(start.b)),
+  );
+  const { amount } = travel(start, end);
+  return !!amount && charge(prior, amount, limit).opens;
 }
 
 // [LAW:one-source-of-truth] The interval starts with one pair of forces.
@@ -120,23 +187,29 @@ function measured<S extends symbol>(
   start: ElasticState<S>,
   state: ElasticState<S>,
   interval: Interval,
-  damping: number,
+  path: ElasticPath<S>,
+  prior?: DamageHistory,
 ): ElasticReading<S> {
-  const [x, y, z] = displacement(span(start), span(state));
-  const force = start.a.force;
-  const work = energy(
-    force.x.value * ratio(x, z) + force.y.value * ratio(y, z),
-  );
+  const { work, amount } = travel(start, span(state));
+  const process =
+    path.fracture && amount
+      ? deposit(path.fracture, interval, start.tension, amount, state.energy)
+      : undefined;
+  const payment = process?.propose(prior ?? damageHistory(process.bond));
   const dissipation = energy(
-    damping *
+    path.material.damping.value *
       start.load.separationSpeed.value ** 2 *
       (interval.step.value / 1000),
   );
   const residual = energy(
-    work.value - (state.energy.value - start.energy.value) - dissipation.value,
+    work.value -
+      (state.energy.value - start.energy.value) -
+      dissipation.value -
+      (process?.amount.value ?? 0),
   );
   return Object.freeze({
     state,
+    history: payment?.history ?? prior,
     last: Object.freeze({
       interval,
       start,
@@ -144,6 +217,8 @@ function measured<S extends symbol>(
       work,
       dissipation,
       residual,
+      deposit: process,
+      payment,
     }),
   });
 }
@@ -176,7 +251,10 @@ export function attachSpring<W extends symbol, S extends symbol>(
         throw RangeError("spring mark belongs to a different material");
     }
     const material = path.material;
+    const fracture = path.fracture;
+    const split = fracture?.separate;
     const specification = {
+      fracture: fracture && captureFracture(fracture),
       source,
       a,
       b,
@@ -187,6 +265,12 @@ export function attachSpring<W extends symbol, S extends symbol>(
       },
     };
     const ends = [a.frame.local, b.frame.local];
+    if (
+      split &&
+      (!ends.some((id) => id === Separation.require(split).carrier) ||
+        !frame.result.canReceive(split.carrier, split.division.source))
+    )
+      throw RangeError("expected a spring on the separating plate");
     const available = (f: AssemblyFrame<S>) => ends.every((id) => !!f.get(id));
     const same = (p: AssemblyFrame<S>, q: AssemblyFrame<S>) =>
       ends.every((id) => p.get(id) === q.get(id));
@@ -223,12 +307,30 @@ export function attachSpring<W extends symbol, S extends symbol>(
       prepare: store.prepare,
       retire() {},
     }));
+    const cuts = [];
+    if (split && specification.fracture) {
+      const limit = specification.fracture.plane.work.value;
+      cuts.push(
+        d.contribute(
+          port,
+          { source: source + " opening", decide: () => "repeat" },
+          ({ start, prior }: { start: ElasticState<S>; prior: number }) =>
+            separateWhen(split, (after) => opens(start, after, prior, limit)),
+          [0, 1],
+          [load, accepted(view, (v) => v.history?.damage ?? 0)],
+          (start, prior) =>
+            start.resistance ? { start, prior } : skipContribution,
+          captureLoad,
+        ),
+      );
+    }
     const observe = d.evolve(
       [whole(view, Object.is)],
       {
         initial: undefined,
+        capture: (v: DamageHistory | undefined) => v,
         evolve(
-          next,
+          prior: DamageHistory | undefined,
           pair: readonly [ElasticState<S>, AssemblyFrame<S>],
           interval,
         ) {
@@ -237,10 +339,11 @@ export function attachSpring<W extends symbol, S extends symbol>(
             start,
             resolve(after),
             interval,
-            specification.material.damping.value,
+            specification,
+            prior,
           );
           return {
-            next,
+            next: result.history,
             output: [
               store.stage(result, () => {
                 published = result;
@@ -266,7 +369,16 @@ export function attachSpring<W extends symbol, S extends symbol>(
       { cells: state, history: view },
       (now, history) => [now, history] as const,
     );
-    return [reading, view, observe, first, second, rule, begin] as const;
+    return [
+      reading,
+      view,
+      ...cuts,
+      observe,
+      first,
+      second,
+      rule,
+      begin,
+    ] as const;
   });
   if (!attached.accepted) return attached;
   const [reading, history, ...bindings] = attached.result;
@@ -283,4 +395,40 @@ export function attachSpring<W extends symbol, S extends symbol>(
       },
     }) satisfies ElasticLink<W, S>,
   };
+}
+
+// [LAW:single-enforcer] The measured path supplies its own bond and date.
+// Only a fresh deposit can advance the history or retire the two reactions.
+// The material author owns the consequence for neighbouring regions.
+export function followFracture<W extends symbol, S extends symbol>(
+  draft: Pick<TimedEdit<W>, "transform">,
+  path: Pick<ElasticLink<W, S>, "history" | "withdraw">,
+  publish: (balance: FractureBalance, edit: MaterialEdit<W>) => undefined,
+) {
+  const withdraw = path.withdraw.bind(path);
+  return draft.transform(
+    {
+      initial: undefined,
+      evolve(next, paid: FractureBalance | undefined, interval) {
+        return {
+          next,
+          output:
+            paid?.interval.end.value === interval.end.value ? paid : undefined,
+          needs: [],
+        };
+      },
+    },
+    [0],
+    [current(path.history, (h) => h.last?.payment, Object.is)],
+    (paid) => paid,
+    (paid: FractureBalance | undefined, edit, self) => {
+      if (!paid) return undefined;
+      if (paid.history.opened) {
+        edit.withdraw(self);
+        withdraw(edit);
+      }
+      return publish(paid, edit);
+    },
+    (v) => v,
+  );
 }

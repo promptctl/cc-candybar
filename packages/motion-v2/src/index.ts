@@ -26,6 +26,13 @@ export type {
 export * from "./geometry.js";
 export * from "./bonds.js";
 export {
+  fracturePlane,
+  type FracturePlane,
+  type FracturePath,
+  type FractureBalance,
+  type WorkDeposit,
+} from "./fracture-work.js";
+export {
   damageHistory,
   damageTap,
   proposeDamage,
