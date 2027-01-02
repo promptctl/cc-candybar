@@ -3,7 +3,7 @@ import { cut, type CutPart } from "./cut.js";
 import { connectedRegions, regionId, type RegionId } from "./bonds.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { onWall, order, pointKey } from "./planar.js";
+import { order, pointKey } from "./planar.js";
 import {
   captureDirection,
   directionVector,
@@ -96,37 +96,23 @@ function pairedSeams<S extends symbol>(
   return Object.freeze(paired);
 }
 
-function alongGuides<S extends symbol>(
+function alongCut<S extends symbol>(
   seams: ReadonlyArray<DivisionSeam<S>>,
-  guides: ReadonlyArray<RimEdge<S>>,
+  guide?: RimEdge<S>,
 ) {
-  if (!guides.length) return seams;
-  const paired = seams.map((seam) => {
+  if (!guide) return seams;
+  const { start: from, end: to } = guide;
+  const axis = order("x", from, to) ? "x" : "y";
+  const forward = order(axis, from, to);
+  const directed = seams.map((seam) => {
     const { start, end, a, b } = seam;
-    const guide =
-      guides.length === 1
-        ? 0
-        : guides.findIndex(
-            (g) => onWall(g.start, g.end, start) && onWall(g.start, g.end, end),
-          );
-    if (guide < 0) throw RangeError("seam outside its authored ray");
-    const { start: from, end: to } = guides[guide]!;
-    const axis = order("x", from, to) ? "x" : "y";
-    const forward = order(axis, start, end) === order(axis, from, to);
-    return {
-      guide,
-      seam: forward
-        ? seam
-        : Object.freeze({ key: seam.key, start: end, end: start, a: b, b: a }),
-    };
+    return order(axis, start, end) === forward
+      ? seam
+      : Object.freeze({ key: seam.key, start: end, end: start, a: b, b: a });
   });
-  paired.sort((a, b) => {
-    if (a.guide !== b.guide) return a.guide - b.guide;
-    const { start, end } = guides[a.guide]!;
-    const axis = order("x", start, end) ? "x" : "y";
-    return order(axis, start, end) * order(axis, b.seam.start, a.seam.start);
-  });
-  return Object.freeze(paired.map(({ seam }) => seam));
+  return Object.freeze(
+    directed.sort((a, b) => forward * order(axis, b.start, a.start)),
+  );
 }
 
 export class Division<S extends symbol = symbol> {
@@ -144,7 +130,7 @@ export class Division<S extends symbol = symbol> {
   private constructor(
     readonly source: Region<S>,
     cutParts: ReadonlyArray<CutPart<S>>,
-    guides: ReadonlyArray<RimEdge<S>>,
+    guide?: RimEdge<S>,
   ) {
     const [first, second, ...others] = cutParts.map(({ region, newEdges }) =>
       Object.freeze({
@@ -155,7 +141,7 @@ export class Division<S extends symbol = symbol> {
     );
     if (!first || !second) throw RangeError("cut does not divide the plate");
     this.parts = Object.freeze([first, second, ...others] as const);
-    this.seams = alongGuides(pairedSeams(this.parts), guides);
+    this.seams = alongCut(pairedSeams(this.parts), guide);
     Object.freeze(this);
   }
 
@@ -165,8 +151,7 @@ export class Division<S extends symbol = symbol> {
   ) {
     const result = siteCells<S, T["id"]>(source, sites);
     const parts = result.cells.flatMap((cell) => cell.parts);
-    const division =
-      parts.length > 1 ? new Division(source, parts, []) : undefined;
+    const division = parts.length > 1 ? new Division(source, parts) : undefined;
     return Object.freeze({ ...result, division });
   }
 
@@ -177,7 +162,7 @@ export class Division<S extends symbol = symbol> {
   ) {
     const start = capturePoint(source.representation, from);
     const end = capturePoint(source.representation, to);
-    return new Division(source, cut(source, start, end), [{ start, end }]);
+    return new Division(source, cut(source, start, end), { start, end });
   }
 
   static strike<S extends symbol>(
@@ -219,9 +204,9 @@ export class Division<S extends symbol = symbol> {
     const seams: Array<Seam<S>> = points
       .slice(1)
       .map((end, i) => ({ start: points[i]!, end }));
-    const guides = [{ start: points[0]!.point, end: points.at(-1)!.point }];
+    const guide = { start: points[0]!.point, end: points.at(-1)!.point };
     const parts = partitionSeams(source, seams);
-    return parts && new Division(source, parts, guides);
+    return parts && new Division(source, parts, guide);
   }
 
   // A failed wall can still have a path around its tip. Only walls
@@ -251,7 +236,7 @@ export class Division<S extends symbol = symbol> {
       })),
     );
     if (!parts) throw RangeError("expected connected sheet");
-    const division = new Division(mesh.source, parts, []);
+    const division = new Division(mesh.source, parts);
     // Follow an actual directed wall back to its left-hand material.
     // Even a piece with a hole need not contain its own centre of mass.
     const key = (a: Point<S>, b: Point<S>) => pointKey(a) + "|" + pointKey(b);

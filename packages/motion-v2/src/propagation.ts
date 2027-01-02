@@ -1,4 +1,4 @@
-import { connectedRegions } from "./bonds.js";
+import { connectedRegions, type RegionId } from "./bonds.js";
 import {
   inUnit,
   type Components,
@@ -28,6 +28,14 @@ export interface OpeningPulse<S extends symbol> {
   readonly duration: Quantity<"s">;
   /** Initial relative velocity field. Its amplitude is set by the supplied energy. */
   readonly profile: (centre: Point<S>) => Components<number>;
+}
+
+export interface SheetSeparation<S extends symbol> {
+  readonly division: Division<S>;
+  /** Linear impulse (N s) and couple about each part centre (N m s). */
+  readonly motion: ReadonlyArray<
+    Readonly<{ id: RegionId; x: number; y: number; angular: number }>
+  >;
 }
 
 function positive<U extends string>(unit: U, quantity: Quantity<NoInfer<U>>) {
@@ -307,11 +315,10 @@ export function propagateFracture<S extends symbol>(
     0,
   );
   const split = Division.separated(mesh, failed);
-  const separation =
+  const separation: SheetSeparation<S> | undefined =
     split &&
     Object.freeze({
       division: split.division,
-      // Linear impulse (N s) and angular impulse about the part centre (N m s).
       motion: Object.freeze(
         split.members.map(({ id, cells }) =>
           Object.freeze({

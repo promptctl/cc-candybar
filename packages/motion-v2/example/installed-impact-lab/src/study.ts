@@ -20,6 +20,7 @@ import {
   type Lifetime,
   type Outcome,
   type Region,
+  type SheetSeparation,
 } from "@promptctl/candymotion";
 import {
   assembly,
@@ -34,7 +35,6 @@ import {
   type BodyId,
   type ImpactResponse,
 } from "@promptctl/candymotion/rapier";
-import type { strike } from "./sheet.js";
 import { mark, pane, stock, type XY } from "./geometry.js";
 
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
@@ -486,9 +486,7 @@ export function impactLab(
       ),
     );
   }
-  function detach(
-    result: NonNullable<ReturnType<typeof strike>["separation"]>,
-  ) {
+  function detach(result: SheetSeparation<typeof stock>) {
     const { division, motion } = result;
     const split = onCarrier(root, division);
     const angle = frame().get(root)!.angle;
