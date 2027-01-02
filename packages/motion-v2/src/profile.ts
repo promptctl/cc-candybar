@@ -16,7 +16,7 @@ import {
   pointAlong,
   turn,
 } from "./planar.js";
-import { refine } from "./mesh.js";
+import { proxyTriangles } from "./mesh.js";
 import { partition } from "./triangles.js";
 
 // [LAW:one-source-of-truth] Project within the measured native subshape,
@@ -233,7 +233,7 @@ export interface Scale<S extends symbol> {
 }
 
 interface Resolution {
-  readonly maxEdge?: number;
+  readonly maxEdge?: number | undefined;
 }
 
 export function collision<S extends symbol>(
@@ -287,29 +287,22 @@ function profile<S extends symbol>(
     local,
     region.contours.map((loop) => loop.map(native)),
   );
-  function* faces() {
-    for (const corners of triangles)
-      yield { corners, walls: [undefined, undefined, undefined] as const };
-  }
   const parts =
     boxes ??
-    Array.from(
-      maxEdge === undefined ? faces() : refine(faces(), maxEdge),
-      ({ corners: [a, b, c] }) => {
-        const p = native(a),
-          q = native(b),
-          r = native(c);
-        checkTurn(p, q, r);
-        return {
-          shape: new rapier.Triangle(p, q, r),
-          position: { x: 0, y: 0 },
-          rim: {
-            kind: "triangle" as const,
-            vertices: [vertex(a, p), vertex(b, q), vertex(c, r)],
-          },
-        };
-      },
-    );
+    Array.from(proxyTriangles(triangles, maxEdge), ([a, b, c]) => {
+      const p = native(a),
+        q = native(b),
+        r = native(c);
+      checkTurn(p, q, r);
+      return {
+        shape: new rapier.Triangle(p, q, r),
+        position: { x: 0, y: 0 },
+        rim: {
+          kind: "triangle" as const,
+          vertices: [vertex(a, p), vertex(b, q), vertex(c, r)],
+        },
+      };
+    });
   const shape = new rapier.Compound(
     parts.map((p) => p.shape),
     parts.map((p) => p.position),
@@ -351,7 +344,7 @@ function massive<S extends symbol>(
   const { placement, shape, angle, rim } = profile(
     rapier,
     region,
-    { ...material, metresPerUnit: scale, origin },
+    { metresPerUnit: scale, origin, maxEdge: material.maxEdge },
     cut,
   );
   const centre = placement.metres(sourceCentre);

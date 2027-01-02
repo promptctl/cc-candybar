@@ -33,7 +33,7 @@ function longest([a, b, c]: Triangle<symbol>["corners"], maximum: Ratio) {
 // [LAW:one-source-of-truth] An edge splits iff its own length exceeds
 // the bound. Its neighbours reach the same midpoint in either direction,
 // even when they first split a different edge.
-export function* refine<S extends symbol>(
+function* refine<S extends symbol>(
   triangles: Iterable<Triangle<S>>,
   maxEdge: number,
 ): Generator<Triangle<S>> {
@@ -65,17 +65,29 @@ export function* refine<S extends symbol>(
   }
 }
 
-function* surfaces<S extends symbol>(region: Region<S>) {
-  const edges = Array.from(rimEdges(region));
+function* surfaces<S extends symbol>(
+  triangles: Iterable<Triangle<S>["corners"]>,
+  edges: ReadonlyArray<RimEdge<S>> = [],
+) {
   function wall(a: Point<S>, b: Point<S>) {
     return edges.find(
       ({ start, end }) => onWall(start, end, a) && onWall(start, end, b),
     );
   }
-  for (const corners of partition(region).triangles) {
+  for (const corners of triangles) {
     const [a, b, c] = corners;
     yield { corners, walls: [wall(a, b), wall(b, c), wall(c, a)] as const };
   }
+}
+
+export function* proxyTriangles<S extends symbol>(
+  triangles: Iterable<Triangle<S>["corners"]>,
+  maxEdge: number | undefined,
+) {
+  if (maxEdge === undefined) yield* triangles;
+  else
+    for (const { corners } of refine(surfaces(triangles), maxEdge))
+      yield corners;
 }
 
 /** Counterclockwise material faces. maxEdge is in source units. */
@@ -83,6 +95,9 @@ export function tessellate<S extends symbol>(
   region: Region<S>,
   maxEdge?: number,
 ): ReadonlyArray<Triangle<S>> {
-  const faces = surfaces(region);
+  const faces = surfaces(
+    partition(region).triangles,
+    Array.from(rimEdges(region)),
+  );
   return Array.from(maxEdge === undefined ? faces : refine(faces, maxEdge));
 }

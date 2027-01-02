@@ -23,7 +23,17 @@ for (const options of [{ maxEdge: 0.5 }, { maxEdge: 2 }, {}]) {
     try {
       w.timestep = 0.01;
       const plate = w.createRigidBody(R.RigidBodyDesc.dynamic());
-      const part = lamina(R, stock, { ...frame, kilogramsPerSquareMetre: 1 });
+      class Sheet {
+        readonly origin = zero;
+        readonly metresPerUnit = 1;
+        readonly kilogramsPerSquareMetre = 1;
+        get maxEdge() {
+          return options.maxEdge;
+        }
+      }
+      const part = lamina(R, stock, new Sheet());
+      if (part.shape.shapes.length !== count)
+        throw Error("lamina ignored the spacing");
       w.createCollider(part.collider, plate);
       const ball = w.createRigidBody(
         R.RigidBodyDesc.dynamic().setTranslation(2, -0.17).setLinvel(0, speed),
