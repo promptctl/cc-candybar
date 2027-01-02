@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "fbc4f4e8a228a6d80cbd91982dc84c602a5353a3",
-      "timestamp": "2027-01-02T02:54:06.073Z",
+      "sha": "dc7fda728f62aca593feb002ff67ae6fb2bafde2",
+      "timestamp": "2027-01-02T09:40:43.376Z",
       "commits": [
         {
-          "sha": "fbc4f4e8a228a6d80cbd91982dc84c602a5353a3",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T02:49:08Z",
-          "message": "chore(release): set `package.json` to 1.464.0\n\n## [1.464.0](https://github.com/promptctl/cc-candybar/compare/v1.463.0...v1.464.0) (2027-01-02)\n\n### Features\n\n* **motion:** publish Impact Lab workbench ([#1478](https://github.com/promptctl/cc-candybar/issues/1478)) ([8911a75](https://github.com/promptctl/cc-candybar/commit/8911a75dc4539a90f19451deab88e6321d9354db))\n"
+          "sha": "dc7fda728f62aca593feb002ff67ae6fb2bafde2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T02:36:09-07:00",
+          "message": "fix(motion): focus fracture plans on library capabilities (#1479)"
         }
       ]
     },
