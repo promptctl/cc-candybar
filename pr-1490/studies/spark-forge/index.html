@@ -1,4 +1,4 @@
-<!-- cc-candybar:page dc540c73c3edabe16157b2fb83c75c8359351f52 studies/spark-forge/index.html -->
+<!-- cc-candybar:page 55b18bb6faec8b5f08125c152bf8d875640c09ff studies/spark-forge/index.html -->
 <!doctype html>
 <html lang="en">
   <head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
@@ -50,7 +50,7 @@
       }
       header {
         top: 0;
-        background: linear-gradient(#03080dc9, transparent);
+        background: linear-gradient(#03080def, #03080d8a 65%, transparent);
       }
       footer {
         bottom: 0;
@@ -203,6 +203,74 @@
           padding: 2px;
         }
       }
+
+      .adjust {
+        display: flex;
+        gap: 24px;
+        pointer-events: auto;
+      }
+      .adjust label {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 600;
+        text-shadow: 0 1px 3px black;
+      }
+      .adjust output {
+        color: #ffbe65;
+        font-variant-numeric: tabular-nums;
+      }
+      input[type="range"] {
+        width: clamp(138px, 15vw, 233px);
+        height: 26px;
+        grid-column: 1/-1;
+        margin: 0;
+        cursor: pointer;
+        accent-color: #ffb350;
+      }
+      @media (max-width: 960px) {
+        .adjust {
+          gap: 12px;
+        }
+        input[type="range"] {
+          width: 128px;
+        }
+      }
+      @media (max-width: 700px) and (min-height: 481px) {
+        .adjust {
+          position: absolute;
+          top: 60px;
+          left: 0;
+          width: 100%;
+          padding: 0 5% 10px;
+          gap: 6%;
+          background: linear-gradient(#03080d85, #03080d85 65%, transparent);
+        }
+        .adjust label {
+          width: 47%;
+        }
+        input[type="range"] {
+          width: 100%;
+        }
+      }
+      @media (max-height: 480px) {
+        .adjust label {
+          font-size: 11px;
+        }
+        header {
+          padding: 6px;
+        }
+        input[type="range"] {
+          width: clamp(90px, 18vw, 150px);
+        }
+        h1 {
+          display: none;
+        }
+        header a:first-child svg {
+          width: 22px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -220,6 +288,23 @@
         ><i></i>
         <h1>Spark Forge</h1>
       </section>
+      <div class="adjust">
+        <label
+          >Lifetime <output id="lifeValue" for="life"></output>
+          <input type="range" id="life" aria-label="Lifetime" />
+        </label>
+        <label
+          >Spread <output id="widthValue" for="cone"></output>
+          <input
+            type="range"
+            id="cone"
+            aria-label="Spread"
+            min="6"
+            max="108"
+            step="2"
+          />
+        </label>
+      </div>
       <section>
         <button id="pause" aria-label="Pause" title="Pause">
           <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
@@ -252,7 +337,7 @@
         <button id="right" aria-label="Wind right">Right →</button>
       </nav>
     </footer>
-    <script type="module" src="./app/forge-display.js?v=dc540c73c3ed"></script>
+    <script type="module" src="./app/forge-display.js?v=55b18bb6faec"></script>
   <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   // Root-relative URLs fixed at deploy time: a page at any depth, at any served URL, links the same.

@@ -2,6 +2,91 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1490",
+      "ref": "refs/pull/1490/merge",
+      "sha": "55b18bb6faec8b5f08125c152bf8d875640c09ff",
+      "timestamp": "2027-01-02T14:30:05.101Z",
+      "commits": [
+        {
+          "sha": "55b18bb6faec8b5f08125c152bf8d875640c09ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T14:24:56Z",
+          "message": "Merge 20817fbe27ce348dfc9742209547ff0cbdf5a542 into 30fde09b895532f343b4ca5c9033247753f540ef\n"
+        },
+        {
+          "sha": "20817fbe27ce348dfc9742209547ff0cbdf5a542",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:24:35-07:00",
+          "message": "refactor(motion-v2): repaint cooling spark paths in world coordinates after resize\n"
+        },
+        {
+          "sha": "236bc95cf42c2dd4a0da821489881e8b4356ad61",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:23:39-07:00",
+          "message": "refactor(motion-v2): keep spark lifetimes with their jet and flare budgets\n"
+        },
+        {
+          "sha": "3476ae00214b3bf0e26a84d277bc663c1888798e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:23:01-07:00",
+          "message": "feat(motion-v2): vary spark lifetime and spread and watch embers land\n"
+        },
+        {
+          "sha": "0d979060b3019c6e050a1d7bbcbc74d360fd5af4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:18:38-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n\n# Conflicts:\n#\tpackages/motion-v2/example/installed-impact-lab/headless.test.mjs\n#\tsite/studies.mjs\n"
+        },
+        {
+          "sha": "4461c44fa1546bc2be91b6992b952eac9507e687",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:01-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n"
+        },
+        {
+          "sha": "1e995ca030b1fdd310f5ff16ca4faf309098c197",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:59:07-07:00",
+          "message": "fix(motion-v2): handle collapsed stages and distinguish throw strength and fan reversal\n"
+        },
+        {
+          "sha": "6c3cedb0e6e79bafe28f569c25e78bbf76d80dff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:57:39-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n"
+        },
+        {
+          "sha": "3766b511c0f1efbc67690c7d883592062753d92e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:56:23-07:00",
+          "message": "refactor(motion-v2): cool and retire light trails from accepted flight time and grain identities\n"
+        },
+        {
+          "sha": "1b134048cede8572a3524f51917075b90c8d70ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:55:43-07:00",
+          "message": "refactor(motion-v2): derive each nozzle budget from its emission pattern\n"
+        },
+        {
+          "sha": "829fb5576a57e56a271993275b9048b2f9f024f5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:54:53-07:00",
+          "message": "feat(motion-v2): steer a live spark shower and reverse its wind in Spark Forge\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1491",
       "ref": "refs/pull/1491/merge",
       "sha": "baf406c78c13242cb7a88b5414bd5f9fdf71710e",
@@ -105,70 +190,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T07:05:30-07:00",
           "message": "feat(motion-v2): release selected members from an admitted partition\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1490",
-      "ref": "refs/pull/1490/merge",
-      "sha": "dc540c73c3edabe16157b2fb83c75c8359351f52",
-      "timestamp": "2027-01-02T14:23:31.731Z",
-      "commits": [
-        {
-          "sha": "dc540c73c3edabe16157b2fb83c75c8359351f52",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T14:18:50Z",
-          "message": "Merge 0d979060b3019c6e050a1d7bbcbc74d360fd5af4 into 30fde09b895532f343b4ca5c9033247753f540ef\n"
-        },
-        {
-          "sha": "0d979060b3019c6e050a1d7bbcbc74d360fd5af4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:18:38-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n\n# Conflicts:\n#\tpackages/motion-v2/example/installed-impact-lab/headless.test.mjs\n#\tsite/studies.mjs\n"
-        },
-        {
-          "sha": "4461c44fa1546bc2be91b6992b952eac9507e687",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:01-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n"
-        },
-        {
-          "sha": "1e995ca030b1fdd310f5ff16ca4faf309098c197",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:59:07-07:00",
-          "message": "fix(motion-v2): handle collapsed stages and distinguish throw strength and fan reversal\n"
-        },
-        {
-          "sha": "6c3cedb0e6e79bafe28f569c25e78bbf76d80dff",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:57:39-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/spark-shower\n"
-        },
-        {
-          "sha": "3766b511c0f1efbc67690c7d883592062753d92e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:56:23-07:00",
-          "message": "refactor(motion-v2): cool and retire light trails from accepted flight time and grain identities\n"
-        },
-        {
-          "sha": "1b134048cede8572a3524f51917075b90c8d70ac",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:55:43-07:00",
-          "message": "refactor(motion-v2): derive each nozzle budget from its emission pattern\n"
-        },
-        {
-          "sha": "829fb5576a57e56a271993275b9048b2f9f024f5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:54:53-07:00",
-          "message": "feat(motion-v2): steer a live spark shower and reverse its wind in Spark Forge\n"
         }
       ]
     },
