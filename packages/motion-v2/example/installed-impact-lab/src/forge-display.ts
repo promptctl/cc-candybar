@@ -18,14 +18,12 @@ const fan = [
 ] as const;
 
 function layout() {
-  const w =
-    (canvas.width =
-    layer.width =
-      Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 1.6)));
-  const h =
-    (canvas.height =
-    layer.height =
-      Math.round(canvas.clientHeight * Math.min(devicePixelRatio, 1.6)));
+  const pixels = (size: number) =>
+    Math.max(1, Math.round(size * Math.min(devicePixelRatio, 1.6)));
+  const w = pixels(canvas.clientWidth),
+    h = pixels(canvas.clientHeight);
+  canvas.width = layer.width = w;
+  canvas.height = layer.height = h;
   haze.width = Math.ceil(w / 8);
   haze.height = Math.ceil(h / 8);
   const tall = h > w;

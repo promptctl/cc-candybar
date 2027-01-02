@@ -965,6 +965,8 @@ test("Spark Forge redirects the same airborne grains after the torch stops", (t)
     const first = jet.read(),
       id = first.member(0);
     assert.ok(id);
+    jet.blow(1);
+    for (let i = 0; i < 12; i++) jet.advance();
     jet.blow(direction);
     for (let i = 0; i < 15; i++) jet.advance();
     const flying = jet.read().velocity(id);
@@ -976,23 +978,25 @@ test("Spark Forge redirects the same airborne grains after the torch stops", (t)
   assert.ok(sample(1) > still + 1);
 });
 
-test("Spark Forge varies throw, keeps old sparks during a sweep and bounds the shower", (t) => {
-  const jet = forge(new PackedGrains());
-  t.after(() => jet.dispose());
-  const height = (reach) => {
+test("Spark Forge reach changes the speed of the same launch", (t) => {
+  const speed = (reach) => {
+    const jet = forge();
+    t.after(() => jet.dispose());
     jet.fire({ angle: Math.PI / 2, reach });
     jet.advance();
-    let peak = 0;
     const shot = jet.read();
-    shot.visit((id) => {
-      peak = Math.max(peak, shot.velocity(id).yPerSecond);
-    });
-    return peak;
+    return shot.velocity(shot.member(0)).yPerSecond;
   };
-  const short = height(0.1);
+  assert.ok(speed(1) > speed(0.1) * 1.5);
+});
+
+test("Spark Forge keeps old sparks during a sweep and bounds the shower", (t) => {
+  const jet = forge(new PackedGrains());
+  t.after(() => jet.dispose());
+  jet.fire({ angle: Math.PI / 2, reach: 0.1 });
+  jet.advance();
   const survivor = jet.read().member(0);
   assert.ok(survivor);
-  assert.ok(height(1) > short * 1.5);
   jet.fire({ angle: Math.PI, reach: 1 }, true);
   jet.advance();
   assert.ok(jet.read().get(survivor));
