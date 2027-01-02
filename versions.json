@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1491",
+      "ref": "refs/pull/1491/merge",
+      "sha": "16adb676d69544ff57d17ef8d2efe187140ed880",
+      "timestamp": "2027-01-02T14:11:37.983Z",
+      "commits": [
+        {
+          "sha": "16adb676d69544ff57d17ef8d2efe187140ed880",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:06:04-07:00",
+          "message": "Merge e8fb759c0d41e96e919bddfe57ece74dd655ae2c into 89e7aca774574cd87e24deb456746d19012733f7\n"
+        },
+        {
+          "sha": "e8fb759c0d41e96e919bddfe57ece74dd655ae2c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "92674cc6a9907746dd7e37777f087a32584de2bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:33-07:00",
+          "message": "refactor(motion-v2): index accepted departures by their original tickets\n"
+        },
+        {
+          "sha": "a9b1e62dc546aa980346cec820ab45bc08341d46",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:03:40-07:00",
+          "message": "refactor(motion-v2): share moment arithmetic between loads and departure receipts\n"
+        },
+        {
+          "sha": "698fdcd0da0bdc9213c350b4fec0b7900f666603",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:01:40-07:00",
+          "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
       "sha": "0a45a57d6accf1eeb360a782386eba2d1a7a15ca",
