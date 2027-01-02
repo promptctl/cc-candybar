@@ -2336,6 +2336,34 @@ Use `captureSurfacePoint` to retain an anchor from a borrowed reading and
 and the exact local position. Rebuilding a point from just its displayed
 x and y can lose an intersection or move it to the opposite side of a seam.
 
+Use `inheritSurface` once per cut to carry a point measurement forward.
+In this example the new wall gets a separate finish. The untouched front
+continues to read the printed pattern, including after another cut.
+
+```ts
+import { Region, cut, mapCut, inheritSurface, type Face, type Point } from "@promptctl/candymotion"
+
+const sheet = Symbol()
+const at = (x: number, y: number): Point<typeof sheet> => ({ frame: sheet, x, y })
+const face: Face<typeof sheet> = { representation: sheet, domain: "face", id: Symbol() }
+const strip = new Region(sheet, [[at(0, 0), at(4, 0), at(4, 2), at(0, 2)]])
+const split = mapCut(face, sheet, cut(strip, at(2, 0), at(2, 2)))
+const ink = inheritSurface(split, mark => mark.local.x < 2 ? 70 : 220, 35)
+const { front, walls } = split.pieces[0]!
+const local = at(2, 1)
+if (ink({ face: front, local }) !== 220 || ink({ face: walls[0]!.face, local }) !== 35)
+  throw Error("lost face at the seam")
+```
+
+For a view, pass that sampler to `rasterFace(camera, tile, placedFace, ink)`.
+The tile has a view frame, an integer origin and dimensions in backing pixels.
+Each covered pixel centre reads a byte. Outside the viewport, through holes,
+and where the sampler returns `undefined`, the tile carries zero. Upload the
+result with `new RasterUpload(tileInk)`. Keep a constructed point intact
+when calling `sampleInkPatch(patch, mark.local)` to preserve exact coverage.
+[Moving patches](example/moving-patches.ts) draws a rotated, recut map in
+two views and uses the same correspondence for a gauge without any view.
+
 In `example/cut-ink.ts` the right half moves ten units. Its sample at
 (13.5, 2) inherits (3.5, 2). The face on the new wall at (12, 0.5)
 reports `"new surface"`. Its front at the same point inherits (2, 0.5).

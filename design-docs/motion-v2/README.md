@@ -10,7 +10,7 @@ Start with [geometry and correspondence](CORE.DESIGN.md#38-geometry-and-correspo
 
 ## Application design under review
 
-[Shattering and reassembling material](SHATTER.md) proposes reusable library capabilities for moving surfaces, fragment release, rotating capture and event-driven effects. A playable Shatter composition and a headless sorting rail exercise the same operations.
+[Shattering and reassembling material](SHATTER.md) develops reusable library capabilities for moving surfaces, fragment release, rotating capture and event-driven effects. A playable Shatter composition and a headless sorting rail exercise the same operations. The approved contract uses the former name Break Room. The current [fracture capabilities](MVP-FRACTURE.md) ship under `candybar-fracture-yaxk`. Follow the individual prerequisites in Lit for S02, S03, S06, S07 and S10.
 
 [Impact Lab](IMPACT-LAB.md) is a parallel capability tranche for drop-in fracture, emitters and particle interactions. Its [Lit epic](IMPACT-LAB.md#one-serial-track-beside-the-mvp) orders one ticket at a time and ends with a single public testbed.
 

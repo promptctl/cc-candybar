@@ -9,10 +9,10 @@ type Triple<T> = readonly [T, T, T];
 // corner order, independent of the orientation of the result.
 export function interpolateUV(
   [a, b, c]: Triple<TextureCoordinate>,
-  [u, v, w]: Triple<number>,
+  interpolate: (a: number, b: number, c: number) => number,
 ): TextureCoordinate {
   return Object.freeze({
-    u: u * a.u + v * b.u + w * c.u,
-    v: u * a.v + v * b.v + w * c.v,
+    u: interpolate(a.u, b.u, c.u),
+    v: interpolate(a.v, b.v, c.v),
   });
 }

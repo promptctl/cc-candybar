@@ -2,6 +2,7 @@ import { interpolateUV, type TextureCoordinate } from "./texture.js";
 import { fraction } from "./binary.js";
 import {
   barycentric,
+  capture,
   coordinates,
   linearCombination,
   order,
@@ -369,9 +370,15 @@ export function fitCells(
 }
 
 /** Interpolate the artwork coordinates of a particular triangle, including its edges. */
-export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
+export function sampleInkPatch(
+  patch: FontPatch,
+  ...at: [point: Pick<InkVertex, "x" | "y">] | [x: number, y: number]
+) {
   const [a, b, c] = patch.vertices;
-  const point = { x: finite(x), y: finite(y) };
+  const point =
+    at.length === 1
+      ? capture(undefined, at[0])
+      : { x: finite(at[0]), y: finite(at[1]) };
   const weights = barycentric(a, b, c, point);
   if (!weights) return undefined;
   return Object.freeze({

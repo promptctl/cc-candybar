@@ -1,4 +1,5 @@
 import {
+  inheritSurface,
   accepted,
   captureSurfacePoint,
   directionalSource,
@@ -16,7 +17,6 @@ import {
 } from "@promptctl/candymotion";
 import type { BodyId } from "@promptctl/candymotion/rapier";
 import { clear as clearBand } from "./filter-bands.js";
-import { lettering } from "./ink.js";
 import { illuminateInk } from "./lit-mark.js";
 import { closeTo } from "./light-probe.js";
 import { front, mark, plate, sheet } from "./plate.js";
@@ -50,7 +50,7 @@ function trial(reverse: boolean) {
   );
   const printed = captureSurfacePoint(mark(3.5, 2));
   const material = mapCut(front, sheet, pattern.parts);
-  const drawing = lettering(material, () => 1.5, 1);
+  const drawing = inheritSurface(material, () => 1.5, 1);
   const survivor = material.survivors(printed);
   check(survivor.kind === "unique", "ambiguous print");
   const piece = material.pieceFor(survivor.value.face)!;

@@ -56,6 +56,21 @@ export interface Partition<S extends symbol, R extends symbol> {
   readonly survivors: Operation<SurfacePoint<S>, Matches<SurfacePoint<R>>>;
 }
 
+/** Transfer a point sample to the surviving faces of a partition.
+ * An uncovered point has no sample. A newly exposed wall has its own finish. */
+// [LAW:one-way-deps] Only the author selects the value on a new surface.
+export function inheritSurface<S extends symbol, R extends symbol, Value>(
+  mapping: Pick<Partition<S, R>, "sourceAt">,
+  sample: Operation<SurfacePoint<S>, Value>,
+  edge: Value,
+): Operation<SurfacePoint<R>, Value | undefined> {
+  return (point) => {
+    const source = mapping.sourceAt(point);
+    if (source === undefined) return undefined;
+    return source === "new surface" ? edge : sample(source);
+  };
+}
+
 export interface FacePatch<S extends symbol, R extends symbol> {
   readonly covers: Operation<Point<R>, boolean>;
   /** Location of the result face's local origin on its source. */

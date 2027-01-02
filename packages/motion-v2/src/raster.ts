@@ -1,5 +1,9 @@
 import type { PickedAction } from "./actions.js";
-import type { Point } from "./description.js";
+import { observeRejectedPromise } from "./operation.js";
+import { capturePlacement } from "./placed-face.js";
+import type { Perspective, PlacedFace } from "./perspective.js";
+import type { SurfacePoint } from "./geometry.js";
+import type { Operation, Point } from "./description.js";
 import {
   captureRule,
   completedSurface,
@@ -101,6 +105,46 @@ function size(width: number, height: number) {
     height < 0
   )
     throw RangeError("invalid raster size");
+}
+
+/** Draw one placed face in a backing-pixel tile. Missing samples leave zero ink. */
+export function rasterFace<V extends symbol, R extends symbol>(
+  view: Pick<Perspective<V>, "ray">,
+  { frame, x, y, width, height }: InkBounds & Point<NoInfer<V>>,
+  face: PlacedFace<R>,
+  sample: Operation<SurfacePoint<NoInfer<R>>, number | undefined>,
+): RasterInk {
+  size(width, height);
+  // Pixel centres must remain half-integers in this view.
+  if (
+    ![x, y].every(Number.isSafeInteger) ||
+    x < -(2 ** 52) ||
+    y < -(2 ** 52) ||
+    x + width > 2 ** 52 ||
+    y + height > 2 ** 52
+  )
+    throw RangeError("invalid tile origin");
+  const placed = [capturePlacement<R>(face)];
+  const pixels = new Uint8Array(width * height);
+  // [LAW:one-source-of-truth] Use the sightline's exact surface point
+  // for both local coverage and ink. A view owns no material state.
+  for (let i = 0; i < pixels.length; i++) {
+    const ray = view.ray({
+      frame,
+      x: x + (i % width) + 0.5,
+      y: y + Math.floor(i / width) + 0.5,
+    });
+    const hit = ray?.frontmost(placed);
+    if (hit?.kind !== "unique") continue;
+    const value = sample(hit.value);
+    if (value === undefined) continue;
+    if (!Number.isInteger(value) || value < 0 || value > 255) {
+      observeRejectedPromise(value);
+      throw RangeError("expected a synchronous byte sample");
+    }
+    pixels[i] = value;
+  }
+  return { x, y, width, height, pixels };
 }
 
 const blit: unique symbol = Symbol.for("@promptctl/candymotion/blit");
