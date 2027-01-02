@@ -1,6 +1,6 @@
 // [LAW:verifiable-goals] Only captured artwork with a new scene identity earns
 // a presentation. Host submissions and animation callbacks never earn one.
-const limits = Object.freeze({
+export const limits = Object.freeze({
   freshHz: 60,
   p95Gap: 16.67,
   p99Gap: 16.67,
@@ -145,7 +145,7 @@ function unique(rows, key, need) {
   return index;
 }
 
-function submissions(events, need) {
+export function submissions(events, need) {
   let layout, prepared, previous;
   const submitted = new Map();
   const fitting = [],
@@ -461,7 +461,7 @@ function traceInputs(rows, windows, submitted, observed, need, check, clockError
   return { active, accepts, eligible, visible, physical, external, lifetimeMs };
 }
 
-function latency(traces, inputs, name, rate, cadence, check, need) {
+export function latency(traces, inputs, name, rate, cadence, check, need) {
   const admitted = [],
     accepted = [],
     visible = [],
@@ -565,23 +565,28 @@ function rates(window, switches, need) {
 
 // [LAW:verifiable-goals] Coverage starts at the declared boundary. Looking
 // only between consecutive observations hides a missing beginning or end.
-function measure(w, name, context) {
-  const { observed, opportunities, memory, config, period, need, check } =
-    context;
-  const duration = w.end - w.ms;
-  const slots = opportunities.filter((e) => inside(e, w));
-  const times = observed.fresh.filter((e) => inside(e, w)).map((e) => e.ms);
+export function frameTiming(times, w, cadenceMs) {
   const gaps = times.slice(1).map((t, i) => t - (times[i] ?? t));
   const gap = distribution(gaps);
-  const jitter = distribution(gaps.map((g) => Math.abs(g - config.cadenceMs)));
+  const jitter = distribution(gaps.map((g) => Math.abs(g - cadenceMs)));
   const longest = times.length
     ? Math.max(
         (times[0] ?? w.ms) - w.ms,
         w.end - (times.at(-1) ?? w.end),
         gap?.max ?? 0,
       )
-    : duration;
+    : w.end - w.ms;
   const minimum = rollingMinimum(times, w.ms, w.end);
+  return { gap, jitter, longest, minimum };
+}
+
+function measure(w, name, context) {
+  const { observed, opportunities, memory, config, period, need, check } =
+    context;
+  const duration = w.end - w.ms;
+  const slots = opportunities.filter((e) => inside(e, w));
+  const times = observed.fresh.filter((e) => inside(e, w)).map((e) => e.ms);
+  const { gap, jitter, longest, minimum } = frameTiming(times, w, config.cadenceMs);
   const missed = slots.filter((e) => !observed.supplied.has(e.slot)).length;
   const uncaptured = slots.filter((e) => !observed.captured.has(e.slot)).length;
   if (period) {
