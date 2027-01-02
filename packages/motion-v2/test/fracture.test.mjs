@@ -1219,6 +1219,39 @@ test("straight run queries may reuse the station's output", () => {
     });
     take(w.dispose());
   }
+  for (const count of [32, 33, 34])
+    for (const mode of ["local", "first", "second"]) {
+      const w = createTimedWorld(Symbol(), q("simulation ms", 125));
+      const pair =
+        mode !== "local" &&
+        take(
+          discFlights(
+            w,
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { scope: Symbol(), law, mass: q("kg", 1) },
+            { radius: q("m", 0.125), restitution: 1 },
+          ),
+        );
+      const flight = pair
+        ? pair[mode === "first" ? "first" : "second"]
+        : take(
+            w.edit((d) =>
+              acceleratedFlight(d, Symbol(), law, undefined, q("kg", 1)),
+            ),
+          );
+      if (!pair)
+        take(discs(w, flight, { radius: q("m", 0.125), restitution: 1 }));
+      const source = take(emitter(w, flight, { lifetime: "manual", limit: 2 }));
+      take(source.emit(point(0), 1, velocity()));
+      take(w.time.advance(1));
+      take(source.along(count <= 33 ? withoutHint : reused, count));
+      const before = queries;
+      take(w.time.advance(1));
+      assert.equal(queries - before, count === 34 ? 1 : 0);
+      const frame = take(w.read(flight[0]));
+      close(present(frame.get(present(frame.member(1)))).x, 10 / count);
+      take(w.dispose());
+    }
   for (const mode of ["free", "local", "first", "second"]) {
     const w = createTimedWorld(Symbol(), q("simulation ms", 125));
     const pair =

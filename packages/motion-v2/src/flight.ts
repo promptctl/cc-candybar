@@ -689,7 +689,7 @@ function reserveBurst(
     if (blocker) {
       // The path owns the end of this particular straight run. A repeated
       // segment cannot certify the intervening stations.
-      const last = count - ordinal > 32 ? location.last() : undefined;
+      const last = count - 1 - ordinal > 32 ? location.last() : undefined;
       if (last !== undefined && last - ordinal > 32) {
         let left = ordinal,
           right = last;
