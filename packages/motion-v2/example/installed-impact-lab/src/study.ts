@@ -1,0 +1,423 @@
+import {
+  ballistic,
+  cohesion,
+  createTimedWorld,
+  directionalSource,
+  discs,
+  emitter,
+  interactingFlight,
+  linearDrag,
+  locate,
+  parallelFan,
+  plateFrame,
+  polyline,
+  velocityField,
+  wind,
+  type Advance,
+  type GrainId,
+  type GrainRows,
+  type GrainStream,
+  type Outcome,
+  type Region,
+} from "@promptctl/candymotion";
+import {
+  assembly,
+  breakOnImpact,
+  loadRapier,
+  sprayOnBreak,
+  type BodyId,
+  type ConnectionId,
+  type ImpactResponse,
+} from "@promptctl/candymotion/rapier";
+import { mark, pane, stock, type XY } from "./geometry.js";
+
+type Fork = Awaited<ReturnType<typeof loadRapier>>;
+type Piece = { readonly key: symbol; readonly region: Region<typeof stock> };
+type Response = ImpactResponse<symbol, typeof stock>;
+export type Fan = Readonly<{
+  at: XY;
+  direction: readonly [number, number];
+  enabled: boolean;
+}>;
+export type Settings = Readonly<{
+  rating: number;
+  direction: readonly [number, number];
+  restitution: number;
+  pull: number;
+  push: number;
+  damping: number;
+  fans: readonly [Fan, Fan];
+}>;
+
+export function take<T>(outcome: Outcome<T>): T {
+  if (!outcome.accepted) throw Error(outcome.cause);
+  return outcome.result;
+}
+
+const zero = { unit: "m/s²", value: 0 } as const;
+const law = ballistic({
+  frame: "world",
+  x: zero,
+  y: { unit: "m/s²", value: -9.81 },
+});
+const fixed = Symbol("fixed bracket");
+const striker = Symbol("striker");
+const mount = Symbol("pane mount");
+const catchKey = Symbol("catch");
+const fanIds = [Symbol("fan A"), Symbol("fan B")];
+const initial: Settings = {
+  rating: 1,
+  direction: [0, 1],
+  restitution: 0.65,
+  pull: 2,
+  push: 4,
+  damping: 0.4,
+  fans: [
+    { at: { x: 1, y: 1 }, direction: [1, 0], enabled: false },
+    { at: { x: 7, y: 1 }, direction: [-1, 0], enabled: false },
+  ],
+};
+
+function fanOptions(fans: Settings["fans"]) {
+  return {
+    sources: fans.flatMap((fan, i) =>
+      fan.enabled
+        ? [
+            {
+              id: fanIds[i]!,
+              field: velocityField(
+                parallelFan(
+                  directionalSource(
+                    { frame: "world", ...fan.at },
+                    fan.direction,
+                  ),
+                  0,
+                  { unit: "m", value: 8 },
+                  { unit: "m/s", value: 4 },
+                ),
+              ),
+            },
+          ]
+        : [],
+    ),
+    response: linearDrag({ unit: "kg/s", value: 1 }),
+    time: "steady" as const,
+  };
+}
+
+// [LAW:one-way-deps] The alternate provider changes visitation order only.
+export function reversedRows(rows: GrainRows): GrainRows {
+  return {
+    copy: () => reversedRows(rows.copy()),
+    get: (id, into) => rows.get(id, into),
+    put: (id, x, y) => rows.put(id, x, y),
+    remove: (id) => rows.remove(id),
+    visit(read) {
+      const seen: Array<readonly [number, number, number]> = [];
+      rows.visit((id, x, y) => seen.push([id, x, y]));
+      for (const [id, x, y] of seen.reverse()) read(id, x, y);
+    },
+  };
+}
+
+/** One installed simulation. Views issue commands and read accepted frames;
+ * the world owns the clock, identities and physical state. */
+export function impactLab(
+  fork: Fork,
+  options: { region?: Region<typeof stock>; rows?: GrainRows } = {},
+) {
+  const world = createTimedWorld(Symbol("Impact Lab"), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const region = options.region ?? pane();
+  const donor = Symbol("pane");
+  const [assemblyState, loads] = take(
+    world.edit((d) =>
+      assembly(d, fork, {
+        gravity: { x: 0, y: 0 },
+        bodies: [
+          {
+            id: donor,
+            x: 3.4,
+            y: 2.1,
+            shape: { kind: "plate", region, metresPerUnit: 1 },
+            motion: { kind: "dynamic", density: 1 },
+          },
+          {
+            id: fixed,
+            x: 0,
+            y: 0,
+            sensor: true,
+            shape: { kind: "box", halfWidth: 0.01, halfHeight: 0.01 },
+            motion: { kind: "fixed" },
+          },
+        ],
+      }),
+    ),
+  );
+  const frame = () => take(world.read(assemblyState));
+  const root = frame().member(donor)!;
+  const bracket = frame().member(fixed)!;
+  let settings = initial;
+  const pieces = new Map<BodyId, Piece>([[root, { key: donor, region }]]);
+  const responses = new Map<BodyId, Response>();
+  const sprayed = new Set<BodyId>();
+  let caught: ConnectionId | undefined;
+  let stream: GrainStream | undefined;
+  let last: Pick<Advance, "transfers" | "occurrences"> = {
+    transfers: [],
+    occurrences: [],
+  };
+
+  // [LAW:one-source-of-truth] All particle capabilities share one flight.
+  const ports = take(
+    world.edit((d) =>
+      interactingFlight(
+        d,
+        Symbol("grains"),
+        law,
+        { mass: { unit: "kg", value: 1 } },
+        options.rows,
+      ),
+    ),
+  );
+  const sparks = take(
+    emitter(world, ports, {
+      lifetime: { unit: "simulation ms", value: 2400 },
+      limit: 180,
+    }),
+  );
+  let air = take(wind(world, ports, fanOptions(settings.fans)));
+  const contactOptions = () => ({
+    radius: { unit: "m" as const, value: 0.055 },
+    restitution: settings.restitution,
+  });
+  const springOptions = () => ({
+    spacing: { unit: "m" as const, value: 0.2 },
+    reach: { unit: "m" as const, value: 0.65 },
+    pull: { unit: "N/m" as const, value: settings.pull },
+    push: { unit: "N/m" as const, value: settings.push },
+    damping: { unit: "N s/m" as const, value: settings.damping },
+  });
+  let contact = take(discs(world, ports, contactOptions()));
+  let spring = take(cohesion(world, ports, springOptions()));
+
+  function attach(
+    id: BodyId,
+    material: Region<typeof stock>,
+    at: XY,
+    kind: "pin" | "fasten",
+    key: symbol,
+  ) {
+    const where = locate(material, mark(at.x, at.y));
+    if (where !== "material" && where !== "boundary")
+      throw Error("Choose material or its boundary.");
+    const pose = frame().get(id);
+    if (!pose) throw Error("This piece has left the workbench.");
+    const local = plateFrame(material, 1).on(id, mark(at.x, at.y));
+    const position = plateFrame(material, 1).world(mark(at.x, at.y), pose);
+    const a = { frame: { local: bracket }, x: position.x, y: position.y };
+    take(
+      world.set(
+        assemblyState,
+        kind === "pin"
+          ? { kind, key, contacts: false, a, b: local }
+          : { kind, key, contacts: false, a, b: local, angle: pose.angle },
+      ),
+    );
+    return frame().connection(key)!.id;
+  }
+  const preferred = mark(0.375, 1.625);
+  const mountMark =
+    locate(region, preferred) === "material"
+      ? preferred
+      : region.contours[0]![0]!;
+  const mountId = attach(root, region, mountMark, "pin", mount);
+
+  function arm(id: BodyId) {
+    const piece = pieces.get(id);
+    if (!piece || !frame().get(id)) throw Error("Select a live piece first.");
+    const previous = responses.get(id);
+    if (previous) take(world.edit((d) => previous.withdraw(d)));
+    const response = take(
+      breakOnImpact(
+        world,
+        assemblyState,
+        loads,
+        id,
+        piece.region,
+        { unit: "N s", value: settings.rating },
+        { kind: "through", direction: settings.direction },
+      ),
+    );
+    responses.set(id, response);
+    if (!sprayed.has(id)) {
+      take(sprayOnBreak(world, sparks.grains, assemblyState, id, 8));
+      sprayed.add(id);
+    }
+  }
+
+  // [LAW:one-source-of-truth] Only a published successor proves a piece was
+  // admitted by this split; a reused description cannot stand in for it.
+  function sync() {
+    const accepted = frame();
+    for (const [id, response] of responses) {
+      if (accepted.get(id)) continue;
+      const plan = take(world.evaluate(response.plan));
+      if (plan)
+        for (const part of plan.split.division.parts) {
+          const key = plan.split.key(part.id);
+          const child = accepted.successor(plan.split, key);
+          if (child) pieces.set(child, { key, region: part.region });
+        }
+      pieces.delete(id);
+      responses.delete(id);
+      sprayed.delete(id);
+    }
+    if (caught && !accepted.connection(catchKey)) caught = undefined;
+  }
+  function record(report: Advance) {
+    last = { transfers: report.transfers, occurrences: report.occurrences };
+    sync();
+    return report;
+  }
+  function configure(next: Settings) {
+    const old = settings;
+    settings = next;
+    if (old.fans !== next.fans) take(air.set(fanOptions(settings.fans)));
+    if (old.restitution !== next.restitution) {
+      take(contact.stop());
+      contact = take(discs(world, ports, contactOptions()));
+    }
+    if (
+      old.pull !== next.pull ||
+      old.push !== next.push ||
+      old.damping !== next.damping
+    ) {
+      take(spring.stop());
+      spring = take(cohesion(world, ports, springOptions()));
+    }
+    if (
+      old.rating !== next.rating ||
+      old.direction[0] !== next.direction[0] ||
+      old.direction[1] !== next.direction[1]
+    )
+      for (const id of [...responses.keys()]) if (frame().get(id)) arm(id);
+  }
+  function throwStriker(id: BodyId, at: XY, speed: number) {
+    const piece = pieces.get(id);
+    const pose = frame().get(id);
+    if (!piece || !pose) throw Error("Select a live piece first.");
+    const where = locate(piece.region, mark(at.x, at.y));
+    if (where !== "material" && where !== "boundary")
+      throw Error("Strike a point on the material.");
+    const target = plateFrame(piece.region, 1).world(mark(at.x, at.y), pose);
+    arm(id);
+    const previous = frame().member(striker);
+    if (previous)
+      take(world.set(assemblyState, { kind: "remove", id: previous }));
+    take(
+      world.set(assemblyState, {
+        kind: "add",
+        body: {
+          id: striker,
+          x: target.x,
+          y: target.y + 0.55,
+          shape: { kind: "box", halfWidth: 0.1, halfHeight: 0.1 },
+          motion: { kind: "dynamic", density: 25, vy: -speed },
+        },
+      }),
+    );
+  }
+  function catchPiece(id: BodyId, at: XY, kind: "pin" | "fasten") {
+    const piece = pieces.get(id);
+    if (!piece || !frame().get(id)) throw Error("Select a live piece first.");
+    const where = locate(piece.region, mark(at.x, at.y));
+    if (where !== "material" && where !== "boundary")
+      throw Error("Choose material or its boundary.");
+    if (caught) take(world.set(assemblyState, { kind: "release", id: caught }));
+    caught = attach(id, piece.region, at, kind, catchKey);
+  }
+  function release() {
+    if (caught) {
+      take(world.set(assemblyState, { kind: "release", id: caught }));
+      caught = undefined;
+    }
+    const link = frame().connection(mount);
+    if (link) take(world.set(assemblyState, { kind: "release", id: link.id }));
+  }
+  function source(at: XY, rate: number) {
+    if (stream) {
+      take(stream.stop());
+      stream = undefined;
+    }
+    if (rate > 0)
+      stream = take(
+        sparks.stream({ frame: "world", ...at }, { unit: "1/s", value: rate }),
+      );
+  }
+  function burst(at: XY, count = 12) {
+    if (!count) return;
+    // [LAW:one-source-of-truth] Disc births need distinct sites. A short
+    // nozzle gives each requested grain room to enter the same flight.
+    const half = count * 0.06;
+    const path = polyline("world", [
+      { id: Symbol(), at: { frame: "world", x: at.x - half, y: at.y } },
+      { id: Symbol(), at: { frame: "world", x: at.x + half, y: at.y } },
+    ]);
+    take(sparks.along(path, count));
+  }
+  function snapshot() {
+    const accepted = frame();
+    const grains = take(world.read(ports[0]));
+    const bodies = [...pieces].flatMap(([id, piece]) => {
+      const pose = accepted.get(id);
+      return pose ? [{ id, ...piece, pose }] : [];
+    });
+    const grainsShown: Array<{
+      id: GrainId;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }> = [];
+    grains.visit((id, x, y) => {
+      const v = grains.velocity(id)!;
+      grainsShown.push({ id, x, y, vx: v.xPerSecond, vy: v.yPerSecond });
+    });
+    const hammer = accepted.member(striker);
+    return {
+      tick: world.time.tick.value,
+      revision: world.revision,
+      backlog: world.time.backlog,
+      bodies,
+      grains: grainsShown,
+      hammer: hammer && accepted.get(hammer),
+      settings,
+      ...last,
+      wind: (id: GrainId) => grains.wind?.(id),
+      mount: accepted.connection(mount),
+      catch: accepted.connection(catchKey),
+    };
+  }
+  return {
+    world,
+    assemblyState,
+    ports,
+    root,
+    mountId,
+    snapshot,
+    configure,
+    throwStriker,
+    catchPiece,
+    release,
+    source,
+    burst,
+    advance: (count: number) => record(world.time.advance(count)),
+    elapse: (ms: number, limit = 8) =>
+      record(world.time.elapse({ unit: "host ms", value: ms }, limit)),
+    rate: (rate: number) => take(world.time.setRate(rate)),
+    dispose: () => take(world.dispose()),
+  };
+}

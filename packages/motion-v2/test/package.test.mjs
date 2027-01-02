@@ -963,6 +963,11 @@ try {
       files: ["foundry.test.mjs", "browser.test.mjs", "playground.test.mjs"],
       evidenceFiles: ["foundry-verification.json"],
     },
+    {
+      folder: "installed-impact-lab",
+      files: ["headless.test.mjs"],
+      evidenceFiles: ["impact-comparisons.json"],
+    },
   ];
   for (const { folder, files, evidenceFiles } of installed) {
     const study = join(cwd, "example", folder);

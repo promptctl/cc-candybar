@@ -33,6 +33,7 @@
     "surfaces:build": "npm run build && tsc --project example/installed-surfaces/tsconfig.json",
     "surfaces": "npm run surfaces:build && node --test example/installed-surfaces/foundry.test.mjs example/installed-surfaces/browser.test.mjs example/installed-surfaces/playground.test.mjs",
     "surfaces:live": "npm run surfaces:build && mkdir -p example/installed-surfaces/view/app && cp example/installed-surfaces/view/study.css example/installed-surfaces/view/app/ && esbuild example/installed-surfaces/src/playground.ts --bundle --format=esm --outfile=example/installed-surfaces/view/app/playground.js --servedir=example/installed-surfaces/view --serve=127.0.0.1:4177",
+    "impact-lab": "npm run build && tsc --project example/installed-impact-lab/tsconfig.json && node --test example/installed-impact-lab/headless.test.mjs",
     "study:bundle": "esbuild example/installed-study/src/live-display.ts example/installed-study/src/display.ts --bundle --format=esm"
   },
   "devDependencies": {

@@ -1,0 +1,731 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import test, { after } from "node:test";
+import {
+  accepted,
+  ballistic,
+  centroid,
+  createTimedWorld,
+  discs,
+  dividePlate,
+  emitter,
+  interactingFlight,
+  PackedGrains,
+  plateFrame,
+  worldPoint,
+} from "@promptctl/candymotion";
+import {
+  assembly,
+  captureLoad,
+  loadRapier,
+  onCarrier,
+  separating,
+} from "@promptctl/candymotion/rapier";
+import { impactLab, reversedRows, take } from "./build/study.js";
+import { drawing, mark, pane } from "./build/geometry.js";
+
+const fork = await loadRapier();
+const evidence = {};
+const near = (actual, expected, tolerance = 1e-6) =>
+  assert.ok(
+    Math.abs(actual - expected) < tolerance,
+    `expected ${expected}, got ${actual}`,
+  );
+const xy = ({ x, y }) => [x, y];
+const pose = ({ x, y, angle, vx, vy, spin }) => [x, y, angle, vx, vy, spin];
+const number = (value) => Math.round(value * 1e8) / 1e8;
+const numeric = (values) => values.map(number);
+
+test("an independent emitter and a free interacting population need no donor", () => {
+  const world = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  try {
+    const sparks = take(emitter(world));
+    take(sparks.emit({ frame: "world", x: 1, y: 2 }, 3));
+    assert.ok(world.time.advance(1).accepted);
+    const flight = take(world.read(sparks.grains.state));
+    for (let n = 0; n < 3; n++) assert.ok(flight.member(n));
+    const zero = { unit: "m/s²", value: 0 };
+    const law = ballistic({ frame: "world", x: zero, y: zero });
+    const grains = take(
+      world.edit((d) =>
+        interactingFlight(d, Symbol(), law, { mass: { unit: "kg", value: 1 } }),
+      ),
+    );
+    take(
+      discs(world, grains, {
+        radius: { unit: "m", value: 0.1 },
+        restitution: 1,
+      }),
+    );
+    assert.ok(world.time.advance(1).accepted);
+  } finally {
+    take(world.dispose());
+  }
+});
+
+function picture(lab) {
+  const s = lab.snapshot();
+  return {
+    tick: s.tick,
+    bodies: s.bodies.map((b) => numeric(pose(b.pose))),
+    grains: s.grains
+      .map((g) => numeric([g.x, g.y, g.vx, g.vy]))
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+  };
+}
+function advance(lab, count) {
+  for (let i = 0; i < count; i++) {
+    const report = lab.advance(1);
+    assert.ok(
+      report.accepted,
+      `refused at ${lab.snapshot().tick}: ${report.cause}`,
+    );
+  }
+}
+function receipts(report) {
+  return report.transfers
+    .map(({ source, amount }) => {
+      const vector = amount?.impulse ?? amount;
+      return [
+        source,
+        typeof vector?.x === "number" ? number(vector.x) : null,
+        typeof vector?.y === "number" ? number(vector.y) : null,
+        vector?.count ?? null,
+      ];
+    })
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+
+test("an installed scene composes a real strike, independent burst and seam birth", () => {
+  const lab = impactLab(fork);
+  try {
+    lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
+    const timeline = [];
+    for (let i = 0; i < 9; i++) {
+      const r = lab.advance(1);
+      assert.ok(r.accepted);
+      const s = lab.snapshot();
+      if (s.tick === 6) {
+        const hit = take(lab.world.read(lab.assemblyState)).impacts.find(
+          (i) => i.on === lab.root,
+        );
+        const contact = r.transfers.find((t) => t.source === "contact").amount;
+        assert.ok(hit && hit.normal.value > 1);
+        near(
+          hit.normal.value,
+          contact.patches.reduce(
+            (sum, patch) =>
+              sum + patch.points.reduce((n, p) => n + Math.max(0, p.normal), 0),
+            0,
+          ),
+        );
+        assert.ok(contact.impulse.x > 0 && contact.impulse.y > 0);
+        evidence.contact = {
+          normal: hit.normal.value,
+          signed: xy(contact.impulse),
+          at: xy(hit.at),
+        };
+      }
+      timeline.push({
+        tick: s.tick,
+        pieces: s.bodies.length,
+        grains: s.grains.length,
+        sources: [...new Set(r.transfers.map((t) => t.source))],
+      });
+    }
+    assert.ok(timeline.some((s) => s.sources.includes("contact")));
+    assert.equal(timeline[5].pieces, 1);
+    assert.equal(timeline[6].pieces, 2);
+    assert.equal(timeline[6].grains, 0);
+    assert.equal(timeline[7].grains, 8);
+    assert.ok(timeline[7].sources.includes("Fracture spray"));
+    const born = lab.snapshot().grains[0];
+    advance(lab, 1);
+    const flying = lab.snapshot().grains.find((g) => g.id === born.id);
+    assert.ok(flying && Math.hypot(flying.x - born.x, flying.y - born.y) > 0);
+    lab.burst({ x: 6, y: 3 }, 3);
+    advance(lab, 1);
+    assert.equal(lab.snapshot().grains.length, 11);
+    evidence.causal = timeline;
+  } finally {
+    lab.dispose();
+  }
+});
+
+test("a free off centre replacement conserves mass and both momenta", () => {
+  const world = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const region = pane(true),
+    name = Symbol("moving plate");
+  const [state, port] = take(
+    world.edit((d) =>
+      assembly(d, fork, {
+        gravity: { x: 0, y: 0 },
+        bodies: [
+          {
+            id: name,
+            x: 2,
+            y: 1,
+            shape: { kind: "plate", region, metresPerUnit: 1 },
+            motion: {
+              kind: "dynamic",
+              density: 1,
+              vx: 1.25,
+              vy: -0.3,
+              spin: 2,
+            },
+          },
+        ],
+      }),
+    ),
+  );
+  const momentum = (poses) =>
+    poses.reduce(
+      (sum, p) => {
+        assert.ok(p.mass);
+        const { mass: m, inertia, centre } = p.mass;
+        const at = worldPoint(p, centre);
+        return [
+          sum[0] + m,
+          sum[1] + m * p.vx,
+          sum[2] + m * p.vy,
+          sum[3] + inertia * p.spin + at.x * m * p.vy - at.y * m * p.vx,
+        ];
+      },
+      [0, 0, 0, 0],
+    );
+  try {
+    const read = () => take(world.read(state));
+    const id = read().member(name);
+    const before = momentum([read().get(id)]);
+    const split = onCarrier(id, dividePlate(region, mark(2, 0), mark(2, 2)));
+    const action = separating(split);
+    take(world.edit((d) => d.submit(port, "divide", action, captureLoad)));
+    assert.ok(world.time.advance(1).accepted);
+    const after = read();
+    assert.ok(after.applied(action));
+    const children = split.division.parts.map((part) =>
+      after.get(after.successor(split, split.key(part.id))),
+    );
+    const result = momentum(children);
+    result.forEach((value, i) => near(value, before[i], 0.0002));
+    evidence.momentum = { before, after: result };
+  } finally {
+    take(world.dispose());
+  }
+});
+
+test("independent streams stop and expire on simulation time", () => {
+  const lab = impactLab(fork);
+  try {
+    lab.source({ x: 6, y: 2 }, 10);
+    advance(lab, 35);
+    const running = lab.snapshot().grains.length;
+    assert.ok(running >= 2);
+    lab.source({ x: 5, y: 2 }, 0);
+    advance(lab, 30);
+    assert.ok(lab.snapshot().grains.length <= running);
+    assert.ok(lab.elapse(2500, 260).accepted);
+    assert.equal(lab.snapshot().grains.length, 0);
+  } finally {
+    lab.dispose();
+  }
+});
+
+test("a slit into a hole can be corrected while the refused time is owed", () => {
+  const lab = impactLab(fork, { region: pane(true) });
+  try {
+    lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
+    const refused = lab.elapse(83, 20);
+    assert.equal(refused.accepted, false);
+    assert.equal(lab.snapshot().bodies.length, 1);
+    assert.ok(lab.snapshot().backlog > 0);
+    const before = lab.snapshot().tick;
+    lab.configure({ ...lab.snapshot().settings, direction: [1, -0.55] });
+    const retry = lab.elapse(0, 20);
+    assert.ok(retry.accepted, retry.cause);
+    assert.ok(lab.snapshot().tick > before);
+    assert.equal(lab.snapshot().bodies.length, 2);
+    assert.equal(lab.snapshot().grains.length, 8);
+    evidence.slit = { refusedAt: before, recoveredAt: lab.snapshot().tick };
+  } finally {
+    lab.dispose();
+  }
+  const gentle = impactLab(fork, { region: pane(true) });
+  try {
+    gentle.throwStriker(gentle.root, { x: 2.8, y: 2 }, 0.2);
+    advance(gentle, 20);
+    assert.equal(gentle.snapshot().bodies.length, 1);
+    assert.equal(gentle.snapshot().grains.length, 0);
+  } finally {
+    gentle.dispose();
+  }
+});
+
+function caught(kind) {
+  const lab = impactLab(fork);
+  try {
+    lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
+    advance(lab, 8);
+    const s = lab.snapshot();
+    const piece = s.bodies.find(
+      (b) => b.id !== s.mount?.a.frame.local && b.id !== s.mount?.b.frame.local,
+    );
+    assert.ok(piece);
+    const point = centroid(piece.region);
+    const position = () => {
+      const current = lab.snapshot().bodies.find((b) => b.id === piece.id);
+      return plateFrame(piece.region, 1).world(point, current.pose);
+    };
+    const before = position();
+    if (kind) {
+      const originalPose = pose(piece.pose);
+      lab.catchPiece(piece.id, point, kind);
+      assert.deepEqual(
+        pose(lab.snapshot().bodies.find((b) => b.id === piece.id).pose),
+        originalPose,
+      );
+    }
+    advance(lab, 20);
+    return {
+      before: xy(before),
+      after: xy(position()),
+      angle: lab.snapshot().bodies.find((b) => b.id === piece.id).pose.angle,
+    };
+  } finally {
+    lab.dispose();
+  }
+}
+test("a live catch holds the material mark, and a fastening also holds its angle", () => {
+  const free = caught(),
+    pin = caught("pin"),
+    fasten = caught("fasten");
+  assert.ok(
+    Math.hypot(free.after[0] - free.before[0], free.after[1] - free.before[1]) >
+      0.01,
+  );
+  for (const result of [pin, fasten]) {
+    near(result.after[0], result.before[0], 0.002);
+    near(result.after[1], result.before[1], 0.002);
+  }
+  assert.ok(Math.abs(pin.angle - fasten.angle) > 0.0001);
+  evidence.catches = { free, pin, fasten };
+});
+
+function connected({
+  alternate = false,
+  views = 0,
+  veto = false,
+  shape = "plain",
+} = {}) {
+  const region =
+    shape === "punched"
+      ? pane(true)
+      : shape === "slope"
+        ? drawing([
+            { x: 0, y: 0 },
+            { x: 4, y: 0 },
+            { x: 3.5, y: 2 },
+            { x: 0, y: 2 },
+          ])
+        : pane();
+  const lab = impactLab(fork, {
+    region,
+    ...(alternate && { rows: reversedRows(new PackedGrains()) }),
+  });
+  const subscriptions = [];
+  let paints = 0;
+  const attach = () =>
+    take(
+      lab.world.watch(
+        [
+          accepted(lab.assemblyState, (f) => f, Object.is),
+          accepted(lab.ports[0], (f) => f, Object.is),
+        ],
+        (body, grains) => [body, grains],
+        () => {
+          paints++;
+        },
+      ),
+    );
+  const samples = [],
+    sources = [];
+  try {
+    for (let i = 0; i < views; i++) subscriptions.push(attach());
+    lab.throwStriker(lab.root, { x: 2.8, y: 2 }, 10);
+    for (let tick = 1; tick <= 30; tick++) {
+      if (views > 1 && tick === 4) subscriptions.pop().unsubscribe();
+      if (views > 1 && tick === 12) subscriptions.push(attach());
+      if (tick === 3) lab.burst({ x: 5, y: 1.5 }, 4);
+      const change = () => {
+        const s = lab.snapshot().settings;
+        lab.configure({
+          ...s,
+          fans: [
+            { at: { x: 1, y: 1 }, direction: [1, 0], enabled: true },
+            { at: { x: 7, y: 1 }, direction: [-1, 0], enabled: true },
+          ],
+        });
+      };
+      if (tick === 7 && veto) {
+        const guard = take(
+          lab.world.connect(
+            [{ role: "pane", accepts: (f) => !!f.get(lab.root) }],
+            { pane: lab.assemblyState },
+          ),
+        );
+        const denied = lab.elapse(10, 2);
+        assert.equal(denied.accepted, false);
+        assert.equal(lab.snapshot().tick, 6);
+        assert.equal(lab.snapshot().bodies.length, 1);
+        change();
+        take(lab.world.withdraw(guard));
+        const retried = lab.elapse(0, 2);
+        assert.ok(retried.accepted, retried.cause);
+        sources.push(receipts(retried));
+      } else {
+        if (tick === 7) change();
+        const r = lab.elapse(10, 2);
+        assert.ok(r.accepted, r.cause);
+        sources.push(receipts(r));
+      }
+      samples.push(picture(lab));
+    }
+    return { samples, sources, paints };
+  } finally {
+    lab.dispose();
+  }
+}
+test("views, row order, shape, refusal and rate do not change accepted history", () => {
+  for (const shape of ["plain", "punched", "slope"]) {
+    const reference = connected({ shape });
+    assert.ok(reference.samples.at(-1).grains.length > 4);
+    for (const options of [
+      { alternate: true },
+      { views: 1 },
+      { views: 2, alternate: true },
+      { views: 2, veto: true },
+    ]) {
+      const run = connected({ shape, ...options });
+      assert.deepEqual(
+        run.samples,
+        reference.samples,
+        JSON.stringify({ shape, options }),
+      );
+      assert.deepEqual(
+        run.sources,
+        reference.sources,
+        JSON.stringify({ shape, options }),
+      );
+      if (options.views) assert.ok(run.paints > 0);
+    }
+  }
+  evidence.comparisons =
+    "3 shapes × 5 controls; accepted poses, grains and transfer sources";
+});
+
+test("changing playback rate preserves simulation time and future motion", () => {
+  const run = (slowFirst) => {
+    const lab = impactLab(fork);
+    try {
+      lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
+      lab.rate(slowFirst ? 0.045 : 1);
+      const first = lab.elapse(slowFirst ? 2000 : 90, 20);
+      assert.ok(first.accepted);
+      assert.equal(lab.snapshot().tick, 9);
+      const atSwitch = picture(lab);
+      lab.burst({ x: 6, y: 3 }, 3);
+      lab.rate(1);
+      assert.ok(lab.elapse(210, 30).accepted);
+      assert.equal(lab.snapshot().tick, 30);
+      return [atSwitch, picture(lab)];
+    } finally {
+      lab.dispose();
+    }
+  };
+  assert.deepEqual(run(true), run(false));
+});
+
+test("opposing wind acts on moving grains and differs from absent wind", () => {
+  const results = [];
+  for (const mode of ["absent", "opposed", "right"]) {
+    const lab = impactLab(fork);
+    try {
+      const s = lab.snapshot().settings;
+      lab.configure({
+        ...s,
+        fans: [
+          { at: { x: 1, y: 1 }, direction: [1, 0], enabled: mode !== "absent" },
+          {
+            at: { x: 7, y: 1 },
+            direction: [-1, 0],
+            enabled: mode === "opposed",
+          },
+        ],
+      });
+      take(
+        lab.world.set(lab.ports[0], {
+          kind: "emit",
+          grains: [
+            {
+              number: 99,
+              at: { frame: "world", x: 4, y: 1 },
+              velocity: { frame: "world", xPerSecond: 2, yPerSecond: 0 },
+            },
+          ],
+        }),
+      );
+      advance(lab, 1);
+      const scene = lab.snapshot();
+      const grain = scene.grains[0];
+      const load = scene.wind(grain.id);
+      results.push({ mode, force: load?.force.x.value, vx: grain.vx });
+    } finally {
+      lab.dispose();
+    }
+  }
+  assert.equal(results[0].force, undefined);
+  near(results[0].vx, 2);
+  near(results[1].force, -2);
+  near(results[1].vx, 1.98);
+  near(results[2].force, 2);
+  near(results[2].vx, 2.02);
+  evidence.wind = results;
+});
+
+test("the installed contact and cohesion policies exchange signed impulses", () => {
+  const results = [];
+  for (const mode of ["inelastic", "elastic", "pull", "push"]) {
+    const lab = impactLab(fork);
+    try {
+      const s = lab.snapshot().settings;
+      const bouncing = mode === "inelastic" || mode === "elastic";
+      lab.configure({
+        ...s,
+        restitution: mode === "elastic" ? 1 : 0,
+        pull: mode === "pull" ? 8 : 0,
+        push: mode === "push" ? 8 : 0,
+        damping: 0,
+      });
+      const distance = bouncing ? 0.12 : mode === "pull" ? 0.35 : 0.15;
+      const speed = bouncing ? 1 : 0;
+      take(
+        lab.world.set(lab.ports[0], {
+          kind: "emit",
+          grains: [
+            {
+              number: 900,
+              at: { frame: "world", x: 5, y: 1 },
+              velocity: { frame: "world", xPerSecond: speed, yPerSecond: 0 },
+            },
+            {
+              number: 901,
+              at: { frame: "world", x: 5 + distance, y: 1 },
+              velocity: { frame: "world", xPerSecond: -speed, yPerSecond: 0 },
+            },
+          ],
+        }),
+      );
+      const report = lab.advance(1);
+      assert.ok(report.accepted);
+      const receipt = report.transfers.find(
+        (t) => t.source === (bouncing ? "disc impact" : "grain interaction"),
+      );
+      assert.ok(receipt);
+      const grains = lab.snapshot().grains;
+      const velocities = grains.map((g) => g.vx);
+      const expected = {
+        inelastic: [0, 0],
+        elastic: [-1, 1],
+        pull: [0.012, -0.012],
+        push: [-0.004, 0.004],
+      }[mode];
+      velocities.forEach((v, i) => near(v, expected[i]));
+      near(velocities[0] + velocities[1], 0);
+      results.push({ mode, impulseOnSecond: receipt.amount.x, velocities });
+    } finally {
+      lab.dispose();
+    }
+  }
+  evidence.interactions = results;
+});
+
+test("sparse and dense provider work, quiet time and first wake", () => {
+  const zero = { unit: "m/s²", value: 0 };
+  const law = ballistic({ frame: "world", x: zero, y: zero });
+  const counts = [];
+  for (const [n, spacing] of [
+    [108, 5],
+    [216, 5],
+    [24, 5],
+    [24, 0.115],
+    [48, 5],
+    [48, 0.115],
+  ]) {
+    const cost = { reads: 0, visits: 0, writes: 0, copies: 0 };
+    const wrap = (rows) => ({
+      copy() {
+        cost.copies++;
+        return wrap(rows.copy());
+      },
+      get(id, into) {
+        cost.reads++;
+        return rows.get(id, into);
+      },
+      put(id, x, y) {
+        cost.writes++;
+        rows.put(id, x, y);
+      },
+      remove(id) {
+        cost.writes++;
+        rows.remove(id);
+      },
+      visit(read) {
+        rows.visit((...p) => {
+          cost.visits++;
+          read(...p);
+        });
+      },
+    });
+    const world = createTimedWorld(Symbol(), {
+      unit: "simulation ms",
+      value: 10,
+    });
+    const ports = take(
+      world.edit((d) =>
+        interactingFlight(
+          d,
+          Symbol(),
+          law,
+          { mass: { unit: "kg", value: 1 } },
+          wrap(new PackedGrains()),
+        ),
+      ),
+    );
+    take(
+      discs(world, ports, {
+        radius: { unit: "m", value: 0.055 },
+        restitution: 1,
+      }),
+    );
+    const reset = () => {
+      for (const key of Object.keys(cost)) cost[key] = 0;
+    };
+    try {
+      take(
+        world.set(ports[0], {
+          kind: "emit",
+          grains: Array.from({ length: n }, (_, i) => ({
+            number: i,
+            at: {
+              frame: "world",
+              x:
+                Math.max(3, 2 * spacing) * Math.floor((i % 12) / 2) +
+                spacing * (i % 2),
+              y: 3 * Math.floor(i / 12),
+            },
+            velocity: { frame: "world", xPerSecond: 0, yPerSecond: 0 },
+          })),
+        }),
+      );
+      assert.ok(world.time.advance(1).accepted);
+      reset();
+      assert.ok(world.time.advance(360000).accepted);
+      const later = { ...cost };
+      assert.deepEqual(later, { reads: 0, visits: 0, writes: 0, copies: 0 });
+      take(
+        world.set(ports[0], {
+          kind: "emit",
+          grains: [
+            {
+              number: n + 1,
+              at: { frame: "world", x: -0.12, y: 0 },
+              velocity: { frame: "world", xPerSecond: 1, yPerSecond: 0 },
+            },
+          ],
+        }),
+      );
+      reset();
+      assert.ok(world.time.advance(1).accepted);
+      const wake = { ...cost };
+      reset();
+      assert.ok(world.time.advance(1).accepted);
+      counts.push({ n, spacing, later, wake, active: { ...cost } });
+    } finally {
+      take(world.dispose());
+    }
+    const moving = createTimedWorld(Symbol(), {
+      unit: "simulation ms",
+      value: 10,
+    });
+    try {
+      const flight = take(
+        moving.edit((d) =>
+          interactingFlight(
+            d,
+            Symbol(),
+            law,
+            { mass: { unit: "kg", value: 1 } },
+            wrap(new PackedGrains()),
+          ),
+        ),
+      );
+      take(
+        discs(moving, flight, {
+          radius: { unit: "m", value: 0.055 },
+          restitution: 1,
+        }),
+      );
+      take(
+        moving.set(flight[0], {
+          kind: "emit",
+          grains: Array.from({ length: n }, (_, i) => ({
+            number: i,
+            at: {
+              frame: "world",
+              x:
+                Math.max(3, 2 * spacing) * Math.floor((i % 12) / 2) +
+                spacing * (i % 2),
+              y: 3 * Math.floor(i / 12),
+            },
+            velocity: {
+              frame: "world",
+              xPerSecond: i % 2 ? -1 : 1,
+              yPerSecond: 0,
+            },
+          })),
+        }),
+      );
+      reset();
+      const step = moving.time.advance(1);
+      assert.ok(step.accepted);
+      counts.at(-1).moving = {
+        ...cost,
+        impacts: step.transfers.filter((t) => t.source === "disc impact")
+          .length,
+      };
+    } finally {
+      take(moving.dispose());
+    }
+  }
+  assert.ok(counts[1].active.visits > counts[0].active.visits);
+  assert.equal(counts[2].moving.impacts, 0);
+  assert.equal(counts[3].moving.impacts, 12);
+  assert.equal(counts[4].moving.impacts, 0);
+  assert.equal(counts[5].moving.impacts, 24);
+  evidence.cost = counts;
+});
+
+after(() => {
+  const directory = new URL("./evidence/", import.meta.url);
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    new URL("impact-comparisons.json", directory),
+    JSON.stringify(evidence, null, 2) + "\n",
+  );
+});
