@@ -1,5 +1,6 @@
 import {
   area,
+  materialSpans,
   plateFrame,
   Region,
   tessellate,
@@ -17,11 +18,14 @@ const box = (x: number, y: number, w: number, h: number) => [
   at(x, y + h),
 ];
 // The opening leaves a 1/8-unit bridge. The separate fleck has a 1/16-unit side.
-export const stock = new Region(sheet, [
-  box(0, 0, 4, 3),
-  box(1, 0.125, 2, 2),
-  box(5, 1, 1 / 16, 1 / 16),
-]);
+export function stencil(width: number, flecks: number) {
+  return new Region(sheet, [
+    box(0, 0, 4, 3),
+    box(1, 0.125, width, 2),
+    ...Array.from({ length: flecks }, (_, i) => box(5 + i, 1, 1 / 16, 1 / 16)),
+  ]);
+}
+export const stock = stencil(2, 1);
 const packed = stock.contours.map(
   (loop) => new Float64Array(loop.flatMap(({ x, y }) => [x, y])),
 );
@@ -102,3 +106,19 @@ for (const region of [stock, restored]) {
     if (mark.x !== fixed.x || mark.y !== fixed.y) throw Error("pin moved");
   }
 }
+
+// A measuring tool has no renderer. Widening only the opening must
+// change its reading even with many unrelated pieces in the stock.
+for (const count of [1, 32, 64])
+  for (const width of [1, 2]) {
+    const region = stencil(width, count);
+    const spans = materialSpans(region, at(-1, 1.5), at(4.5, 1.5));
+    if (spans.length !== 2 || spans[1]!.start.x - spans[0]!.end.x !== width)
+      throw Error("opening measurement");
+    const mesh = tessellate(region, 1);
+    if (covers(mesh, at(2.5, 1.5)) !== (width === 1))
+      throw Error("changed opening");
+    for (let i = 0; i < count; i++)
+      if (!covers(mesh, at(5 + i + 1 / 32, 1 + 1 / 32)))
+        throw Error("missing fleck");
+  }

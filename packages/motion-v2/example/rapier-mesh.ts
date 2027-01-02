@@ -1,5 +1,5 @@
 import { collision, lamina, loadRapier } from "@promptctl/candymotion/rapier";
-import { stock } from "./mesh.js";
+import { stock, stencil } from "./mesh.js";
 import { at } from "./plate.js";
 
 const R = await loadRapier();
@@ -51,4 +51,21 @@ for (const options of [{ maxEdge: 0.5 }, { maxEdge: 2 }, {}]) {
       w.free();
     }
   }
+}
+
+const crowded = stencil(2, 64);
+for (const options of [{ maxEdge: 1 }, {}]) {
+  const { shape } = collision(R, crowded, {
+    origin: zero,
+    metresPerUnit: 1,
+    ...options,
+  });
+  const ball = new R.Ball(0.01);
+  if (shape.intersectsShape(zero, 0, ball, at(2, 1), 0))
+    throw Error("filled opening");
+  for (let i = 0; i < 64; i++)
+    if (
+      !shape.intersectsShape(zero, 0, ball, at(5 + i + 1 / 32, 1 + 1 / 32), 0)
+    )
+      throw Error("dropped native fleck");
 }
