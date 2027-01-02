@@ -96,7 +96,15 @@ async function start() {
   let pieceCount = 0,
     grainCount = 0,
     lastMeasure = "No plate contact recorded yet.",
-    lastExchange = "",
+    grainExchanges = new Map<
+      symbol,
+      {
+        source: "collision" | "neighbor";
+        other: symbol;
+        x: number;
+        y: number;
+      }
+    >(),
     strongestContact = 0,
     seamAccepted = false;
 
@@ -155,8 +163,28 @@ async function start() {
         transfer.source !== "grain interaction"
       )
         continue;
-      const impulse = transfer.amount as { x: number; y: number };
-      lastExchange = `${transfer.source === "disc impact" ? "Grain collision" : "Neighbor force"} · impulse (${impulse.x.toFixed(2)}, ${impulse.y.toFixed(2)}) N·s`;
+      const impulse = transfer.amount as {
+        from: symbol;
+        to: symbol;
+        x: number;
+        y: number;
+      };
+      const source =
+        transfer.source === "disc impact" ? "collision" : "neighbor";
+      // The credit receives the signed impulse and the debit receives its
+      // negative. Keep the observation with each actual recipient.
+      grainExchanges.set(impulse.to, {
+        source,
+        other: impulse.from,
+        x: impulse.x,
+        y: impulse.y,
+      });
+      grainExchanges.set(impulse.from, {
+        source,
+        other: impulse.to,
+        x: -impulse.x,
+        y: -impulse.y,
+      });
     }
     if (
       strikeWatch &&
@@ -314,8 +342,12 @@ async function start() {
       () => ++grainCount,
       grain,
     );
+    const liveGrains = new Set<symbol>(scene.grains.map((g) => g.id));
+    for (const id of grainExchanges.keys())
+      if (!liveGrains.has(id)) grainExchanges.delete(id);
     const sample = scene.grains.find((g) => g.id === grain),
       wind = sample && scene.wind(sample.id),
+      exchange = sample && grainExchanges.get(sample.id),
       body = scene.bodies.find((p) => p.id === selected?.id);
     text(
       "clock",
@@ -336,8 +368,15 @@ async function start() {
         .filter(Boolean)
         .join(" · "),
     );
-    text("exchange", lastExchange);
-    element("exchange").hidden = !lastExchange;
+    text(
+      "exchange",
+      !sample
+        ? ""
+        : !exchange
+          ? "No accepted grain exchange for this grain yet."
+          : `${exchange.source === "collision" ? "Collision" : "Neighbor force"} on ${grainNames.get(sample.id)} from ${grainNames.get(exchange.other) ?? "another grain"} · impulse (${exchange.x.toFixed(2)}, ${exchange.y.toFixed(2)}) N·s`,
+    );
+    element("exchange").hidden = !sample;
     text(
       "wind",
       !sample
@@ -352,6 +391,8 @@ async function start() {
     if (attached && !lost)
       paint(canvas, scene, {
         selected,
+        grain,
+        grainName: grain && grainNames.get(grain),
         join: first,
         nozzle,
         gesture: gesture?.points,
@@ -375,7 +416,7 @@ async function start() {
     pieceCount = grainCount = 0;
     selected = { id: lab.root, at: strikeMark(lab.snapshot().bodies[0]!) };
     lastMeasure = "No plate contact recorded yet.";
-    lastExchange = "";
+    grainExchanges.clear();
     strongestContact = 0;
     seamAccepted = false;
     last = performance.now();

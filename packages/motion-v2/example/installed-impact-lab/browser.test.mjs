@@ -109,6 +109,10 @@ test(
     check(el("measure").textContent.includes("served") && !el("wind").textContent.includes("emit a grain"), "wind sample");
     check(el("motion").textContent.includes("m/s") && el("motion").textContent.includes("Grain"), "selected motion");
     check(!el("exchange").hidden && el("exchange").textContent.includes("impulse"), "accepted grain exchange");
+    const secondGrain = el("grain").options[1].value;
+    change("grain", secondGrain, "change");
+    check(el("motion").textContent.includes(secondGrain) &&
+      el("exchange").textContent.includes("on " + secondGrain), "selected grain owns its exchange");
     el("view").click(); const tick = el("clock").textContent; step(3);
     check(el("clock").textContent !== tick && canvas.style.visibility === "hidden", "detached simulation");
     el("view").click(); check(canvas.style.visibility !== "hidden", "reattach");

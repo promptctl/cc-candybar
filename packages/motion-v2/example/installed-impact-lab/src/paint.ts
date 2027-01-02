@@ -111,6 +111,8 @@ export function onWorld(piece: Piece, at: XY): XY {
 
 export interface Ink {
   readonly selected?: PieceMark;
+  readonly grain?: symbol;
+  readonly grainName?: string;
   readonly join?: PieceMark;
   readonly nozzle: XY;
   readonly gesture?: readonly XY[];
@@ -271,6 +273,14 @@ export function paint(canvas: HTMLCanvasElement, scene: Scene, ink: Ink) {
       "#ffe6a2",
       1.2,
     );
+    if (grain.id === ink.grain) {
+      ctx.beginPath();
+      ctx.arc(grain.x, grain.y, Math.max(0.11, 7 / cam.scale), 0, Math.PI * 2);
+      ctx.strokeStyle = "#f5a7f5";
+      ctx.lineWidth = 2 / cam.scale;
+      ctx.stroke();
+      if (ink.grainName) label(grain, ink.grainName, "#f5a7f5");
+    }
   }
   if (scene.hammer) {
     const p = scene.hammer;
