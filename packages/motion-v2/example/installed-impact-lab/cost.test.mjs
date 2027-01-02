@@ -1,16 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { register } from "node:module";
 import test from "node:test";
 
-// The packed-consumer runner copies the measurement loader next to this file.
-// Local runs use the same loader from the package's engineering tests.
-const local = new URL("./spatial-loader.mjs", import.meta.url);
-register(
-  existsSync(local)
-    ? local
-    : new URL("../../test/spatial-loader.mjs", import.meta.url),
-);
+// The measurement loader is an engineering helper shipped with the examples.
+register(new URL("../../test/spatial-loader.mjs", import.meta.url));
 const {
   ballistic,
   captureGrainAcceleration,

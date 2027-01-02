@@ -283,9 +283,14 @@ async function start() {
   }
   function currentMark(): PieceMark {
     const piece = currentPiece();
-    return selected?.id === piece.id
-      ? selected
-      : { id: piece.id, at: middle(piece) };
+    const choice =
+      selected?.id === piece.id
+        ? selected
+        : { id: piece.id, at: middle(piece) };
+    const where = locate(piece.region, mark(choice.at.x, choice.at.y));
+    if (where !== "material" && where !== "boundary")
+      throw Error("Choose a solid material mark for a joint.");
+    return choice;
   }
   function selectPiece(choice: PieceMark) {
     selected = choice;
@@ -619,7 +624,7 @@ async function start() {
       );
       return;
     }
-    const choice = pick(lab.snapshot(), at, selected);
+    const choice = pick(lab.snapshot(), at, selected, tool === "inspect");
     if (!choice) throw Error("Tap inside a live piece.");
     useChoice(choice);
   }
@@ -656,14 +661,17 @@ async function start() {
     );
   }
   function draw(points: readonly XY[]) {
-    if (points.length < 3) throw Error("Draw at least three corners.");
-    const region = drawing(points),
+    const same = (a: XY, b: XY) => a.x === b.x && a.y === b.y;
+    const outline = points.filter((p, i) => !i || !same(p, points[i - 1]!));
+    if (outline.length > 1 && same(outline[0]!, outline.at(-1)!)) outline.pop();
+    if (outline.length < 3) throw Error("Draw at least three corners.");
+    const region = drawing(outline),
       position = centroid(region);
     reset(region, position);
     announce(
       "Pane drawn",
       "Region · assembly",
-      `${points.length} outline points`,
+      `${outline.length} outline points`,
       "Your outline is now pinned on the workbench.",
     );
   }
@@ -715,7 +723,9 @@ async function start() {
               Math.max(0.16, 8 / camera(canvas).scale),
             )
           : undefined;
-      const choice = g ? undefined : pick(displayed, at, selected);
+      const choice = g
+        ? undefined
+        : pick(displayed, at, selected, tool === "inspect");
       command(() => {
         const live = lab.snapshot();
         if (g) {
@@ -757,8 +767,21 @@ async function start() {
     gesture = undefined;
     command(() => {
       if (tool === "draw") {
-        if (Math.hypot(at.x - g.points[0]!.x, at.y - g.points[0]!.y) > 0.12)
+        const start = g.points[0]!,
+          last = g.points.at(-1)!;
+        if (
+          Math.hypot(at.x - last.x, at.y - last.y) > 0.12 &&
+          Math.hypot(at.x - start.x, at.y - start.y) > 0.12
+        )
           g.points.push(at);
+        if (
+          g.points.length > 1 &&
+          Math.hypot(
+            g.points.at(-1)!.x - start.x,
+            g.points.at(-1)!.y - start.y,
+          ) <= 0.12
+        )
+          g.points.pop();
         draw(g.points);
       } else if (tool === "punch" && g.piece) {
         const live = lab.snapshot().bodies.find((p) => p.id === g.piece!.id);
@@ -885,8 +908,13 @@ async function start() {
           .value.trim()
           .split(/\n/)
           .map((row) => {
-            const parts = row.split(",").map(Number);
-            if (parts.length !== 2 || parts.some((n) => !Number.isFinite(n)))
+            const fields = row.split(",").map((field) => field.trim());
+            const parts = fields.map(Number);
+            if (
+              fields.length !== 2 ||
+              fields.some((field) => !field) ||
+              parts.some((n) => !Number.isFinite(n))
+            )
               throw Error("Enter one x,y pair per line.");
             return { x: parts[0]!, y: parts[1]! };
           }),
@@ -951,6 +979,7 @@ async function start() {
     render();
   });
   canvas.onkeydown = (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (
       e.key === " " ||
       e.key === "ArrowRight" ||

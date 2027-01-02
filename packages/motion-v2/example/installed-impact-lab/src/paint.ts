@@ -54,6 +54,7 @@ export function pick(
   scene: Scene,
   at: XY,
   preferred?: PieceMark,
+  inspectVoid = false,
 ): PieceMark | undefined {
   const ordered = [...scene.bodies].reverse();
   if (preferred)
@@ -63,7 +64,11 @@ export function pick(
   for (const piece of ordered) {
     const point = localAt(piece, at),
       where = locate(piece.region, point);
-    if (where === "material" || where === "boundary")
+    if (
+      where === "material" ||
+      where === "boundary" ||
+      (inspectVoid && where === "void")
+    )
       return { id: piece.id, at: point };
   }
   return undefined;
@@ -315,7 +320,7 @@ export function paint(canvas: HTMLCanvasElement, scene: Scene, ink: Ink) {
   } else {
     const piece = scene.bodies.find((p) => p.id === ink.selected?.id);
     if (piece && ink.selected) {
-      const target = onWorld(piece, ink.selected.at),
+      const target = onWorld(piece, strikeMark(piece, ink.selected.at)),
         p = { x: target.x, y: target.y + 0.55 };
       line(p, { x: p.x, y: p.y + 0.35 }, "#c1d1d8", 4);
       dot(p, 0.1, "#f8aa68", "#ffe1b7");

@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -940,8 +939,8 @@ try {
     new URL(".", import.meta.resolve("esbuild/package.json")),
   );
   symlinkSync(bundler, join(cwd, "node_modules", "esbuild"), "junction");
-  mkdirSync(join(cwd, "test"));
-  cpSync("test/browser-result.mjs", join(cwd, "test/browser-result.mjs"));
+  // The shipped studies import these engineering helpers from the archive.
+  cpSync(join(pkg, "test"), join(cwd, "test"), { recursive: true });
   const env = { ...process.env };
   // Each installed study is a new runner with executable source and evidence.
   delete env.NODE_TEST_CONTEXT;
@@ -974,8 +973,6 @@ try {
   ];
   for (const { folder, files, evidenceFiles } of installed) {
     const study = join(cwd, "example", folder);
-    if (folder === "installed-impact-lab")
-      cpSync("test/spatial-loader.mjs", join(study, "spatial-loader.mjs"));
     const evidence = join(study, "evidence");
     for (const generated of [
       evidence,

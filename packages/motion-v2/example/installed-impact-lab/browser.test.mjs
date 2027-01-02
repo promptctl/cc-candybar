@@ -124,6 +124,24 @@ test(
       canvas.dispatchEvent(new PointerEvent(type, {pointerId:9, pointerType:"touch", button:0,
         clientX:r.left + r.width/2 + (x-4.25)*scale, clientY:r.top + r.height/2 + (2.2-y)*scale}));
     };
+    for (const closePath of [false, true]) {
+      document.querySelector('[data-tool="draw"]').click();
+      pointer("pointerdown", 1, 1);
+      pointer("pointermove", 5, 1); pointer("pointermove", 5, 3); pointer("pointermove", 1, 3);
+      if (closePath) pointer("pointermove", 1, 1);
+      pointer("pointerup", 1, closePath ? 1 : 3);
+      check(el("activity").textContent === "Pane drawn", "pointer outline closure: " + el("message").textContent);
+    }
+    const beforeInvalid = el("clock").textContent;
+    el("outline").value = [",1","5,1","5,3","1,3"].join(String.fromCharCode(10));
+    el("draw-submit").click();
+    check(el("activity").textContent === "Action needs a new input" && el("clock").textContent === beforeInvalid, "missing coordinate preserves scene");
+    el("punched").click(); document.querySelector('[data-tool="inspect"]').click();
+    pointer("pointerdown", 2.4, 2.1);
+    check(el("message").textContent.includes("first exit requires an interior start"), "probe in hole");
+    el("catch").click(); check(el("activity").textContent === "Action needs a new input", "joint requires material");
+    const shortcut = new KeyboardEvent("keydown", {key:"s", ctrlKey:true, bubbles:true, cancelable:true});
+    canvas.dispatchEvent(shortcut); check(!shortcut.defaultPrevented, "modified shortcut belongs to browser");
     el("solid").click(); document.querySelector('[data-tool="punch"]').click();
     pointer("pointerdown", 3.1, 1.7); pointer("pointermove", 3.7, 2.3); pointer("pointerup", 3.7, 2.3);
     check(el("activity").textContent === "Pane punched", "touch punch: " + el("message").textContent);
