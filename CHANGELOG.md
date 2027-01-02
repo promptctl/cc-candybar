@@ -1,3 +1,9 @@
+## [1.470.0](https://github.com/promptctl/cc-candybar/compare/v1.469.0...v1.470.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** propagate material fractures in a playable Impact Lab ([#1483](https://github.com/promptctl/cc-candybar/issues/1483)) ([30fde09](https://github.com/promptctl/cc-candybar/commit/30fde09b895532f343b4ca5c9033247753f540ef))
+
 ## [1.469.0](https://github.com/promptctl/cc-candybar/compare/v1.468.0...v1.469.0) (2027-01-02)
 
 ### Features
