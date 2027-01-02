@@ -1,3 +1,4 @@
+import { forge, steadyLimit, flareLimit } from "./build/forge.js";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import test, { after } from "node:test";
@@ -952,4 +953,64 @@ after(() => {
     new URL("impact-comparisons.json", directory),
     JSON.stringify(evidence, null, 2) + "\n",
   );
+});
+
+test("Spark Forge redirects the same airborne grains after the torch stops", (t) => {
+  const sample = (direction) => {
+    const jet = forge();
+    t.after(() => jet.dispose());
+    jet.fire({ angle: Math.PI / 2, reach: 0.85 }, true);
+    jet.advance();
+    jet.stop();
+    const first = jet.read(),
+      id = first.member(0);
+    assert.ok(id);
+    jet.blow(direction);
+    for (let i = 0; i < 15; i++) jet.advance();
+    const flying = jet.read().velocity(id);
+    assert.ok(flying);
+    return flying.xPerSecond;
+  };
+  const still = sample(0);
+  assert.ok(sample(-1) < still - 1);
+  assert.ok(sample(1) > still + 1);
+});
+
+test("Spark Forge varies throw, keeps old sparks during a sweep and bounds the shower", (t) => {
+  const jet = forge(new PackedGrains());
+  t.after(() => jet.dispose());
+  const height = (reach) => {
+    jet.fire({ angle: Math.PI / 2, reach });
+    jet.advance();
+    let peak = 0;
+    const shot = jet.read();
+    shot.visit((id) => {
+      peak = Math.max(peak, shot.velocity(id).yPerSecond);
+    });
+    return peak;
+  };
+  const short = height(0.1);
+  const survivor = jet.read().member(0);
+  assert.ok(survivor);
+  assert.ok(height(1) > short * 1.5);
+  jet.fire({ angle: Math.PI, reach: 1 }, true);
+  jet.advance();
+  assert.ok(jet.read().get(survivor));
+  const count = () => {
+    let n = 0;
+    jet.read().visit(() => n++);
+    return n;
+  };
+  assert.ok(count() > 100);
+  for (let i = 0; i < 90; i++) jet.advance();
+  assert.equal(count(), steadyLimit);
+  for (let i = 0; i < 5; i++) jet.fire({ angle: 1, reach: 1 }, true);
+  jet.advance();
+  assert.equal(count(), steadyLimit + flareLimit);
+  for (let i = 0; i < 35; i++) jet.advance();
+  assert.equal(count(), steadyLimit);
+  assert.equal(jet.read().get(survivor), undefined);
+  jet.stop();
+  for (let i = 0; i < 90; i++) jet.advance();
+  assert.equal(count(), 0);
 });
