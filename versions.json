@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2931a3f5bf8fe8c4c0241938715007c5e52a1ab2",
+      "timestamp": "2027-01-02T12:59:38.133Z",
+      "commits": [
+        {
+          "sha": "2931a3f5bf8fe8c4c0241938715007c5e52a1ab2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:54:50-07:00",
+          "message": "feat(motion-v2): measure moving springs and resolve paired point forces (#1485)\n\n* feat(motion-v2): measure axial deformation and apply paired spring loads\n\n* refactor(motion-v2): share signed stretch and damping computations\n\n* test(motion-v2): isolate paired work from unrelated body motion\n\n* fix(motion-v2): preserve relative spin and sustain balanced spring loads"
+        }
+      ]
+    },
+    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
       "sha": "0fe7f2f35df61c1bdb927d3df05dd9851665f8c2",
@@ -216,21 +231,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0",
-      "timestamp": "2027-01-02T12:31:45.280Z",
-      "commits": [
-        {
-          "sha": "1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:28:07-07:00",
-          "message": "feat(motion-v2): preserve face corner textures through remeshing (#1484)\n\n* feat(motion-v2): transfer face corner coordinates through a cut\n\n* fix(motion-v2): preserve print islands meeting at a notch\n\n* refactor(motion-v2): transfer onto caller-supplied material triangles\n\n* fix(motion-v2): interpolate terminal ink from a single corner reading"
         }
       ]
     },
