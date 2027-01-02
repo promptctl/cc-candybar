@@ -1,4 +1,5 @@
 import {
+  accepted,
   createTimedWorld,
   current,
   drawEvents,
@@ -182,3 +183,39 @@ function branch(veto: boolean) {
   return samples.join();
 }
 check(branch(true) === branch(false), "retry diverged");
+
+// A routed producer and a direct edit cannot both replace the same set.
+const concurrent = createTimedWorld(scope, step);
+const [inventory, port] = result(
+  concurrent.edit((d) => installSampleStock(d, plate, "plate", ["a"])),
+);
+const feed = result(concurrent.install({ id: Symbol(), initial: "c" }));
+const [route] = result(
+  concurrent.edit(
+    (d) =>
+      [
+        d.contribute(
+          port,
+          { source: "provider", decide: () => "once" },
+          (name: string): readonly string[] => [name],
+          ["key"],
+          { key: accepted(feed) },
+          (name) => name,
+          replace,
+        ),
+      ] as const,
+  ),
+);
+result(concurrent.edit((d) => d.submit(port, "author", ["b"], replace)));
+check(
+  !concurrent.time.advance(1).accepted &&
+    result(concurrent.read(inventory)).member("a"),
+  "two replacements silently chose a winner",
+);
+result(concurrent.withdraw(route));
+result(concurrent.time.advance(1));
+check(
+  result(concurrent.read(inventory)).member("b"),
+  "lost queued replacement",
+);
+result(concurrent.dispose());

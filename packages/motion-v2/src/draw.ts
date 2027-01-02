@@ -99,8 +99,15 @@ function revise<S extends symbol>(
   before: ReturnType<typeof roster<S>>,
   names: ReadonlySet<string>,
 ) {
-  if (before.live.size === names.size && [...names].every(before.view.member))
-    return before;
+  if (before.live.size === names.size) {
+    let unchanged = true;
+    for (const name of names)
+      if (!before.view.member(name)) {
+        unchanged = false;
+        break;
+      }
+    if (unchanged) return before;
+  }
   const live = before.live.copy();
   const retired = new Map(before.retired);
   for (const [id, { name, birth }] of before.live.entries()) {
@@ -147,7 +154,12 @@ export function installSampleStock<W extends symbol, S extends symbol>(
     },
     submissionKey: () => scope,
     continuation: { exact: (names) => [...names] },
-    receive: ([value]) => namesOf(value),
+    receive(batch) {
+      // [LAW:no-silent-failure] Routed contributions can share an interval
+      // with a direct submission. Neither replacement takes precedence.
+      if (batch.length !== 1) throw Error("conflicting stock replacements");
+      return namesOf(batch[0]);
+    },
   };
   const port = d.receive([whole(state, Object.is)], replacements, {
     initial,
