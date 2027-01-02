@@ -30,7 +30,7 @@ import {
   type Follow,
 } from "./connection.js";
 import {
-  Departure,
+  Dispatch,
   hasKick,
   opening,
   openingLoads,
@@ -1371,7 +1371,6 @@ function participant<Kick extends AssemblyCommand>(
     submissionKey: rapier
       ? (input) => {
           if (Reception.is(input)) return receptionSlot;
-          if (Departure.is(input)) return input.joint;
           if (StockDeparture.is(input)) return input.donor;
           if (Actuation.is(input))
             return input.end?.kind === "separate"
@@ -1389,10 +1388,8 @@ function participant<Kick extends AssemblyCommand>(
           prepareReception(kick, current);
           return;
         }
-        if (Departure.is(kick)) {
-          opening(kick, current, engine.current.bodies);
-          return;
-        }
+        if (Dispatch.is(kick))
+          throw RangeError("expected a computed departure");
         if (StockDeparture.is(kick)) {
           kick.validate(stockDonor(current, kick.donor));
           return;
@@ -1418,11 +1415,11 @@ function participant<Kick extends AssemblyCommand>(
             throw RangeError("conflicting stock departures");
           kick.validate(stockDonor(current, donor));
           (departures ??= new Map()).set(donor, kick);
-        } else if (Departure.is(kick)) {
-          if (openings?.has(kick.joint))
+        } else if (Dispatch.is(kick)) {
+          if (openings?.has(kick.ticket.joint))
             throw RangeError("conflicting departures");
           const release = opening(kick, current, engine.current.bodies);
-          (openings ??= new Map()).set(kick.joint, release);
+          (openings ??= new Map()).set(kick.ticket.joint, release);
           loads.push(...openingLoads(release));
         } else loads.push(kick);
       }

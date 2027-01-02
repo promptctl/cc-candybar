@@ -1,7 +1,12 @@
 import type { Reading, Receiving } from "./access.js";
 import { skipContribution } from "./contribution.js";
 import type { TimedEdit, MaterialEdit } from "./declaration.js";
-import { Departure, endpoints, type DepartureReceipt } from "./departure.js";
+import {
+  Departure,
+  Dispatch,
+  endpoints,
+  type DepartureReceipt,
+} from "./departure.js";
 import { current, type InputAt } from "./input.js";
 import type { createTimedWorld } from "./membership.js";
 import { captureLoad, type AssemblyInput } from "./point-load.js";
@@ -27,6 +32,7 @@ export function releaseWhenClear<W extends symbol>(
   const result = world.edit((d) => {
     useAssemblyLoad(d, state, port);
     if (!Departure.is(ticket)) throw RangeError("expected a departure ticket");
+    const request = new Dispatch(ticket);
     const guard = d.connect(
       [
         {
@@ -39,10 +45,10 @@ export function releaseWhenClear<W extends symbol>(
     const supply = d.contribute(
       port,
       { source: "departure request", decide: () => "once" },
-      (q: Departure) => q,
+      (q: Dispatch) => q,
       [0],
       [clear],
-      (ready) => (ready ? ticket : skipContribution),
+      (ready) => (ready ? request : skipContribution),
       captureLoad,
     );
     const settle = d.transform(
@@ -60,7 +66,13 @@ export function releaseWhenClear<W extends symbol>(
         },
       },
       [0],
-      [current(state, (f) => f.openings.get(ticket), Object.is)],
+      [
+        current(
+          state,
+          (f) => request.received(f.openings.get(ticket)),
+          Object.is,
+        ),
+      ],
       (v) => v,
       (receipt: DepartureReceipt | undefined, edit) => {
         if (!receipt) return undefined;

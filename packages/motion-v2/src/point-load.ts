@@ -1,4 +1,4 @@
-import { Departure } from "./departure.js";
+import { Dispatch } from "./departure.js";
 import { moment, type Applied } from "./moment.js";
 import { total } from "./total.js";
 import { uses, type Connection, type ConnectionId } from "./connection.js";
@@ -79,7 +79,7 @@ type SeparateEnd = Extract<ActuationEnd, { kind: "separate" }>;
 type LoadFreeSeparation = Actuation<undefined> & { readonly end: SeparateEnd };
 export type AnyActuation = Actuation | LoadFreeSeparation;
 export type PointCommand = BodyLoad | AnyActuation;
-export type AssemblyInput = PointCommand | Departure;
+export type AssemblyInput = PointCommand | Dispatch;
 export function actuation(force: BodyForce, release?: Link): Actuation {
   return new Actuation(
     force,
@@ -118,7 +118,6 @@ export function separating(
 
 // Retain only the data declared by the load contract. In particular
 // copying the point alone would still share a mutable local-frame object.
-export function captureLoad(load: Departure): Departure;
 export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
@@ -130,7 +129,7 @@ export function captureLoad<F extends BodyForce | undefined>(
 ): Actuation<F>;
 export function captureLoad(load: AssemblyInput): AssemblyInput;
 export function captureLoad(load: AssemblyInput): AssemblyInput {
-  if (Departure.is(load) || Actuation.is(load)) return load;
+  if (Dispatch.is(load) || Actuation.is(load)) return load;
   const { id, accepts } = load.target;
   const x = captureQuantity(load.x),
     y = captureQuantity(load.y);

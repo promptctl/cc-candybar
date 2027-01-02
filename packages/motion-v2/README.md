@@ -2932,6 +2932,9 @@ with an admitted joint, the departing body ID and optional world components
 `clear` is a timed boolean selection such as the permission to traverse
 a measured footprint. The response waits while the selection is false.
 Use the returned `withdraw(draft)` to cancel a pending request.
+Only this installation can consume its clearance. Two requests on the
+same joint conflict until you withdraw one. Tickets are not point loads
+and cannot be submitted directly.
 
 At the start of the cleared interval the joint opens before integration.
 At that point the part takes the kick and a free support takes its opposite

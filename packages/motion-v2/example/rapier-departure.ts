@@ -11,7 +11,7 @@ import {
   type Body,
   type DepartureReceipt,
 } from "@promptctl/candymotion/rapier";
-import { R, setup, expect, copy } from "./rapier-load.js";
+import { R, setup, expect } from "./rapier-load.js";
 import { at, sheet } from "./plate.js";
 import { result } from "./result.js";
 import {
@@ -229,7 +229,13 @@ function run(fixed: boolean, zero: boolean, veto = false, reverse = false) {
     "missing or repeated exchange",
   );
   check(
-    !w.edit((d) => d.submit(port, "old", ticket, copy)).accepted,
+    !releaseWhenClear(
+      w,
+      state,
+      port,
+      ticket,
+      accepted(gate, () => true),
+    ).accepted,
     "second delivery",
   );
   const trace: number[] = [];
@@ -282,7 +288,27 @@ for (const [fixed, zero] of [
       b: pin.on(part, at(0, -0.25)),
     }),
   );
-  const ticket = new Departure(read().connection(key)!, part, impulse);
+  const link = read().connection(key)!;
+  for (const kick of [
+    false,
+    null,
+    0,
+    { ...impulse, y: { unit: "N s", value: 1e41 } },
+  ]) {
+    let refused = false;
+    try {
+      new Departure(link, part, kick as never);
+    } catch {
+      refused = true;
+    }
+    check(refused, "malformed or unrepresentable departure");
+  }
+  const ticket = new Departure(link, part, impulse);
+  check(
+    !w.edit((d) => d.submit(port, "direct", ticket as never, (q) => q))
+      .accepted,
+    "irrevocable direct departure",
+  );
   const gate = result(w.install({ id: Symbol(), initial: false }));
   result(releaseWhenClear(w, state, port, ticket, accepted(gate)));
   result(w.time.advance(5));
@@ -295,6 +321,22 @@ for (const [fixed, zero] of [
     p.x !== 0 && p.angle !== 0 && !original.openings.size,
     "wait did not travel",
   );
+  const duplicate = result(
+    releaseWhenClear(
+      w,
+      state,
+      port,
+      ticket,
+      accepted(gate, (v) => !v),
+    ),
+  );
+  check(
+    !w.time.advance(1).accepted &&
+      read() === original &&
+      read().connection(key) === link,
+    "blocked waiter spent a different clearance",
+  );
+  result(w.edit(duplicate.withdraw));
   result(w.set(gate, true));
   result(w.time.advance(1));
   const receipt = read().openings.get(ticket)!;

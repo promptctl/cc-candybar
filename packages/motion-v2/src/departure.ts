@@ -1,3 +1,4 @@
+import { finite } from "./native.js";
 import { moment } from "./moment.js";
 import { bodyArm, bodyPointVelocity, type CentredMotion } from "./body-mass.js";
 import type { Connection, ConnectionId } from "./connection.js";
@@ -17,11 +18,14 @@ import { worldPoint, type Velocity } from "./placement.js";
 import type { BodyId, Roster } from "./roster.js";
 
 const issued = Symbol.for("@promptctl/candymotion/part-departure");
+const dispatched = Symbol.for("@promptctl/candymotion/dispatch");
+const sender = Symbol.for("@promptctl/candymotion/departure-sender");
 type Impulse = Components<Quantity<"N s">>;
 export interface SignedImpulse extends Impulse {
   readonly angular: Quantity<"N m s">;
 }
 export interface DepartureReceipt {
+  readonly [sender]: symbol;
   readonly ticket: Departure;
   readonly interval: Interval;
   readonly support: BodyId;
@@ -62,11 +66,35 @@ export class Departure {
   ) {
     this.key = link.key;
     this.joint = link.id;
-    this.impulse = Object.freeze({
-      x: ns(kick ? inUnit("N s", kick.x) : 0),
-      y: ns(kick ? inUnit("N s", kick.y) : 0),
-    });
+    function component(q: Quantity<"N s">) {
+      const n = inUnit("N s", q);
+      finite(n);
+      return ns(n);
+    }
+    this.impulse = Object.freeze(
+      kick === undefined
+        ? { x: ns(0), y: ns(0) }
+        : { x: component(kick.x), y: component(kick.y) },
+    );
     Object.freeze(this);
+  }
+}
+
+// [LAW:single-enforcer] Only the waiter that cleared can retire its
+// guard. Reusing a ticket does not grant another waiter its receipt.
+export class Dispatch {
+  readonly #id = Symbol();
+  get [dispatched]() {
+    return this.#id;
+  }
+  static is(value: object): value is Dispatch {
+    return dispatched in value && typeof value[dispatched] === "symbol";
+  }
+  constructor(readonly ticket: Departure) {
+    Object.freeze(this);
+  }
+  received(receipt: DepartureReceipt | undefined) {
+    return receipt?.[sender] === this.#id ? receipt : undefined;
   }
 }
 
@@ -88,10 +116,11 @@ export function endpoints(
 // [LAW:one-source-of-truth] Both signs act at the departing point, even
 // when a solved joint has a small separation between its local anchors.
 export function opening(
-  ticket: Departure,
+  request: Dispatch,
   frame: Members,
   roster: Pick<Roster, "surface">,
 ) {
+  const { ticket } = request;
   const pair = endpoints(ticket, frame);
   if (!pair)
     throw RangeError("expected a live departure joint and dynamic part");
@@ -118,6 +147,7 @@ export function opening(
     });
   }
   return Object.freeze({
+    [sender]: request[dispatched],
     ticket,
     support: mount.id,
     anchor,
