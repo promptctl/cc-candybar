@@ -91,14 +91,22 @@ export function support<S extends symbol>(
 
         // Judge representability once, after every selected neighbour has
         // left. An intermediate, point-pinched shape may never exist.
-        // [LAW:decomposition] A station between collinear walls can name
-        // two different members without being a corner of the rigid body.
+        // Keep both endpoints of every paired span. A later installation
+        // of this division must still match each seam to its neighbour.
+        // Only the unpaired rim can lose redundant collinear vertices.
         const fresh: Array<RimEdge<S>> = [];
         const contours = materialLoops([...left.values()]).map((loop) => {
           const corners = [];
           for (const [i, { key, start, end }] of loop.entries()) {
-            if (!rim.has(key)) fresh.push(Object.freeze({ start, end }));
-            if (turn(loop.at(i - 1)!.start, start, end)) corners.push(start);
+            const previous = loop.at(i - 1)!;
+            const paired = !rim.has(key);
+            if (paired) fresh.push(Object.freeze({ start, end }));
+            if (
+              paired ||
+              !rim.has(previous.key) ||
+              turn(previous.start, start, end)
+            )
+              corners.push(start);
           }
           return corners;
         });

@@ -942,8 +942,9 @@ counts. See `example/grain-budget.ts` and `example/rapier-mounted-spray.ts`.
 
 For a breaking plate, call `sprayOnBreak(world, sparks.grains, parts, id)` from
 the Rapier entry before the break. The next accepted interval births a default
-spray along the fresh seams, carrying the solved plate's point velocity. Pass a
-count and a world spray to choose the launch distribution. A refused birth
+spray along the fresh seams, carrying the solved plate's point velocity.
+Releasing already disconnected pieces finishes the source without a burst.
+Pass a count and a world spray to choose the launch distribution. A refused birth
 retries the captured location; a subscription made after the break does not
 replay it. See `example/rapier-fracture-spray.ts`.
 

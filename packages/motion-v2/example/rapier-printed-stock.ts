@@ -1,7 +1,11 @@
 import {
   accepted,
+  ballistic,
   claim,
+  emitter,
+  flight,
   inheritSurface,
+  locate,
   mapCut,
   partitionAtSites,
   plateFrame,
@@ -14,6 +18,7 @@ import {
   plateStock,
   separating,
   onCarrier,
+  sprayOnBreak,
   type AssemblyFrame,
   type PartitionedPlate,
   type BodyId,
@@ -341,11 +346,11 @@ clean.forEach((values, i) =>
   values.forEach((value, j) => expect(value, retried[i]![j]!)),
 );
 
-// The corner and the centre alone would leave a hole touching the rim.
-// Opening the connecting passage in the same transaction is representable.
-function window(open: boolean) {
-  const area = new Region(paper, [[at(0, 0), at(3, 0), at(3, 3), at(0, 3)]]);
-  const positions = [0.5, 1.5, 2.5];
+function grid(side: number) {
+  const area = new Region(paper, [
+    [at(0, 0), at(side, 0), at(side, side), at(0, side)],
+  ]);
+  const positions = Array.from({ length: side }, (_, i) => i + 0.5);
   const { division } = partitionAtSites(
     area,
     positions.flatMap((x) =>
@@ -353,6 +358,13 @@ function window(open: boolean) {
     ),
   );
   check(division, "missing grid");
+  return division;
+}
+
+// The corner and the centre alone would leave a hole touching the rim.
+// Opening the connecting passage in the same transaction is representable.
+function window(open: boolean) {
+  const division = grid(3);
   const { w, read, id, port } = setup([plate(division, 0)]);
   const stock = plateStock(read(), id, division);
   const member = (i: number) => stock.member(division.parts[i]!.id);
@@ -370,6 +382,81 @@ function window(open: boolean) {
 }
 window(false);
 window(true);
+
+// Use a partial release as a new pattern. The long side of the rectangle
+// meets two independently selectable squares.
+function partAt(pattern: Pattern, x: number, y: number) {
+  return pattern.parts.find((p) => locate(p.region, at(x, y)) === "material")!
+    .id;
+}
+function threePieces() {
+  const squares = grid(2);
+  const { w, read, id } = setup([plate(squares, 0)]);
+  const stock = plateStock(read(), id, squares);
+  const top = [0.5, 1.5].map((x) => stock.member(partAt(squares, x, 1.5)));
+  const { split } = stock.release(read(), top);
+  result(w.dispose());
+  return split.division;
+}
+const pattern = threePieces();
+for (const [y, mass] of [
+  [1.5, 1],
+  [0.5, 2],
+] as const) {
+  const { w, read, id, port } = setup([plate(pattern, 0)]);
+  const stock = plateStock(read(), id, pattern);
+  const selected = stock.member(partAt(pattern, 0.5, y));
+  const { split } = stock.release(read(), [selected]);
+  expect(split.division.seams.length, 2);
+  result(w.edit((d) => d.submit(port, "reuse", separating(split), copy)));
+  result(w.time.advance(1));
+  const after = read();
+  const held = stock.resolve(after, stock.member(partAt(pattern, 1.5, 1.5)))!;
+  expect(after.get(held.body)!.mass!.mass, 4 - mass);
+  expect(after.get(stock.resolve(after, selected)!.body)!.mass!.mass, mass);
+  check(
+    locate(held.region, at(0.5, y)) === "exterior",
+    "selected material remained",
+  );
+  result(w.dispose());
+}
+
+// Letting go of two already disconnected ends opens no new material.
+// Remove an end first instead, and the last two still share a wall.
+for (const first of [0, 1]) {
+  const strip = print(3);
+  const { w, read, state, id, port } = setup([plate(strip, 0)]);
+  const stock = plateStock(read(), id, strip);
+  const member = (i: number) => stock.member(strip.parts[i]!.id);
+  function release(i: number) {
+    const { split } = stock.release(read(), [member(i)]);
+    result(w.edit((d) => d.submit(port, "peel", separating(split), copy)));
+    result(w.time.advance(1));
+    return split.division.seams.length;
+  }
+  release(first);
+  const support = stock.resolve(read(), member(2))!.body;
+  const zero = { unit: "m/s²", value: 0 } as const;
+  const population = result(
+    w.edit((d) =>
+      flight(d, Symbol(), ballistic({ frame: "world", x: zero, y: zero })),
+    ),
+  );
+  const { grains } = result(emitter(w, population, { lifetime: "manual" }));
+  result(sprayOnBreak(w, grains, state, support, 3));
+  const wall = first === 0;
+  expect(release(2), wall ? 1 : 0);
+  const next = w.time.elapse(ms(10));
+  check(
+    next.accepted && !w.time.backlog,
+    "seamless separation stranded the clock",
+  );
+  expect(next.transfers.length, wall ? 1 : 0);
+  const born = result(w.read(grains.state));
+  for (let i = 0; i < 3; i++)
+    check(!!born.member(i) === wall, "spray needs a newly opened wall");
+  result(w.dispose());
+}
 
 for (const count of [5, 17]) {
   const cost = nativeCost(),
