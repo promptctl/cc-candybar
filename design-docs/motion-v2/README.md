@@ -10,9 +10,11 @@ Start with [geometry and correspondence](CORE.DESIGN.md#38-geometry-and-correspo
 
 ## Application design under review
 
+**Public demos** let a visitor shape motion themselves and see what the library makes possible. Use [Public delivery](EVOLUTION.md#public-delivery) to design and judge the experience. The live studies below document engineering work. Shipping a study does not satisfy the demo requirement.
+
 [Shattering and reassembling material](SHATTER.md) develops reusable library capabilities for moving surfaces, fragment release, rotating capture and event-driven effects. A playable Shatter composition and a headless sorting rail exercise the same operations. The approved contract uses the former name Break Room. The current [fracture capabilities](MVP-FRACTURE.md) ship under `candybar-fracture-yaxk`. Follow the individual prerequisites in Lit for S02, S03, S06, S07 and S10.
 
-[Impact Lab](IMPACT-LAB.md) is a parallel capability tranche for drop-in fracture, emitters and particle interactions. Its [Lit epic](IMPACT-LAB.md#one-serial-track-beside-the-mvp) orders one ticket at a time and ends with a single public testbed.
+[Impact Lab](IMPACT-LAB.md) combines fracture, emitters and particle interactions. In the [public demo](IMPACT-LAB.md#public-demo), visitors strike the same spot on different materials, catch the fragments and steer the spray. The installed harness checks each operation headlessly.
 
 [The MVP roadmap](MVP.md) takes the installed studies through lighting, fracture and the full packaged Candybar experience. It defines the public proof and the [visible performance test](MVP.md#visible-performance) for the 60 fps floor.
 
@@ -32,7 +34,7 @@ Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar
 | [Conformance](CONFORMANCE.md) | All section 9 cases, [five live studies](CONFORMANCE.md#live-applications) and an independent combined application |
 | [Evolution](EVOLUTION.md) | How to challenge and simplify the model, record the review decision and refactor the whole codebase twice per behavior |
 
-The illustrated trials now use a letterpress, a split star and a paddle wheel. Run `node scripts/check-motion.mjs` on this checkout for the current examples. To check the initial handoff against the recorded approval, run `node scripts/check-motion.mjs approved` on the original design files. Run `node --test scripts/motion-workflow.test.mjs` to exercise the workflow checks with the installed Lit. Subsequent revisions follow the [evolution process](EVOLUTION.md).
+The illustrated trials now use a letterpress, a split star and a paddle wheel. Run `node scripts/check-motion.mjs` on this checkout for the current examples. To check the initial handoff against the recorded approval, run `node scripts/check-motion.mjs approved` on the original design files. Run `node --test scripts/motion-workflow.test.mjs` to exercise approval tracking and deployment checks. Subsequent revisions follow the [evolution process](EVOLUTION.md).
 
 ### Verify the original handoff
 
@@ -61,7 +63,7 @@ From the repository root with dependencies installed, check the archived design 
 
 Authors use `@promptctl/candymotion` directly. The existing package keeps its name and its own tests.
 
-Run `npm run check:motion` from the repository root to check the specification, workflows and package boundary and exercise the [public example](../../packages/motion-v2/README.md) in a clean installation. The repository typecheck also checks both dependency directions.
+Run `npm run check:motion` from the repository root to check the TypeScript examples, approval tracking and package boundary and exercise the [public example](../../packages/motion-v2/README.md) in a clean installation. The repository typecheck also checks both dependency directions.
 
 ## Order of work
 

@@ -1,7 +1,7 @@
 import {
   centroid,
   createTimedWorld,
-  fracturePlate,
+  partitionAtSites,
   locate,
   Region,
   worldPoint,
@@ -31,11 +31,14 @@ function near(actual: number, expected: number, tolerance = 0.0002) {
     `${actual} differs from ${expected}`,
   );
 }
-const cross = fracturePlate(pane, at(1.5, 1), {
-  kind: "cross",
-  direction: [2, 1],
-});
-check(!!cross, "rotated cross");
+const sectors = partitionAtSites(
+  pane,
+  [at(0.5, 0.5), at(3, 0.75), at(1.5, 1.75)].map((at) => ({
+    at,
+    id: Symbol(),
+  })),
+).division;
+check(!!sectors, "oblique walls");
 const world = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
 const names = [Symbol(), Symbol(), Symbol(), Symbol()];
 const [state, port] = result(
@@ -57,7 +60,11 @@ const read = () => result(world.read(state));
 const ids = names.map((name) => read().member(name)!);
 const direct = onCarrier(ids[0]!, pane, at(1, 1));
 check(!!direct, "default mark binds directly");
-const splits = [direct, onCarrier(ids[1]!, cross), onCarrier(ids[3]!, cross)];
+const splits = [
+  direct,
+  onCarrier(ids[1]!, sectors),
+  onCarrier(ids[3]!, sectors),
+];
 const free = separating(direct);
 function loadFreeSplit(input: AssemblyInput) {
   return "force" in input && input.force === undefined
@@ -80,7 +87,7 @@ const conflicting = world.edit((d) =>
 );
 check(!conflicting.accepted, "duplicate donor is refused before solving");
 // A malformed supplied load must not be reinterpreted as a load-free break.
-const spare = onCarrier(ids[2]!, cross);
+const spare = onCarrier(ids[2]!, sectors);
 const force = {
   target: { id: ids[2]!, accepts: "N" },
   at: { frame: "world", x: 202, y: 1 },
@@ -166,7 +173,7 @@ for (const [i, split] of splits.entries()) {
   near(angular, 80 / 3);
   near(energy, 188 / 3 + 4 * reference.vy ** 2);
 }
-for (const part of cross.parts)
+for (const part of sectors.parts)
   check(
     accepted.member(splits[1]!.key(part.id)) !==
       accepted.member(splits[2]!.key(part.id)),
@@ -185,7 +192,7 @@ result(world.dispose());
 
 // Each actual pair of installed sectors must open freely and resist closure
 // at every fresh wall, including walls not used to orient a collider.
-for (const seam of cross.seams) {
+for (const seam of sectors.seams) {
   const dx = seam.end.x - seam.start.x,
     dy = seam.end.y - seam.start.y;
   const length = Math.hypot(dx, dy),
@@ -215,14 +222,14 @@ for (const seam of cross.seams) {
       ),
     );
     const read = () => result(w.read(state));
-    const split = onCarrier(read().member(name)!, cross);
+    const split = onCarrier(read().member(name)!, sectors);
     result(
       w.edit((d) => d.submit(port, "break", separating(split), captureLoad)),
     );
     result(w.time.advance(1));
     const a = read().member(split.key(seam.a))!,
       b = read().member(split.key(seam.b))!;
-    for (const part of cross.parts) {
+    for (const part of sectors.parts) {
       const id = read().member(split.key(part.id))!;
       if (id !== a && id !== b) result(w.set(state, { kind: "remove", id }));
     }
@@ -283,11 +290,14 @@ for (const seam of cross.seams) {
     [at(0, 0), at(4, 0), at(4, 2), at(0, 2)],
     [at(0.4, 0.4), at(0.8, 0.4), at(0.8, 0.8), at(0.4, 0.8)],
   ]);
-  const pattern = fracturePlate(punched, at(2, 1), {
-    kind: "cross",
-    direction: [1, 0],
-  });
-  check(!!pattern, "punched cross");
+  const pattern = partitionAtSites(
+    punched,
+    [at(1, 0.5), at(3, 0.75), at(1.5, 1.75)].map((at) => ({
+      at,
+      id: Symbol(),
+    })),
+  ).division;
+  check(!!pattern, "punched partition");
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
   const name = Symbol(),
     probe = Symbol();

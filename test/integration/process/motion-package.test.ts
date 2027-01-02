@@ -63,150 +63,7 @@ function installConsumer(site: string) {
     exampleRoot,
     { recursive: true },
   );
-  const readme = readFileSync(
-    path.join(site, "node_modules/@promptctl/motion/README.md"),
-    "utf8",
-  );
-  const example = readme.split("## Move an existing job button\n")[1]!;
-  const block = (language: string) =>
-    example.split("```" + language + "\n")[1]!.split("```")[0]!;
-  writeFileSync(path.join(site, "jobs.tsx"), block("tsx"));
-  for (const [file, heading] of [
-    ["ink", "Resolve live lettering"],
-    ["feed", "Connect live inputs"],
-    ["row", "Push through a row of jobs"],
-    ["load", "Change the load on a moving control"],
-    ["undo", "Undo a collision"],
-    ["stop", "Change a moving stop’s speed"],
-    ["hang", "Hang one control from another"],
-    ["press", "Fire a letterpress punch"],
-    ["beam", "Bend a loaded strip"],
-    ["heat", "Cool a heated control"],
-    ["light", "Light neighboring controls"],
-    ["air", "Launch particles in a current"],
-    ["rupture", "Break an overloaded support"],
-    ["assembly", "Gather material on a live control"],
-    ["handoff", "Switch drawings at a fracture milestone"],
-  ] as const) {
-    const source = example
-      .split("## " + heading + "\n")[1]!
-      .split("```ts\n")[1]!
-      .split("```")[0]!;
-    writeFileSync(path.join(site, file + ".ts"), source);
-  }
-  writeFileSync(
-    path.join(site, "example.ts"),
-    block("ts") +
-      `
-    import { createElement, StrictMode } from "react";
-    import { createRoot } from "react-dom/client";
-    import { flushSync } from "react-dom";
-    import { Jobs, equip, type Job } from "./jobs";
-    import type { Clock } from "@promptctl/motion";
-    export function panel(root: HTMLElement, device: Device, clock: Clock) {
-      const {layout,world} = equip(root,device,clock);
-      const react = createRoot(root.appendChild(document.createElement("div")));
-      return {
-        world, layout,
-        render(jobs: Job[]) {
-          flushSync(() => react.render(createElement(StrictMode, null, createElement(Jobs, {jobs, layout}))));
-        },
-        dispose() { react.unmount(); world.dispose(); },
-      };
-    }
-    import {
-      deposit, events, heat, hold, impulse, kick, material, point, solid, thermal,
-      type ControlPoint, type Impulse, type Layout, type Rule, type Setup, type Vec, type World,
-    } from "@promptctl/motion";
-    import { observe } from "@promptctl/motion/mobx";
-    import { observable } from "mobx";
-    import { loadJob } from "./load";
-
-    // [LAW:types-are-the-program] Verify the declarations shipped to strict consumers.
-    type Key = "job" | "stop";
-    function inputs(world: World<Key>, setup: Setup<Key>) {
-      loadJob(world);
-      const at: ControlPoint = point(0.75, 0.25);
-      const push: Impulse = impulse(0.001, -0.001);
-      world.impulse("job", at, push);
-      // @ts-expect-error A checked pair cannot grow extra components.
-      push.push(3);
-      // @ts-expect-error The point and impulse have different units.
-      world.impulse("job", push, at);
-
-      const settings = observable({ speed: 1, bounce: 0.1 });
-      const speed = observe(() => settings.speed);
-      const restitution = observe(() => settings.bounce);
-      const kicks = events<Impulse>();
-      const rules: Rule<Key>[] = [follow("job"), hold("stop", { speed }), kick("job", kicks)];
-      for (const key of ["job", "stop"] as const) {
-        rules.push(solid(key, { friction: 0.3, restitution }));
-      }
-      setup.use(...rules);
-      world.select(signal(true), on => on ? rules : []);
-      kicks.emit(push);
-      // @ts-expect-error A kick cannot introduce a new key.
-      world.use(kick("other", kicks));
-      // @ts-expect-error Selected keys must belong to this setup too.
-      setup.select(speed, value => [hold("other", { speed: value })]);
-      // @ts-expect-error A layout spring cannot accept a pin speed.
-      follow("job", { speed });
-      // @ts-expect-error A kick stream cannot supply speed.
-      hold("stop", { speed: kicks });
-      // @ts-expect-error A speed reading cannot supply kicks.
-      kick("job", speed);
-      // @ts-expect-error Speed must be numeric.
-      hold("stop", { speed: signal("fast") });
-      // @ts-expect-error The contact coefficient must be numeric.
-      solid("job", { friction: signal(false), restitution: 0 });
-      // @ts-expect-error Density belongs to the admitted sheet.
-      material("job", { density: signal(1), cuts: [] });
-      // @ts-expect-error Cuts are fixed at admission too.
-      material("job", { density: 1, cuts: signal([0.5]) });
-      // @ts-expect-error A control point cannot supply an impulse.
-      kick("job", events<ControlPoint>());
-      // @ts-expect-error Unmeasured pairs need conversion at the source.
-      kick("job", events<Vec>());
-      // @ts-expect-error Emission requires a measured impulse.
-      kicks.emit([0.001, 0]);
-      // @ts-expect-error Foreign key rejected on thermal rule.
-      setup.use(thermal("other", { specificHeat: 400 }));
-      // @ts-expect-error Foreign key rejected on heat operation.
-      world.commit(heat("other", { kelvin: 500 }));
-      // @ts-expect-error Heat operation accepts either joules or kelvin, not both.
-      heat("job", { joules: 10, kelvin: 400 });
-      // @ts-expect-error Deposit requires a Population rule handle.
-      deposit(follow("job"), [{ at: [0, 0] }]);
-      // @ts-expect-error Fracture thresholds must be numeric or numeric readings.
-      material("job", { density: 1, cuts: [], elastic: { depth: 0.005, modulus: 50000, drag: 1, maxStrain: 0.1 }, fracture: { strength: "weak", toughness: 1 } });
-      // @ts-expect-error Fracture requires elastic material at compile time.
-      material("job", { density: 1, cuts: [], fracture: { strength: 40000, toughness: 1 } });
-    }
-    // @ts-expect-error A canvas alone does not prove device initialization.
-    const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
-    // @ts-expect-error The constructor owns material validation.
-    const forged: Rule<"job"> = { kind: "material", key: "job", density: -1, cuts: [] };
-    // @ts-expect-error Prepared material comes from a layout adapter.
-    const unsupported: Layout<"job"> = { root:document.body, clock: window, commits: signal({state:"pending"}) };
-    export * as api from "@promptctl/motion";
-    export { jobFeed } from "./feed";
-    export { movingStop } from "./stop";
-    export { pinJob } from "./undo";
-    export { hangTag } from "./hang";
-    export { typePress, stamped } from "./press";
-    export { suspendLoad } from "./beam";
-    export { heatRow } from "./heat";
-    export { lightRow } from "./light";
-    export { nozzle } from "./air";
-    export { ruptureSupport } from "./rupture";
-    export { badge } from "./assembly";
-    export { switchDrawings } from "./handoff";
-    export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
-    export { observe, observable };
-    export { runInAction } from "mobx";
-    export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
-  `,
-  );
+  cpSync("test/browser/motion-consumer.tsx", path.join(site, "consumer.tsx"));
   run(
     "node_modules/.bin/tsc",
     "--strict",
@@ -221,9 +78,7 @@ function installConsumer(site: string) {
     "bundler",
     "--jsx",
     "react-jsx",
-    "example.ts",
-    "row.ts",
-    "ink.ts",
+    "consumer.tsx",
     "example/release.ts",
   );
   run(
@@ -236,7 +91,7 @@ function installConsumer(site: string) {
   );
   run(
     "node_modules/.bin/esbuild",
-    "example.ts",
+    "consumer.tsx",
     "--bundle",
     "--jsx=automatic",
     "--global-name=caller",
@@ -252,7 +107,19 @@ function installConsumer(site: string) {
       path.resolve(site, file).startsWith(site + path.sep),
     ),
   ).toBe(true);
-  return block("html") + "<style>" + block("css") + "</style>";
+  return `<div id="job"><button type="button">Build</button></div>
+<style>
+  #job { position: relative; width: 320px; height: 96px; touch-action: none }
+  #job:focus-within { outline: 2px solid royalblue }
+  #job[data-motion-presented] > button { opacity: 0; pointer-events: none }
+  .release { position: relative; width: 600px; height: 168px }
+  .release > div { display: flex; flex-wrap: wrap; align-items: flex-start }
+  .release button {
+    appearance: none; border: 0; border-radius: 0; padding: 8px 16px;
+    font: 16px/24px monospace; color: white; background: #46367c; white-space: pre;
+  }
+  .release[data-motion-presented] > div { opacity: 0; pointer-events: none }
+</style>`;
 }
 
 describeChrome("Packed motion library", () => {

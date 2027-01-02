@@ -6,7 +6,7 @@ import { frame, hold, layouts, settle } from "./motion-layout";
 import { centre, click, drag, handClock, key, land, mouse, until } from "./runner";
 import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
 
-// app.js is the README example bundled by the external consumer.
+// app.js is the test application bundled by the external consumer.
 declare const caller: Pick<typeof import("@promptctl/rich-js"), "FlexStrip" | "RichText" | "ColorDepth" | "SEPARATOR_STYLES"> & {
   api: typeof import("../../packages/motion/src/index");
   graphics(): Promise<Device>;

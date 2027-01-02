@@ -131,6 +131,9 @@ function* convex<S extends symbol>(strips: Iterable<Strip<S>>) {
   for (const [west, east] of sides(strips)) {
     // Keep shared vertices in perimeter order. Fanning a strip at those
     // vertices gives the native solver internal edges across a flat face.
-    yield [west[0]!, ...east, ...west.slice(1).reverse()] as const;
+    yield {
+      outline: [west[0]!, ...east, ...west.slice(1).reverse()] as const,
+      triangles: fan(west, east),
+    };
   }
 }
