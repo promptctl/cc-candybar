@@ -40,6 +40,8 @@ import { ownedOutput } from "./owned-output.js";
 import { Roster, type BodyId, type Plate, type Profile } from "./roster.js";
 import { plateCollider, fixedProfile } from "./profile.js";
 import type { Separation } from "./separation.js";
+import { Division } from "./division.js";
+import { plateOf, PlateStock } from "./plate-stock.js";
 import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
 import { plateFrame } from "./placement.js";
@@ -122,11 +124,14 @@ interface InertialMotion {
   readonly spin?: number;
 }
 type BodyMotion = Box["motion"] | InertialMotion;
-export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
+type BodyPlacement = Pick<Box, "id" | "x" | "y"> & {
   readonly angle?: number;
   readonly sensor?: boolean;
   readonly friction?: number;
   readonly restitution?: number;
+};
+export type Body = BodyPlacement & {
+  readonly motion: Box["motion"];
   readonly shape:
     | BoxShape
     | {
@@ -135,11 +140,22 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
         readonly metresPerUnit: number;
       };
 };
-export type InertialBox = Omit<Body, "motion" | "shape"> & {
+// [LAW:types-are-the-program] A stock requires density. Existing authors
+// may still mount any ordinary body as either fixed or dynamic.
+export type PartitionedPlate = BodyPlacement & {
+  readonly motion: Extract<Box["motion"], { kind: "dynamic" }>;
+  readonly shape: {
+    readonly kind: "partition";
+    readonly division: Division;
+    readonly metresPerUnit: number;
+  };
+};
+export type InertialBox = BodyPlacement & {
   readonly shape: BoxShape;
   readonly motion: InertialMotion;
 };
-type MechanicalBody = Body | InertialBox;
+type AssemblyBody = Body | PartitionedPlate;
+type MechanicalBody = AssemblyBody | InertialBox;
 export type BodyEdit<S extends symbol = symbol> =
   | Attachment<S>
   | Follow<S>
@@ -151,13 +167,17 @@ export type BodyEdit<S extends symbol = symbol> =
     }
   | { readonly kind: "rotate"; readonly id: BodyId<S>; readonly angle: number }
   | { readonly kind: "remove"; readonly id: BodyId<S> }
-  | { readonly kind: "add"; readonly body: Body }
-  | { readonly kind: "replace"; readonly id: BodyId<S>; readonly body: Body };
+  | { readonly kind: "add"; readonly body: AssemblyBody }
+  | {
+      readonly kind: "replace";
+      readonly id: BodyId<S>;
+      readonly body: AssemblyBody;
+    };
 export interface Assembly<S extends symbol = symbol> {
   readonly solver?: S;
   readonly solverIterations?: number;
   readonly gravity: Scene["gravity"];
-  readonly bodies: readonly Body[];
+  readonly bodies: readonly AssemblyBody[];
 }
 export interface ReceptionAssembly<S extends symbol = symbol> extends Omit<
   Assembly<S>,
@@ -232,7 +252,6 @@ export interface Frame<S extends symbol = symbol> {
 // A consequence may submit to a freshly admitted child before its roster
 // is published. Resolve both identity and the material from that frame.
 export const surfaceOf = Symbol("body surface");
-const plateOf = Symbol("carrier material");
 const receptionBody = Symbol("reception body");
 const requireUnattached = Symbol.for("@promptctl/candymotion/unattached-body");
 const received = Symbol("reception result");
@@ -260,6 +279,7 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   ) => StockOffer | undefined;
   readonly reception: (request: Reception) => ReceptionResult<S> | undefined;
   readonly canReceive: (id: symbol, source?: Region<symbol>) => boolean;
+  readonly canSeparate: Roster["canSeparate"];
   readonly participated: (id: symbol) => boolean;
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
@@ -345,6 +365,7 @@ function frame(
     reception: (request: Reception) =>
       reception?.request === request ? reception.result : undefined,
     canReceive: bodies.canReceive,
+    canSeparate: bodies.canSeparate,
     participated: participants?.has ?? noActuation,
     connection: links.connection,
     contacts,
@@ -626,11 +647,16 @@ function insert(
       profile,
     );
   }
-  if (shape.kind !== "plate") throw Error("unsupported shape");
-  const { region, metresPerUnit } = shape;
+  if (shape.kind !== "plate" && shape.kind !== "partition")
+    throw Error("unsupported shape");
+  const { metresPerUnit } = shape;
+  const pattern =
+    shape.kind === "partition" ? Division.require(shape.division) : undefined;
+  const region = shape.kind === "plate" ? shape.region : pattern!.source;
   if (motion.kind === "dynamic with mass")
     throw RangeError("a divided plate needs a material density");
   if (motion.kind === "fixed") {
+    if (pattern) throw RangeError("expected a dynamic partition");
     const { shape: native, rim } = fixedProfile(rapier, region, metresPerUnit);
     const desc = new rapier.ColliderDesc(native);
     return draft.add(spec, angle, configured(rapier, desc, surface), {
@@ -643,6 +669,13 @@ function insert(
     region,
     metresPerUnit,
     density: motion.density,
+    assignment:
+      pattern &&
+      Object.freeze({
+        kind: "support",
+        stock: new PlateStock(id, pattern),
+        material: Division.support(pattern),
+      }),
   });
   draft.add(spec, angle, desc, { kind: "plate", plate });
 }
@@ -654,10 +687,10 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
   const carrier = plateFrame(source.region, source.metresPerUnit);
   const children = Array.from(
     split.successors(),
-    ({ key, region, newEdges }) => {
+    ({ key, region, newEdges, assignment }) => {
       const { desc, plate } = dynamicPlate(
         rapier,
-        { ...source, region },
+        { ...source, region, assignment },
         newEdges,
       );
       return {
@@ -736,7 +769,7 @@ function amend(
       return draft.current;
     };
   }
-  function place(body: Body, removed?: BodyId) {
+  function place(body: AssemblyBody, removed?: BodyId) {
     const key = body.id;
     const occupant = bodies.member(key);
     if (typeof key !== "symbol" || (occupant && occupant !== removed))

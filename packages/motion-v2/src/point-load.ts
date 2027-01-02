@@ -187,7 +187,10 @@ interface Pose {
   readonly angle: number;
   readonly mass?: MassReading;
 }
-interface Destinations extends Pick<Roster, "canReceive" | "member"> {
+interface Destinations extends Pick<
+  Roster,
+  "canReceive" | "canSeparate" | "member"
+> {
   readonly get: (id: symbol) => Pose | undefined;
 }
 export type SolvedPoints = Pick<Destinations, "get">;
@@ -221,15 +224,18 @@ export function command(
   const pose = members.get(id);
   if (
     !pose ||
-    !members.canReceive(id, split?.division.source) ||
+    !(split ? members.canSeparate(split) : members.canReceive(id)) ||
     (!assembly && (input?.at.frame !== "world" || accepts !== "N s")) ||
     (input && accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
   if (split) {
     if (split.carrier !== id) throw RangeError("wrong carrier");
-    for (const part of split.successors())
-      if (members.member(part.key)) throw RangeError("occupied piece key");
+    for (const part of split.successors()) {
+      const occupant = members.member(part.key);
+      // The continuing support keeps its description and gets a new life.
+      if (occupant && occupant !== id) throw RangeError("occupied piece key");
+    }
   }
   let release: ConnectionId | undefined;
   if (selected && (!assembly || (input && accepts !== "N")))

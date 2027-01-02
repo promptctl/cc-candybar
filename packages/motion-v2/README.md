@@ -942,8 +942,9 @@ counts. See `example/grain-budget.ts` and `example/rapier-mounted-spray.ts`.
 
 For a breaking plate, call `sprayOnBreak(world, sparks.grains, parts, id)` from
 the Rapier entry before the break. The next accepted interval births a default
-spray along the fresh seams, carrying the solved plate's point velocity. Pass a
-count and a world spray to choose the launch distribution. A refused birth
+spray along the fresh seams, carrying the solved plate's point velocity.
+Releasing already disconnected pieces finishes the source without a burst.
+Pass a count and a world spray to choose the launch distribution. A refused birth
 retries the captured location; a subscription made after the break does not
 replay it. See `example/rapier-fracture-spray.ts`.
 
@@ -2666,6 +2667,37 @@ ID. Use `get` and `canReceive` for current poses and load targets.
 `example/rapier-separation.ts` strikes a stop with 48 N s and applies
 two 12 N forces for 10 ms. The stop takes about 48.24 N s from the
 original plate. Neither newly issued body can explain that exchange.
+
+### Release a few members at a time
+
+To reuse one partition on several moving objects, give each `PartitionedPlate`
+the shape `{ kind: "partition", division, metresPerUnit }`. Each starts as
+one plate. In the Rapier entry point, call `plateStock(frame, id, division)`
+with its first admitted body ID. Keep the returned stock and obtain a
+member with `stock.member(part.id)` for each part you want to follow.
+
+Call `stock.release(frame, [member])` on the current assembly reading.
+Submit `separating(release.split)` through the usual load port. A pin
+on a shared seam can follow `release.destination(member)` in that split.
+After acceptance `stock.resolve(frame, member)` on the new reading gives
+the current body and its material region. Use that region as the origin
+for `plateFrame`. Retain the member for a later selection or claim.
+A stale body ID or a member of a different installation cannot release it.
+Use `frame.canSeparate(split)` to check the carrier and its partition.
+An ordinary point load can still reach the support. Choosing an unrelated
+cut of that same outline would discard the stock's member identities.
+
+Waiting members share the remaining mass, even across disjoint islands.
+The last member already has independent motion and keeps any physical
+attachment. A removed member resolves to `undefined`. A group that would
+leave a pinched outline outside the Region contract refuses before a
+load can be queued. Choose the full group together so only the resulting
+outline has to be representable.
+
+`example/rapier-weights.ts` measures translation and spin by striking
+the remaining rack after two successive releases.
+`example/rapier-printed-stock.ts` uses the original ink and a seat claim
+through a failed release and a retry on two copies of the same pattern.
 
 ### Keep a pin through separation
 

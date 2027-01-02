@@ -19,11 +19,12 @@ import {
   type RimPoint,
 } from "./region.js";
 import { partitionSeams, type Seam, type SeamEnd } from "./seams.js";
+import { support } from "./support.js";
 
 // Keep the complete partition with its source. A collection of individually
 // valid pieces could overlap, omit material or belong to a different cut.
 const partition = Symbol.for("@promptctl/candymotion/division");
-type Piece<S extends symbol> = CutPart<S> & {
+export type Piece<S extends symbol> = CutPart<S> & {
   readonly id: RegionId;
 };
 
@@ -131,10 +132,11 @@ export class Division<S extends symbol = symbol> {
     readonly source: Region<S>,
     cutParts: ReadonlyArray<CutPart<S>>,
     guide?: RimEdge<S>,
+    identify: (index: number) => RegionId = regionId,
   ) {
-    const [first, second, ...others] = cutParts.map(({ region, newEdges }) =>
+    const [first, second, ...others] = cutParts.map(({ region, newEdges }, i) =>
       Object.freeze({
-        id: regionId(),
+        id: identify(i),
         region,
         newEdges,
       }),
@@ -143,6 +145,17 @@ export class Division<S extends symbol = symbol> {
     this.parts = Object.freeze([first, second, ...others] as const);
     this.seams = alongCut(pairedSeams(this.parts), guide);
     Object.freeze(this);
+  }
+
+  // [LAW:single-enforcer] Only a contraction of an issued partition can
+  // carry material names into a new division of the remaining plate.
+  static support<S extends symbol>(pattern: Division<S>) {
+    Division.require(pattern);
+    return support(
+      pattern,
+      (source, pieces) =>
+        new Division(source, pieces, undefined, (i) => pieces[i]!.id),
+    );
   }
 
   static sites<S extends symbol, const T extends MaterialSite<NoInfer<S>>>(

@@ -58,6 +58,8 @@ function fractureSource<W extends symbol, S extends symbol>(
       if (!record) return live ? skipContribution : finishContribution;
       if (record.tick !== interval.start.value || record.tick <= installed)
         return finishContribution;
+      // A support can release already disconnected pieces without opening a wall.
+      if (!record.split.division.seams.length) return finishContribution;
       return captureBurst({
         kind: "burst",
         count,

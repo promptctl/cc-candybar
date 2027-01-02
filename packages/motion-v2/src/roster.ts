@@ -4,6 +4,8 @@ import { plateFrame } from "./placement.js";
 import type { Point } from "./description.js";
 import { sameRegion, type Region } from "./region.js";
 import type { SurfaceRim } from "./profile.js";
+import type { Assignment, PlateStock } from "./plate-stock.js";
+import type { Separation } from "./separation.js";
 
 export interface PlateGeometry {
   readonly region: Region<symbol>;
@@ -12,6 +14,7 @@ export interface PlateGeometry {
 }
 
 export interface Plate extends PlateGeometry {
+  readonly assignment?: Assignment;
   readonly density: number;
   readonly friction?: number;
   readonly restitution?: number;
@@ -60,16 +63,20 @@ export class Roster {
       ? profile.plate
       : undefined;
   };
+  // [LAW:single-enforcer] A new cut of a free plate and a selection on
+  // existing stock can have identical outlines but different live owners.
+  #matches(id: symbol, source: Region<symbol>, stock?: PlateStock<symbol>) {
+    const profile = this.get(id)?.profile;
+    if (profile?.kind !== "plate") return false;
+    const { region, assignment } = profile.plate;
+    const owner = assignment?.kind === "support" ? assignment.stock : undefined;
+    return owner === stock && sameRegion(region, source);
+  }
   readonly canReceive = (id: symbol, source?: Region<symbol>) => {
-    const member = this.get(id);
-    if (!member?.dynamic) return false;
-    if (!source) return true;
-    const region =
-      member.profile?.kind === "plate"
-        ? member.profile.plate.region
-        : undefined;
-    return !!region && sameRegion(region, source);
+    return source ? this.#matches(id, source) : !!this.get(id)?.dynamic;
   };
+  readonly canSeparate = (split: Separation) =>
+    this.#matches(split.carrier, split.division.source, split.stock);
 
   constructor(prior?: Roster) {
     this.#bodies = prior

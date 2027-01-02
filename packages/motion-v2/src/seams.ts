@@ -78,11 +78,8 @@ export function partitionSeams<S extends symbol>(
 
 // [LAW:one-source-of-truth] Intersection spans and authored seams have the
 // same material-left traversal, even where islands only meet at a point.
-export function materialIslands<S extends symbol>(
-  frame: S,
-  edges: ReadonlyArray<Edge<S>>,
-) {
-  const outgoing = new Map<Point<S>, Array<Edge<S>>>();
+export function materialLoops<E extends RimEdge<symbol>>(edges: readonly E[]) {
+  const outgoing = new Map<Point<symbol>, E[]>();
   for (const edge of edges) {
     const { start } = edge;
     const next = outgoing.get(start);
@@ -92,13 +89,13 @@ export function materialIslands<S extends symbol>(
   for (const [at, candidates] of outgoing)
     candidates.sort((a, b) => angle(at, a.end, b.end));
 
-  function successor(edge: Edge<S>) {
+  function successor(edge: E) {
     const { start: back, end: at } = edge;
     const candidates = outgoing.get(at);
     if (!candidates) throw RangeError("open material seam");
     // The clockwise predecessor of the incoming reverse keeps the same face
     // on the left. Skip the reverse itself when the seam has two sides.
-    let wrap: Edge<S> | undefined, previous: Edge<S> | undefined;
+    let wrap: E | undefined, previous: E | undefined;
     for (const next of candidates) {
       const order = angle(at, next.end, back);
       if (!order) continue;
@@ -109,12 +106,12 @@ export function materialIslands<S extends symbol>(
     if (!next) throw RangeError("seam ends inside material");
     return next;
   }
-  const seen = new Set<Edge<S>>();
-  const loops: Array<Array<Edge<S>>> = [];
+  const seen = new Set<E>();
+  const loops: E[][] = [];
   for (const first of edges) {
     if (seen.has(first)) continue;
-    const loop: Array<Edge<S>> = [];
-    const vertices = new Set<Point<S>>();
+    const loop: E[] = [];
+    const vertices = new Set<Point<symbol>>();
     let edge = first;
     do {
       if (seen.has(edge) || vertices.has(edge.start))
@@ -128,7 +125,14 @@ export function materialIslands<S extends symbol>(
       throw RangeError("cut result requires non-touching simple contours");
     loops.push(loop);
   }
+  return loops;
+}
 
+export function materialIslands<S extends symbol>(
+  frame: S,
+  edges: ReadonlyArray<Edge<S>>,
+) {
+  const loops = materialLoops(edges);
   const outer: Array<{ loop: Array<Edge<S>>; holes: Array<Array<Edge<S>>> }> =
     [];
   const holes: Array<Array<Edge<S>>> = [];

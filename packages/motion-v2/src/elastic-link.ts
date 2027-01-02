@@ -268,7 +268,7 @@ export function attachSpring<W extends symbol, S extends symbol>(
     if (
       split &&
       (!ends.some((id) => id === Separation.require(split).carrier) ||
-        !frame.result.canReceive(split.carrier, split.division.source))
+        !frame.result.canSeparate(split))
     )
       throw RangeError("expected a spring on the separating plate");
     const available = (f: AssemblyFrame<S>) => ends.every((id) => !!f.get(id));

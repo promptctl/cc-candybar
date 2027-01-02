@@ -110,13 +110,13 @@ export class Connections {
   follow(edit: Follow<symbol>, bodies: Roster) {
     const { id, part } = edit;
     const split = Separation.require(edit.split);
-    const { carrier, division } = split;
+    const { carrier } = split;
     const mount = [...this.joints.values()].find((e) => e.reading.id === id);
     if (
       !mount ||
       mount.reading.kind !== "pin" ||
       !uses(mount.reading, carrier) ||
-      !bodies.canReceive(carrier, division.source)
+      !bodies.canSeparate(split)
     )
       throw RangeError("expected a pin on the source plate");
     const pin = mount.reading;
