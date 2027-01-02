@@ -32,6 +32,14 @@ const lanternPress = "studies/lantern/press.html";
 export function studies(landscape) {
   return [
     {
+      id: "tranche-6", topic: "CandyMotion · Tranche 6", title: "Impact Lab",
+      entries: [{
+        ...page("packages/motion-v2/example/installed-impact-lab/view/index.html", "studies/impact-lab/",
+          "Impact Lab", "Draw and strike a pane, catch a moving fragment, and aim two winds at a grain stream."),
+        entryPoint: "packages/motion-v2/example/installed-impact-lab/src/live-display.ts",
+      }],
+    },
+    {
       id: "tranche-5", topic: "CandyMotion · Tranche 5", title: "Rigid body physics",
       entries: [{
         ...page("packages/motion-v2/example/installed-surfaces/view/index.html", "studies/surfaces/",

@@ -17,6 +17,7 @@ import {
   type GrainId,
   type GrainRows,
   type GrainStream,
+  type Lifetime,
   type Outcome,
   type Region,
 } from "@promptctl/candymotion";
@@ -32,7 +33,11 @@ import { mark, pane, stock, type XY } from "./geometry.js";
 
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
 type Piece = { readonly key: symbol; readonly region: Region<typeof stock> };
-type Response = ImpactResponse<symbol, typeof stock>;
+type Response = {
+  readonly break: ImpactResponse<symbol, typeof stock>;
+  readonly spray?: Lifetime<symbol>;
+};
+export type PieceMark = Readonly<{ id: BodyId; at: XY }>;
 export type Fan = Readonly<{
   at: XY;
   direction: readonly [number, number];
@@ -42,6 +47,8 @@ export type Settings = Readonly<{
   rating: number;
   direction: readonly [number, number];
   restitution: number;
+  collisions: boolean;
+  cohesion: boolean;
   pull: number;
   push: number;
   damping: number;
@@ -68,6 +75,8 @@ const initial: Settings = {
   rating: 1,
   direction: [0, 1],
   restitution: 0.65,
+  collisions: true,
+  cohesion: true,
   pull: 2,
   push: 4,
   damping: 0.4,
@@ -97,7 +106,9 @@ function captureSettings(input: Settings): Settings {
     nonnegative.some((n) => !Number.isFinite(n) || n < 0) ||
     !Number.isFinite(input.restitution) ||
     input.restitution < 0 ||
-    input.restitution > 1
+    input.restitution > 1 ||
+    typeof input.collisions !== "boolean" ||
+    typeof input.cohesion !== "boolean"
   )
     throw Error("Choose nonnegative material values and a bounce from 0 to 1.");
   // [LAW:one-source-of-truth] The scene owns the settings it publishes to
@@ -106,6 +117,8 @@ function captureSettings(input: Settings): Settings {
     rating: input.rating,
     direction: bearing(input.direction),
     restitution: input.restitution,
+    collisions: input.collisions,
+    cohesion: input.cohesion,
     pull: input.pull,
     push: input.push,
     damping: input.damping,
@@ -172,7 +185,12 @@ export function reversedRows(rows: GrainRows): GrainRows {
  * the world owns the clock, identities and physical state. */
 export function impactLab(
   fork: Fork,
-  options: { region?: Region<typeof stock>; rows?: GrainRows } = {},
+  options: {
+    region?: Region<typeof stock>;
+    rows?: GrainRows;
+    position?: XY;
+    angle?: number;
+  } = {},
 ) {
   const world = createTimedWorld(Symbol("Impact Lab"), {
     unit: "simulation ms",
@@ -187,8 +205,9 @@ export function impactLab(
         bodies: [
           {
             id: donor,
-            x: 3.4,
-            y: 2.1,
+            x: options.position?.x ?? 3.4,
+            y: options.position?.y ?? 2.1,
+            angle: options.angle ?? 0,
             shape: { kind: "plate", region, metresPerUnit: 1 },
             motion: { kind: "dynamic", density: 1 },
           },
@@ -235,19 +254,23 @@ export function impactLab(
     }),
   );
   let air = take(wind(world, ports, fanOptions(settings.fans)));
-  const contactOptions = () => ({
+  const contactOptions = (s: Settings) => ({
     radius: { unit: "m" as const, value: 0.055 },
-    restitution: settings.restitution,
+    restitution: s.restitution,
   });
-  const springOptions = () => ({
+  const springOptions = (s: Settings) => ({
     spacing: { unit: "m" as const, value: 0.2 },
     reach: { unit: "m" as const, value: 0.65 },
-    pull: { unit: "N/m" as const, value: settings.pull },
-    push: { unit: "N/m" as const, value: settings.push },
-    damping: { unit: "N s/m" as const, value: settings.damping },
+    pull: { unit: "N/m" as const, value: s.pull },
+    push: { unit: "N/m" as const, value: s.push },
+    damping: { unit: "N s/m" as const, value: s.damping },
   });
-  let contact = take(discs(world, ports, contactOptions()));
-  let spring = take(cohesion(world, ports, springOptions()));
+  let contact: { stop: () => Outcome<unknown> } | undefined = take(
+    discs(world, ports, contactOptions(settings)),
+  );
+  let spring: { stop: () => Outcome<unknown> } | undefined = take(
+    cohesion(world, ports, springOptions(settings)),
+  );
 
   function attach(
     id: BodyId,
@@ -280,29 +303,36 @@ export function impactLab(
       : region.contours[0]![0]!;
   attach(root, region, mountMark, "pin", mount);
 
-  function arm(id: BodyId, change = false) {
+  function arm(id: BodyId, change = false, withSpray?: boolean) {
     const piece = pieces.get(id);
     if (!piece || !frame().get(id)) throw Error("Select a live piece first.");
     const previous = responses.get(id);
     // [LAW:one-source-of-truth] A published hit owns its pending split until
     // delivery, even if another strike or a setting change arrives meanwhile.
-    if (previous && (!change || take(world.evaluate(previous.plan)))) return;
-    if (previous) take(world.edit((d) => previous.withdraw(d)));
-    const response = take(
-      breakOnImpact(
-        world,
-        assemblyState,
-        loads,
-        id,
-        piece.region,
-        { unit: "N s", value: settings.rating },
-        { kind: "through", direction: settings.direction },
-      ),
-    );
-    responses.set(id, response);
-    if (!previous) {
-      take(sprayOnBreak(world, sparks.grains, assemblyState, id, 8));
+    if (previous && take(world.evaluate(previous.break.plan))) return;
+    let response = previous?.break;
+    if (!response || change) {
+      if (response) take(world.edit((d) => response!.withdraw(d)));
+      response = take(
+        breakOnImpact(
+          world,
+          assemblyState,
+          loads,
+          id,
+          piece.region,
+          { unit: "N s", value: settings.rating },
+          { kind: "through", direction: settings.direction },
+        ),
+      );
     }
+    let spray = previous?.spray;
+    if (withSpray === false && spray) {
+      take(world.edit((d) => d.withdraw(spray!)));
+      spray = undefined;
+    } else if (withSpray && !spray) {
+      spray = take(sprayOnBreak(world, sparks.grains, assemblyState, id, 8));
+    }
+    responses.set(id, { break: response, spray });
   }
 
   // [LAW:one-source-of-truth] Only a published successor proves a piece was
@@ -311,7 +341,7 @@ export function impactLab(
     const accepted = frame();
     for (const [id, response] of responses) {
       if (accepted.get(id)) continue;
-      const plan = take(world.evaluate(response.plan));
+      const plan = take(world.evaluate(response.break.plan));
       if (plan)
         for (const part of plan.split.division.parts) {
           const key = plan.split.key(part.id);
@@ -320,7 +350,7 @@ export function impactLab(
         }
       // The accepted successor now owns the geometry. Release the response's
       // captured carrier and split once the spray has consumed its record.
-      take(world.edit((d) => response.withdraw(d)));
+      take(world.edit((d) => response.break.withdraw(d)));
       pieces.delete(id);
       responses.delete(id);
     }
@@ -334,21 +364,38 @@ export function impactLab(
   function configure(input: Settings) {
     const next = captureSettings(input);
     const old = settings;
-    settings = next;
-    if (!sameFans(old.fans, next.fans))
-      take(air.set(fanOptions(settings.fans)));
-    if (old.restitution !== next.restitution) {
-      take(contact.stop());
-      contact = take(discs(world, ports, contactOptions()));
+    if (
+      old.collisions !== next.collisions ||
+      old.restitution !== next.restitution
+    ) {
+      if (contact) take(contact.stop());
+      contact = undefined;
+      try {
+        if (next.collisions)
+          contact = take(discs(world, ports, contactOptions(next)));
+      } catch (error) {
+        // A visitor may have overlapped grains while collisions were off.
+        // Leave the accepted setting and flight usable after a refused install.
+        if (old.collisions)
+          contact = take(discs(world, ports, contactOptions(old)));
+        throw Error(
+          `${error instanceof Error ? error.message : error}. Separate overlapping grains or reset before enabling collisions.`,
+        );
+      }
     }
     if (
+      old.cohesion !== next.cohesion ||
       old.pull !== next.pull ||
       old.push !== next.push ||
       old.damping !== next.damping
     ) {
-      take(spring.stop());
-      spring = take(cohesion(world, ports, springOptions()));
+      if (spring) take(spring.stop());
+      spring = next.cohesion
+        ? take(cohesion(world, ports, springOptions(next)))
+        : undefined;
     }
+    if (!sameFans(old.fans, next.fans)) take(air.set(fanOptions(next.fans)));
+    settings = next;
     if (
       old.rating !== next.rating ||
       old.direction[0] !== next.direction[0] ||
@@ -357,7 +404,7 @@ export function impactLab(
       for (const id of [...responses.keys()])
         if (frame().get(id)) arm(id, true);
   }
-  function throwStriker(id: BodyId, at: XY, speed: number) {
+  function throwStriker(id: BodyId, at: XY, speed: number, withSpray = true) {
     if (!Number.isFinite(speed) || speed < 0)
       throw Error("Choose a nonnegative strike speed.");
     const piece = pieces.get(id);
@@ -367,7 +414,7 @@ export function impactLab(
     if (where !== "material" && where !== "boundary")
       throw Error("Strike a point on the material.");
     const target = plateFrame(piece.region, 1).world(mark(at.x, at.y), pose);
-    arm(id);
+    arm(id, false, withSpray);
     const previous = frame().member(striker);
     if (previous)
       take(world.set(assemblyState, { kind: "remove", id: previous }));
@@ -401,6 +448,42 @@ export function impactLab(
       take(world.set(assemblyState, { kind: "release", id: caught.id }));
     const link = frame().connection(mount);
     if (link) take(world.set(assemblyState, { kind: "release", id: link.id }));
+  }
+  function joinPieces(
+    first: PieceMark,
+    second: PieceMark,
+    kind: "pin" | "fasten",
+  ) {
+    if (first.id === second.id) throw Error("Choose two different pieces.");
+    const accepted = frame();
+    function endpoint({ id, at }: PieceMark) {
+      const piece = pieces.get(id),
+        pose = accepted.get(id);
+      if (!piece || !pose) throw Error("Choose a live piece first.");
+      const point = mark(at.x, at.y),
+        where = locate(piece.region, point);
+      if (where !== "material" && where !== "boundary")
+        throw Error("Choose material or its boundary.");
+      return { local: plateFrame(piece.region, 1).on(id, point), pose };
+    }
+    const a = endpoint(first),
+      b = endpoint(second);
+    const previous = accepted.connection(catchKey);
+    if (previous)
+      take(world.set(assemblyState, { kind: "release", id: previous.id }));
+    const ends = { key: catchKey, contacts: false, a: a.local, b: b.local };
+    take(
+      world.set(
+        assemblyState,
+        kind === "pin"
+          ? { kind, ...ends }
+          : {
+              kind,
+              ...ends,
+              angle: b.pose.angle - a.pose.angle,
+            },
+      ),
+    );
   }
   function source(at: XY, rate: number) {
     if (
@@ -462,6 +545,7 @@ export function impactLab(
       bodies,
       grains: grainsShown,
       hammer: hammer && accepted.get(hammer),
+      hammerId: hammer,
       settings,
       emission: take(sparks.read()),
       ...last,
@@ -479,6 +563,7 @@ export function impactLab(
     configure,
     throwStriker,
     catchPiece,
+    joinPieces,
     release,
     source,
     burst,

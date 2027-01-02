@@ -290,7 +290,8 @@ test("a new strike and material edit preserve a pending split", () => {
 
 test("a delivered split retires its response after the spray is accepted", () => {
   const lab = impactLab(fork);
-  const receivers = () => take(lab.world.inspect()).work.filter((w) => w.kind === "receiver").length;
+  const receivers = () =>
+    take(lab.world.inspect()).work.filter((w) => w.kind === "receiver").length;
   try {
     const baseline = receivers();
     lab.throwStriker(lab.root, { x: 1, y: 2 }, 10);
@@ -401,6 +402,34 @@ test("a live catch holds the material mark, and a fastening also holds its angle
   }
   assert.ok(Math.abs(pin.angle - fasten.angle) > 0.0001);
   evidence.catches = { free, pin, fasten };
+});
+
+test("two live pieces can join at their own marks, and seam spray is optional", () => {
+  for (const spray of [false, true]) {
+    const lab = impactLab(fork);
+    try {
+      lab.throwStriker(lab.root, { x: 1, y: 2 }, 0.2, !spray);
+      advance(lab, 20);
+      lab.throwStriker(lab.root, { x: 1, y: 2 }, 10, spray);
+      advance(lab, 8);
+      const scene = lab.snapshot();
+      assert.equal(scene.bodies.length, 2);
+      assert.equal(scene.grains.length, spray ? 8 : 0);
+      const [a, b] = scene.bodies;
+      lab.joinPieces(
+        { id: a.id, at: centroid(a.region) },
+        { id: b.id, at: centroid(b.region) },
+        "fasten",
+      );
+      const joint = lab.snapshot().catch;
+      assert.equal(joint.kind, "fasten");
+      assert.equal(joint.a.frame.local, a.id);
+      assert.equal(joint.b.frame.local, b.id);
+      advance(lab, 1);
+    } finally {
+      lab.dispose();
+    }
+  }
 });
 
 function connected({
@@ -669,6 +698,85 @@ test("the installed contact and cohesion policies exchange signed impulses", () 
     }
   }
   evidence.interactions = results;
+});
+
+test("visitor switches remove each interaction and a refused collision install can be retried", () => {
+  for (const collisions of [false, true]) {
+    for (const cohesion of [false, true]) {
+      const lab = impactLab(fork);
+      try {
+        const settings = lab.snapshot().settings;
+        lab.configure({
+          ...settings,
+          collisions,
+          cohesion,
+          restitution: 1,
+          pull: 0,
+          push: 4,
+          damping: 0,
+        });
+        take(
+          lab.world.set(lab.ports[0], {
+            kind: "emit",
+            grains: [
+              {
+                number: 900,
+                at: { frame: "world", x: 5, y: 1 },
+                velocity: { frame: "world", xPerSecond: 1, yPerSecond: 0 },
+              },
+              {
+                number: 901,
+                at: { frame: "world", x: 5.12, y: 1 },
+                velocity: { frame: "world", xPerSecond: -1, yPerSecond: 0 },
+              },
+            ],
+          }),
+        );
+        const report = lab.advance(1);
+        assert.ok(report.accepted);
+        assert.equal(
+          report.transfers.some((t) => t.source === "disc impact"),
+          collisions,
+        );
+        assert.equal(
+          report.transfers.some((t) => t.source === "grain interaction"),
+          cohesion,
+        );
+        assert.equal(lab.snapshot().grains[0].vx > 0, !collisions);
+      } finally {
+        lab.dispose();
+      }
+    }
+  }
+  const lab = impactLab(fork);
+  try {
+    const settings = {
+      ...lab.snapshot().settings,
+      collisions: false,
+      cohesion: false,
+    };
+    lab.configure(settings);
+    take(
+      lab.world.set(lab.ports[0], {
+        kind: "emit",
+        grains: [0, 1].map((i) => ({
+          number: 900 + i,
+          at: { frame: "world", x: 5 + i * 0.05, y: 1 },
+          velocity: { frame: "world", xPerSecond: 0, yPerSecond: 0 },
+        })),
+      }),
+    );
+    assert.ok(lab.advance(1).accepted);
+    assert.throws(
+      () => lab.configure({ ...settings, collisions: true }),
+      /overlapping/,
+    );
+    assert.equal(lab.snapshot().settings.collisions, false);
+    assert.ok(lab.advance(1).accepted);
+    lab.configure(settings);
+  } finally {
+    lab.dispose();
+  }
 });
 
 test("sparse and dense provider work, quiet time and first wake", () => {

@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
+import { browserResult } from "../../test/browser-result.mjs";
+
+const chrome = [
+  process.env.CANDYMOTION_CHROME,
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+].find((path) => path && existsSync(path));
+
+test(
+  "the live workbench accepts touch, keyboard, changing causes and view reattachment",
+  {
+    skip: chrome ? false : "Chrome is unavailable",
+  },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "impact-browser-"));
+    try {
+      const here = fileURLToPath(new URL(".", import.meta.url));
+      const bundle = buildSync({
+        entryPoints: [join(here, "build/live-display.js")],
+        bundle: true,
+        format: "iife",
+        platform: "browser",
+        write: false,
+      }).outputFiles[0].text;
+      writeFileSync(join(dir, "app.js"), bundle);
+      writeFileSync(
+        join(dir, "study.css"),
+        readFileSync(join(here, "view/study.css")),
+      );
+      const html = readFileSync(join(here, "view/index.html"), "utf8")
+        .replace("./app/study.css", "./study.css")
+        .replace(
+          '<script type="module" src="./app/live-display.js"></script>',
+          `
+<pre id="result">pending</pre><script src="./app.js"></script>
+<script>
+(async () => {
+  const el = id => document.getElementById(id);
+  const check = (v, message) => { if (!v) throw Error(message); };
+  const until = async (predicate, message) => {
+    for (let i = 0; i < 250; i++) { if (predicate()) return; await new Promise(r => setTimeout(r, 20)); }
+    throw Error(message);
+  };
+  const change = (id, value, event = "input") => { el(id).value = value; el(id).dispatchEvent(new Event(event, {bubbles:true})); };
+  const step = n => { for (let i = 0; i < n; i++) el("step").click(); };
+  try {
+    await until(() => !el("controls").disabled, "cold load");
+    if (el("play").textContent === "Pause") el("play").click();
+    const canvas = el("bench");
+    check(canvas.getContext("2d").getImageData(1, 1, 1, 1).data[3], "initial canvas");
+    el("throw").click(); step(8);
+    check(el("measure").textContent.includes("2 pieces") && el("measure").textContent.includes("8 live"), "hard strike and seam spray");
+    check(el("activity").textContent === "Pane separated", "persistent split evidence");
+    el("join-start").click();
+    el("piece").selectedIndex = 1; el("piece").dispatchEvent(new Event("change"));
+    el("join-finish").click();
+    check(el("activity").textContent === "Pieces joined", "keyboard join");
+    el("release").click();
+    el("reset").click(); change("speed", "0.2"); el("throw").click(); step(20);
+    check(el("measure").textContent.includes("1 piece") && el("measure").textContent.includes("0 live"), "gentle strike");
+    el("reset").click(); change("speed", "10");
+    el("collisions").click(); el("cohesion").click();
+    el("collisions").click(); el("cohesion").click();
+    el("solid").click(); change("direction", "horizontal", "change");
+    el("throw").click(); step(10);
+    check(el("activity").textContent === "Pane stayed whole", "intact rim strike evidence: " + el("activity").textContent);
+    change("direction", "vertical", "change");
+    el("punched").click(); document.querySelector('[data-tool="strike"]').click();
+    change("place-x", "2.4"); change("place-y", "2.6"); el("place").click(); step(6);
+    check(!el("retry").hidden, "refused manual step");
+    canvas.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight", bubbles:true}));
+    check(!el("retry").hidden, "keyboard step respects refusal");
+    change("direction", "diagonal", "change"); el("retry").click();
+    check(el("retry").hidden && el("play").textContent === "Play", "manual retry remains paused");
+    document.querySelector('[data-tool="nozzle"]').click();
+    change("place-x", ""); el("place").click();
+    check(el("activity").textContent === "Action needs a new input", "invalid nozzle rejected");
+    el("burst").click(); step(2);
+    check(/[1-9][0-9]* live/.test(el("measure").textContent), "previous nozzle remains usable");
+    el("reset").click(); change("direction", "vertical", "change");
+    el("enable-a").click(); el("enable-b").click(); el("burst").click(); step(3);
+    check(el("measure").textContent.includes("served") && !el("wind").textContent.includes("emit a grain"), "wind sample");
+    el("view").click(); const tick = el("clock").textContent; step(3);
+    check(el("clock").textContent !== tick && canvas.style.visibility === "hidden", "detached simulation");
+    el("view").click(); check(canvas.style.visibility !== "hidden", "reattach");
+    canvas.dispatchEvent(new Event("contextlost")); canvas.dispatchEvent(new Event("contextrestored"));
+    document.querySelector("main").style.width = "360px";
+    await new Promise(r => setTimeout(r, 60));
+    canvas.setPointerCapture = () => {};
+    const pointer = (type, x, y) => {
+      const r = canvas.getBoundingClientRect(), scale = Math.min(r.width / 9.2, r.height / 5.4);
+      canvas.dispatchEvent(new PointerEvent(type, {pointerId:9, pointerType:"touch", button:0,
+        clientX:r.left + r.width/2 + (x-4.25)*scale, clientY:r.top + r.height/2 + (2.2-y)*scale}));
+    };
+    el("solid").click(); document.querySelector('[data-tool="punch"]').click();
+    pointer("pointerdown", 3.1, 1.7); pointer("pointermove", 3.7, 2.3); pointer("pointerup", 3.7, 2.3);
+    check(el("activity").textContent === "Pane punched", "touch punch: " + el("message").textContent);
+    document.querySelector('[data-tool="inspect"]').click(); pointer("pointerdown", 2.5, 2.1);
+    check(el("activity").textContent.startsWith("Probe"), "geometry probe");
+    el("outline").value = "1,1\\n5,1\\n5,3\\n1,3"; el("draw-submit").click();
+    check(el("activity").textContent === "Pane drawn", "keyboard outline");
+    canvas.focus(); canvas.dispatchEvent(new KeyboardEvent("keydown", {key:"s", bubbles:true}));
+    check(el("activity").textContent === "Striker launched", "keyboard strike");
+    el("result").textContent = "passed";
+  } catch (e) { el("result").textContent = "failed " + e.message; }
+})();
+</script>`,
+        );
+      const page = join(dir, "test.html");
+      writeFileSync(page, html);
+      assert.equal(
+        await browserResult(chrome, page, join(dir, "profile")),
+        "passed",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);

@@ -36,6 +36,8 @@ run("npm", "--prefix", "packages/motion-v2", "run", "study");
 run("npm", "--prefix", "packages/motion-v2", "run", "lantern");
 run("npm", "--prefix", "packages/motion-v2", "run", "glasswing");
 run("npm", "--prefix", "packages/motion-v2", "run", "surfaces");
+run("npm", "--prefix", "packages/motion-v2", "run", "impact-lab");
+copies.set("studies/impact-lab/app/study.css", "packages/motion-v2/example/installed-impact-lab/view/study.css");
 const surfaces = "packages/motion-v2/example/installed-surfaces/";
 copies.set("studies/surfaces/app/study.css", surfaces + "view/study.css");
 const lantern = "packages/motion-v2/example/installed-lantern/";
