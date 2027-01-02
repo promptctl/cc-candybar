@@ -2556,6 +2556,24 @@ interior edge. Subdivision preserves that incidence. Use the source region
 for pins and measurements so changing the drawing leaves them in place.
 See [the opening and bridge example](example/mesh.ts).
 
+## Carry print across a cut
+
+Give each source triangle a `Face`. Call `cornerPatch(face, corners, texture)`
+with its ordered material points and a corner attribute. Its reader receives
+the face and a local index (0, 1 or 2) and returns `{ u, v }`. The patch
+captures those three readings immediately, so a packed provider can reuse
+its cursor. Call `patch.sample(point)` for an interpolated coordinate inside
+that face, including its edges, or `undefined` outside it.
+
+Build `const mesh = tessellate(piece.region, maxEdge)` once for a surviving
+piece. Use `mesh.flatMap(patch.transfer)` for each source face. Transfer
+clips one supplied material triangle against that face. Each result
+has the source `face`, three `corners` and the corresponding `uv` triple.
+Shared positions can carry different values on different faces.
+Use `mapCut` to identify the separate exposed walls and supply their finish.
+See [two prints at the same seam](example/corners.ts) and
+[wall appearance](example/cut-ink.ts).
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
