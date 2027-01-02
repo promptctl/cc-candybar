@@ -5,7 +5,7 @@ import {
   type Region,
 } from "@promptctl/candymotion";
 import { mark, type XY, type stock } from "./geometry.js";
-import { bounds, type strike } from "./sheet.js";
+import { bounds, duration, type strike } from "./sheet.js";
 import type { impactLab, PieceMark } from "./study.js";
 
 export type Scene = ReturnType<ReturnType<typeof impactLab>["snapshot"]>;
@@ -106,11 +106,7 @@ function circle(g: CanvasRenderingContext2D, at: XY, r: number, fill?: string) {
   g.stroke();
 }
 
-function fissures(
-  g: CanvasRenderingContext2D,
-  hit: NonNullable<Ink["hit"]>,
-  unit: number,
-) {
+function trace(hit: NonNullable<Ink["hit"]>) {
   const path = new Path2D(),
     glint = new Path2D();
   for (const {
@@ -118,21 +114,29 @@ function fissures(
     seconds,
   } of hit.cut.cracks) {
     if (hit.seconds < seconds) break;
-    for (const shape of hit.seconds - seconds < 0.023
-      ? [path, glint]
-      : [path]) {
-      shape.moveTo(a.x, a.y);
-      shape.lineTo(b.x, b.y);
+    path.moveTo(a.x, a.y);
+    path.lineTo(b.x, b.y);
+    if (hit.seconds < duration && hit.seconds - seconds < 0.023) {
+      glint.moveTo(a.x, a.y);
+      glint.lineTo(b.x, b.y);
     }
   }
+  return { path, glint };
+}
+
+function fissures(
+  g: CanvasRenderingContext2D,
+  { path, glint }: ReturnType<typeof trace>,
+  unit: number,
+) {
   g.lineCap = "round";
   g.strokeStyle = "#100e26d9";
-  g.lineWidth = 2.45 * unit;
+  g.lineWidth = 1.8 * unit;
   g.stroke(path);
   g.save();
   g.translate(-unit * 0.55, unit * 0.8);
   g.strokeStyle = "#fff2ddbc";
-  g.lineWidth = 1.05 * unit;
+  g.lineWidth = 0.86 * unit;
   g.stroke(path);
   g.shadowColor = "#ffb26d";
   g.shadowBlur = 8;
@@ -222,6 +226,7 @@ export function paint(
   g.lineCap = "round";
   const unit = 1 / scale;
   const separated = scene.bodies.length > 1;
+  const cracks = ink.hit && trace(ink.hit);
   for (const piece of scene.bodies) {
     const { pose, region } = piece,
       { path, c } = local(region);
@@ -247,7 +252,7 @@ export function paint(
     if (view.portrait) g.drawImage(print, 836, 0, 512, 1024, -1, -2, 2, 4);
     else g.drawImage(print, -2, -1, 4, 2);
     g.restore();
-    if (ink.hit) fissures(g, ink.hit, unit);
+    if (cracks) fissures(g, cracks, unit);
     g.restore();
     const highlighted = ink.held.some((h) => h.id === piece.id);
     g.lineWidth = unit * (highlighted ? 2 : 1);

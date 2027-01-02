@@ -1,8 +1,7 @@
-import { area } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import type { XY } from "./geometry.js";
 import { landscape } from "./landscape.js";
-import { camera, paint, pick, type Ink } from "./paint.js";
+import { camera, paint, pick, onWorld, type Ink } from "./paint.js";
 import {
   duration,
   materials,
@@ -120,11 +119,18 @@ async function start() {
     dirty = true;
   }
   function strikeAt(at: XY, work: number) {
-    reset();
+    if (hit) reset();
+    else {
+      if (scene.catch) {
+        lab.release();
+        held = [];
+        show();
+      }
+      cursor = undefined;
+      pause(false);
+    }
     const cut = strike(mesh, at, work, material);
-    const target = view.portrait
-      ? { x: 1 - at.y, y: at.x - 2 }
-      : { x: at.x - 2, y: at.y - 1 };
+    const target = onWorld(scene.bodies[0]!, at);
     hit = { cut, seconds: 0, at: target, mark: at };
     repeat.hidden = false;
     previous = performance.now();
@@ -135,10 +141,14 @@ async function start() {
     if (!hit) return;
     const split = hit.cut.separation;
     if (split) {
+      if (scene.catch) {
+        lab.release();
+        held = [];
+      }
       lab.detach(split);
       show();
     }
-    select("strike");
+    select(tool);
   }
   function stream(at: XY | undefined) {
     source = at;
@@ -205,7 +215,7 @@ async function start() {
         return;
       }
       const body = scene.bodies.find((p) => p.id === piece.id)!;
-      const mass = area(body.region);
+      const mass = body.pose.mass!.mass;
       const factor = mass * Math.min(2, 1 / Math.max(0.1, distancePulled));
       lab.push(
         piece,
@@ -268,7 +278,7 @@ async function start() {
     dirty = true;
   }
   canvas.onpointerdown = (e) => {
-    if (gesture || e.button !== 0) return;
+    if (gesture || e.button !== 0 || (!e.isPrimary && e.isTrusted)) return;
     if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
     begin(e.pointerId, view.client(e));
   };
@@ -303,7 +313,7 @@ async function start() {
         x: clamp(at.x + move.x, view.size.x),
         y: clamp(at.y + move.y, view.size.y),
       };
-      if (gesture) gesture.to = cursor;
+      if (gesture?.id === -1) gesture.to = cursor;
     } else if (e.key === " " || e.key === "Enter") {
       if (!e.repeat && !gesture) begin(-1, at);
       cursor = at;
