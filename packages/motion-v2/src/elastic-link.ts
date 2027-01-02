@@ -1,5 +1,5 @@
 import type { Outcome } from "./outcome.js";
-import type { Query, Reading, Receiving } from "./access.js";
+import type { Reading, Receiving } from "./access.js";
 import { ratio } from "./binary.js";
 import { skipContribution } from "./contribution.js";
 import type { TimedEdit } from "./declaration.js";
@@ -73,7 +73,7 @@ export interface ElasticReading<S extends symbol> {
   readonly last?: ElasticStep<S>;
 }
 export interface ElasticLink<W extends symbol, S extends symbol> {
-  readonly reading: Query<W, ElasticReading<S>>;
+  readonly read: () => Outcome<ElasticReading<S>>;
   readonly history: Reading<W, Pick<ElasticReading<S>, "last">>;
   readonly withdraw: (draft: Pick<TimedEdit<W>, "withdraw">) => undefined;
 }
@@ -150,7 +150,10 @@ function measured<S extends symbol>(
 
 /** Bind one compliant path to a live assembly. Each end carries its own reaction. */
 export function attachSpring<W extends symbol, S extends symbol>(
-  world: Pick<ReturnType<typeof createTimedWorld<W>>, "read" | "edit">,
+  world: Pick<
+    ReturnType<typeof createTimedWorld<W>>,
+    "read" | "edit" | "evaluate"
+  >,
   state: Reading<W, AssemblyFrame<S>>,
   port: Receiving<W, AssemblyInput>,
   path: ElasticPath<NoInfer<S>>,
@@ -270,7 +273,7 @@ export function attachSpring<W extends symbol, S extends symbol>(
   return {
     ...attached,
     result: Object.freeze({
-      reading,
+      read: () => world.evaluate(reading),
       history,
       withdraw(d: Pick<TimedEdit<W>, "withdraw">) {
         for (const binding of bindings) d.withdraw(binding);

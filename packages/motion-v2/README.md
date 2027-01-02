@@ -2847,7 +2847,7 @@ and keeps both endpoints live. Pass a point from `plateFrame(...).on` to
 retain its material mark. A fixed end supplies a reaction without receiving
 a second load.
 
-Evaluate `world.evaluate(link.reading)` after acceptance. Its `state`
+Call `link.read()` after acceptance. Its `state`
 includes both poses, marks, strain and stored energy, even immediately
 after a pose edit. The latest measured interval,
 `last`, retains its own `start` and `end`, signed work into the path from actual

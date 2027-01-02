@@ -76,7 +76,7 @@ function strip(held: boolean, reverse: boolean) {
     }),
   );
   const [first, second] = [install("first"), install("second")];
-  const sample = (link: Link) => result(w.evaluate(link.reading)).state;
+  const sample = (link: Link) => result(link.read()).state;
   const open = (link: Link, i: number) => {
     const next = result(w.read(stock)).without(paths.bonds[i]!.id);
     result(
@@ -86,7 +86,7 @@ function strip(held: boolean, reverse: boolean) {
       }),
     );
     check(
-      !w.evaluate(link.reading).accepted && !w.read(link.history).accepted,
+      !link.read().accepted && !w.read(link.history).accepted,
       "retired path",
     );
     return connectedRegions(result(w.read(stock))).length;
@@ -110,7 +110,7 @@ function strip(held: boolean, reverse: boolean) {
     );
     result(w.time.advance(400));
   }
-  const asleep = result(w.evaluate(resting.reading));
+  const asleep = result(resting.read());
   const prior = sample(second);
   expect(prior.load.extension.value, 0.1);
   expect(prior.a.force.x.value + sample(first).a.force.x.value, 20);
@@ -123,7 +123,7 @@ function strip(held: boolean, reverse: boolean) {
     expect(sample(second).tension.value, 20);
     check(
       read().get(read().member(quiet.id)!)!.sleeping &&
-        result(w.evaluate(resting.reading)) === asleep,
+        result(resting.read()) === asleep,
       "woke unrelated stock",
     );
     const kick = force(moving, pin(moving), 1);
@@ -167,7 +167,7 @@ function membrane(height: number, spin: number, veto = false) {
   const high = thread(left, 0.25, 1.025, "upper");
   const low = thread(left, -0.25, 1.025, "lower");
   const cross = thread(upper, 0, 1.45, "vertical");
-  const sample = (link: Link) => result(w.evaluate(link.reading));
+  const sample = (link: Link) => result(link.read());
   const before = sample(high);
   check(
     Object.isFrozen(before.state.b.anchor.frame) &&
@@ -333,7 +333,13 @@ membrane(0, -2);
       material: spring(24, 0.75),
     }),
   );
-  const current = () => result(w.evaluate(link.reading));
+  void function authority() {
+    // @ts-expect-error Observation carries no authority to retire a guard.
+    w.withdraw(link.read);
+    // @ts-expect-error History cannot be retired without the forces.
+    w.withdraw(link.history);
+  };
+  const current = () => result(link.read());
   expect(current().state.tension.value, 6);
   result(w.time.advance(1));
   const before = current();
