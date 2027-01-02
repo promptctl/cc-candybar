@@ -5,6 +5,7 @@ import {
   defaultLife,
   defaultSpread,
   lifetimes,
+  lifeStep,
   floorY,
   landing,
   mouth,
@@ -23,6 +24,7 @@ const haze = document.createElement("canvas");
 const light = haze.getContext("2d")!;
 const life = document.querySelector<HTMLInputElement>("#life")!;
 const cone = document.querySelector<HTMLInputElement>("#cone")!;
+life.step = String(lifeStep);
 life.min = String(lifetimes[0]);
 life.max = String(lifetimes.at(-1));
 function tune() {

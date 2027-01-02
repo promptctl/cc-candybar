@@ -1539,12 +1539,12 @@ test("Spark Forge keeps old sparks during a sweep and bounds the shower", (t) =>
   };
   assert.ok(count() > 100);
   for (let i = 0; i < 90; i++) jet.advance();
-  assert.equal(count(), steadyLimit);
+  assert.equal(count(), steadyLimit(defaultLife));
   for (let i = 0; i < 5; i++) jet.fire({ angle: 1, reach: 1 }, true);
   jet.advance();
-  assert.equal(count(), steadyLimit + flareLimit);
+  assert.equal(count(), steadyLimit(defaultLife) + flareLimit);
   for (let i = 0; i < defaultLife / stepMs; i++) jet.advance();
-  assert.equal(count(), steadyLimit);
+  assert.equal(count(), steadyLimit(defaultLife));
   assert.equal(jet.read().get(survivor), undefined);
   jet.stop();
   for (let i = 0; i < 90; i++) jet.advance();
@@ -1619,7 +1619,7 @@ test("Spark Forge changes lifetime under sustained fire without accumulating sou
   const jet = forge();
   t.after(() => jet.dispose());
   const ticks = lifetimes.at(-1) / stepMs;
-  const perStep = (steadyLimit * stepMs) / defaultLife;
+  const perStep = (steadyLimit(defaultLife) * stepMs) / defaultLife;
   for (let tick = 0; tick <= ticks; tick++) {
     jet.tune(lifetimes[tick % lifetimes.length], 60);
     jet.fire({ angle: 1, reach: 1 }, tick % 8 === 0);
