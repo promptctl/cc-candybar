@@ -459,6 +459,11 @@ to place sites along the rays or grain. Other patterns keep the reference
 cells. Use `prepareFracture` directly to compare laws on identical cells.
 It returns the wall law for the mesh you supplied.
 
+Both panes use `physicalMaterials.glass`. Pass `fracturePatterns.pane` or
+`fracturePatterns.tempered` as the preparation. To isolate the effect of
+tempering on the same mesh, keep the surface resistance and set
+`storedEnergyDensity` to `{unit: "J/m³", value: 0}` on the latter.
+
 Impact Lab uses a single localized pulse to illustrate these tendencies.
 The cited experiments use different specimens, supports and impactors.
 Their visible failure modes guide the examples. The slider measures energy
@@ -468,6 +473,7 @@ put into the model, so its readings cannot predict a real impact threshold.
 | --- | --- |
 | Coarse stone | [Rock indentation](https://skb.se/publikation/16307/R-99-11_OCR.pdf#page=23) produces a crushed contact zone with cracks extending beyond it. Weaker small blocks near the contact allow local chips to come free. |
 | Annealed glass | [Low velocity impact](https://www.nist.gov/system/files/documents/2016/09/22/glass_fractures.pdf#page=2) produces long radial cracks. Peripheral cracks can join rays in a restrained pane. Their resistance is adjustable separately. |
+| Tempered glass | [Stored strain energy in tempered fragments](https://backend.orbit.dtu.dk/ws/files/170611785/Fragment_expR1.pdf) explains why a break can spread well beyond the impact. The strengthened surface resists a light hit. After rupture many small pieces can release across the pane. |
 | Aluminum sheet | [Plastic deflection](https://journals.sagepub.com/doi/10.1177/0954406217726564) takes work before a tear can open. See the broad dent under a moderate hit. |
 | Titanium alloy | [Impact tests of Ti–6Al–4V](https://www2.lbl.gov/ritchie/Library/PDF/PetersMSE2001.pdf) show localized indentation and possible damage near the rim. This sample resists permanent opening more than the aluminum sheet. |
 | Straight-grained wood | [Wood fractures preferentially along the grain](https://research.fs.usda.gov/download/treesearch/7149.pdf#page=25). Rotate it to move the long splits and splinters with the fibers. |
@@ -497,12 +503,22 @@ largest effective opening sets irreversible damage. The work of fully
 opening a wall equals its length times thickness times fracture energy.
 Refine the mesh if the peak opening exceeds the separation opening.
 
+In prestressed stock, a through break can also release stored strain.
+A front travels from a failed wall via adjacent cell centres at the
+effective elastic speed √(E/ρ). Each cell apportions its volume among its
+bonds by wall length. A wall opens on arrival if the shares from both
+sides can pay the remaining work. Only the amount used is charged, once,
+as `result.releasedJoules`. The model leaves excess strain in the pieces
+and supplies no additional kick. It approximates the stronger surface
+with a resistance multiplier and leaves the stress profile across the
+thickness unresolved.
+
 A pulse uses velocity Verlet on a nonincreasing time step. Before handoff,
 sum the irreversible work and the cells’ translational and rotational kinetic
-energy. This sum can be less than the input because some work remains in
-elastic strain. The solver halves the step if that sum exceeds the supplied
-energy by more than 0.1% or if irreversible work alone exceeds the input at
-all. After eight halvings an unresolved solve raises a `RangeError`. This
+energy. The budget is the impact plus released strain energy. Some work
+can remain in elastic strain. The solver halves the step if the sum exceeds
+the budget by more than 0.1% of the impact or if irreversible work alone
+exceeds the budget at all. After eight halvings an unresolved solve raises a `RangeError`. This
 bounds energy creation for the returned pulse. Individual crack locations
 and times still depend on the mesh and numerical resolution.
 

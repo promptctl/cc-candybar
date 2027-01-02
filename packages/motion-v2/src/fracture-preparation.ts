@@ -32,6 +32,8 @@ export type BondPattern =
       readonly kind: "sheet";
       readonly spacing: number;
       readonly seams: number;
+      readonly interior?: number;
+      readonly storedEnergyDensity?: CohesiveLaw["storedEnergyDensity"];
     };
 
 // Resistance multipliers on potential boundaries. A ratio below one
@@ -54,6 +56,13 @@ export const fracturePatterns = Object.freeze({
     splinters: 0.63,
   },
   ductile: { kind: "sheet", spacing: 0.55, seams: 0.95 },
+  tempered: {
+    kind: "sheet",
+    spacing: 0.18,
+    seams: 1.6,
+    interior: 2,
+    storedEnergyDensity: Object.freeze({ unit: "J/m³", value: 21000 }),
+  },
 } as const satisfies Record<string, BondPattern>);
 for (const pattern of Object.values(fracturePatterns)) {
   if (pattern.kind === "fibers") Object.freeze(pattern.plies);
@@ -208,7 +217,8 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
     case "sheet":
       return (a: Location, b: Location) => {
         const primary = block(a, spacing) !== block(b, spacing);
-        if (pattern.kind === "sheet") return primary ? pattern.seams : 1;
+        if (pattern.kind === "sheet")
+          return primary ? pattern.seams : (pattern.interior ?? 1);
         const chip =
           block(a, spacing * 0.48) !== block(b, spacing * 0.48) &&
           Math.hypot(a.x + b.x - 2 * hit.x, a.y + b.y - 2 * hit.y) <
@@ -295,7 +305,7 @@ export function prepareFracture<S extends symbol>(
 ) {
   Division.require(mesh);
   const hit = capturePoint(mesh.source.representation, impact);
-  return assignWalls(mesh, material, boundaries(pattern, hit, angle));
+  return assignWalls(mesh, material, pattern, boundaries(pattern, hit, angle));
 }
 
 /** Align the sampling to the pattern and assign its resistance in the
@@ -311,18 +321,26 @@ export function prepareFractureSheet<S extends symbol>(
   const hit = capturePoint(reference.source.representation, impact);
   const scale = boundaries(pattern, hit, angle);
   const mesh = alignFractureMesh(reference, pattern, hit, angle);
-  return Object.freeze({ mesh, material: assignWalls(mesh, material, scale) });
+  return Object.freeze({
+    mesh,
+    material: assignWalls(mesh, material, pattern, scale),
+  });
 }
 
 function assignWalls<S extends symbol>(
   mesh: Division<S>,
   material: CohesiveLaw,
+  pattern: BondPattern,
   scale: ReturnType<typeof boundaries>,
 ) {
   const centres = new Map(mesh.parts.map((p) => [p.id, centroid(p.region)]));
   const strength = inUnit("Pa", material.strength),
     work = inUnit("J/m²", material.fractureEnergy);
+  const stored =
+    (pattern.kind === "sheet" ? pattern.storedEnergyDensity : undefined) ??
+    material.storedEnergyDensity;
   const base = {
+    ...(stored && { storedEnergyDensity: captureQuantity(stored) }),
     modulus: captureQuantity(material.modulus),
     shearModulus: captureQuantity(material.shearModulus),
     ...(material.plasticOpening && {

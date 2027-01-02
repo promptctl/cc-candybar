@@ -1173,6 +1173,71 @@ test("a thin tapered shard keeps its area when it enters motion", () => {
   }
 });
 
+test("only a through break unlocks the finite store in a prestressed sheet", () => {
+  const mesh = specimen();
+  const at = { x: 2, y: 1 };
+  const pattern = fracturePatterns.tempered;
+  const held = strike(mesh, at, 2, "glass", { pattern });
+  assert.equal(held.cracks.length, 0);
+  assert.equal(held.releasedJoules, 0);
+  assert.equal(held.separation, undefined);
+
+  const work = 10;
+  const control = strike(mesh, at, work, "glass", {
+    pattern: { ...pattern, storedEnergyDensity: { unit: "J/m³", value: 0 } },
+  });
+  const diced = strike(mesh, at, work, "glass", { pattern });
+  assert.equal(control.releasedJoules, 0);
+  assert.ok(control.dissipatedJoules <= work);
+  // Both sheets have the same surface protection and the same seed crack.
+  assert.deepEqual(control.cracks[0], diced.cracks[0]);
+  const radius = (p, e) =>
+    Math.hypot(e.wall.start.x - p.x, e.wall.start.y - p.y);
+  assert.ok(control.cracks.every((e) => radius(at, e) < 1.5));
+  const available =
+    area(mesh.source) * 0.0004 * pattern.storedEnergyDensity.value;
+  for (const [origin, hit] of [
+    [at, diced],
+    [
+      { x: 0.35, y: 0.5 },
+      strike(mesh, { x: 0.35, y: 0.5 }, work, "glass", { pattern }),
+    ],
+  ]) {
+    assert.ok(hit.dissipatedJoules > work);
+    assert.ok(hit.releasedJoules <= available);
+    assert.ok(hit.dissipatedJoules <= work + hit.releasedJoules);
+    const far = hit.cracks.find((e) => radius(origin, e) > 2);
+    assert.ok(far && far.seconds > hit.cracks[0].seconds);
+    assert.ok(radius(origin, hit.cracks[0]) < 0.55);
+    const { division, motion } = hit.separation;
+    assert.ok(
+      division.parts.every((p) => area(p.region) < 0.03 * area(mesh.source)),
+    );
+    near(
+      division.parts.reduce((sum, p) => sum + area(p.region), 0),
+      area(mesh.source),
+    );
+    near(
+      motion.reduce((sum, p) => sum + p.x, 0),
+      0,
+    );
+    near(
+      motion.reduce((sum, p) => sum + p.y, 0),
+      0,
+    );
+  }
+  const lab = mountedSample(fork, mesh, "glass");
+  try {
+    lab.detach(diced.separation);
+    const scene = lab.snapshot();
+    assert.equal(scene.bodies.length, diced.separation.division.parts.length);
+    assert.ok(scene.bodies.some((b) => Math.hypot(b.pose.vx, b.pose.vy) > 0.1));
+    assert.ok(lab.advance(4).accepted);
+  } finally {
+    lab.dispose();
+  }
+});
+
 test("material, loading and time determine crack growth before actual island release", () => {
   const mesh = specimen(),
     at = { x: 2, y: 1 };

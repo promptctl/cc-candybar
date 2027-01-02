@@ -78,6 +78,8 @@ function initialState<S extends symbol>(
       torque: 0,
       bending: 0,
       radius: 0,
+      bondedLength: 0,
+      arrival: Infinity,
       vx,
       vy,
       dx: 0,
@@ -143,6 +145,7 @@ function link<S extends symbol>(
   a: Node,
   b: Node,
   thickness: number,
+  density: number,
   law: CohesiveLaw,
 ) {
   const e = positive("Pa", law.modulus),
@@ -173,6 +176,15 @@ function link<S extends symbol>(
       "resolve the cohesive opening with smaller cells or higher fracture energy",
     );
   const stiffness = k * Math.max(1, shear);
+  // Divide each cell's finite store among its walls in proportion to
+  // their lengths. A second crack front cannot claim the same share.
+  a.bondedLength += width;
+  b.bondedLength += width;
+  const stored = law.storedEnergyDensity
+    ? inUnit("J/m³", law.storedEnergyDensity)
+    : 0;
+  if (stored < 0) throw RangeError("expected nonnegative stored energy");
+  const transit = Math.sqrt(density / e);
   a.radius = Math.max(a.radius, Math.hypot(ax, ay));
   b.radius = Math.max(b.radius, Math.hypot(bx, by));
   a.stiffness += stiffness;
@@ -199,8 +211,45 @@ function link<S extends symbol>(
     yielded: 0,
     softened: 0,
     work: gc * area,
+    released: 0,
+    reserve: (stored * width) / density,
+    toA: transit * Math.hypot(ax, ay),
+    toB: transit * Math.hypot(bx, by),
     peak: 0,
   };
+}
+
+type Link = ReturnType<typeof link>;
+
+function spent(l: Link) {
+  if (l.peak === l.limit) return l.work;
+  const plastic = l.force * l.slip;
+  return plastic + (l.work - l.force * l.plastic) * workFraction(l);
+}
+
+// A through rupture exposes the tensile core. Allow its release to
+// travel via the adjacent centroids at the elastic wave speed. Stored
+// strain pays only for fracture work, never a second launch impulse.
+function release(l: Link, time: number) {
+  const { a, b, toA, toB } = l;
+  if (
+    l.peak < l.limit &&
+    l.reserve &&
+    time >= Math.min(a.arrival + toA, b.arrival + toB)
+  ) {
+    const remaining = l.work - spent(l);
+    if (
+      l.reserve * (a.mass / a.bondedLength + b.mass / b.bondedLength) >=
+      remaining
+    ) {
+      l.released = remaining;
+      l.peak = l.limit;
+    }
+  }
+  if (l.peak === l.limit) {
+    a.arrival = Math.min(a.arrival, time + toA);
+    b.arrival = Math.min(b.arrival, time + toB);
+  }
 }
 
 // Apply the equal and opposite tractions at the common midpoint.
@@ -222,6 +271,7 @@ function transmit(l: ReturnType<typeof link>, time: number) {
     l.peak = Math.min(limit, opening - l.slip);
     if (!l.softened && opening > onset + l.plastic) l.softened = time;
   }
+  if (intact) release(l, time);
   // The plastic opening is the new unloaded gap. Softening then
   // reduces the elastic secant. Closure still transmits compression.
   const elastic =
@@ -346,19 +396,15 @@ function integrate<S extends symbol>(
         cracks.push(Object.freeze({ wall: l.wall, seconds: time }));
     for (const p of nodes) accelerate(p, dt / 2);
   }
-  const dissipatedJoules = links.reduce((sum, l) => {
-    if (l.peak === l.limit) return sum + l.work;
-    return (
-      sum + l.force * l.slip + (l.work - l.force * l.plastic) * workFraction(l)
-    );
-  }, 0);
+  const dissipatedJoules = links.reduce((sum, l) => sum + spent(l), 0);
+  const releasedJoules = links.reduce((sum, l) => sum + l.released, 0);
   const kinetic = nodes.reduce(
     (sum, p) =>
       sum +
       (p.mass * (p.vx * p.vx + p.vy * p.vy) + p.inertia * p.spin * p.spin) / 2,
     0,
   );
-  return { cracks, dissipatedJoules, kinetic };
+  return { cracks, dissipatedJoules, releasedJoules, kinetic };
 }
 
 // Refine on the same captured input, without invoking author callbacks again.
@@ -378,17 +424,17 @@ function solve<S extends symbol>(
       a: byId.get(w.a.id)!,
       b: byId.get(w.b.id)!,
     }));
-    const { cracks, dissipatedJoules, kinetic } = integrate(
+    const { cracks, dissipatedJoules, releasedJoules, kinetic } = integrate(
       nodes,
       links,
       seconds,
       subdivision,
     );
     if (
-      dissipatedJoules <= joules &&
-      kinetic + dissipatedJoules <= joules * 1.001
+      dissipatedJoules <= joules + releasedJoules &&
+      kinetic + dissipatedJoules <= joules * 1.001 + releasedJoules
     )
-      return { cracks, dissipatedJoules, links, byId };
+      return { cracks, dissipatedJoules, releasedJoules, links, byId };
   }
   throw RangeError("could not resolve the pulse within its energy budget");
 }
@@ -416,16 +462,18 @@ export function propagateFracture<S extends symbol>(
   )
     throw RangeError("expected a connected sheet");
   const material = sheet.material;
+  const density = positive("kg/m³", sheet.density);
   const walls = mesh.seams.map((wall) =>
     link(
       wall,
       cells.get(wall.a)!,
       cells.get(wall.b)!,
       thickness,
+      density,
       typeof material === "function" ? material(wall) : material,
     ),
   );
-  const { cracks, dissipatedJoules, links, byId } = solve(
+  const { cracks, dissipatedJoules, releasedJoules, links, byId } = solve(
     nodes,
     walls,
     seconds,
@@ -476,6 +524,7 @@ export function propagateFracture<S extends symbol>(
         ),
     ),
     dissipatedJoules,
+    releasedJoules,
     separation,
   });
 }

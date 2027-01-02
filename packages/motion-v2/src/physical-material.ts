@@ -8,6 +8,8 @@ export interface CohesiveLaw {
   /** Permanent opening before softening. Its work is included in fractureEnergy. */
   readonly plasticOpening?: Quantity<"m">;
   readonly fractureEnergy: Quantity<"J/m²">;
+  /** Residual strain energy available per unit volume after a crack arrives. */
+  readonly storedEnergyDensity?: Quantity<"J/m³">;
 }
 
 export interface PhysicalMaterial extends CohesiveLaw {
