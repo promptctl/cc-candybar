@@ -47,14 +47,18 @@ function trial(
   tough = false,
   veto = false,
   offset = 0.375,
+  reverse = false,
 ) {
   const region = perforated ? ring : solid;
   const cut = dividePlate(region, at(0, -0.5), at(0, 0.5));
   const [a, b] = cut.parts.map((p) => p.id);
-  const count = perforated ? 2 : 1;
+  const weak = Symbol("weak"),
+    strong = Symbol("strong");
+  const keys = perforated ? [weak, strong] : [strong];
+  const count = keys.length;
   const graph = bonded(
     [a, b],
-    Array.from({ length: count }, () => ({ a, b, key: Symbol() })),
+    (reverse ? keys.reverse() : keys).map((key) => ({ a, b, key })),
   );
   const body: Body = {
     id: Symbol(),
@@ -76,10 +80,10 @@ function trial(
   const local = (y = 0) => pin.on(id, at(-0.375, y));
   const stock = result(w.install({ id: Symbol(), initial: graph }, (v) => v));
   const material = () => result(w.read(stock));
-  const bonds = graph.bonds.map(({ id: bond }, i) => {
+  const bonds = graph.bonds.map(({ id: bond, key }) => {
     const link = result(
       attachSpring(w, state, port, {
-        source: "bridge " + i,
+        source: key === weak ? "weak" : "strong",
         a: { frame: { local: read().member(left.id)! }, x: 0, y: 0 },
         b: local(),
         material: {
@@ -89,12 +93,7 @@ function trial(
         },
         fracture: {
           bond,
-          plane: plane(
-            1 / count,
-            1,
-            2.4,
-            perforated && !i ? 0.2 : tough ? 1 : 0.5,
-          ),
+          plane: plane(1 / count, 1, 2.4, key === weak ? 0.2 : tough ? 1 : 0.5),
         },
       }),
     );
@@ -113,18 +112,18 @@ function trial(
           [
             followFracture(d, link, (paid, edit) => {
               edit.set(record, paid);
-              // The first bridge of this sample is weaker. Its loss leaves the
+              // Losing the weaker bridge leaves the
               // carrier intact, so the stock can publish it immediately.
-              if (perforated && i === 0 && paid.history.opened)
+              if (key === weak && paid.history.opened)
                 edit.set(stock, graph.without(bond));
               return undefined;
             }),
           ] as const,
       ),
     );
-    return { link, last, bond, balance };
+    return { link, last, key, bond, balance };
   });
-  const path = bonds[count - 1]!;
+  const path = bonds.find((p) => p.key === strong)!;
   const apply = (amount: number) =>
     result(
       w.edit((d) =>
@@ -150,11 +149,16 @@ function trial(
   expect(measured.deposit!.amount.value, 0.3 / count);
   expect(first.history.damage, 0.3 / count);
   check(
+    first.interval.end.value === 2 &&
+      measured.deposit!.interval === measured.interval,
+    "undated measurement",
+  );
+  check(
     !first.history.opened && !measured.deposit!.propose(first.history),
     "duplicate or premature fracture",
   );
   if (perforated) {
-    const other = bonds[0]!;
+    const other = bonds.find((p) => p.key === weak)!;
     check(
       other.balance()!.history.opened && !other.link.read().accepted,
       "missed narrow bridge",
@@ -391,11 +395,24 @@ function trial(
     return [p.x, p.y, p.vx, p.vy, p.angle, p.spin];
   });
   result(w.dispose());
-  return [spin, ...outcome];
+  return [
+    spin,
+    paid.interval.end.value,
+    paid.spent.value,
+    paid.surplus.value,
+    ...outcome,
+  ];
 }
 for (const perforated of [false, true]) {
   const clean = trial(perforated);
   const retry = trial(perforated, false, true);
+  if (perforated) {
+    const reversed = trial(true, false, false, 0.375, true);
+    check(
+      clean.every((v, i) => v === reversed[i]),
+      "storage chose a bridge",
+    );
+  }
   check(
     clean.every((v, i) => v === retry[i]),
     "changed branch after veto",

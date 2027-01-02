@@ -141,6 +141,7 @@ function measured<S extends symbol>(
     path.fracture && start.resistance && opening > 0
       ? deposit(
           path.fracture,
+          interval,
           start.tension,
           energy(start.resistance.value * opening),
           state.energy,
@@ -315,7 +316,7 @@ export function attachSpring<W extends symbol, S extends symbol>(
 // The material author owns the consequence for neighbouring regions.
 export function followFracture<W extends symbol, S extends symbol>(
   draft: Pick<TimedEdit<W>, "transform">,
-  path: Pick<ElasticLink<W, S>, "history" | "withdraw">,
+  { history, withdraw }: Pick<ElasticLink<W, S>, "history" | "withdraw">,
   publish: (balance: FractureBalance, edit: MaterialEdit<W>) => undefined,
 ) {
   return draft.transform(
@@ -324,25 +325,24 @@ export function followFracture<W extends symbol, S extends symbol>(
       capture: (value: DamageHistory | undefined) => value,
       evolve(
         prior: DamageHistory | undefined,
-        step: ElasticStep<S> | undefined,
+        payment: WorkDeposit | undefined,
         interval,
       ) {
-        const payment =
-          step?.interval.end.value === interval.end.value
-            ? step.deposit
+        const paid =
+          payment?.interval.end.value === interval.end.value
+            ? payment.propose(prior ?? damageHistory(payment.bond))
             : undefined;
-        const paid = payment?.propose(prior ?? damageHistory(payment.bond));
         return { next: paid?.history ?? prior, output: paid, needs: [] };
       },
     },
     [0],
-    [current(path.history, (h) => h.last, Object.is)],
-    (step) => step,
+    [current(history, (h) => h.last?.deposit, Object.is)],
+    (payment) => payment,
     (paid: FractureBalance | undefined, edit, self) => {
       if (!paid) return undefined;
       if (paid.history.opened) {
         edit.withdraw(self);
-        path.withdraw(edit);
+        withdraw(edit);
       }
       return publish(paid, edit);
     },

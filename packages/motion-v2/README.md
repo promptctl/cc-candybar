@@ -2878,7 +2878,8 @@ that reverses can have a signed residual even with no deposit.
 
 Use `followFracture(draft, link, (balance, edit) => ...)` from the Rapier
 entry point to accumulate joules for the measured bond. Publish the
-balance and connectivity changes in that edit. The operation selects
+balance and connectivity changes in that edit. The balance carries the
+accepted interval of the payment. The operation selects
 the current interval, carries the history over unloading and withdraws
 itself and the link together when the bond opens. To calculate a proposal
 separately, start with `damageHistory(bond)` and call

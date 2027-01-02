@@ -1,6 +1,6 @@
 import { damageTap, proposeDamage, type DamageHistory } from "./bond-damage.js";
 import type { BondId } from "./bonds.js";
-import { inUnit, type Quantity } from "./description.js";
+import { inUnit, type Interval, type Quantity } from "./description.js";
 
 export interface FracturePlane {
   readonly strength: Quantity<"N">;
@@ -11,6 +11,7 @@ export interface FracturePath {
   readonly plane: FracturePlane;
 }
 export interface FractureBalance {
+  readonly interval: Interval;
   readonly history: DamageHistory;
   readonly spent: Quantity<"J">;
   readonly surplus: Quantity<"J">;
@@ -18,6 +19,7 @@ export interface FractureBalance {
 }
 
 export interface WorkDeposit {
+  readonly interval: Interval;
   readonly bond: BondId;
   readonly amount: Quantity<"J">;
   /** Propose once against a particular surviving bond. */
@@ -70,6 +72,7 @@ export function captureFracture({ bond, plane }: FracturePath): FracturePath {
 // the delivered amount or nominate the same interval under a new id.
 export function deposit(
   { bond, plane }: FracturePath,
+  interval: Interval,
   tension: Quantity<"N">,
   amount: Quantity<"J">,
   stored: Quantity<"J">,
@@ -79,6 +82,7 @@ export function deposit(
   return Object.freeze({
     bond,
     amount,
+    interval,
     propose(before: DamageHistory) {
       const history = proposeDamage(before, tap, (prior) => {
         const damage = prior + amount.value;
@@ -87,6 +91,7 @@ export function deposit(
       if (!history) return undefined;
       return Object.freeze({
         history,
+        interval,
         spent: energy(Math.min(history.damage, limit)),
         surplus: energy(Math.max(0, history.damage - limit)),
         released: history.opened ? stored : energy(0),
