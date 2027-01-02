@@ -11,6 +11,7 @@ import {
 } from "./paint.js";
 import {
   duration,
+  grainAngle,
   mountedSample,
   samples,
   strike,
@@ -33,8 +34,8 @@ export function comparison(
   open: (sample: Sample) => void,
 ) {
   const tiles: Tile[] = [];
-  let next = 0,
-    seconds = 0;
+  const pending: Tile[] = [];
+  let seconds = 0;
   let cursor: XY | undefined;
   let shot: { at: XY; energy: number; preparation: Preparation } | undefined;
   for (const sample of Object.keys(samples) as Sample[]) {
@@ -88,11 +89,27 @@ export function comparison(
   }
   function start(at: XY | undefined, energy: number, preparation: Preparation) {
     cursor = undefined;
+    const prior = shot;
     shot = at ? { at, energy, preparation } : undefined;
     seconds = 0;
-    next = 0;
+    pending.length = 0;
     for (const tile of tiles) {
+      const pattern = preparation.pattern ?? samples[tile.sample].pattern;
+      // Replay the retained trajectory only when its actual input is
+      // unchanged. Rotating plies leaves all isotropic sheets alone.
+      if (
+        tile.hit &&
+        prior &&
+        prior.at === at &&
+        prior.energy === energy &&
+        prior.preparation.pattern === preparation.pattern &&
+        prior.preparation.scale === preparation.scale &&
+        grainAngle(pattern, prior.preparation.grain) ===
+          grainAngle(pattern, preparation.grain)
+      )
+        continue;
       tile.hit = undefined;
+      if (at) pending.push(tile);
       if (tile.frames.length) {
         tile.frames.length = 1;
         continue;
@@ -104,6 +121,7 @@ export function comparison(
         lab.dispose();
       }
     }
+    draw();
   }
   // Prepare one sample per frame so a new strike can interrupt a comparison.
   // Retain just the first moments of separation for side-by-side inspection.
@@ -144,10 +162,9 @@ export function comparison(
     }
   }
   function tick(dt: number, redraw: boolean) {
-    if (shot && next < tiles.length) {
-      if (next === 0) draw();
-      prepare(tiles[next++]!, shot);
-      if (next === tiles.length) draw();
+    if (shot && pending.length) {
+      prepare(pending.shift()!, shot);
+      if (!pending.length) draw();
     } else if (shot && seconds < duration * 1.5 && dt > 0) {
       seconds += dt;
       draw();
