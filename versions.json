@@ -2,32 +2,66 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b9557a35900713bfa9d28bf70a44834783e47ef3",
-      "timestamp": "2027-01-02T12:07:47.517Z",
-      "commits": [
-        {
-          "sha": "b9557a35900713bfa9d28bf70a44834783e47ef3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:03:24-07:00",
-          "message": "feat(motion-v2): refine drawing and collision meshes independently (#1482)\n\n* feat(motion-v2): refine material and collision meshes independently\n\n* refactor(motion-v2): keep native triangle consumers independent of wall data\n\n* test(motion-v2): measure openings and probe every detached piece\n\n* fix(motion-v2): validate the actual subdivided native boundary\n\n* fix(motion-v2): match subdivided walls by exact material coordinates"
-        }
-      ]
-    },
-    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
-      "sha": "7875764c2af6d2875527b1e005fcb5c2aab0315a",
-      "timestamp": "2027-01-02T11:49:07.229Z",
+      "sha": "fcb0995833506dc8f2490355de7430108d202275",
+      "timestamp": "2027-01-02T12:13:04.577Z",
       "commits": [
         {
-          "sha": "7875764c2af6d2875527b1e005fcb5c2aab0315a",
+          "sha": "fcb0995833506dc8f2490355de7430108d202275",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T04:45:00-07:00",
-          "message": "Merge 972a396188254e419fabbed56f0e1a97742bda7a into 341077dfebefacc7e0212afd25b2c3f24285b210\n"
+          "timestamp": "2027-01-02T12:09:16Z",
+          "message": "Merge 9eb4b4649b66b78ddd2118ab72ee0ef31ef4e4ee into b9557a35900713bfa9d28bf70a44834783e47ef3\n"
+        },
+        {
+          "sha": "9eb4b4649b66b78ddd2118ab72ee0ef31ef4e4ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:08:56-07:00",
+          "message": "fix(impact-lab): reserve space for published phone controls and stabilize frame advances\n"
+        },
+        {
+          "sha": "e7c4d6d47c40ed475265ae4420cef3cecdf02ed5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:07:58-07:00",
+          "message": "refactor(impact-lab): share the crack clock and light yielding only after onset\n"
+        },
+        {
+          "sha": "d262a82d0b18497ea047c5ed824713601a997bd0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:06:38-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/public-demo-guidance\n\n# Conflicts:\n#\tpackages/motion-v2/src/index.ts\n"
+        },
+        {
+          "sha": "96a52d3eb14913a8d703ce33b698c06e16096376",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:06:07-07:00",
+          "message": "feat(impact-lab): strike six materials at once and open a live result\n"
+        },
+        {
+          "sha": "c0c66f84e2191d08ce05afbd36f7e28f3b84e252",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:01:07-07:00",
+          "message": "refactor(motion): keep the midpoint forces and their fracture event together\n"
+        },
+        {
+          "sha": "91b8c6f9083c6073af21f5cbe2933a0c0bc60e64",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:00:00-07:00",
+          "message": "refactor(motion): own prepared wall properties and share the physical mass contract\n"
+        },
+        {
+          "sha": "f04328bfb5a9dea7221f222cfd1ba0e266abc16d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:58:38-07:00",
+          "message": "feat(motion): prepare material bonds and propagate yielding and tears on one sheet\n"
         },
         {
           "sha": "972a396188254e419fabbed56f0e1a97742bda7a",
@@ -133,6 +167,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b9557a35900713bfa9d28bf70a44834783e47ef3",
+      "timestamp": "2027-01-02T12:07:47.517Z",
+      "commits": [
+        {
+          "sha": "b9557a35900713bfa9d28bf70a44834783e47ef3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:03:24-07:00",
+          "message": "feat(motion-v2): refine drawing and collision meshes independently (#1482)\n\n* feat(motion-v2): refine material and collision meshes independently\n\n* refactor(motion-v2): keep native triangle consumers independent of wall data\n\n* test(motion-v2): measure openings and probe every detached piece\n\n* fix(motion-v2): validate the actual subdivided native boundary\n\n* fix(motion-v2): match subdivided walls by exact material coordinates"
         }
       ]
     },
