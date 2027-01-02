@@ -1,3 +1,10 @@
+## [1.467.0](https://github.com/promptctl/cc-candybar/compare/v1.466.0...v1.467.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** measure moving springs and resolve paired point forces ([#1485](https://github.com/promptctl/cc-candybar/issues/1485)) ([2931a3f](https://github.com/promptctl/cc-candybar/commit/2931a3f5bf8fe8c4c0241938715007c5e52a1ab2))
+* **motion-v2:** preserve face corner textures through remeshing ([#1484](https://github.com/promptctl/cc-candybar/issues/1484)) ([1f105f5](https://github.com/promptctl/cc-candybar/commit/1f105f5ffec85ce9ffb2bd95d7cb3c17aaee9ba0))
+
 ## [1.466.0](https://github.com/promptctl/cc-candybar/compare/v1.465.0...v1.466.0) (2027-01-02)
 
 ### Features
