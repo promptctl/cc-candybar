@@ -76,7 +76,7 @@ function strip(held: boolean, reverse: boolean) {
     }),
   );
   const [first, second] = [install("first"), install("second")];
-  const sample = (link: Link) => result(w.read(link.reading)).state;
+  const sample = (link: Link) => result(w.evaluate(link.reading)).state;
   const open = (link: Link, i: number) => {
     const next = result(w.read(stock)).without(paths.bonds[i]!.id);
     result(
@@ -85,7 +85,10 @@ function strip(held: boolean, reverse: boolean) {
         link.withdraw(d);
       }),
     );
-    check(!w.read(link.reading).accepted, "retired path");
+    check(
+      !w.evaluate(link.reading).accepted && !w.read(link.history).accepted,
+      "retired path",
+    );
     return connectedRegions(result(w.read(stock))).length;
   };
   if (!held) {
@@ -107,7 +110,7 @@ function strip(held: boolean, reverse: boolean) {
     );
     result(w.time.advance(400));
   }
-  const asleep = result(w.read(resting.reading));
+  const asleep = result(w.evaluate(resting.reading));
   const prior = sample(second);
   expect(prior.load.extension.value, 0.1);
   expect(prior.a.force.x.value + sample(first).a.force.x.value, 20);
@@ -120,7 +123,7 @@ function strip(held: boolean, reverse: boolean) {
     expect(sample(second).tension.value, 20);
     check(
       read().get(read().member(quiet.id)!)!.sleeping &&
-        result(w.read(resting.reading)) === asleep,
+        result(w.evaluate(resting.reading)) === asleep,
       "woke unrelated stock",
     );
     const kick = force(moving, pin(moving), 1);
@@ -164,7 +167,7 @@ function membrane(height: number, spin: number, veto = false) {
   const high = thread(left, 0.25, 1.025, "upper");
   const low = thread(left, -0.25, 1.025, "lower");
   const cross = thread(upper, 0, 1.45, "vertical");
-  const sample = (link: Link) => result(w.read(link.reading));
+  const sample = (link: Link) => result(w.evaluate(link.reading));
   const before = sample(high);
   check(
     Object.isFrozen(before.state.b.anchor.frame) &&
@@ -311,5 +314,42 @@ membrane(0, -2);
       result(w.inspect()).members.length === baseline,
     "retained retired path",
   );
+  result(w.dispose());
+}
+
+// Editing an offset support changes the current strain at the same tick.
+// It cannot retroactively change the last accepted interval's work.
+{
+  const left = cell(0, 0, true),
+    right = cell(1, 0, true);
+  const { w, state, port, read } = setup([left, right]);
+  const a = read().member(left.id)!,
+    b = read().member(right.id)!;
+  const link = result(
+    attachSpring(w, state, port, {
+      source: "offset",
+      a: pin(a, 0.25),
+      b: pin(b, 0.25),
+      material: spring(24, 0.75),
+    }),
+  );
+  const current = () => result(w.evaluate(link.reading));
+  expect(current().state.tension.value, 6);
+  result(w.time.advance(1));
+  const before = current();
+  check(
+    before.last && before.last.end === before.state,
+    "missing measured end",
+  );
+  result(w.set(state, { kind: "rotate", id: a, angle: Math.PI / 2 }));
+  const turned = current();
+  check(
+    result(w.read(link.history)).last === before.last &&
+      turned.last === before.last &&
+      turned.state.a.pose === read().get(a) &&
+      w.time.tick.value === 1,
+    "pose edit changed work",
+  );
+  expect(turned.state.tension.value, 24 * (Math.hypot(1.25, 0.25) - 0.75));
   result(w.dispose());
 }

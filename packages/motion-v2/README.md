@@ -2847,13 +2847,15 @@ and keeps both endpoints live. Pass a point from `plateFrame(...).on` to
 retain its material mark. A fixed end supplies a reaction without receiving
 a second load.
 
-Read `world.read(link.reading)` after acceptance. Its `state` includes
-both poses, marks, strain and stored energy. The latest measured interval,
-`last`, gives the starting loads, signed work into the path from actual
+Evaluate `world.evaluate(link.reading)` after acceptance. Its `state`
+includes both poses, marks, strain and stored energy, even immediately
+after a pose edit. The latest measured interval,
+`last`, retains its own `start` and `end`, signed work into the path from actual
 anchor travel, and damping based on the start rate. The residual is work
 minus stored energy change and damping. It includes time discretization
 and the difference between a rotating arm and its start tangent.
-Read the interval date when a sleeping path has not changed.
+Use `current(link.history, h => h.last, Object.is)` for a timed consumer
+of measured steps. Check the interval date when a path has been asleep.
 
 Call `link.withdraw(draft)` in the same edit that opens its material
 bond. The endpoints keep their accepted motion. See

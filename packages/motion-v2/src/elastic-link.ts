@@ -1,5 +1,5 @@
 import type { Outcome } from "./outcome.js";
-import type { Reading, Receiving } from "./access.js";
+import type { Query, Reading, Receiving } from "./access.js";
 import { ratio } from "./binary.js";
 import { skipContribution } from "./contribution.js";
 import type { TimedEdit } from "./declaration.js";
@@ -63,6 +63,7 @@ export interface ElasticState<S extends symbol> {
 export interface ElasticStep<S extends symbol> {
   readonly interval: Interval;
   readonly start: ElasticState<S>;
+  readonly end: ElasticState<S>;
   readonly work: Quantity<"J">;
   readonly dissipation: Quantity<"J">;
   readonly residual: Quantity<"J">;
@@ -72,7 +73,8 @@ export interface ElasticReading<S extends symbol> {
   readonly last?: ElasticStep<S>;
 }
 export interface ElasticLink<W extends symbol, S extends symbol> {
-  readonly reading: Reading<W, ElasticReading<S>>;
+  readonly reading: Query<W, ElasticReading<S>>;
+  readonly history: Reading<W, Pick<ElasticReading<S>, "last">>;
   readonly withdraw: (draft: Pick<TimedEdit<W>, "withdraw">) => undefined;
 }
 
@@ -135,7 +137,14 @@ function measured<S extends symbol>(
   );
   return Object.freeze({
     state,
-    last: Object.freeze({ interval, start, work, dissipation, residual }),
+    last: Object.freeze({
+      interval,
+      start,
+      end: state,
+      work,
+      dissipation,
+      residual,
+    }),
   });
 }
 
@@ -176,9 +185,6 @@ export function attachSpring<W extends symbol, S extends symbol>(
     };
     const ends = [a.frame.local, b.frame.local];
     const available = (f: AssemblyFrame<S>) => ends.every((id) => !!f.get(id));
-    const guard = d.connect([{ role: "cells", accepts: available }], {
-      cells: state,
-    });
     const same = (p: AssemblyFrame<S>, q: AssemblyFrame<S>) =>
       ends.every((id) => p.get(id) === q.get(id));
     const resolve = (f: AssemblyFrame<S>) => sample(f, specification);
@@ -245,17 +251,31 @@ export function attachSpring<W extends symbol, S extends symbol>(
       [load, current(state, (f) => f, same)],
       (before, after) => [before, after] as const,
     );
-    return [view, observe, first, second, rule, begin, guard] as const;
+    // [LAW:one-source-of-truth] A pose edit takes effect immediately but
+    // does no interval work. Keep the end of the last solve with that solve.
+    const reading = d.bind(
+      ([now, solved]: readonly [AssemblyFrame<S>, ElasticReading<S>]) =>
+        now.get(a.frame.local) === solved.state.a.pose &&
+        now.get(b.frame.local) === solved.state.b.pose
+          ? solved
+          : Object.freeze({ ...solved, state: resolve(now) }),
+      [{ role: "cells", accepts: available }, "history"],
+      { cells: state, history: view },
+      (now, history) => [now, history] as const,
+    );
+    return [reading, view, observe, first, second, rule, begin] as const;
   });
   if (!attached.accepted) return attached;
-  const [reading, ...bindings] = attached.result;
+  const [reading, history, ...bindings] = attached.result;
   return {
     ...attached,
     result: Object.freeze({
       reading,
+      history,
       withdraw(d: Pick<TimedEdit<W>, "withdraw">) {
         for (const binding of bindings) d.withdraw(binding);
         d.withdraw(reading);
+        d.withdraw(history);
         return undefined;
       },
     }) satisfies ElasticLink<W, S>,
