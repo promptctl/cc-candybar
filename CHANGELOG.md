@@ -1,3 +1,10 @@
+## [1.466.0](https://github.com/promptctl/cc-candybar/compare/v1.465.0...v1.466.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** partition stock at measured sites ([#1481](https://github.com/promptctl/cc-candybar/issues/1481)) ([341077d](https://github.com/promptctl/cc-candybar/commit/341077dfebefacc7e0212afd25b2c3f24285b210))
+* **motion-v2:** refine drawing and collision meshes independently ([#1482](https://github.com/promptctl/cc-candybar/issues/1482)) ([b9557a3](https://github.com/promptctl/cc-candybar/commit/b9557a35900713bfa9d28bf70a44834783e47ef3))
+
 ## [1.465.0](https://github.com/promptctl/cc-candybar/compare/v1.464.1...v1.465.0) (2027-01-02)
 
 ### Features
