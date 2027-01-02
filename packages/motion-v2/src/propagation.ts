@@ -271,7 +271,7 @@ function impulse(nodes: Node[]) {
 
 function integrate<S extends symbol>(
   nodes: Node[],
-  links: ReturnType<typeof link<S>>[],
+  links: Array<ReturnType<typeof link<S>>>,
   seconds: number,
   subdivision: number,
 ) {
@@ -359,7 +359,7 @@ function integrate<S extends symbol>(
 // in the remaining kinetic energy before projecting it onto rigid pieces.
 function solve<S extends symbol>(
   cells: Node[],
-  walls: ReturnType<typeof link<S>>[],
+  walls: Array<ReturnType<typeof link<S>>>,
   seconds: number,
   joules: number,
 ) {

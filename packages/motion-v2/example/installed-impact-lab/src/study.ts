@@ -1,4 +1,6 @@
 import {
+  accepted,
+  skipContribution,
   ballistic,
   cohesion,
   createTimedWorld,
@@ -264,6 +266,7 @@ export function impactLab(
   let settings = captureSettings(initial);
   const pieces = new Map<BodyId, Piece>([[root, { key: donor, region }]]);
   const responses = new Map<BodyId, Response>();
+  let pending: Separation<typeof stock> | undefined;
   let stream: { readonly control: GrainStream; readonly at: XY } | undefined;
   let last: Pick<Advance, "transfers" | "occurrences"> = {
     transfers: [],
@@ -383,6 +386,10 @@ export function impactLab(
   }
   function sync() {
     const accepted = frame();
+    if (pending && !accepted.get(pending.carrier)) {
+      successors(pending);
+      pending = undefined;
+    }
     for (const [id, response] of responses) {
       if (accepted.get(id)) continue;
       const plan = take(world.evaluate(response.break.plan));
@@ -490,38 +497,57 @@ export function impactLab(
   }
   function detach(result: SheetSeparation<typeof stock>) {
     const { division, motion } = result;
+    const current = frame();
+    if (pending || !current.canReceive(root, division.source))
+      throw Error("Select the intact sheet first.");
     const split = onCarrier(root, division);
-    const angle = frame().get(root)!.angle;
-    take(sprayOnBreak(world, sparks.grains, assemblyState, root, 32));
-    take(
-      world.edit((d) =>
-        d.submit(loads, "split", separating(split), captureLoad),
-      ),
+    const spray = take(
+      sprayOnBreak(world, sparks.grains, assemblyState, root, 32),
     );
-    take(record(world.time.advance(1)));
-    successors(split);
-    const accepted = frame();
-    const c = Math.cos(angle),
-      s = Math.sin(angle);
-    take(
-      world.edit((d) => {
-        for (const { id, x, y, angular } of motion) {
-          const child = accepted.successor(split, split.key(id))!;
-          // Equal and opposite offsets one metre apart carry the couple.
-          for (const side of [-1, 1]) {
-            const vx = x / 2,
-              vy = y / 2 + angular * side;
-            const load = kick(
-              child,
-              { x: side / 2, y: 0 },
-              { x: c * vx - s * vy, y: s * vx + c * vy },
-            );
-            d.submit(loads, "opening", load, captureLoad);
-          }
+    // The accepted split, including one accepted on retry, makes the child
+    // endpoints available to the following interval. Retire each kick on use.
+    const submitted = world.edit((d) => {
+      d.submit(loads, "split", separating(split), captureLoad);
+      for (const { id, x, y, angular } of motion) {
+        const key = split.key(id);
+        const child = accepted(
+          assemblyState,
+          (frame) => {
+            const body = frame.successor(split, key);
+            if (!body) return undefined;
+            const angle = frame.get(body)!.angle;
+            return { body, angle };
+          },
+          (a, b) => a?.body === b?.body && a?.angle === b?.angle,
+        );
+        // Equal and opposite offsets one metre apart carry the couple.
+        for (const side of [-1, 1]) {
+          const vx = x / 2,
+            vy = y / 2 + angular * side;
+          d.contribute(
+            loads,
+            { source: "opening", decide: () => "finish" },
+            ({ body, angle }: { body: BodyId; angle: number }) => {
+              const c = Math.cos(angle),
+                s = Math.sin(angle);
+              return kick(
+                body,
+                { x: side / 2, y: 0 },
+                { x: c * vx - s * vy, y: s * vx + c * vy },
+              );
+            },
+            [0],
+            [child],
+            (body) => body ?? skipContribution,
+            captureLoad,
+          );
         }
-      }),
-    );
-    take(record(world.time.advance(1)));
+      }
+    });
+    if (!submitted.accepted && spray) take(world.withdraw(spray));
+    take(submitted);
+    pending = split;
+    take(record(world.time.advance(2)));
   }
   function catchPiece(id: BodyId, at: XY, kind: "pin" | "fasten") {
     const piece = pieces.get(id);

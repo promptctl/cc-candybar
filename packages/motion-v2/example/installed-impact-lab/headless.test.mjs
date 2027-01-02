@@ -1251,6 +1251,64 @@ test("material, loading and time determine crack growth before actual island rel
       fixture.dispose();
     }
   }
+  // The split may be admitted on a later advance, after detach has returned.
+  // Its successors and impulses must still appear at the same accepted ticks.
+  function release(retry, rotated = false) {
+    const sheet = mountedSample(fork, mesh, "glass");
+    const orient = () => {
+      if (rotated)
+        take(
+          sheet.world.set(sheet.assemblyState, {
+            kind: "rotate",
+            id: sheet.root,
+            angle: 0.16,
+          }),
+        );
+    };
+    try {
+      if (retry) {
+        const guard = take(
+          sheet.world.connect(
+            [{ role: "pane", accepts: (f) => !!f.get(sheet.root) }],
+            { pane: sheet.assemblyState },
+          ),
+        );
+        assert.throws(() => sheet.detach(hard.separation));
+        assert.equal(sheet.snapshot().tick, 0);
+        assert.equal(sheet.snapshot().bodies.length, 1);
+        assert.equal(sheet.snapshot().grains.length, 0);
+        take(sheet.world.withdraw(guard));
+        orient();
+        if (retry === "step") {
+          advance(sheet, 1);
+          assert.equal(sheet.snapshot().bodies.length, division.parts.length);
+          advance(sheet, 2);
+        } else assert.ok(sheet.elapse(30).accepted);
+      } else {
+        orient();
+        sheet.detach(hard.separation);
+        advance(sheet, 1);
+      }
+      const scene = sheet.snapshot();
+      assert.equal(scene.tick, 3);
+      assert.equal(scene.grains.length, 32);
+      assert.equal(scene.bodies.length, division.parts.length);
+      return scene.bodies.map(({ pose: p }) => [
+        p.x,
+        p.y,
+        p.angle,
+        p.vx,
+        p.vy,
+        p.spin,
+      ]);
+    } finally {
+      sheet.dispose();
+    }
+  }
+  const released = release(false);
+  assert.deepEqual(release("step"), released);
+  assert.deepEqual(release("elapsed"), released);
+  assert.deepEqual(release("elapsed", true), release(false, true));
   const lab = mountedSample(fork, mesh, "glass");
   try {
     lab.detach(hard.separation);
