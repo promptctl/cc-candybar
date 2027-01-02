@@ -7,6 +7,7 @@ import {
   ballistic,
   partitionAtSites,
   propagateFracture,
+  prepareFracture,
   fracturePatterns,
   physicalMaterials,
   surfaceDensity,
@@ -986,6 +987,33 @@ test("one square metre on either side of a wall pays its fracture work once, onl
     energy: { unit: "J", value: 1 },
     duration: { unit: "s", value: time },
   });
+  const pattern = {
+    ...fracturePatterns.grain,
+    plies: [Math.PI / 2],
+    spacing: 1,
+  };
+  const stock = structuredClone(model.material);
+  const law = prepareFracture(pair, stock, pattern, mark(1, 0.5));
+  const boundary = pair.seams[0];
+  const before = law(boundary).strength.value;
+  assert.ok(before < model.material.strength.value);
+  pattern.grain = 2;
+  stock.strength.value = 6000;
+  assert.equal(law(boundary).strength.value, before);
+  assert.ok(
+    prepareFracture(pair, stock, pattern, mark(1, 0.5))(boundary).strength
+      .value > 6000,
+  );
+  assert.throws(
+    () =>
+      prepareFracture(
+        pair,
+        { ...stock, strength: { unit: "N", value: 1 } },
+        pattern,
+        mark(1, 0.5),
+      ),
+    TypeError,
+  );
   const compress = propagateFracture(pair, model, pulse(-1, 0.005));
   assert.equal(compress.dissipatedJoules, 0);
   assert.equal(compress.separation, undefined);

@@ -1,12 +1,17 @@
 import { inUnit, type Quantity } from "./description.js";
 
-export interface PhysicalMaterial {
-  readonly density: Quantity<"kg/m³">;
+/** Cohesive law with an optional plastic plateau before softening. */
+export interface CohesiveLaw {
   readonly modulus: Quantity<"Pa">;
   readonly shearModulus: Quantity<"Pa">;
   readonly strength: Quantity<"Pa">;
-  readonly fractureEnergy: Quantity<"J/m²">;
+  /** Permanent opening before softening. Its work is included in fractureEnergy. */
   readonly plasticOpening?: Quantity<"m">;
+  readonly fractureEnergy: Quantity<"J/m²">;
+}
+
+export interface PhysicalMaterial extends CohesiveLaw {
+  readonly density: Quantity<"kg/m³">;
 }
 
 /** Mass of one square metre. Thickness belongs to the object. */

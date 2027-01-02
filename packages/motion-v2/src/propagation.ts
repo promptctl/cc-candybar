@@ -9,15 +9,7 @@ import { Division, type DivisionSeam } from "./division.js";
 import { capturePoint } from "./geometry.js";
 import { plateMass } from "./region.js";
 
-/** Cohesive law with an optional plastic plateau before softening. */
-export interface CohesiveLaw {
-  readonly modulus: Quantity<"Pa">;
-  readonly shearModulus: Quantity<"Pa">;
-  readonly strength: Quantity<"Pa">;
-  /** Permanent opening before softening. Its work is included in fractureEnergy. */
-  readonly plasticOpening?: Quantity<"m">;
-  readonly fractureEnergy: Quantity<"J/m²">;
-}
+import { surfaceDensity, type CohesiveLaw } from "./physical-material.js";
 
 export interface CohesiveSheet<S extends symbol> {
   readonly thickness: Quantity<"m">;
@@ -237,11 +229,10 @@ export function propagateFracture<S extends symbol>(
 ) {
   Division.require(mesh);
   const thickness = positive("m", sheet.thickness);
-  const density = positive("kg/m³", sheet.density);
   const seconds = positive("s", pulse.duration);
   const nodes = initialState(
     mesh,
-    thickness * density,
+    surfaceDensity(sheet, sheet.thickness),
     pulse.profile,
     positive("J", pulse.energy),
   );
@@ -301,7 +292,7 @@ export function propagateFracture<S extends symbol>(
       !(
         dt > 0 &&
         time + dt > time &&
-        Number.isSafeInteger(Math.ceil(seconds / dt))
+        Number.isSafeInteger(Math.ceil((seconds - time) / dt))
       )
     )
       throw RangeError("unrepresentable pulse interval");

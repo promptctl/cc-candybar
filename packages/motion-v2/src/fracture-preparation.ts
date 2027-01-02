@@ -1,10 +1,12 @@
-import type { Point } from "./description.js";
-import type { Division, DivisionSeam } from "./division.js";
+import { captureQuantity, inUnit, type Point } from "./description.js";
+import { Division, type DivisionSeam } from "./division.js";
 import { capturePoint } from "./geometry.js";
-import type { CohesiveLaw } from "./propagation.js";
+import type { CohesiveLaw } from "./physical-material.js";
 import { centroid } from "./region.js";
 
 type Location = Readonly<{ x: number; y: number }>;
+/** Spacing in metres, ply directions in radians. Resistances multiply both
+ * tensile strength and work of separation on the selected boundaries. */
 export type BondPattern =
   | {
       readonly kind: "granular";
@@ -34,7 +36,7 @@ export type BondPattern =
 
 // Resistance multipliers on potential boundaries. A ratio below one
 // reduces both peak traction and the work needed to open the wall.
-export const fracturePatterns = {
+export const fracturePatterns = Object.freeze({
   aggregate: { kind: "granular", spacing: 0.58, primary: 0.52, chips: 0.36 },
   pane: { kind: "radial", rays: 11, spacing: 0.37, spoke: 0.48, ring: 0.71 },
   grain: {
@@ -52,7 +54,11 @@ export const fracturePatterns = {
     splinters: 0.66,
   },
   ductile: { kind: "sheet", spacing: 0.55, seams: 0.72 },
-} as const satisfies Record<string, BondPattern>;
+} as const satisfies Record<string, BondPattern>);
+for (const pattern of Object.values(fracturePatterns)) {
+  if (pattern.kind === "fibers") Object.freeze(pattern.plies);
+  Object.freeze(pattern);
+}
 
 function noise(x: number, y: number) {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
@@ -66,8 +72,15 @@ function block({ x, y }: Location, spacing: number) {
     v = y / spacing;
   let best = Infinity,
     label = "";
-  for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++)
-    for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++) {
+  if (
+    !Number.isSafeInteger(Math.floor(u)) ||
+    !Number.isSafeInteger(Math.floor(v))
+  )
+    throw RangeError("unrepresentable block index");
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dy = -1; dy <= 1; dy++) {
+      const i = Math.floor(u) + dx,
+        j = Math.floor(v) + dy;
       const d =
         (i + 0.2 + 0.6 * noise(i, j) - u) ** 2 +
         (j + 0.2 + 0.6 * noise(i + 47, j) - v) ** 2;
@@ -110,8 +123,10 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
         return {
           wedge:
             Math.floor((phase * pattern.rays) / (2 * Math.PI)) % pattern.rays,
-          ring: Math.floor(r / spacing + 0.16 * Math.sin(5 * theta)),
-          theta,
+          ring: Math.max(
+            0,
+            Math.floor(r / spacing + 0.16 * Math.sin(5 * theta)),
+          ),
         };
       };
       return (a: Location, b: Location) => {
@@ -121,19 +136,26 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
           return pattern.spoke;
         if (
           left.ring !== right.ring &&
-          Math.cos(4 * left.theta + left.ring) > -0.56
+          Math.cos(
+            4 *
+              (Math.atan2(a.y + b.y - 2 * hit.y, a.x + b.x - 2 * hit.x) -
+                angle) +
+              Math.min(left.ring, right.ring),
+          ) > -0.56
         )
           return pattern.ring;
         return 1;
       };
     }
     case "fibers": {
+      if (!pattern.plies.length || !pattern.plies.every(Number.isFinite))
+        throw RangeError("expected finite ply angles");
       const axes = pattern.plies.map(
         (offset) =>
           [Math.cos(angle + offset), Math.sin(angle + offset)] as const,
       );
       return (a: Location, b: Location) => {
-        let scale = 1;
+        let scale = Infinity;
         for (const [c, s] of axes) {
           const layer = (p: Location) =>
             Math.floor(
@@ -149,7 +171,7 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
             pattern.grain + (pattern.splinters - pattern.grain) * offAxis,
           );
         }
-        return scale;
+        return scale === Infinity ? 1 : scale;
       };
     }
   }
@@ -164,21 +186,37 @@ export function prepareFracture<S extends symbol>(
   impact: Point<NoInfer<S>>,
   angle = 0,
 ) {
+  Division.require(mesh);
   const hit = capturePoint(mesh.source.representation, impact);
   const centres = new Map(mesh.parts.map((p) => [p.id, centroid(p.region)]));
   const scale = boundaries(pattern, hit, angle);
-  return (wall: DivisionSeam<S>): CohesiveLaw => {
-    const a = centres.get(wall.a),
-      b = centres.get(wall.b);
-    if (!a || !b) throw RangeError("wall outside the prepared sheet");
-    const f = scale(a, b);
-    return {
-      ...material,
-      strength: { unit: "Pa", value: material.strength.value * f },
-      fractureEnergy: {
-        unit: "J/m²",
-        value: material.fractureEnergy.value * f,
-      },
-    };
+  const strength = inUnit("Pa", material.strength),
+    work = inUnit("J/m²", material.fractureEnergy);
+  const base = {
+    modulus: captureQuantity(material.modulus),
+    shearModulus: captureQuantity(material.shearModulus),
+    ...(material.plasticOpening && {
+      plasticOpening: captureQuantity(material.plasticOpening),
+    }),
+  };
+  // A prepared sheet owns its assignments even if the author edits the inputs.
+  const walls = new Map<symbol, CohesiveLaw>();
+  for (const { key, a, b } of mesh.seams) {
+    const f = scale(centres.get(a)!, centres.get(b)!);
+    if (!Number.isFinite(f) || f <= 0)
+      throw RangeError("expected positive wall resistance");
+    walls.set(
+      key,
+      Object.freeze({
+        ...base,
+        strength: captureQuantity({ unit: "Pa", value: strength * f }),
+        fractureEnergy: captureQuantity({ unit: "J/m²", value: work * f }),
+      }),
+    );
+  }
+  return ({ key }: DivisionSeam<S>) => {
+    const law = walls.get(key);
+    if (!law) throw RangeError("wall outside the prepared sheet");
+    return law;
   };
 }

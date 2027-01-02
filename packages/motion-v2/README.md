@@ -421,15 +421,15 @@ present, supplies a division to install with `onCarrier`. Draw
 `result.cracks` in time order even if the sheet stays connected.
 
 ```ts
+const stock = physicalMaterials.wood;
+const thickness = {unit: "m", value: 0.0004} as const;
+const kilogramsPerSquareMetre = surfaceDensity(stock, thickness);
+const grain = {...fracturePatterns.grain, spacing: 0.28};
+const material = prepareFracture(mesh, stock, grain, hit, Math.PI / 4);
 const result = propagateFracture(mesh, {
-  thickness: {unit: "m", value: 0.01},
-  density: {unit: "kg/m³", value: 100},
-  material: {
-    modulus: {unit: "Pa", value: 1e6},
-    shearModulus: {unit: "Pa", value: 4e5},
-    strength: {unit: "Pa", value: 6500},
-    fractureEnergy: {unit: "J/m²", value: 20},
-  },
+  thickness,
+  density: stock.density,
+  material,
 }, {
   energy: {unit: "J", value: 10},
   duration: {unit: "s", value: 0.16},
@@ -437,14 +437,32 @@ const result = propagateFracture(mesh, {
 });
 ```
 
-Supply a function of the shared wall as `material` for grain or local flaws.
+Use the same mass per area for the intact lamina and its released pieces.
+`surfaceDensity` needs only density and thickness. The built-in physical
+samples have representative densities and intentionally softened effective
+stiffness and strength for interactive use. They illustrate relative
+responses and have no calibration to commercial grades.
+
+Preparation follows [Houdini’s material fracture approach](https://www.sidefx.com/docs/houdini/nodes/sop/rbdmaterialfracture.html).
+Choose coarse blocks and local chips, spokes and intermittent rings, grain
+and splinters with one or more ply angles, or seams on a ductile sheet.
+Spacing is in metres and angles are in radians. Each resistance multiplier
+scales both peak traction and the work of separation. Preparation assigns
+properties to neighbors while leaving them connected. A later pulse decides
+which walls actually open. Supply your own constant law or function of the
+shared wall as `material` to skip this step.
+
+`plasticOpening` gives the distance a bond can yield at peak traction
+before softening. Its work is included in `fractureEnergy`. Each entry
+in `result.yielding` carries the first yield time, final permanent opening
+in metres and fraction of this allowance used. An intact sheet can retain
+permanent deformation. Only a disconnected group becomes a new rigid body.
+
 The velocity profile can also be any function of a cell centre. The solver
 subtracts rigid motion and normalises the remaining kinetic energy to the
 supplied joules. Apply each released part's linear impulse in N s and its
 couple in N m s around its centre, rotating the linear components from the
-material axes into world axes. The samples in
-`example/installed-impact-lab/src/sheet.ts` illustrate relative responses.
-They have no calibration to commercial stock.
+material axes into world axes. See `example/installed-impact-lab/src/sheet.ts`.
 
 This is an in-plane small-strain model for one pulse on a connected sheet
 initially at rest. Crack paths follow the mesh. Cells move and rotate,
@@ -453,7 +471,7 @@ largest effective opening sets irreversible damage. The work of fully
 opening a wall equals its length times thickness times fracture energy.
 Refine the mesh if the peak opening exceeds the separation opening.
 The elapsed time window limits growth. The model omits transverse bending,
-plastic flow and heat. A measured rigid contact impulse alone does not
+bulk plastic flow, delamination and heat. A measured rigid contact impulse alone does not
 supply the work of fracture.
 
 The model draws on [Bolander and Berton’s irregular lattice approach](https://www.framcos.org/FraMCoS-5/bolander.cohesive.pdf)
