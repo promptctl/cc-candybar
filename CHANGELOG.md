@@ -1,3 +1,9 @@
+## [1.464.0](https://github.com/promptctl/cc-candybar/compare/v1.463.0...v1.464.0) (2027-01-02)
+
+### Features
+
+* **motion:** publish Impact Lab workbench ([#1478](https://github.com/promptctl/cc-candybar/issues/1478)) ([8911a75](https://github.com/promptctl/cc-candybar/commit/8911a75dc4539a90f19451deab88e6321d9354db))
+
 ## [1.463.0](https://github.com/promptctl/cc-candybar/compare/v1.462.0...v1.463.0) (2027-01-02)
 
 ### Features
