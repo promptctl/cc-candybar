@@ -4,15 +4,22 @@
     {
       "version": "pr-1480",
       "ref": "refs/pull/1480/merge",
-      "sha": "e6ea33944952a23c1d50cfd0c3fcee610b950140",
-      "timestamp": "2027-01-02T10:46:56.285Z",
+      "sha": "fff9aeebc3b0c715aad13fe93a11a698b76afac7",
+      "timestamp": "2027-01-02T10:52:00.658Z",
       "commits": [
         {
-          "sha": "e6ea33944952a23c1d50cfd0c3fcee610b950140",
+          "sha": "fff9aeebc3b0c715aad13fe93a11a698b76afac7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T03:42:15-07:00",
-          "message": "Merge d3257dbd03ecddbe6f03d8454657adbb66e97bef into 7db5c8c75f28cc4a732c4d352e67eff5e337a62b\n"
+          "timestamp": "2027-01-02T10:44:49Z",
+          "message": "Merge 88f249cc15eb9024e9ad7e5c8075c44626c112c7 into 7db5c8c75f28cc4a732c4d352e67eff5e337a62b\n"
+        },
+        {
+          "sha": "88f249cc15eb9024e9ad7e5c8075c44626c112c7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T03:44:37-07:00",
+          "message": "test(motion-v2): isolate compile-time draw controls from live examples\n"
         },
         {
           "sha": "d3257dbd03ecddbe6f03d8454657adbb66e97bef",
