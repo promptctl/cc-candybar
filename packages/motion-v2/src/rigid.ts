@@ -1201,8 +1201,23 @@ function played(
     impacts: impacts.length ? Object.freeze(impacts) : noImpacts,
     reception,
   };
+  // [LAW:one-source-of-truth] The solved, still intact poses decide
+  // conditional openings before the existing topology consequence. A
+  // rejected condition delivers neither a split nor an applied command.
+  if (input?.splits && input.applied)
+    for (const action of input.applied) {
+      const end = action.end;
+      if (
+        end?.kind === "separate" &&
+        end.when &&
+        !end.when({ get: (id) => poseOf(configuration, id) })
+      ) {
+        input.splits.delete(end.split.carrier);
+        input.applied.delete(action);
+      }
+    }
   const finishTopology =
-    rapier && (input?.releases || input?.splits)
+    rapier && (input?.releases || input?.splits?.size)
       ? consequence(
           rapier,
           { ...active, links: evolving.links },
@@ -1444,7 +1459,7 @@ function participant<Kick extends AssemblyCommand>(
         ] as const,
         occurrences: contactEvents(proposed.value.contacts),
         needs:
-          proposed.moving.size || input?.releases || input?.splits
+          proposed.moving.size || input?.releases || input?.splits?.size
             ? [{ kind: "advance" as const, cause: "motion" }]
             : [],
       };
