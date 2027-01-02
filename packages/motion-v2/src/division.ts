@@ -1,3 +1,4 @@
+import { siteCells, type MaterialSite } from "./site-cells.js";
 import { cut, type CutPart } from "./cut.js";
 import { regionId, type RegionId } from "./bonds.js";
 import type { Point } from "./description.js";
@@ -83,6 +84,19 @@ function pairedSeams<S extends symbol>(
         throw RangeError("seam does not separate distinct material");
       pending.delete(key);
       complete.add(key);
+      if (!guides.length) {
+        paired.push({
+          seam: Object.freeze({
+            key: Symbol("seam"),
+            start,
+            end,
+            a: id,
+            b: other.owner,
+          }),
+          guide: 0,
+        });
+        continue;
+      }
       const guide =
         guides.length === 1
           ? 0
@@ -105,12 +119,13 @@ function pairedSeams<S extends symbol>(
       paired.push({ seam, guide });
     }
   if (pending.size) throw RangeError("unpaired material seam");
-  paired.sort((a, b) => {
-    if (a.guide !== b.guide) return a.guide - b.guide;
-    const { start, end } = guides[a.guide]!;
-    const axis = order("x", start, end) ? "x" : "y";
-    return order(axis, start, end) * order(axis, b.seam.start, a.seam.start);
-  });
+  if (guides.length)
+    paired.sort((a, b) => {
+      if (a.guide !== b.guide) return a.guide - b.guide;
+      const { start, end } = guides[a.guide]!;
+      const axis = order("x", start, end) ? "x" : "y";
+      return order(axis, start, end) * order(axis, b.seam.start, a.seam.start);
+    });
   return Object.freeze(paired.map(({ seam }) => seam));
 }
 
@@ -142,6 +157,17 @@ export class Division<S extends symbol = symbol> {
     this.parts = Object.freeze([first, second, ...others] as const);
     this.seams = pairedSeams(this.parts, guides);
     Object.freeze(this);
+  }
+
+  static sites<S extends symbol, const T extends MaterialSite<NoInfer<S>>>(
+    source: Region<S>,
+    sites: Iterable<T>,
+  ) {
+    const result = siteCells<S, T["id"]>(source, sites);
+    const parts = result.cells.flatMap((cell) => cell.parts);
+    const division =
+      parts.length > 1 ? new Division(source, parts, []) : undefined;
+    return Object.freeze({ ...result, division });
   }
 
   static line<S extends symbol>(
@@ -232,3 +258,5 @@ export function fracturePlate<S extends symbol>(
 ) {
   return Division.strike(source, at, layout);
 }
+
+export const partitionAtSites = Division.sites;
