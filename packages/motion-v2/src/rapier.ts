@@ -98,6 +98,7 @@ export {
 } from "./spring.js";
 export {
   attachSpring,
+  followFracture,
   type ElasticPath,
   type ElasticEnd,
   type ElasticState,

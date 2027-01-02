@@ -3,12 +3,10 @@ import {
   bonded,
   connectedRegions,
   current,
-  damageHistory,
   dividePlate,
   plateFrame,
   Region,
   regionId,
-  type DamageHistory,
   type Evolution,
   type FractureBalance,
 } from "@promptctl/candymotion";
@@ -20,7 +18,7 @@ import {
   type AssemblyFrame,
   type Body,
   type BodyId,
-  type ElasticStep,
+  followFracture,
 } from "@promptctl/candymotion/rapier";
 import { R, setup, expect, force, impulse, copy } from "./rapier-load.js";
 import { counted, nativeCost } from "./rapier-counters.js";
@@ -100,7 +98,7 @@ function trial(
         },
       }),
     );
-    const start = damageHistory(bond);
+
     const record = result(
       w.install<FractureBalance | undefined>(
         { id: Symbol(), initial: undefined },
@@ -109,50 +107,22 @@ function trial(
     );
     const balance = () => result(w.read(record));
     const last = () => result(w.read(link.history)).last!;
-    // Observe solved work as a consequence of this same interval. An
-    // already measured deposit remains historical after the path retires.
     result(
       w.edit(
         (d) =>
           [
-            d.transform(
-              {
-                initial: start,
-                capture: (v: DamageHistory) => v,
-                evolve(
-                  prior: DamageHistory,
-                  step: ElasticStep<symbol> | undefined,
-                  interval,
-                ) {
-                  const paid =
-                    step?.interval.end.value === interval.end.value
-                      ? step.deposit?.propose(prior)
-                      : undefined;
-                  return {
-                    next: paid?.history ?? prior,
-                    output: paid,
-                    needs: [],
-                  };
-                },
-              },
-              [0],
-              [current(link.history, (h) => h.last, Object.is)],
-              (step) => step,
-              (paid: FractureBalance | undefined, edit, self) => {
-                if (!paid) return undefined;
-                edit.set(record, paid);
-                if (paid.history.opened) {
-                  edit.withdraw(self);
-                  link.withdraw(edit);
-                }
-                return undefined;
-              },
-              (v) => v,
-            ),
+            followFracture(d, link, (paid, edit) => {
+              edit.set(record, paid);
+              // The first bridge of this sample is weaker. Its loss leaves the
+              // carrier intact, so the stock can publish it immediately.
+              if (perforated && i === 0 && paid.history.opened)
+                edit.set(stock, graph.without(bond));
+              return undefined;
+            }),
           ] as const,
       ),
     );
-    return { link, last, bond, balance, start };
+    return { link, last, bond, balance };
   });
   const path = bonds[count - 1]!;
   const apply = (amount: number) =>
@@ -189,7 +159,7 @@ function trial(
       other.balance()!.history.opened && !other.link.read().accepted,
       "missed narrow bridge",
     );
-    result(w.set(stock, graph.without(other.bond)));
+    check(!material().bonds.some((b) => b.id === other.bond), "unpaid bridge");
   }
   check(
     connectedRegions(material()).length === 1 && read().get(id),

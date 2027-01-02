@@ -2876,11 +2876,14 @@ resistance along the start axis. Subtract this amount as well as damping
 and the change in stored energy to find the numerical residual. A step
 that reverses can have a signed residual even with no deposit.
 
-Start with `damageHistory(bond)`. In a timed consequence, call
-`step.deposit?.propose(previous)` once per measured step. This work law
-uses joules for cumulative damage. Repeated delivery against the updated
-history returns no proposal. Commit the new history with the accepted
-result. When the bond opens, withdraw the path and account for the
+Use `followFracture(draft, link, (balance, edit) => ...)` from the Rapier
+entry point to accumulate joules for the measured bond. Publish the
+balance and connectivity changes in that edit. The operation selects
+the current interval, carries the history over unloading and withdraws
+itself and the link together when the bond opens. To calculate a proposal
+separately, start with `damageHistory(bond)` and call
+`step.deposit?.propose(previous)`. Repeated delivery against the updated
+history returns no proposal. When the bond opens, account for the
 cumulative fracture work spent, any surplus and the remaining elastic
 energy released at withdrawal. These last two quantities are reported
 separately and impart no automatic kick. Keep the other paths until each

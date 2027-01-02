@@ -3,13 +3,15 @@ import {
   deposit,
   energy,
   type FracturePath,
+  type FractureBalance,
   type WorkDeposit,
 } from "./fracture-work.js";
 import type { Outcome } from "./outcome.js";
 import type { Reading, Receiving } from "./access.js";
 import { ratio } from "./binary.js";
 import { skipContribution } from "./contribution.js";
-import type { TimedEdit } from "./declaration.js";
+import { damageHistory, type DamageHistory } from "./bond-damage.js";
+import type { MaterialEdit, TimedEdit } from "./declaration.js";
 import {
   captureQuantity,
   type Point,
@@ -306,4 +308,44 @@ export function attachSpring<W extends symbol, S extends symbol>(
       },
     }) satisfies ElasticLink<W, S>,
   };
+}
+
+// [LAW:single-enforcer] The measured path supplies its own bond and date.
+// Only a fresh deposit can advance the history or retire the two reactions.
+// The material author owns the consequence for neighbouring regions.
+export function followFracture<W extends symbol, S extends symbol>(
+  draft: Pick<TimedEdit<W>, "transform">,
+  path: Pick<ElasticLink<W, S>, "history" | "withdraw">,
+  publish: (balance: FractureBalance, edit: MaterialEdit<W>) => undefined,
+) {
+  return draft.transform(
+    {
+      initial: undefined,
+      capture: (value: DamageHistory | undefined) => value,
+      evolve(
+        prior: DamageHistory | undefined,
+        step: ElasticStep<S> | undefined,
+        interval,
+      ) {
+        const payment =
+          step?.interval.end.value === interval.end.value
+            ? step.deposit
+            : undefined;
+        const paid = payment?.propose(prior ?? damageHistory(payment.bond));
+        return { next: paid?.history ?? prior, output: paid, needs: [] };
+      },
+    },
+    [0],
+    [current(path.history, (h) => h.last, Object.is)],
+    (step) => step,
+    (paid: FractureBalance | undefined, edit, self) => {
+      if (!paid) return undefined;
+      if (paid.history.opened) {
+        edit.withdraw(self);
+        path.withdraw(edit);
+      }
+      return publish(paid, edit);
+    },
+    (v) => v,
+  );
 }
