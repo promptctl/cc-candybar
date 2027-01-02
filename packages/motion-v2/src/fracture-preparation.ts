@@ -228,6 +228,8 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
     case "radial": {
       if (!Number.isSafeInteger(pattern.rays) || pattern.rays < 2)
         throw RangeError("expected at least two radial divisions");
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
       // Measure the actual face against the radius. A tiny offset between
       // two centres should not turn a transverse bridge into a weak spoke.
       return (
@@ -240,7 +242,7 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
         const dx = end.x - start.x,
           dy = end.y - start.y;
         const r = Math.hypot(x, y),
-          theta = Math.atan2(y, x) - angle;
+          theta = Math.atan2(y * c - x * s, x * c + y * s);
         if (Math.abs(x * dx + y * dy) > 0.68 * r * Math.hypot(dx, dy)) {
           const sector = Math.floor(0.375 * pattern.rays * theta);
           return pattern.spoke * (0.75 + 0.5 * noise(sector, 0));
@@ -294,6 +296,13 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
   }
 }
 
+function treatment(pattern: BondPattern, hit: Location, angle: number) {
+  return {
+    scale: boundaries(pattern, hit, angle),
+    stored: pattern.kind === "sheet" ? pattern.storedEnergyDensity : undefined,
+  };
+}
+
 /** Tag boundaries by comparing the material on either side. Preparing a
  * weak path never opens it. A pulse still has to do the work of separation. */
 export function prepareFracture<S extends symbol>(
@@ -305,7 +314,7 @@ export function prepareFracture<S extends symbol>(
 ) {
   Division.require(mesh);
   const hit = capturePoint(mesh.source.representation, impact);
-  return assignWalls(mesh, material, pattern, boundaries(pattern, hit, angle));
+  return assignWalls(mesh, material, treatment(pattern, hit, angle));
 }
 
 /** Align the sampling to the pattern and assign its resistance in the
@@ -319,26 +328,23 @@ export function prepareFractureSheet<S extends symbol>(
 ) {
   Division.require(reference);
   const hit = capturePoint(reference.source.representation, impact);
-  const scale = boundaries(pattern, hit, angle);
+  const properties = treatment(pattern, hit, angle);
   const mesh = alignFractureMesh(reference, pattern, hit, angle);
   return Object.freeze({
     mesh,
-    material: assignWalls(mesh, material, pattern, scale),
+    material: assignWalls(mesh, material, properties),
   });
 }
 
 function assignWalls<S extends symbol>(
   mesh: Division<S>,
   material: CohesiveLaw,
-  pattern: BondPattern,
-  scale: ReturnType<typeof boundaries>,
+  properties: ReturnType<typeof treatment>,
 ) {
   const centres = new Map(mesh.parts.map((p) => [p.id, centroid(p.region)]));
   const strength = inUnit("Pa", material.strength),
     work = inUnit("J/m²", material.fractureEnergy);
-  const stored =
-    (pattern.kind === "sheet" ? pattern.storedEnergyDensity : undefined) ??
-    material.storedEnergyDensity;
+  const stored = properties.stored ?? material.storedEnergyDensity;
   const base = {
     ...(stored && { storedEnergyDensity: captureQuantity(stored) }),
     modulus: captureQuantity(material.modulus),
@@ -351,7 +357,7 @@ function assignWalls<S extends symbol>(
   const walls = new Map<symbol, CohesiveLaw>();
   for (const wall of mesh.seams) {
     const { key, a, b } = wall;
-    const f = scale(centres.get(a)!, centres.get(b)!, wall);
+    const f = properties.scale(centres.get(a)!, centres.get(b)!, wall);
     if (!Number.isFinite(f) || f <= 0)
       throw RangeError("expected positive wall resistance");
     walls.set(
