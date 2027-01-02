@@ -15,6 +15,7 @@ import {
   camera,
   localAt,
   middle,
+  nearestGrain,
   paint,
   pick,
   strikeMark,
@@ -84,6 +85,7 @@ async function start() {
     probe: Probe | undefined,
     grain: symbol | undefined;
   let gesture: { pointer: number; points: XY[]; piece?: Piece } | undefined;
+  let displayed: ReturnType<typeof lab.snapshot> | undefined;
   let last = performance.now(),
     request: number | undefined,
     timer: number | undefined;
@@ -388,7 +390,7 @@ async function start() {
     text("play", playing ? "Pause" : "Play");
     text("stream", streaming ? "Stop stream" : "Start stream");
     button("retry").hidden = !failed;
-    if (attached && !lost)
+    if (attached && !lost) {
       paint(canvas, scene, {
         selected,
         grain,
@@ -399,13 +401,22 @@ async function start() {
         mode: tool,
         probe,
       });
+      displayed = scene;
+    }
   }
   function reset(region = pane(), position?: XY, angle = 0) {
     const next = impactLab(fork, { region, position, angle });
+    let nextMark: PieceMark;
+    try {
+      next.configure(settings(next.snapshot().settings));
+      next.rate(0.045 ** (1 - number("rate") / 100));
+      nextMark = { id: next.root, at: strikeMark(next.snapshot().bodies[0]!) };
+    } catch (error) {
+      next.dispose();
+      throw error;
+    }
     lab.dispose();
     lab = next;
-    lab.configure(settings());
-    lab.rate(0.045 ** (1 - number("rate") / 100));
     streaming = false;
     failed = strikeWatch = undefined;
     first = probe = undefined;
@@ -414,7 +425,7 @@ async function start() {
     pieceNames = new Map();
     grainNames = new Map();
     pieceCount = grainCount = 0;
-    selected = { id: lab.root, at: strikeMark(lab.snapshot().bodies[0]!) };
+    selected = nextMark;
     lastMeasure = "No plate contact recorded yet.";
     grainExchanges.clear();
     strongestContact = 0;
@@ -427,8 +438,7 @@ async function start() {
       "Throw a striker or choose a canvas tool.",
     );
   }
-  function settings(): Settings {
-    const prior = lab.snapshot().settings;
+  function settings(prior = lab.snapshot().settings): Settings {
     const bearing = (id: string): readonly [number, number] => {
       const degrees = number(id);
       if (degrees === 0) return [1, 0];
@@ -677,12 +687,15 @@ async function start() {
     return camera(canvas).client(e);
   }
   canvas.onpointerdown = (e) => {
-    if (gesture || !attached || e.button !== 0) return;
+    if (gesture || !attached || !displayed || e.button !== 0) return;
     const at = point(e);
     if (["draw", "punch", "nozzle", "fanA", "fanB"].includes(tool)) {
       let piece: Piece | undefined;
       try {
-        if (tool === "punch") piece = currentPiece();
+        if (tool === "punch") {
+          piece = displayed.bodies.find((p) => p.id === selected?.id);
+          if (!piece) throw Error("Choose a displayed piece first.");
+        }
       } catch (error) {
         command(() => {
           throw error;
@@ -691,26 +704,38 @@ async function start() {
       }
       gesture = { pointer: e.pointerId, points: [at], piece };
       canvas.setPointerCapture(e.pointerId);
-    } else
+    } else {
+      // Resolve what the visitor saw before command() settles elapsed time.
+      // A retired identity must be selected again; never pick its successor.
+      const g =
+        tool === "inspect"
+          ? nearestGrain(
+              displayed,
+              at,
+              Math.max(0.16, 8 / camera(canvas).scale),
+            )
+          : undefined;
+      const choice = g ? undefined : pick(displayed, at, selected);
       command(() => {
-        if (tool === "inspect") {
-          const scene = lab.snapshot(),
-            g = scene.grains.find(
-              (g) => Math.hypot(g.x - at.x, g.y - at.y) < 0.16,
-            );
-          if (g) {
-            grain = g.id;
-            announce(
-              "Grain selected",
-              "Flight.wind",
-              `Grain at (${g.x.toFixed(2)}, ${g.y.toFixed(2)})`,
-              "Read the combined wind and drag below.",
-            );
-            return;
-          }
+        const live = lab.snapshot();
+        if (g) {
+          if (!live.grains.some((p) => p.id === g.id))
+            throw Error("That grain has left the workbench. Select another.");
+          grain = g.id;
+          announce(
+            "Grain selected",
+            "Flight.wind",
+            `Grain at (${g.x.toFixed(2)}, ${g.y.toFixed(2)})`,
+            "Read the combined wind and drag below.",
+          );
+        } else {
+          if (!choice) throw Error("Tap inside a displayed piece.");
+          if (!live.bodies.some((p) => p.id === choice.id))
+            throw Error("That piece separated. Select a live piece.");
+          useChoice(choice);
         }
-        place(at);
       });
+    }
   };
   canvas.onpointermove = (e) => {
     if (gesture?.pointer !== e.pointerId) return;

@@ -83,8 +83,9 @@ test(
     el("join-finish").click();
     check(el("activity").textContent === "Pieces joined", "keyboard join");
     el("release").click();
-    el("reset").click(); change("speed", "0.2"); el("throw").click(); step(20);
-    check(el("measure").textContent.includes("1 piece") && el("measure").textContent.includes("0 live"), "gentle strike");
+    el("reset").click(); change("speed", "0.2"); el("throw").click(); step(300);
+    check(el("measure").textContent.includes("1 piece") && el("activity").textContent === "Pane stayed whole" &&
+      el("measure").textContent.includes("Contact impulse"), "gentle hit leaves pane whole");
     el("reset").click(); change("speed", "10");
     el("collisions").click(); el("cohesion").click();
     el("collisions").click(); el("cohesion").click();
@@ -132,6 +133,24 @@ test(
     check(el("activity").textContent === "Pane drawn", "keyboard outline");
     canvas.focus(); canvas.dispatchEvent(new KeyboardEvent("keydown", {key:"s", bubbles:true}));
     check(el("activity").textContent === "Striker launched", "keyboard strike");
+    el("outline").value = ["1,1","7,1","7,1.08","1.08,1.08","1.08,4","1,4"].join(String.fromCharCode(10));
+    el("draw-submit").click(); step(1);
+    check(el("activity").textContent === "Pane drawn", "thin outline remains usable");
+    el("solid").click(); document.querySelector('[data-tool="punch"]').click();
+    pointer("pointerdown", 1.45, 1.15); pointer("pointerup", 5.35, 3.05); step(1);
+    check(el("activity").textContent === "Pane punched", "thin frame remains usable");
+    el("catch").click(); check(el("activity").textContent === "Hinge attached", "thin frame can be caught");
+    el("reset").click(); document.querySelector('[data-tool="inspect"]').click();
+    el("burst").click(); step(1); pointer("pointerdown", 3.46, 1);
+    check(el("activity").textContent === "Grain selected" && el("motion").textContent.includes("Grain 2"), "nearest displayed grain");
+    el("solid").click(); el("throw").click(); step(6); el("play").click();
+    const now = performance.now.bind(performance);
+    Object.defineProperty(performance, "now", {configurable:true, value:() => now() + 100});
+    try {
+      pointer("pointerdown", 3.4, 2.1);
+      check(el("message").textContent.includes("separated"), "retired displayed piece is not replaced by a successor");
+    } finally { delete performance.now; }
+    el("play").click();
     el("result").textContent = "passed";
   } catch (e) { el("result").textContent = "failed " + e.message; }
 })();

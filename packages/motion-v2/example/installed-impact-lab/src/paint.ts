@@ -1,6 +1,7 @@
 import {
   centroid,
   locate,
+  materialSpans,
   nearest,
   plateFrame,
   worldPoint,
@@ -68,6 +69,19 @@ export function pick(
   return undefined;
 }
 
+export function nearestGrain(scene: Scene, at: XY, radius: number) {
+  let chosen: Scene["grains"][number] | undefined;
+  let distance = radius;
+  for (const grain of scene.grains) {
+    const d = Math.hypot(grain.x - at.x, grain.y - at.y);
+    if (d <= distance && (!chosen || d < distance)) {
+      chosen = grain;
+      distance = d;
+    }
+  }
+  return chosen;
+}
+
 export function middle(piece: Piece): XY {
   const centre = centroid(piece.region);
   if (locate(piece.region, centre) === "material") return centre;
@@ -78,12 +92,24 @@ export function middle(piece: Piece): XY {
     r = Math.max(...xs),
     b = Math.min(...ys),
     t = Math.max(...ys);
-  for (let j = 1; j < 32; j++)
-    for (let i = 1; i < 32; i++) {
-      const p = mark(l + ((r - l) * i) / 32, b + ((t - b) * j) / 32);
-      if (locate(piece.region, p) === "material") return p;
+  // Between consecutive vertex heights the horizontal material intervals
+  // have positive width. Sample their actual spans, even for a thin frame.
+  const heights = [...new Set(ys)].sort((a, b) => a - b);
+  let best: { at: XY; width: number } | undefined;
+  for (let i = 1; i < heights.length; i++) {
+    const y = heights[i - 1]! + (heights[i]! - heights[i - 1]!) / 2;
+    for (const span of materialSpans(piece.region, mark(l, y), mark(r, y))) {
+      const at = mark(span.start.x + (span.end.x - span.start.x) / 2, y);
+      if (
+        (!best || span.length > best.width) &&
+        locate(piece.region, at) === "material"
+      )
+        best = { at, width: span.length };
     }
-  throw Error("This piece is too thin to select here.");
+  }
+  // A captured contour vertex remains a valid boundary mark even if no
+  // interior midpoint is representable at this coordinate scale.
+  return best?.at ?? points[0]!;
 }
 
 export function strikeMark(piece: Piece, preferred?: XY): XY {
