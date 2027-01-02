@@ -1,3 +1,4 @@
+import type { GrainId } from "@promptctl/candymotion";
 import { forge, stepMs, mouth, type Aim, type Draft } from "./forge.js";
 import { foundry, glow, torch } from "./foundry.js";
 
@@ -40,11 +41,8 @@ let aim: Aim;
 let paused = false;
 let previous = performance.now();
 let pointer: number | undefined;
-let frameTime = 0;
-const history = new Map<
-  symbol,
-  { x: number; y: number; born: number; last: number }
->();
+let remainder = 0;
+const history = new Map<GrainId, { x: number; y: number; born: number }>();
 function blow(direction: Draft) {
   model.blow(direction);
   for (const [b, d] of fan)
@@ -64,12 +62,14 @@ function start() {
   model.fire(aim);
   blow(0);
   for (let i = 0; i < 45; i++) step();
+  draw();
   freeze(false);
 }
 function reset() {
   model.dispose();
   model = forge();
   history.clear();
+  remainder = 0;
   ink.clearRect(0, 0, view.w, view.h);
   start();
 }
@@ -89,7 +89,8 @@ function steer(e: PointerEvent, flare: boolean) {
 }
 canvas.onpointerdown = (e) => {
   if (pointer !== undefined || e.button !== 0) return;
-  canvas.setPointerCapture((pointer = e.pointerId));
+  canvas.setPointerCapture(e.pointerId);
+  pointer = e.pointerId;
   steer(e, true);
 };
 canvas.onpointermove = (e) => {
@@ -149,17 +150,18 @@ window.onresize = () => {
 };
 function step() {
   model.advance();
-  frameTime += stepMs;
+  const frameTime = model.elapsedMs;
   const { x, y, w, h, scale } = view;
   ink.globalCompositeOperation = "destination-out";
   ink.globalAlpha = 0.46;
   ink.fillRect(0, 0, w, h);
   ink.globalCompositeOperation = "lighter";
   ink.lineCap = "round";
-  model.read().visit((id, px, py) => {
+  const live = model.read();
+  live.visit((id, px, py) => {
     const old = history.get(id);
     if (!old) {
-      history.set(id, { x: px, y: py, born: frameTime, last: frameTime });
+      history.set(id, { x: px, y: py, born: frameTime });
       return;
     }
     const age = frameTime - old.born;
@@ -188,9 +190,8 @@ function step() {
     }
     old.x = px;
     old.y = py;
-    old.last = frameTime;
   });
-  for (const [id, p] of history) if (p.last !== frameTime) history.delete(id);
+  for (const id of history.keys()) if (!live.get(id)) history.delete(id);
 }
 function draw() {
   const { w, h, x, y, scale, floor, back } = view;
@@ -204,7 +205,7 @@ function draw() {
   g.globalCompositeOperation = "lighter";
   g.globalAlpha = 0.56;
   for (let i = 0; i < h - floor; i += 3) {
-    const ripple = Math.sin(i * 41.6 + frameTime * 0.004) * i * 0.13;
+    const ripple = Math.sin(i * 41.6 + model.elapsedMs * 0.004) * i * 0.13;
     g.drawImage(layer, 0, floor - i * 3, w, 8, ripple, floor + i, w, 2);
   }
   g.globalAlpha = 1;
@@ -223,15 +224,15 @@ function draw() {
   glow(g, a, b, scale * 0.2, "#fffbd7");
   g.restore();
 }
-let remainder = 0;
 function animate(now: number) {
   if (!paused) {
     remainder += Math.max(0, Math.min(now - previous, 80));
+    const changed = remainder >= stepMs;
     while (remainder >= stepMs) {
       step();
       remainder -= stepMs;
     }
-    draw();
+    if (changed) draw();
   }
   previous = now;
   requestAnimationFrame(animate);

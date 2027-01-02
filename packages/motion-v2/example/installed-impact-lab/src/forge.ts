@@ -141,6 +141,9 @@ export function forge(rows?: GrainRows) {
       take(world.time.advance(1));
     },
     read: () => take(world.read(ports[0])),
+    get elapsedMs() {
+      return world.time.tick.value * stepMs;
+    },
     dispose: () => take(world.dispose()),
   };
 }
