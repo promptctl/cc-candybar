@@ -67,6 +67,12 @@ export function captureFracture({ bond, plane }: FracturePath): FracturePath {
   });
 }
 
+// The same material decision gates native replacement and its receipt.
+export function charge(prior: number, amount: Quantity<"J">, limit: number) {
+  const damage = prior + amount.value;
+  return { damage, opens: damage >= limit };
+}
+
 // [LAW:types-are-the-program] The receiver supplies a measured delivery.
 // The material author can propose it again on retry, but cannot change
 // the delivered amount or nominate the same interval under a new id.
@@ -84,10 +90,9 @@ export function deposit(
     amount,
     interval,
     propose(before: DamageHistory) {
-      const history = proposeDamage(before, tap, (prior) => {
-        const damage = prior + amount.value;
-        return { damage, opens: damage >= limit };
-      });
+      const history = proposeDamage(before, tap, (prior) =>
+        charge(prior, amount, limit),
+      );
       if (!history) return undefined;
       return Object.freeze({
         history,

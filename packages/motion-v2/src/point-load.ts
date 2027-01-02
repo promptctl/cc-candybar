@@ -5,6 +5,7 @@ import { bodyArm, type MassReading } from "./body-mass.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 import { captureQuantity, inUnit, type Point } from "./description.js";
+import type { Frame } from "./rigid.js";
 import type { BodyId, Roster } from "./roster.js";
 import { capturePhysicalPoint } from "./physical-point.js";
 
@@ -17,7 +18,11 @@ const firing = Symbol.for("@promptctl/candymotion/actuation");
 type Link = Pick<Connection, "id" | "key">;
 type ActuationEnd =
   | { readonly kind: "release"; readonly link: Link }
-  | { readonly kind: "separate"; readonly split: Separation };
+  | {
+      readonly kind: "separate";
+      readonly split: Separation;
+      readonly when?: (solved: Pick<Frame, "get">) => boolean;
+    };
 // Identity belongs to this particular captured command. Two equal
 // firings can have independent physical and material consequences.
 export class Actuation<Force extends BodyForce | undefined = BodyForce> {
@@ -64,6 +69,7 @@ export class Actuation<Force extends BodyForce | undefined = BodyForce> {
       this.end = Object.freeze({
         kind: "separate",
         split: Separation.require(end.split),
+        when: end.when,
       });
     Object.freeze(this);
   }
@@ -77,6 +83,17 @@ export function actuation(force: BodyForce, release?: Link): Actuation {
     force,
     release === undefined ? undefined : { kind: "release", link: release },
   );
+}
+
+export function separateWhen(
+  split: Separation,
+  when: NonNullable<SeparateEnd["when"]>,
+): LoadFreeSeparation {
+  return new Actuation(undefined, {
+    kind: "separate",
+    split,
+    when,
+  }) as LoadFreeSeparation;
 }
 
 export function separating(split: Separation): LoadFreeSeparation;

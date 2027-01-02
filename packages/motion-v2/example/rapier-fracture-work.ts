@@ -2,20 +2,17 @@ import {
   accepted,
   bonded,
   connectedRegions,
-  current,
   dividePlate,
   plateFrame,
   Region,
   regionId,
-  type Evolution,
   type FractureBalance,
 } from "@promptctl/candymotion";
 import {
   attachSpring,
   onCarrier,
-  separating,
-  type Actuation,
   type AssemblyFrame,
+  type ElasticLink,
   type Body,
   type BodyId,
   followFracture,
@@ -40,6 +37,20 @@ function stop(x: number): Body {
     motion: { kind: "fixed" },
     shape: { kind: "box", halfWidth: 0.125, halfHeight: 1 },
   };
+}
+
+type Link = ElasticLink<symbol, symbol>;
+class Forward {
+  #path: Link;
+  constructor(path: Link) {
+    this.#path = path;
+  }
+  get history() {
+    return this.#path.history;
+  }
+  withdraw(edit: Parameters<Link["withdraw"]>[0]) {
+    return this.#path.withdraw(edit);
+  }
 }
 
 function trial(
@@ -67,7 +78,7 @@ function trial(
     shape: { kind: "plate", region, metresPerUnit: 1 },
     motion: { kind: "dynamic", density: perforated ? 4 / 3 : 1 },
   };
-  const left = stop(-2.375),
+  const left = stop(-2),
     wall = stop(2.5);
   const cost = nativeCost();
   const { w, state, port, id, read, pose } = setup(
@@ -76,6 +87,7 @@ function trial(
     { ...R, ...counted(R, () => cost) },
     1,
   );
+  const split = onCarrier(id, cut);
   const pin = plateFrame(region, 1);
   const local = (y = 0) => pin.on(id, at(-0.375, y));
   const stock = result(w.install({ id: Symbol(), initial: graph }, (v) => v));
@@ -85,7 +97,7 @@ function trial(
       attachSpring(w, state, port, {
         source: key === weak ? "weak" : "strong",
         a: { frame: { local: read().member(left.id)! }, x: 0, y: 0 },
-        b: local(),
+        b: { frame: { local: id }, x: 0, y: 0 },
         material: {
           restLength: { unit: "m", value: 2 },
           stiffness: { unit: "N/m", value: 16 / count },
@@ -93,6 +105,7 @@ function trial(
         },
         fracture: {
           bond,
+          separate: key === strong ? split : undefined,
           plane: plane(1 / count, 1, 2.4, key === weak ? 0.2 : tough ? 1 : 0.5),
         },
       }),
@@ -110,12 +123,20 @@ function trial(
       w.edit(
         (d) =>
           [
-            followFracture(d, link, (paid, edit) => {
+            followFracture(d, new Forward(link), (paid, edit) => {
               edit.set(record, paid);
-              // Losing the weaker bridge leaves the
-              // carrier intact, so the stock can publish it immediately.
-              if (key === weak && paid.history.opened)
-                edit.set(stock, graph.without(bond));
+              if (paid.history.opened) {
+                const rest =
+                  key === weak
+                    ? graph.without(bond)
+                    : graph.without(
+                        bond,
+                        ...graph.bonds
+                          .filter((b) => b.id !== bond)
+                          .map((b) => b.id),
+                      );
+                edit.set(stock, rest);
+              }
               return undefined;
             }),
           ] as const,
@@ -200,91 +221,25 @@ function trial(
   check(path.balance() === first, "lost unloaded history");
   apply(2);
   step();
-  const before = read();
-  if (veto) {
-    const gate = result(
-      w.connect(
-        [{ role: "unchanged", accepts: (f: typeof before) => f === before }],
-        { unchanged: state },
-      ),
-    );
-    const attempt = w.time.advance(1);
-    check(
-      !attempt.accepted &&
-        !attempt.transfers.length &&
-        path.balance() === first &&
-        path.link.read().accepted &&
-        read() === before,
-      "leaked payment",
-    );
-    result(w.withdraw(gate));
-  }
-  step();
-  const paid = path.balance()!;
-  expect(paid.history.damage, perforated ? 0.375 : 0.6);
-  expect(paid.spent.value, tough ? 0.6 : 0.5 / count);
-  expect(paid.surplus.value, tough ? 0 : perforated ? 0.125 : 0.1);
-  if (tough) {
-    check(
-      !paid.history.opened && read().get(id) && path.link.read().accepted,
-      "ignored toughness",
-    );
-    result(w.dispose());
-    return [];
-  }
-  check(
-    paid.history.opened && !path.link.read().accepted,
-    "still transmitting",
-  );
-  expect(paid.released.value, (8 * pose().x ** 2) / count);
-
   const prior = pose();
-  const after = material().without(path.bond);
-  check(connectedRegions(after).length === 2, "unbroken");
-  // The release tool applies a separate off-centre force to the paid
-  // carrier. Only the accepted strike may publish the final separation.
-  function release(y: number) {
-    const split = onCarrier(id, cut);
-    return { split, command: separating(force(id, local(y), 1), split) };
-  }
-  const original = release(veto ? -offset : offset);
+  // A balanced couple on the final stroke changes spin with no net shove.
   const target = result(
-    w.install({ id: Symbol(), initial: original }, (v) => v),
+    w.install({ id: Symbol(), initial: veto ? -offset : offset }),
   );
   const [issued] = result(
     w.edit((d) => {
-      const supply = d.contribute(
-        port,
-        { source: "release", decide: () => "once" },
-        (v: Actuation) => v,
-        [0],
-        [accepted(target, (v) => v.command, Object.is)],
-        (v) => v,
-        copy,
-      );
-      const rule: Evolution<undefined, boolean, boolean, never> = {
-        initial: undefined,
-        evolve(next, ok) {
-          if (!ok) throw Error("unconfirmed release");
-          return { next, output: ok, needs: [] };
-        },
-      };
-      const account = d.transform(
-        rule,
-        [0, 1],
-        [
-          current(state, (f) => f, Object.is),
-          accepted(target, (v) => v.command, Object.is),
-        ],
-        (f, command) => f.applied(command),
-        (_, edit, self) => {
-          edit.set(stock, after);
-          edit.withdraw(self);
-          edit.withdraw(issued);
-          return undefined;
-        },
-      );
-      return [supply, account] as const;
+      d.submit(port, "counterforce", force(id, local(), -1), copy);
+      return [
+        d.contribute(
+          port,
+          { source: "strike", decide: () => "once" },
+          (y: number) => force(id, local(y), 1),
+          [0],
+          [accepted(target)],
+          (y) => y,
+          copy,
+        ),
+      ] as const;
     }),
   );
   let attemptId: BodyId | undefined;
@@ -295,7 +250,7 @@ function trial(
           {
             role: "hold",
             accepts: (f: AssemblyFrame) => {
-              attemptId = f.successor(original.split, original.split.key(a));
+              attemptId = f.successor(split, split.key(a));
               return !attemptId;
             },
           },
@@ -312,26 +267,63 @@ function trial(
         !refused.transfers.length &&
         material().bonds.length === 1 &&
         pose() === prior &&
-        path.balance() === paid,
-      "leaked final cut",
+        path.balance() === first &&
+        path.link.read().accepted &&
+        !read().canReceive(attemptId),
+      "leaked final payment or cut",
+    );
+    const stale = attemptId;
+    check(
+      !w.edit((d) =>
+        d.submit(
+          port,
+          "rejected child",
+          impulse(stale, { frame: { local: stale }, x: 0, y: 0 }),
+          copy,
+        ),
+      ).accepted,
+      "rejected child accepted a load",
     );
     result(w.withdraw(gate));
-    result(w.set(target, release(offset)));
+    result(w.set(target, offset));
   }
   step();
-  const { split } = result(w.read(target));
-  check(!read().get(id) && !material().bonds.length, "carrier still live");
+  const paid = path.balance()!;
+  expect(paid.history.damage, perforated ? 0.375 : 0.6);
+  expect(paid.spent.value, tough ? 0.6 : 0.5 / count);
+  expect(paid.surplus.value, tough ? 0 : perforated ? 0.125 : 0.1);
+  result(w.withdraw(issued));
+  if (tough) {
+    check(
+      !paid.history.opened &&
+        read().get(id) &&
+        path.link.read().accepted &&
+        material().bonds.length === 1,
+      "ignored toughness",
+    );
+    result(w.dispose());
+    return [];
+  }
+  check(
+    paid.history.opened &&
+      !path.link.read().accepted &&
+      !read().get(id) &&
+      connectedRegions(material()).length === 2 &&
+      paid.interval.end.value === w.time.tick.value,
+    "non-atomic opening",
+  );
   const children = cut.parts.map(
     ({ id: part }) => read().successor(split, split.key(part))!,
   );
   if (veto)
     check(
-      !read().successor(original.split, original.split.key(a)) &&
-        !read().canReceive(attemptId!),
+      !children.includes(attemptId!) && !read().canReceive(attemptId!),
       "proposal acquired authority",
     );
   const pieces = children.map((child) => read().get(child)!);
-  const centre = prior.x + (prior.vx + 0.125) * 0.125;
+  const speed = prior.vx - (8 / count) * 0.125;
+  const centre = prior.x + speed * 0.125;
+  expect(paid.released.value, (8 * centre ** 2) / count);
   const inertia = (perforated ? 1.25 : 1) / 6;
   const spin = (-offset * 0.125) / inertia;
   let mass = 0,
@@ -352,7 +344,7 @@ function trial(
       properties!.inertia * piece.spin + m * ((x - centre) * vy - y * vx);
     expect(m, 0.5);
     expect(piece.spin, spin);
-    expect(vx, prior.vx + 0.125 - spin * y);
+    expect(vx, speed - spin * y);
     expect(vy, spin * (x - centre));
     const r = perforated ? 7 / 24 : 0.25;
     expect(Math.hypot(x - centre, y), r);
@@ -360,7 +352,7 @@ function trial(
   expect(mass, 1);
   expect(cx, centre);
   expect(cy, 0);
-  expect(px, prior.vx + 0.125);
+  expect(px, speed);
   expect(py, 0);
   expect(angular, -offset * 0.125);
   for (const x of [-0.375, 0.375]) {

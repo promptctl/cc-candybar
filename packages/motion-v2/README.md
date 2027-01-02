@@ -2876,11 +2876,12 @@ resistance along the start axis. Subtract this amount as well as damping
 and the change in stored energy to find the numerical residual. A step
 that reverses can have a signed residual even with no deposit.
 
+Each link accumulates delivered joules on its measured bond.
 Use `followFracture(draft, link, (balance, edit) => ...)` from the Rapier
-entry point to accumulate joules for the measured bond. Publish the
+entry point before loading a breakable path. Publish the
 balance and connectivity changes in that edit. The balance carries the
 accepted interval of the payment. The operation selects
-the current interval, carries the history over unloading and withdraws
+the current interval and withdraws
 itself and the link together when the bond opens. To calculate a proposal
 separately, start with `damageHistory(bond)` and call
 `step.deposit?.propose(previous)`. Repeated delivery against the updated
@@ -2888,8 +2889,10 @@ history returns no proposal. When the bond opens, account for the
 cumulative fracture work spent, any surplus and the remaining elastic
 energy released at withdrawal. These last two quantities are reported
 separately and impart no automatic kick. Keep the other paths until each
-opens. Use `separating` to deliver the resulting division on loss of
-connectivity. The [solid and perforated plate tests](example/rapier-fracture-work.ts)
+opens. For the path whose opening disconnects the carrier, supply
+`fracture: { bond, plane, separate: onCarrier(id, division) }`. The assembly
+tests the actual end poses before replacing the plate. The payment,
+withdrawal, graph edit and successors publish together. The [solid and perforated plate tests](example/rapier-fracture-work.ts)
 follow the pieces through their next collision.
 
 ### Force duration
