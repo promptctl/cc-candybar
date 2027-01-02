@@ -1,3 +1,5 @@
+import { Dispatch } from "./departure.js";
+import { moment, type Applied } from "./moment.js";
 import { total } from "./total.js";
 import { uses, type Connection, type ConnectionId } from "./connection.js";
 import { Separation } from "./separation.js";
@@ -76,7 +78,8 @@ export class Actuation<Force extends BodyForce | undefined = BodyForce> {
 type SeparateEnd = Extract<ActuationEnd, { kind: "separate" }>;
 type LoadFreeSeparation = Actuation<undefined> & { readonly end: SeparateEnd };
 export type AnyActuation = Actuation | LoadFreeSeparation;
-export type AssemblyInput = BodyLoad | AnyActuation;
+export type PointCommand = BodyLoad | AnyActuation;
+export type AssemblyInput = PointCommand | Dispatch;
 export function actuation(force: BodyForce, release?: Link): Actuation {
   return new Actuation(
     force,
@@ -126,7 +129,7 @@ export function captureLoad<F extends BodyForce | undefined>(
 ): Actuation<F>;
 export function captureLoad(load: AssemblyInput): AssemblyInput;
 export function captureLoad(load: AssemblyInput): AssemblyInput {
-  if (Actuation.is(load)) return load;
+  if (Dispatch.is(load) || Actuation.is(load)) return load;
   const { id, accepts } = load.target;
   const x = captureQuantity(load.x),
     y = captureQuantity(load.y);
@@ -143,11 +146,6 @@ interface Load {
   readonly y: number;
   readonly moment: number;
 }
-interface Applied {
-  readonly x: number;
-  readonly y: number;
-  readonly arm: { readonly x: number; readonly y: number };
-}
 type Batch = Partial<Record<"N" | "N s", Applied[]>>;
 interface BoundLoad<U extends "N" | "N s"> extends Load {
   readonly handle: number;
@@ -159,42 +157,26 @@ export interface Loads {
   readonly forces: Forces;
 }
 
-// Dekker's product split. The operands are bounded by the native
-// range, so splitting a double into two halves cannot overflow. Keep
-// the low part until cancellation between all applied moments is over.
-function product(terms: number[], a: number, b: number) {
-  if (!a || !b) return;
-  const value = a * b;
-  const split = 2 ** 27 + 1;
-  const ah = split * a - (split * a - a),
-    al = a - ah;
-  const bh = split * b - (split * b - b),
-    bl = b - bh;
-  const low = ah * bh - value + al * bh + ah * bl + al * bl;
-  terms.push(value);
-  if (low) terms.push(low);
-}
-
 // The force stays in the sampled coordinates. Move only the point about
 // which its resultant moment was measured.
 export function moveForceCentre(force: Forces[number], dx: number, dy: number) {
-  const terms = [force.moment];
-  product(terms, -dx, force.y);
-  product(terms, dy, force.x);
-  return { ...force, moment: finite(total(terms)) };
+  return {
+    ...force,
+    moment: finite(
+      moment(
+        [{ x: force.x, y: force.y, arm: { x: -dx, y: -dy } }],
+        force.moment,
+      ),
+    ),
+  };
 }
 
 function resultant(parts: Applied[] | undefined): Load | undefined {
   if (!parts) return;
-  const moments: number[] = [];
-  for (const { arm, x, y } of parts) {
-    product(moments, arm.x, y);
-    product(moments, -arm.y, x);
-  }
   return {
     x: finite(total(parts.map((p) => p.x))),
     y: finite(total(parts.map((p) => p.y))),
-    moment: finite(total(moments)),
+    moment: finite(moment(parts)),
   };
 }
 
@@ -227,7 +209,7 @@ function loadOn(input: BodyLoad, pose: Pose) {
   return { unit, x, y, arm };
 }
 export function command(
-  request: AssemblyInput,
+  request: PointCommand,
   members: Destinations,
   assembly: FindLink,
 ) {
@@ -275,7 +257,7 @@ export function command(
 }
 
 export function combine(
-  batch: readonly AssemblyInput[],
+  batch: readonly PointCommand[],
   members: Destinations,
   assembly: FindLink,
   bodies: Pick<Roster, "require">,

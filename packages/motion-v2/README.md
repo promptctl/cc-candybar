@@ -3074,6 +3074,34 @@ tests the actual end poses before replacing the plate. The payment,
 withdrawal, graph edit and successors publish together. The [solid and perforated plate tests](example/rapier-fracture-work.ts)
 follow the pieces through their next collision.
 
+### Wait for a clear departure
+
+From the Rapier entry point create `new Departure(connection, part, kick)`
+with an admitted joint, the departing body ID and optional world components
+`x` and `y` in N s. Keep the ticket. Use
+`releaseWhenClear(world, state, port, ticket, clear, publish)`, where
+`clear` is a timed boolean selection such as the permission to traverse
+a measured footprint. The response waits while the selection is false.
+Use the returned `withdraw(draft)` to cancel a pending request.
+Only this installation can consume its clearance. Two requests on the
+same joint conflict until you withdraw one. Tickets are not point loads
+and cannot be submitted directly.
+
+At the start of the cleared interval the joint opens before integration.
+At that point the part takes the kick and a free support takes its opposite
+at the same world location. A fixed support records its share as a world
+reaction. Omitting the kick leaves both velocities unchanged at release.
+For a continuous force through the joined interval, use
+`actuation(force, connection)` instead.
+
+Use `frame.openings.get(ticket)` for one result or iterate
+`frame.openings` for the interval's receipts. Each retains
+the ticket, material mark if supplied, world point, initial point velocity
+and both signed impulses with moments about their respective mass centres.
+The optional `publish(receipt, edit)` can retain that evidence with the
+change. Refusal leaves the joint, motion and pending request intact.
+See [two shutters and a moving release](example/rapier-departure.ts).
+
 ### Force duration
 
 Use `captureLoad` from the Rapier entry point to retain a point load
