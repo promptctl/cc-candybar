@@ -383,9 +383,12 @@ select,
   border-color: #ff98645c;
 }
 #grid:not([hidden]) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  --tile-width: 25%;
+  --tile-height: calc(50% - 2px);
   /* Leave the Pages switcher outside every comparison target. */
   width: min(calc(100% - 92px), 1600px);
   height: 100%;
@@ -393,6 +396,9 @@ select,
   gap: 4px 0;
 }
 #grid > div {
+  flex: 0 0 var(--tile-width);
+  min-width: 0;
+  height: min(var(--tile-height), 17vw);
   position: relative;
   min-height: 0;
 }
@@ -404,6 +410,7 @@ select,
   position: relative;
   z-index: 1;
   min-height: 32px;
+  padding: 0;
   margin: auto;
   color: #f5f6ff;
 }
@@ -419,7 +426,24 @@ select,
 .spacing {
   gap: 7px;
 }
-@media (max-width: 1240px) {
+@media (min-width: 1321px) and (max-width: 1510px) {
+  #settings {
+    gap: 8px;
+  }
+  .materials button {
+    padding: 0 7px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .materials i {
+    width: 12px;
+    height: 12px;
+  }
+  #energy {
+    width: 11vw;
+  }
+}
+@media (max-width: 1320px) {
   #materials {
     display: none;
   }
@@ -484,9 +508,12 @@ select,
   #grid:not([hidden]) {
     width: calc(100% - 52px);
     margin-right: 40px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
+    --tile-width: 50%;
+    --tile-height: calc(25% - 3px);
     padding: 0;
+  }
+  #grid > div {
+    height: var(--tile-height);
   }
   #grid button {
     min-height: 30px;
@@ -512,11 +539,17 @@ select,
     gap: 4px;
     padding: 0 4px;
   }
+  .comparing #axis {
+    max-width: 48px;
+    line-height: 1.06;
+  }
+  #repeat svg,
   #art svg {
     display: none;
   }
   .comparing .caption {
-    margin: 6px 0 20px;
+    margin: 5px 0 0;
+    min-height: 58px;
   }
   input[type="range"] {
     width: clamp(95px, 34vw, 158px);
@@ -649,8 +682,8 @@ select,
   }
   #grid:not([hidden]) {
     margin-right: 0;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    --tile-width: 25%;
+    --tile-height: calc(50% - 2px);
     width: 100%;
     padding: 0;
   }
@@ -686,6 +719,19 @@ select,
   }
 }
 @media (max-width: 600px) and (orientation: landscape) {
+  #grid button {
+    font-size: 11px;
+  }
+  #settings {
+    gap: 3px;
+  }
+  .caption {
+    gap: 4px;
+  }
+  #tip {
+    font-size: 10px;
+  }
+
   #settings label[for="energy"] {
     font-size: 0;
   }
@@ -704,6 +750,15 @@ select,
   }
   #tip {
     padding: 0;
+    font-size: 12px;
+  }
+  #grid button {
+    font-size: 11px;
+    min-height: 22px;
+  }
+  #grid canvas {
+    top: 22px;
+    height: calc(100% - 22px);
   }
   .caption {
     padding-left: 4px;

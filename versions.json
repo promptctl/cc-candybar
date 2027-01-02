@@ -2,89 +2,108 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "477fc834874ac673a294b7ddc28df14312e65f14",
-      "timestamp": "2027-01-02T14:00:22.492Z",
-      "commits": [
-        {
-          "sha": "477fc834874ac673a294b7ddc28df14312e65f14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:55:03-07:00",
-          "message": "feat(motion-v2): debit measured opening work and fracture surviving material (#1487)\n\n* feat(motion-v2): pay fracture work from measured tensile opening\n\n* refactor(motion-v2): follow accepted fracture work at the path boundary\n\n* refactor(motion-v2): date delivered work and follow the selected bond\n\n* fix(motion-v2): publish paid fracture in the solve that opens the seam\n\n* refactor(motion-v2): ask only for solved point placements"
-        }
-      ]
-    },
-    {
-      "version": "pr-1489",
-      "ref": "refs/pull/1489/merge",
-      "sha": "a9f8d3aa37693f71f175f1c6c7f100448f6296d0",
-      "timestamp": "2027-01-02T13:50:14.526Z",
-      "commits": [
-        {
-          "sha": "a9f8d3aa37693f71f175f1c6c7f100448f6296d0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T13:43:12Z",
-          "message": "Merge 68ee9af5dd8b90b39971dcf90ba38a1b3b95f22a into ba2dc9e6df4ca8ab1705e976070592486814e3da\n"
-        },
-        {
-          "sha": "68ee9af5dd8b90b39971dcf90ba38a1b3b95f22a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:43:01-07:00",
-          "message": "test(bench): force a refit between target queries before a single press\n"
-        },
-        {
-          "sha": "032a62f87b259c05ab08d68f142fb372ee36d1d1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:42:26-07:00",
-          "message": "fix(bench): account for boundary stalls and wait for completed targets on refit\n"
-        },
-        {
-          "sha": "0384a96285c7c1ead1bd31e5c09a4d801e9ac94b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:38:33-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
-        },
-        {
-          "sha": "80de9c1be0a81fa0be0c33dcea23d57a1b3e5725",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:38:30-07:00",
-          "message": "test(bench): replay browser observations against shared latency limits\n"
-        },
-        {
-          "sha": "1f7d3edbbad1ab128c9c2827f6fdda90b3a92cbf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:34:51-07:00",
-          "message": "refactor(bench): share the installed workload across capture transports\n"
-        },
-        {
-          "sha": "1b0d9859222d3cd8b9c1be5e0587b9c5ff66ff09",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:33:51-07:00",
-          "message": "test(motion-v2): exercise the installed surface in isolated browser engines\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
-      "sha": "fde12072787bd30c6a8c0464740b90a85d8ec83b",
-      "timestamp": "2027-01-02T13:08:43.719Z",
+      "sha": "01b2d92bb35956fd7e0ce6e83cbdf26d5c5c7b9f",
+      "timestamp": "2027-01-02T14:02:24.993Z",
       "commits": [
         {
-          "sha": "fde12072787bd30c6a8c0464740b90a85d8ec83b",
+          "sha": "01b2d92bb35956fd7e0ce6e83cbdf26d5c5c7b9f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:03:19-07:00",
-          "message": "Merge 6870fd0d085feebafc3d975b04ccd47a5d4b8689 into 507026310b2bbdbacefd1f1c9f7f979922c8cb6b\n"
+          "timestamp": "2027-01-02T13:56:09Z",
+          "message": "Merge ee1cd94e2c7f531a46a2ce3514b96e9c35bfabd8 into 477fc834874ac673a294b7ddc28df14312e65f14\n"
+        },
+        {
+          "sha": "ee1cd94e2c7f531a46a2ce3514b96e9c35bfabd8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:55:24-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/public-demo-guidance\n"
+        },
+        {
+          "sha": "4c8d8328d192e93dcdad1ad7d4f2304fb334a877",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:53:30-07:00",
+          "message": "style(motion-v2): use the repository array syntax for plate and site coordinates\n"
+        },
+        {
+          "sha": "f2f932c75947d1debf427c0c8d2dd7df478eb829",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:51:59-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/public-demo-guidance\n\n# Conflicts:\n#\tdesign-docs/motion-v2/README.md\n"
+        },
+        {
+          "sha": "4fc7186bd2b222145279e469b3012ec1834505d2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:51:30-07:00",
+          "message": "refactor(impact-lab): replay trajectories where the physical inputs have not changed\n"
+        },
+        {
+          "sha": "bd8d3691212f16a31647f01e3c63d44a694351cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:50:15-07:00",
+          "message": "refactor(impact-lab): let surfaces specify edge light and visible fiber axes\n"
+        },
+        {
+          "sha": "476ab7e7210bee15107e782b9a77156c475971ad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:49:08-07:00",
+          "message": "feat(impact-lab): strike annealed and tempered panes side by side\n"
+        },
+        {
+          "sha": "cd88d38a745040b75f1a784df05936a338c75f69",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:45:41-07:00",
+          "message": "refactor(motion-v2): carry the preparation's resistance and stored energy together\n"
+        },
+        {
+          "sha": "62850591bf61dea6ff4e822627d88c4d5b02348a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:44:42-07:00",
+          "message": "refactor(motion-v2): resolve sheet mass and volume from one material reading\n"
+        },
+        {
+          "sha": "a65e7449a21be74892b6d3ffdb137eb17deab4ed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:44:02-07:00",
+          "message": "feat(motion-v2): let a through break release stored strain across prestressed stock\n"
+        },
+        {
+          "sha": "5bec1eeb953bd0cf038b5e131c8dfc1b4ea448ea",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:39:57-07:00",
+          "message": "feat(impact-lab): follow narrow radial cracks, relief and fibers through release\n\nPreserve a tapered fragment when Rapier rejects its shallow convex strip. Keep the other strips intact. Drive the dent and fiber whitening from actual yield and softening, and label the fiber controls.\n"
+        },
+        {
+          "sha": "f7654c017cf271d7876a000a1294965e255d0019",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:25:32-07:00",
+          "message": "refactor(impact-lab): get material preparation from the library and keep captions local\n"
+        },
+        {
+          "sha": "b3fd491f375bd16d05b246b443932d54b12cc49f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:24:37-07:00",
+          "message": "refactor(motion-v2): keep aligned boundaries and their mechanical assignments together\n"
+        },
+        {
+          "sha": "c6f71f3bc3bd7f7d67d99d79fefc08202c30f1a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:23:24-07:00",
+          "message": "feat(motion-v2): resolve radial and fiber cracks and tune yielding before rupture\n"
         },
         {
           "sha": "6870fd0d085feebafc3d975b04ccd47a5d4b8689",
@@ -302,6 +321,78 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "477fc834874ac673a294b7ddc28df14312e65f14",
+      "timestamp": "2027-01-02T14:00:22.492Z",
+      "commits": [
+        {
+          "sha": "477fc834874ac673a294b7ddc28df14312e65f14",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:55:03-07:00",
+          "message": "feat(motion-v2): debit measured opening work and fracture surviving material (#1487)\n\n* feat(motion-v2): pay fracture work from measured tensile opening\n\n* refactor(motion-v2): follow accepted fracture work at the path boundary\n\n* refactor(motion-v2): date delivered work and follow the selected bond\n\n* fix(motion-v2): publish paid fracture in the solve that opens the seam\n\n* refactor(motion-v2): ask only for solved point placements"
+        }
+      ]
+    },
+    {
+      "version": "pr-1489",
+      "ref": "refs/pull/1489/merge",
+      "sha": "a9f8d3aa37693f71f175f1c6c7f100448f6296d0",
+      "timestamp": "2027-01-02T13:50:14.526Z",
+      "commits": [
+        {
+          "sha": "a9f8d3aa37693f71f175f1c6c7f100448f6296d0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T13:43:12Z",
+          "message": "Merge 68ee9af5dd8b90b39971dcf90ba38a1b3b95f22a into ba2dc9e6df4ca8ab1705e976070592486814e3da\n"
+        },
+        {
+          "sha": "68ee9af5dd8b90b39971dcf90ba38a1b3b95f22a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:43:01-07:00",
+          "message": "test(bench): force a refit between target queries before a single press\n"
+        },
+        {
+          "sha": "032a62f87b259c05ab08d68f142fb372ee36d1d1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:42:26-07:00",
+          "message": "fix(bench): account for boundary stalls and wait for completed targets on refit\n"
+        },
+        {
+          "sha": "0384a96285c7c1ead1bd31e5c09a4d801e9ac94b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/foundry-unattended\n"
+        },
+        {
+          "sha": "80de9c1be0a81fa0be0c33dcea23d57a1b3e5725",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:38:30-07:00",
+          "message": "test(bench): replay browser observations against shared latency limits\n"
+        },
+        {
+          "sha": "1f7d3edbbad1ab128c9c2827f6fdda90b3a92cbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:34:51-07:00",
+          "message": "refactor(bench): share the installed workload across capture transports\n"
+        },
+        {
+          "sha": "1b0d9859222d3cd8b9c1be5e0587b9c5ff66ff09",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:33:51-07:00",
+          "message": "test(motion-v2): exercise the installed surface in isolated browser engines\n"
         }
       ]
     },
