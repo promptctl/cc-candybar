@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1484",
+      "ref": "refs/pull/1484/merge",
+      "sha": "bad8e941e742b07fca0e41a27c43f8c07a890d7a",
+      "timestamp": "2027-01-02T12:17:46.913Z",
+      "commits": [
+        {
+          "sha": "bad8e941e742b07fca0e41a27c43f8c07a890d7a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:11:19-07:00",
+          "message": "Merge 14f02f89318a672dde8546818d838c969bc8cc74 into b9557a35900713bfa9d28bf70a44834783e47ef3\n"
+        },
+        {
+          "sha": "14f02f89318a672dde8546818d838c969bc8cc74",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:10:59-07:00",
+          "message": "refactor(motion-v2): transfer onto caller-supplied material triangles\n"
+        },
+        {
+          "sha": "efb8b9ba45d037fbd7a9b488d740432c1ad4ce59",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:09:39-07:00",
+          "message": "fix(motion-v2): preserve print islands meeting at a notch\n"
+        },
+        {
+          "sha": "a3874efe55dc6cd0f09d8fd9110b595d66ed5d7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T05:07:15-07:00",
+          "message": "feat(motion-v2): transfer face corner coordinates through a cut\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
       "sha": "fcb0995833506dc8f2490355de7430108d202275",
