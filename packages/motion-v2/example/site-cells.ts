@@ -132,3 +132,42 @@ for (const x of [0, 2 ** 54]) {
   }
   check(rejected, "merged distinct stock sites");
 }
+
+// A packed provider reuses its cursor. Capture each site before advancing.
+const keys = [Symbol(), Symbol(), Symbol(), Symbol()];
+const packed = new Float64Array([1, 1, 3, 1, 1, 3, 3, 3]);
+function* cursor() {
+  const row = { id: keys[0]!, at: at(0, 0) };
+  for (let i = keys.length - 1; i >= 0; --i) {
+    row.id = keys[i]!;
+    row.at = at(packed[i * 2]!, packed[i * 2 + 1]!);
+    yield row;
+  }
+}
+const quarters = partitionAtSites(
+  new Region(sheet, [box(0, 0, 4, 4)]),
+  cursor(),
+);
+check(
+  quarters.owners(at(2, 2)).length === 4 &&
+    quarters.division?.seams.length === 4,
+  "lost four-way junction",
+);
+for (const seam of quarters.division.seams) {
+  const walls = quarters.division.parts.flatMap((p) =>
+    p.newEdges.map((w) => ({ ...w, id: p.id })),
+  );
+  const same = (p: ReturnType<typeof at>, q: ReturnType<typeof at>) =>
+    p.x === q.x && p.y === q.y;
+  check(
+    walls.some(
+      (w) =>
+        w.id === seam.a && same(w.start, seam.start) && same(w.end, seam.end),
+    ) &&
+      walls.some(
+        (w) =>
+          w.id === seam.b && same(w.start, seam.end) && same(w.end, seam.start),
+      ),
+    "seam owner or direction lost",
+  );
+}

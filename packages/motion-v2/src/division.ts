@@ -54,15 +54,14 @@ export interface DivisionSeam<S extends symbol> extends RimEdge<S> {
   readonly b: RegionId;
 }
 
-// [LAW:one-source-of-truth] Every issued seam has exactly two opposing
-// material owners. Its direction follows the author's line or ray.
+// [LAW:one-source-of-truth] Every issued seam has two opposing material
+// owners, independent of whether the author supplied a direction of travel.
 function pairedSeams<S extends symbol>(
   parts: ReadonlyArray<Piece<S>>,
-  guides: ReadonlyArray<RimEdge<S>>,
 ): ReadonlyArray<DivisionSeam<S>> {
   type Side = RimEdge<S> & { readonly owner: RegionId };
   const pending = new Map<string, Side>();
-  const paired: Array<{ seam: DivisionSeam<S>; guide: number }> = [];
+  const paired: Array<DivisionSeam<S>> = [];
   const complete = new Set<string>();
   for (const { id, newEdges } of parts)
     for (const { start, end } of newEdges) {
@@ -84,48 +83,50 @@ function pairedSeams<S extends symbol>(
         throw RangeError("seam does not separate distinct material");
       pending.delete(key);
       complete.add(key);
-      if (!guides.length) {
-        paired.push({
-          seam: Object.freeze({
-            key: Symbol("seam"),
-            start,
-            end,
-            a: id,
-            b: other.owner,
-          }),
-          guide: 0,
-        });
-        continue;
-      }
-      const guide =
-        guides.length === 1
-          ? 0
-          : guides.findIndex(
-              (g) =>
-                onWall(g.start, g.end, start) && onWall(g.start, g.end, end),
-            );
-      if (guide < 0) throw RangeError("seam outside its authored ray");
-      const { start: from, end: to } = guides[guide]!;
-      const axis = order("x", from, to) ? "x" : "y";
-      const forward =
-        order(axis, other.start, other.end) === order(axis, from, to);
-      const seam = Object.freeze({
-        key: Symbol("seam"),
-        start: forward ? other.start : other.end,
-        end: forward ? other.end : other.start,
-        a: forward ? other.owner : id,
-        b: forward ? id : other.owner,
-      });
-      paired.push({ seam, guide });
+      paired.push(
+        Object.freeze({
+          key: Symbol("seam"),
+          start,
+          end,
+          a: id,
+          b: other.owner,
+        }),
+      );
     }
   if (pending.size) throw RangeError("unpaired material seam");
-  if (guides.length)
-    paired.sort((a, b) => {
-      if (a.guide !== b.guide) return a.guide - b.guide;
-      const { start, end } = guides[a.guide]!;
-      const axis = order("x", start, end) ? "x" : "y";
-      return order(axis, start, end) * order(axis, b.seam.start, a.seam.start);
-    });
+  return Object.freeze(paired);
+}
+
+function alongGuides<S extends symbol>(
+  seams: ReadonlyArray<DivisionSeam<S>>,
+  guides: ReadonlyArray<RimEdge<S>>,
+) {
+  if (!guides.length) return seams;
+  const paired = seams.map((seam) => {
+    const { start, end, a, b } = seam;
+    const guide =
+      guides.length === 1
+        ? 0
+        : guides.findIndex(
+            (g) => onWall(g.start, g.end, start) && onWall(g.start, g.end, end),
+          );
+    if (guide < 0) throw RangeError("seam outside its authored ray");
+    const { start: from, end: to } = guides[guide]!;
+    const axis = order("x", from, to) ? "x" : "y";
+    const forward = order(axis, start, end) === order(axis, from, to);
+    return {
+      guide,
+      seam: forward
+        ? seam
+        : Object.freeze({ key: seam.key, start: end, end: start, a: b, b: a }),
+    };
+  });
+  paired.sort((a, b) => {
+    if (a.guide !== b.guide) return a.guide - b.guide;
+    const { start, end } = guides[a.guide]!;
+    const axis = order("x", start, end) ? "x" : "y";
+    return order(axis, start, end) * order(axis, b.seam.start, a.seam.start);
+  });
   return Object.freeze(paired.map(({ seam }) => seam));
 }
 
@@ -155,7 +156,7 @@ export class Division<S extends symbol = symbol> {
     );
     if (!first || !second) throw RangeError("cut does not divide the plate");
     this.parts = Object.freeze([first, second, ...others] as const);
-    this.seams = pairedSeams(this.parts, guides);
+    this.seams = alongGuides(pairedSeams(this.parts), guides);
     Object.freeze(this);
   }
 
