@@ -114,7 +114,7 @@ function alignFractureMesh<S extends symbol>(
   const pitch =
     Math.max(Math.sqrt(area(source)), extent / 2) /
     Math.sqrt(mesh.parts.length);
-  const sites: { id: symbol; at: Point<S> }[] = [];
+  const sites: Array<{ id: symbol; at: Point<S> }> = [];
   // [LAW:effects-at-boundaries] Author the seeds on a binary grid. The
   // exact partition can then retain its intersections through release
   // without propagating all the low bits of a trigonometric sample.

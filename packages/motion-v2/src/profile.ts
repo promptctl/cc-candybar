@@ -505,7 +505,7 @@ function cutShape<S extends symbol>(
     sheet.contours.map((loop) => loop.map(local)),
   );
   const bodyFrame = metres(region.contours[0]![0]!).frame;
-  function part(cell: readonly Point<typeof sweep.frame>[]) {
+  function part(cell: ReadonlyArray<Point<typeof sweep.frame>>) {
     const corners = cell.map(
       (p, i) =>
         turn(p, cell[(i + 1) % cell.length]!, cell[(i + 2) % cell.length]!) > 0,
