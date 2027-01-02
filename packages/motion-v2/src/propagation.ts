@@ -9,7 +9,7 @@ import { Division, type DivisionSeam } from "./division.js";
 import { capturePoint } from "./geometry.js";
 import { plateMass } from "./region.js";
 
-import { surfaceDensity, type CohesiveLaw } from "./physical-material.js";
+import { measureSheet, type CohesiveLaw } from "./physical-material.js";
 
 export interface CohesiveSheet<S extends symbol> {
   readonly thickness: Quantity<"m">;
@@ -180,13 +180,14 @@ function link<S extends symbol>(
   // their lengths. A second crack front cannot claim the same share.
   a.bondedLength += width;
   b.bondedLength += width;
-  const stored = law.storedEnergyDensity
-    ? inUnit("J/m³", law.storedEnergyDensity)
-    : 0;
+  const state = law.storedEnergyDensity;
+  const stored = state === undefined ? 0 : inUnit("J/m³", state);
   if (stored < 0) throw RangeError("expected nonnegative stored energy");
   const transit = Math.sqrt(density / e);
-  a.radius = Math.max(a.radius, Math.hypot(ax, ay));
-  b.radius = Math.max(b.radius, Math.hypot(bx, by));
+  const distanceA = Math.hypot(ax, ay),
+    distanceB = Math.hypot(bx, by);
+  a.radius = Math.max(a.radius, distanceA);
+  b.radius = Math.max(b.radius, distanceB);
   a.stiffness += stiffness;
   b.stiffness += stiffness;
   a.bending += stiffness * (ax * ax + ay * ay);
@@ -213,8 +214,8 @@ function link<S extends symbol>(
     work: gc * area,
     released: 0,
     reserve: (stored * width) / density,
-    toA: transit * Math.hypot(ax, ay),
-    toB: transit * Math.hypot(bx, by),
+    toA: transit * distanceA,
+    toB: transit * distanceB,
     peak: 0,
   };
 }
@@ -447,22 +448,19 @@ export function propagateFracture<S extends symbol>(
   pulse: OpeningPulse<NoInfer<S>>,
 ) {
   Division.require(mesh);
-  const thickness = positive("m", sheet.thickness);
+  const { thickness, density, massPerArea } = measureSheet(
+    sheet,
+    sheet.thickness,
+  );
   const seconds = positive("s", pulse.duration);
   const joules = positive("J", pulse.energy);
-  const nodes = initialState(
-    mesh,
-    surfaceDensity(sheet, sheet.thickness),
-    pulse.profile,
-    joules,
-  );
+  const nodes = initialState(mesh, massPerArea, pulse.profile, joules);
   const cells = new Map(nodes.map((n) => [n.id, n]));
   if (
     connectedRegions({ regions: cells.keys(), bonds: mesh.seams }).length !== 1
   )
     throw RangeError("expected a connected sheet");
   const material = sheet.material;
-  const density = positive("kg/m³", sheet.density);
   const walls = mesh.seams.map((wall) =>
     link(
       wall,

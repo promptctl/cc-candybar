@@ -16,8 +16,9 @@ export interface PhysicalMaterial extends CohesiveLaw {
   readonly density: Quantity<"kg/m³">;
 }
 
-/** Mass of one square metre. Thickness belongs to the object. */
-export function surfaceDensity(
+// Capture mass and volume from the same readings before invoking the
+// supplied pulse profile or a wall provider.
+export function measureSheet(
   { density }: Pick<PhysicalMaterial, "density">,
   thickness: Quantity<"m">,
 ) {
@@ -25,7 +26,15 @@ export function surfaceDensity(
     h = inUnit("m", thickness);
   if (!(rho > 0 && h > 0 && Number.isFinite(rho * h) && rho * h > 0))
     throw RangeError("expected positive sheet mass per area");
-  return rho * h;
+  return { density: rho, thickness: h, massPerArea: rho * h };
+}
+
+/** Mass of one square metre. Thickness belongs to the object. */
+export function surfaceDensity(
+  material: Pick<PhysicalMaterial, "density">,
+  thickness: Quantity<"m">,
+) {
+  return measureSheet(material, thickness).massPerArea;
 }
 
 function sample(
