@@ -1,6 +1,6 @@
 import type { Point } from "./description.js";
 import { capture, compare } from "./planar.js";
-import type { Region } from "./region.js";
+import { sameRegion, type Region } from "./region.js";
 
 export interface LocalFrame<Id extends symbol> {
   readonly local: Id;
@@ -53,6 +53,22 @@ export function materialPoint(
     : undefined;
 }
 
+export function onMaterial(
+  mark: MaterialAnchor,
+  surface:
+    | {
+        readonly region: Region<symbol>;
+        readonly metresPerUnit: number;
+      }
+    | undefined,
+) {
+  return (
+    !!surface &&
+    mark.scale === surface.metresPerUnit &&
+    sameRegion(mark.region, surface.region)
+  );
+}
+
 export function captureWorldPoint(point: Point<"world">): Point<"world"> {
   if (point.frame !== "world") throw RangeError("expected a world point");
   return capture("world", point);
@@ -80,7 +96,7 @@ export function capturePhysicalPoint(
   const local = frame?.local;
   if (typeof local !== "symbol")
     throw RangeError("expected a body frame or world coordinates");
-  const body = capture({ local }, point);
+  const body = capture(Object.freeze({ local }), point);
   const anchor =
     material in point ? (point as MaterialPoint)[material] : undefined;
   // [LAW:one-source-of-truth] Validate against the admitted snapshot.

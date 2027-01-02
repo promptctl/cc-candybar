@@ -52,7 +52,7 @@ import { halfExtents, type BoxDimensions, type BoxShape } from "./box.js";
 import { finite, positive, inertial } from "./native.js";
 import { whole } from "./output.js";
 import { exchange, type Evolution } from "./evolution.js";
-import type { TimedEdit } from "./declaration.js";
+import { useReceiver, type TimedEdit } from "./declaration.js";
 import type { Interval, Receiver, Step } from "./description.js";
 import { computedInput, externalInput, inputRoute } from "./access.js";
 import {
@@ -223,6 +223,7 @@ export interface Frame<S extends symbol = symbol> {
 
 // A consequence may submit to a freshly admitted child before its roster
 // is published. Resolve both identity and the material from that frame.
+export const surfaceOf = Symbol("body surface");
 const plateOf = Symbol("carrier material");
 const receptionBody = Symbol("reception body");
 const requireUnattached = Symbol.for("@promptctl/candymotion/unattached-body");
@@ -241,6 +242,7 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly successor: (split: Separation, key: symbol) => BodyId<S> | undefined;
   readonly [fractureAt]: (id: symbol) => FractureRecord | undefined;
   readonly [fractureEligible]: (id: BodyId) => boolean;
+  readonly [surfaceOf]: Roster["surface"];
   readonly [plateOf]: (id: BodyId) => Plate | undefined;
   readonly [receptionBody]: (id: BodyId) => ReceptionBody | undefined;
   readonly [requireUnattached]: (id: BodyId) => void;
@@ -263,10 +265,16 @@ export function fractureCarrier(frame: AssemblyFrame, id: BodyId) {
 
 // [LAW:single-enforcer] The load view and the direct inbox are distinct
 // capabilities even when reception and stock share the same native owner.
-export function assemblyLoadPort(port: Lifetime<symbol>) {
+export function useAssemblyLoad<W extends symbol>(
+  draft: Pick<TimedEdit<W>, typeof useReceiver>,
+  state: Reading<W, AssemblyFrame>,
+  port: Receiving<W, AssemblyInput>,
+) {
+  draft[useReceiver](state, port);
   const route = inputRoute(port);
   // The receiver checks whether its own raw inbox accepts submissions.
-  return !route || (route.kind === "external" && route.purpose === loadView);
+  if (route && !(route.kind === "external" && route.purpose === loadView))
+    throw RangeError("expected an assembly load receiver");
 }
 
 interface Configuration {
@@ -310,6 +318,7 @@ function frame(
         : undefined;
     },
     [fractureAt]: (id: symbol) => state.fractures.get(id),
+    [surfaceOf]: bodies.surface,
     [plateOf]: bodies.plate,
     [fractureEligible]: (id: BodyId) =>
       !!bodies.plate(id) && bodies.canReceive(id),
