@@ -234,6 +234,9 @@ export function paint(
   const unit = 1 / scale;
   const separated = scene.bodies.length > 1;
   const cracks = ink.hit && trace(ink.hit);
+  const dent = ink.hit?.cut.yielding.length
+    ? relief(ink.hit.cut, ink.hit.seconds)
+    : undefined;
   for (const piece of scene.bodies) {
     const { pose, region } = piece,
       { path, c } = local(region);
@@ -260,12 +263,7 @@ export function paint(
       g.drawImage(print, 836, 0, 512, 1024, -1, -2, 2, 4);
     else g.drawImage(print, -2, -1, 4, 2);
     g.restore();
-    if (ink.hit?.cut.yielding.length) {
-      g.save();
-      g.globalAlpha = Math.min(1, ink.hit.seconds / duration);
-      g.drawImage(relief(ink.hit.cut), 0, 0, 4, 2);
-      g.restore();
-    }
+    if (dent) g.drawImage(dent, 0, 0, 4, 2);
     if (cracks) fissures(g, cracks, Math.min(0.021, unit));
     g.restore();
     const highlighted = ink.held.some((h) => h.id === piece.id);

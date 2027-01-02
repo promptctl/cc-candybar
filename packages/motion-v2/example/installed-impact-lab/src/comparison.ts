@@ -64,6 +64,10 @@ export function comparison(
     next = 0;
     for (const tile of tiles) {
       tile.hit = undefined;
+      if (tile.frames.length) {
+        tile.frames.length = 1;
+        continue;
+      }
       const lab = mountedSample(fork, mesh, tile.sample);
       try {
         tile.frames = [lab.snapshot()];
@@ -109,13 +113,13 @@ export function comparison(
       });
     }
   }
-  function tick(ms: number, redraw: boolean) {
+  function tick(dt: number, redraw: boolean) {
     if (shot && next < tiles.length) {
       if (next === 0) draw();
       prepare(tiles[next++]!, shot);
       if (next === tiles.length) draw();
-    } else if (shot && seconds < duration + 0.08 && ms > 0) {
-      seconds += ms / 4000;
+    } else if (shot && seconds < duration + 0.08 && dt > 0) {
+      seconds += dt;
       draw();
     } else if (redraw) draw();
   }

@@ -1,13 +1,13 @@
-import type { strike } from "./sheet.js";
+import { duration, type strike } from "./sheet.js";
 
 type Cut = ReturnType<typeof strike>;
 const cache = new WeakMap<Cut, HTMLCanvasElement>();
 
 // Light a smooth height field from the measured permanent wall openings.
 // The depth is exaggerated to show yield in a flat, face-on view.
-export function relief(cut: Cut) {
+export function relief(cut: Cut, seconds: number) {
   const saved = cache.get(cut);
-  if (saved) return saved;
+  if (saved && seconds >= duration) return saved;
   const layer = document.createElement("canvas");
   const w = (layer.width = 256),
     h = (layer.height = 128);
@@ -15,10 +15,15 @@ export function relief(cut: Cut) {
   for (const {
     wall: { start: a, end: b },
     permanentOpening,
+    seconds: onset,
   } of cut.yielding) {
+    if (onset > seconds) continue;
     const x = ((a.x + b.x) * w) / 8,
       y = ((a.y + b.y) * h) / 4;
-    const weight = permanentOpening * Math.hypot(b.x - a.x, b.y - a.y);
+    const weight =
+      (seconds >= duration ? 1 : Math.min(1, (seconds - onset) / 0.018)) *
+      permanentOpening *
+      Math.hypot(b.x - a.x, b.y - a.y);
     const radius = 10;
     for (
       let v = Math.max(0, Math.floor(y - radius));
@@ -51,6 +56,6 @@ export function relief(cut: Cut) {
       image.data[i * 4 + 3] = Math.abs(light) * 180;
     }
   g.putImageData(image, 0, 0);
-  cache.set(cut, layer);
+  if (seconds >= duration) cache.set(cut, layer);
   return layer;
 }

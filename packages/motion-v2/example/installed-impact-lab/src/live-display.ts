@@ -508,16 +508,19 @@ async function start() {
   function frame(now: number) {
     const elapsed = Math.min(45, Math.max(0, now - previous)) * speed;
     previous = now;
+    // Stretch the 160 ms crack front to make it visible at normal speed.
+    const crackTime = paused ? 0 : elapsed / 4000;
     if (!grid.hidden) {
-      run(() => gallery.tick(paused ? 0 : elapsed, dirty));
+      const redraw = dirty;
       dirty = false;
+      run(() => gallery.tick(crackTime, redraw));
       requestAnimationFrame(frame);
       return;
     }
     if (!paused && !gesture && elapsed > 0)
       run(() => {
         if (hit && hit.seconds < duration) {
-          hit = { ...hit, seconds: hit.seconds + elapsed / 4000 };
+          hit = { ...hit, seconds: hit.seconds + crackTime };
           if (hit.seconds >= duration) launch();
           dirty = true;
         } else if (scene.bodies.length > 1 || scene.grains.length || source) {
