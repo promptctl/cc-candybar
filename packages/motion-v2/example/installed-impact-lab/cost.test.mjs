@@ -11,8 +11,14 @@ register(
     ? local
     : new URL("../../test/spatial-loader.mjs", import.meta.url),
 );
-const { ballistic, createTimedWorld, discs, interactingFlight } =
-  await import("@promptctl/candymotion");
+const {
+  ballistic,
+  captureGrainAcceleration,
+  cohesion,
+  createTimedWorld,
+  discs,
+  interactingFlight,
+} = await import("@promptctl/candymotion");
 
 function take(outcome) {
   assert.ok(outcome.accepted, outcome.cause);
@@ -107,8 +113,8 @@ test("installed sparse and dense contact work agrees with an exhaustive sweep", 
         );
         const control = exhaustive(rows, 0.01, 0.11);
         const work = measure(() => world.time.advance(1));
-      const report = work.result;
-      assert.ok(report.accepted, report.cause);
+        const report = work.result;
+        assert.ok(report.accepted, report.cause);
         const impacts = report.transfers.filter(
           (t) => t.source === "disc impact",
         ).length;
@@ -136,5 +142,102 @@ test("installed sparse and dense contact work agrees with an exhaustive sweep", 
         take(world.dispose());
       }
     }
+  t.diagnostic(JSON.stringify(results));
+});
+
+test("an unrelated sleeping population does not become active neighborhood work", (t) => {
+  const results = [];
+  for (const n of [108, 216]) {
+    const world = createTimedWorld(Symbol(), {
+      unit: "simulation ms",
+      value: 10,
+    });
+    const zero = { unit: "m/s²", value: 0 };
+    try {
+      const ports = take(
+        world.edit((d) =>
+          interactingFlight(
+            d,
+            Symbol(),
+            ballistic({ frame: "world", x: zero, y: zero }),
+            { mass: { unit: "kg", value: 1 } },
+          ),
+        ),
+      );
+      take(
+        cohesion(world, ports, {
+          spacing: { unit: "m", value: 0.2 },
+          reach: { unit: "m", value: 0.65 },
+          pull: { unit: "N/m", value: 2 },
+          push: { unit: "N/m", value: 4 },
+          damping: { unit: "N s/m", value: 0.4 },
+        }),
+      );
+      take(
+        world.set(ports[0], {
+          kind: "emit",
+          grains: Array.from({ length: n }, (_, number) => ({
+            number,
+            at: {
+              frame: "world",
+              x: number < 2 ? number * 0.2 : 100 + 3 * number,
+              y: 0,
+            },
+            velocity: { frame: "world", xPerSecond: 0, yPerSecond: 0 },
+          })),
+        }),
+      );
+      assert.ok(world.time.advance(1).accepted);
+      const quiet = measure(() => world.time.advance(360000));
+      assert.ok(quiet.result.accepted);
+      assert.deepEqual(quiet.spatial, {
+        indexVisits: 0,
+        candidates: 0,
+        evaluations: 0,
+        writes: 0,
+        cachedPairs: 0,
+        networkVisits: 0,
+      });
+      const flight = take(world.read(ports[0])),
+        driven = flight.member(0),
+        sleeper = flight.member(n - 1);
+      assert.ok(driven && sleeper);
+      const still = flight.get(sleeper);
+      take(
+        world.edit((d) =>
+          d.submit(
+            ports[2],
+            "drive",
+            {
+              id: driven,
+              value: {
+                frame: "world",
+                x: { unit: "m/s²", value: 16 },
+                y: zero,
+              },
+            },
+            captureGrainAcceleration,
+          ),
+        ),
+      );
+      const first = measure(() => world.time.advance(1));
+      const next = measure(() => world.time.advance(1));
+      assert.ok(first.result.accepted && next.result.accepted);
+      const after = take(world.read(ports[0]));
+      assert.deepEqual(after.get(sleeper), still);
+      assert.ok(after.get(driven).x > flight.get(driven).x);
+      assert.ok(next.spatial.evaluations > 0 && next.spatial.evaluations < n);
+      results.push({
+        n,
+        quiet: quiet.spatial,
+        first: first.spatial,
+        next: next.spatial,
+        copiedPositionBytes: first.copies.bytes + next.copies.bytes,
+      });
+    } finally {
+      take(world.dispose());
+    }
+  }
+  assert.equal(results[0].next.evaluations, results[1].next.evaluations);
   t.diagnostic(JSON.stringify(results));
 });

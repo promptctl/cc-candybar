@@ -210,8 +210,7 @@ export function impactLab(
   let settings = captureSettings(initial);
   const pieces = new Map<BodyId, Piece>([[root, { key: donor, region }]]);
   const responses = new Map<BodyId, Response>();
-  let stream: GrainStream | undefined;
-  let streamAt: XY | undefined;
+  let stream: { readonly control: GrainStream; readonly at: XY } | undefined;
   let last: Pick<Advance, "transfers" | "occurrences"> = {
     transfers: [],
     occurrences: [],
@@ -411,20 +410,19 @@ export function impactLab(
       !Number.isFinite(at.y)
     )
       throw Error("Choose a finite source position and nonnegative rate.");
-    if (stream && streamAt?.x === at.x && streamAt.y === at.y && rate > 0) {
-      take(stream.setRate({ unit: "1/s", value: rate }));
+    if (stream && stream.at.x === at.x && stream.at.y === at.y && rate > 0) {
+      take(stream.control.setRate({ unit: "1/s", value: rate }));
       return;
     }
     if (stream) {
-      take(stream.stop());
+      take(stream.control.stop());
       stream = undefined;
-      streamAt = undefined;
     }
     if (rate > 0) {
-      stream = take(
+      const control = take(
         sparks.stream({ frame: "world", ...at }, { unit: "1/s", value: rate }),
       );
-      streamAt = Object.freeze({ x: at.x, y: at.y });
+      stream = { control, at: Object.freeze({ x: at.x, y: at.y }) };
     }
   }
   function burst(at: XY, count = 12) {
