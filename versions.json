@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1487",
-      "ref": "refs/pull/1487/merge",
-      "sha": "2f156b46ceea58b96f94df145183aa67e145face",
-      "timestamp": "2027-01-02T13:51:28.283Z",
-      "commits": [
-        {
-          "sha": "2f156b46ceea58b96f94df145183aa67e145face",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T13:46:48Z",
-          "message": "Merge 46a63356b0c27d8b446399a7ae2f65db0cca9e79 into 7a4f73c663afe2451b5bdccfd8f5e83865bbabca\n"
-        },
-        {
-          "sha": "46a63356b0c27d8b446399a7ae2f65db0cca9e79",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:46:29-07:00",
-          "message": "refactor(motion-v2): ask only for solved point placements\n"
-        },
-        {
-          "sha": "d996289f3c890b7b20ba9412eb82e904066b5f5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:46:07-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-work\n"
-        },
-        {
-          "sha": "a672f3df9791d80af461ae94f281530ca4bcc33e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:38:28-07:00",
-          "message": "fix(motion-v2): publish paid fracture in the solve that opens the seam\n"
-        },
-        {
-          "sha": "8afa505936a9b0bbd45f940923e4532503d126f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:35:59-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-work\n"
-        },
-        {
-          "sha": "c908ce231e64efae8ca3c48475f8ad33a61f1113",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:29:32-07:00",
-          "message": "refactor(motion-v2): date delivered work and follow the selected bond\n"
-        },
-        {
-          "sha": "316b48327460b65229ae03363e287f0d454e3739",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:28:05-07:00",
-          "message": "refactor(motion-v2): follow accepted fracture work at the path boundary\n"
-        },
-        {
-          "sha": "027ac286e2323bf9c867260d054ce682e0457d63",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:26:24-07:00",
-          "message": "feat(motion-v2): pay fracture work from measured tensile opening\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7a4f73c663afe2451b5bdccfd8f5e83865bbabca",
-      "timestamp": "2027-01-02T13:50:33.443Z",
+      "sha": "477fc834874ac673a294b7ddc28df14312e65f14",
+      "timestamp": "2027-01-02T14:00:22.492Z",
       "commits": [
         {
-          "sha": "7a4f73c663afe2451b5bdccfd8f5e83865bbabca",
+          "sha": "477fc834874ac673a294b7ddc28df14312e65f14",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:45:21-07:00",
-          "message": "feat(motion-v2): carry material samples through moving partitions (#1488)\n\n* docs(motion): plan native capabilities for shattering and reassembly\n\n* feat(motion-v2): carry point samples across cuts and draw projected face tiles\n\n* refactor(motion-v2): sample mesh corners and printed ink through one triangle operation\n\n* fix(motion-v2): keep each position and texture value on the same corner\n\n* fix(motion-v2): capture each borrowed row and refuse delayed imagery"
+          "timestamp": "2027-01-02T06:55:03-07:00",
+          "message": "feat(motion-v2): debit measured opening work and fracture surviving material (#1487)\n\n* feat(motion-v2): pay fracture work from measured tensile opening\n\n* refactor(motion-v2): follow accepted fracture work at the path boundary\n\n* refactor(motion-v2): date delivered work and follow the selected bond\n\n* fix(motion-v2): publish paid fracture in the solve that opens the seam\n\n* refactor(motion-v2): ask only for solved point placements"
         }
       ]
     },
