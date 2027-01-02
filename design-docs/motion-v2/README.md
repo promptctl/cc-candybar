@@ -30,7 +30,7 @@ Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar
 | [Conformance](CONFORMANCE.md) | All section 9 cases, [five live studies](CONFORMANCE.md#live-applications) and an independent combined application |
 | [Evolution](EVOLUTION.md) | How to challenge and simplify the model, record the review decision and refactor the whole codebase twice per behavior |
 
-The illustrated trials now use a letterpress, a split star and a paddle wheel. Run `node scripts/check-motion.mjs` on this checkout for the current examples. To check the initial handoff against the recorded approval, run `node scripts/check-motion.mjs approved` on the original design files. Run `node --test scripts/motion-workflow.test.mjs` to exercise the workflow checks with the installed Lit. Subsequent revisions follow the [evolution process](EVOLUTION.md).
+The illustrated trials now use a letterpress, a split star and a paddle wheel. Run `node scripts/check-motion.mjs` on this checkout for the current examples. To check the initial handoff against the recorded approval, run `node scripts/check-motion.mjs approved` on the original design files. Run `node --test scripts/motion-workflow.test.mjs` to exercise approval tracking and deployment checks. Subsequent revisions follow the [evolution process](EVOLUTION.md).
 
 ### Verify the original handoff
 
@@ -59,7 +59,7 @@ From the repository root with dependencies installed, check the archived design 
 
 Authors use `@promptctl/candymotion` directly. The existing package keeps its name and its own tests.
 
-Run `npm run check:motion` from the repository root to check the specification, workflows and package boundary and exercise the [public example](../../packages/motion-v2/README.md) in a clean installation. The repository typecheck also checks both dependency directions.
+Run `npm run check:motion` from the repository root to check the TypeScript examples, approval tracking and package boundary and exercise the [public example](../../packages/motion-v2/README.md) in a clean installation. The repository typecheck also checks both dependency directions.
 
 ## Order of work
 

@@ -6,6 +6,12 @@
 
 **Our primary goal is simplification.** Something is simple when you can understand or change any one part correctly without knowing the rest. To apply it, take a part and ask what someone would need to know to change it safely that the part itself doesn't tell them, such as who calls it, what has to run first, or how something else works inside. Each answer is a hidden dependency: remove the need for it, make it an explicit and enforced part of the contract, or, if the two things always change together, make them one part. Apply this at every level, from a function to a whole system, because splitting something up only makes it simpler if the pieces no longer need to know about each other.
 
+## Tests
+
+**Never write automated tests of instructions or text documents. Delete any such test on sight.** This applies across all of Brandon’s projects. It includes checking prompts, skills, workflow prose, help text or documentation for particular words, headings, order or formatting.
+
+Testing whether the instructions say “review the demo” is fucking stupid. A human who can’t write a line of code can still tell that the test passes when nobody reviews the demo. Only a uselessly stupid agent would take that as proof. Read the instructions, exercise the behavior and judge the result. When someone improves the wording, there should be no test to update.
+
 ## CandyMotion
 
 Start new motion work with the [approved v2 direction](design-docs/motion-v2/README.md) and [core design](design-docs/motion-v2/CORE.DESIGN.md). Specify the data and participation contracts, implement the fundamental systems and their components, then migrate capabilities. Apply `laws:code` throughout.

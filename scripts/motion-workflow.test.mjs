@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -398,76 +398,4 @@ test('appended implementation notes require current child signoff and cannot cha
   assert.throws(() => start(reviewed(first.plan)), /behavior declarations/)
   first.plan = valid.replace('Attach', 'Remove')
   assert.throws(() => start(reviewed(first.plan)), /contents changed/)
-})
-
-// [LAW:behavior-not-structure] Use the installed Lit resolver, including its other layers.
-function preview(labels, phase) {
-  const text = execFileSync('lit', ['workflows', 'dry-run', '--issue', 'example',
-    '--event', phase === 'plan' ? 'work_started' : 'phase_set', '--enter', phase,
-    ...labels.flatMap(label => ['--label', label])], { encoding: 'utf8' })
-  const fired = [...text.matchAll(/^ {2}(motion-[\w-]+) "/gm)].map(m => m[1])
-  return { fired, text }
-}
-
-test('only the requested CandyMotion workflow fires for every phase', () => {
-  for (const [phase, design, code] of [
-    ['plan', 'motion-design', 'motion-investigate'],
-    ['impl', 'motion-spec', 'motion-plan'],
-    ['review', 'motion-spec-review', 'motion-review'],
-    ['merge', 'motion-spec-deliver', 'motion-deliver']
-  ]) {
-    for (const [kind, name] of [['motion-spec', design], ['motion-build', code]]) {
-      const { fired, text } = preview(['motion-v2', kind], phase)
-      assert.deepEqual(fired, [name])
-      assert.doesNotMatch(text, /\/goal\b/)
-    }
-    assert.deepEqual(preview(['unrelated'], phase).fired, [])
-  }
-})
-
-test('the resolved implementation loop stops after one behavior and preserves both identical passes', () => {
-  const plan = preview(['motion-v2', 'motion-build'], 'plan').text
-  assert.match(plan, /Architecture plan \|/)
-  assert.match(plan, /check-motion\.mjs plan example/)
-  const { text } = preview(['motion-v2', 'motion-build'], 'impl')
-  const steps = text.split('\n').map(line => line.trim()).filter(line => line.startsWith('- '))
-  assert.equal(steps.length, 3)
-  assert.match(steps[0] ?? '', /Implement exactly one behavior.*check-motion\.mjs build example.*stop there/)
-  assert.match(steps[1] ?? '', /Perform one full consistency pass.*check-motion\.mjs pass example.*entire CandyMotion codebase/)
-  assert.match(steps[1] ?? '', /consistency-pass/)
-  assert.equal(steps[1], steps[2])
-  assert.match(text, /check-motion\.mjs review example/)
-})
-
-test('the independent reviewer judges both passes before a motion merge', () => {
-  const labels = ['motion-v2', 'motion-build']
-  const { text } = preview(labels, 'review')
-  assert.match(text, /Assign a fresh reviewer/)
-  assert.match(text, /both full consistency passes/)
-  assert.match(text, /Architecture review \|/)
-  for (const phase of ['review', 'merge']) {
-    assert.match(preview(labels, phase).text, /check-motion\.mjs merge example.*gh pr merge --match-head-commit/)
-  }
-})
-
-test('public library demos require production verification and keep engineering proofs in installed tests', () => {
-  const labels = ['motion-v2', 'motion-build']
-  const plan = preview(labels, 'plan').text
-  assert.match(plan, /Plan public demos under EVOLUTION.md → Public delivery/)
-  assert.match(plan, /visitor['’]s goal.*action.*visible result.*second choice.*changes the outcome/)
-  assert.match(plan, /public library operations/)
-  assert.match(plan, /fault injection.*diagnostics.*separate tests/)
-  assert.match(plan, /capability ticket.*reproducible installed examples and tests/)
-
-  const review = preview(labels, 'review').text
-  assert.match(review, /When `example` ships or changes a tranche demo.*guide.*GitHub Pages preview.*before approving/)
-  assert.match(review, /first-time visitor.*action.*vary the input.*visible result changes.*public library/)
-  assert.match(review, /failure and recovery.*separately.*installed tests/)
-
-  const delivery = preview(labels, 'merge').text
-  assert.match(delivery, /Verify the delivered result for `example`.*documented entry point after merge/)
-  assert.match(delivery, /When `example` ships or changes a tranche demo.*node scripts\/check-motion-pages\.mjs <merged-sha> <public-route>/)
-  assert.match(delivery, /guide on production.*desktop and phone/)
-  assert.match(delivery, /action.*second choice.*record both visible results.*deployed SHA.*public link/)
-  assert.match(delivery, /tranche stays open until.*demos pass.*in production/)
 })
