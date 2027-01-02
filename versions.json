@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1479",
-      "ref": "refs/pull/1479/merge",
-      "sha": "cd71f8872c7e33c1774db7a0d6cffcecb2ae1811",
-      "timestamp": "2027-01-02T09:41:38.963Z",
-      "commits": [
-        {
-          "sha": "cd71f8872c7e33c1774db7a0d6cffcecb2ae1811",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T02:34:50-07:00",
-          "message": "Merge d41e71d418b747262b6caad599ca5bde62b8e7c0 into fbc4f4e8a228a6d80cbd91982dc84c602a5353a3\n"
-        },
-        {
-          "sha": "d41e71d418b747262b6caad599ca5bde62b8e7c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T02:05:28-07:00",
-          "message": "fix(motion): focus fracture plans on library capabilities\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "dc7fda728f62aca593feb002ff67ae6fb2bafde2",
-      "timestamp": "2027-01-02T09:40:43.376Z",
+      "sha": "7db5c8c75f28cc4a732c4d352e67eff5e337a62b",
+      "timestamp": "2027-01-02T09:52:58.232Z",
       "commits": [
         {
-          "sha": "dc7fda728f62aca593feb002ff67ae6fb2bafde2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T02:36:09-07:00",
-          "message": "fix(motion): focus fracture plans on library capabilities (#1479)"
+          "sha": "7db5c8c75f28cc4a732c4d352e67eff5e337a62b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T09:48:21Z",
+          "message": "chore(release): set `package.json` to 1.464.1\n\n## [1.464.1](https://github.com/promptctl/cc-candybar/compare/v1.464.0...v1.464.1) (2027-01-02)\n\n### Bug Fixes\n\n* **motion:** focus fracture plans on library capabilities ([#1479](https://github.com/promptctl/cc-candybar/issues/1479)) ([dc7fda7](https://github.com/promptctl/cc-candybar/commit/dc7fda728f62aca593feb002ff67ae6fb2bafde2))\n"
         }
       ]
     },
