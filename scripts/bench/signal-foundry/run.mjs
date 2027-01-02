@@ -22,7 +22,7 @@ import { receiveEffect } from "./effect.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
 const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const now = () => Number(process.hrtime.bigint()) / 1e6;
+export const now = () => Number(process.hrtime.bigint()) / 1e6;
 const run = (file, args, cwd = root) =>
   execFileSync(file, args, { encoding: "utf8", cwd }).trim();
 const lines = (s) =>
@@ -30,7 +30,7 @@ const lines = (s) =>
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line));
-const domEvent = new Map([
+export const domEvent = new Map([
   ["move", "pointermove"],
   ["press", "pointerdown"],
   ["up", "pointerup"],
@@ -422,6 +422,132 @@ export function bundleInstalledBoard(scratch) {
   );
 }
 
+// [LAW:one-source-of-truth] Both drivers use the installed page's completed
+// targets and the same CSS coordinates. Only the input transport differs.
+export function boardServer(scratch, duration, { ready, displayed, gate, record, fromPage, stop }) {
+  let aimWaiter, aimPending, pressedPoint, serial = 0;
+  // [LAW:effects-at-boundaries] A long poll requests the last completed
+  // picture only for an impending aim. Moving tags cannot use cached centers.
+  function deliverAim() {
+    if (!aimWaiter || !aimPending) return;
+    const waiter = aimWaiter;
+    aimWaiter = undefined;
+    waiter.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+    waiter.end(JSON.stringify({ id: aimPending.id }));
+  }
+  function requestAim() {
+    const id = ++serial;
+    const pending = Promise.withResolvers();
+    const timeout = setTimeout(() => {
+      if (aimPending?.id === id) aimPending = undefined;
+      pending.reject(Error("displayed target unavailable"));
+    }, 1000);
+    aimPending = { id, resolve: pending.resolve };
+    deliverAim();
+    return pending.promise.finally(() => clearTimeout(timeout));
+  }
+  async function target(a, liveTargets) {
+    const workload = a.kind === "wheel" || a.surface === "workload";
+    let route;
+    if (liveTargets && !workload && (a.kind === "move" || a.kind === "press")) {
+      const targets = await requestAim();
+      route = a.x === 25
+        ? targets?.routes.find((r) => r.id !== targets.selected)
+        : targets?.routes.find((r) => r.id === targets.selected);
+      route ??= targets?.routes[0];
+      if (!route) throw Error("no displayed Foundry route to aim at");
+      record({ kind: "aim", ms: now(), scene: targets.scene, routeId: route.id, x: route.x, y: route.y });
+    }
+    const fallback = { x: a.x === 25 ? 189 : 113, y: 90 };
+    const point = a.kind === "up" && pressedPoint ? pressedPoint : route ?? fallback;
+    // The fitted controls pick their printed ink. Aim at the wide glyph
+    // in either of the first two placements of the fifth visible row.
+    // Those placements have the same geometry at every scroll position.
+    const cssX = workload ? 552 + (a.x === 25 ? 101 : 37) : Math.round(point.x);
+    const cssY = workload ? 17 : Math.round(point.y);
+    if (a.kind === "press") pressedPoint = { x: cssX, y: cssY, routeId: route?.id };
+    const routeId = route?.id ?? (a.kind === "up" ? pressedPoint?.routeId : undefined);
+    if (a.kind === "up") pressedPoint = undefined;
+    return { cssX, cssY, routeId };
+  }
+  const server = createServer((request, response) => {
+    function send(body, type = "text/plain") {
+      response.writeHead(200, {
+        "content-type": type,
+        "cache-control": "no-store",
+      });
+      response.end(body);
+    }
+    switch (request.url) {
+      case "/aim": {
+        if (request.method === "GET") {
+          aimWaiter = response;
+          response.on("close", () => { if (aimWaiter === response) aimWaiter = undefined; });
+          deliverAim();
+          return;
+        }
+        let body = "";
+        request.setEncoding("utf8");
+        request.on("data", (chunk) => { body += chunk; });
+        request.on("end", () => {
+          try {
+            const reply = JSON.parse(body);
+            if (!aimPending || reply.id !== aimPending.id) throw Error("unexpected aim reply");
+            const pending = aimPending;
+            aimPending = undefined;
+            pending.resolve(reply.targets);
+            send("ok");
+          } catch (error) {
+            response.writeHead(400);
+            response.end(String(error));
+          }
+        });
+        return;
+      }
+      case "/effect":
+        void receiveEffect(request, response, (effect) =>
+          record({ kind: "effectReceipt", ms: now(), ...effect }));
+        return;
+      case "/clock":
+        return send(String(now()));
+      case "/ready":
+        return send(ready() ? "yes" : "no");
+      case "/cold":
+        return send(gate.released ? "yes" : "no");
+      case "/displayed":
+        return send(String(displayed()));
+      case "/duration":
+        return send(String(duration));
+      case "/events": {
+        let body = "";
+        request.setEncoding("utf8");
+        request.on("data", (chunk) => {
+          body += chunk;
+        });
+        request.on("end", () => {
+          try {
+            for (const e of JSON.parse(body)) fromPage(e);
+            send("ok");
+          } catch (error) {
+            response.writeHead(400);
+            response.end();
+            stop(String(error));
+          }
+        });
+        return;
+      }
+      case "/":
+        return send(readFileSync(join(here, "index.html")), "text/html");
+      case "/board.js":
+        return send(readFileSync(join(scratch, "board.js")), "text/javascript");
+      default:
+        response.writeHead(404);
+        response.end();
+    }
+  });
+  return { server, target };
+}
+
 async function main(args) {
   const [host, mode, output, flag] = args;
   if (
@@ -444,8 +570,8 @@ async function main(args) {
     missing = [],
     timers = new Set();
   const duration = flag ? 8000 : 300000;
-  let screen, window, application, capture, driver, locator, clockReply, pressedPoint;
-  let aimWaiter, aimPending, commands = Promise.resolve();
+  let screen, window, application, capture, driver, locator, clockReply;
+  let commands = Promise.resolve();
   let ready = false,
     displayed = 0,
     serial = 0;
@@ -546,26 +672,6 @@ async function main(args) {
       }
     }
   }
-  // [LAW:effects-at-boundaries] A long poll requests the last completed
-  // picture only for an impending aim. Moving tags cannot use cached centers.
-  function deliverAim() {
-    if (!aimWaiter || !aimPending) return;
-    const waiter = aimWaiter;
-    aimWaiter = undefined;
-    waiter.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-    waiter.end(JSON.stringify({ id: aimPending.id }));
-  }
-  function requestAim() {
-    const id = ++serial;
-    const pending = Promise.withResolvers();
-    const timeout = setTimeout(() => {
-      if (aimPending?.id === id) aimPending = undefined;
-      pending.reject(Error("displayed target unavailable"));
-    }, 1000);
-    aimPending = { id, resolve: pending.resolve };
-    deliverAim();
-    return pending.promise.finally(() => clearTimeout(timeout));
-  }
   function drive(actions, origin, liveTargets = true) {
     for (const a of actions) {
       const targetMs = origin + a.at;
@@ -573,27 +679,7 @@ async function main(args) {
         // Preserve press/up order while an aim request crosses the boundary.
         commands = commands.then(async () => {
           if (stopping) return;
-          const workload = a.kind === "wheel" || a.surface === "workload";
-          let route;
-          if (liveTargets && !workload && (a.kind === "move" || a.kind === "press")) {
-            const targets = await requestAim();
-            route = a.x === 25
-              ? targets?.routes.find((r) => r.id !== targets.selected)
-              : targets?.routes.find((r) => r.id === targets.selected);
-            route ??= targets?.routes[0];
-            if (!route) throw Error("no displayed Foundry route to aim at");
-            record({ kind: "aim", ms: now(), scene: targets.scene, routeId: route.id, x: route.x, y: route.y });
-          }
-          const fallback = { x: a.x === 25 ? 189 : 113, y: 90 };
-          const point = a.kind === "up" && pressedPoint ? pressedPoint : route ?? fallback;
-          // The fitted controls pick their printed ink. Aim at the wide glyph
-          // in either of the first two placements of the fifth visible row.
-          // Those placements have the same geometry at every scroll position.
-          const cssX = workload ? 552 + (a.x === 25 ? 101 : 37) : Math.round(point.x);
-          const cssY = workload ? 17 : Math.round(point.y);
-          if (a.kind === "press") pressedPoint = { x: cssX, y: cssY, routeId: route?.id };
-          const routeId = route?.id ?? (a.kind === "up" ? pressedPoint?.routeId : undefined);
-          if (a.kind === "up") pressedPoint = undefined;
+          const { cssX, cssY, routeId } = await target(a, liveTargets);
           const id = ++serial;
           const x = window.x + locator.x + cssX;
           const y = window.y + locator.y + 8 + cssY;
@@ -665,80 +751,8 @@ async function main(args) {
     }
     if (e.kind === "release") stop();
   }
-  const server = createServer((request, response) => {
-    function send(body, type = "text/plain") {
-      response.writeHead(200, {
-        "content-type": type,
-        "cache-control": "no-store",
-      });
-      response.end(body);
-    }
-    switch (request.url) {
-      case "/aim": {
-        if (request.method === "GET") {
-          aimWaiter = response;
-          response.on("close", () => { if (aimWaiter === response) aimWaiter = undefined; });
-          deliverAim();
-          return;
-        }
-        let body = "";
-        request.setEncoding("utf8");
-        request.on("data", (chunk) => { body += chunk; });
-        request.on("end", () => {
-          try {
-            const reply = JSON.parse(body);
-            if (!aimPending || reply.id !== aimPending.id) throw Error("unexpected aim reply");
-            const pending = aimPending;
-            aimPending = undefined;
-            pending.resolve(reply.targets);
-            send("ok");
-          } catch (error) {
-            response.writeHead(400);
-            response.end(String(error));
-          }
-        });
-        return;
-      }
-      case "/effect":
-        void receiveEffect(request, response, (effect) =>
-          record({ kind: "effectReceipt", ms: now(), ...effect }));
-        return;
-      case "/clock":
-        return send(String(now()));
-      case "/ready":
-        return send(ready ? "yes" : "no");
-      case "/cold":
-        return send(gate.released ? "yes" : "no");
-      case "/displayed":
-        return send(String(displayed));
-      case "/duration":
-        return send(String(duration));
-      case "/events": {
-        let body = "";
-        request.setEncoding("utf8");
-        request.on("data", (chunk) => {
-          body += chunk;
-        });
-        request.on("end", () => {
-          try {
-            for (const e of JSON.parse(body)) fromPage(e);
-            send("ok");
-          } catch (error) {
-            response.writeHead(400);
-            response.end();
-            stop(String(error));
-          }
-        });
-        return;
-      }
-      case "/":
-        return send(readFileSync(join(here, "index.html")), "text/html");
-      case "/board.js":
-        return send(readFileSync(join(scratch, "board.js")), "text/javascript");
-      default:
-        response.writeHead(404);
-        response.end();
-    }
+  const { server, target } = boardServer(scratch, duration, {
+    ready: () => ready, displayed: () => displayed, gate, record, fromPage, stop,
   });
   try {
     run("/usr/bin/swiftc", [
@@ -862,7 +876,7 @@ async function main(args) {
   if (result.status !== "pass") process.exitCode = 1;
 }
 
-function linesOfMemory(stdout, pid) {
+export function linesOfMemory(stdout, pid) {
   const rows = stdout
     .trim()
     .split("\n")

@@ -1,6 +1,6 @@
 // [LAW:verifiable-goals] Only captured artwork with a new scene identity earns
 // a presentation. Host submissions and animation callbacks never earn one.
-const limits = Object.freeze({
+export const limits = Object.freeze({
   freshHz: 60,
   p95Gap: 16.67,
   p99Gap: 16.67,
@@ -145,7 +145,7 @@ function unique(rows, key, need) {
   return index;
 }
 
-function submissions(events, need) {
+export function submissions(events, need) {
   let layout, prepared, previous;
   const submitted = new Map();
   const fitting = [],
