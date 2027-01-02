@@ -1137,6 +1137,28 @@ test("material, loading and time determine crack growth before actual island rel
     }, 0),
     0,
   );
+  const offCentre = { x: 0.35, y: 0.5 };
+  const chip = strike(mesh, offCentre, 10, "stone");
+  const ply = strike(mesh, offCentre, 10, "carbonFiber");
+  assert.ok(chip.separation && ply.separation);
+  assert.notDeepEqual(
+    chip.cracks.map((c) => c.wall.key),
+    ply.cracks.map((c) => c.wall.key),
+  );
+  const rotated = mountedSample(fork, mesh, "carbonFiber", true);
+  try {
+    const before = rotated.snapshot().bodies[0].pose.mass.mass;
+    rotated.detach(ply.separation);
+    const pieces = rotated.snapshot().bodies;
+    near(
+      pieces.reduce((sum, p) => sum + p.pose.mass.mass, 0),
+      before,
+      1e-5,
+    );
+    assert.ok(rotated.advance(12).accepted);
+  } finally {
+    rotated.dispose();
+  }
   for (const sample of ["stone", "wood", "carbonFiber", "titanium"]) {
     const fixture = mountedSample(fork, mesh, sample);
     try {

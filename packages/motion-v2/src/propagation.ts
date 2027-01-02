@@ -202,6 +202,49 @@ function link<S extends symbol>(
   };
 }
 
+// Apply the equal and opposite tractions at the common midpoint.
+// Return true only on the step that consumes the last of this bond's work.
+function transmit(l: ReturnType<typeof link>, time: number) {
+  const { a, b, nx, ny, ax, ay, bx, by, shear, onset, limit } = l;
+  const dx = b.dx - by * b.angle - a.dx + ay * a.angle;
+  const dy = b.dy + bx * b.angle - a.dy - ax * a.angle;
+  const normal = dx * nx + dy * ny,
+    slide = dy * nx - dx * ny;
+  const tension = Math.max(0, normal);
+  const opening = Math.sqrt(tension * tension + shear * slide * slide);
+  const intact = l.peak < limit;
+  if (opening > l.peak + l.slip && intact) {
+    if (l.plastic && opening > onset) {
+      if (!l.yielded) l.yielded = time;
+      l.slip = Math.min(l.plastic, opening - onset);
+    }
+    l.peak = Math.min(limit, opening - l.slip);
+  }
+  // The plastic opening is the new unloaded gap. Softening then
+  // reduces the elastic secant. Closure still transmits compression.
+  const elastic =
+    l.peak <= onset
+      ? 1
+      : (onset * (limit - l.peak)) / (l.peak * (limit - onset));
+  const remaining =
+    l.slip === 0
+      ? elastic
+      : opening <= l.slip
+        ? 0
+        : elastic * (1 - l.slip / opening);
+  const f = l.k * (Math.min(0, normal) + tension * remaining),
+    t = l.k * shear * slide * remaining;
+  const fx = nx * f - ny * t,
+    fy = ny * f + nx * t;
+  a.fx += fx;
+  a.fy += fy;
+  b.fx -= fx;
+  b.fy -= fy;
+  a.torque += ax * fy - ay * fx;
+  b.torque -= bx * fy - by * fx;
+  return intact && l.peak === limit;
+}
+
 function impulse(nodes: Node[]) {
   let x = 0,
     y = 0,
@@ -305,46 +348,9 @@ export function propagateFracture<S extends symbol>(
       p.fy = 0;
       p.torque = 0;
     }
-    for (const l of links) {
-      const { a, b, nx, ny, ax, ay, bx, by, shear, onset, limit } = l;
-      const dx = b.dx - by * b.angle - a.dx + ay * a.angle;
-      const dy = b.dy + bx * b.angle - a.dy - ax * a.angle;
-      const normal = dx * nx + dy * ny,
-        slide = dy * nx - dx * ny;
-      const tension = Math.max(0, normal);
-      const opening = Math.sqrt(tension * tension + shear * slide * slide);
-      if (opening > l.peak + l.slip && l.peak < limit) {
-        if (l.plastic && opening > onset) {
-          if (!l.yielded) l.yielded = time;
-          l.slip = Math.min(l.plastic, opening - onset);
-        }
-        l.peak = Math.min(limit, opening - l.slip);
-        if (l.peak === limit)
-          cracks.push(Object.freeze({ wall: l.wall, seconds: time }));
-      }
-      // The plastic opening is the new unloaded gap. Softening then
-      // reduces the elastic secant. Closure still transmits compression.
-      const elastic =
-        l.peak <= onset
-          ? 1
-          : (onset * (limit - l.peak)) / (l.peak * (limit - onset));
-      const remaining =
-        l.slip === 0
-          ? elastic
-          : opening <= l.slip
-            ? 0
-            : elastic * (1 - l.slip / opening);
-      const f = l.k * (Math.min(0, normal) + tension * remaining),
-        t = l.k * shear * slide * remaining;
-      const fx = nx * f - ny * t,
-        fy = ny * f + nx * t;
-      a.fx += fx;
-      a.fy += fy;
-      b.fx -= fx;
-      b.fy -= fy;
-      a.torque += ax * fy - ay * fx;
-      b.torque -= bx * fy - by * fx;
-    }
+    for (const l of links)
+      if (transmit(l, time))
+        cracks.push(Object.freeze({ wall: l.wall, seconds: time }));
     for (const p of nodes) {
       p.vx += (dt * p.fx) / p.mass;
       p.vy += (dt * p.fy) / p.mass;
