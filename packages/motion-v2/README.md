@@ -2895,6 +2895,25 @@ can then queue a new input under the same key for the next interval.
 The receiver's `receive` operation still decides whether the complete
 batch, including contributions from calculations, can run.
 
+### Measure stretch and apply a spring
+
+`measureAxial(a, b, restLength)` takes two world points with velocities
+and a rest length in metres. Read `extension` for a meter or
+`separationSpeed` for the signed rate along A to B. Coincident ends
+have no axis. `springTension(reading, { stiffness, damping })` adds
+the signed elastic and damping terms. Positive tension pulls the ends
+together. A compressed spring can push. See [the meter](example/axial.ts).
+
+In the Rapier entry point use `springForces(frame, a, b, material)`
+with two local anchors on live bodies. Material supplies `restLength`,
+`stiffness` in N/m and `damping` in N s/m. The result includes the
+reading, tension and opposing point forces `a` and `b`. Send each
+dynamic body's force to the assembly once per interval. A sustained
+nonzero contribution repeats even when the reading is unchanged. Skip a
+zero contribution until an input changes. Keep a fixed
+end's force as a reaction reading. The receiver accounts for each moment.
+See [the driven and free pairs](example/rapier-axial.ts).
+
 ### Force duration
 
 Use `captureLoad` from the Rapier entry point to retain a point load
