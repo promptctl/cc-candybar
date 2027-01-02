@@ -17,7 +17,11 @@ const firing = Symbol.for("@promptctl/candymotion/actuation");
 type Link = Pick<Connection, "id" | "key">;
 type ActuationEnd =
   | { readonly kind: "release"; readonly link: Link }
-  | { readonly kind: "separate"; readonly split: Separation };
+  | {
+      readonly kind: "separate";
+      readonly split: Separation;
+      readonly when?: (solved: SolvedPoints) => boolean;
+    };
 // Identity belongs to this particular captured command. Two equal
 // firings can have independent physical and material consequences.
 export class Actuation<Force extends BodyForce | undefined = BodyForce> {
@@ -64,6 +68,7 @@ export class Actuation<Force extends BodyForce | undefined = BodyForce> {
       this.end = Object.freeze({
         kind: "separate",
         split: Separation.require(end.split),
+        when: end.when,
       });
     Object.freeze(this);
   }
@@ -77,6 +82,17 @@ export function actuation(force: BodyForce, release?: Link): Actuation {
     force,
     release === undefined ? undefined : { kind: "release", link: release },
   );
+}
+
+export function separateWhen(
+  split: Separation,
+  when: NonNullable<SeparateEnd["when"]>,
+): LoadFreeSeparation {
+  return new Actuation(undefined, {
+    kind: "separate",
+    split,
+    when,
+  }) as LoadFreeSeparation;
 }
 
 export function separating(split: Separation): LoadFreeSeparation;
@@ -192,6 +208,7 @@ interface Pose {
 interface Destinations extends Pick<Roster, "canReceive" | "member"> {
   readonly get: (id: symbol) => Pose | undefined;
 }
+export type SolvedPoints = Pick<Destinations, "get">;
 type FindLink = ((key: symbol) => Connection | undefined) | undefined;
 function loadOn(input: BodyLoad, pose: Pose) {
   const { accepts: unit } = input.target;
