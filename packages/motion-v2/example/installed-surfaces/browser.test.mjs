@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
-import { browserResult } from "./browser-result.mjs";
+import { browserResult } from "../../test/browser-result.mjs";
 
 const chrome = [
   process.env.CANDYMOTION_CHROME,

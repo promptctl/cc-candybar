@@ -939,6 +939,8 @@ try {
     new URL(".", import.meta.resolve("esbuild/package.json")),
   );
   symlinkSync(bundler, join(cwd, "node_modules", "esbuild"), "junction");
+  // The shipped studies import these engineering helpers from the archive.
+  cpSync(join(pkg, "test"), join(cwd, "test"), { recursive: true });
   const env = { ...process.env };
   // Each installed study is a new runner with executable source and evidence.
   delete env.NODE_TEST_CONTEXT;
@@ -962,6 +964,11 @@ try {
       folder: "installed-surfaces",
       files: ["foundry.test.mjs", "browser.test.mjs", "playground.test.mjs"],
       evidenceFiles: ["foundry-verification.json"],
+    },
+    {
+      folder: "installed-impact-lab",
+      files: ["headless.test.mjs", "cost.test.mjs", "browser.test.mjs"],
+      evidenceFiles: ["impact-comparisons.json"],
     },
   ];
   for (const { folder, files, evidenceFiles } of installed) {
