@@ -1,7 +1,6 @@
-import { interpolateUV, type TextureCoordinate } from "./texture.js";
+import { sampleTexture, type TextureCoordinate } from "./texture.js";
 import { fraction } from "./binary.js";
 import {
-  barycentric,
   capture,
   coordinates,
   linearCombination,
@@ -374,17 +373,13 @@ export function sampleInkPatch(
   patch: FontPatch,
   ...at: [point: Pick<InkVertex, "x" | "y">] | [x: number, y: number]
 ) {
-  const [a, b, c] = patch.vertices;
+  const vertices = patch.vertices;
   const point =
     at.length === 1
       ? capture(undefined, at[0])
       : { x: finite(at[0]), y: finite(at[1]) };
-  const weights = barycentric(a, b, c, point);
-  if (!weights) return undefined;
-  return Object.freeze({
-    artwork: patch.artwork,
-    ...interpolateUV([a, b, c], weights),
-  });
+  const uv = sampleTexture(vertices, vertices, point);
+  return uv && Object.freeze({ artwork: patch.artwork, ...uv });
 }
 
 /** Find the logical sources of ink at a displayed pixel. Shared edges can

@@ -7,8 +7,8 @@ import {
   type Selection,
 } from "./geometry.js";
 import type { Triangle } from "./mesh.js";
-import { barycentric, clip, leftOf, turn } from "./planar.js";
-import { interpolateUV, type TextureCoordinate } from "./texture.js";
+import { clip, leftOf, turn } from "./planar.js";
+import { sampleTexture, type TextureCoordinate } from "./texture.js";
 
 export interface FaceCorner<S extends symbol> extends Selection<S, "corner"> {
   readonly face: Face<S>;
@@ -49,10 +49,10 @@ export function cornerPatch<S extends symbol>(
       throw RangeError("expected finite texture coordinates");
     return { u, v };
   }
+  const positions = [a, b, c] as const;
   const uv = [at(0), at(1), at(2)] as const;
   function sample(point: Point<S>) {
-    const weights = barycentric(a, b, c, capturePoint(frame, point));
-    return weights && interpolateUV(uv, weights);
+    return sampleTexture(positions, uv, capturePoint(frame, point));
   }
 
   return {

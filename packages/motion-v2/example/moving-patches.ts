@@ -1,6 +1,7 @@
 import {
   Region,
   area,
+  cornerPatch,
   cut,
   inheritSurface,
   locate,
@@ -127,7 +128,7 @@ for (const reverse of [false, true]) {
       width: 7,
       height: 9,
     } as const;
-    const samples: Point<typeof paper>[] = [];
+    const samples: Array<Point<typeof paper>> = [];
     const paint = transfer(({ local }) => {
       samples.push(local);
       return tone(local.x);
@@ -242,6 +243,16 @@ check(
   "rounded point is outside",
 );
 check(sampleInkPatch(patch(3), 1, 3)?.u === 0.5, "rounded grid weights");
+const mesh = cornerPatch(face, [at(0, 0), at(1, 3), at(2, 0)], {
+  representation: paper,
+  domain: "corner",
+  read: ({ index }) => patch(1).vertices[index],
+});
+check(
+  mesh.sample(point)?.u === 0.5 &&
+    mesh.sample(at(point.x, point.y)) === undefined,
+  "corner and print disagree",
+);
 let xReads = 0,
   yReads = 0;
 const borrowed = {
