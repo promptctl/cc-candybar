@@ -41,6 +41,7 @@ export function springPair<S extends symbol>(
   a: SpringAnchor<S>,
   b: SpringAnchor<S>,
   material: SpringMaterial,
+  strength?: Quantity<"N">,
 ) {
   function end(input: SpringAnchor<S>) {
     const anchor = capturePhysicalPoint(input);
@@ -68,7 +69,23 @@ export function springPair<S extends symbol>(
     second.motion,
     material.restLength,
   );
-  const tension = springTension(reading, material);
+  const pull = springTension(reading, material);
+  // A tensile slider in parallel resists only an opening that reaches
+  // the material strength. Include it in the one signed point-force pair.
+  const resistance =
+    strength &&
+    reading.separationSpeed.value > 0 &&
+    pull.value >= strength.value
+      ? strength
+      : undefined;
+  const tension = resistance
+    ? Object.freeze({
+        unit: "N" as const,
+        value: pull.value + resistance.value,
+      })
+    : pull;
+  if (!Number.isFinite(tension.value))
+    throw RangeError("unrepresentable tensile load");
   function endpoint({ point }: ReturnType<typeof end>, pull: number) {
     const at = point.anchor;
     const force: BodyForce = Object.freeze({
@@ -82,6 +99,7 @@ export function springPair<S extends symbol>(
   return {
     reading,
     tension,
+    resistance,
     a: endpoint(first, tension.value),
     b: endpoint(second, -tension.value),
   };

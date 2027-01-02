@@ -28,10 +28,13 @@ export function setup(
   bodies: readonly Body[] = [rectangle],
   ms = 10,
   fork = R,
+  solverIterations?: number,
 ) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: ms });
   const [state, port] = result(
-    w.edit((d) => assembly(d, fork, { gravity: { x: 0, y: 0 }, bodies })),
+    w.edit((d) =>
+      assembly(d, fork, { gravity: { x: 0, y: 0 }, bodies, solverIterations }),
+    ),
   );
   const read = () => result(w.read(state));
   const id = read().member(bodies[0]!.id)!;
