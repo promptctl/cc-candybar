@@ -73,13 +73,22 @@ export function mountedSample(
   return lab;
 }
 
+export interface Preparation {
+  readonly grain?: number;
+  readonly scale?: number;
+  readonly pattern?: BondPattern;
+}
+
+export function grainAngle(pattern: BondPattern, grain = 0) {
+  return pattern.kind === "fibers" ? grain : 0;
+}
+
 export function strike(
   mesh: Division<typeof stock>,
   at: XY,
   energy: number,
   sample: Sample,
-  angle = 0,
-  pattern: BondPattern = samples[sample].pattern,
+  { grain, scale = 1, pattern = samples[sample].pattern }: Preparation = {},
 ) {
   const material = physicalMaterials[sample];
   const hit = asMark(at);
@@ -88,7 +97,13 @@ export function strike(
     {
       thickness,
       density: material.density,
-      material: prepareFracture(mesh, material, pattern, hit, angle),
+      material: prepareFracture(
+        mesh,
+        material,
+        { ...pattern, spacing: pattern.spacing * scale },
+        hit,
+        grainAngle(pattern, grain),
+      ),
     },
     {
       energy: { unit: "J", value: energy },

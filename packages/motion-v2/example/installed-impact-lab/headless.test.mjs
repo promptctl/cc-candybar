@@ -1082,7 +1082,7 @@ test("material, loading and time determine crack growth before actual island rel
     Math.abs(a.x - b.x) / Math.hypot(a.x - b.x, a.y - b.y);
   const average = (r) =>
     r.cracks.reduce((n, c) => n + alignment(c), 0) / r.cracks.length;
-  const perpendicular = strike(mesh, at, 2, "wood", Math.PI / 2);
+  const perpendicular = strike(mesh, at, 2, "wood", { grain: Math.PI / 2 });
   assert.ok(average(grain) > average(perpendicular) + 0.2);
   const light = strike(mesh, at, 2, "aluminum");
   assert.equal(light.cracks.length, 0);
@@ -1092,9 +1092,15 @@ test("material, loading and time determine crack growth before actual island rel
   assert.equal(strike(mesh, at, 16, "titanium").separation, undefined);
   assert.ok(strike(mesh, at, 24, "titanium").separation);
   const hard = strike(mesh, at, 10, "glass");
-  const strongerRings = strike(mesh, at, 10, "glass", 0, {
-    ...fracturePatterns.pane,
-    ring: 1.8,
+  assert.deepEqual(
+    strike(mesh, at, 10, "glass", { grain: Math.PI / 2 }).cracks,
+    hard.cracks,
+  );
+  const strongerRings = strike(mesh, at, 10, "glass", {
+    pattern: {
+      ...fracturePatterns.pane,
+      ring: 1.8,
+    },
   });
   assert.ok(strongerRings.cracks.length < hard.cracks.length);
   assert.ok(hard.cracks.length > arrested.cracks.length);

@@ -1,9 +1,12 @@
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import type { XY } from "./geometry.js";
+import { comparison } from "./comparison.js";
+import { surfaces } from "./finish.js";
 import { landscape } from "./landscape.js";
 import { camera, paint, pick, onWorld, type Ink } from "./paint.js";
 import {
   duration,
+  grainAngle,
   samples,
   type Sample,
   mountedSample,
@@ -22,7 +25,7 @@ const play = element("play"),
   slow = element("slow"),
   repeat = element("repeat"),
   tip = element("tip");
-const print = landscape();
+const surface = surfaces(landscape());
 const toolNames = ["strike", "pin", "join", "spray", "wind"] as const;
 type Tool = (typeof toolNames)[number];
 type Gesture = { id: number; from: XY; to: XY; piece?: PieceMark };
@@ -67,15 +70,23 @@ async function start() {
     pause(false);
   }
   function hint() {
+    if (!grid.hidden) {
+      tip.textContent = "Tap to hit all six. Select a name to play.";
+      return;
+    }
     const broken = scene.bodies.length > 1;
     const text = {
       strike: broken
         ? "Flick a piece, or pin it in place."
         : hit
           ? hit.cut.cracks.length
-            ? "The crack stopped. Try a harder hit."
-            : "The sheet held. Turn up the impact."
-          : "Tap the landscape to strike. Pull back for a harder hit.",
+            ? hit.cut.yielding.length
+              ? "Torn, but still connected. Try a harder hit."
+              : "The crack stopped. Try a harder hit."
+            : hit.cut.yielding.length
+              ? "The sheet yielded. Turn up the impact to tear it."
+              : "The sheet held. Turn up the impact."
+          : "Tap the sheet to strike. Pull back for a harder hit.",
       pin: scene.catch
         ? "Tap the pin to release it or catch another piece."
         : "Tap a piece to pin it at that point.",
@@ -138,7 +149,7 @@ async function start() {
       cursor = undefined;
       pause(false);
     }
-    const cut = strike(mesh, at, work, material);
+    const cut = strike(mesh, at, work, material, preparation());
     const target = onWorld(scene.bodies[0]!, at);
     hit = { cut, seconds: 0, at: target, mark: at };
     repeat.hidden = false;
@@ -212,7 +223,7 @@ async function start() {
     } else if (tool === "wind") {
       wind(from, to);
     } else if (!piece) {
-      tip.textContent = "Aim at the picture.";
+      tip.textContent = "Aim at the sheet.";
       return;
     } else if (tool === "strike") {
       const distancePulled = distance(from, to);
@@ -267,6 +278,8 @@ async function start() {
   }
   function recover(error: unknown) {
     console.error(error);
+    grid.hidden = true;
+    updateControls();
     reset();
     tip.textContent = "That hit couldn’t finish. Try a new point.";
   }
@@ -316,6 +329,7 @@ async function start() {
     dirty = true;
   };
   canvas.onkeydown = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const at = cursor ?? origin;
     const step = e.shiftKey ? 0.03 : 0.13;
     const direction: Record<string, XY> = {
@@ -346,6 +360,10 @@ async function start() {
     dirty = true;
   };
   canvas.onkeyup = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) {
+      if (gesture?.id === -1) gesture = undefined;
+      return;
+    }
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       finish(-1, cursor ?? origin);
@@ -360,24 +378,104 @@ async function start() {
     const next = toolNames.find((n) => n === b.dataset.tool)!;
     b.onclick = () => select(next);
   }
-  function replay() {
-    if (hit) strikeAt(hit.mark, energy.valueAsNumber);
-  }
+  const grid = element("grid");
+  const compare = element("compare");
+  const dropdown = element<HTMLSelectElement>("sample");
+  const angle = element<HTMLSelectElement>("angle");
+  const art = element("art");
   const choices = element("materials");
+  let printed = true;
+  const scale = element<HTMLSelectElement>("spacing");
+  const preparation = () => ({
+    grain: (Number(angle.value) * Math.PI) / 180,
+    scale: Number(scale.value),
+  });
+  const finishFor = (sample: Sample) =>
+    surface(
+      sample,
+      printed,
+      grainAngle(samples[sample].pattern, preparation().grain),
+    );
+  const gallery = comparison(
+    grid,
+    fork,
+    mesh,
+    finishFor,
+    (at) => run(() => compareAt(at)),
+    (sample) => run(() => choose(sample)),
+  );
+  function compareAt(at: XY | undefined) {
+    gallery.start(at, energy.valueAsNumber, preparation());
+    repeat.hidden = !at;
+    pause(false);
+    hint();
+  }
+  function updateControls() {
+    const single = grid.hidden;
+    element("stage").hidden = tools.hidden = !single;
+    element("direction").hidden =
+      single && samples[material].pattern.kind !== "fibers";
+    document.body.classList.toggle("comparing", !single);
+    compare.setAttribute("aria-pressed", String(!single));
+    compare.querySelector("span")!.textContent = single
+      ? "Compare all"
+      : "Single sheet";
+    art.setAttribute("aria-pressed", String(printed));
+    for (const item of Array.from(choices.querySelectorAll("button")))
+      item.setAttribute(
+        "aria-pressed",
+        String(item.dataset.material === material),
+      );
+    dropdown.value = material;
+    dirty = true;
+  }
+  function replay() {
+    if (!grid.hidden) compareAt(gallery.mark);
+    else if (hit) strikeAt(hit.mark, energy.valueAsNumber);
+  }
+  function choose(sample: Sample) {
+    const at = grid.hidden ? hit?.mark : gallery.mark;
+    grid.hidden = true;
+    material = sample;
+    updateControls();
+    replaceSample();
+    if (at) strikeAt(at, energy.valueAsNumber);
+  }
   for (const next of Object.keys(samples) as Sample[]) {
     const b = document.createElement("button");
     b.dataset.material = next;
-    b.setAttribute("aria-pressed", String(next === material));
     b.append(document.createElement("i"), samples[next].title);
     choices.append(b);
-    b.onclick = () => {
-      material = next;
-      for (const item of Array.from(choices.querySelectorAll("button")))
-        item.setAttribute("aria-pressed", String(item === b));
-      run(hit ? replay : replaceSample);
-    };
+    dropdown.add(new Option(samples[next].title, next));
+    b.onclick = () => run(() => choose(next));
   }
-  element("reset").onclick = reset;
+  dropdown.onchange = () => run(() => choose(dropdown.value as Sample));
+  compare.onclick = () =>
+    run(() => {
+      if (!grid.hidden) choose(material);
+      else {
+        grid.hidden = false;
+        printed = false;
+        gesture = undefined;
+        updateControls();
+        compareAt(hit?.mark ?? { x: 2, y: 1 });
+      }
+    });
+  scale.onchange = angle.onchange = () =>
+    run(() => {
+      dirty = true;
+      replay();
+    });
+  art.onclick = () => {
+    printed = !printed;
+    updateControls();
+  };
+  element("reset").onclick = () =>
+    run(() => (grid.hidden ? reset() : compareAt(undefined)));
+  energy.onchange = () => {
+    if (!grid.hidden) run(replay);
+  };
+  updateControls();
   repeat.onclick = () => run(replay);
   play.onclick = () => pause(!paused);
   slow.onclick = () => {
@@ -386,6 +484,10 @@ async function start() {
   };
   energy.oninput = power;
   const resize = new ResizeObserver(() => {
+    if (!grid.hidden) {
+      dirty = true;
+      return;
+    }
     const next = camera(canvas);
     if (
       !hit &&
@@ -399,12 +501,19 @@ async function start() {
     dirty = true;
   });
   resize.observe(canvas);
+  resize.observe(grid);
   settings.disabled = tools.disabled = false;
   select(tool);
   power();
   function frame(now: number) {
     const elapsed = Math.min(45, Math.max(0, now - previous)) * speed;
     previous = now;
+    if (!grid.hidden) {
+      run(() => gallery.tick(paused ? 0 : elapsed, dirty));
+      dirty = false;
+      requestAnimationFrame(frame);
+      return;
+    }
     if (!paused && !gesture && elapsed > 0)
       run(() => {
         if (hit && hit.seconds < duration) {
@@ -422,7 +531,7 @@ async function start() {
         gesture && distance(gesture.from, gesture.to) * view.scale > 5
           ? gesture
           : undefined;
-      paint(canvas, view, print, scene, {
+      paint(canvas, view, finishFor(material), scene, {
         hit,
         held,
         source,

@@ -1,0 +1,129 @@
+import type { XY } from "./geometry.js";
+import type { Finish } from "./finish.js";
+import { camera, onWorld, paint, pick, type Ink, type Scene } from "./paint.js";
+import {
+  duration,
+  mountedSample,
+  samples,
+  strike,
+  type Sample,
+  type Preparation,
+} from "./sheet.js";
+
+type Tile = {
+  sample: Sample;
+  canvas: HTMLCanvasElement;
+  hit?: Ink["hit"];
+  frames: Scene[];
+};
+export function comparison(
+  grid: HTMLElement,
+  fork: Parameters<typeof mountedSample>[0],
+  mesh: Parameters<typeof strike>[0],
+  finish: (sample: Sample) => Finish,
+  aim: (at: XY) => void,
+  open: (sample: Sample) => void,
+) {
+  const tiles: Tile[] = [];
+  let next = 0,
+    seconds = 0;
+  let shot: { at: XY; energy: number; preparation: Preparation } | undefined;
+  for (const sample of Object.keys(samples) as Sample[]) {
+    const tile = document.createElement("div");
+    const label = document.createElement("button");
+    const canvas = document.createElement("canvas");
+    const title = samples[sample].title;
+    label.textContent = title + " ↗";
+    label.setAttribute("aria-label", "Open " + title);
+    label.onclick = () => open(sample);
+    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-label", "Strike all sheets on " + title);
+    const record: Tile = { sample, canvas, frames: [] };
+    canvas.onclick = (e) => {
+      if (!record.frames[0]) return;
+      const point = pick(
+        record.frames[0],
+        camera(canvas, false, true).client(e),
+      );
+      if (point) aim(point.at);
+    };
+    canvas.onkeydown = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        aim(shot?.at ?? { x: 2, y: 1 });
+      }
+    };
+    tile.append(label, canvas);
+    grid.append(tile);
+    tiles.push(record);
+  }
+  function start(at: XY | undefined, energy: number, preparation: Preparation) {
+    shot = at ? { at, energy, preparation } : undefined;
+    seconds = 0;
+    next = 0;
+    for (const tile of tiles) {
+      tile.hit = undefined;
+      const lab = mountedSample(fork, mesh, tile.sample);
+      try {
+        tile.frames = [lab.snapshot()];
+      } finally {
+        lab.dispose();
+      }
+    }
+  }
+  // Prepare one sample per frame so a new strike can interrupt a comparison.
+  // Retain just the first moments of separation for side-by-side inspection.
+  function prepare(tile: Tile, hit: NonNullable<typeof shot>) {
+    const { sample, frames } = tile;
+    const { at, preparation, energy } = hit;
+    const cut = strike(mesh, at, energy, sample, preparation);
+    tile.hit = {
+      at: onWorld(frames[0]!.bodies[0]!, at),
+      mark: at,
+      seconds: 0,
+      cut,
+    };
+    if (!cut.separation) return;
+    const lab = mountedSample(fork, mesh, sample);
+    try {
+      lab.detach(cut.separation);
+      for (let i = 0; i < 6; i++) {
+        const result = lab.advance(3);
+        if (!result.accepted) throw result;
+        frames.push({ ...lab.snapshot(), grains: [] });
+      }
+    } finally {
+      lab.dispose();
+    }
+  }
+  function draw() {
+    const frame = Math.max(0, Math.floor((seconds - duration) / 0.012));
+    for (const { sample, canvas, frames, hit } of tiles) {
+      const scene = frames[Math.min(frames.length - 1, frame)]!;
+      paint(canvas, camera(canvas, false, true), finish(sample), scene, {
+        hit: hit && { ...hit, seconds },
+        held: [],
+        reticle:
+          !hit && shot ? onWorld(frames[0]!.bodies[0]!, shot.at) : undefined,
+      });
+    }
+  }
+  function tick(ms: number, redraw: boolean) {
+    if (shot && next < tiles.length) {
+      if (next === 0) draw();
+      prepare(tiles[next++]!, shot);
+      if (next === tiles.length) draw();
+    } else if (shot && seconds < duration + 0.08 && ms > 0) {
+      seconds += ms / 4000;
+      draw();
+    } else if (redraw) draw();
+  }
+  return {
+    start,
+    tick,
+    get mark() {
+      return shot?.at;
+    },
+  };
+}

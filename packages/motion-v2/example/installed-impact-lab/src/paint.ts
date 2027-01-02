@@ -6,6 +6,8 @@ import {
 } from "@promptctl/candymotion";
 import { asMark, type XY, type stock } from "./geometry.js";
 import { bounds, duration, type strike } from "./sheet.js";
+import type { Finish } from "./finish.js";
+import { relief } from "./relief.js";
 import type { impactLab, PieceMark } from "./study.js";
 
 export type Scene = ReturnType<ReturnType<typeof impactLab>["snapshot"]>;
@@ -14,10 +16,14 @@ type Material = Region<typeof stock>;
 type Cut = ReturnType<typeof strike>;
 type Camera = ReturnType<typeof camera>;
 
-export function camera(canvas: HTMLCanvasElement, upright?: boolean) {
-  const { width, height, left, top } = canvas.getBoundingClientRect();
+export function camera(
+  canvas: HTMLCanvasElement,
+  upright?: boolean,
+  compact = false,
+) {
+  const { width, height } = canvas.getBoundingClientRect();
   const portrait = upright ?? height > width;
-  const size = bounds(portrait);
+  const size = compact ? { x: 2.13, y: 1.12 } : bounds(portrait);
   const ratio = Math.min(2, window.devicePixelRatio || 1);
   const scale = Math.min(width / (2 * size.x), height / (2 * size.y));
   const x = width / 2,
@@ -31,7 +37,8 @@ export function camera(canvas: HTMLCanvasElement, upright?: boolean) {
     ratio,
     portrait,
     size,
-    client(p: PointerEvent): XY {
+    client(p: MouseEvent): XY {
+      const { left, top } = canvas.getBoundingClientRect();
       return {
         x: (p.clientX - left - x) / scale,
         y: (y + top - p.clientY) / scale,
@@ -210,7 +217,7 @@ function guides(
 export function paint(
   canvas: HTMLCanvasElement,
   view: Camera,
-  print: HTMLCanvasElement,
+  { image: print, printed }: Finish,
   scene: Scene,
   ink: Ink,
 ) {
@@ -247,12 +254,19 @@ export function paint(
     g.clip(path, "evenodd");
     g.save();
     g.translate(2, 1);
-    if (view.portrait) g.rotate(-Math.PI / 2);
+    if (view.portrait && printed) g.rotate(-Math.PI / 2);
     g.scale(1, -1);
-    if (view.portrait) g.drawImage(print, 836, 0, 512, 1024, -1, -2, 2, 4);
+    if (view.portrait && printed)
+      g.drawImage(print, 836, 0, 512, 1024, -1, -2, 2, 4);
     else g.drawImage(print, -2, -1, 4, 2);
     g.restore();
-    if (cracks) fissures(g, cracks, unit);
+    if (ink.hit?.cut.yielding.length) {
+      g.save();
+      g.globalAlpha = Math.min(1, ink.hit.seconds / duration);
+      g.drawImage(relief(ink.hit.cut), 0, 0, 4, 2);
+      g.restore();
+    }
+    if (cracks) fissures(g, cracks, Math.min(0.021, unit));
     g.restore();
     const highlighted = ink.held.some((h) => h.id === piece.id);
     g.lineWidth = unit * (highlighted ? 2 : 1);
