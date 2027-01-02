@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1487",
+      "ref": "refs/pull/1487/merge",
+      "sha": "7396c272ef388697b24ffe3b11930ef96714c271",
+      "timestamp": "2027-01-02T13:38:32.496Z",
+      "commits": [
+        {
+          "sha": "7396c272ef388697b24ffe3b11930ef96714c271",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:31:52-07:00",
+          "message": "Merge c908ce231e64efae8ca3c48475f8ad33a61f1113 into e802f9cf99b0b46796608c4b117e18027ba6ed5c\n"
+        },
+        {
+          "sha": "c908ce231e64efae8ca3c48475f8ad33a61f1113",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:29:32-07:00",
+          "message": "refactor(motion-v2): date delivered work and follow the selected bond\n"
+        },
+        {
+          "sha": "316b48327460b65229ae03363e287f0d454e3739",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:28:05-07:00",
+          "message": "refactor(motion-v2): follow accepted fracture work at the path boundary\n"
+        },
+        {
+          "sha": "027ac286e2323bf9c867260d054ce682e0457d63",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:26:24-07:00",
+          "message": "feat(motion-v2): pay fracture work from measured tensile opening\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ba2dc9e6df4ca8ab1705e976070592486814e3da",
