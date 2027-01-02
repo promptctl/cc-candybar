@@ -4,15 +4,22 @@
     {
       "version": "pr-1477",
       "ref": "refs/pull/1477/merge",
-      "sha": "8eb268fc86b995c381950dd2ef55993b0d019ad2",
-      "timestamp": "2027-01-02T00:36:54.529Z",
+      "sha": "43da190f11e5ed3a117a186b715ab1d809430414",
+      "timestamp": "2027-01-02T00:40:25.635Z",
       "commits": [
         {
-          "sha": "8eb268fc86b995c381950dd2ef55993b0d019ad2",
+          "sha": "43da190f11e5ed3a117a186b715ab1d809430414",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T17:32:39-07:00",
-          "message": "Merge fc4148f8d704a2fd932b0fbbdaeb4d058d73d19c into ae5459c65881c4b8a464fcac5ecc41f243fb86c0\n"
+          "timestamp": "2027-01-02T00:33:35Z",
+          "message": "Merge a12247c79738d0bf80016c328bb5c1ae9b350351 into ae5459c65881c4b8a464fcac5ecc41f243fb86c0\n"
+        },
+        {
+          "sha": "a12247c79738d0bf80016c328bb5c1ae9b350351",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T17:33:19-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         },
         {
           "sha": "fc4148f8d704a2fd932b0fbbdaeb4d058d73d19c",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T04:31:00-07:00",
           "message": "Carry steady grain credit on simulation interval ends\n"
-        },
-        {
-          "sha": "8f2e1338ec6f689b3eb9e4383824ba0fe8cc8624",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T04:10:06-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/impact-lab-design-81wd\n"
         }
       ]
     },
