@@ -2613,6 +2613,16 @@ edits grow with the assembly. A steady interval reads just the mover.
 Moving both ends of 8 or 16 pins to the two new plates copies 16 or
 24 entries respectively across all maps in that handoff.
 
+## Draw and pick a material surface
+
+Use `tessellate(region, maxEdge)` to get counterclockwise triangles in the
+material frame. Omit the maximum edge length for the base decomposition.
+Each triangle has three `corners` and three `walls`. Entry i names the
+directed source wall from corner i to the next, or is undefined for an
+interior edge. Subdivision preserves that incidence. Use the source region
+for pins and measurements so changing the drawing leaves them in place.
+See [the opening and bridge example](example/mesh.ts).
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
@@ -2621,6 +2631,11 @@ material coordinates to body-local metres about the centroid. Supply
 `metres(point)` and `material(localPoint)` to go between these frames.
 The conversion rejects collapsed contours and triangles with an
 unrepresentable signed area in native precision.
+
+Pass `maxEdge` in the options to `collision` or `lamina` for a triangulated
+proxy with its own spacing in material units. Omit it for compact collision
+shapes. Both use the original outline for area and placement. See
+[the moving plate](example/rapier-mesh.ts).
 
 The profile's `shape` is a Rapier compound for collision solving.
 For an orthogonal outline we use native cuboids where the rounded walls
