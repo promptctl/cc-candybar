@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1491",
+      "ref": "refs/pull/1491/merge",
+      "sha": "ae10add3101ff273b12bac06cae425d3d398cc49",
+      "timestamp": "2027-01-02T14:36:07.658Z",
+      "commits": [
+        {
+          "sha": "ae10add3101ff273b12bac06cae425d3d398cc49",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:27:37-07:00",
+          "message": "Merge 2a5e2b1304b03874f328835abce409858ac3463a into 44c469e1dea57b0405327d84e1bf4c5be5f2d9a1\n"
+        },
+        {
+          "sha": "2a5e2b1304b03874f328835abce409858ac3463a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:27:20-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "d95038fb6e04574259d250260ccc850a05f8d167",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:21:06-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "845657dcb0c19420a148127bd736807c2c75f976",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:14:09-07:00",
+          "message": "fix(motion-v2): bind a cleared departure to its cancellable waiter\n"
+        },
+        {
+          "sha": "e8fb759c0d41e96e919bddfe57ece74dd655ae2c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
+        },
+        {
+          "sha": "92674cc6a9907746dd7e37777f087a32584de2bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:05:33-07:00",
+          "message": "refactor(motion-v2): index accepted departures by their original tickets\n"
+        },
+        {
+          "sha": "a9b1e62dc546aa980346cec820ab45bc08341d46",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:03:40-07:00",
+          "message": "refactor(motion-v2): share moment arithmetic between loads and departure receipts\n"
+        },
+        {
+          "sha": "698fdcd0da0bdc9213c350b4fec0b7900f666603",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T07:01:40-07:00",
+          "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "44c469e1dea57b0405327d84e1bf4c5be5f2d9a1",
@@ -254,63 +318,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T06:54:53-07:00",
           "message": "feat(motion-v2): steer a live spark shower and reverse its wind in Spark Forge\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1491",
-      "ref": "refs/pull/1491/merge",
-      "sha": "baf406c78c13242cb7a88b5414bd5f9fdf71710e",
-      "timestamp": "2027-01-02T14:28:58.350Z",
-      "commits": [
-        {
-          "sha": "baf406c78c13242cb7a88b5414bd5f9fdf71710e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T14:21:53Z",
-          "message": "Merge d95038fb6e04574259d250260ccc850a05f8d167 into 30fde09b895532f343b4ca5c9033247753f540ef\n"
-        },
-        {
-          "sha": "d95038fb6e04574259d250260ccc850a05f8d167",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:21:06-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
-        },
-        {
-          "sha": "845657dcb0c19420a148127bd736807c2c75f976",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:14:09-07:00",
-          "message": "fix(motion-v2): bind a cleared departure to its cancellable waiter\n"
-        },
-        {
-          "sha": "e8fb759c0d41e96e919bddfe57ece74dd655ae2c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:45-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-release\n"
-        },
-        {
-          "sha": "92674cc6a9907746dd7e37777f087a32584de2bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:05:33-07:00",
-          "message": "refactor(motion-v2): index accepted departures by their original tickets\n"
-        },
-        {
-          "sha": "a9b1e62dc546aa980346cec820ab45bc08341d46",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:03:40-07:00",
-          "message": "refactor(motion-v2): share moment arithmetic between loads and departure receipts\n"
-        },
-        {
-          "sha": "698fdcd0da0bdc9213c350b4fec0b7900f666603",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T07:01:40-07:00",
-          "message": "feat(motion-v2): release a cleared joint with paired point impulses\n"
         }
       ]
     },
