@@ -1,7 +1,7 @@
-import { interpolateUV, type TextureCoordinate } from "./texture.js";
+import { sampleTexture, type TextureCoordinate } from "./texture.js";
 import { fraction } from "./binary.js";
 import {
-  barycentric,
+  capture,
   coordinates,
   linearCombination,
   order,
@@ -101,11 +101,14 @@ function integer(n: number) {
 }
 function vertex(p: InkVertex): InkVertex {
   return Object.freeze({
-    x: finite(p.x),
-    y: finite(p.y),
+    ...capture(undefined, p),
     u: finite(p.u),
     v: finite(p.v),
   });
+}
+// A packed font may lend the same row for each of the three indices.
+function inkVertices(vertices: FontPatch["vertices"]): FontPatch["vertices"] {
+  return [vertex(vertices[0]), vertex(vertices[1]), vertex(vertices[2])];
 }
 // Use one fraction of the original edge for both ink and position. Keep the
 // constructed position so later clips and samples see the same boundary.
@@ -220,11 +223,7 @@ function captureRun(shaped: FontRun) {
       const { artwork, vertices } = patches[index]!;
       owned.push({
         artwork,
-        vertices: [
-          vertex(vertices[0]),
-          vertex(vertices[1]),
-          vertex(vertices[2]),
-        ],
+        vertices: inkVertices(vertices),
       });
     }
     byStart.set(start, {
@@ -369,15 +368,16 @@ export function fitCells(
 }
 
 /** Interpolate the artwork coordinates of a particular triangle, including its edges. */
-export function sampleInkPatch(patch: FontPatch, x: number, y: number) {
-  const [a, b, c] = patch.vertices;
-  const point = { x: finite(x), y: finite(y) };
-  const weights = barycentric(a, b, c, point);
-  if (!weights) return undefined;
-  return Object.freeze({
-    artwork: patch.artwork,
-    ...interpolateUV([a, b, c], weights),
-  });
+export function sampleInkPatch(
+  patch: FontPatch,
+  ...at: [point: Pick<InkVertex, "x" | "y">] | [x: number, y: number]
+) {
+  const point =
+    at.length === 1
+      ? capture(undefined, at[0])
+      : { x: finite(at[0]), y: finite(at[1]) };
+  const uv = sampleTexture(inkVertices(patch.vertices), point);
+  return uv && Object.freeze({ artwork: patch.artwork, ...uv });
 }
 
 /** Find the logical sources of ink at a displayed pixel. Shared edges can

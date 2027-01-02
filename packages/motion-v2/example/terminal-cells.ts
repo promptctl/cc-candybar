@@ -1,4 +1,5 @@
 import {
+  inheritSurface,
   fitCells,
   cellSourcesAt,
   sampleInkPatch,
@@ -15,7 +16,6 @@ import {
   type CellGrid,
 } from "@promptctl/candymotion";
 import { at, front, type mark, plate } from "./plate.js";
-import { lettering } from "./ink.js";
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
@@ -213,7 +213,7 @@ function captureArtwork() {
     locate(plate, p.local) === "material" ? p.local.x : undefined;
 }
 const source = captureArtwork();
-const sample = lettering(mapping, source, 99);
+const sample = inheritSurface(mapping, source, 99);
 check(sample(target) === 3.5, "inherited ink");
 const wall = right.walls.find(
   (w) =>

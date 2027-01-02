@@ -1,4 +1,5 @@
 import {
+  inheritSurface,
   translatedPartition,
   sameSurfacePoint,
   type Attribute,
@@ -6,7 +7,6 @@ import {
   type SurfacePoint,
 } from "@promptctl/candymotion";
 import { support } from "./anchor.js";
-import { lettering } from "./ink.js";
 
 import {
   sheet,
@@ -44,11 +44,11 @@ const sample = ({ face, local }: Source) => {
   return { ...captured, x: local.x, y: local.y };
 };
 const draw = (edge: string) =>
-  lettering<typeof sheet, typeof pieces, ReturnType<typeof sample> | string>(
-    split,
-    sample,
-    edge,
-  );
+  inheritSurface<
+    typeof sheet,
+    typeof pieces,
+    ReturnType<typeof sample> | string
+  >(split, sample, edge);
 const ink = draw("black"),
   recolored = draw("red");
 const pin = source(3.5, 2),

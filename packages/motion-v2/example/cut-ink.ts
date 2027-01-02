@@ -1,4 +1,5 @@
 import {
+  inheritSurface,
   Region,
   cut,
   mapCut,
@@ -13,7 +14,6 @@ import {
   type Point,
 } from "@promptctl/candymotion";
 import { at, front, mark, plate, sheet } from "./plate.js";
-import { lettering } from "./ink.js";
 
 const pieces = Symbol("placed");
 const displayed = (x: number, y: number): Point<typeof pieces> => ({
@@ -80,7 +80,7 @@ for (const x of [2, 1]) {
     )!;
     const raw = point(bottom.face, 10 + x, 0.5);
     const shade = (edge: string) =>
-      lettering<typeof sheet, typeof pieces, string>(
+      inheritSurface<typeof sheet, typeof pieces, string>(
         mapping,
         (p) => p.local.x + "," + p.local.y,
         edge,
@@ -216,7 +216,7 @@ const bevel = new Region(sheet, [
 const slices = cut(bevel, at(2, 0), at(2, 1));
 for (const order of [slices, slices.slice().reverse()]) {
   const mapping = mapCut(front, pieces, order);
-  const ink = lettering<typeof sheet, typeof pieces, string>(
+  const ink = inheritSurface<typeof sheet, typeof pieces, string>(
     mapping,
     (p) => p.local.x + "," + p.local.y,
     "bare",
