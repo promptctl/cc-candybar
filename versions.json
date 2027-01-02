@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2eec23a5ef1d701d52f08e17b410940704d6951c",
-      "timestamp": "2027-01-02T11:06:48.158Z",
-      "commits": [
-        {
-          "sha": "2eec23a5ef1d701d52f08e17b410940704d6951c",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2027-01-02T11:02:44Z",
-          "message": "chore(release): set `package.json` to 1.465.0\n\n## [1.465.0](https://github.com/promptctl/cc-candybar/compare/v1.464.1...v1.465.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** draw once per member and accepted event ([#1480](https://github.com/promptctl/cc-candybar/issues/1480)) ([f53a94b](https://github.com/promptctl/cc-candybar/commit/f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1481",
       "ref": "refs/pull/1481/merge",
-      "sha": "aa41899824b8e44f62eeb619a12a273434d6da28",
-      "timestamp": "2027-01-02T11:04:46.812Z",
+      "sha": "aaa01a12da15b8fc65f9c87c3e68b2010a18a18a",
+      "timestamp": "2027-01-02T11:14:46.035Z",
       "commits": [
         {
-          "sha": "aa41899824b8e44f62eeb619a12a273434d6da28",
+          "sha": "aaa01a12da15b8fc65f9c87c3e68b2010a18a18a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T04:00:57-07:00",
-          "message": "Merge 689e429b00e33fa385a389c098d86af96b35438e into f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f\n"
+          "timestamp": "2027-01-02T11:10:39Z",
+          "message": "Merge 69c55ab9cee29139ae5ec357ea3b46922279c197 into 2eec23a5ef1d701d52f08e17b410940704d6951c\n"
+        },
+        {
+          "sha": "69c55ab9cee29139ae5ec357ea3b46922279c197",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:10:27-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/fracture-sites\n"
         },
         {
           "sha": "689e429b00e33fa385a389c098d86af96b35438e",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2eec23a5ef1d701d52f08e17b410940704d6951c",
+      "timestamp": "2027-01-02T11:06:48.158Z",
+      "commits": [
+        {
+          "sha": "2eec23a5ef1d701d52f08e17b410940704d6951c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T11:02:44Z",
+          "message": "chore(release): set `package.json` to 1.465.0\n\n## [1.465.0](https://github.com/promptctl/cc-candybar/compare/v1.464.1...v1.465.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** draw once per member and accepted event ([#1480](https://github.com/promptctl/cc-candybar/issues/1480)) ([f53a94b](https://github.com/promptctl/cc-candybar/commit/f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f))\n"
         }
       ]
     },
