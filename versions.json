@@ -4,15 +4,22 @@
     {
       "version": "pr-1478",
       "ref": "refs/pull/1478/merge",
-      "sha": "8f8d9d08e91119e9f95a21db470a3eb7700303be",
-      "timestamp": "2027-01-02T02:29:18.207Z",
+      "sha": "b68c83e8e308b5d63c347d63083d462512976ff5",
+      "timestamp": "2027-01-02T02:33:30.384Z",
       "commits": [
         {
-          "sha": "8f8d9d08e91119e9f95a21db470a3eb7700303be",
+          "sha": "b68c83e8e308b5d63c347d63083d462512976ff5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T02:24:50Z",
-          "message": "Merge 32188e15172746c6382fca6ba640e28d28366b39 into 25758a8f742952bc3305e7ba1d44ca3a8ab2e01f\n"
+          "timestamp": "2027-01-02T02:28:21Z",
+          "message": "Merge 084c59a944c611edf15ebbf30748970790b1aabc into 25758a8f742952bc3305e7ba1d44ca3a8ab2e01f\n"
+        },
+        {
+          "sha": "084c59a944c611edf15ebbf30748970790b1aabc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T19:28:04-07:00",
+          "message": "Select material spans and preserve displayed identities\n"
         },
         {
           "sha": "32188e15172746c6382fca6ba640e28d28366b39",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T05:53:30-07:00",
           "message": "Keep shaped stream opt in to preserve existing callers\n"
-        },
-        {
-          "sha": "357cc05510c96c875493470a0dd69f3d56131880",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T05:48:33-07:00",
-          "message": "Keep existing streaming emitter implementations compatible\n"
         }
       ]
     },
