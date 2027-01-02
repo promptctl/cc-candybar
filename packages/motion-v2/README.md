@@ -424,16 +424,16 @@ present, supplies a division to install with `onCarrier`. Draw
 const stock = physicalMaterials.wood;
 const thickness = {unit: "m", value: 0.0004} as const;
 const kilogramsPerSquareMetre = surfaceDensity(stock, thickness);
-const grain = {...fracturePatterns.grain, spacing: 0.28};
-const material = prepareFracture(mesh, stock, grain, hit, Math.PI / 4);
-const result = propagateFracture(mesh, {
+const grain = materialPatterns.wood;
+const sheet = prepareFractureSheet(mesh, stock, grain, hit, Math.PI / 4);
+const result = propagateFracture(sheet.mesh, {
   thickness,
   density: stock.density,
-  material,
+  material: sheet.material,
 }, {
   energy: {unit: "J", value: 10},
-  duration: {unit: "s", value: 0.16},
-  profile: radialPulse(hit, {unit: "m", value: 0.6}),
+  duration: {unit: "s", value: 0.05},
+  profile: radialPulse(hit, {unit: "m", value: 0.36}),
 });
 ```
 
@@ -451,6 +451,32 @@ scales both peak traction and the work of separation. Preparation assigns
 properties to neighbors while leaving them connected. A later pulse decides
 which walls actually open. Supply your own constant law or function of the
 shared wall as `material` to skip this step.
+
+`materialPatterns` suggests a preparation for each sample. Swap the
+preparation independently of `physicalMaterials`. For a pane or a single
+fiber direction, `prepareFractureSheet` uses the reference mesh resolution
+to place sites along the rays or grain. Other patterns keep the reference
+cells. Use `prepareFracture` directly to compare laws on identical cells.
+It returns the wall law for the mesh you supplied.
+
+Impact Lab uses a single localized pulse to illustrate these tendencies.
+The cited experiments use different specimens, supports and impactors.
+Their visible failure modes guide the examples. The slider measures energy
+put into the model, so its readings cannot predict a real impact threshold.
+
+| Sample | What to look for |
+| --- | --- |
+| Coarse stone | [Rock indentation](https://skb.se/publikation/16307/R-99-11_OCR.pdf#page=23) produces a crushed contact zone with cracks extending beyond it. Weaker small blocks near the contact allow local chips to come free. |
+| Annealed glass | [Low velocity impact](https://www.nist.gov/system/files/documents/2016/09/22/glass_fractures.pdf#page=2) produces long radial cracks. Peripheral cracks can join rays in a restrained pane. Their resistance is adjustable separately. |
+| Aluminum sheet | [Plastic deflection](https://journals.sagepub.com/doi/10.1177/0954406217726564) takes work before a tear can open. See the broad dent under a moderate hit. |
+| Titanium alloy | [Impact tests of Ti–6Al–4V](https://www2.lbl.gov/ritchie/Library/PDF/PetersMSE2001.pdf) show localized indentation and possible damage near the rim. This sample resists permanent opening more than the aluminum sheet. |
+| Straight-grained wood | [Wood fractures preferentially along the grain](https://research.fs.usda.gov/download/treesearch/7149.pdf#page=25). Rotate it to move the long splits and splinters with the fibers. |
+| Carbon fiber laminate | [Matrix cracks and interlaminar damage](https://pmc.ncbi.nlm.nih.gov/articles/PMC6926740/) can leave a largely connected face. The model averages resistance across equal-thickness plies. It shows local weakening without resolving separate layers. |
+
+`result.softening` describes walls still transmitting traction after
+damage starts. Each carries the onset time and the fraction of the
+softening work spent by the end of the pulse. Failed walls move to
+`result.cracks`. A small amount of damage can leave the sheet intact.
 
 `plasticOpening` gives the distance a bond can yield at peak traction
 before softening. Its work is included in `fractureEnergy`. Each entry

@@ -1,3 +1,4 @@
+import { materialPatterns } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import type { XY } from "./geometry.js";
 import { comparison } from "./comparison.js";
@@ -394,7 +395,7 @@ async function start() {
     surface(
       sample,
       printed,
-      grainAngle(samples[sample].pattern, preparation().grain),
+      grainAngle(materialPatterns[sample], preparation().grain),
     );
   const gallery = comparison(
     grid,
@@ -414,7 +415,7 @@ async function start() {
     const single = grid.hidden;
     element("stage").hidden = tools.hidden = !single;
     element("direction").hidden =
-      single && samples[material].pattern.kind !== "fibers";
+      single && materialPatterns[material].kind !== "fibers";
     document.body.classList.toggle("comparing", !single);
     compare.setAttribute("aria-pressed", String(!single));
     compare.querySelector("span")!.textContent = single
@@ -444,9 +445,9 @@ async function start() {
   for (const next of Object.keys(samples) as Sample[]) {
     const b = document.createElement("button");
     b.dataset.material = next;
-    b.append(document.createElement("i"), samples[next].title);
+    b.append(document.createElement("i"), samples[next]);
     choices.append(b);
-    dropdown.add(new Option(samples[next].title, next));
+    dropdown.add(new Option(samples[next], next));
     b.onclick = () => run(() => choose(next));
   }
   dropdown.onchange = () => run(() => choose(dropdown.value as Sample));

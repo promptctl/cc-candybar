@@ -41,7 +41,7 @@ export function comparison(
     const tile = document.createElement("div");
     const label = document.createElement("button");
     const canvas = document.createElement("canvas");
-    const title = samples[sample].title;
+    const title = samples[sample];
     label.textContent = title + " ↗";
     label.setAttribute("aria-label", "Open " + title);
     label.onclick = () => open(sample);

@@ -33,16 +33,13 @@ export function specimen() {
 }
 
 export const samples = {
-  stone: { title: "Stone", pattern: materialPatterns.stone },
-  glass: { title: "Glass", pattern: materialPatterns.glass },
-  aluminum: { title: "Aluminum", pattern: materialPatterns.aluminum },
-  titanium: { title: "Titanium", pattern: materialPatterns.titanium },
-  wood: { title: "Wood", pattern: materialPatterns.wood },
-  carbonFiber: { title: "Carbon fiber", pattern: materialPatterns.carbonFiber },
-} as const satisfies Record<
-  keyof typeof physicalMaterials,
-  { title: string; pattern: BondPattern }
->;
+  stone: "Stone",
+  glass: "Glass",
+  aluminum: "Aluminum",
+  titanium: "Titanium",
+  wood: "Wood",
+  carbonFiber: "Carbon fiber",
+} as const satisfies Record<keyof typeof materialPatterns, string>;
 export type Sample = keyof typeof samples;
 const thickness = { unit: "m", value: 0.0004 } as const;
 export const bounds = (portrait: boolean) =>
@@ -86,7 +83,7 @@ export function strike(
   at: XY,
   energy: number,
   sample: Sample,
-  { grain, scale = 1, pattern = samples[sample].pattern }: Preparation = {},
+  { grain, scale = 1, pattern = materialPatterns[sample] }: Preparation = {},
 ) {
   const material = physicalMaterials[sample];
   const hit = asMark(at);
