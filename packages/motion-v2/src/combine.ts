@@ -252,7 +252,13 @@ export function intersectionSpans<R extends symbol>(
   a: Region<R>,
   b: Region<R>,
 ) {
-  return selectRim(a, b, intersection).rim;
+  // A coincident wall is still inherited material. Keep atomic spans
+  // until the consumer has distinguished the islands on the other side.
+  return selectRim(a, b, intersection).rim.map(({ start, end, origins }) => ({
+    start: start.point,
+    end: end.point,
+    source: origins.find((o) => o.operand === "left")?.edge,
+  }));
 }
 
 function combine<R extends symbol>(

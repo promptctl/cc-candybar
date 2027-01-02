@@ -171,3 +171,12 @@ for (const seam of quarters.division.seams) {
     "seam owner or direction lost",
   );
 }
+
+const outside = partitionAtSites(new Region(sheet, [stock]), [
+  { id: left, at: at(1, 1) },
+  { id: right, at: at(100, 1) },
+]);
+check(
+  !outside.division && !outside.cells[1]!.parts.length,
+  "empty cell invented a division",
+);

@@ -114,26 +114,12 @@ export function siteCells<S extends symbol, K extends symbol>(
         : [];
     // [LAW:decomposition] Keep atomic runs until the island walker can
     // distinguish two new owners meeting at a reflex vertex.
-    const inherited = spans.flatMap(({ start, end, origins }) =>
-      origins.flatMap((o) =>
-        o.operand === "left"
-          ? [
-              Object.freeze({
-                start: start.point,
-                end: end.point,
-                source: o.edge,
-              }),
-            ]
-          : [],
-      ),
+    const inherited = spans.flatMap(({ start, end, source }) =>
+      source ? [Object.freeze({ start, end, source })] : [],
     );
     const parts = materialIslands(
       frame,
-      spans.map(({ start, end, origins }) => ({
-        start: start.point,
-        end: end.point,
-        fresh: origins.every((o) => o.operand !== "left"),
-      })),
+      spans.map(({ start, end, source }) => ({ start, end, fresh: !source })),
     );
     return Object.freeze({
       site,
