@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1479",
+      "ref": "refs/pull/1479/merge",
+      "sha": "0c93bab881ab4ec69d48e62eee021064445fcfcb",
+      "timestamp": "2027-01-02T09:10:47.158Z",
+      "commits": [
+        {
+          "sha": "0c93bab881ab4ec69d48e62eee021064445fcfcb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T02:05:50-07:00",
+          "message": "Merge 8406dfd313af13dc3224be85ce59a44a7cf0b574 into fbc4f4e8a228a6d80cbd91982dc84c602a5353a3\n"
+        },
+        {
+          "sha": "8406dfd313af13dc3224be85ce59a44a7cf0b574",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T02:05:28-07:00",
+          "message": "fix(motion): enforce retired reference checks\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "fbc4f4e8a228a6d80cbd91982dc84c602a5353a3",
