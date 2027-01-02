@@ -1,3 +1,9 @@
+## [1.463.0](https://github.com/promptctl/cc-candybar/compare/v1.462.0...v1.463.0) (2027-01-02)
+
+### Features
+
+* **motion:** emit from accepted fracture captures ([#1477](https://github.com/promptctl/cc-candybar/issues/1477)) ([5f90cb8](https://github.com/promptctl/cc-candybar/commit/5f90cb8bbe28529903a83dae90c9822f7b5cf65f))
+
 ## [1.462.0](https://github.com/promptctl/cc-candybar/compare/v1.461.0...v1.462.0) (2027-01-01)
 
 ### Features
