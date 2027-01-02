@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1490",
+      "ref": "refs/pull/1490/merge",
+      "sha": "1906c795979e5603a86aecbbd0742a3804f59248",
+      "timestamp": "2027-01-02T14:03:12.062Z",
+      "commits": [
+        {
+          "sha": "1906c795979e5603a86aecbbd0742a3804f59248",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:57:03-07:00",
+          "message": "Merge 3766b511c0f1efbc67690c7d883592062753d92e into 477fc834874ac673a294b7ddc28df14312e65f14\n"
+        },
+        {
+          "sha": "3766b511c0f1efbc67690c7d883592062753d92e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:56:23-07:00",
+          "message": "refactor(motion-v2): cool and retire light trails from accepted flight time and grain identities\n"
+        },
+        {
+          "sha": "1b134048cede8572a3524f51917075b90c8d70ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:55:43-07:00",
+          "message": "refactor(motion-v2): derive each nozzle budget from its emission pattern\n"
+        },
+        {
+          "sha": "829fb5576a57e56a271993275b9048b2f9f024f5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T06:54:53-07:00",
+          "message": "feat(motion-v2): steer a live spark shower and reverse its wind in Spark Forge\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1483",
       "ref": "refs/pull/1483/merge",
       "sha": "01b2d92bb35956fd7e0ce6e83cbdf26d5c5c7b9f",
