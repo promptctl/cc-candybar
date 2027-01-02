@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1482",
+      "ref": "refs/pull/1482/merge",
+      "sha": "3d52f8530428f37be0ae86bb720127117b779e3c",
+      "timestamp": "2027-01-02T11:39:50.363Z",
+      "commits": [
+        {
+          "sha": "3d52f8530428f37be0ae86bb720127117b779e3c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:35:50-07:00",
+          "message": "Merge ca1bf30be94da9368e120f48981d24e98473d438 into 341077dfebefacc7e0212afd25b2c3f24285b210\n"
+        },
+        {
+          "sha": "ca1bf30be94da9368e120f48981d24e98473d438",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:35:28-07:00",
+          "message": "test(motion-v2): measure openings and probe every detached piece\n"
+        },
+        {
+          "sha": "7c1d02d865dae8663023c8fed63472564ac6a330",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:34:07-07:00",
+          "message": "refactor(motion-v2): keep native triangle consumers independent of wall data\n"
+        },
+        {
+          "sha": "5d0099502af128aba9d7058f2946616a081a232e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-02T04:32:56-07:00",
+          "message": "feat(motion-v2): refine material and collision meshes independently\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "341077dfebefacc7e0212afd25b2c3f24285b210",
