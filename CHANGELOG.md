@@ -1,3 +1,9 @@
+## [1.465.0](https://github.com/promptctl/cc-candybar/compare/v1.464.1...v1.465.0) (2027-01-02)
+
+### Features
+
+* **motion-v2:** draw once per member and accepted event ([#1480](https://github.com/promptctl/cc-candybar/issues/1480)) ([f53a94b](https://github.com/promptctl/cc-candybar/commit/f53a94bf1db034b8e37f3274d3e8d4aaaaedf28f))
+
 ## [1.464.1](https://github.com/promptctl/cc-candybar/compare/v1.464.0...v1.464.1) (2027-01-02)
 
 ### Bug Fixes
