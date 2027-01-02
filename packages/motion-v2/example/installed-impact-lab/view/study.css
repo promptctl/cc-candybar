@@ -512,6 +512,11 @@ select,
     gap: 4px;
     padding: 0 4px;
   }
+  .comparing #axis {
+    max-width: 48px;
+    line-height: 1.06;
+  }
+  #repeat svg,
   #art svg {
     display: none;
   }

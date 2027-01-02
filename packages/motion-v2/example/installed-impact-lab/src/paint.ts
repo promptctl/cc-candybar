@@ -145,7 +145,7 @@ function trace(hit: NonNullable<Ink["hit"]>) {
     if (hit.seconds < seconds) break;
     path.moveTo(a.x, a.y);
     path.lineTo(b.x, b.y);
-    if (hit.seconds < duration && hit.seconds - seconds < 0.023) {
+    if (hit.seconds < duration && hit.seconds - seconds < duration * 0.14) {
       glint.moveTo(a.x, a.y);
       glint.lineTo(b.x, b.y);
     }
@@ -157,15 +157,17 @@ function fissures(
   g: CanvasRenderingContext2D,
   { path, glint }: ReturnType<typeof trace>,
   unit: number,
+  kind: Finish["pattern"]["kind"],
 ) {
   g.lineCap = "round";
   g.strokeStyle = "#100e26d9";
-  g.lineWidth = 1.8 * unit;
+  g.lineWidth =
+    (kind === "granular" ? 2.6 : kind === "radial" ? 1.45 : 1.9) * unit;
   g.stroke(path);
   g.save();
   g.translate(-unit * 0.55, unit * 0.8);
-  g.strokeStyle = "#fff2ddbc";
-  g.lineWidth = 0.86 * unit;
+  g.strokeStyle = kind === "radial" ? "#eeffff" : "#fff2ddbc";
+  g.lineWidth = (kind === "radial" ? 1.05 : 0.86) * unit;
   g.stroke(path);
   g.shadowColor = "#ffb26d";
   g.shadowBlur = 8;
@@ -239,7 +241,7 @@ function guides(
 export function paint(
   canvas: HTMLCanvasElement,
   view: Camera,
-  { image: print, printed }: Finish,
+  { image: print, printed, pattern, angle }: Finish,
   scene: Scene,
   ink: Ink,
 ) {
@@ -256,9 +258,8 @@ export function paint(
   const unit = 1 / scale;
   const separated = scene.bodies.length > 1;
   const cracks = ink.hit && trace(ink.hit);
-  const dent = ink.hit?.cut.yielding.length
-    ? relief(ink.hit.cut, ink.hit.seconds)
-    : undefined;
+  const damage =
+    ink.hit && relief(ink.hit.cut, ink.hit.seconds, pattern, angle);
   for (const piece of scene.bodies) {
     const { pose, region } = piece,
       { path, c } = local(region);
@@ -285,8 +286,8 @@ export function paint(
       g.drawImage(print, 836, 0, 512, 1024, -1, -2, 2, 4);
     else g.drawImage(print, -2, -1, 4, 2);
     g.restore();
-    if (dent) g.drawImage(dent, 0, 0, 4, 2);
-    if (cracks) fissures(g, cracks, Math.min(0.021, unit));
+    if (damage) g.drawImage(damage, 0, 0, 4, 2);
+    if (cracks) fissures(g, cracks, Math.min(0.021, unit), pattern.kind);
     g.restore();
     const highlighted = ink.held.some((h) => h.id === piece.id);
     g.lineWidth = unit * (highlighted ? 2 : 1);
@@ -298,8 +299,8 @@ export function paint(
     g.stroke(path);
     g.restore();
   }
-  if (ink.hit && ink.hit.seconds < 0.085) {
-    const progress = ink.hit.seconds / 0.085;
+  if (ink.hit && ink.hit.seconds < duration * 0.52) {
+    const progress = ink.hit.seconds / (duration * 0.52);
     g.save();
     g.globalAlpha = 1 - progress;
     g.lineWidth = 2;

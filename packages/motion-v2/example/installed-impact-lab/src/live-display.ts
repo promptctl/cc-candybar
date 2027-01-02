@@ -414,8 +414,14 @@ async function start() {
   function updateControls() {
     const single = grid.hidden;
     element("stage").hidden = tools.hidden = !single;
-    element("direction").hidden =
-      single && materialPatterns[material].kind !== "fibers";
+    const pattern = materialPatterns[material];
+    element("direction").hidden = single && pattern.kind !== "fibers";
+    element("axis").textContent =
+      single && pattern.kind === "fibers"
+        ? pattern.plies.length === 1
+          ? "Grain"
+          : "Ply angle"
+        : "Wood & carbon";
     document.body.classList.toggle("comparing", !single);
     compare.setAttribute("aria-pressed", String(!single));
     compare.querySelector("span")!.textContent = single
@@ -508,8 +514,8 @@ async function start() {
   function frame(now: number) {
     const elapsed = Math.min(45, Math.max(0, now - previous)) * speed;
     previous = now;
-    // Stretch the 160 ms crack front to make it visible at normal speed.
-    const crackTime = paused ? 0 : elapsed / 4000;
+    // Show the first wave over 640 ms regardless of the physical pulse duration.
+    const crackTime = paused ? 0 : (elapsed * duration) / 640;
     if (!grid.hidden) {
       const redraw = dirty;
       dirty = false;

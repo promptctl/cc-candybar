@@ -1,8 +1,14 @@
+import { materialPatterns, type BondPattern } from "@promptctl/candymotion";
 import type { Sample } from "./sheet.js";
 
 // The print and the exposed surfaces share material coordinates. These
 // finishes only affect how light and the grain look on the moving pieces.
-export type Finish = { image: HTMLCanvasElement; printed: boolean };
+export type Finish = {
+  image: HTMLCanvasElement;
+  printed: boolean;
+  pattern: BondPattern;
+  angle: number;
+};
 type RGB = readonly [number, number, number];
 type Texture = (x: number, y: number, noise: number) => RGB;
 const tone = (base: RGB, v: number): RGB => [
@@ -91,7 +97,8 @@ const finishes: Record<Sample, Texture> = {
 export function surfaces(art: HTMLCanvasElement) {
   const cache = new Map<string, Finish>();
   return (sample: Sample, printed: boolean, angle: number): Finish => {
-    if (printed) return { image: art, printed };
+    const pattern = materialPatterns[sample];
+    if (printed) return { image: art, printed, pattern, angle };
     const key = sample + angle;
     const saved = cache.get(key);
     if (saved) return saved;
@@ -119,7 +126,7 @@ export function surfaces(art: HTMLCanvasElement) {
       pixels.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(pixels, 0, 0);
-    const result = { image, printed };
+    const result = { image, printed, pattern, angle };
     cache.set(key, result);
     return result;
   };

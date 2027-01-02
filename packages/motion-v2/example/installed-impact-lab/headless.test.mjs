@@ -1144,6 +1144,35 @@ test("a near-threshold strike must pay the whole wall before releasing the two s
   }
 });
 
+test("a thin tapered shard keeps its area when it enters motion", () => {
+  // An 80 μm strip with two shallow corners is lost by the native
+  // convex polygon builder. The strip can still carry mass and move.
+  const region = drawing([
+    mark(0, 0),
+    mark(0.18, 0),
+    mark(0.18, 1),
+    mark(0.172, 1.00008),
+    mark(0.005, 1.00008),
+    mark(0, 1),
+  ]);
+  const lab = impactLab(fork, { region });
+  try {
+    lab.release();
+    const division = dividePlate(region, mark(0, 1), mark(0.18, 1));
+    lab.detach({ division, motion: [] });
+    assert.ok(lab.advance(2).accepted);
+    const pieces = lab.snapshot().bodies;
+    assert.equal(pieces.length, 2);
+    near(
+      Math.min(...pieces.map((p) => area(p.region))),
+      ((0.18 + 0.167) * 0.00008) / 2,
+      1e-12,
+    );
+  } finally {
+    lab.dispose();
+  }
+});
+
 test("material, loading and time determine crack growth before actual island release", () => {
   const mesh = specimen(),
     at = { x: 2, y: 1 };

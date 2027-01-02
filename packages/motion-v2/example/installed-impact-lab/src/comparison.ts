@@ -121,7 +121,7 @@ export function comparison(
     const lab = mountedSample(fork, mesh, sample);
     try {
       lab.detach(cut.separation);
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 5; i++) {
         const result = lab.advance(3);
         if (!result.accepted) throw result;
         frames.push({ ...lab.snapshot(), grains: [] });
@@ -131,7 +131,7 @@ export function comparison(
     }
   }
   function draw() {
-    const frame = Math.max(0, Math.floor((seconds - duration) / 0.012));
+    const frame = Math.max(0, Math.floor((seconds / duration - 1) / 0.09));
     for (const { sample, canvas, frames, hit } of tiles) {
       const scene = frames[Math.min(frames.length - 1, frame)]!;
       paint(canvas, camera(canvas, false, true), finish(sample), scene, {
@@ -148,7 +148,7 @@ export function comparison(
       if (next === 0) draw();
       prepare(tiles[next++]!, shot);
       if (next === tiles.length) draw();
-    } else if (shot && seconds < duration + 0.08 && dt > 0) {
+    } else if (shot && seconds < duration * 1.5 && dt > 0) {
       seconds += dt;
       draw();
     } else if (redraw) draw();

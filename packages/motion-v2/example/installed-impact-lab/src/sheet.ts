@@ -34,7 +34,7 @@ export function specimen() {
 
 export const samples = {
   stone: "Stone",
-  glass: "Glass",
+  glass: "Annealed glass",
   aluminum: "Aluminum",
   titanium: "Titanium",
   wood: "Wood",

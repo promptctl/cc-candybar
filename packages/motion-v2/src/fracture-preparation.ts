@@ -38,7 +38,7 @@ export type BondPattern =
 // reduces both peak traction and the work needed to open the wall.
 export const fracturePatterns = Object.freeze({
   aggregate: { kind: "granular", spacing: 0.58, primary: 0.61, chips: 0.22 },
-  pane: { kind: "radial", rays: 13, spacing: 0.48, spoke: 0.255, ring: 0.67 },
+  pane: { kind: "radial", rays: 32, spacing: 0.48, spoke: 0.082, ring: 0.6 },
   grain: {
     kind: "fibers",
     plies: [0],
@@ -123,20 +123,31 @@ function alignFractureMesh<S extends symbol>(
   if (pattern.kind === "radial") {
     const { rays } = pattern;
     if (rays > mesh.parts.length) return mesh;
-    const step = pitch * 1.15;
+    // Fewer sites at the point of contact let paths fork as the front
+    // grows. Keep each angular offset coherent across successive rings so
+    // the faces can form long, narrow shards. Small variations in radius
+    // prevent adjacent sites from sharing a perfect circle.
+    const step = pitch * 1.4;
     for (let j = 0; j * step < extent; j++) {
-      // As the arc grows, subdivide each sector. Otherwise cells at
-      // the far edge are too wide to resolve an off-centre impact.
-      const count = rays * (1 + Math.floor((2 * Math.PI * j) / (4 * rays)));
+      const count =
+        j === 0
+          ? Math.round(rays * 0.77)
+          : rays * (1 + Math.floor((j * 3) / rays));
       for (let i = 0; i < count; i++) {
-        const a =
-          angle +
-          ((i + 0.5 + 0.28 * jitter(i, 0) + 0.12 * jitter(i, j)) *
+        const turn =
+          ((i + 0.5 + 0.67 * jitter(i + 3, 0) + 0.044 * jitter(i, j)) *
             2 *
             Math.PI) /
-            count;
-        const r = (j + 0.83 + 0.2 * jitter(i, j)) * step;
-        place(Math.cos(a) * r, Math.sin(a) * r);
+          count;
+        const level =
+          j === 0
+            ? 0.58 + 0.032 * jitter(i, 1)
+            : j +
+              0.41 +
+              0.06 * jitter(i, j + 1) +
+              0.05 * Math.sin(4 * turn + j);
+        const r = level * step;
+        place(Math.cos(angle + turn) * r, Math.sin(angle + turn) * r);
       }
     }
   } else {
@@ -207,40 +218,33 @@ function boundaries(pattern: BondPattern, hit: Location, angle: number) {
     case "radial": {
       if (!Number.isSafeInteger(pattern.rays) || pattern.rays < 2)
         throw RangeError("expected at least two radial divisions");
-      const sector = (p: Location) => {
-        const x = p.x - hit.x,
-          y = p.y - hit.y;
-        const r = Math.hypot(x, y);
-        const theta = Math.atan2(y, x) - angle;
-        const phase =
-          theta +
-          0.065 * Math.sin(3 * theta + 2 * r) +
-          0.033 * Math.sin(6 * theta - r);
-        return {
-          wedge:
-            Math.floor((phase * pattern.rays) / (2 * Math.PI)) % pattern.rays,
-          ring: Math.max(
-            0,
-            Math.floor(r / spacing + 0.16 * Math.sin(5 * theta)),
-          ),
-        };
-      };
-      return (a: Location, b: Location) => {
-        const left = sector(a),
-          right = sector(b);
-        if ((left.wedge - right.wedge) % pattern.rays !== 0)
-          return pattern.spoke;
-        if (
-          left.ring !== right.ring &&
-          Math.cos(
-            4 *
-              (Math.atan2(a.y + b.y - 2 * hit.y, a.x + b.x - 2 * hit.x) -
-                angle) +
-              Math.min(left.ring, right.ring),
-          ) > -0.56
-        )
-          return pattern.ring;
-        return 1;
+      // Measure the actual face against the radius. A tiny offset between
+      // two centres should not turn a transverse bridge into a weak spoke.
+      return (
+        a: Location,
+        b: Location,
+        { start, end }: { start: Location; end: Location },
+      ) => {
+        const x = (start.x + end.x) / 2 - hit.x,
+          y = (start.y + end.y) / 2 - hit.y;
+        const dx = end.x - start.x,
+          dy = end.y - start.y;
+        const r = Math.hypot(x, y),
+          theta = Math.atan2(y, x) - angle;
+        if (Math.abs(x * dx + y * dy) > 0.68 * r * Math.hypot(dx, dy)) {
+          const sector = Math.floor(0.375 * pattern.rays * theta);
+          return pattern.spoke * (0.75 + 0.5 * noise(sector, 0));
+        }
+        const band = (p: Location) =>
+          Math.floor(
+            Math.hypot(p.x - hit.x, p.y - hit.y) / spacing +
+              0.23 * Math.sin(5 * theta),
+          );
+        return r >= spacing / 2 &&
+          band(a) !== band(b) &&
+          Math.cos(4 * theta + Math.floor(r / spacing)) > -0.6
+          ? pattern.ring
+          : 1;
       };
     }
     case "fibers": {

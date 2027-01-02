@@ -52,7 +52,7 @@ function sample(
 // for visible deformation at interactive speeds, not engineering data.
 export const physicalMaterials = Object.freeze({
   stone: sample(2700, 22000000, 8700000, 305000, 1580),
-  glass: sample(2500, 25000000, 10000000, 245000, 1100),
+  glass: sample(2500, 36000000, 14400000, 290000, 730),
   aluminum: sample(2700, 24500000, 9200000, 310000, 6850, 0.015),
   titanium: sample(4430, 39500000, 14500000, 540000, 11800, 0.016),
   wood: sample(680, 14000000, 4100000, 252000, 1810),
