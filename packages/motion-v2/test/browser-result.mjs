@@ -43,7 +43,7 @@ export async function browserResult(chrome, page, profile) {
     const tabs = await (await fetch("http://" + new URL(endpoint).host + "/json/list")).json();
     const tab = tabs.find((entry) => entry.type === "page");
     if (!tab) throw Error("Chrome has no page target");
-    socket = new WebSocket(tab.webSocketDebuggerUrl);
+    socket = new globalThis.WebSocket(tab.webSocketDebuggerUrl);
     await bounded(new Promise((resolve, reject) => {
       socket.addEventListener("open", resolve, { once: true });
       socket.addEventListener("error", reject, { once: true });

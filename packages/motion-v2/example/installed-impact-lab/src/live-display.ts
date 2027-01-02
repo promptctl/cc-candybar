@@ -96,6 +96,7 @@ async function start() {
   let pieceCount = 0,
     grainCount = 0,
     lastMeasure = "No contact recorded yet.",
+    lastExchange = "",
     strongestContact = 0,
     seamAccepted = false;
 
@@ -148,6 +149,15 @@ async function start() {
       }
     }
     if (spray) seamAccepted = true;
+    for (const transfer of report.transfers) {
+      if (
+        transfer.source !== "disc impact" &&
+        transfer.source !== "grain interaction"
+      )
+        continue;
+      const impulse = transfer.amount as { x: number; y: number };
+      lastExchange = `${transfer.source === "disc impact" ? "Grain collision" : "Neighbor force"} · impulse (${impulse.x.toFixed(2)}, ${impulse.y.toFixed(2)}) N·s`;
+    }
     if (
       strikeWatch &&
       !scene.bodies.some((p) => p.id === strikeWatch!.target)
@@ -299,7 +309,8 @@ async function start() {
       grain,
     );
     const sample = scene.grains.find((g) => g.id === grain),
-      wind = sample && scene.wind(sample.id);
+      wind = sample && scene.wind(sample.id),
+      body = scene.bodies.find((p) => p.id === selected?.id);
     text(
       "clock",
       `Tick ${scene.tick}${scene.backlog ? ` · ${scene.backlog} owed` : ""}`,
@@ -308,6 +319,19 @@ async function start() {
       "measure",
       `${scene.bodies.length} piece${scene.bodies.length === 1 ? "" : "s"} · ${scene.emission.live} live · ${scene.emission.served} served · ${scene.emission.unserved} missed. ${lastMeasure}${seamAccepted ? " · Seam spray accepted" : ""}`,
     );
+    text(
+      "motion",
+      [
+        body &&
+          `${pieceNames.get(body.id)} v (${body.pose.vx.toFixed(2)}, ${body.pose.vy.toFixed(2)}) m/s · spin ${body.pose.spin.toFixed(2)} rad/s`,
+        sample &&
+          `${grainNames.get(sample.id)} v (${sample.vx.toFixed(2)}, ${sample.vy.toFixed(2)}) m/s`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+    text("exchange", lastExchange);
+    element("exchange").hidden = !lastExchange;
     text(
       "wind",
       !sample
@@ -345,6 +369,7 @@ async function start() {
     pieceCount = grainCount = 0;
     selected = { id: lab.root, at: strikeMark(lab.snapshot().bodies[0]!) };
     lastMeasure = "No contact recorded yet.";
+    lastExchange = "";
     strongestContact = 0;
     seamAccepted = false;
     last = performance.now();
@@ -663,9 +688,11 @@ async function start() {
         if (Math.hypot(at.x - g.points[0]!.x, at.y - g.points[0]!.y) > 0.12)
           g.points.push(at);
         draw(g.points);
-      } else if (tool === "punch" && g.piece)
-        punch(localAt(g.piece, g.points[0]!), localAt(g.piece, at), g.piece);
-      else place(at);
+      } else if (tool === "punch" && g.piece) {
+        const live = lab.snapshot().bodies.find((p) => p.id === g.piece!.id);
+        if (!live) throw Error("That pane separated. Select a live pane.");
+        punch(localAt(g.piece, g.points[0]!), localAt(live, at), live);
+      } else place(at);
     });
   };
   const cancel = (e: PointerEvent) => {
