@@ -4,15 +4,29 @@
     {
       "version": "pr-1477",
       "ref": "refs/pull/1477/merge",
-      "sha": "1873cc9797826468cc7c2c51059118f03be4ae6d",
-      "timestamp": "2027-01-02T00:55:49.332Z",
+      "sha": "07a9aff281cd270393ffde43eecbaace6ff349ab",
+      "timestamp": "2027-01-02T01:00:25.686Z",
       "commits": [
         {
-          "sha": "1873cc9797826468cc7c2c51059118f03be4ae6d",
+          "sha": "07a9aff281cd270393ffde43eecbaace6ff349ab",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T00:52:00Z",
-          "message": "Merge 260040fb94ffeeff49c94ad33a18468692833217 into ae5459c65881c4b8a464fcac5ecc41f243fb86c0\n"
+          "timestamp": "2027-01-02T00:55:59Z",
+          "message": "Merge 76e4c604b059df8a19a0697f89bb9ef49ec8aedc into ae5459c65881c4b8a464fcac5ecc41f243fb86c0\n"
+        },
+        {
+          "sha": "76e4c604b059df8a19a0697f89bb9ef49ec8aedc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T17:55:44-07:00",
+          "message": "fix(motion): bound burst searches to the current path\n"
+        },
+        {
+          "sha": "2e17a7faa01507ec6673dd7b84b91f59e0604b9a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2027-01-01T17:53:20-07:00",
+          "message": "fix(motion): avoid run queries at the search boundary\n"
         },
         {
           "sha": "260040fb94ffeeff49c94ad33a18468692833217",
@@ -692,20 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-01T04:46:41-07:00",
           "message": "Preserve stream admission, lifetime and terminal revisions\n"
-        },
-        {
-          "sha": "666c6f202219bd7e3864928b971f7ecdea5648d1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T04:36:40-07:00",
-          "message": "Preserve burst facade types and verify end wake restoration\n"
-        },
-        {
-          "sha": "08282cc28d2c5f7e737f22f33196daab1d1e58b7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-01T04:33:13-07:00",
-          "message": "Reject initial deadlines that passed during preparation\n"
         }
       ]
     },
