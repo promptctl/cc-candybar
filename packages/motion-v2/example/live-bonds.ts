@@ -1,4 +1,5 @@
 import {
+  inheritSurface,
   accepted,
   bonded,
   captureSurfacePoint,
@@ -12,7 +13,6 @@ import {
 } from "@promptctl/candymotion";
 import { at, front, mark, plate, type sheet } from "./plate.js";
 import { support } from "./anchor.js";
-import { lettering } from "./ink.js";
 import { result } from "./result.js";
 import { step } from "./drive.js";
 import { inventory } from "./stock.js";
@@ -100,7 +100,7 @@ for (const reverse of [false, true])
       w.bind(connectedRegions, ["sheet"], { sheet: ref }, (g) => g),
     );
     const ink = (colour: string) =>
-      lettering<typeof sheet, typeof drawing, string>(
+      inheritSurface<typeof sheet, typeof drawing, string>(
         map,
         (p) => colour + " " + p.local.x + "," + p.local.y,
         "edge",
