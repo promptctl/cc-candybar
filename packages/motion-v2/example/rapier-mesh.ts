@@ -1,6 +1,7 @@
+import { Region } from "@promptctl/candymotion";
 import { collision, lamina, loadRapier } from "@promptctl/candymotion/rapier";
 import { stock, stencil } from "./mesh.js";
-import { at } from "./plate.js";
+import { at, sheet } from "./plate.js";
 
 const R = await loadRapier();
 const zero = at(0, 0);
@@ -68,4 +69,38 @@ for (const options of [{ maxEdge: 1 }, {}]) {
       !shape.intersectsShape(zero, 0, ball, at(5 + i + 1 / 32, 1 + 1 / 32), 0)
     )
       throw Error("dropped native fleck");
+}
+
+// The four original corners of the opening survive at this body origin.
+// Refinement inserts two midpoints which both round to y = 2²³ + 2.
+const slotted = new Region(sheet, [
+  [at(-0.5, -1), at(4.5, -1), at(4.5, 5), at(-0.5, 5)],
+  [at(0, 1), at(4, 2), at(4, 3), at(0, 2)],
+]);
+for (const make of [collision, lamina]) {
+  const origin = at(0, -(2 ** 23));
+  const material = { origin, metresPerUnit: 1, kilogramsPerSquareMetre: 1 };
+  for (const options of [
+    material,
+    { ...material, origin: zero, maxEdge: 4.05 },
+  ]) {
+    const profile = make(R, slotted, options);
+    if (
+      profile.shape.intersectsShape(
+        zero,
+        0,
+        new R.Ball(0.1),
+        profile.metres(at(2, 2)),
+        0,
+      )
+    )
+      throw Error("lost slot");
+  }
+  const pinched = { ...material, maxEdge: 4.05 };
+  try {
+    make(R, slotted, pinched);
+    throw Error("accepted a collapsed slot");
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+  }
 }

@@ -5,7 +5,13 @@ import {
   type Ratio,
 } from "./binary.js";
 import type { Point } from "./description.js";
-import { coordinates, displacement, onWall, pointAlong } from "./planar.js";
+import {
+  compare,
+  coordinates,
+  displacement,
+  onWall,
+  pointAlong,
+} from "./planar.js";
 import { rimEdges, type Region, type RimEdge } from "./region.js";
 import { partition } from "./triangles.js";
 
@@ -67,7 +73,7 @@ function* refine<S extends symbol>(
 
 function* surfaces<S extends symbol>(
   triangles: Iterable<Triangle<S>["corners"]>,
-  edges: ReadonlyArray<RimEdge<S>> = [],
+  edges: ReadonlyArray<RimEdge<S>>,
 ) {
   function wall(a: Point<S>, b: Point<S>) {
     return edges.find(
@@ -80,14 +86,35 @@ function* surfaces<S extends symbol>(
   }
 }
 
-export function* proxyTriangles<S extends symbol>(
+export function triangulate<S extends symbol>(
+  region: Region<S>,
   triangles: Iterable<Triangle<S>["corners"]>,
-  maxEdge: number | undefined,
+  maxEdge?: number,
 ) {
-  if (maxEdge === undefined) yield* triangles;
-  else
-    for (const { corners } of refine(surfaces(triangles), maxEdge))
-      yield corners;
+  const faces = surfaces(triangles, Array.from(rimEdges(region)));
+  return Array.from(maxEdge === undefined ? faces : refine(faces, maxEdge));
+}
+
+// Each directed segment contributes its first vertex exactly once. Order
+// along the original wall before projecting into a lower precision frame.
+export function meshContours<S extends symbol>(
+  region: Region<S>,
+  faces: ReadonlyArray<Triangle<S>>,
+) {
+  const starts = new Map<Point<S>, Array<Point<S>>>();
+  for (const { corners, walls } of faces)
+    walls.forEach((wall, i) => {
+      if (!wall) return;
+      const points = starts.get(wall.start);
+      if (points) points.push(corners[i]!);
+      else starts.set(wall.start, [corners[i]!]);
+    });
+  return region.contours.map((loop) =>
+    loop.flatMap((start, i) => {
+      const direction = compare(loop[(i + 1) % loop.length]!, start);
+      return starts.get(start)!.sort((a, b) => direction * compare(a, b));
+    }),
+  );
 }
 
 /** Counterclockwise material faces. maxEdge is in source units. */
@@ -95,9 +122,5 @@ export function tessellate<S extends symbol>(
   region: Region<S>,
   maxEdge?: number,
 ): ReadonlyArray<Triangle<S>> {
-  const faces = surfaces(
-    partition(region).triangles,
-    Array.from(rimEdges(region)),
-  );
-  return Array.from(maxEdge === undefined ? faces : refine(faces, maxEdge));
+  return triangulate(region, partition(region).triangles, maxEdge);
 }

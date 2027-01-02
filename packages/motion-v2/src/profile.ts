@@ -16,7 +16,7 @@ import {
   pointAlong,
   turn,
 } from "./planar.js";
-import { proxyTriangles } from "./mesh.js";
+import { meshContours, triangulate } from "./mesh.js";
 import { partition } from "./triangles.js";
 
 // [LAW:one-source-of-truth] Project within the measured native subshape,
@@ -281,15 +281,17 @@ function profile<S extends symbol>(
       ? cuboids(rapier, rectangles, placement.metres)
       : undefined;
   if (!boxes && cut) return { placement, ...cut(placement) };
-  // [LAW:parse-dont-validate] Check the actual physical coordinates. Two
-  // walls can be distinct on the sheet yet coincide in the native solver.
+  // [LAW:parse-dont-validate] A new pair of rim vertices can close
+  // an opening in native precision even when every triangle keeps its turn.
+  const faces = boxes ? [] : triangulate(region, triangles, maxEdge);
+  const boundary = boxes ? region.contours : meshContours(region, faces);
   new Region(
     local,
-    region.contours.map((loop) => loop.map(native)),
+    boundary.map((loop) => loop.map(native)),
   );
   const parts =
     boxes ??
-    Array.from(proxyTriangles(triangles, maxEdge), ([a, b, c]) => {
+    faces.map(({ corners: [a, b, c] }) => {
       const p = native(a),
         q = native(b),
         r = native(c);
