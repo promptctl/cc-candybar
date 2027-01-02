@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c55642fc7e028288f6d8da3d5ab2a040ace34139",
+      "timestamp": "2027-01-02T12:19:29.868Z",
+      "commits": [
+        {
+          "sha": "c55642fc7e028288f6d8da3d5ab2a040ace34139",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T12:12:11Z",
+          "message": "chore(release): set `package.json` to 1.466.0\n\n## [1.466.0](https://github.com/promptctl/cc-candybar/compare/v1.465.0...v1.466.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** partition stock at measured sites ([#1481](https://github.com/promptctl/cc-candybar/issues/1481)) ([341077d](https://github.com/promptctl/cc-candybar/commit/341077dfebefacc7e0212afd25b2c3f24285b210))\n* **motion-v2:** refine drawing and collision meshes independently ([#1482](https://github.com/promptctl/cc-candybar/issues/1482)) ([b9557a3](https://github.com/promptctl/cc-candybar/commit/b9557a35900713bfa9d28bf70a44834783e47ef3))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1484",
       "ref": "refs/pull/1484/merge",
       "sha": "bad8e941e742b07fca0e41a27c43f8c07a890d7a",
@@ -203,21 +218,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2027-01-02T03:58:31-07:00",
           "message": "feat(motion-v2): partition stock by exact measured sites\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b9557a35900713bfa9d28bf70a44834783e47ef3",
-      "timestamp": "2027-01-02T12:07:47.517Z",
-      "commits": [
-        {
-          "sha": "b9557a35900713bfa9d28bf70a44834783e47ef3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T05:03:24-07:00",
-          "message": "feat(motion-v2): refine drawing and collision meshes independently (#1482)\n\n* feat(motion-v2): refine material and collision meshes independently\n\n* refactor(motion-v2): keep native triangle consumers independent of wall data\n\n* test(motion-v2): measure openings and probe every detached piece\n\n* fix(motion-v2): validate the actual subdivided native boundary\n\n* fix(motion-v2): match subdivided walls by exact material coordinates"
         }
       ]
     },
