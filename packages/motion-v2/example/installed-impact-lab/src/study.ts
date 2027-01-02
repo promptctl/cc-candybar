@@ -36,7 +36,7 @@ import {
   type BodyId,
   type ImpactResponse,
 } from "@promptctl/candymotion/rapier";
-import { mark, pane, stock, type XY } from "./geometry.js";
+import { asMark, mark, pane, stock, type XY } from "./geometry.js";
 
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
 type Piece = { readonly key: symbol; readonly region: Region<typeof stock> };
@@ -314,13 +314,13 @@ export function impactLab(
     kind: "pin" | "fasten",
     key: symbol,
   ) {
-    const where = locate(material, mark(at.x, at.y));
+    const where = locate(material, asMark(at));
     if (where !== "material" && where !== "boundary")
       throw Error("Choose material or its boundary.");
     const pose = frame().get(id);
     if (!pose) throw Error("This piece has left the workbench.");
-    const local = plateFrame(material, 1).on(id, mark(at.x, at.y));
-    const position = plateFrame(material, 1).world(mark(at.x, at.y), pose);
+    const local = plateFrame(material, 1).on(id, asMark(at));
+    const position = plateFrame(material, 1).world(asMark(at), pose);
     const a = { frame: { local: bracket }, x: position.x, y: position.y };
     take(
       world.set(
@@ -448,10 +448,10 @@ export function impactLab(
     const piece = pieces.get(id);
     const pose = frame().get(id);
     if (!piece || !pose) throw Error("Select a live piece first.");
-    const where = locate(piece.region, mark(at.x, at.y));
+    const where = locate(piece.region, asMark(at));
     if (where !== "material" && where !== "boundary")
       throw Error("Strike a point on the material.");
-    const target = plateFrame(piece.region, 1).world(mark(at.x, at.y), pose);
+    const target = plateFrame(piece.region, 1).world(asMark(at), pose);
     arm(id, false, withSpray);
     const previous = frame().member(striker);
     if (previous)
@@ -480,7 +480,7 @@ export function impactLab(
   function push(piece: PieceMark, impulse: XY) {
     const at = plateFrame(pieces.get(piece.id)!.region, 1).on(
       piece.id,
-      mark(piece.at.x, piece.at.y),
+      asMark(piece.at),
     );
     take(
       world.edit((d) =>
@@ -526,7 +526,7 @@ export function impactLab(
   function catchPiece(id: BodyId, at: XY, kind: "pin" | "fasten") {
     const piece = pieces.get(id);
     if (!piece || !frame().get(id)) throw Error("Select a live piece first.");
-    const where = locate(piece.region, mark(at.x, at.y));
+    const where = locate(piece.region, asMark(at));
     if (where !== "material" && where !== "boundary")
       throw Error("Choose material or its boundary.");
     const previous = frame().connection(catchKey);
@@ -552,7 +552,7 @@ export function impactLab(
       const piece = pieces.get(id),
         pose = accepted.get(id);
       if (!piece || !pose) throw Error("Choose a live piece first.");
-      const point = mark(at.x, at.y),
+      const point = asMark(at),
         where = locate(piece.region, point);
       if (where !== "material" && where !== "boundary")
         throw Error("Choose material or its boundary.");

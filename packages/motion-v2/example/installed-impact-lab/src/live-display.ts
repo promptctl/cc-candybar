@@ -4,7 +4,8 @@ import { landscape } from "./landscape.js";
 import { camera, paint, pick, onWorld, type Ink } from "./paint.js";
 import {
   duration,
-  materials,
+  samples,
+  type Sample,
   mountedSample,
   specimen,
   strike,
@@ -24,7 +25,6 @@ const play = element("play"),
 const print = landscape();
 const toolNames = ["strike", "pin", "join", "spray", "wind"] as const;
 type Tool = (typeof toolNames)[number];
-type Material = keyof typeof materials;
 type Gesture = { id: number; from: XY; to: XY; piece?: PieceMark };
 const distance = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 const origin = { x: 0, y: 0 };
@@ -33,10 +33,10 @@ async function start() {
   const fork = await loadRapier();
   const mesh = specimen();
   let view = camera(canvas);
-  let lab = mountedSample(fork, mesh, view.portrait);
+  let material: Sample = "glass";
+  let lab = mountedSample(fork, mesh, material, view.portrait);
   let scene = lab.snapshot();
-  let tool: Tool = "strike",
-    material: Material = "brittle";
+  let tool: Tool = "strike";
   let paused = false,
     speed = 1;
   let hit: Ink["hit"],
@@ -54,7 +54,7 @@ async function start() {
   function reset() {
     lab.dispose();
     view = camera(canvas);
-    lab = mountedSample(fork, mesh, view.portrait);
+    lab = mountedSample(fork, mesh, material, view.portrait);
     cursor = undefined;
     hit = undefined;
     fan = undefined;
@@ -118,16 +118,18 @@ async function start() {
     play.setAttribute("aria-label", (play.title = value ? "Play" : "Pause"));
     dirty = true;
   }
+  function replaceSample() {
+    // Replay resets the specimen, preserving the visitor's wind and nozzle.
+    const nozzle = source,
+      air = fan;
+    reset();
+    if (air) aimFan(air);
+    if (nozzle) stream(nozzle);
+    show();
+  }
   function strikeAt(at: XY, work: number) {
-    if (hit) {
-      // Replay resets the specimen, preserving the visitor's wind and nozzle.
-      const nozzle = source,
-        air = fan;
-      reset();
-      if (air) aimFan(air);
-      if (nozzle) stream(nozzle);
-      show();
-    } else {
+    if (hit) replaceSample();
+    else {
       if (scene.catch) {
         lab.release();
         held = [];
@@ -361,16 +363,18 @@ async function start() {
   function replay() {
     if (hit) strikeAt(hit.mark, energy.valueAsNumber);
   }
-  for (const b of Array.from(settings.querySelectorAll("button"))) {
+  const choices = element("materials");
+  for (const next of Object.keys(samples) as Sample[]) {
+    const b = document.createElement("button");
+    b.dataset.material = next;
+    b.setAttribute("aria-pressed", String(next === material));
+    b.append(document.createElement("i"), samples[next].title);
+    choices.append(b);
     b.onclick = () => {
-      const next = (Object.keys(materials) as Material[]).find(
-        (name) => name === b.dataset.material,
-      );
-      if (!next) return;
       material = next;
-      for (const item of Array.from(settings.querySelectorAll("button")))
+      for (const item of Array.from(choices.querySelectorAll("button")))
         item.setAttribute("aria-pressed", String(item === b));
-      run(replay);
+      run(hit ? replay : replaceSample);
     };
   }
   element("reset").onclick = reset;

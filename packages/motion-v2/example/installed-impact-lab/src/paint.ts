@@ -4,7 +4,7 @@ import {
   plateFrame,
   type Region,
 } from "@promptctl/candymotion";
-import { mark, type XY, type stock } from "./geometry.js";
+import { asMark, type XY, type stock } from "./geometry.js";
 import { bounds, duration, type strike } from "./sheet.js";
 import type { impactLab, PieceMark } from "./study.js";
 
@@ -77,7 +77,7 @@ export function pick(scene: Scene, at: XY): PieceMark | undefined {
 }
 
 export function onWorld(piece: Piece, at: XY): XY {
-  return local(piece.region).frame.world(mark(at.x, at.y), piece.pose);
+  return local(piece.region).frame.world(asMark(at), piece.pose);
 }
 
 export interface Ink {

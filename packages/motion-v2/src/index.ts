@@ -355,3 +355,5 @@ export {
 } from "./draw.js";
 export type { MaterialSite } from "./site-cells.js";
 export * from "./propagation.js";
+export * from "./physical-material.js";
+export * from "./fracture-preparation.js";

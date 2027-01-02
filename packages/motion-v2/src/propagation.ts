@@ -9,11 +9,13 @@ import { Division, type DivisionSeam } from "./division.js";
 import { capturePoint } from "./geometry.js";
 import { plateMass } from "./region.js";
 
-/** Bilinear opening law for a material interface. */
+/** Cohesive law with an optional plastic plateau before softening. */
 export interface CohesiveLaw {
   readonly modulus: Quantity<"Pa">;
   readonly shearModulus: Quantity<"Pa">;
   readonly strength: Quantity<"Pa">;
+  /** Permanent opening before softening. Its work is included in fractureEnergy. */
+  readonly plasticOpening?: Quantity<"m">;
   readonly fractureEnergy: Quantity<"J/m²">;
 }
 
@@ -83,6 +85,7 @@ function initialState<S extends symbol>(
       angle: 0,
       torque: 0,
       bending: 0,
+      radius: 0,
       vx,
       vy,
       dx: 0,
@@ -169,13 +172,17 @@ function link<S extends symbol>(
     y = b.y - a.y,
     length = Math.hypot(x, y);
   const k = (e * area) / length;
+  const plateau = law.plasticOpening;
+  const plastic = plateau === undefined ? 0 : positive("m", plateau);
   const onset = (length * strength) / e,
-    limit = (2 * gc) / strength;
+    limit = (2 * (gc - strength * plastic)) / strength;
   if (!(k > 0 && onset > 0 && limit > onset && Number.isFinite(k + limit)))
     throw RangeError(
       "resolve the cohesive opening with smaller cells or higher fracture energy",
     );
   const stiffness = k * Math.max(1, shear);
+  a.radius = Math.max(a.radius, Math.hypot(ax, ay));
+  b.radius = Math.max(b.radius, Math.hypot(bx, by));
   a.stiffness += stiffness;
   b.stiffness += stiffness;
   a.bending += stiffness * (ax * ax + ay * ay);
@@ -194,7 +201,11 @@ function link<S extends symbol>(
     k,
     onset,
     limit,
-    work: gc * area,
+    plastic,
+    force: strength * area,
+    slip: 0,
+    yielded: 0,
+    work: (gc - strength * plastic) * area,
     peak: 0,
   };
 }
@@ -257,15 +268,44 @@ export function propagateFracture<S extends symbol>(
       0,
     ),
   );
-  const steps = Math.ceil(seconds * frequency * 10);
-  if (!Number.isSafeInteger(steps) || steps < 1)
-    throw RangeError("unrepresentable pulse interval");
-  const dt = seconds / steps;
+  const elasticStep = 0.1 / frequency;
+  // Bound the change of the effective gap, too. A fast pulse can cross
+  // the entire traction curve in a single elastically stable step.
+  const gapStep =
+    links.reduce(
+      (smallest, l) =>
+        Math.min(
+          smallest,
+          (l.limit + l.plastic) / Math.sqrt(Math.max(1, l.shear)),
+        ),
+      Infinity,
+    ) / 48;
+  function fastest() {
+    let speed = 0;
+    for (const p of nodes)
+      speed = Math.max(
+        speed,
+        Math.sqrt(p.vx * p.vx + p.vy * p.vy) + Math.abs(p.spin) * p.radius,
+      );
+    return speed;
+  }
   const cracks: Array<{
     readonly wall: DivisionSeam<S>;
     readonly seconds: number;
   }> = [];
-  for (let i = 1; i <= steps; i++) {
+  let time = 0;
+  while (time < seconds) {
+    // Endpoints move at most twice the fastest cell surface speed.
+    const dt = Math.min(elasticStep, gapStep / fastest(), seconds - time);
+    if (
+      !(
+        dt > 0 &&
+        time + dt > time &&
+        Number.isSafeInteger(Math.ceil(seconds / dt))
+      )
+    )
+      throw RangeError("unrepresentable pulse interval");
+    time += dt;
     for (const p of nodes) {
       p.dx += dt * p.vx;
       p.dy += dt * p.vy;
@@ -282,18 +322,27 @@ export function propagateFracture<S extends symbol>(
         slide = dy * nx - dx * ny;
       const tension = Math.max(0, normal);
       const opening = Math.sqrt(tension * tension + shear * slide * slide);
-      if (opening > l.peak && l.peak < limit) {
-        l.peak = Math.min(limit, opening);
-        if (l.peak === limit) {
-          cracks.push(Object.freeze({ wall: l.wall, seconds: i * dt }));
+      if (opening > l.peak + l.slip && l.peak < limit) {
+        if (l.plastic && opening > onset) {
+          if (!l.yielded) l.yielded = time;
+          l.slip = Math.min(l.plastic, opening - onset);
         }
+        l.peak = Math.min(limit, opening - l.slip);
+        if (l.peak === limit)
+          cracks.push(Object.freeze({ wall: l.wall, seconds: time }));
       }
-      // Unload to the origin along the damaged secant. A closed wall
-      // transmits compression even when its tensile strength is spent.
-      const remaining =
+      // The plastic opening is the new unloaded gap. Softening then
+      // reduces the elastic secant. Closure still transmits compression.
+      const elastic =
         l.peak <= onset
           ? 1
           : (onset * (limit - l.peak)) / (l.peak * (limit - onset));
+      const remaining =
+        l.slip === 0
+          ? elastic
+          : opening <= l.slip
+            ? 0
+            : elastic * (1 - l.slip / opening);
       const f = l.k * (Math.min(0, normal) + tension * remaining),
         t = l.k * shear * slide * remaining;
       const fx = nx * f - ny * t,
@@ -313,7 +362,9 @@ export function propagateFracture<S extends symbol>(
   }
   const dissipatedJoules = links.reduce(
     (sum, l) =>
-      sum + (l.work * Math.max(0, l.peak - l.onset)) / (l.limit - l.onset),
+      sum +
+      l.force * l.slip +
+      (l.work * Math.max(0, l.peak - l.onset)) / (l.limit - l.onset),
     0,
   );
   const split = Division.separated(
@@ -335,6 +386,18 @@ export function propagateFracture<S extends symbol>(
     });
   return Object.freeze({
     cracks: Object.freeze(cracks),
+    yielding: Object.freeze(
+      links
+        .filter((l) => l.slip > 0)
+        .map((l) =>
+          Object.freeze({
+            wall: l.wall,
+            seconds: l.yielded,
+            permanentOpening: l.slip,
+            fraction: l.slip / l.plastic,
+          }),
+        ),
+    ),
     dissipatedJoules,
     separation,
   });

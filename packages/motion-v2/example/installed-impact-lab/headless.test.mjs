@@ -7,6 +7,9 @@ import {
   ballistic,
   partitionAtSites,
   propagateFracture,
+  fracturePatterns,
+  physicalMaterials,
+  surfaceDensity,
   centroid,
   createTimedWorld,
   discs,
@@ -995,6 +998,34 @@ test("one square metre on either side of a wall pays its fracture work once, onl
   near(left.x + right.x, 0);
   near(left.x ** 2, 0.8, 0.01);
   assert.equal(result.cracks.length, 1);
+  // At this speed an elastically stable step used to skip the entire wall.
+  const fast = propagateFracture(
+    pair,
+    {
+      ...model,
+      material: { ...model.material, strength: { unit: "Pa", value: 6250 } },
+    },
+    { ...pulse(1, 0.015), energy: { unit: "J", value: 16 } },
+  );
+  near(fast.dissipatedJoules, 0.2);
+  near(fast.separation.motion[0].x ** 2, 15.8, 0.005);
+  const ductile = {
+    ...model,
+    material: {
+      ...model.material,
+      plasticOpening: { unit: "m", value: 0.004 },
+    },
+  };
+  const dent = propagateFracture(pair, ductile, pulse(1, 0.003));
+  assert.equal(dent.separation, undefined);
+  assert.equal(dent.yielding.length, 1);
+  const slip = dent.yielding[0];
+  assert.ok(slip.fraction > 0 && slip.fraction < 1);
+  near(dent.dissipatedJoules, slip.permanentOpening * 3000 * 0.01);
+  const torn = propagateFracture(pair, ductile, pulse(1, 0.015));
+  near(torn.dissipatedJoules, 0.2);
+  near(torn.separation.motion[0].x ** 2, 0.8, 0.01);
+  assert.ok(torn.cracks[0].seconds > torn.yielding[0].seconds);
   assert.throws(
     () => propagateFracture(pair, model, pulse(0, 0.01)),
     RangeError,
@@ -1012,20 +1043,32 @@ test("one square metre on either side of a wall pays its fracture work once, onl
 test("material, loading and time determine crack growth before actual island release", () => {
   const mesh = specimen(),
     at = { x: 2, y: 1 };
-  const low = strike(mesh, at, 0.1, "brittle");
+  const low = strike(mesh, at, 0.1, "glass");
   assert.equal(low.dissipatedJoules, 0);
   assert.equal(low.cracks.length, 0);
-  const arrested = strike(mesh, at, 2, "brittle");
+  const arrested = strike(mesh, at, 1, "glass");
   assert.ok(arrested.cracks.length > 0);
   assert.equal(arrested.separation, undefined);
-  const grain = strike(mesh, at, 2, "fibrous");
+  const grain = strike(mesh, at, 2, "wood");
   const alignment = ({ wall: { start: a, end: b } }) =>
     Math.abs(a.x - b.x) / Math.hypot(a.x - b.x, a.y - b.y);
   const average = (r) =>
     r.cracks.reduce((n, c) => n + alignment(c), 0) / r.cracks.length;
-  assert.ok(average(grain) > average(arrested) + 0.1);
-  assert.equal(strike(mesh, at, 2, "tough").cracks.length, 0);
-  const hard = strike(mesh, at, 10, "brittle");
+  const perpendicular = strike(mesh, at, 2, "wood", Math.PI / 2);
+  assert.ok(average(grain) > average(perpendicular) + 0.2);
+  const light = strike(mesh, at, 2, "aluminum");
+  assert.equal(light.cracks.length, 0);
+  assert.ok(light.yielding.some((y) => y.permanentOpening > 0));
+  assert.equal(light.separation, undefined);
+  assert.ok(strike(mesh, at, 16, "aluminum").separation);
+  assert.equal(strike(mesh, at, 16, "titanium").separation, undefined);
+  assert.ok(strike(mesh, at, 24, "titanium").separation);
+  const hard = strike(mesh, at, 10, "glass");
+  const strongerRings = strike(mesh, at, 10, "glass", 0, {
+    ...fracturePatterns.pane,
+    ring: 1.8,
+  });
+  assert.ok(strongerRings.cracks.length < hard.cracks.length);
   assert.ok(hard.cracks.length > arrested.cracks.length);
   assert.ok(
     hard.dissipatedJoules > arrested.dissipatedJoules &&
@@ -1043,7 +1086,7 @@ test("material, loading and time determine crack growth before actual island rel
   }
   assert.ok(last > hard.cracks[0].seconds);
   assert.ok([...degree.values()].some((d) => d >= 3));
-  assert.deepEqual(strike(mesh, at, 10, "brittle").cracks, hard.cracks);
+  assert.deepEqual(strike(mesh, at, 10, "glass").cracks, hard.cracks);
   const { division, motion } = hard.separation;
   assert.ok(division.parts.filter((p) => area(p.region) > 1).length >= 2);
   assert.ok(division.seams.length < hard.cracks.length);
@@ -1066,7 +1109,23 @@ test("material, loading and time determine crack growth before actual island rel
     }, 0),
     0,
   );
-  const lab = mountedSample(fork, mesh);
+  for (const sample of ["stone", "wood", "carbonFiber", "titanium"]) {
+    const fixture = mountedSample(fork, mesh, sample);
+    try {
+      near(
+        fixture.snapshot().bodies[0].pose.mass.mass,
+        area(mesh.source) *
+          surfaceDensity(physicalMaterials[sample], {
+            unit: "m",
+            value: 0.0004,
+          }),
+        0.00001,
+      );
+    } finally {
+      fixture.dispose();
+    }
+  }
+  const lab = mountedSample(fork, mesh, "glass");
   try {
     lab.detach(hard.separation);
     const scene = lab.snapshot();

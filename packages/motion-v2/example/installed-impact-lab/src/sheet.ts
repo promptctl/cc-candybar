@@ -2,14 +2,16 @@ import {
   partitionAtSites,
   propagateFracture,
   radialPulse,
-  type CohesiveSheet,
+  prepareFracture,
+  physicalMaterials,
+  fracturePatterns,
+  surfaceDensity,
+  type BondPattern,
   type Division,
 } from "@promptctl/candymotion";
-import { mark, pane, type stock, type XY } from "./geometry.js";
+import { asMark, mark, pane, type stock, type XY } from "./geometry.js";
 
 import { impactLab } from "./study.js";
-
-type Sheet = CohesiveSheet<typeof stock>;
 
 // An irregular lattice in material coordinates. Keep it identical between
 // samples so a second strike can isolate a change of material or loading.
@@ -31,45 +33,32 @@ export function specimen() {
   return partitionAtSites(pane(), sites).division!;
 }
 
-function law(strength: number, work: number, shear = 400000) {
-  return {
-    modulus: { unit: "Pa", value: 1000000 },
-    shearModulus: { unit: "Pa", value: shear },
-    strength: { unit: "Pa", value: strength },
-    fractureEnergy: { unit: "J/m²", value: work },
-  } as const;
-}
-
-// Illustrative properties. Crossing the fibres requires more work than
-// opening along them. All samples have the same mass per unit area.
-export const materials = {
-  brittle: law(6500, 20),
-  fibrous: ({ start, end }) => {
-    const dx = end.x - start.x,
-      dy = end.y - start.y;
-    const across = (dy * dy) / (dx * dx + dy * dy);
-    return law(4400 + 11000 * across, 11 + 100 * across, 260000);
-  },
-  tough: law(9000, 70),
-} satisfies Record<string, Sheet["material"]>;
-
-const stockProperties = {
-  density: { unit: "kg/m³", value: 100 },
-  thickness: { unit: "m", value: 0.01 },
-} as const;
-
+const { aggregate, pane: radial, ductile, grain, crossPly } = fracturePatterns;
+export const samples = {
+  stone: { title: "Stone", pattern: aggregate },
+  glass: { title: "Glass", pattern: radial },
+  aluminum: { title: "Aluminum", pattern: ductile },
+  titanium: { title: "Titanium", pattern: ductile },
+  wood: { title: "Wood", pattern: grain },
+  carbonFiber: { title: "Carbon fiber", pattern: crossPly },
+} as const satisfies Record<
+  keyof typeof physicalMaterials,
+  { title: string; pattern: BondPattern }
+>;
+export type Sample = keyof typeof samples;
+const thickness = { unit: "m", value: 0.0004 } as const;
 export const bounds = (portrait: boolean) =>
   portrait ? { x: 1.57, y: 2.44 } : { x: 2.44, y: 1.57 };
 export const duration = 0.16;
 export function mountedSample(
   fork: Parameters<typeof impactLab>[0],
   mesh: Division<typeof stock>,
+  sample: Sample,
   portrait = false,
 ) {
-  const { density, thickness } = stockProperties;
   const lab = impactLab(fork, {
     region: mesh.source,
-    surfaceDensity: density.value * thickness.value,
+    surfaceDensity: surfaceDensity(physicalMaterials[sample], thickness),
     position: { x: 0, y: 0 },
     enclosure: bounds(portrait),
     angle: portrait ? Math.PI / 2 : 0,
@@ -88,17 +77,22 @@ export function strike(
   mesh: Division<typeof stock>,
   at: XY,
   energy: number,
-  material: keyof typeof materials,
+  sample: Sample,
+  angle = 0,
+  pattern: BondPattern = samples[sample].pattern,
 ) {
+  const material = physicalMaterials[sample];
+  const hit = asMark(at);
   return propagateFracture(
     mesh,
     {
-      ...stockProperties,
-      material: materials[material],
+      thickness,
+      density: material.density,
+      material: prepareFracture(mesh, material, pattern, hit, angle),
     },
     {
       energy: { unit: "J", value: energy },
-      profile: radialPulse(mark(at.x, at.y), { unit: "m", value: 0.6 }),
+      profile: radialPulse(hit, { unit: "m", value: 0.6 }),
       duration: { unit: "s", value: duration },
     },
   );

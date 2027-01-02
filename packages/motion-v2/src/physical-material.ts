@@ -1,0 +1,55 @@
+import { inUnit, type Quantity } from "./description.js";
+
+export interface PhysicalMaterial {
+  readonly density: Quantity<"kg/m³">;
+  readonly modulus: Quantity<"Pa">;
+  readonly shearModulus: Quantity<"Pa">;
+  readonly strength: Quantity<"Pa">;
+  readonly fractureEnergy: Quantity<"J/m²">;
+  readonly plasticOpening?: Quantity<"m">;
+}
+
+/** Mass of one square metre. Thickness belongs to the object. */
+export function surfaceDensity(
+  { density }: Pick<PhysicalMaterial, "density">,
+  thickness: Quantity<"m">,
+) {
+  const rho = inUnit("kg/m³", density),
+    h = inUnit("m", thickness);
+  if (!(rho > 0 && h > 0 && Number.isFinite(rho * h) && rho * h > 0))
+    throw RangeError("expected positive sheet mass per area");
+  return rho * h;
+}
+
+function sample(
+  density: number,
+  modulus: number,
+  shear: number,
+  strength: number,
+  work: number,
+  plastic?: number,
+): PhysicalMaterial {
+  function q<U extends string>(unit: U, value: number) {
+    return Object.freeze({ unit, value });
+  }
+  return Object.freeze({
+    density: q("kg/m³", density),
+    modulus: q("Pa", modulus),
+    shearModulus: q("Pa", shear),
+    strength: q("Pa", strength),
+    fractureEnergy: q("J/m²", work),
+    ...(plastic === undefined ? {} : { plasticOpening: q("m", plastic) }),
+  });
+}
+
+// Illustrative effective properties for a coarse simulation. Densities are
+// representative. The wall moduli and strengths are deliberately softened
+// for visible deformation at interactive speeds, not engineering data.
+export const physicalMaterials = Object.freeze({
+  stone: sample(2700, 22000000, 8700000, 192000, 930),
+  glass: sample(2500, 25000000, 10000000, 173000, 590),
+  aluminum: sample(2700, 24500000, 9200000, 130000, 1700, 0.008),
+  titanium: sample(4430, 39500000, 14500000, 240000, 2850, 0.0085),
+  wood: sample(680, 14000000, 4100000, 155000, 980),
+  carbonFiber: sample(1560, 31000000, 7200000, 222000, 1150),
+});
