@@ -44,6 +44,11 @@ export {
 } from "./point-load.js";
 
 export { onCarrier, type Separation } from "./separation.js";
+export {
+  plateStock,
+  type PlateStock,
+  type StockMember,
+} from "./plate-stock.js";
 export type { BodyId, BodyIdentity } from "./roster.js";
 export type {
   Attachment,

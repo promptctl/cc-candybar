@@ -32,6 +32,8 @@ import { ownedOutput } from "./owned-output.js";
 import { Roster, type BodyId, type Plate, type Profile } from "./roster.js";
 import { plateCollider, fixedProfile } from "./profile.js";
 import type { Separation } from "./separation.js";
+import { Division } from "./division.js";
+import { plateOf, PlateStock } from "./plate-stock.js";
 import type { CutEdge } from "./cut.js";
 import { centroid, type Region } from "./region.js";
 import { plateFrame } from "./placement.js";
@@ -114,20 +116,34 @@ interface InertialMotion {
   readonly spin?: number;
 }
 type BodyMotion = Box["motion"] | InertialMotion;
-export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
+type BodyPlacement = Pick<Box, "id" | "x" | "y"> & {
   readonly angle?: number;
   readonly sensor?: boolean;
   readonly friction?: number;
   readonly restitution?: number;
-  readonly shape:
-    | BoxShape
-    | {
-        readonly kind: "plate";
-        readonly region: Region<symbol>;
-        readonly metresPerUnit: number;
-      };
 };
-export type InertialBox = Omit<Body, "motion" | "shape"> & {
+export type Body = BodyPlacement &
+  (
+    | {
+        readonly motion: Box["motion"];
+        readonly shape:
+          | BoxShape
+          | {
+              readonly kind: "plate";
+              readonly region: Region<symbol>;
+              readonly metresPerUnit: number;
+            };
+      }
+    | {
+        readonly motion: Extract<Box["motion"], { kind: "dynamic" }>;
+        readonly shape: {
+          readonly kind: "partition";
+          readonly division: Division;
+          readonly metresPerUnit: number;
+        };
+      }
+  );
+export type InertialBox = BodyPlacement & {
   readonly shape: BoxShape;
   readonly motion: InertialMotion;
 };
@@ -224,7 +240,6 @@ export interface Frame<S extends symbol = symbol> {
 // A consequence may submit to a freshly admitted child before its roster
 // is published. Resolve both identity and the material from that frame.
 export const surfaceOf = Symbol("body surface");
-const plateOf = Symbol("carrier material");
 const receptionBody = Symbol("reception body");
 const requireUnattached = Symbol.for("@promptctl/candymotion/unattached-body");
 const received = Symbol("reception result");
@@ -613,11 +628,16 @@ function insert(
       profile,
     );
   }
-  if (shape.kind !== "plate") throw Error("unsupported shape");
-  const { region, metresPerUnit } = shape;
+  if (shape.kind !== "plate" && shape.kind !== "partition")
+    throw Error("unsupported shape");
+  const { metresPerUnit } = shape;
+  const pattern =
+    shape.kind === "partition" ? Division.require(shape.division) : undefined;
+  const region = shape.kind === "plate" ? shape.region : pattern!.source;
   if (motion.kind === "dynamic with mass")
     throw RangeError("a divided plate needs a material density");
   if (motion.kind === "fixed") {
+    if (pattern) throw RangeError("expected a dynamic partition");
     const { shape: native, rim } = fixedProfile(rapier, region, metresPerUnit);
     const desc = new rapier.ColliderDesc(native);
     return draft.add(spec, angle, configured(rapier, desc, surface), {
@@ -630,6 +650,13 @@ function insert(
     region,
     metresPerUnit,
     density: motion.density,
+    assignment:
+      pattern &&
+      Object.freeze({
+        kind: "support",
+        stock: new PlateStock(id, pattern),
+        material: Division.support(pattern),
+      }),
   });
   draft.add(spec, angle, desc, { kind: "plate", plate });
 }
@@ -641,10 +668,12 @@ function replacement(rapier: Fork, split: Separation, source: Plate) {
   const carrier = plateFrame(source.region, source.metresPerUnit);
   const children = Array.from(
     split.successors(),
-    ({ key, region, newEdges }) => {
+    ({ key, region, newEdges, assignment }) => {
+      if ((source.assignment?.kind === "support") !== !!assignment)
+        throw RangeError("expected a selection from the live support");
       const { desc, plate } = dynamicPlate(
         rapier,
-        { ...source, region },
+        { ...source, region, assignment },
         newEdges,
       );
       return {

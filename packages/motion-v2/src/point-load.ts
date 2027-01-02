@@ -229,8 +229,11 @@ export function command(
     throw Error("expected a point load on a dynamic body");
   if (split) {
     if (split.carrier !== id) throw RangeError("wrong carrier");
-    for (const part of split.successors())
-      if (members.member(part.key)) throw RangeError("occupied piece key");
+    for (const part of split.successors()) {
+      const occupant = members.member(part.key);
+      // The continuing support keeps its description and gets a new life.
+      if (occupant && occupant !== id) throw RangeError("occupied piece key");
+    }
   }
   let release: ConnectionId | undefined;
   if (selected && (!assembly || (input && accepts !== "N")))

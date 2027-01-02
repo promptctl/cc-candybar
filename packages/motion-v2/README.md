@@ -2548,6 +2548,34 @@ ID. Use `get` and `canReceive` for current poses and load targets.
 two 12 N forces for 10 ms. The stop takes about 48.24 N s from the
 original plate. Neither newly issued body can explain that exchange.
 
+### Release a few members at a time
+
+To reuse one partition on several moving objects, give each dynamic body
+the shape `{ kind: "partition", division, metresPerUnit }`. Each starts as
+one plate. In the Rapier entry point, call `plateStock(frame, id, division)`
+with its first admitted body ID. Keep the returned stock and obtain a
+member with `stock.member(part.id)` for each part you want to follow.
+
+Call `stock.release(frame, [member])` on the current assembly reading.
+Submit `separating(release.split)` through the usual load port. A pin
+on a shared seam can follow `release.destination(member)` in that split.
+After acceptance `stock.resolve(frame, member)` on the new reading gives
+the current body and its material region. Use that region as the origin
+for `plateFrame`. Retain the member for a later selection or claim.
+A stale body ID or a member of a different installation cannot release it.
+
+Waiting members share the remaining mass, even across disjoint islands.
+The last member already has independent motion and keeps any physical
+attachment. A removed member resolves to `undefined`. A group that would
+leave a pinched outline outside the Region contract refuses before a
+load can be queued. Choose the full group together so only the resulting
+outline has to be representable.
+
+`example/rapier-weights.ts` measures translation and spin by striking
+the remaining rack after two successive releases.
+`example/rapier-printed-stock.ts` uses the original ink and a seat claim
+through a failed release and a retry on two copies of the same pattern.
+
 ### Keep a pin through separation
 
 Attach a pin to the parent using `plateFrame(plate, scale).on(id, mark)`.

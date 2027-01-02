@@ -4,6 +4,7 @@ import { plateFrame } from "./placement.js";
 import type { Point } from "./description.js";
 import { sameRegion, type Region } from "./region.js";
 import type { SurfaceRim } from "./profile.js";
+import type { Assignment } from "./plate-stock.js";
 
 export interface PlateGeometry {
   readonly region: Region<symbol>;
@@ -12,6 +13,7 @@ export interface PlateGeometry {
 }
 
 export interface Plate extends PlateGeometry {
+  readonly assignment?: Assignment;
   readonly density: number;
   readonly friction?: number;
   readonly restitution?: number;
