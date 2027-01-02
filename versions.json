@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e802f9cf99b0b46796608c4b117e18027ba6ed5c",
-      "timestamp": "2027-01-02T13:24:18.338Z",
+      "sha": "ba2dc9e6df4ca8ab1705e976070592486814e3da",
+      "timestamp": "2027-01-02T13:38:18.024Z",
       "commits": [
         {
-          "sha": "e802f9cf99b0b46796608c4b117e18027ba6ed5c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2027-01-02T06:19:58-07:00",
-          "message": "feat(motion-v2): transmit measured loads through surviving elastic paths (#1486)\n\n* feat(motion-v2): install compliant paths on a rigid assembly\n\n* refactor(motion-v2): carry the resolved spring endpoints into accepted readings\n\n* refactor(motion-v2): bind impact and spring loads through the owning edit\n\n* fix(motion-v2): resolve live strain separately from the last solved interval\n\n* fix(motion-v2): keep the spring endpoint guard private"
+          "sha": "ba2dc9e6df4ca8ab1705e976070592486814e3da",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2027-01-02T13:32:43Z",
+          "message": "chore(release): set `package.json` to 1.468.0\n\n## [1.468.0](https://github.com/promptctl/cc-candybar/compare/v1.467.0...v1.468.0) (2027-01-02)\n\n### Features\n\n* **motion-v2:** transmit measured loads through surviving elastic paths ([#1486](https://github.com/promptctl/cc-candybar/issues/1486)) ([e802f9c](https://github.com/promptctl/cc-candybar/commit/e802f9cf99b0b46796608c4b117e18027ba6ed5c))\n"
         }
       ]
     },
