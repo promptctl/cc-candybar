@@ -930,7 +930,7 @@ async function bendGate(
 }
 
 // [LAW:behavior-not-structure] The same punch can print, miss, or shift
-// the block. Compare the README's operations from one moving checkpoint.
+// the block. Compare the press operations from one moving checkpoint.
 async function printLetter(
   name: string,
   world: World<string>,

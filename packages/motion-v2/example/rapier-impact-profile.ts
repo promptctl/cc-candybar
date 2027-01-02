@@ -1,6 +1,6 @@
 import {
   createTimedWorld,
-  fracturePlate,
+  partitionAtSites,
   Region,
   worldPoint,
   type Point,
@@ -25,15 +25,29 @@ function check(ok: boolean, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
 
+function junction(
+  region: Region<typeof stock>,
+  { x, y }: Point<typeof stock>,
+  [u, v]: readonly [number, number],
+) {
+  const sites = [-1, 1].flatMap((i) =>
+    [-1, 1].map((j) => at(x + (i * u - j * v) / 4, y + (i * v + j * u) / 4)),
+  );
+  const partition = partitionAtSites(
+    region,
+    sites.map((at) => ({ at, id: Symbol() })),
+  ).division;
+  if (!partition) throw Error("expected junction");
+  return partition;
+}
+
 function trial(
   region: Region<typeof stock>,
   mark: Point<typeof stock>,
   direction: readonly [number, number],
   angle: number,
 ) {
-  const pattern = fracturePlate(region, mark, { kind: "cross", direction });
-  check(!!pattern, "cross");
-  const division = pattern;
+  const pattern = junction(region, mark, direction);
   function setup() {
     const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
     const name = Symbol();
@@ -56,7 +70,7 @@ function trial(
       ),
     );
     const read = () => result(w.read(state));
-    const split = onCarrier(read().member(name)!, division);
+    const split = onCarrier(read().member(name)!, pattern);
     result(
       w.edit((d) => d.submit(port, "break", separating(split), captureLoad)),
     );
@@ -182,11 +196,7 @@ trial(
   const region = new Region(stock, [
     [at(0, 0), at(6, 0), at(6, 1), at(2.1, 4.9), at(0, 7)],
   ]);
-  const pattern = fracturePlate(region, at(1, 1), {
-    kind: "cross",
-    direction: [1, 0],
-  });
-  check(!!pattern, "shallow cross");
+  const pattern = junction(region, at(1, 1), [1, 0]);
   const failure = Error("polygon provider failed");
   let fail = false,
     called = false;

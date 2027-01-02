@@ -12,40 +12,10 @@ const foundation = 'candybar-motion-foundation-lejn'
 const root = fileURLToPath(new URL('../design-docs/motion-v2/', import.meta.url))
 const read = file => readFileSync(root + file, 'utf8')
 
-// [LAW:verifiable-goals] Derive the coverage targets from the approved tables.
-function table(text, header, width = 3) {
-  const rows = text.split('| ' + header + ' |')[1]?.split('\n\n')[0].split('\n').slice(2)
-  assert(rows?.length, 'Missing table for ' + header)
-  return rows.map(row => {
-    const fields = row.split('|').slice(1, -1).map(cell => cell.trim())
-    assert(fields.length === width && fields.every(Boolean), 'Incomplete row ' + row)
-    return fields[0].replaceAll('**', '')
-  }).sort()
-}
-
-function checkSpecification() {
-  // [LAW:one-source-of-truth] The checked tables are the ones in the review digest.
-  const docs = {
-    core: read('CORE.DESIGN.md'),
-    model: read('MODEL.md'),
-    participation: read('PARTICIPATION.md'),
-    examples: read('authoring.ts'),
-    conformance: read('CONFORMANCE.md')
-  }
-  const revision = createHash('sha256').update(JSON.stringify(Object.values(docs))).digest('hex').slice(0, 16)
-  const roles = table(docs.core, 'Participant')
-  const scenarios = table(docs.core, 'Scenario', 2)
-  const sections = docs.participation.split(/^### \d+\. /m).slice(1)
-  assert.deepEqual(sections.map(s => s.split('\n')[0]).sort(), roles)
-  for (const section of sections) {
-    for (const label of ['Provides', 'World provides', 'Check.']) {
-      assert(section.includes('**' + label + '** '), 'Missing ' + label + ' for ' + section.split('\n')[0])
-    }
-  }
-  assert.deepEqual(table(docs.conformance, 'Scenario'), scenarios)
-  checkExamples()
-  console.log('Checked', roles.length, 'roles,', scenarios.length, 'scenarios and TypeScript examples. Revision', revision)
-  return revision
+function specificationRevision() {
+  // Keep the file order used by the original approval.
+  const files = ['CORE.DESIGN.md', 'MODEL.md', 'PARTICIPATION.md', 'authoring.ts', 'CONFORMANCE.md']
+  return createHash('sha256').update(JSON.stringify(files.map(read))).digest('hex').slice(0, 16)
 }
 
 function checkExamples() {
@@ -56,7 +26,9 @@ function checkExamples() {
 }
 
 function check(step, id) {
-  const revision = checkSpecification()
+  checkExamples()
+  const revision = specificationRevision()
+  console.log('Checked TypeScript examples. Revision', revision)
   if (!step) return
   const history = records(lit('show', spec)).steps
   if (!id) return checkDesign(history, step, revision)

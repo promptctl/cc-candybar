@@ -505,14 +505,14 @@ function cutShape<S extends symbol>(
     sheet.contours.map((loop) => loop.map(local)),
   );
   const bodyFrame = metres(region.contours[0]![0]!).frame;
-  const parts = Array.from(partition(sheet).convex, (cell) => {
+  function part(cell: ReadonlyArray<Point<typeof sweep.frame>>) {
     const corners = cell.map(
       (p, i) =>
         turn(p, cell[(i + 1) % cell.length]!, cell[(i + 2) % cell.length]!) > 0,
     );
     const native = cell.map(local);
     const polygonShape = polygon(rapier, native, corners);
-    if (!polygonShape) throw RangeError("unsupported convex plate");
+    if (!polygonShape) return undefined;
     const vertices = polygonShape.order.map((i) => {
       const at = placement.material(sweep.unproject(bodyFrame, cell[i]!));
       return vertex(at, native[i]!);
@@ -522,7 +522,21 @@ function cutShape<S extends symbol>(
       vertices,
     };
     return { shape: polygonShape.shape, rim };
-  });
+  }
+  const parts = [];
+  for (const { outline, triangles } of partition(sheet).convex) {
+    const strip = part(outline);
+    if (strip) parts.push(strip);
+    else {
+      // Parry can discard the shallow corners of a narrow strip. Only
+      // subdivide that strip, keeping its original corners and rim.
+      for (const triangle of triangles) {
+        const face = part(triangle);
+        if (!face) throw RangeError("unsupported convex plate");
+        parts.push(face);
+      }
+    }
+  }
   return compound(
     rapier,
     parts.map((p) => p.shape),
