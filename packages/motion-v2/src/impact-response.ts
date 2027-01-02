@@ -1,10 +1,5 @@
-import {
-  receivingOwner,
-  type Query,
-  type Reading,
-  type Receiving,
-} from "./access.js";
-import { useReading, type TimedEdit } from "./declaration.js";
+import { type Query, type Reading, type Receiving } from "./access.js";
+import type { TimedEdit } from "./declaration.js";
 import { inUnit, type Quantity } from "./description.js";
 import { skipContribution } from "./contribution.js";
 import { captureLayout, type FractureLayout } from "./division.js";
@@ -13,7 +8,7 @@ import { accepted, current } from "./input.js";
 import { whole } from "./output.js";
 import { captureLoad, separating, type AssemblyInput } from "./point-load.js";
 import type { Region } from "./region.js";
-import { assemblyLoadPort, type AssemblyFrame } from "./rigid.js";
+import { useAssemblyLoad, type AssemblyFrame } from "./rigid.js";
 import type { createTimedWorld } from "./membership.js";
 import type { BodyId } from "./roster.js";
 import { onCarrier, type Separation } from "./separation.js";
@@ -31,10 +26,7 @@ export interface ImpactResponse<W extends symbol, S extends symbol> {
 
 /** Install a rated response on a live plate. The hit is already applied. */
 export function breakOnImpact<W extends symbol, S extends symbol>(
-  world: Pick<
-    ReturnType<typeof createTimedWorld<W>>,
-    "edit" | "read" | "inspect"
-  >,
+  world: Pick<ReturnType<typeof createTimedWorld<W>>, "edit" | "read">,
   state: Reading<W, AssemblyFrame>,
   port: Receiving<W, AssemblyInput>,
   id: BodyId,
@@ -44,27 +36,9 @@ export function breakOnImpact<W extends symbol, S extends symbol>(
 ) {
   const frame = world.read(state);
   if (!frame.accepted) return frame;
-  const inspection = world.inspect();
-  if (!inspection.accepted) return inspection;
   const installed = world.edit((draft) => {
-    // [LAW:single-enforcer] Capture may run authored getters that edit the
-    // assembly. Require the frame used for admission through publication.
-    draft[useReading](state);
-    // [LAW:single-enforcer] The receiver must publish the frame containing
-    // this live plate. A different inbox cannot execute its separation.
-    const owner = receivingOwner(port);
-    const paired = inspection.result.work.some(
-      (work) =>
-        work.kind === "receiver" &&
-        work.owner === owner &&
-        work.outputs.some((output) => output.target === state),
-    );
-    if (
-      !paired ||
-      !region ||
-      !assemblyLoadPort(port) ||
-      !frame.result.canReceive(id, region)
-    )
+    useAssemblyLoad(draft, state, port);
+    if (!region || !frame.result.canReceive(id, region))
       throw RangeError("expected the live plate and its assembly receiver");
     return declareImpactBreak(draft, state, port, id, region, rating, layout);
   });

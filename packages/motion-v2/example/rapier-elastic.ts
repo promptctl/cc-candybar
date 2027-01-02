@@ -7,6 +7,7 @@ import {
   regionId,
 } from "@promptctl/candymotion";
 import {
+  assembly,
   attachSpring,
   captureLoad,
   type Body,
@@ -41,7 +42,8 @@ function strip(held: boolean, reverse: boolean) {
   const wall = cell(0, 0, true),
     bar = cell(held ? 1.1 : 1, 0, held),
     quiet = cell(0, 10);
-  const list = [wall, bar, quiet];
+  const support = cell(1, 10, true);
+  const list = [wall, bar, quiet, support];
   const { w, state, port, read } = setup(reverse ? list.reverse() : list, 5);
   const fixed = read().member(wall.id)!,
     moving = read().member(bar.id)!;
@@ -65,6 +67,14 @@ function strip(held: boolean, reverse: boolean) {
       }),
     );
   }
+  const resting = result(
+    attachSpring(w, state, port, {
+      a: pin(read().member(quiet.id)!),
+      b: pin(read().member(support.id)!),
+      source: "isolated",
+      material: spring(100),
+    }),
+  );
   const [first, second] = [install("first"), install("second")];
   const sample = (link: Link) => result(w.read(link.reading)).state;
   const open = (link: Link, i: number) => {
@@ -97,6 +107,7 @@ function strip(held: boolean, reverse: boolean) {
     );
     result(w.time.advance(400));
   }
+  const asleep = result(w.read(resting.reading));
   const prior = sample(second);
   expect(prior.load.extension.value, 0.1);
   expect(prior.a.force.x.value + sample(first).a.force.x.value, 20);
@@ -108,7 +119,8 @@ function strip(held: boolean, reverse: boolean) {
     expect(sample(second).load.extension.value, 0.2);
     expect(sample(second).tension.value, 20);
     check(
-      read().get(read().member(quiet.id)!)!.sleeping,
+      read().get(read().member(quiet.id)!)!.sleeping &&
+        result(w.read(resting.reading)) === asleep,
       "woke unrelated stock",
     );
     const kick = force(moving, pin(moving), 1);
@@ -268,3 +280,36 @@ check(
   "no localized flex",
 );
 membrane(0, -2);
+
+// Same coordinates. The scale and the authority to receive are independent.
+{
+  const wall = cell(0, 0, true),
+    bar = cell(1, 0);
+  const { w, state, port, read } = setup([wall, bar]);
+  const [, foreign] = result(
+    w.edit((d) => assembly(d, R, { gravity: { x: 0, y: 0 }, bodies: [bar] })),
+  );
+  const a = read().member(wall.id)!,
+    b = read().member(bar.id)!;
+  const path = { source: "pair", a: pin(a), b: pin(b), material: spring(100) };
+  const baseline = result(w.inspect()).members.length;
+  const scaled = (id: BodyId) => plateFrame(panel, 2).on(id, at(0, 0));
+  check(!attachSpring(w, state, foreign, path).accepted, "foreign port");
+  check(
+    !attachSpring(w, state, port, { ...path, a: scaled(a) }).accepted,
+    "foreign fixed mark",
+  );
+  check(
+    !attachSpring(w, state, port, { ...path, b: scaled(b) }).accepted,
+    "foreign dynamic mark",
+  );
+  const link = result(attachSpring(w, state, port, path));
+  result(w.edit((d) => link.withdraw(d)));
+  result(w.set(state, { kind: "remove", id: b }));
+  check(
+    !attachSpring(w, state, port, path).accepted &&
+      result(w.inspect()).members.length === baseline,
+    "retained retired path",
+  );
+  result(w.dispose());
+}

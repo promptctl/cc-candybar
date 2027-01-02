@@ -2,7 +2,7 @@ import type { Outcome } from "./outcome.js";
 import type { Reading, Receiving } from "./access.js";
 import { ratio } from "./binary.js";
 import { skipContribution } from "./contribution.js";
-import { useReading, useReceiver, type TimedEdit } from "./declaration.js";
+import type { TimedEdit } from "./declaration.js";
 import {
   captureQuantity,
   type Point,
@@ -13,7 +13,11 @@ import { accepted, current } from "./input.js";
 import type { createTimedWorld } from "./membership.js";
 import { whole } from "./output.js";
 import { ownedOutput } from "./owned-output.js";
-import { capturePhysicalPoint, materialPoint } from "./physical-point.js";
+import {
+  capturePhysicalPoint,
+  materialPoint,
+  onMaterial,
+} from "./physical-point.js";
 import type { AxialReading } from "./axial.js";
 import { coordinates, displacement } from "./planar.js";
 import {
@@ -21,7 +25,12 @@ import {
   type AssemblyInput,
   type BodyForce,
 } from "./point-load.js";
-import { assemblyLoadPort, type AssemblyFrame, type Pose } from "./rigid.js";
+import {
+  useAssemblyLoad,
+  surfaceOf,
+  type AssemblyFrame,
+  type Pose,
+} from "./rigid.js";
 import type { BodyId } from "./roster.js";
 import {
   springPair,
@@ -140,15 +149,20 @@ export function attachSpring<W extends symbol, S extends symbol>(
   const frame = world.read(state);
   if (!frame.accepted) return frame;
   const attached = world.edit((d) => {
-    d[useReading](state);
-    d[useReceiver](state, port);
-    if (!assemblyLoadPort(port))
-      throw RangeError("expected an assembly load receiver");
+    useAssemblyLoad(d, state, port);
     const source = path.source;
     const a = capturePhysicalPoint(path.a),
       b = capturePhysicalPoint(path.b);
     if (a.frame.local === b.frame.local)
       throw RangeError("expected distinct spring endpoints");
+    for (const anchor of [a, b]) {
+      const mark = materialPoint(anchor);
+      if (
+        mark &&
+        !onMaterial(mark, frame.result[surfaceOf](anchor.frame.local))
+      )
+        throw RangeError("spring mark belongs to a different material");
+    }
     const material = path.material;
     const specification = {
       source,
