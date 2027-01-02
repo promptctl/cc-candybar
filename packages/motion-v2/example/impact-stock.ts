@@ -6,6 +6,7 @@ import {
   fracturePlate,
   locate,
   mapCut,
+  partitionAtSites,
   Region,
   sameSurfacePoint,
   sameRegion,
@@ -66,24 +67,23 @@ check(
     .join() === "2,6",
   "full cuts use exact incidence across provider reads",
 );
+function junction(surface: Region<typeof stock>) {
+  return requireValue(
+    partitionAtSites(
+      surface,
+      [at(0.5, 1), at(1.5, 1), at(1, 1.5)].map((at) => ({ id: Symbol(), at })),
+    ).division,
+  );
+}
 check(
   areas(requireValue(fracturePlate(copiedPane, at(1, 1)))) === "2,6" &&
-    areas(
-      requireValue(
-        fracturePlate(copiedPane, at(1, 1), {
-          kind: "cross",
-          direction: [1, 0],
-        }),
-      ),
-    ) === "1,1,3,3",
-  "local fractures use exact incidence across provider reads",
+    areas(junction(copiedPane)) === areas(junction(pane)),
+  "local cuts and junctions use exact incidence across provider reads",
 );
 const vertical = requireValue(fracturePlate(pane, at(1, 1)));
 const moved = requireValue(fracturePlate(pane, at(1.5, 1)));
 const through = (x: number, y: number) =>
   ({ kind: "through", direction: [x, y] }) as const;
-const cross = (x: number, y: number) =>
-  ({ kind: "cross", direction: [x, y] }) as const;
 const horizontal = requireValue(fracturePlate(pane, at(1, 0.5), through(1, 0)));
 const engraved = dividePlate(pane, at(0, 0.5), at(4, 0.5));
 check(areas(vertical) === "2,6" && areas(moved) === "3,5", "strike position");
@@ -136,10 +136,10 @@ check(wrongFrame, "foreign material frame is rejected");
 for (const invalid of [
   null,
   {},
-  { kind: "cross" },
+  { kind: "through" },
   { kind: "through", direction: null },
   { kind: "through", direction: [0, 0] },
-  { kind: "cross", direction: [1, NaN] },
+  { kind: "through", direction: [1, NaN] },
   { kind: "through", direction: [1] },
   { kind: "unknown", direction: [1, 0] },
 ]) {
@@ -184,9 +184,9 @@ check(
   areas(requireValue(fracturePlate(pane, at(0, 0)))) === "2,6",
   "a corner strike follows the inward bisector",
 );
-const cornerRays = requireValue(fracturePlate(pane, at(2, 1), cross(2, 1)));
+const cornerRays = requireValue(fracturePlate(pane, at(2, 1), through(2, 1)));
 check(
-  cornerRays.seams.length === 4 &&
+  cornerRays.seams.length === 1 &&
     cornerRays.parts.reduce((sum, part) => sum + area(part.region), 0) === 8,
   "a ray reaching a vertex splits both incident walls",
 );
@@ -194,12 +194,12 @@ check(
   areas(requireValue(fracturePlate(pane, at(2, 1), through(1, 1)))) === "4,4",
   "rotated strike",
 );
-class CrossLayout {
-  static readonly kind = "cross";
+class CutLayout {
+  static readonly kind = "through";
   static readonly direction = [1, 0] as const;
 }
 check(
-  areas(requireValue(fracturePlate(pane, at(1, 1), CrossLayout))) === "1,1,3,3",
+  areas(requireValue(fracturePlate(pane, at(1, 1), CutLayout))) === "4,4",
   "layout fields can be supplied by a callable provider",
 );
 const punched = new Region(stock, [
@@ -280,13 +280,6 @@ check(
   "distant arm stays intact",
 );
 
-// Each ray ends at its own first exit. The other arm is never crossed.
-const forkCross = requireValue(fracturePlate(fork, at(1, 2), cross(1, 0)));
-check(areas(forkCross) === "1,1,2,6", "local four-ray partition");
-check(
-  owner(forkCross, at(3.5, 1.5)) === owner(forkCross, at(3.5, 2.5)),
-  "radial rays leave the distant arm intact",
-);
 const notch = new Region(stock, [
   [at(0, 0), at(6, 0), at(6, 4), at(4, 4), at(3, 2), at(2, 4), at(0, 4)],
 ]);
@@ -305,11 +298,6 @@ for (const mark of [at(1, 2), at(3, 2)]) {
   check(tangent.seams.length === 2, "a through seam splits at the rim contact");
   check(coversCount(tangent, at(3, 2)) === 3, "three pieces own the contact");
 }
-check(
-  areas(requireValue(fracturePlate(notch, at(1, 2), cross(1, 0)))) ===
-    "2,2,3,5,10",
-  "cross rays retain intermediate rim contacts",
-);
 const angled = new Region(stock, [[at(0, 0), at(4, 3), at(-1, 5.5)]]);
 const angledDefault = requireValue(fracturePlate(angled, at(2, 1.5)));
 for (const p of [at(0.5, 3.5), at(-1, 5.5)])
@@ -318,25 +306,10 @@ const triangle = new Region(stock, [[at(0, 0), at(5, 0), at(4, 3)]]);
 const bisected = requireValue(fracturePlate(triangle, at(0, 0)));
 for (const p of [at(3, 1), at(4.5, 1.5)])
   check(coversCount(bisected, p) === 2, "exact equal-sided corner bisector");
-const star = requireValue(fracturePlate(pane, at(1, 1), cross(1, 0)));
-check(areas(star) === "1,1,3,3", "four-ray areas");
-check(star.seams.length === 4, "one identity per unique ray");
-const length = (edge: {
-  start: Point<typeof stock>;
-  end: Point<typeof stock>;
-}) => Math.hypot(edge.end.x - edge.start.x, edge.end.y - edge.start.y);
+const star = junction(pane);
+check(areas(star) === "1,1.5,5.5", "junction areas");
 check(
-  star.seams.reduce((sum, edge) => sum + length(edge), 0) === 6,
-  "unique seam length",
-);
-check(
-  star.parts
-    .flatMap((part) => part.newEdges)
-    .reduce((sum, edge) => sum + length(edge), 0) === 12,
-  "directed wall length",
-);
-check(
-  new Set(star.seams.map((seam) => seam.key)).size === 4,
+  new Set(star.seams.map((s) => s.key)).size === 3,
   "distinct seam identities",
 );
 for (const seam of star.seams) {
@@ -364,33 +337,11 @@ for (const seam of star.seams) {
     "right owner opposes the seam",
   );
 }
-const rotated = requireValue(fracturePlate(pane, at(1.5, 1), cross(2, 1)));
-const quadrants = new Set<symbol>();
-for (const u of [-1, 1])
-  for (const v of [-1, 1]) {
-    // Positive and negative coordinates in the authored orthogonal basis.
-    const point = (scale: number) =>
-      at(1.5 + ((2 * u - v) * scale) / 8, 1 + ((u + 2 * v) * scale) / 8);
-    const first = owner(rotated, point(1));
-    check(first === owner(rotated, point(2)), "rotated quadrant ownership");
-    quadrants.add(first);
-  }
-check(quadrants.size === 4, "four distinct rotated quadrants");
-check(
-  star.seams
-    .map(({ end }) => [Math.sign(end.x - 1), Math.sign(end.y - 1)].join())
-    .join(";") === "1,0;0,1;-1,0;0,-1",
-  "seams retain authored ray order",
-);
-const quadrantHole = new Region(stock, [
+const withHole = new Region(stock, [
   rectangle(0, 0, 4, 2).reverse(),
   rectangle(2, 1.25, 0.5, 0.5),
 ]);
-check(
-  areas(requireValue(fracturePlate(quadrantHole, at(1, 1), cross(1, 0)))) ===
-    "1,1,2.75,3",
-  "a hole in a quadrant retains its area",
-);
+check(areas(junction(withHole)) === "1,1.5,5.25", "a hole retains its area");
 
 const front = { domain: "face" as const, representation: stock, id: Symbol() };
 const print = Symbol("print");
@@ -474,12 +425,11 @@ for (const y of [0, 1]) {
     x: 1,
     y,
   };
-  const issued = requireValue(
-    fracturePlate(pane, mark, y === 0 ? undefined : cross(1, 0)),
-  );
+  const issued =
+    y === 0 ? requireValue(fracturePlate(pane, mark)) : junction(pane);
   const ink = mapCut(front, print, issued.parts);
   const before = ink.survivors({ face: front, local: at(1, y) });
-  const expectedOwners = y === 0 ? 2 : 4;
+  const expectedOwners = y === 0 ? 2 : 3;
   check(
     before.kind === "shared" && before.choices.length === expectedOwners,
     "the strike begins with all expected owners",

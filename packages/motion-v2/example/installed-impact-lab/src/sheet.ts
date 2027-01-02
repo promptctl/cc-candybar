@@ -1,0 +1,73 @@
+import {
+  partitionAtSites,
+  propagateFracture,
+  radialPulse,
+  type CohesiveSheet,
+  type Division,
+} from "@promptctl/candymotion";
+import { mark, pane, type stock, type XY } from "./geometry.js";
+
+type Sheet = CohesiveSheet<typeof stock>;
+
+// An irregular lattice in material coordinates. Keep it identical between
+// samples so a second strike can isolate a change of material or loading.
+export function specimen() {
+  let seed = 1;
+  const rows = 14;
+  function coordinate(i: number) {
+    seed = (seed * 16807) % 2147483647;
+    const fraction = ((seed % 76) + 12) / 100;
+    return Math.round(((i + fraction) * 2048) / rows) / 1024;
+  }
+  const sites = Array.from({ length: 2 * rows * rows }, (_, i) => ({
+    id: Symbol(),
+    at: mark(
+      coordinate(i % (2 * rows)),
+      coordinate(Math.floor(i / (2 * rows))),
+    ),
+  }));
+  return partitionAtSites(pane(), sites).division!;
+}
+
+function law(strength: number, work: number, shear = 400000) {
+  return {
+    modulus: { unit: "Pa", value: 1000000 },
+    shearModulus: { unit: "Pa", value: shear },
+    strength: { unit: "Pa", value: strength },
+    fractureEnergy: { unit: "J/m²", value: work },
+  } as const;
+}
+
+// Illustrative properties. Crossing the fibres requires more work than
+// opening along them. All samples have the same mass per unit area.
+export const materials = {
+  brittle: law(6500, 20),
+  fibrous: ({ start, end }) => {
+    const dx = end.x - start.x,
+      dy = end.y - start.y;
+    const across = (dy * dy) / (dx * dx + dy * dy);
+    return law(4400 + 11000 * across, 11 + 100 * across, 260000);
+  },
+  tough: law(9000, 70),
+} satisfies Record<string, Sheet["material"]>;
+
+export function strike(
+  mesh: Division<typeof stock>,
+  at: XY,
+  energy: number,
+  material: keyof typeof materials,
+) {
+  return propagateFracture(
+    mesh,
+    {
+      density: { unit: "kg/m³", value: 100 },
+      thickness: { unit: "m", value: 0.01 },
+      material: materials[material],
+    },
+    {
+      energy: { unit: "J", value: energy },
+      profile: radialPulse(mark(at.x, at.y), { unit: "m", value: 0.6 }),
+      duration: { unit: "s", value: 0.16 },
+    },
+  );
+}

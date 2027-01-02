@@ -3,7 +3,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import test, { after } from "node:test";
 import {
   accepted,
+  area,
   ballistic,
+  partitionAtSites,
+  propagateFracture,
   centroid,
   createTimedWorld,
   discs,
@@ -22,6 +25,7 @@ import {
   separating,
 } from "@promptctl/candymotion/rapier";
 import { impactLab, reversedRows, take } from "./build/study.js";
+import { specimen, strike } from "./build/sheet.js";
 import { drawing, mark, pane } from "./build/geometry.js";
 
 const fork = await loadRapier();
@@ -952,4 +956,142 @@ after(() => {
     new URL("impact-comparisons.json", directory),
     JSON.stringify(evidence, null, 2) + "\n",
   );
+});
+
+test("one square metre on either side of a wall pays its fracture work once, only in opening", () => {
+  const pair = partitionAtSites(
+    drawing([
+      { x: 0, y: 0 },
+      { x: 2, y: 0 },
+      { x: 2, y: 1 },
+      { x: 0, y: 1 },
+    ]),
+    [0.5, 1.5].map((x) => ({ at: mark(x, 0.5), id: Symbol() })),
+  ).division;
+  const model = {
+    thickness: { unit: "m", value: 0.01 },
+    density: { unit: "kg/m³", value: 100 },
+    material: {
+      modulus: { unit: "Pa", value: 1e6 },
+      shearModulus: { unit: "Pa", value: 4e5 },
+      strength: { unit: "Pa", value: 3000 },
+      fractureEnergy: { unit: "J/m²", value: 20 },
+    },
+  };
+  const pulse = (sign, time) => ({
+    profile: ({ x }) => ({ x: sign * (x - 1), y: 0 }),
+    energy: { unit: "J", value: 1 },
+    duration: { unit: "s", value: time },
+  });
+  const compress = propagateFracture(pair, model, pulse(-1, 0.005));
+  assert.equal(compress.dissipatedJoules, 0);
+  assert.equal(compress.separation, undefined);
+  const opening = propagateFracture(pair, model, pulse(1, 0.003));
+  assert.ok(opening.dissipatedJoules > 0 && opening.dissipatedJoules < 0.2);
+  assert.equal(opening.cracks.length, 0);
+  const result = propagateFracture(pair, model, pulse(1, 0.015));
+  near(result.dissipatedJoules, 20 * 0.01);
+  const [left, right] = result.separation.motion;
+  near(left.x + right.x, 0);
+  near(left.x ** 2, 0.8, 0.01);
+  assert.equal(result.cracks.length, 1);
+  assert.throws(
+    () => propagateFracture(pair, model, pulse(0, 0.01)),
+    RangeError,
+  );
+  assert.throws(
+    () =>
+      propagateFracture(pair, model, {
+        ...pulse(1, 0.01),
+        energy: { unit: "N s", value: 1 },
+      }),
+    TypeError,
+  );
+});
+
+test("material, loading and time determine crack growth before actual island release", () => {
+  const mesh = specimen(),
+    at = { x: 2, y: 1 };
+  const low = strike(mesh, at, 0.1, "brittle");
+  assert.equal(low.dissipatedJoules, 0);
+  assert.equal(low.cracks.length, 0);
+  const arrested = strike(mesh, at, 2, "brittle");
+  assert.ok(arrested.cracks.length > 0);
+  assert.equal(arrested.separation, undefined);
+  const grain = strike(mesh, at, 2, "fibrous");
+  const alignment = ({ wall: { start: a, end: b } }) =>
+    Math.abs(a.x - b.x) / Math.hypot(a.x - b.x, a.y - b.y);
+  const average = (r) =>
+    r.cracks.reduce((n, c) => n + alignment(c), 0) / r.cracks.length;
+  assert.ok(average(grain) > average(arrested) + 0.1);
+  assert.equal(strike(mesh, at, 2, "tough").cracks.length, 0);
+  const hard = strike(mesh, at, 10, "brittle");
+  assert.ok(hard.cracks.length > arrested.cracks.length);
+  assert.ok(
+    hard.dissipatedJoules > arrested.dissipatedJoules &&
+      hard.dissipatedJoules < 10,
+  );
+  const degree = new Map();
+  let last = 0;
+  for (const { wall, seconds } of hard.cracks) {
+    assert.ok(seconds >= last);
+    last = seconds;
+    for (const { x, y } of [wall.start, wall.end]) {
+      const vertex = [x, y].join();
+      degree.set(vertex, (degree.get(vertex) ?? 0) + 1);
+    }
+  }
+  assert.ok(last > hard.cracks[0].seconds);
+  assert.ok([...degree.values()].some((d) => d >= 3));
+  assert.deepEqual(strike(mesh, at, 10, "brittle").cracks, hard.cracks);
+  const { division, motion } = hard.separation;
+  assert.ok(division.parts.filter((p) => area(p.region) > 1).length >= 2);
+  assert.ok(division.seams.length < hard.cracks.length);
+  near(
+    division.parts.reduce((a, p) => a + area(p.region), 0),
+    area(mesh.source),
+  );
+  near(
+    motion.reduce((s, p) => s + p.x, 0),
+    0,
+  );
+  near(
+    motion.reduce((s, p) => s + p.y, 0),
+    0,
+  );
+  near(
+    motion.reduce((s, p) => {
+      const c = centroid(division.parts.find((a) => a.id === p.id).region);
+      return s + p.angular + c.x * p.y - c.y * p.x;
+    }, 0),
+    0,
+  );
+  const lab = impactLab(fork, {
+    region: mesh.source,
+    position: { x: 0, y: 0 },
+    enclosure: { x: 2.4, y: 1.53 },
+  });
+  try {
+    lab.configure({
+      ...lab.snapshot().settings,
+      cohesion: false,
+      collisions: false,
+    });
+    lab.release();
+    lab.detach(hard.separation);
+    const scene = lab.snapshot();
+    assert.equal(scene.bodies.length, division.parts.length);
+    assert.ok(scene.grains.length > 0);
+    const piece = scene.bodies.find((b) => area(b.region) > 1);
+    assert.ok(lab.advance(20).accepted);
+    const next = lab.snapshot().bodies.find((b) => b.id === piece.id);
+    assert.ok(
+      Math.hypot(next.pose.x - piece.pose.x, next.pose.y - piece.pose.y) > 0.01,
+    );
+    lab.catchPiece(next.id, next.region.contours[0][0], "pin");
+    assert.ok(lab.advance(1).accepted);
+    assert.ok(lab.snapshot().catch);
+  } finally {
+    lab.dispose();
+  }
 });

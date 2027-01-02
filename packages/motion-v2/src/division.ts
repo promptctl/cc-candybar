@@ -1,6 +1,6 @@
 import { siteCells, type MaterialSite } from "./site-cells.js";
 import { cut, type CutPart } from "./cut.js";
-import { regionId, type RegionId } from "./bonds.js";
+import { connectedRegions, regionId, type RegionId } from "./bonds.js";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { onWall, order, pointKey } from "./planar.js";
@@ -28,7 +28,7 @@ type Piece<S extends symbol> = CutPart<S> & {
 };
 
 export interface FractureLayout {
-  readonly kind: "through" | "cross";
+  readonly kind: "through";
   readonly direction: readonly [number, number];
 }
 
@@ -40,10 +40,9 @@ export function captureLayout(layout: FractureLayout | undefined) {
     layout === null ||
     (typeof layout !== "object" && typeof layout !== "function")
   )
-    throw RangeError("expected a through or cross fracture");
+    throw RangeError("expected a through cut");
   const { kind, direction } = layout;
-  if (kind !== "through" && kind !== "cross")
-    throw RangeError("expected a through or cross fracture");
+  if (kind !== "through") throw RangeError("expected a through cut");
   return { kind, direction: captureDirection(direction) };
 }
 
@@ -207,31 +206,65 @@ export class Division<S extends symbol = symbol> {
     const [x, y] = axis;
     const trace = (direction: ExactDirection) =>
       materialTrace(source, mark, direction).map(endpoint);
-    const seams: Array<Seam<S>> = [];
-    const guides: Array<RimEdge<S>> = [];
-    function chain(points: ReadonlyArray<SeamEnd<S>>) {
-      if (points.length < 2) return;
-      guides.push({ start: points[0]!.point, end: points.at(-1)!.point });
-      for (let i = 1; i < points.length; i++)
-        seams.push({ start: points[i - 1]!, end: points[i]! });
-    }
-    if (pattern?.kind === "cross") {
-      for (const direction of [axis, [-y, x], [-x, -y], [y, -x]] as const)
-        chain([origin, ...trace(direction)]);
-    } else {
-      const forward = trace(axis),
-        backward = trace([-x, -y]);
-      if (!forward.length && !backward.length) return undefined;
-      chain([
-        ...backward.reverse(),
-        ...(where === "boundary" || !forward.length || !backward.length
-          ? [origin]
-          : []),
-        ...forward,
-      ]);
-    }
+    const forward = trace(axis),
+      backward = trace([-x, -y]);
+    if (!forward.length && !backward.length) return undefined;
+    const points = [
+      ...backward.reverse(),
+      ...(where === "boundary" || !forward.length || !backward.length
+        ? [origin]
+        : []),
+      ...forward,
+    ];
+    const seams: Array<Seam<S>> = points
+      .slice(1)
+      .map((end, i) => ({ start: points[i]!, end }));
+    const guides = [{ start: points[0]!.point, end: points.at(-1)!.point }];
     const parts = partitionSeams(source, seams);
     return parts && new Division(source, parts, guides);
+  }
+
+  // A failed wall can still have a path around its tip. Only walls
+  // between different components become boundaries of rigid successors.
+  static separated<S extends symbol>(
+    mesh: Division<S>,
+    failed: ReadonlySet<symbol>,
+  ) {
+    const groups = connectedRegions({
+      regions: mesh.parts.map((p) => p.id),
+      bonds: mesh.seams.filter((s) => !failed.has(s.key)),
+    });
+    if (groups.length === 1) return undefined;
+    const owners = new Map(
+      groups.flatMap((group) => group.map((id) => [id, group] as const)),
+    );
+    const walls = mesh.seams.filter((s) => owners.get(s.a) !== owners.get(s.b));
+    const endAt = (point: Point<S>) => ({
+      point,
+      edges: [...rimAt(mesh.source, point)],
+    });
+    const parts = partitionSeams(
+      mesh.source,
+      walls.map((w) => ({
+        start: endAt(w.start),
+        end: endAt(w.end),
+      })),
+    );
+    if (!parts) throw RangeError("expected connected sheet");
+    const division = new Division(mesh.source, parts, []);
+    // Follow an actual directed wall back to its left-hand material.
+    // Even a piece with a hole need not contain its own centre of mass.
+    const key = (a: Point<S>, b: Point<S>) => pointKey(a) + "|" + pointKey(b);
+    const left = new Map<string, RegionId>();
+    for (const { start, end, a, b } of walls) {
+      left.set(key(start, end), a);
+      left.set(key(end, start), b);
+    }
+    const members = division.parts.map(({ id, newEdges }) => {
+      const { start, end } = newEdges[0]!;
+      return { id, cells: owners.get(left.get(key(start, end))!)! };
+    });
+    return { division, members };
   }
 
   // Correspondence returns the actual surviving region. A geometrically
@@ -251,7 +284,7 @@ export function dividePlate<S extends symbol>(
   return Division.line(source, from, to);
 }
 
-/** Preview a local strike. Interior strikes default to a vertical seam. */
+/** Author a local straight cut through a mark. Interior cuts default to vertical. */
 export function fracturePlate<S extends symbol>(
   source: Region<S>,
   at: Point<NoInfer<S>>,

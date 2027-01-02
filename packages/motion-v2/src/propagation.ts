@@ -1,0 +1,329 @@
+import { connectedRegions } from "./bonds.js";
+import {
+  inUnit,
+  type Components,
+  type Point,
+  type Quantity,
+} from "./description.js";
+import { Division, type DivisionSeam } from "./division.js";
+import { capturePoint } from "./geometry.js";
+import { plateMass } from "./region.js";
+
+/** Bilinear opening law for a material interface. */
+export interface CohesiveLaw {
+  readonly modulus: Quantity<"Pa">;
+  readonly shearModulus: Quantity<"Pa">;
+  readonly strength: Quantity<"Pa">;
+  readonly fractureEnergy: Quantity<"J/m²">;
+}
+
+export interface CohesiveSheet<S extends symbol> {
+  readonly thickness: Quantity<"m">;
+  readonly density: Quantity<"kg/m³">;
+  readonly material: CohesiveLaw | ((wall: DivisionSeam<S>) => CohesiveLaw);
+}
+
+export interface OpeningPulse<S extends symbol> {
+  readonly energy: Quantity<"J">;
+  readonly duration: Quantity<"s">;
+  /** Initial relative velocity field. Its amplitude is set by the supplied energy. */
+  readonly profile: (centre: Point<S>) => Components<number>;
+}
+
+function positive<U extends string>(unit: U, quantity: Quantity<NoInfer<U>>) {
+  const n = inUnit(unit, quantity);
+  if (!(n > 0 && Number.isFinite(n)))
+    throw RangeError("expected positive " + unit);
+  return n;
+}
+
+/** Local expansion in the sheet plane. Material coordinates are metres. */
+export function radialPulse<S extends symbol>(
+  at: Point<S>,
+  radius: Quantity<"m">,
+) {
+  const origin = capturePoint(at.frame, at);
+  const r = positive("m", radius);
+  return (p: Point<S>) => {
+    if (p.frame !== origin.frame) throw RangeError("different pulse frame");
+    const x = p.x - origin.x,
+      y = p.y - origin.y;
+    const weight = Math.exp(-(x * x + y * y) / (2 * r * r));
+    return { x: x * weight, y: y * weight };
+  };
+}
+
+function initialState<S extends symbol>(
+  mesh: Division<S>,
+  surfaceDensity: number,
+  profile: OpeningPulse<S>["profile"],
+  joules: number,
+) {
+  const nodes = mesh.parts.map(({ id, region }) => {
+    const { centroid, mass, inertia } = plateMass(region, {
+      metresPerUnit: 1,
+      kilogramsPerSquareMetre: surfaceDensity,
+    });
+    const { x: vx, y: vy } = profile(centroid);
+    return {
+      id,
+      x: centroid.x,
+      y: centroid.y,
+      mass,
+      inertia,
+      centroid,
+      spin: 0,
+      angle: 0,
+      torque: 0,
+      bending: 0,
+      vx,
+      vy,
+      dx: 0,
+      dy: 0,
+      fx: 0,
+      fy: 0,
+      stiffness: 0,
+    };
+  });
+  // Work supplied to opening excludes both rigid modes. In particular an
+  // off-centre hit cannot launch the whole donor or introduce a net couple.
+  let mass = 0,
+    x = 0,
+    y = 0,
+    px = 0,
+    py = 0;
+  for (const p of nodes) {
+    mass += p.mass;
+    x += p.mass * p.x;
+    y += p.mass * p.y;
+    px += p.mass * p.vx;
+    py += p.mass * p.vy;
+  }
+  let inertia = 0,
+    angular = 0;
+  for (const p of nodes) {
+    p.x -= x / mass;
+    p.y -= y / mass;
+    p.vx -= px / mass;
+    p.vy -= py / mass;
+    inertia += p.inertia + p.mass * (p.x * p.x + p.y * p.y);
+    angular += p.mass * (p.x * p.vy - p.y * p.vx);
+  }
+  let energy = 0;
+  for (const p of nodes) {
+    p.spin = -angular / inertia;
+    p.vx += (angular / inertia) * p.y;
+    p.vy -= (angular / inertia) * p.x;
+    energy +=
+      (p.inertia * p.spin * p.spin) / 2 +
+      (p.mass * (p.vx * p.vx + p.vy * p.vy)) / 2;
+  }
+  const scale = Math.sqrt(joules / energy);
+  if (!(scale > 0 && Number.isFinite(scale)))
+    throw RangeError("expected deforming pulse");
+  for (const p of nodes) {
+    p.vx *= scale;
+    p.vy *= scale;
+    p.spin *= scale;
+  }
+  return nodes;
+}
+
+type Node = ReturnType<typeof initialState>[number];
+
+function link<S extends symbol>(
+  wall: DivisionSeam<S>,
+  a: Node,
+  b: Node,
+  thickness: number,
+  law: CohesiveLaw,
+) {
+  const e = positive("Pa", law.modulus),
+    strength = positive("Pa", law.strength),
+    gc = positive("J/m²", law.fractureEnergy);
+  const { start, end } = wall;
+  const shear = positive("Pa", law.shearModulus) / e;
+  const width = Math.hypot(end.x - start.x, end.y - start.y),
+    area = thickness * width;
+  const nx = (end.y - start.y) / width,
+    ny = (start.x - end.x) / width;
+  const mx = (start.x + end.x) / 2,
+    my = (start.y + end.y) / 2;
+  const ax = mx - a.centroid.x,
+    ay = my - a.centroid.y,
+    bx = mx - b.centroid.x,
+    by = my - b.centroid.y;
+  const x = b.x - a.x,
+    y = b.y - a.y,
+    length = Math.hypot(x, y);
+  const k = (e * area) / length;
+  const onset = (length * strength) / e,
+    limit = (2 * gc) / strength;
+  if (!(k > 0 && onset > 0 && limit > onset && Number.isFinite(k + limit)))
+    throw RangeError(
+      "resolve the cohesive opening with smaller cells or higher fracture energy",
+    );
+  const stiffness = k * Math.max(1, shear);
+  a.stiffness += stiffness;
+  b.stiffness += stiffness;
+  a.bending += stiffness * (ax * ax + ay * ay);
+  b.bending += stiffness * (bx * bx + by * by);
+  return {
+    wall,
+    a,
+    b,
+    nx,
+    ny,
+    ax,
+    ay,
+    bx,
+    by,
+    shear,
+    k,
+    onset,
+    limit,
+    work: gc * area,
+    peak: 0,
+  };
+}
+
+function impulse(nodes: Node[]) {
+  let x = 0,
+    y = 0,
+    angular = 0,
+    m = 0,
+    cx = 0,
+    cy = 0;
+  for (const p of nodes) {
+    m += p.mass;
+    cx += p.mass * p.x;
+    cy += p.mass * p.y;
+    x += p.mass * p.vx;
+    y += p.mass * p.vy;
+    angular += p.inertia * p.spin + p.mass * (p.x * p.vy - p.y * p.vx);
+  }
+  return Object.freeze({ x, y, angular: angular - (cx * y - cy * x) / m });
+}
+
+/** Small-strain cohesive lattice, one pulse from rest, with free edges.
+ * Geometry is in metres. Motion is expressed in the undeformed sheet axes. */
+export function propagateFracture<S extends symbol>(
+  mesh: Division<S>,
+  sheet: CohesiveSheet<NoInfer<S>>,
+  pulse: OpeningPulse<NoInfer<S>>,
+) {
+  Division.require(mesh);
+  const thickness = positive("m", sheet.thickness);
+  const density = positive("kg/m³", sheet.density);
+  const seconds = positive("s", pulse.duration);
+  const nodes = initialState(
+    mesh,
+    thickness * density,
+    pulse.profile,
+    positive("J", pulse.energy),
+  );
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  if (
+    connectedRegions({ regions: byId.keys(), bonds: mesh.seams }).length !== 1
+  )
+    throw RangeError("expected a connected sheet");
+  const material = sheet.material;
+  const links = mesh.seams.map((wall) =>
+    link(
+      wall,
+      byId.get(wall.a)!,
+      byId.get(wall.b)!,
+      thickness,
+      typeof material === "function" ? material(wall) : material,
+    ),
+  );
+  // The maximum eigenvalue is bounded by four times the largest nodal
+  // stiffness/mass. Subdivide further to resolve the softening envelope.
+  const frequency = Math.sqrt(
+    nodes.reduce(
+      (max, n) => Math.max(max, n.stiffness / n.mass, n.bending / n.inertia),
+      0,
+    ),
+  );
+  const steps = Math.ceil(seconds * frequency * 10);
+  if (!Number.isSafeInteger(steps) || steps < 1)
+    throw RangeError("unrepresentable pulse interval");
+  const dt = seconds / steps;
+  const cracks: Array<{
+    readonly wall: DivisionSeam<S>;
+    readonly seconds: number;
+  }> = [];
+  const failed = new Set<symbol>();
+  for (let i = 1; i <= steps; i++) {
+    for (const p of nodes) {
+      p.dx += dt * p.vx;
+      p.dy += dt * p.vy;
+      p.angle += dt * p.spin;
+      p.fx = 0;
+      p.fy = 0;
+      p.torque = 0;
+    }
+    for (const l of links) {
+      const { a, b, nx, ny, ax, ay, bx, by, shear, onset, limit } = l;
+      const dx = b.dx - by * b.angle - a.dx + ay * a.angle;
+      const dy = b.dy + bx * b.angle - a.dy - ax * a.angle;
+      const normal = dx * nx + dy * ny,
+        slide = dy * nx - dx * ny;
+      const tension = Math.max(0, normal);
+      const opening = Math.sqrt(tension * tension + shear * slide * slide);
+      if (opening > l.peak && l.peak < limit) {
+        l.peak = Math.min(limit, opening);
+        if (l.peak === limit) {
+          cracks.push(Object.freeze({ wall: l.wall, seconds: i * dt }));
+          failed.add(l.wall.key);
+        }
+      }
+      // Unload to the origin along the damaged secant. A closed wall
+      // transmits compression even when its tensile strength is spent.
+      const remaining =
+        l.peak <= onset
+          ? 1
+          : (onset * (limit - l.peak)) / (l.peak * (limit - onset));
+      const f = l.k * (Math.min(0, normal) + tension * remaining),
+        t = l.k * shear * slide * remaining;
+      const fx = nx * f - ny * t,
+        fy = ny * f + nx * t;
+      a.fx += fx;
+      a.fy += fy;
+      b.fx -= fx;
+      b.fy -= fy;
+      a.torque += ax * fy - ay * fx;
+      b.torque -= bx * fy - by * fx;
+    }
+    for (const p of nodes) {
+      p.vx += (dt * p.fx) / p.mass;
+      p.vy += (dt * p.fy) / p.mass;
+      p.spin += (dt * p.torque) / p.inertia;
+    }
+  }
+  const dissipatedJoules = links.reduce(
+    (sum, l) =>
+      sum + (l.work * Math.max(0, l.peak - l.onset)) / (l.limit - l.onset),
+    0,
+  );
+  const split = Division.separated(mesh, failed);
+  const separation =
+    split &&
+    Object.freeze({
+      division: split.division,
+      // Linear impulse (N s) and angular impulse about the part centre (N m s).
+      motion: Object.freeze(
+        split.members.map(({ id, cells }) =>
+          Object.freeze({
+            id,
+            ...impulse(cells.map((key) => byId.get(key)!)),
+          }),
+        ),
+      ),
+    });
+  return Object.freeze({
+    cracks: Object.freeze(cracks),
+    dissipatedJoules,
+    separation,
+  });
+}

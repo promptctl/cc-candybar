@@ -24,11 +24,17 @@ import {
 import {
   assembly,
   breakOnImpact,
+  captureLoad,
+  onCarrier,
+  separating,
+  type BodyImpulse,
+  type Separation,
   loadRapier,
   sprayOnBreak,
   type BodyId,
   type ImpactResponse,
 } from "@promptctl/candymotion/rapier";
+import type { strike } from "./sheet.js";
 import { mark, pane, stock, type XY } from "./geometry.js";
 
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
@@ -56,7 +62,10 @@ export type Settings = Readonly<{
 }>;
 
 export function take<T>(outcome: Outcome<T>): T {
-  if (!outcome.accepted) throw Error(outcome.cause);
+  if (!outcome.accepted)
+    throw Error(outcome.cause, {
+      cause: "error" in outcome ? outcome.error : undefined,
+    });
   return outcome.result;
 }
 
@@ -190,6 +199,7 @@ export function impactLab(
     rows?: GrainRows;
     position?: XY;
     angle?: number;
+    enclosure?: XY;
   } = {},
 ) {
   const world = createTimedWorld(Symbol("Impact Lab"), {
@@ -198,15 +208,38 @@ export function impactLab(
   });
   const region = options.region ?? pane();
   const donor = Symbol("pane");
+  const centre = options.position ?? { x: 3.4, y: 2.1 };
+  const walls = options.enclosure
+    ? [-1, 1].flatMap((sign) => {
+        const { x, y } = options.enclosure!;
+        const wall = (
+          dx: number,
+          dy: number,
+          halfWidth: number,
+          halfHeight: number,
+        ) => ({
+          id: Symbol(),
+          x: centre.x + dx,
+          y: centre.y + dy,
+          restitution: 0.6,
+          shape: { kind: "box" as const, halfWidth, halfHeight },
+          motion: { kind: "fixed" as const },
+        });
+        return [
+          wall(sign * (x + 0.2), 0, 0.2, y + 0.4),
+          wall(0, sign * (y + 0.2), x + 0.4, 0.2),
+        ];
+      })
+    : [];
   const [assemblyState, loads] = take(
     world.edit((d) =>
       assembly(d, fork, {
         gravity: { x: 0, y: 0 },
         bodies: [
+          ...walls,
           {
             id: donor,
-            x: options.position?.x ?? 3.4,
-            y: options.position?.y ?? 2.1,
+            ...centre,
             angle: options.angle ?? 0,
             shape: { kind: "plate", region, metresPerUnit: 1 },
             motion: { kind: "dynamic", density: 1 },
@@ -337,21 +370,24 @@ export function impactLab(
 
   // [LAW:one-source-of-truth] Only a published successor proves a piece was
   // admitted by this split; a reused description cannot stand in for it.
+  function successors(split: Separation<typeof stock>) {
+    const accepted = frame();
+    for (const part of split.division.parts) {
+      const key = split.key(part.id);
+      const child = accepted.successor(split, key);
+      if (child) pieces.set(child, { key, region: part.region });
+    }
+    pieces.delete(split.carrier);
+  }
   function sync() {
     const accepted = frame();
     for (const [id, response] of responses) {
       if (accepted.get(id)) continue;
       const plan = take(world.evaluate(response.break.plan));
-      if (plan)
-        for (const part of plan.split.division.parts) {
-          const key = plan.split.key(part.id);
-          const child = accepted.successor(plan.split, key);
-          if (child) pieces.set(child, { key, region: part.region });
-        }
+      if (plan) successors(plan.split);
       // The accepted successor now owns the geometry. Release the response's
       // captured carrier and split once the spray has consumed its record.
       take(world.edit((d) => response.break.withdraw(d)));
-      pieces.delete(id);
       responses.delete(id);
     }
   }
@@ -430,6 +466,62 @@ export function impactLab(
         },
       }),
     );
+  }
+  function kick(id: BodyId, local: XY, impulse: XY): BodyImpulse {
+    return {
+      target: { id, accepts: "N s" },
+      at: { frame: { local: id }, ...local },
+      x: { unit: "N s", value: impulse.x },
+      y: { unit: "N s", value: impulse.y },
+    };
+  }
+  function push(piece: PieceMark, impulse: XY) {
+    const at = plateFrame(pieces.get(piece.id)!.region, 1).on(
+      piece.id,
+      mark(piece.at.x, piece.at.y),
+    );
+    take(
+      world.edit((d) =>
+        d.submit(loads, "push", kick(piece.id, at, impulse), captureLoad),
+      ),
+    );
+  }
+  function detach(
+    result: NonNullable<ReturnType<typeof strike>["separation"]>,
+  ) {
+    const { division, motion } = result;
+    const split = onCarrier(root, division);
+    const angle = frame().get(root)!.angle;
+    take(sprayOnBreak(world, sparks.grains, assemblyState, root, 32));
+    take(
+      world.edit((d) =>
+        d.submit(loads, "split", separating(split), captureLoad),
+      ),
+    );
+    take(record(world.time.advance(1)));
+    successors(split);
+    const accepted = frame();
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    take(
+      world.edit((d) => {
+        for (const { id, x, y, angular } of motion) {
+          const child = accepted.successor(split, split.key(id))!;
+          // Equal and opposite offsets one metre apart carry the couple.
+          for (const side of [-1, 1]) {
+            const vx = x / 2,
+              vy = y / 2 + angular * side;
+            const load = kick(
+              child,
+              { x: side / 2, y: 0 },
+              { x: c * vx - s * vy, y: s * vx + c * vy },
+            );
+            d.submit(loads, "opening", load, captureLoad);
+          }
+        }
+      }),
+    );
+    take(record(world.time.advance(1)));
   }
   function catchPiece(id: BodyId, at: XY, kind: "pin" | "fasten") {
     const piece = pieces.get(id);
@@ -562,6 +654,8 @@ export function impactLab(
     snapshot,
     configure,
     throwStriker,
+    detach,
+    push,
     catchPiece,
     joinPieces,
     release,

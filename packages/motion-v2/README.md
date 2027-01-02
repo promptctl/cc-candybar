@@ -412,11 +412,60 @@ The anchor uses `survivors` on the same partition. At the cut, the anchor needs
 an explicit choice between both front faces. The example moves the packed
 records and repeats both queries without a renderer or physics engine.
 
-For a stock-frame preview, call `fracturePlate(stock, strike)`. An interior
-strike follows the local Y axis. A rim strike follows the inward normal or
-corner bisector. Supply `{ kind: "through", direction: [x, y] }` to change
-the through-strike or `{ kind: "cross", direction: [x, y] }` for four
-perpendicular rays. Each ray stops at its first departure from material.
+## Propagate a crack through a sheet
+
+Use `partitionAtSites` to discretize the unbroken sheet in metres. Give
+`propagateFracture` that division, its properties and an opening pulse.
+The initial partition describes neighbours. Only `result.separation`, when
+present, supplies a division to install with `onCarrier`. Draw
+`result.cracks` in time order even if the sheet stays connected.
+
+```ts
+const result = propagateFracture(mesh, {
+  thickness: {unit: "m", value: 0.01},
+  density: {unit: "kg/m³", value: 100},
+  material: {
+    modulus: {unit: "Pa", value: 1e6},
+    shearModulus: {unit: "Pa", value: 4e5},
+    strength: {unit: "Pa", value: 6500},
+    fractureEnergy: {unit: "J/m²", value: 20},
+  },
+}, {
+  energy: {unit: "J", value: 10},
+  duration: {unit: "s", value: 0.16},
+  profile: radialPulse(hit, {unit: "m", value: 0.6}),
+});
+```
+
+Supply a function of the shared wall as `material` for grain or local flaws.
+The velocity profile can also be any function of a cell centre. The solver
+subtracts rigid motion and normalises the remaining kinetic energy to the
+supplied joules. Apply each released part's linear impulse in N s and its
+couple in N m s around its centre, rotating the linear components from the
+material axes into world axes. The samples in
+`example/installed-impact-lab/src/sheet.ts` illustrate relative responses.
+They have no calibration to commercial stock.
+
+This is an in-plane small-strain model for one pulse on a connected sheet
+initially at rest. Crack paths follow the mesh. Cells move and rotate,
+transmitting normal and shear forces at the middle of each wall. The
+largest effective opening sets irreversible damage. The work of fully
+opening a wall equals its length times thickness times fracture energy.
+Refine the mesh if the peak opening exceeds the separation opening.
+The elapsed time window limits growth. The model omits transverse bending,
+plastic flow and heat. A measured rigid contact impulse alone does not
+supply the work of fracture.
+
+The model draws on [Bolander and Berton’s irregular lattice approach](https://www.framcos.org/FraMCoS-5/bolander.cohesive.pdf)
+and the [bilinear traction law described in NASA’s cohesive element study](https://ntrs.nasa.gov/api/citations/20070018344/downloads/20070018344.pdf).
+For a different loading regime, [Vandenberghe, Vermorel and Villermaux](https://www.irphe.fr/~fragmix/publis/VVV2013.pdf)
+measured the effect of transverse impact on thin sheets.
+
+## Author a straight cut
+
+The geometric helper `fracturePlate(stock, strike)` cuts along the local Y
+axis at an interior mark. A rim mark selects the inward normal or corner
+bisector. Supply `{ kind: "through", direction: [x, y] }` to choose the axis.
 The seam stops at the first departure from material on either side of the
 strike. A miss or local tangent returns `undefined`. A slit that cannot
 separate two representable regions is rejected. Use `dividePlate(stock, from,
