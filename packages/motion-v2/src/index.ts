@@ -344,3 +344,11 @@ export * from "./presentation.js";
 
 export * from "./raster.js";
 export * from "./display-device.js";
+export {
+  sampleStock,
+  installSampleStock,
+  drawEvents,
+  type DrawEvent,
+  type SampleMember,
+  type SampleStock,
+} from "./draw.js";
