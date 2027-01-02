@@ -3,7 +3,14 @@ import type { XY } from "./geometry.js";
 import { comparison } from "./comparison.js";
 import { surfaces } from "./finish.js";
 import { landscape } from "./landscape.js";
-import { camera, paint, pick, onWorld, type Ink } from "./paint.js";
+import {
+  arrowPosition,
+  camera,
+  paint,
+  pick,
+  onWorld,
+  type Ink,
+} from "./paint.js";
 import {
   duration,
   grainAngle,
@@ -55,15 +62,19 @@ async function start() {
     dirty = true;
   }
   function reset() {
-    lab.dispose();
-    view = camera(canvas);
-    lab = mountedSample(fork, mesh, material, view.portrait);
     cursor = undefined;
     hit = undefined;
     fan = undefined;
     source = undefined;
     held = [];
     gesture = undefined;
+    if (!grid.hidden) {
+      compareAt(undefined);
+      return;
+    }
+    lab.dispose();
+    view = camera(canvas);
+    lab = mountedSample(fork, mesh, material, view.portrait);
     repeat.hidden = true;
     show();
     select("strike");
@@ -331,20 +342,9 @@ async function start() {
   canvas.onkeydown = (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const at = cursor ?? origin;
-    const step = e.shiftKey ? 0.03 : 0.13;
-    const direction: Record<string, XY> = {
-      ArrowRight: { x: step, y: 0 },
-      ArrowLeft: { x: -step, y: 0 },
-      ArrowDown: { x: 0, y: -step },
-      ArrowUp: { x: 0, y: step },
-    };
-    const move = direction[e.key];
+    const move = arrowPosition(e, at, view.size);
     if (move) {
-      const clamp = (v: number, b: number) => Math.min(b, Math.max(-b, v));
-      cursor = {
-        x: clamp(at.x + move.x, view.size.x),
-        y: clamp(at.y + move.y, view.size.y),
-      };
+      cursor = move;
       if (gesture?.id === -1) gesture.to = cursor;
     } else if (e.key === " " || e.key === "Enter") {
       if (!e.repeat && !gesture) begin(-1, at);
@@ -470,8 +470,7 @@ async function start() {
     printed = !printed;
     updateControls();
   };
-  element("reset").onclick = () =>
-    run(() => (grid.hidden ? reset() : compareAt(undefined)));
+  element("reset").onclick = () => run(reset);
   energy.onchange = () => {
     if (!grid.hidden) run(replay);
   };

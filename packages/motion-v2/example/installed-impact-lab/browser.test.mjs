@@ -112,6 +112,11 @@ window.requestAnimationFrame = cb => {nextFrame=cb;return 1;};
     tile.dispatchEvent(new MouseEvent("click",{clientX:box.left+box.width*.4,clientY:box.top+box.height*.5}));
     advance(35);
     check(panels().every((p,i)=>changes(p,flipped[i])>20),"changing impact point reaches every sheet");
+    const moved=panels();
+    for(const key of ["ArrowRight","ArrowUp"," "])
+      tile.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true}));
+    advance(35);
+    check(panels().every((p,i)=>changes(p,moved[i])>20),"keyboard aiming moves the common hit");
     el("result").textContent = "passed";
   } catch (e) { el("result").textContent = "failed " + e.message; }
 })();

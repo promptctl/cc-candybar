@@ -50,6 +50,28 @@ export function camera(
   };
 }
 
+export function arrowPosition(
+  e: KeyboardEvent,
+  at: XY,
+  size: XY,
+): XY | undefined {
+  const step = e.shiftKey ? 0.03 : 0.13;
+  const clamp = (v: number, limit: number) =>
+    Math.min(limit, Math.max(-limit, v));
+  switch (e.key) {
+    case "ArrowRight":
+      return { x: clamp(at.x + step, size.x), y: at.y };
+    case "ArrowLeft":
+      return { x: clamp(at.x - step, size.x), y: at.y };
+    case "ArrowUp":
+      return { x: at.x, y: clamp(at.y + step, size.y) };
+    case "ArrowDown":
+      return { x: at.x, y: clamp(at.y - step, size.y) };
+    default:
+      return undefined;
+  }
+}
+
 function outline(region: Material) {
   const path = new Path2D();
   for (const loop of region.contours) {

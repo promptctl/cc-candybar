@@ -1,6 +1,14 @@
 import type { XY } from "./geometry.js";
 import type { Finish } from "./finish.js";
-import { camera, onWorld, paint, pick, type Ink, type Scene } from "./paint.js";
+import {
+  arrowPosition,
+  camera,
+  onWorld,
+  paint,
+  pick,
+  type Ink,
+  type Scene,
+} from "./paint.js";
 import {
   duration,
   mountedSample,
@@ -27,6 +35,7 @@ export function comparison(
   const tiles: Tile[] = [];
   let next = 0,
     seconds = 0;
+  let cursor: XY | undefined;
   let shot: { at: XY; energy: number; preparation: Preparation } | undefined;
   for (const sample of Object.keys(samples) as Sample[]) {
     const tile = document.createElement("div");
@@ -37,7 +46,10 @@ export function comparison(
     label.setAttribute("aria-label", "Open " + title);
     label.onclick = () => open(sample);
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "Strike all sheets on " + title);
+    canvas.setAttribute(
+      "aria-label",
+      title + ". Aim with arrows and strike all six with Space or Enter.",
+    );
     const record: Tile = { sample, canvas, frames: [] };
     canvas.onclick = (e) => {
       if (!record.frames[0]) return;
@@ -48,17 +60,34 @@ export function comparison(
       if (point) aim(point.at);
     };
     canvas.onkeydown = (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-      if (e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        aim(shot?.at ?? { x: 2, y: 1 });
-      }
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const scene = record.frames[0]!;
+      const at =
+        cursor ?? (shot ? onWorld(scene.bodies[0]!, shot.at) : { x: 0, y: 0 });
+      const move = arrowPosition(e, at, { x: 2, y: 1 });
+      if (move) {
+        cursor = move;
+        draw();
+      } else if (e.key === " " || e.key === "Enter") {
+        const point = pick(scene, at);
+        if (!e.repeat && point) aim(point.at);
+      } else if (e.key === "Escape") {
+        cursor = undefined;
+        draw();
+      } else return;
+      e.preventDefault();
+    };
+    canvas.onblur = () => {
+      if (!cursor) return;
+      cursor = undefined;
+      if (!grid.hidden) draw();
     };
     tile.append(label, canvas);
     grid.append(tile);
     tiles.push(record);
   }
   function start(at: XY | undefined, energy: number, preparation: Preparation) {
+    cursor = undefined;
     shot = at ? { at, energy, preparation } : undefined;
     seconds = 0;
     next = 0;
@@ -109,7 +138,8 @@ export function comparison(
         hit: hit && { ...hit, seconds },
         held: [],
         reticle:
-          !hit && shot ? onWorld(frames[0]!.bodies[0]!, shot.at) : undefined,
+          cursor ??
+          (!hit && shot ? onWorld(frames[0]!.bodies[0]!, shot.at) : undefined),
       });
     }
   }
